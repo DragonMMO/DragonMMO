@@ -4,11 +4,8 @@
 
 ![A hatchling and an adult dragon](art/dragon/renders/dragon_family.png)
 
-You are a dragon. You hatch in a sea cliff, learn to fly, hunt, grow and hold territory in a living world. Flight comes from weight, lift and muscle, and the rest of the biology should follow from it.
-
-The first goal is a **small singleplayer demo on one island**, built so that it can become an online world later. Many design decisions are [still open](docs/7-decisions.md), and that is where you come in.
-
-**Core rule: no third-party assets.** Every model, texture, sound and font is [made for this project](CREDITS.md#the-rule), whatever the licence of the other one says.
+The first goal is a **small singleplayer demo on one island**, built so that it can become an online world later.
+**Join our Discord: https://discord.gg/9RkuZuSSH**
 
 ## Status
 
@@ -21,6 +18,8 @@ What we need most right now:
 3. **Modules built out** the gameplay is still extremely early, see below for modules to be built out and improved. 
 4. **A midrange PC** to measure performance
 
+**The project is extremely early, so now is the time for initiative! If you have a good idea, submit it!**
+It is intended to keep the architecture as modularized as possible to keep merging from multiple contributors clean and organized. 
 
 **[The tracker](STATUS.md)** says who can do each of these, what is free to take, what comes next, and how far each milestone is.
 
@@ -71,19 +70,42 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 
 ## Run it
 
-You need [Rust](https://rustup.rs) and a graphics card with a current Vulkan driver, on Windows or Linux. Choose a folder for the build output first, because the one in `.cargo/config.toml` is for one particular PC. In PowerShell:
+You need Windows or Linux, a graphics card with a current Vulkan driver, [Git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, the Rust installer offers the Visual Studio C++ build tools if they are missing: say yes. On Linux, also install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
+
+**1. Get the code**
+
+```
+git clone https://github.com/djgrothe98/DragonMMO.git
+cd DragonMMO
+```
+
+**2. Choose a folder for the build output.** It grows to several gigabytes. Without this the build fails on most PCs, because the folder in `.cargo/config.toml` is for one particular PC. Do it again in each new terminal.
 
 ```powershell
-$env:CARGO_TARGET_DIR = "C:\dragon-build"
+$env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
+```
+
+```bash
+export CARGO_TARGET_DIR=~/dragon-build        # Linux
+```
+
+**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/djgrothe98/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
+
+```
 cargo run --release -p tools -- fetch
+```
+
+**4. Play**
+
+```
 cargo run --release
 ```
 
-The second line downloads the [large assets](CONTRIBUTING.md#large-assets), about 780 MB. Run it again after each `git pull`: it gets only what has changed.
-
-On Linux, set the same variable with `export`, and install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
-
 Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. **F1 shows every key**, and Esc frees the mouse.
+
+The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
+
+To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 
 ## Docs
 
