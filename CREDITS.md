@@ -4,7 +4,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 
 ## The rule
 
-**No third-party assets, except fonts.** Every model, texture, sound, piece of music and animation is made for this project: by hand, by our code, or with AI tools.
+**No third-party assets, except fonts.** Every model, texture, sound, piece of music and animation is made for this project, by hand, by our code, or with AI tools. For new models and sounds, [Style](docs/8-style.md) says which tools.
 
 - A free licence makes no difference. CC0, CC BY, asset stores, scans and sample libraries are all out.
 - A converted, edited or traced copy of someone else's asset is still a third-party asset.
@@ -38,6 +38,6 @@ Whoever gives out a finished build has to include their licence texts.
 
 ## Adding something
 
-Add a row above for every new kind of asset, in the same pull request. Say how you made it: by hand, with which script, or with which AI tool. If there is a script, it belongs in this repository, so that others can make the asset again and change it.
+Add a row above for every new kind of asset, in the same pull request. Say how you made it: with which script, and with which AI tool. If there is a script, it belongs in this repository, so that others can make the asset again and change it.
 
 If you can't say where something comes from, it can't go in.

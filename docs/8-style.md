@@ -1,0 +1,125 @@
+# Style
+
+**A wildlife film with dragons in it.** Everything looks and sounds as if it lived on this island and somebody had filmed it there. Many people make assets, so this page says what they have in common.
+
+| Settled | |
+|---|---|
+| Look | Realistic. Invented creatures too |
+| Speed | Full detail near the eye, something cheaper that looks the same far away |
+| Models | Made by [Opus 5.6, with Python scripts for Blender](#models) |
+| Sounds | Made by [Astra 6.3](#sounds) |
+| No access to one of them? | Ask on Discord, and somebody makes it for you |
+
+## The look
+
+| Do | Don't |
+|---|---|
+| Start from real animals, plants and stone, and look up how they are built | Cartoon proportions, thick outlines, flat colours, low-poly as a style |
+| Give each thing a clear outline that one recognises from far away | Rely on small detail to tell two things apart |
+| Show age and use: worn edges, scars, dirt where it would gather | Spotless surfaces, or damage spread evenly over everything |
+| Break up symmetry and repetition | Copies that one can spot side by side |
+| Let it fit into the landscape | Glow, sparkle and signal colours that only say "look here" |
+
+If realism and beauty pull apart, stay believable first, then choose the more beautiful of the believable versions.
+
+## Shape and size
+
+- **Real size, in metres.** The game compares everything with everything else.
+- **Bodies that could work.** Each limb has joints, muscles that move it, and enough bone for its weight. That goes for wings and tails as well.
+- **The young aren't small adults.** They have larger heads and eyes, shorter snouts and rounder shapes. Age makes a body longer, harder and more worn.
+- **Weight shows.** Large bodies stand wide and move slowly. Poses are balanced, and feet touch the ground.
+
+## Colour and material
+
+- **Colours come from nature** and are slightly muted. Strong colour is for small areas, and has a reason, such as a flower, an eye or a warning.
+- **Compare with the neighbours.** Put a new thing next to what is already there. It shouldn't be the brightest or the most colourful thing in the picture by accident.
+- **Large, medium and fine.** Colour changes over the whole body, in patches, and from hair to hair or grain to grain. If one of the three is missing, it looks like plastic.
+- **No light in the colour texture.** No painted shadows or highlights, because the sun moves. Dark folds go into the occlusion map.
+- **No pure black or white**, and nothing natural is metal.
+- **Roughness tells materials apart.** As a start: horn and claws 0.4 to 0.5, skin and hide 0.5 to 0.7, fur and wool 0.8 to 0.95. Only wet things shine.
+
+## Motion
+
+Everything that moves is smooth and lively, never robotic. These techniques get us there:
+
+- **Prefer computed motion to clips.** It follows what a thing is doing right now, so it doesn't loop and can change at any moment. Where a clip is the better choice, blend it in and out.
+- **The path first, then the pose.** Weight, speed and strength move the body. The pose follows from that.
+- **Blend a few key poses** by numbers that change smoothly, such as speed or effort. Don't switch between states.
+- **Put springs on the joints.** They keep their speed when the aim changes. A damping of 1 settles without swinging, for bodies. About 0.5 swings on, for loose ends.
+- **Pass movement along.** One part leads, and each part after it is a little later or softer.
+- **Size sets the clock.** Four times as long takes twice the time.
+- **Run cycles on a phase** that grows by speed × time step. Clock × speed jumps when the speed changes.
+- **Build in variation.** Cycles differ by a few percent, neighbours are out of step, and bodies at rest sway in slow waves that don't line up.
+- **Solve contact last.** A standing foot stays fixed in the world, and the leg reaches for it.
+- **Don't depend on the frame rate.** Simulate in fixed steps and blend the picture between them.
+- **Move large numbers in the shader,** such as grass and leaves, and write their [motion vectors](3-rendering.md#how-it-works).
+
+Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `soar.rs` and `legs.rs` in `crates/flight/src`, `swing` in `nature.wgsl`, and `eye.rs` for the camera.
+
+## Budgets
+
+The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not every asset can be the most detailed one. These are upper limits.
+
+| Kind | Triangles up close | Detail levels | Bones | Textures in the game |
+|---|---|---|---|---|
+| Dragons | 100,000 | 1 for now | 120 | 2048 for each large part, 1024 or less for small ones |
+| Animals from the size of a sheep | 20,000 | 3 | 40 | One set of 1024 |
+| Small animals, such as fish and birds | 4,000 | 3 | 16 | One set of 512 |
+| Objects up to the size of a boulder | 25,000 | 5 | | One set of 1024, or the shared rock |
+
+- The limits for dragons, sheep and boulders follow from the ones we have. Those for small animals, and the detail levels of all animals, are a first proposal: the game can't switch levels on animals yet.
+- Each level has about a quarter of the triangles of the one before, and the same outline and colours.
+- At most 4 bones for each vertex. As few materials as possible, one for most animals.
+
+## Models
+
+**All new models, with their textures, skeletons and poses, come from Python scripts for Blender 5.2 that Opus 5.6 writes.** Then anyone can rebuild a model, change it and see in Git what changed. So a correction goes into the script, not into the `.blend` file. Rocks, ground, plants and the island keep their own [generators](../CREDITS.md#where-the-assets-come-from).
+
+- **One folder:** `art/<name>`, with the scripts in `build/` and a short README. `blender -b -P build/make.py` makes everything, with the same result every time.
+- **Same directions:** in Blender, it faces -Y, stands on z = 0, and one unit is a metre.
+- **Same files:** `<Name>.blend`, `<Name>.glb`, and textures `T_<Name>_BaseColor` (sRGB), `_Normal` (OpenGL, green up) and `_ORM` (red occlusion, green roughness, blue metallic).
+- **Variants share one mesh:** sexes and ages have the same vertices, UVs and bones, so that the game can blend them.
+- **Large files go into a pack.** Add the folder to `PACKS` in [packs.rs](../crates/tools/src/packs.rs) and to `.gitignore`, then follow [Large assets](../CONTRIBUTING.md#large-assets).
+
+[The sheep](../art/sheep/README.md) is the example to start from. Give Opus this text, and fill in the brackets:
+
+```
+Build <what> for our game, as Python scripts for Blender 5.2 in art/<name>/build.
+First read docs/8-style.md and CREDITS.md, and the scripts in art/sheep/build as an example.
+
+Real size: <length and height in metres>. Closest view: <distance>.
+Variants: <sexes, ages>. Poses: <list>. Budget: <row of the table in docs/8-style.md>.
+
+It has to look real, as in a wildlife film: correct anatomy, natural and slightly muted
+colours, detail in three sizes, no light painted into the colour texture.
+Use no models, textures or scans by others.
+
+Work in this order, and look at your own renders after each step:
+1. The shape in plain clay, from the side, the front, above and at an angle.
+   Compare the proportions with the real animal or object, and correct them first.
+2. The light mesh, UVs, textures and skeleton.
+3. Every pose. Look for skin that tears, folds or sinks into itself.
+4. A picture next to a model that we already have, in the same light.
+```
+
+## Sounds
+
+**All new sound effects and ambience come from Astra 6.3**, which means GPT-6.3 Astra with the sound generation in ChatGPT or Codex.
+
+- **Natural and close**, like a good field recording. No music, no film effects such as booms and risers, no synthetic tones.
+- **Dry.** The game adds distance, direction, echo and water by itself. So leave out reverb and background noise.
+- **Size is audible.** Larger means lower, slower and heavier.
+- **Voices are animals:** breath, throat and chest. No words, and no human voice that one can recognise.
+- **Interface sounds** are short, soft and rare, under 0.7 seconds.
+- **What is heard often needs variations:** 5 for steps, 3 or 4 for strokes and impacts, 2 or 3 for calls. They differ like two steps of the same animal, not like two animals.
+
+
+## Before you send it
+
+- [ ] Next to existing assets, it looks or sounds as if it came from the same film.
+- [ ] A model was checked from the closest view, from far away, at noon and with a low sun.
+- [ ] Motion was watched in the game from start to stop, also when interrupted halfway. Nothing jumps, freezes or repeats exactly.
+- [ ] A sound was heard in the game, ten times in a row, and doesn't annoy.
+- [ ] It keeps to its budget or its file format.
+- [ ] The script is in the pull request, or for a sound, the text that you gave Astra.
+- [ ] [Credits](../CREDITS.md#adding-something) has a row for it.

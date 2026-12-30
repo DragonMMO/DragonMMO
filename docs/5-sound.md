@@ -1,6 +1,6 @@
 # Sound
 
-The island has a natural soundscape with no music. Every effect and ambience recording came from OpenAI Sound. The edited recordings (`assets/sounds`) ship with the game. Playback needs no network connection, generation tool or account.
+The island has a natural soundscape with no music. Every effect and ambience recording came from OpenAI Sound. The edited recordings (`assets/sounds`) ship with the game. Playback needs no network connection, generation tool or account. New sounds come from Astra 6.3, and [Style](8-style.md#sounds) says what they should be like.
 
 ## Listen
 
@@ -28,7 +28,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 
 The six gains in `audio.ron` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. F5 keeps the previous mix if a gain is invalid. Restart to hear changes to the FLAC files themselves.
 
-[The sound bank](../crates/client/src/sound/bank.rs) lists 16 looping layers and 110 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 25 MiB. Loops have their crossfades baked in. For a replacement, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
+[The sound bank](../crates/client/src/sound/bank.rs) lists 16 looping layers and 110 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 25 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
 
 [The client](../crates/client/src/sound) decodes the files once at startup. It reads contacts and wing motion on each received simulation tick, including ticks between pictures. Snapshots carry the impact speed and paddle phase. The simulation and save file contain no audio state. A bounded queue feeds the stereo mixer, which plays up to 32 individual sounds over the loops. The device callback needs no file access, lock or allocation.
 

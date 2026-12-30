@@ -2,7 +2,9 @@
 
 You don't have to know the whole game. Pick one [module](docs/6-modules.md), and read its row and its contract.
 
-**Core rule: [no third-party assets](CREDITS.md#the-rule).** Models, textures, sounds, music and animations are made for this project, by hand, by code or with AI tools. Free ones from elsewhere are out too, also as placeholders. Only fonts may come from others, with an open licence.
+**Core rule: [no third-party assets](CREDITS.md#the-rule).** Models, textures, sounds, music and animations are made for this project. Free ones from elsewhere are out too, also as placeholders. Only fonts may come from others, with an open licence.
+
+**New models come from Opus 5.6 with Blender, and new sounds from Astra 6.3.** [Style](docs/8-style.md) says how, and what they should look and sound like. If you don't have access to one of them, [ask for the asset on Discord](https://discord.gg/9RkuZuSSH).
 
 Everything here is under the [MIT licence](LICENSE), and so is what you add.
 
@@ -13,7 +15,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 780 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
-Only the dragon model needs Blender (5.2). Only the trained reflexes need training.
+Only work on the models in `art` needs Blender (5.2). Only the trained reflexes need training.
 
 ## Pick work
 
@@ -34,7 +36,7 @@ Put your name in the tracker or say in an issue what you take, above all if it i
 4. Numbers that someone may want to tune go into `assets/data`, not into code.
 5. New behaviour in the simulation comes with a test that runs without a window.
 6. If you decide something that was open, update [Decisions](docs/7-decisions.md) in the same pull request.
-7. New art and sound are your own work, and [Credits](CREDITS.md#adding-something) says how they were made. A pull request with a third-party asset can't be merged.
+7. New art and sound follow the [style](docs/8-style.md), and [Credits](CREDITS.md#adding-something) says how they were made. A pull request with a third-party asset can't be merged.
 8. If it finishes a need or moves a milestone, update [Status](STATUS.md) in the same pull request.
 
 Before you send it:
@@ -49,7 +51,7 @@ For a change to the picture, add pictures from before and after (`tools shots`) 
 
 ## Large assets
 
-Textures, models, the island, sounds and the art of the dragon aren't in Git, because Git keeps every old version of a file forever. They are packs in the release [`assets`](https://github.com/djgrothe98/DragonMMO/releases/tag/assets), and `assets/packs.ron` says which packs fit this version of the code.
+Textures, models, the island, sounds and the art of the dragon aren't in Git, because Git keeps every old version of a file forever. They are packs in the release [`assets`](https://github.com/DragonMMO/DragonMMO/releases/tag/assets), and `assets/packs.ron` says which packs fit this version of the code.
 
 **After each `git pull`, run `tools fetch`.** It gets only the packs that have changed. If you changed a file in one of them, it leaves that whole pack alone and tells you.
 

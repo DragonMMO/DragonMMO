@@ -19,6 +19,8 @@ To move something, open an issue or change this page in a pull request, and say 
 | Structure | A simulation without a window, and a client. They only talk through commands and snapshots |
 | Technology | Rust, wgpu on Vulkan, our own engine. Libraries for windowing, entities and audio devices |
 | Platforms | Windows and Linux |
+| Look | [Realistic](8-style.md), like a wildlife film with dragons in it |
+| Making assets | New models come from Opus 5.6 with Python scripts for Blender, new sounds from Astra 6.3. Whoever has no access [asks on Discord](https://discord.gg/9RkuZuSSH) |
 | Assets | [No third-party assets](../CREDITS.md#the-rule), whatever their licence. Everything is made for this project. Fonts with an open licence and code libraries are allowed |
 | Large assets | Not in Git. They are [packs in a release](../CONTRIBUTING.md#large-assets), and `assets/packs.ron` says which ones fit the code |
 | Licence | [MIT](../LICENSE) for code, art and sound. Origins are in [Credits](../CREDITS.md) |
@@ -52,11 +54,10 @@ To move something, open an issue or change this page in a pull request, and say 
 | Will there be more species, and must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
 | How much does the screen tell you, and how much does the dragon show? | HUD |
 
-**Look and name**
+**Name**
 
 | Question | Holds up |
 |---|---|
-| Realistic like a wildlife film, or slightly stylised? | All new art |
 | What is the real name? | Anything public |
 
 **Technology**

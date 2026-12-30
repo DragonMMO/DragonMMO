@@ -75,7 +75,7 @@ You need Windows or Linux, a graphics card with a current Vulkan driver, [Git](h
 **1. Get the code**
 
 ```
-git clone https://github.com/djgrothe98/DragonMMO.git
+git clone https://github.com/DragonMMO/DragonMMO.git
 cd DragonMMO
 ```
 
@@ -89,7 +89,7 @@ $env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
 export CARGO_TARGET_DIR=~/dragon-build        # Linux
 ```
 
-**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/djgrothe98/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
+**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
 
 ```
 cargo run --release -p tools -- fetch
@@ -116,6 +116,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Architecture](docs/1-architecture.md) | The two halves, the crates and the rules |
 | [Modules](docs/6-modules.md) | Who can work on what at the same time |
 | [Decisions](docs/7-decisions.md) | What is settled, assumed and open |
+| [Style](docs/8-style.md) | How things look, move and sound, and how to make assets |
 | [Demo](docs/4-demo.md) | What the first demo should be, and the milestones |
 | [Flight and biology](docs/2-flight-and-biology.md) | The science, the cheats and the numbers |
 | [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |

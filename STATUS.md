@@ -19,7 +19,6 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |
 | 7 | **The generator of trees and small plants** | It is in `crates/tools`, so that anyone can change a tree and make it again | Project owner | Free |
 | 8 | **Decide how eating, drinking and growing work** | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
-| 9 | **Decide the look**: realistic or slightly stylised | The answer is in [Decisions](docs/7-decisions.md) | Project owner, with artists | Waits for a decision |
 | 10 | **A build folder that works on every PC** without a setting, and **automatic checks** of each pull request | `cargo run --release` works right after cloning and `tools fetch`, and GitHub runs the three checks of [Contributing](CONTRIBUTING.md#make-a-change) | Rust | Free |
 
 ## Next
@@ -28,7 +27,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 |---|---|
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build needs and growth | 5 and 8 |
-| The first animal, probably fish: model, movement and a simple mind | 5 and 9 |
+| The first animal, probably fish: model in our [style](docs/8-style.md), movement and a simple mind | 5 |
 | Decide how dragons fight, then build the first ability | 5, but only for the building |
 | A HUD and menus, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
