@@ -1,0 +1,193 @@
+//! The game without its window: the simulation, the messages to and from it, and what to show.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use dragon_core::{EntityId, FixedClock, PlayerId};
+use flight::{Anatomy, Mind, Poses};
+use glam::DVec3;
+use protocol::{Command, Order, Snapshot, Steer};
+use render::Scene;
+use rig::cast::{Cast, Shown};
+use rig::{Motion, Rig};
+use sim::{Land, Reflexes, Save, Simulation, Start};
+use world::island::Island;
+use world::skin::Skin;
+use world::trunks::Trunks;
+use world::wind::Weather;
+
+use crate::link::Link;
+use crate::sound::Sounds;
+
+const ME: PlayerId = PlayerId(1);
+
+pub struct Game {
+    pub assets: PathBuf,
+    simulation: Simulation,
+    pub link: Link,
+    clock: FixedClock,
+    /// The last two snapshots that arrived.
+    old: Snapshot,
+    new: Snapshot,
+    pub weather: Weather,
+    pub scene: Scene,
+    pub sounds: Sounds,
+    sent: Option<Steer>,
+    rig: Rig,
+    /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
+    shown: HashMap<EntityId, (Anatomy, Motion)>,
+    /// The family at the lookout.
+    family: Cast,
+    /// Milliseconds that the last ticks took.
+    pub tick_time: f64,
+}
+
+fn numbers(assets: &Path) -> std::io::Result<(Weather, Poses, Start)> {
+    let data = assets.join("data");
+    let poses: Poses = world::read_text(data.join("poses.ron"))?;
+    let poses = poses.check().map_err(std::io::Error::other)?;
+    Ok((world::read_text(data.join("weather.ron"))?, poses, world::read_text(data.join("dragon.ron"))?))
+}
+
+fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
+    Ok(Cast::new(world::read_text(assets.join("data/lookout.ron"))?, island))
+}
+
+impl Game {
+    pub fn new(assets: &Path) -> std::io::Result<Self> {
+        let (weather, poses, start) = numbers(assets)?;
+        let island = Arc::new(Island::load(&assets.join("island"))?);
+        let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
+        let trunks = Arc::new(Trunks::new(&island, &nature));
+        let family = family(assets, &island)?;
+        let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
+        let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
+        let land = Land { island: island.clone(), trunks: trunks.clone() };
+        let mut simulation = Simulation::new(land, weather.clone(), mind, poses, start);
+        let new = simulation.snapshot();
+        let mut game = Self {
+            assets: assets.into(),
+            simulation,
+            link: Link::default(),
+            clock: FixedClock::default(),
+            old: new.clone(),
+            new,
+            weather,
+            scene: Scene { island, nature },
+            sounds: Sounds::new(trunks),
+            sent: None,
+            rig,
+            shown: HashMap::new(),
+            family,
+            tick_time: 0.0,
+        };
+        game.send(Command::Join);
+        Ok(game)
+    }
+
+    pub fn send(&mut self, command: Command) {
+        self.link.send(Order { player: ME, command });
+    }
+
+    /// Says what to do, if that is new.
+    pub fn steer(&mut self, steer: Steer) {
+        if self.sent != Some(steer) {
+            self.sent = Some(steer);
+            self.send(Command::Steer(steer));
+        }
+    }
+
+    /// Lets time pass, and gives the world as it looks now.
+    pub fn pass(&mut self, seconds: f64) -> Snapshot {
+        let ticks = self.clock.advance(seconds);
+        let start = std::time::Instant::now();
+        for _ in 0..ticks {
+            let orders = self.link.orders();
+            self.simulation.step(&orders);
+            self.link.publish(self.simulation.snapshot());
+            while let Some(snapshot) = self.link.snapshot() {
+                self.old = std::mem::replace(&mut self.new, snapshot);
+                self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
+            }
+        }
+        if ticks > 0 {
+            let took = start.elapsed().as_secs_f64() * 1000.0 / f64::from(ticks);
+            self.tick_time += (took - self.tick_time) * 0.05;
+        }
+        self.old.blend(&self.new, self.clock.blend())
+    }
+
+    pub fn me<'a>(&self, shown: &'a Snapshot) -> Option<&'a protocol::Dragon> {
+        shown.of(ME)
+    }
+
+    pub fn call(&mut self) {
+        if let Some(dragon) = self.new.of(ME) {
+            self.sounds.call(dragon, self.new.time);
+        }
+    }
+
+    /// The dragons to draw. The first number says how much time passed.
+    pub fn dragons(&mut self, seconds: f32, shown: &Snapshot) -> Vec<render::Dragon> {
+        self.shown.retain(|id, _| shown.dragons.iter().any(|dragon| dragon.id == *id));
+        let bones = |dragon: &protocol::Dragon| {
+            let new = || (Anatomy::new(dragon.mass), Motion::default());
+            let own = self.shown.entry(dragon.id).or_insert_with(new);
+            if own.0.mass != dragon.mass {
+                *own = new();
+            }
+            own.1.call(self.sounds.mouth(dragon.id, shown.time));
+            let before = own.1.breathing().0;
+            let bones = self.rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
+            self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
+            render::Dragon { id: dragon.id.0, at: dragon.pose.position, young: own.0.young(), female: false, bones }
+        };
+        shown.dragons.iter().map(bones).collect()
+    }
+
+    /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
+    pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Dragon> {
+        let drawn = |Shown { id, at, young, female, bones }| render::Dragon { id, at, young, female, bones };
+        self.family.show(&self.rig, eye, seconds).into_iter().map(drawn)
+    }
+
+    /// Reads the numbers in the data files again.
+    pub fn reload(&mut self) -> std::io::Result<()> {
+        let (weather, poses, start) = numbers(&self.assets)?;
+        self.family = family(&self.assets, &self.scene.island)?;
+        self.simulation.tune(weather.clone(), poses, start);
+        self.weather = weather;
+        Ok(())
+    }
+
+    pub fn save(&mut self) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let path = save_path()?;
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        // The old save stays until the new one is complete.
+        let new = path.with_extension("new");
+        std::fs::write(&new, self.simulation.save().to_bytes())?;
+        std::fs::rename(&new, &path)?;
+        Ok(path)
+    }
+
+    pub fn load(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        let save = Save::from_bytes(&std::fs::read(save_path()?)?)?;
+        self.simulation.load(&save);
+        self.sounds.cut(self.new.time);
+        self.sent = None;
+        Ok(())
+    }
+}
+
+fn save_path() -> Result<PathBuf, &'static str> {
+    Ok(data_folder()?.join("world.save"))
+}
+
+pub fn data_folder() -> Result<PathBuf, &'static str> {
+    let folder = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME"));
+    let folder = folder.map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")));
+    Ok(folder.ok_or("there is no folder for saves")?.join("DragonMMO"))
+}

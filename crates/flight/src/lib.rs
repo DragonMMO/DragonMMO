@@ -1,0 +1,27 @@
+//! How dragons move. No clip of an animation exists.
+//!
+//! In the air, weight, lift and drag give a path, and key poses that fit to it are blended ([`soar`]).
+//! On the ground the path comes first too, and steps keep time with it ([`tread`]). In the water,
+//! muscles pull on a jointed body ([`dragon`]). They can walk and fly too, led by trained reflexes
+//! ([`mind`]).
+
+pub mod air;
+pub mod anatomy;
+pub mod dragon;
+pub mod legs;
+pub mod mind;
+pub mod pilot;
+pub mod pose;
+pub mod poses;
+pub mod soar;
+pub mod tread;
+pub mod tree;
+
+pub use anatomy::Anatomy;
+pub use dragon::{Around, Dragon, Goal, Mode};
+pub use legs::Floor;
+pub use mind::Mind;
+pub use pilot::Steer;
+pub use pose::Pose;
+pub use poses::Poses;
+pub use soar::Style;

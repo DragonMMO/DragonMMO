@@ -1,0 +1,6 @@
+# Build output lives outside the synced folder. This path is for this PC, change it for yours.
+[build]
+target-dir = "E:/DragonMMO-target"
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"

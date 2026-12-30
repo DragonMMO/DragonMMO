@@ -1,0 +1,69 @@
+// The family at the lookout (key 7). Each dragon holds the pose that is written here and breathes.
+// What the numbers mean: `Stance` in crates/rig/src/cast.rs. In the game, F5 reads this file again.
+[
+    (
+        name: "male", female: false, mass: 4913, size: 0.44,
+        stance: (
+            at: (-2669.5, 2356.4), heading: 97, low: 0.03, lean: (2, 0),
+            back: (0, -3, 0), neck: ((-10, -4), (-8, -6)), head: (12, -4, 0), mouth: 0.8,
+            tail: ((-4, 4), (-2, 6), (2, 6), (6, 6)),
+            wings: (
+                (up: 16, back: 38, pitch: 4, hand: -6, elbow: 0.42, open: 0.30),
+                (up: 30, back: 40, pitch: 4, hand: -4, elbow: 0.42, open: 0.28),
+            ),
+            feet: ((0, 0.25, 0), (0, -0.2, 0), (0, -0.25, 0), (0, 0.3, 0)),
+        ),
+    ),
+    (
+        name: "female", female: true, mass: 4913, size: 0.42,
+        stance: (
+            at: (-2668.6, 2353.1), heading: 92, low: 0.60, lean: (30, 0),
+            back: (-22, 0, 0), neck: ((-20, -6), (-10, -10)), head: (20, -12, 0), mouth: 0.1,
+            tail: ((25, 8), (12, 12), (14, 14), (22, 12)),
+            wings: (
+                (up: -31, back: 51, pitch: -12, hand: -8),
+                (up: -31, back: 51, pitch: -12, hand: -8),
+            ),
+            feet: ((0, 0, 0), (0, 0.15, 0), (0.1, 0.7, 0), (-0.1, 0.75, 0)),
+        ),
+    ),
+    (
+        name: "climber", female: true, mass: 1150, size: 0.40,
+        stance: (
+            at: (-2662.58, 2351.13), heading: 248, low: 0.08, lean: (36, 0),
+            back: (4, 0, 0), neck: ((-10, 4), (-14, 8)), head: (-14, 6, 0), mouth: 0.2,
+            tail: ((26, 0), (8, 0), (4, 0), (4, 0)),
+            wings: (
+                (up: 28, back: 30, pitch: 4, hand: -6, elbow: 0.42, open: 0.32),
+                (up: 28, back: 30, pitch: 4, hand: -6, elbow: 0.42, open: 0.32),
+            ),
+            feet: ((0, 1.8, 0), (0, 1.75, 0), (0, 0.25, 0), (0, -0.25, 0)),
+        ),
+    ),
+    (
+        name: "walker", female: false, mass: 1150, size: 0.31,
+        stance: (
+            at: (-2667.0, 2347.15), heading: 190, low: 0.02, lean: (0, 0),
+            back: (0, -6, 0), neck: ((2, -20), (2, -22)), head: (-12, -24, 0), mouth: 0.1,
+            tail: ((38, 4), (20, 6), (4, 8), (-6, 10)),
+            wings: (
+                (up: 30, back: 12, pitch: 4, hand: -24, elbow: 0.5, open: 0.36),
+                (up: 28, back: 12, pitch: 4, hand: -24, elbow: 0.5, open: 0.36),
+            ),
+            feet: ((0, 0.3, 0), (0, -0.3, 0), (0, -0.3, 0), (0, 0.35, 0)),
+        ),
+    ),
+    (
+        name: "baby", female: false, mass: 625, size: 0.20,
+        stance: (
+            at: (-2663.3, 2346.35), heading: 88, low: 0.60, lean: (-2, 0),
+            back: (0, -4, 0), neck: ((-16, -14), (-6, -14)), head: (14, -8, 6), mouth: 0.0,
+            tail: ((-7, 14), (4, 18), (4, 20), (3, 20)),
+            wings: (
+                (up: 14, back: 34, pitch: 4, hand: -10, elbow: 0.4, open: 0.28),
+                (up: 14, back: 34, pitch: 4, hand: -10, elbow: 0.4, open: 0.28),
+            ),
+            feet: ((0, 0.6, 0), (0, 0.6, 0), (0.15, 0.4, 0), (-0.15, 0.4, 0)),
+        ),
+    ),
+]

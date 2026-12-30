@@ -1,0 +1,416 @@
+//! The game program: the window, input, the camera, and what is shown.
+
+mod eye;
+mod game;
+mod keys;
+mod link;
+mod sound;
+
+use std::error::Error;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+use flight::anatomy::SCALE;
+use glam::{DVec3, Vec3};
+use protocol::{Command, Mode, Steer, Style};
+use render::{Frame, Line, Quality, Renderer};
+use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
+
+use eye::{Eye, Followed};
+use game::Game;
+use keys::Held;
+use sound::{Audio, Cue};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    println!("Loading the island...");
+    let assets = assets().ok_or("the large assets are missing. Get them with: cargo run --release -p tools -- fetch")?;
+    let behind = world::packs::behind(&assets);
+    if !behind.is_empty() {
+        println!("These assets belong to another version of the game: {}.", behind.join(", "));
+        println!("Get the right ones with: cargo run --release -p tools -- fetch");
+    }
+    let game = Game::new(&assets)?;
+    let event_loop = EventLoop::new()?;
+    event_loop.set_control_flow(ControlFlow::Poll);
+    let mut app = App { assets, waiting: Some(game), playing: None, error: None };
+    event_loop.run_app(&mut app)?;
+    app.error.map_or(Ok(()), Err)
+}
+
+/// The folder `assets` here or next to the program, or in a folder around them.
+fn assets() -> Option<PathBuf> {
+    let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
+    let mut folders = starts.iter().flatten().flat_map(|start| start.ancestors()).map(|folder| folder.join("assets"));
+    folders.find(|folder| folder.join("island/island.ron").is_file())
+}
+
+struct App {
+    assets: PathBuf,
+    waiting: Option<Game>,
+    playing: Option<Playing>,
+    error: Option<Box<dyn Error>>,
+}
+
+struct Playing {
+    window: Arc<Window>,
+    renderer: Renderer,
+    game: Game,
+    audio: Audio,
+    eye: Eye,
+    held: Held,
+    quality: Quality,
+    looking: bool,
+    /// Whether the dragon was in the air in the last picture.
+    flies: bool,
+    help: bool,
+    numbers: bool,
+    waits: bool,
+    /// Something to tell, and until when.
+    note: Option<(String, Instant)>,
+    last: Instant,
+    /// Seconds of a frame, averaged.
+    pace: f64,
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(game) = self.waiting.take() else { return };
+        match Playing::new(event_loop, &self.assets, game) {
+            Ok(playing) => self.playing = Some(playing),
+            Err(error) => {
+                self.error = Some(error);
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        let Some(playing) = &mut self.playing else { return };
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => playing.renderer.resize([size.width, size.height]),
+            WindowEvent::Focused(focused) => {
+                playing.audio.focus(focused);
+                if !focused {
+                    playing.held.clear();
+                    playing.eye.look_around(false);
+                    playing.look(false);
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => playing.look(true),
+            WindowEvent::MouseInput { state, button: MouseButton::Right, .. } => {
+                playing.eye.look_around(state == ElementState::Pressed);
+            }
+            WindowEvent::MouseWheel { delta, .. } => playing.eye.wheel(match delta {
+                MouseScrollDelta::LineDelta(_, y) => y.into(),
+                MouseScrollDelta::PixelDelta(at) => at.y / 60.0,
+            }),
+            WindowEvent::KeyboardInput { event, .. } => {
+                let PhysicalKey::Code(key) = event.physical_key else { return };
+                let down = event.state == ElementState::Pressed;
+                playing.held.set(key, down);
+                if down && !event.repeat {
+                    playing.press(key);
+                }
+            }
+            WindowEvent::RedrawRequested => playing.frame(),
+            _ => {}
+        }
+    }
+
+    fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        if let (Some(playing), DeviceEvent::MouseMotion { delta: (x, y) }) = (&mut self.playing, event)
+            && playing.looking
+        {
+            playing.eye.turn(x, y);
+        }
+    }
+
+    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+        if let Some(playing) = &self.playing {
+            playing.window.request_redraw();
+        }
+    }
+}
+
+impl Playing {
+    fn new(event_loop: &ActiveEventLoop, assets: &std::path::Path, game: Game) -> Result<Self, Box<dyn Error>> {
+        let about = Window::default_attributes().with_title("DragonMMO").with_inner_size(PhysicalSize::new(1600, 900));
+        let window = Arc::new(event_loop.create_window(about)?);
+        let size = window.inner_size();
+        let quality = Quality::High;
+        let renderer = Renderer::for_window(window.clone(), [size.width, size.height], assets, &game.scene, quality.into())?;
+        let audio = Audio::new(assets, game::data_folder().ok());
+        println!("Ready on {}", renderer.card());
+        let out = game.scene.island.info.cave.out;
+        Ok(Self {
+            window,
+            renderer,
+            game,
+            audio,
+            eye: Eye::new(out.x.atan2(-out.z)),
+            held: Held::default(),
+            quality,
+            looking: false,
+            flies: false,
+            help: false,
+            numbers: false,
+            waits: true,
+            note: None,
+            last: Instant::now(),
+            pace: 1.0 / 60.0,
+        })
+    }
+
+    fn look(&mut self, on: bool) {
+        if on {
+            let locked = self.window.set_cursor_grab(CursorGrabMode::Locked);
+            // Not every system can hold the pointer still.
+            if locked.or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined)).is_err() {
+                return;
+            }
+        } else {
+            let _ = self.window.set_cursor_grab(CursorGrabMode::None);
+        }
+        self.window.set_cursor_visible(!on);
+        self.looking = on;
+    }
+
+    fn say(&mut self, note: impl Into<String>) {
+        self.note = Some((note.into(), Instant::now() + std::time::Duration::from_secs(6)));
+    }
+
+    fn press(&mut self, key: KeyCode) {
+        if let Some((_, place)) = keys::PLACES.iter().find(|(code, _)| *code == key) {
+            self.go(place);
+            self.game.sounds.ui(Cue::On);
+            return;
+        }
+        match key {
+            KeyCode::Escape => self.look(false),
+            KeyCode::KeyR => self.game.call(),
+            KeyCode::KeyM | KeyCode::Minus | KeyCode::Equal | KeyCode::NumpadAdd | KeyCode::NumpadSubtract => {
+                let change = match key {
+                    KeyCode::KeyM => 0,
+                    KeyCode::Minus | KeyCode::NumpadSubtract => -5,
+                    _ => 5,
+                };
+                let note = self.audio.adjust(change);
+                self.game.sounds.toggle(change >= 0);
+                self.say(note);
+            }
+            KeyCode::KeyF => {
+                self.eye.free = match self.eye.free {
+                    Some(_) => None,
+                    None => Some(self.camera_place()),
+                };
+                self.game.sounds.toggle(self.eye.free.is_some());
+            }
+            KeyCode::KeyT | KeyCode::KeyG => {
+                let shown = self.game.pass(0.0);
+                let step = if key == KeyCode::KeyT { 1.0 } else { -1.0 };
+                self.game.send(Command::SetHour((shown.hour + step).rem_euclid(24.0)));
+                self.game.sounds.toggle(step > 0.0);
+            }
+            KeyCode::BracketLeft | KeyCode::BracketRight => {
+                let shown = self.game.pass(0.0);
+                let Some(mass) = self.game.me(&shown).map(|dragon| dragon.mass) else { return };
+                let mut ages = keys::AGES.into_iter();
+                let next =
+                    if key == KeyCode::BracketRight { ages.find(|&age| age > mass * 1.01) } else { ages.rfind(|&age| age < mass * 0.99) };
+                if let Some(mass) = next {
+                    self.game.send(Command::SetMass(mass));
+                    self.game.sounds.toggle(key == KeyCode::BracketRight);
+                    self.say(format!("{mass:.0} kg"));
+                }
+            }
+            KeyCode::F1 => {
+                self.help = !self.help;
+                self.game.sounds.toggle(self.help);
+            }
+            KeyCode::F2 => {
+                self.quality = match self.quality {
+                    Quality::Low => Quality::Medium,
+                    Quality::Medium => Quality::High,
+                    Quality::High => Quality::Low,
+                };
+                self.renderer.change(self.quality.into());
+                self.game.sounds.ui(Cue::On);
+            }
+            KeyCode::F3 => {
+                self.numbers = !self.numbers;
+                self.game.sounds.toggle(self.numbers);
+            }
+            KeyCode::F4 => {
+                self.game.link.carry = self.game.link.carry.next();
+                self.game.sounds.ui(Cue::On);
+                self.say(format!("Messages travel through {}", self.game.link.carry.name()));
+            }
+            KeyCode::F5 => {
+                let numbers = self.game.reload().map_err(|error| error.to_string());
+                let levels = self.audio.reload(&self.game.assets);
+                let read = numbers.and_then(|()| self.renderer.reload()).and(levels.map_err(|error| error.to_string()));
+                self.game.sounds.ui(if read.is_ok() { Cue::On } else { Cue::Error });
+                self.say(read.err().unwrap_or("Reloaded shaders, data and sound levels".into()));
+            }
+            KeyCode::F6 => {
+                let saved = self.game.save();
+                self.game.sounds.ui(if saved.is_ok() { Cue::Saved } else { Cue::Error });
+                self.say(saved.map_or_else(|error| format!("Not saved: {error}"), |path| format!("Saved to {}", path.display())));
+            }
+            KeyCode::F7 => {
+                let shown = self.game.pass(0.0);
+                let Some(style) = self.game.me(&shown).map(|dragon| dragon.style) else { return };
+                let (style, text) = match style {
+                    Style::Reflexes => (Style::Poses, "Flies on key poses"),
+                    Style::Poses => (Style::Reflexes, "Flies on trained reflexes"),
+                };
+                self.game.send(Command::SetStyle(style));
+                self.game.sounds.ui(Cue::On);
+                self.say(text);
+            }
+            KeyCode::F9 => {
+                let loaded = self.game.load();
+                self.game.sounds.ui(if loaded.is_ok() { Cue::Loaded } else { Cue::Error });
+                self.renderer.cut();
+                self.say(loaded.map_or_else(|error| format!("Not loaded: {error}"), |()| "Loaded".into()));
+            }
+            KeyCode::F11 => {
+                let whole = self.window.fullscreen().is_some();
+                self.window.set_fullscreen((!whole).then_some(Fullscreen::Borderless(None)));
+                self.game.sounds.toggle(!whole);
+            }
+            KeyCode::KeyV => {
+                self.waits = !self.waits;
+                self.renderer.wait_for_screen(self.waits);
+                self.game.sounds.toggle(self.waits);
+            }
+            _ => {}
+        }
+    }
+
+    fn camera_place(&mut self) -> DVec3 {
+        let shown = self.game.pass(0.0);
+        self.eye.look(&Followed::new(self.game.me(&shown)), &self.game.scene.island, 0.0).eye
+    }
+
+    /// Goes to a place of the island at once.
+    fn go(&mut self, name: &str) {
+        let island = self.game.scene.island.clone();
+        let Some(place) = island.place(name) else { return };
+        self.renderer.cut();
+        if name == "lookout" {
+            // One exact view at one hour. The dragon waits behind the camera.
+            let view = &island.info.lookout;
+            (self.eye.yaw, self.eye.pitch, self.eye.free) = (view.yaw, view.pitch, Some(view.eye));
+            self.eye.pace = 4.0;
+            self.game.send(Command::SetHour(view.hour));
+            let back = -self.eye.ahead().with_y(0.0).normalize().as_dvec3();
+            self.game.send(Command::Move(view.eye + back * f64::from(4.0 * SCALE)));
+            return;
+        }
+        self.eye.free = None;
+        // The nest and the air in front of the cliffs look at each other.
+        let other = match name {
+            "nest" => island.place("cliffs"),
+            "cliffs" => island.place("nest"),
+            _ => None,
+        };
+        if let Some(way) = other.map(|other| other - place) {
+            (self.eye.yaw, self.eye.pitch) = (way.x.atan2(-way.z) as f32, -0.12);
+        }
+        let floor = island.floor(place + DVec3::Y) + 1.0;
+        self.game.send(Command::Move(place.with_y(place.y.max(floor))));
+    }
+
+    fn frame(&mut self) {
+        let now = Instant::now();
+        let seconds = now.duration_since(self.last).as_secs_f64();
+        self.last = now;
+        self.pace += (seconds - self.pace) * 0.05;
+
+        let wish = self.held.wish();
+        let fast = self.held.fast();
+        if self.eye.free.is_some() {
+            self.eye.fly(wish, fast, seconds.min(0.1));
+            self.game.steer(Steer { aim: self.eye.aim(0.0).with_y(0.0), ..Default::default() });
+        } else {
+            let share = if self.held.slow() { 0.4 } else { 1.0 };
+            self.game.steer(Steer {
+                // The keys for the sides bank in the air. On the ground the feet go there.
+                aim: self.eye.aim(if self.flies { wish.x * 1.1 } else { 0.0 }),
+                walk: self.eye.walk(wish) * share,
+                ahead: wish.z,
+                up: wish.y,
+                burst: fast && wish != Vec3::ZERO,
+            });
+        }
+        let shown = self.game.pass(seconds);
+        let mut dragons = self.game.dragons(seconds as f32, &shown);
+        let me = self.game.me(&shown);
+        self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
+        let camera = self.eye.look(&Followed::new(me), &self.game.scene.island, seconds);
+        self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some());
+        dragons.extend(self.game.family(seconds as f32, camera.eye));
+        let text = self.text(&shown);
+        self.window.pre_present_notify();
+        self.renderer.draw(&Frame {
+            camera,
+            hour: shown.hour,
+            time: shown.time,
+            weather: &self.game.weather,
+            dragons: &dragons,
+            text: &text,
+        });
+    }
+
+    fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {
+        const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
+        const GREEN: [f32; 4] = [0.65, 1.0, 0.7, 0.95];
+        let least = self.window.scale_factor() as f32 * 13.0;
+        let size = (self.window.inner_size().height as f32 / 68.0).max(least).round();
+        let mut lines = Vec::new();
+        let mut row = 0.0;
+        let mut add = |text: String, color: [f32; 4]| {
+            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, text });
+            row += 1.0;
+        };
+        if let Some((note, until)) = &self.note
+            && *until > Instant::now()
+        {
+            for line in note.lines().take(20) {
+                add(line.into(), [1.0, 0.85, 0.4, 1.0]);
+            }
+        }
+        if self.numbers {
+            add(format!("{:.0} fps, {:.1} ms", 1.0 / self.pace, self.pace * 1000.0), WHITE);
+            let times = self.renderer.times();
+            add(format!("{:.2} ms on the card, {:?}", times.iter().map(|time| time.1).sum::<f32>(), self.quality), WHITE);
+            for (name, time) in times {
+                add(format!("{time:\u{2007}>5.2}  {name}"), GREEN);
+            }
+            add(format!("{:\u{2007}>5.2}  simulation tick", self.game.tick_time), GREEN);
+            add(format!("{:02}:{:02}", shown.hour as u32, (shown.hour.fract() * 60.0) as u32), WHITE);
+            add(self.audio.status(), WHITE);
+            if let Some(dragon) = self.game.me(shown) {
+                let p = dragon.pose.position;
+                add(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z), WHITE);
+                add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
+                add(format!("strength {:.0}%", dragon.reserve * 100.0), WHITE);
+            }
+        }
+        if self.help {
+            add(String::new(), WHITE);
+            for line in keys::HELP {
+                add((*line).into(), WHITE);
+            }
+        }
+        lines
+    }
+}

@@ -1,0 +1,175 @@
+//use fullscreen
+//use sky
+//use shadows
+//use air
+// Light on everything solid, the haze in front of it, and the sky behind it.
+
+@group(1) @binding(0) var depth_map: texture_depth_2d;
+@group(1) @binding(1) var color_map: texture_2d<f32>;
+@group(1) @binding(2) var shape_map: texture_2d<f32>;
+@group(1) @binding(3) var corners: texture_2d<f32>;
+@group(1) @binding(4) var shadow_maps: texture_depth_2d_array;
+@group(1) @binding(5) var shade_map: texture_2d<f32>;
+@group(1) @binding(6) var cloud_shade: texture_2d<f32>;
+@group(1) @binding(7) var sky: texture_2d<f32>;
+@group(1) @binding(8) var air: texture_3d<f32>;
+@group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
+
+const TAPS: i32 = 8;
+
+/// Stars of one size: at most one in each cell of a grid around the eye.
+fn stars_of(way: vec3f, cells: f32, share: f32, radius: f32, seed: u32) -> vec3f {
+    let q = way * cells;
+    let cell = floor(q);
+    let key = bitcast<vec3u>(vec3i(cell)) + seed;
+    let luck = random3(key);
+    if luck.x > share { return vec3f(0.0); }
+    let middle = random3(key + 77u) * 0.5 + 0.25;
+    // For each bright star there are many faint ones.
+    let light = min(0.022 / pow(luck.y + 0.004, 0.75), 1.4);
+    let color = mix(vec3f(1.0, 0.80, 0.60), vec3f(0.68, 0.84, 1.0), luck.z);
+    return color * light * smoothstep(radius, 0.0, distance(q - cell, middle));
+}
+
+/// The night sky turns with the hour around the pole.
+fn stars(way: vec3f) -> vec3f {
+    let turn = atan2(g.to_sun.x, g.to_sun.y);
+    let c = cos(turn);
+    let s = sin(turn);
+    let q = vec3f(way.x * c - way.y * s, way.x * s + way.y * c, way.z);
+    // The Milky Way: a band around the whole sky, brightest at its middle, with dust in front.
+    let across = dot(q, vec3f(0.48, 0.60, 0.64));
+    let along = atan2(dot(q, vec3f(0.80, -0.60, 0.0)), dot(q, vec3f(0.384, 0.512, -0.768)));
+    let at = vec2f(along, across);
+    let wide = noises(at, 2.0944, 0.0);
+    let fine = noises(at + 0.37, 0.69813, 0.0);
+    let core = 0.35 + 0.65 * exp(-along * along * 0.7);
+    let bent = across + (wide.r - 0.5) * 0.16;
+    let band = exp(-bent * bent * 38.0) * core;
+    let dust = smoothstep(0.42, 0.72, wide.g * 0.5 + fine.r * 0.5 + 0.22 * exp(-bent * bent * 260.0));
+    let glow = band * (0.45 + 0.9 * fine.g) * (1.0 - 0.80 * dust);
+    var light = mix(vec3f(0.55, 0.68, 1.0), vec3f(1.0, 0.80, 0.62), core * core * 0.7) * glow * 0.036;
+    light += stars_of(q, 75.0, 0.05, 0.13, 0u);
+    light += stars_of(q, 170.0, 0.09 + 0.45 * glow, 0.22, 900u) * 0.55;
+    return light;
+}
+
+/// Thin clouds of ice far above all others.
+fn feathers(way: vec3f, behind: vec3f) -> vec3f {
+    let t = (9000.0 - g.eye.y) / way.y;
+    let p = g.eye.xz + way.xz * t + g.drift * 0.6;
+    let foot = t * 0.0012 / max(way.y, 0.05);
+    // The wind up there turns slowly from place to place. Only the widest waves of the noise may bend
+    // the strands, because small ones would make them look like marble.
+    let bent = p + (noises(p, 71000.0, 71000.0 / 10.0).rg - 0.5) * 21000.0;
+    let along = dot(bent, vec2f(0.92, 0.39));
+    let across = dot(bent, vec2f(-0.39, 0.92));
+    // Soft patches, and fibres in them that get finer and longer.
+    let place = noises(p + 8000.0, 67000.0, foot).r;
+    let tuft = noises(vec2f(along * 0.45, across) + 3000.0, 19000.0, foot).g;
+    let fibres = noises(vec2f(along * 0.16, across), 11000.0, foot).r * 0.55 + noises(vec2f(along * 0.10, across) + 700.0, 4700.0, foot).b * 0.45;
+    let body = smoothstep(0.40, 0.86, tuft * 0.55 + place * 0.45 + (fibres - 0.5) * 0.42);
+    let much = body * (0.45 + 0.75 * fibres) * smoothstep(0.015, 0.20, way.y) * 0.62;
+    let c = dot(way, g.to_light);
+    let sun = g.light * (0.105 + 0.14 * pow(saturate(c), 9.0)) * smoothstep(-0.04, 0.10, g.to_light.y);
+    return mix(behind, sun + ambient_on(vec3f(0.0, 1.0, 0.0)) / PI * 0.42, much);
+}
+
+fn sky_at(way: vec3f) -> vec3f {
+    let height = eye_height();
+    var light = textureSampleLevel(sky, smooth_repeat, sky_uv(way, height), 0.0).rgb;
+    if way.y > 0.015 { light = feathers(way, light); }
+    if way.y > -0.02 {
+        let up = max(way.y, 0.01);
+        let left = exp(-RAYLEIGH * 8.0 / up * 0.9 - MIE * g.haze * 1.2 / up - g.mist * 0.075 * exp(-height / 0.075) / up);
+        let near_sun = dot(way, g.to_sun);
+        light += SUN * 42.0 * left * smoothstep(0.999955, 0.999972, near_sun);
+        let near_moon = dot(way, g.to_moon);
+        if near_moon > 0.99995 {
+            // The side of the moon that faces the sun is bright.
+            let out = (way - g.to_moon * near_moon) / 0.0096;
+            let n = normalize(out - g.to_moon * sqrt(max(1.0 - dot(out, out), 0.0)));
+            light += vec3f(1.2, 1.15, 1.05) * left * (saturate(dot(n, g.to_sun)) + 0.02) * smoothstep(0.99995, 0.999956, near_moon);
+        }
+        let dark = saturate(-g.to_sun.y * 6.0 + 0.1);
+        if dark > 0.0 { light += stars(way) * left * dark; }
+    }
+    return light;
+}
+
+/// The occlusion of the four nearest pixels of the smaller picture, if they are as far away.
+fn corner_shade(uv: vec2f, depth: f32) -> f32 {
+    let size = vec2f(textureDimensions(corners));
+    let at = uv * size - 0.5;
+    let low = floor(at);
+    let f = at - low;
+    var sum = 0.0;
+    var weight = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let o = vec2f(f32(i & 1), f32(i >> 1));
+        let q = clamp(low + o, vec2f(0.0), size - 1.0);
+        let c = textureLoad(corners, vec2u(q), 0).rg;
+        let near = abs(g.near / depth - c.g) / (g.near / depth);
+        let w = (1.0 - abs(o.x - f.x)) * (1.0 - abs(o.y - f.y)) * exp(-near * 40.0) + 1e-4;
+        sum += c.r * w;
+        weight += w;
+    }
+    return sum / weight;
+}
+
+@fragment
+fn fragment(corner: Corner) -> @location(0) vec4f {
+    let pixel = vec2u(corner.position.xy);
+    let depth = textureLoad(depth_map, pixel, 0);
+    if depth == 0.0 {
+        return vec4f(sky_at(normalize(away(corner.uv, 0.5))), 1.0);
+    }
+    let p = away(corner.uv, depth);
+    let far = length(p);
+    let way = p / far;
+    let c = textureLoad(color_map, pixel, 0);
+    let s = textureLoad(shape_map, pixel, 0);
+    let n = unpack_direction(s.xy * 2.0 - 1.0);
+    let world = p + g.eye;
+
+    // How open the place is: small dents, corners in the picture, and leaves above.
+    let above = max(world.y - land_at(world.xz), 0.0);
+    let canopy = textureSampleLevel(land_canopy, smooth_clamp, (world.xz + HALF_LAND) / (2.0 * HALF_LAND), 0.0).rg;
+    let under = canopy.r * saturate(1.0 - above / max(canopy.g * 64.0, 1.0));
+    let shade = corner_shade(corner.uv, depth);
+    // Leaves know themselves how deep in the crown they are.
+    let open = min(c.a, shade) * (1.0 - select(0.62, 0.30, s.w > 0.1 && s.w <= 0.9) * under);
+
+    let clouds = cloud_shadow(world);
+    let skin = s.w > 0.9;
+    let leaf = s.w > 0.1 && !skin;
+    let direct = sun_on(p, n, leaf, corner.position.xy, TAPS) * clouds;
+    let nl = dot(n, g.to_light);
+    var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
+    var result = c.rgb * light;
+    if s.w > 0.1 {
+        // Leaves glow when the light is behind them, and the skin of wings glows red.
+        let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.55, 0.62, 0.22), skin);
+        let behind = pow(saturate(dot(way, g.to_light)), 5.0);
+        let through = s.w * (1.25 * saturate(-nl * 0.7 + 0.50) + 1.4 * behind);
+        result += c.rgb * tint * g.light * direct * through / PI * c.a;
+    }
+    result += g.light * direct * shine(n, -way, g.to_light, s.z) * c.a;
+
+    // Light of the sky. Light also bounces between bright surfaces, so their corners are less dark.
+    let bounced = max(vec3f(open), ((open * (2.0404 * c.rgb - 0.3324) - (4.7951 * c.rgb - 0.6417)) * open + (2.7552 * c.rgb + 0.6903)) * open);
+    let around = ambient_on(n) * mix(vec3f(1.0), vec3f(0.95, 1.0, 0.72), under);
+    result += c.rgb * around / PI * bounced;
+    if leaf {
+        // Light from the sky and from leaves around, which goes through many of them.
+        let within = ambient_on(-n) * 0.5 + vec3f(0.55, 0.75, 0.20) * g.light * clouds * saturate(g.to_light.y) * 0.22;
+        // Between needles it finds gaps, though each needle lets little through.
+        result += c.rgb * within / PI * mix(s.w, 0.50, 0.6) * open;
+    }
+    let edge = pow(1.0 - saturate(dot(n, -way)), 5.0);
+    let mirror = reflect(way, n);
+    result += ambient_on(normalize(mirror + n)) / PI * (0.04 + 0.96 * edge * square(1.0 - s.z)) * open * open * 0.45;
+
+    if g.under > 0.0 { return vec4f(through_water(result, far), 1.0); }
+    return vec4f(through_air(result, corner.uv, far), 1.0);
+}

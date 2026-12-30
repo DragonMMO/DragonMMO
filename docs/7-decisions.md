@@ -1,0 +1,78 @@
+# Decisions
+
+Most of the design is still open. This page says how firm each thing is, so that nobody builds on sand or argues about something that was settled long ago.
+
+- **Settled**: the project is built on it. Changing it needs a very good reason.
+- **Assumed**: a first idea that is written down or built, so that work can go on. Better ideas are welcome.
+- **Open**: nobody has decided. Don't build something large on a guess.
+
+To move something, open an issue or change this page in a pull request, and say what it would touch.
+
+## Settled
+
+| Topic | Decision |
+|---|---|
+| Who you play | A dragon. No humans and no riders |
+| First goal | A singleplayer demo with one island and one species |
+| Science | Plausible biology and real physics. Every exception is in the [list of cheats](2-flight-and-biology.md#the-cheats) |
+| Air | It stands still for dragons. No wind, gusts or thermals push the player around |
+| Structure | A simulation without a window, and a client. They only talk through commands and snapshots |
+| Technology | Rust, wgpu on Vulkan, our own engine. Libraries for windowing, entities and audio devices |
+| Platforms | Windows and Linux |
+| Assets | [No third-party assets](../CREDITS.md#the-rule), whatever their licence. Everything is made for this project. Fonts with an open licence and code libraries are allowed |
+| Large assets | Not in Git. They are [packs in a release](../CONTRIBUTING.md#large-assets), and `assets/packs.ron` says which ones fit the code |
+| Licence | [MIT](../LICENSE) for code, art and sound. Origins are in [Credits](../CREDITS.md) |
+
+## Assumed
+
+| Topic | For now | Where |
+|---|---|---|
+| Two ways to move | Key poses are the default, trained reflexes are one key away. One of them should go in the end | [Flight](2-flight-and-biology.md#how-a-dragon-moves) |
+| Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
+| Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
+| Needs | Health, burst, energy and water. Only burst exists | [Biology](2-flight-and-biology.md#body) |
+| Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
+| Other life | Fish, a grazing herd and one rival dragon | [Demo](4-demo.md#in-the-demo) |
+| The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
+| Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
+| Music | None, only a natural soundscape | [Sound](5-sound.md) |
+| Online shape | 64-128 players on a server, one server process for each world | [Demo](4-demo.md#build-order) |
+
+## Open
+
+**The game**
+
+| Question | Holds up |
+|---|---|
+| What does eating, drinking and growing feel like, and how long does growing up take? | Needs and growth |
+| How do dragons fight in the air, and what ends a fight? | Abilities, rival |
+| What does dying cost, and where do you come back? | Nest, saves |
+| What is there to do for an adult that rules the summit? | The arc |
+| Does it matter whether a dragon is male or female? Both models exist | Growth, later genetics |
+| Will there be more species, and must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
+| How much does the screen tell you, and how much does the dragon show? | HUD |
+
+**Look and name**
+
+| Question | Holds up |
+|---|---|
+| Realistic like a wildlife film, or slightly stylised? | All new art |
+| What is the real name? | Anything public |
+
+**Technology**
+
+| Question | Holds up |
+|---|---|
+| Who has a midrange PC for measuring? | Milestones 2 and 3 |
+| Do bodies have to collide with each other, and does that need a physics library? | Combat, herd |
+| Which network library? QUIC through `quinn` is the first candidate | Online play |
+| Should players be able to add their own content? | Data formats |
+
+**The community**
+
+Pull requests can come at any time now, so these are urgent.
+
+| Question | Why it matters |
+|---|---|
+| Who looks after which module, and who merges? | Reviews |
+| How do we settle a disagreement about design? | Everything above |

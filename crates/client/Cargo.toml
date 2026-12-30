@@ -1,0 +1,26 @@
+[package]
+name = "client"
+description = "The game program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dragon_core.workspace = true
+flight.workspace = true
+protocol.workspace = true
+render.workspace = true
+rig.workspace = true
+sim.workspace = true
+world.workspace = true
+glam.workspace = true
+serde.workspace = true
+winit = "0.30.13"
+claxon = "0.4.3"
+cpal = "0.18.2"
+rtrb = "0.4.1"
+
+[dev-dependencies]
+hound = "3.5.1"

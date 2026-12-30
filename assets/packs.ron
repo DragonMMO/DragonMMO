@@ -1,0 +1,27 @@
+// The packs of large assets that fit this version of the code. `tools fetch` gets them, and `tools pack` writes this
+// file. Don't edit the packs by hand.
+(
+    source: "https://github.com/djgrothe98/DragonMMO/releases/download/assets/",
+    packs: {
+        "dragon": (
+            sha256: "66392b08eae81df859ca855d2e015306a69488f8be5cf6cf3f73a522723f8784",
+            bytes: 565733505,
+        ),
+        "island": (
+            sha256: "6a4b9300a54bf73618d8e1337768c088b8494da50681bcf77fd7f9ca012b2b5d",
+            bytes: 123669732,
+        ),
+        "models": (
+            sha256: "b4633c131c6ca40eb1d80e44a86115d1fd46c65c80600ae1b3ed85328a42fee4",
+            bytes: 283103788,
+        ),
+        "sounds": (
+            sha256: "0d5b302dfbf1afdb1704dd43dc623ed3ab974a5ad18ba6177b5a9e6f7e842ae3",
+            bytes: 26652352,
+        ),
+        "textures": (
+            sha256: "39c42be71b97cc6a590e0e65943c8c3ff74ecacba434107b04cb403af826d288",
+            bytes: 347565759,
+        ),
+    },
+)

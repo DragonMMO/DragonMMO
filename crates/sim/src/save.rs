@@ -1,0 +1,97 @@
+//! Saves hold the whole state of a simulation, and a version for when that changes.
+
+use bevy_ecs::prelude::*;
+use dragon_core::{EntityId, PlayerId};
+use flight::{Anatomy, Steer, Style};
+use serde::{Deserialize, Serialize};
+
+use super::{Body, Clock, Id, NextId, Pilot, Simulation, Wish};
+
+/// Raise it whenever [`Save`] changes.
+const VERSION: u32 = 5;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Save {
+    version: u32,
+    clock: Clock,
+    next: u64,
+    dragons: Vec<Dragon>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Dragon {
+    id: EntityId,
+    pilot: Option<PlayerId>,
+    wish: Steer,
+    mass: f32,
+    state: flight::Dragon,
+    style: Style,
+}
+
+#[derive(Debug)]
+pub enum SaveError {
+    Damaged,
+    /// Made by a version that this one can't read.
+    Version(u32),
+}
+
+impl std::fmt::Display for SaveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Self::Damaged => write!(f, "the save is damaged"),
+            Self::Version(version) => write!(f, "the save has version {version}, and this game reads {VERSION}"),
+        }
+    }
+}
+
+impl std::error::Error for SaveError {}
+
+impl Save {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        postcard::to_stdvec(self).expect("a save has nothing that can't be written")
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, SaveError> {
+        let (version, _) = postcard::take_from_bytes::<u32>(bytes).map_err(|_| SaveError::Damaged)?;
+        if version != VERSION {
+            return Err(SaveError::Version(version));
+        }
+        postcard::from_bytes(bytes).map_err(|_| SaveError::Damaged)
+    }
+}
+
+impl Simulation {
+    pub fn save(&mut self) -> Save {
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body)>();
+        let mut dragons: Vec<Dragon> = all
+            .iter(&self.world)
+            .map(|(id, pilot, wish, body)| Dragon {
+                id: id.0,
+                pilot: pilot.map(|pilot| pilot.0),
+                wish: wish.0,
+                mass: body.anatomy.mass,
+                state: body.dragon.clone(),
+                style: body.style,
+            })
+            .collect();
+        dragons.sort_by_key(|dragon| dragon.id);
+        Save { version: VERSION, clock: self.world.resource::<Clock>().clone(), next: self.world.resource::<NextId>().0, dragons }
+    }
+
+    /// Puts everything back as it was.
+    pub fn load(&mut self, save: &Save) {
+        let old: Vec<Entity> = self.world.query_filtered::<Entity, With<Id>>().iter(&self.world).collect();
+        for entity in old {
+            self.world.despawn(entity);
+        }
+        self.world.insert_resource(save.clock.clone());
+        self.world.insert_resource(NextId(save.next));
+        for dragon in &save.dragons {
+            let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
+            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body));
+            if let Some(pilot) = dragon.pilot {
+                new.insert(Pilot(pilot));
+            }
+        }
+    }
+}

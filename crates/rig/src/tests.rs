@@ -1,0 +1,176 @@
+use dragon_core::TICK;
+use flight::anatomy::{ADULT, HATCHLING, SCALE};
+use flight::{Around, Floor, Goal, Poses, Steer};
+use world::island::Island;
+use world::skin::Skin;
+
+use super::cast::{Actor, Cast};
+use super::*;
+
+struct Plain;
+
+impl Around for Plain {
+    fn floor(&self, _: DVec3) -> Floor {
+        Floor { height: 0.0, up: Vec3::Y }
+    }
+    fn water(&self, _: DVec3) -> Option<f64> {
+        None
+    }
+    fn wall(&self, _: DVec3) -> Option<(f32, Vec3)> {
+        None
+    }
+}
+
+fn model() -> (Skin, Rig) {
+    let skin = Skin::load("../../assets/models/dragon.skin").unwrap();
+    let rig = Rig::new(&skin.bones).unwrap();
+    (skin, rig)
+}
+
+#[test]
+fn a_standing_dragon_looks_like_the_model_at_rest() {
+    let (skin, rig) = model();
+    let anatomy = Anatomy::new(MODEL);
+    let dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+    let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut Motion::default(), 1.0 / 60.0);
+    for (bone, moved) in skin.bones.iter().zip(&bones) {
+        // Its wings are closed, and its mouth is shut.
+        if ["wing", "tongue"].iter().any(|name| bone.name.starts_with(name)) {
+            continue;
+        }
+        let rest = Vec3A::from(bone.at.lerp(bone.young, anatomy.young()));
+        let at = moved.transform_point3a(rest) + ROOT;
+        assert!(at.distance(rest) < 0.03, "{} {at} {rest}", bone.name);
+    }
+}
+
+/// Follows a dragon that walks, runs, leaps and falls, and gives all its bones.
+fn follow(mass: f32, mut each: impl FnMut(&Dragon, &[Affine3A], &[Affine3A])) {
+    let (_, rig) = model();
+    let anatomy = Anatomy::new(mass);
+    let mut dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+    let mut motion = Motion::default();
+    let mut last: Option<Vec<Affine3A>> = None;
+    for tick in 0..900 {
+        let walk = [Vec3::NEG_Z * 0.4, Vec3::NEG_Z, Vec3::X, Vec3::NEG_Z][tick / 225];
+        let steer = Steer { aim: walk, walk, burst: tick > 675, up: f32::from(tick > 800), ahead: 0.0 };
+        let goal: Goal = steer.goal(&dragon, &anatomy);
+        dragon.step(&anatomy, &Plain, &goal);
+        let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
+        if let Some(last) = &last {
+            each(&dragon, last, &bones);
+        }
+        last = Some(bones);
+    }
+}
+
+#[test]
+fn nothing_jumps_and_nothing_comes_apart() {
+    let (skin, _) = model();
+    for mass in [HATCHLING, 980.0, ADULT] {
+        let size = Anatomy::new(mass).size;
+        // A paw, its toes and the whole body may turn at once.
+        let most = 40.0 * TICK as f32 / Anatomy::new(mass).pace.sqrt();
+        let (mut worst, mut who) = (0.0, String::new());
+        follow(mass, |dragon, last, now| {
+            for (i, (a, b)) in last.iter().zip(now).enumerate() {
+                assert!(b.is_finite());
+                let turn =
+                    Quat::from_mat3a(&(a.matrix3 / size)).normalize().angle_between(Quat::from_mat3a(&(b.matrix3 / size)).normalize());
+                if turn > worst {
+                    (worst, who) = (turn, format!("{} {:?} {:.2}", skin.bones[i].name, dragon.mode, dragon.since));
+                }
+            }
+        });
+        println!("{mass} kg: at most {worst:.2} radians in a tick, {who}");
+        assert!(worst < most, "{who} turned {worst} radians in one tick");
+    }
+}
+
+#[test]
+fn planted_toes_do_not_slide() {
+    let (skin, _) = model();
+    let toe = skin.bones.iter().position(|bone| bone.name == "f_toe2_b.R").unwrap();
+    let tip = Vec3A::from(skin.bones[toe].at);
+    let mut origin = DVec3::ZERO;
+    let (mut slid, mut ticks) = (0.0, 0);
+    let mut planted = 0;
+    follow(ADULT, |dragon, last, now| {
+        planted = if dragon.legs.feet[0].planted { planted + 1 } else { 0 };
+        if planted > 12 {
+            let moved = (now[toe].transform_point3a(tip) - last[toe].transform_point3a(tip)).as_dvec3() + dragon.position - origin;
+            slid += moved.length();
+            ticks += 1;
+        }
+        origin = dragon.position;
+    });
+    let speed = slid / (f64::from(ticks) * TICK);
+    println!("toes on the ground move {speed:.3} m/s over {ticks} ticks");
+    assert!(speed < 0.12 * f64::from(SCALE.sqrt()), "{speed}");
+}
+
+#[test]
+fn heads_of_all_ages_have_room_between_closed_wings() {
+    let (skin, rig) = model();
+    let poses: Poses = world::read_text("../../assets/data/poses.ron").unwrap();
+    // Corners that mostly follow some bones.
+    let on = |names: &[&str]| -> Vec<usize> {
+        let follows = |i: usize, k: usize| {
+            let corner = &skin.corners[i];
+            corner.weights[k] > 140 && names.iter().any(|name| skin.bones[usize::from(corner.bones[k])].name.starts_with(name))
+        };
+        (0..skin.corners.len()).filter(|&i| (0..4).any(|k| follows(i, k))).collect()
+    };
+    let (skull, wrists) = (on(&["head"]), on(&["wing_hand", "wing_thumb", "wing_forearm"]));
+    for mass in [HATCHLING, 980.0, ADULT] {
+        let anatomy = Anatomy::new(mass);
+        let place = |bones: &[Affine3A], i: usize| {
+            let corner = &skin.corners[i];
+            let at = Vec3A::from(Vec3::from(corner.position).lerp(skin.young[i].position.into(), anatomy.young()));
+            (0..4).map(|k| bones[usize::from(corner.bones[k])].transform_point3a(at) * f32::from(corner.weights[k]) / 255.0).sum::<Vec3A>()
+        };
+        let mut nearest = f32::MAX;
+        // It looks around while it stands, and to its side while it walks.
+        for walk in [Vec3::ZERO, Vec3::X] {
+            let mut dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+            let mut motion = Motion::default();
+            for tick in 0..1500 {
+                let goal = Steer { aim: Vec3::NEG_Z, walk, ..Default::default() }.goal(&dragon, &anatomy);
+                dragon.soar(&anatomy, &poses, &Plain, &goal);
+                let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
+                if tick % 15 > 0 {
+                    continue;
+                }
+                let skull: Vec<Vec3A> = skull.iter().step_by(9).map(|&i| place(&bones, i)).collect();
+                for wrist in wrists.iter().step_by(4).map(|&i| place(&bones, i)) {
+                    nearest = skull.iter().map(|p| p.distance(wrist) / anatomy.size).fold(nearest, f32::min);
+                }
+            }
+        }
+        println!("{mass} kg: {nearest:.2} sizes between its head and its wings");
+        assert!(nearest > 0.12, "the wings of {mass} kg touch its head");
+    }
+}
+
+#[test]
+fn the_family_at_the_lookout_stands_on_the_rocks() {
+    let (skin, rig) = model();
+    let island = Island::load("../../assets/island".as_ref()).unwrap();
+    let actors: Vec<Actor> = world::read_text("../../assets/data/lookout.ron").unwrap();
+    let mut cast = Cast::new(actors.clone(), &island);
+    let shown = cast.show(&rig, island.info.lookout.eye, 0.0);
+    assert_eq!(shown.len(), 5);
+    for (one, actor) in shown.iter().zip(&actors) {
+        // The first bone is only the origin of the model. No skin follows it.
+        for (bone, moved) in skin.bones.iter().zip(&one.bones).skip(1) {
+            let grown = if one.female { bone.female } else { bone.at };
+            let at = one.at + moved.transform_point3(grown.lerp(bone.young, one.young)).as_dvec3();
+            let above = at.y - island.floor(at.with_y(1e4));
+            assert!(above > -0.15, "{}: {} is {above:.2} m above the ground", actor.name, bone.name);
+            if bone.name.contains("toe1_a") {
+                assert!(above < 0.25, "{}: {} is {above:.2} m above the ground", actor.name, bone.name);
+            }
+        }
+    }
+    assert!(cast.show(&rig, DVec3::ZERO, 0.0).is_empty(), "nobody sees them from there");
+}

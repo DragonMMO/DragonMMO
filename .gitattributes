@@ -1,0 +1,16 @@
+# The same line ends on every system, and files that aren't text stay as they are.
+* text=auto eol=lf
+*.tile binary
+*.model binary
+*.skin binary
+*.tex binary
+*.mind binary
+*.bin binary
+*.npz binary
+*.blend binary
+*.glb binary
+*.fbx binary
+*.png binary
+*.mp4 binary
+*.flac binary
+*.ttf binary

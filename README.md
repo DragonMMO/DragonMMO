@@ -1,0 +1,106 @@
+# DragonMMO
+
+*A community project. The name is a working title.*
+
+![A hatchling and an adult dragon](art/dragon/renders/dragon_family.png)
+
+You are a dragon. You hatch in a sea cliff, learn to fly, hunt, grow and hold territory in a living world. Flight comes from weight, lift and muscle, and the rest of the biology should follow from it.
+
+The first goal is a **small singleplayer demo on one island**, built so that it can become an online world later. Many design decisions are [still open](docs/7-decisions.md), and that is where you come in.
+
+**Core rule: no third-party assets.** Every model, texture, sound and font is [made for this project](CREDITS.md#the-rule), whatever the licence of the other one says.
+
+## Status
+
+**You can be a dragon and fly around a whole island, but there is nothing to do there yet.**
+
+What we need most right now:
+
+1. **Contributor structure & organization** IN PROGRESS, if you have ideas on how to improve the contribution format and organization please post on Discord!
+2. **Gameplay Ideas** Please post on discord, or adjust documentation for plans and submit that as a PR!
+3. **Modules built out** the gameplay is still extremely early, see below for modules to be built out and improved. 
+4. **A midrange PC** to measure performance
+
+
+**[The tracker](STATUS.md)** says who can do each of these, what is free to take, what comes next, and how far each milestone is.
+
+| Works | Doesn't exist yet |
+|---|---|
+| Walking, running, leaping, flying, diving, landing and swimming at any age | Food, water, health and growing up by eating |
+| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Animals and other dragons with a mind of their own |
+| Sky, clouds, sea, day and night, three quality levels | Fighting, breath and other abilities |
+| Sound for movement, voice and places | Menus, a real HUD, guidance for new players |
+| Save and load, and a simulation that takes several players | A server, and playing together |
+
+## How it fits together
+
+The game is two halves that only talk through messages, even in singleplayer. That is what makes online play possible later, and what lets people work on both sides at once.
+
+```
+   assets/  island, models, textures, sounds, numbers   <-- made by --  tools, trainer, art/
+      |
+      v
+   client                                      sim
+   window, input, camera,   -- commands -->    the truth: dragons, time, saves
+   text on screen, sound    <-- snapshots --   (no window, no graphics card)
+      |                                          |
+      +-- rig      pose to bones                 +-- flight   how a dragon moves
+      +-- render   everything on the GPU         +-- world    the land and its data
+```
+
+It is written in Rust with our own engine on top of wgpu. More in [Architecture](docs/1-architecture.md).
+
+## Modules
+
+Each area can be worked on without waiting for the others. [Modules](docs/6-modules.md) says what each one owns, how it talks to the rest, how to test it alone, and where we still get in each other's way.
+
+| Area | Where | State |
+|---|---|---|
+| Flight and movement | `crates/flight`, `crates/trainer` | Playable |
+| Dragon model and rig | `art/dragon`, `crates/rig` | Playable |
+| Island and world data | `crates/world`, `crates/tools/src/island` | Playable |
+| Plants, rocks and ground | `assets/models`, `assets/textures`, `crates/tools` | Playable |
+| Rendering | `crates/render` | Playable |
+| Sound | `crates/client/src/sound`, `assets/sounds` | Playable |
+| Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
+| Controls, camera and UI | `crates/client` | Controls work, UI is only text |
+| Needs and growth | none yet | Open |
+| Abilities and combat | none yet | Open |
+| Animals and rival dragons | none yet | Open |
+| Online play | none yet | After the demo |
+
+## Run it
+
+You need [Rust](https://rustup.rs) and a graphics card with a current Vulkan driver, on Windows or Linux. Choose a folder for the build output first, because the one in `.cargo/config.toml` is for one particular PC. In PowerShell:
+
+```powershell
+$env:CARGO_TARGET_DIR = "C:\dragon-build"
+cargo run --release -p tools -- fetch
+cargo run --release
+```
+
+The second line downloads the [large assets](CONTRIBUTING.md#large-assets), about 780 MB. Run it again after each `git pull`: it gets only what has changed.
+
+On Linux, set the same variable with `export`, and install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
+
+Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. **F1 shows every key**, and Esc frees the mouse.
+
+## Docs
+
+| Page | What is in it |
+|---|---|
+| [Status](STATUS.md) | The tracker: needs, milestones and known gaps |
+| [Contributing](CONTRIBUTING.md) | Setting up, picking work, tools and checks |
+| [Architecture](docs/1-architecture.md) | The two halves, the crates and the rules |
+| [Modules](docs/6-modules.md) | Who can work on what at the same time |
+| [Decisions](docs/7-decisions.md) | What is settled, assumed and open |
+| [Demo](docs/4-demo.md) | What the first demo should be, and the milestones |
+| [Flight and biology](docs/2-flight-and-biology.md) | The science, the cheats and the numbers |
+| [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |
+| [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
+| [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |
+| [Credits](CREDITS.md) | Where every asset comes from, and libraries |
+
+## Licence
+
+[MIT](LICENSE), for code, art and sound.

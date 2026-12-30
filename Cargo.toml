@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/client"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# `core` would hide Rust's own `core`, so the crate in crates/core is called `dragon_core`.
+dragon_core = { path = "crates/core" }
+protocol = { path = "crates/protocol" }
+world = { path = "crates/world" }
+flight = { path = "crates/flight" }
+rig = { path = "crates/rig" }
+sim = { path = "crates/sim" }
+render = { path = "crates/render" }
+
+bytemuck = { version = "1.25", features = ["derive", "extern_crate_alloc"] }
+glam = { version = "0.34", features = ["serde", "bytemuck"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
+png = "0.18"
+
+[profile.release]
+debug = "line-tables-only"
+incremental = true
+
+# Terrain generation, simulation and asset loading are slow without optimisation.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

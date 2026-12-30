@@ -1,0 +1,50 @@
+# Sound
+
+The island has a natural soundscape with no music. Every effect and ambience recording came from OpenAI Sound. The edited recordings (`assets/sounds`) ship with the game. Playback needs no network connection, generation tool or account.
+
+## Listen
+
+| Key | What to listen for |
+|---|---|
+| R | Call. The jaw follows the call, and nearby birds go quiet for a few seconds. Allow 5.5 seconds between calls. This is a local effect with no gameplay cost. |
+| [ and ] | Change the dragon's age. Compare the weight of its steps and the pitch of its breathing. The youngest dragons have their own calls. |
+| 4, 5 and 6 | Compare the beach, the lake and the meadow. Use T and G to change the hour. Listen for the night chorus beside fresh water. |
+| F | Leave the dragon with the free camera. Turn to place it in one ear, put a ridge between you and it, or take the camera underwater. |
+| M | Mute or restore the sound. |
+| - and = | Lower or raise the volume by five percentage points. The number pad works too. Changing volume also lifts the mute. |
+| F3 | Show volume, mute and device status. |
+| F5 | Reload [the mix](../assets/data/audio.ron) while playing. |
+
+The game remembers volume and mute in `DragonMMO/volume.txt` beside the world save. Losing focus fades the sound out unless `mute_unfocused` is false. A missing output device leaves the game playable. The client tries to reconnect every five seconds.
+
+## What makes the sound change
+
+- **Flight.** The shoulder angles drive downstrokes and recovery strokes. Opening and folding the wings, pulling out of a dive and sweeping close to rock or trees have separate sounds. The rush over the wings changes with speed, bank and load.
+- **Contact.** Each paw samples the material under it. The eight sounds are turf, leaf litter, mud, gravel, sand, stone, bare earth and shallow water. Each has five variations. A landing combines one impact with the surface. Swimming follows the paddle stroke, with a wake that grows with speed.
+- **Voice.** Breathing follows the same phase that moves the chest. Exertion and the remaining burst reserve change the breathing. A call leaves a pause before the next breath.
+- **Place.** The camera hears direction and distance. In chase view, the ground and water sounds stay near the body. Wind exposure, tree cover, sunlight and nearby shorelines shape the ambience. The nest and steep walls reflect sound. The underwater mix muffles the world while leaving interface cues clear.
+
+## Adjust the mix
+
+The six gains in `audio.ron` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. F5 keeps the previous mix if a gain is invalid. Restart to hear changes to the FLAC files themselves.
+
+[The sound bank](../crates/client/src/sound/bank.rs) lists 16 looping layers and 110 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 25 MiB. Loops have their crossfades baked in. For a replacement, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
+
+[The client](../crates/client/src/sound) decodes the files once at startup. It reads contacts and wing motion on each received simulation tick, including ticks between pictures. Snapshots carry the impact speed and paddle phase. The simulation and save file contain no audio state. A bounded queue feeds the stereo mixer, which plays up to 32 individual sounds over the loops. The device callback needs no file access, lock or allocation.
+
+## Check a change
+
+Run `cargo test --release --locked -p client sound::` to check the sound bank, loop seams, events, spatial mix, volume and peak limits. The tests work without a sound card or window.
+
+For a listening pass, give either test a fresh output path. These PowerShell commands write stereo 48 kHz WAV files into the system temporary directory. They use the gains from `audio.ron` and leave personal volume settings alone.
+
+```powershell
+$env:DRAGON_SOUND_CAPTURE = Join-Path $env:TEMP "Dragon-flight.wav"
+$env:DRAGON_AMBIENCE_CAPTURE = Join-Path $env:TEMP "Dragon-island.wav"
+cargo test --release --locked -p client sound::tests:: -- --nocapture
+Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE
+```
+
+The flight includes a call, run, launch, climb, dive, landing, swim and a visit to the nest. The island recording spends eight seconds each at the beach, in trees, by a river, at the lake, in the meadow, underwater, in the cave and on the summit. The tests refuse to overwrite an existing recording.
+
+Run `cargo test --release --locked -p client output_device_consumes_silent_frames -- --ignored` to check that the default device consumes buffers without playing sound.

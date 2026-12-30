@@ -1,0 +1,93 @@
+//! Tools for making and checking what the game needs.
+
+mod blocks;
+mod dragon;
+mod film;
+mod flowers;
+mod island;
+mod models;
+mod packs;
+mod picture;
+mod pops;
+mod portraits;
+mod rocks;
+mod shots;
+mod speed;
+mod textures;
+mod twigs;
+
+use std::path::{Path, PathBuf};
+
+const HELP: &str = "\
+cargo run --release -p tools -- <what>
+
+  fetch [pack]...   gets the large assets that fit this version. Without a name it gets all that the game
+                    needs. The pack dragon is for work on the model. The word replace puts files back that
+                    were changed here, and from <folder> takes the packs out of a folder
+  pack <folder>     makes packs of the large assets that have changed
+  island [folder]   makes the island in assets/island, and pictures of it in the folder
+  dragon            turns art/dragon into the files that the game loads
+  rocks             makes the models of cliffs and boulders
+  flowers           makes the models of flowers and tall grass, and their textures
+  twigs             connects loose twigs in the models of trees
+  textures          makes textures of the ground
+  portraits         takes the pictures that stand in for far trees
+  models            lists the models and textures, and checks that all are there
+  shots <folder> <spot>...  takes pictures. A spot is lookout, the name of a place, or
+                    name=east,up,south,yaw,pitch,hour with angles in degrees. A height with a
+                    plus is above the ground. name=flight,0.35 is a place on the flight of speed
+  film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
+                    reflexes among the scenes lets it fly on those, and not on key poses
+  speed [slower]    flies around the island and measures what each pass costs. With a number, it
+                    shows how the drawing scale holds 60 frames on a card so many times slower
+  speed hours       flies once for each hour of the day
+  speed together [copies] [quality] [hour]   runs that many copies of the game at once at 60 frames
+  pops [folder]     looks for things that pop in on the same flight, with pictures of the worst";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut words = std::env::args().skip(1);
+    match words.next().as_deref() {
+        Some("fetch") => Ok(packs::fetch(Path::new("."), &words.collect::<Vec<_>>())?),
+        Some("pack") => Ok(packs::pack(Path::new("."), Path::new(&words.next().ok_or("pack needs a folder for the packs")?))?),
+        Some("island") => {
+            let pictures = words.next().map(PathBuf::from);
+            Ok(island::make(Path::new("assets/island"), pictures.as_deref())?)
+        }
+        Some("dragon") => dragon::make(Path::new("art/dragon"), Path::new("assets")),
+        Some("rocks") => Ok(rocks::make()?),
+        Some("flowers") => Ok(flowers::make()?),
+        Some("twigs") => Ok(twigs::make()?),
+        Some("textures") => Ok(textures::make()?),
+        Some("portraits") => portraits::make(),
+        Some("models") => Ok(models::check()?),
+        Some("speed") => match words.next().as_deref() {
+            Some("together") => {
+                let copies = words.next().map_or(Ok(7), |word| word.parse())?;
+                let quality = words.next().unwrap_or("High".into());
+                speed::together(copies, &quality, words.next().map_or(Ok(10.0), |word| word.parse())?)
+            }
+            Some("hours") => speed::hours(),
+            Some("one") => {
+                let mut word = || words.next().ok_or("speed together starts these");
+                speed::one(&word()?, word()?.parse()?, word()?.parse()?, word()?.parse()?)
+            }
+            Some(slower) => speed::pace(slower.parse()?),
+            None => speed::measure(),
+        },
+        Some("pops") => pops::find(words.next().map(PathBuf::from).as_deref()),
+        Some("film") => {
+            let folder = PathBuf::from(words.next().unwrap_or("target/film".into()));
+            let mass = words.next().map_or(Ok(flight::anatomy::ADULT), |word| word.parse())?;
+            film::make(&folder, mass, &words.collect::<Vec<_>>())
+        }
+        Some("shots") => {
+            let folder = PathBuf::from(words.next().unwrap_or("target/shots".into()));
+            let spots: Vec<String> = words.collect();
+            shots::take(&folder, [1600, 900], &spots, render::Quality::High.into())
+        }
+        _ => {
+            println!("{HELP}");
+            Ok(())
+        }
+    }
+}

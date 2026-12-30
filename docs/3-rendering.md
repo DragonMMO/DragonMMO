@@ -1,0 +1,170 @@
+# Rendering
+
+## Hardware targets
+
+| Tier | Example PC | Goal |
+|---|---|---|
+| Minimum | RTX 3050 class, 6 cores, 16 GB RAM | 1080p, Low to Medium, upscaled, 60 fps |
+| **Reference** | **RTX 4060 class with 8 GB, 6-8 cores, 16 GB RAM** | **1080p, High, 60 fps. 1440p with upscaling** |
+| High end | RTX 5070 and up | Longer views, better clouds, ray tracing later |
+
+This matches what people own. In the [Steam survey for November 2026](https://store.steampowered.com/hwsurvey/), 8 GB is the most common video memory size (35%), 1080p the most common resolution (50%), and 16 GB the most common RAM size (41%).
+
+## Where the beauty goes
+
+We can't be best at everything, so the effort goes where a flying dragon looks:
+
+1. **The dragon.** On screen all the time. Scales, wet and dry skin, light glowing through wing membranes.
+2. **The sky.** Physically based atmosphere and volumetric clouds you can fly through.
+3. **The long view.** Terrain, forest and sea all the way to the horizon.
+4. **Water.** Coast, lake and river.
+
+Science helps here too. Our thicker air scatters more light, so distance haze is stronger than on Earth. That looks good and hides far-away detail we can't afford.
+
+## Frame budget
+
+Targets on the reference PC at 1080p High. That PC hasn't been measured yet, only simulated (see below).
+
+| Pass | GPU time |
+|---|---|
+| Culling, terrain, foliage, dragons | 4.0 ms |
+| Shadows | 2.0 ms |
+| Lighting and ambient occlusion | 2.0 ms |
+| Atmosphere and clouds | 2.0 ms |
+| Water, wings, particles | 1.0 ms |
+| Anti-aliasing and upscaling | 1.0 ms |
+| Post effects and UI | 1.0 ms |
+| **Total** | **13.0 ms** |
+| Spare, out of 16.6 ms | 3.6 ms |
+
+| Video memory | Budget |
+|---|---|
+| Textures | 2.5 GB |
+| Meshes | 1.0 GB |
+| Render targets | 0.6 GB |
+| Terrain | 0.5 GB |
+| Shadows | 0.3 GB |
+| Everything else | 0.6 GB |
+| **Total** | **5.5 GB** |
+
+On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at most 4 ms.
+
+### Measurements
+
+`tools speed` at 1080p on an RTX 5090, 30 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no particles and no gameplay in it.
+
+| | Usual frame | Slowest twentieth |
+|---|---|---|
+| High | 2.0 ms | 2.9 ms |
+| Medium | 1.7 ms | 2.4 ms |
+| Low | 1.4 ms | 1.9 ms |
+| Processor, held to 6 cores | 1.1 ms | 1.7 ms |
+
+Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
+
+On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 2.1 GB of video memory at 1080p.
+
+Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.5 and 3.2 ms at every hour, and worst at 17:00, when shadows are long.
+
+**No mid-range card has been measured yet.** An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
+
+| As if | Usual frame | Slowest twentieth | Frames under 16.7 ms | Usual scale | Lowest scale |
+|---|---|---|---|---|---|
+| High, 5 times slower | 9.9 ms | 13.8 ms | 98.8% | 1.00 | 0.50 |
+| High, 7.6 times slower | 12.2 ms | 14.9 ms | 99.7% | 0.70 | 0.50 |
+| Medium, 7.6 times slower | 11.4 ms | 14.5 ms | 99.7% | 0.68 | 0.38 |
+| Low, 7.6 times slower | 9.9 ms | 14.1 ms | 98.8% | 0.60 | 0.30 |
+
+The table above is calculated. `tools speed together` is a real load instead: many copies of the game run on this card at once, each at 1080p and 60 frames per second for two minutes. If seven keep up, a card with a seventh of the power should too.
+
+| Copies at once | Frames per second | Frames in time | Usual scale | Lowest scale |
+|---|---|---|---|---|
+| 7 on High, 10:00 | 58.6 to 59.3 | 97.9% to 99.0% | 0.60 to 0.76 | 0.50 |
+| 7 on High, 17:00 | 58.7 to 59.7 | 97.9% to 99.5% | 0.50 to 0.76 | 0.50 |
+| 7 on Medium, 10:00 | 59.0 to 59.7 | 98.4% to 99.5% | 0.42 to 0.75 | 0.38 |
+| 7 on Low, 10:00 | 59.9 to 60.0 | 99.8% to 99.9% | 0.60 | 0.44 |
+| 5 on High, 10:00 | 59.9 to 60.0 | 99.9% to 100% | 1.00 | 0.84 |
+
+This load leaves nothing to spare, so nothing else may use the computer meanwhile. When other programs ran next to it, single runs fell to 23, 49 and 53 frames per second. The same runs held 59 when repeated on a quiet computer.
+
+Without the drawing scale, seven copies on High only reach 40 to 53 frames per second. So a card like the RTX 4060 holds 60 on High by drawing fewer pixels in dense places. Cards of other makers and older processors can still behave differently.
+
+## How it works
+
+- **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
+- **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through.
+- **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
+- **Fully dynamic light.** The sun moves, so nothing is baked. The demo uses sun shadows, sky light and ambient occlusion.
+- **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
+- **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
+- **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
+
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers and the dragon with its glowing wing skin. Still missing: particles and DLSS.
+
+## The landscape from every distance
+
+A dragon sees the same place from the ground, from 100 m up and from 5 km away. So things don't appear or vanish at some distance. They turn into something cheaper that looks the same.
+
+| What | Close | Far |
+|---|---|---|
+| Grass | Single blades, up to 400 per square metre in front of a hatchling. With distance there are fewer and wider ones, until they sink into the ground | A ground texture with the same colours, flowers and wind |
+| Flowers and tall grass | Whole plants with every petal, for eyes a hand's breadth away. A second, simple form has the same stems, and small cones for flowers | Drifts of colour on the ground |
+| Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
+| Cliffs | Models of real rock layers, placed in front of everything steep | The same models with less detail |
+| Mirrors in water | What the picture shows | The land from the map in plain colours, where the picture ends |
+| Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |
+| Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
+| Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
+| Streams | Water lies on the ground, falls freely where the ground drops away, and tears into strands with spray at the foot | The same |
+
+- **Nothing swaps at once.** While a model changes to one with less detail or to its picture, both are drawn and share the pixels between them. Anti-aliasing turns that into a soft change. It takes at least 10 m of flight, so near things don't change within two frames, and trees only become pictures 45 m away or farther.
+- **Pop-in is measured.** `tools pops` moves the place that detail is chosen from as a flight would, but not the camera. So everything that differs between two pictures is pop-in. It looks at 60 places on each quality level. Before models shared pixels, 0.33% of the picture jumped in a usual step on High, and 14% at the worst place.
+
+| Share of the picture that jumps in a step | High | Medium | Low |
+|---|---|---|---|
+| Mean | 0.025% | 0.040% | 0.073% |
+| Up to 10 m above the ground | 0.15% | 0.22% | 0.45% |
+| 10 to 50 m | 0.019% | 0.039% | 0.066% |
+| 50 to 200 m | 0.006% | 0.009% | 0.010% |
+| Over 200 m | 0 | 0 | 0 |
+| Worst place | 0.37% | 0.43% | 1.5% |
+
+What is left near the ground are mostly single blades of grass.
+
+- **Textures are read finer than the drawn pixels need.** Anti-aliasing puts the picture together from many frames, so it can show that. Low and Medium get nearly the same sharpness on rock and ground as High.
+- **Only shadows that can be seen are drawn.** A tree is left out if its shadow can't fall into the picture, or if it stands in the shadow of a mountain. With a low sun, the map of the woods takes over far shadows sooner. Before that, the slowest places at sunset took more than twice as long as at noon.
+- **Colours come from one place.** `ground.wgsl` and `meadow.wgsl` decide them for land, cliffs, blades and the far view alike.
+- **Trees shade each other** in the far shadow maps through the depth in their pictures. Without it, forests looked flat from above.
+- **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land.
+- **Bark is laid when a tree loads**, so that its picture has natural proportions on every trunk.
+- **At night** stars turn around the pole, the Milky Way shines, and colours fade to blue as they do for our eyes.
+- **Right in front of the eye** leaves shrink away and small plants bend aside, so that nothing fills the picture. Leaves that a kite would cut move inwards.
+- **Pictures of trees are files**, made by `tools portraits`. After a change to a tree, make them again.
+
+## What wgpu allows
+
+Checked against wgpu 31.0.1 (4 December 2026).
+
+| Fact | What we do |
+|---|---|
+| GPU-counted multi-draw works on Vulkan and DX12, not Metal | Base the renderer on it. No macOS for now |
+| Partially filled texture arrays work on Vulkan and DX12, not Metal | Same |
+| The pipeline cache is listed as Vulkan only | **Vulkan is our one supported backend** |
+| `dlss_wgpu` 7.0 matches wgpu 31, Vulkan only | Offer DLSS as an option later |
+| We found no ready-made FSR for wgpu | We wrote our own temporal upscaler. It works on every card |
+| Mesh shaders exist but are marked experimental | Not needed for the demo. Use compute culling |
+| Ray queries are marked experimental, and sources conflict on platform support | Test early, but depend on them for nothing |
+| We found no sign of async compute | Budget as if every pass runs one after another |
+
+## Keeping it fast
+
+Our development PCs may be far faster than the reference PC, which makes slow code feel fine. So:
+
+- **Only the reference PC counts.** From milestone 2 on, a milestone isn't done until it runs well there.
+- GPU timers are in the game from the first milestone. F3 shows them.
+- A fixed fly-through of the island runs on every rendering change. If a pass goes over its budget, we fix it or take the time from another pass.
+- We build on Low and Medium too, not only High.
+
+## Later, not now
+
+Ray-traced bounce light, mesh shaders or virtual geometry, FSR, snow and seasons, and macOS.

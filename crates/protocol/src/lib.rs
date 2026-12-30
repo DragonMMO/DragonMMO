@@ -1,0 +1,143 @@
+//! Everything the client and the simulation say to each other.
+//!
+//! Commands say what a player wants, and snapshots say what is true. In one program they pass
+//! through memory. Later they can cross a network without either side noticing.
+
+use dragon_core::glam::{DVec3, Vec3};
+use dragon_core::{EntityId, PlayerId};
+pub use flight::{Mode, Pose, Steer, Style};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Command {
+    /// Asks for a dragon. It appears at the nest.
+    Join,
+    Leave,
+    /// What it wants to do from now on, until the next one says otherwise.
+    Steer(Steer),
+    /// For testing only: goes somewhere at once.
+    Move(DVec3),
+    /// For testing only: changes the hour, from 0 to 24.
+    SetHour(f32),
+    /// For testing only: grows or shrinks to a mass in kilograms.
+    SetMass(f32),
+    /// For testing only: what moves it in the air.
+    SetStyle(Style),
+}
+
+/// A command and who sent it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Order {
+    pub player: PlayerId,
+    pub command: Command,
+}
+
+/// The state of the world after one tick, as far as clients need it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Snapshot {
+    pub tick: u64,
+    /// From 0 to 24.
+    pub hour: f32,
+    /// Seconds since the world began. Clouds, waves and grass move with it.
+    pub time: f64,
+    pub dragons: Vec<Dragon>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Dragon {
+    pub id: EntityId,
+    /// Nobody controls it if there is none.
+    pub player: Option<PlayerId>,
+    pub pose: Pose,
+    pub velocity: Vec3,
+    /// Speed into the hardest contact this tick, in metres per second.
+    pub hit: f32,
+    /// Phase of the paddling feet, in turns. Zero outside the water.
+    pub paddle: f32,
+    /// Kilograms.
+    pub mass: f32,
+    /// What is left of the strength for bursts, from 0 to 1.
+    pub reserve: f32,
+    /// What moves it in the air.
+    pub style: Style,
+}
+
+impl Dragon {
+    /// A change of age or a jump farther than it can fly in a tick resets motion and sound.
+    pub fn jumped_from(&self, old: &Self) -> bool {
+        self.mass != old.mass || self.pose.position.distance_squared(old.pose.position) > 400.0
+    }
+}
+
+impl Snapshot {
+    pub fn of(&self, player: PlayerId) -> Option<&Dragon> {
+        self.dragons.iter().find(|dragon| dragon.player == Some(player))
+    }
+
+    /// The world between this snapshot and a later one. `t` runs from 0 to 1.
+    pub fn blend(&self, later: &Self, t: f64) -> Self {
+        let dragons = later.dragons.iter().map(|now| {
+            let Some(old) = self.dragons.iter().find(|old| old.id == now.id) else {
+                return now.clone();
+            };
+            // Something that jumps farther than it can fly was moved, so don't show the way.
+            if now.jumped_from(old) {
+                return now.clone();
+            }
+            Dragon { pose: old.pose.blend(&now.pose, t), velocity: old.velocity.lerp(now.velocity, t as f32), ..now.clone() }
+        });
+        // Midnight lies between 24 and 0.
+        let ahead = (later.hour - self.hour + 36.0).rem_euclid(24.0) - 12.0;
+        let hour = if ahead.abs() < 0.5 { (self.hour + ahead * t as f32).rem_euclid(24.0) } else { later.hour };
+        Self { tick: later.tick, hour, time: self.time + (later.time - self.time) * t, dragons: dragons.collect() }
+    }
+}
+
+/// Turns a message into bytes and back, which proves that a network could carry it.
+pub fn through_bytes<T: Serialize + serde::de::DeserializeOwned>(message: &T) -> Result<T, postcard::Error> {
+    postcard::from_bytes(&postcard::to_stdvec(message)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use dragon_core::glam::Quat;
+
+    use super::*;
+
+    fn snapshot(tick: u64, x: f64, hour: f32) -> Snapshot {
+        Snapshot {
+            tick,
+            hour,
+            time: tick as f64,
+            dragons: vec![Dragon {
+                id: EntityId(7),
+                player: Some(PlayerId(1)),
+                pose: flight::Dragon::flying(DVec3::new(x, 2.0, 3.0), Vec3::X, Quat::IDENTITY).pose(),
+                velocity: Vec3::X,
+                hit: 0.0,
+                paddle: 0.0,
+                mass: 5.0,
+                reserve: 1.0,
+                style: Style::Poses,
+            }],
+        }
+    }
+
+    #[test]
+    fn messages_survive_as_bytes() {
+        let sent = snapshot(3, 1e5 + 0.001, 12.0);
+        assert_eq!(through_bytes(&sent).unwrap(), sent);
+        let order = Order { player: PlayerId(2), command: Command::Steer(Steer { aim: Vec3::Y, burst: true, ..Default::default() }) };
+        assert_eq!(through_bytes(&order).unwrap(), order);
+    }
+
+    #[test]
+    fn blending_goes_halfway_and_over_midnight() {
+        let between = snapshot(1, 0.0, 23.9).blend(&snapshot(2, 1.0, 0.1), 0.5);
+        assert_eq!(between.dragons[0].pose.position.x, 0.5);
+        assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
+        // A jump is not shown as a flight.
+        let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
+        assert_eq!(jump.dragons[0].pose.position.x, 900.0);
+    }
+}
