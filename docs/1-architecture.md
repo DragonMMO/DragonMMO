@@ -32,6 +32,7 @@ In the demo both halves run in one program and messages pass through memory. Goi
 | `rig` | Turns the pose of that body into the bones of the model, and moves the legs, neck and ears of the sheep | `core`, `flight`, `protocol`, `world` |
 | `protocol` | Command and snapshot types | `core`, `flight` |
 | `world` | Terrain tiles, weather, content file formats | `core` |
+| `packs` | Makes the packs of large assets, and gets them when the game starts | `world` |
 | `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `flight`, `protocol`, `world` |
 | `render` | Everything that touches wgpu | `core`, `world` |
 | `client` | The game program: window, input, camera, UI, audio | all of the above |
@@ -99,4 +100,4 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 
 ## Practical note
 
-Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. `.cargo/config.toml` names that folder for one particular PC, and the variable `CARGO_TARGET_DIR` takes its place on yours.
+Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. [Set up](../CONTRIBUTING.md#set-up) says how to move it.

@@ -1,5 +1,6 @@
-# Build output. It normally goes to the folder in .cargo/config.toml.
+# Build output, and the setting that puts it somewhere else on this PC.
 /target/
+/.cargo/local.toml
 
 # What Claude Code keeps for itself on this PC.
 /.claude/*.lock
@@ -14,7 +15,7 @@ __pycache__/
 /trailers/
 
 # Large assets. Git keeps every old version of a file forever, so these come as packs: `tools fetch` gets them, and
-# crates/tools/src/packs.rs has the same list.
+# crates/packs/src/lib.rs has the same list.
 /assets/.packs/
 /assets/island/
 /assets/models/

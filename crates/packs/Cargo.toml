@@ -1,0 +1,17 @@
+[package]
+name = "packs"
+description = "Makes and gets the packs of large assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+world.workspace = true
+rayon.workspace = true
+serde.workspace = true
+flate2 = "1"
+ron = "0.12"
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }

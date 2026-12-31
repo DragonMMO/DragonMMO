@@ -72,42 +72,30 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Rival dragons | none yet | Open |
 | Online play | none yet | After the demo |
 
-## Run it
+## Play it
+
+You need Windows 10 or 11, a graphics card with a current driver, and 3 GB of free space.
+
+1. **[Download the game](https://github.com/DragonMMO/DragonMMO/releases/latest/download/DragonMMO-windows.zip)** and unpack the whole zip.
+2. Start `DragonMMO.exe`. Windows may warn about an unknown program: choose *More info*, then *Run anyway*.
+
+The first start downloads the island, its plants and the sounds, about 780 MB. A newer version gets only what has changed. On Linux, build it yourself.
+
+Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. Hold E to catch the sheep you look at and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
+
+## Build it yourself
 
 You need Windows or Linux, a graphics card with a current Vulkan driver, [Git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, the Rust installer offers the Visual Studio C++ build tools if they are missing: say yes. On Linux, also install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
-
-**1. Get the code**
 
 ```
 git clone https://github.com/DragonMMO/DragonMMO.git
 cd DragonMMO
-```
-
-**2. Choose a folder for the build output.** It grows to several gigabytes. Without this the build fails on most PCs, because the folder in `.cargo/config.toml` is for one particular PC. Do it again in each new terminal.
-
-```powershell
-$env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
-```
-
-```bash
-export CARGO_TARGET_DIR=~/dragon-build        # Linux
-```
-
-**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
-
-```
-cargo run --release -p tools -- fetch
-```
-
-**4. Play**
-
-```
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. Hold E to catch the sheep you look at and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
+The first build takes a few minutes. Then the game gets the [large assets](CONTRIBUTING.md#large-assets), which aren't in Git. After each `git pull`, the same command gets what has changed.
 
-The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
+The build output grows to several gigabytes. If the project is in a synced folder such as OneDrive, [put it somewhere else](CONTRIBUTING.md#set-up).
 
 To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 

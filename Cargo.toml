@@ -16,6 +16,7 @@ dragon_core = { path = "crates/core" }
 protocol = { path = "crates/protocol" }
 world = { path = "crates/world" }
 flight = { path = "crates/flight" }
+packs = { path = "crates/packs" }
 rig = { path = "crates/rig" }
 sim = { path = "crates/sim" }
 render = { path = "crates/render" }

@@ -18,7 +18,8 @@ The crates already keep most areas apart. Inside some of them, single files stil
 | **Sound** | `crates/client/src/sound`, `assets/sounds`, `audio.ron` | Listens to snapshots and the camera. Never changes the game | `cargo test --release -p client sound::` |
 | **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/core`, `dragon.ron` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
 | **Controls, camera and UI** | the rest of `crates/client` | Sends commands, shows snapshots | `cargo test --release -p client`, play it |
-| **Measuring and tools** | `film`, `shots`, `speed`, `pops`, `packs` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
+| **Measuring and tools** | `film`, `shots`, `speed`, `pops` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
+| **Start and download** | `crates/packs`, `boot.rs` in `crates/client/src`, `download`, `.github` | Fills the folder `assets` before the game reads it | `cargo test --release -p packs`, `download/make.sh` |
 
 `tools film` is short for `cargo run --release -p tools -- film`. The `.ron` files and `flight.mind` are in `assets/data`.
 

@@ -1,6 +1,8 @@
-# Build output lives outside the synced folder. This path is for this PC, change it for yours.
-[build]
-target-dir = "E:/DragonMMO-target"
+# To put the build output of this PC somewhere else, for example outside a synced folder, make the file
+# .cargo/local.toml with these two lines. Git ignores it.
+#   [build]
+#   target-dir = "D:/dragon-build"
+include = [{ path = "local.toml", optional = true }]
 
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld"

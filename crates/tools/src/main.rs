@@ -6,7 +6,6 @@ mod film;
 mod flowers;
 mod island;
 mod models;
-mod packs;
 mod picture;
 mod pops;
 mod portraits;

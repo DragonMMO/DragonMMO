@@ -11,9 +11,14 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 ## Set up
 
 1. Install [Rust](https://rustup.rs). The right version comes by itself (`rust-toolchain.toml`). On Linux, also install `pkg-config` and the ALSA development files.
-2. Set the variable `CARGO_TARGET_DIR` to a folder for build output. It takes the place of the path in `.cargo/config.toml`, which is for one particular PC. Keep it out of synced folders such as OneDrive: it grows to many gigabytes.
-3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 780 MB.
-4. Run `cargo run --release`, and press F1 in the game.
+2. Is the project in a synced folder such as OneDrive? Then put the build output somewhere else, because it grows to many gigabytes. Make the file `.cargo/local.toml`, which Git ignores:
+
+   ```toml
+   [build]
+   target-dir = "D:/dragon-build"
+   ```
+
+3. Run `cargo run --release`, and press F1 in the game. The first start downloads the [large assets](#large-assets), about 780 MB. The tests and tools need them too.
 
 Only work on the models in `art` needs Blender (5.2). Only the trained reflexes need training.
 
@@ -53,7 +58,7 @@ For a change to the picture, add pictures from before and after (`tools shots`) 
 
 Textures, models, the island, sounds and the art of the dragon aren't in Git, because Git keeps every old version of a file forever. They are packs in the release [`assets`](https://github.com/DragonMMO/DragonMMO/releases/tag/assets), and `assets/packs.ron` says which packs fit this version of the code.
 
-**After each `git pull`, run `tools fetch`.** It gets only the packs that have changed. If you changed a file in one of them, it leaves that whole pack alone and tells you.
+**The game gets them when it starts**, and after a `git pull` only the packs that have changed. If you changed a file in one of them, it leaves that whole pack alone and tells you. `tools fetch` does the same without starting the game, and also brings back files that you deleted.
 
 **To change an asset:**
 
@@ -65,6 +70,17 @@ Textures, models, the island, sounds and the art of the dragon aren't in Git, be
 Whoever merges it tries the packs with `tools fetch from <folder>`, and adds them to the release `assets` before merging. Old packs stay there, because older versions of the code need them.
 
 `tools fetch dragon` also gets the Blender file, the full textures and the pictures of the dragon, 566 MB. Only work on the model needs them.
+
+## The download for players
+
+GitHub makes `DragonMMO-windows.zip`, with [this list of steps](.github/workflows/download.yml). It holds the game without the large assets, and the licences of all libraries. The game keeps its assets and saves in `%LOCALAPPDATA%\DragonMMO`.
+
+- **To try it:** on GitHub, open *Actions*, *Download for players*, and *Run workflow*. The zip is at the end of the page of that run.
+- **To release it:** push a tag such as `v0.1.0`. This makes a draft of a release. Download the zip from the draft, play it, and then publish the draft. The link in the README always leads to the newest release that is published.
+
+The packs that `assets/packs.ron` names have to be in the release `assets` first. Otherwise the steps stop, because players couldn't start the game either.
+
+To make the zip on your own PC, run `bash download/make.sh target/download` in Git Bash. A build from your PC has the name of your Windows user in it, so give people the one from GitHub.
 
 ## Keys for testing
 

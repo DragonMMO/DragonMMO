@@ -508,6 +508,7 @@ dependencies = [
  "flight",
  "glam 0.34.4",
  "hound",
+ "packs",
  "png",
  "postcard",
  "protocol",
@@ -1873,6 +1874,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "packs"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "ron",
+ "serde",
+ "sha2",
+ "tar",
+ "world",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2625,9 +2639,9 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "dragon_core",
- "flate2",
  "flight",
  "glam 0.34.4",
+ "packs",
  "png",
  "protocol",
  "rayon",
@@ -2636,9 +2650,7 @@ dependencies = [
  "ron",
  "serde",
  "serde_json",
- "sha2",
  "sim",
- "tar",
  "world",
 ]
 
