@@ -21,8 +21,10 @@ macro_rules! files {
 }
 files! {
     "air", "blades", "bloom_down", "bloom_up", "cloud_body", "cloud_map", "cloud_noise", "cloud_shade", "clouds",
-    "clouds_over", "corners", "corners_blur", "cull", "dragon", "expose", "faces", "far_trees", "fullscreen", "grass", "grass_blades",
-    "grass_cells", "ground", "halve", "land",
+    "clouds_over", "corners", "corners_blur", "cull", "dragon", "expose", "faces", "far_trees", "fire", "fire_curl", "fire_fill",
+    "fire_gather", "fire_lamps", "fire_march", "fire_move", "fire_noise", "fire_over", "fire_press", "fire_push", "fire_solid",
+    "fire_split", "fullscreen", "grass", "grass_blades",
+    "grass_cells", "ground", "halve", "lamps", "land",
     "lighting", "meadow", "mist", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "scatter", "settle", "shade",
     "shadows", "shared", "show", "sky", "sky_air", "sky_ambient", "sky_light", "sky_scatter",
     "sky_transmittance", "sky_view", "solid", "surface", "text", "water", "waves",

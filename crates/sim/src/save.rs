@@ -5,7 +5,7 @@ use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
-use super::{Body, Clock, Id, NextId, Pilot, Sheep, Simulation, Wish};
+use super::{Body, Breath, Clock, Id, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
 const VERSION: u32 = 6;
@@ -27,6 +27,7 @@ struct Dragon {
     mass: f32,
     state: flight::Dragon,
     style: Style,
+    breath: Breath,
 }
 
 #[derive(Debug)]
@@ -63,16 +64,17 @@ impl Save {
 
 impl Simulation {
     pub fn save(&mut self) -> Save {
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, &Breath)>();
         let mut dragons: Vec<Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, wish, body)| Dragon {
+            .map(|(id, pilot, wish, body, breath)| Dragon {
                 id: id.0,
                 pilot: pilot.map(|pilot| pilot.0),
                 wish: wish.0,
                 mass: body.anatomy.mass,
                 state: body.dragon.clone(),
                 style: body.style,
+                breath: breath.clone(),
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
@@ -93,7 +95,7 @@ impl Simulation {
         self.world.insert_resource(NextId(save.next));
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
-            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body));
+            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, dragon.breath.clone()));
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
             }

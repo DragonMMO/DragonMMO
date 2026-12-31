@@ -39,7 +39,7 @@ pub struct Flock {
 }
 
 /// The numbers in `assets/data/sheep.ron`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Resource)]
 #[serde(deny_unknown_fields)]
 pub struct Flocks {
     pub flocks: Vec<Flock>,

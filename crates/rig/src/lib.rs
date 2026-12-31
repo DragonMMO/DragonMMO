@@ -45,6 +45,10 @@ const HEAD: [&str; 3] = ["head", "eye.L", "eye.R"];
 const MOUTH: [&str; 4] = ["jaw", "tongue_01", "tongue_02", "tongue_03"];
 /// Radians from the open mouth of the model at rest to a closed one.
 const SHUT: f32 = 0.20;
+/// Radians that the middle of the wide open mouth points below the way of the head.
+const SNOUT: f32 = 0.47;
+/// Bones that raise the head for breath: their places in `BACK`, and their share of the turn.
+const RAISE: [(usize, f32); 3] = [(8, 0.15), (9, 0.38), (10, 0.68)];
 
 /// A value that follows another one like a weight on a spring.
 #[derive(Clone, Copy, Debug, Default)]
@@ -71,6 +75,10 @@ pub struct Motion {
     breath: f32,
     effort: f32,
     call: f32,
+    /// Where its breath goes, whether it breathes fire, and how far the head has turned there.
+    toward: Vec3,
+    fire: f32,
+    raised: Spring,
     wings: [wings::Motion; 2],
     legs: [legs::Motion; LEGS],
 }
@@ -84,6 +92,15 @@ impl Motion {
     /// How wide to open the mouth for a call. The tongue follows the jaw.
     pub fn call(&mut self, open: f32) {
         self.call = open.clamp(0.0, 1.0);
+    }
+
+    /// Points the open mouth along the breath: its direction, with how strong it is as the length.
+    pub fn breathe(&mut self, breath: Vec3) {
+        self.fire = breath.length().min(1.0);
+        if let Some(toward) = breath.try_normalize() {
+            // It never turns at once.
+            self.toward = if self.toward == Vec3::ZERO { toward } else { self.toward.lerp(toward, 0.25).normalize_or(toward) };
+        }
     }
 }
 
@@ -180,12 +197,14 @@ impl Rig {
         let full = 0.5 - 0.5 * (std::f32::consts::TAU * motion.breath.powf(0.8)).cos();
         let hard = motion.effort;
         let hinge = self.rest[self.mouth[0]];
-        let gape = SHUT - (0.10 * hard + 0.05 * hard * (1.0 - full)).max(0.54 * motion.call);
+        let gape = SHUT - (0.10 * hard + 0.05 * hard * (1.0 - full)).max(0.54 * motion.call.max(motion.raised.at));
         let jaw = body.turn(SKULL) * Quat::from_rotation_x(gape);
         for bone in self.mouth {
             let at = body.carried(SKULL, hinge) + jaw * ((self.rest[bone] - hinge) * anatomy.size);
             placed[bone] = Placed { turn: jaw, at };
         }
+
+        self.raise(&body, motion, &mut placed);
 
         for (wing, motion) in self.wings.iter().zip(&mut motion.wings) {
             wing.place(&self.rest, &body, motion, &mut placed);
@@ -209,6 +228,62 @@ impl Rig {
             bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at - turn * rest[bone] };
         }
         bones
+    }
+
+    /// Turns the head and the upper neck until the mouth points along the breath.
+    fn raise(&self, body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
+        // Up at once, and down with ease.
+        let quick = if motion.fire > motion.raised.at { 17.0 } else { 6.0 };
+        let much = motion.raised.follow(motion.fire, quick / body.anatomy.pace, 0.75, body.seconds);
+        if much < 1e-3 || motion.toward == Vec3::ZERO {
+            return;
+        }
+        let mouth = body.turn(SKULL) * Quat::from_rotation_x(-SNOUT) * Vec3::NEG_Z;
+        let (axis, angle) = Quat::from_rotation_arc(mouth, motion.toward).to_axis_angle();
+        let turn = |share: f32| Quat::from_axis_angle(axis, angle.min(1.0) * much * share);
+        // Each bone turns, and carries the next one along.
+        let mut from = placed[self.back[RAISE[0].0]].at;
+        let mut to = from;
+        let mut last = Quat::IDENTITY;
+        for (bone, share) in RAISE {
+            let bone = &mut placed[self.back[bone]];
+            let at = to + last * (bone.at - from);
+            (from, to) = (bone.at, at);
+            last = turn(share);
+            *bone = Placed { turn: last * bone.turn, at };
+        }
+        let head = placed[self.head[0]].at;
+        let at = to + last * (head - from);
+        for &bone in self.head.iter().chain(&self.mouth) {
+            let bone = &mut placed[bone];
+            *bone = Placed { turn: turn(1.0) * bone.turn, at: at + turn(1.0) * (bone.at - head) };
+        }
+    }
+
+    /// Between the jaws at the tip of the tongue, where breath comes out. From the position of the dragon.
+    pub fn lips(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> Vec3 {
+        let tip = self.mouth[3];
+        let rest = self.rest[tip] + self.young[tip] * anatomy.young() + Vec3A::new(0.0, 0.025, -0.245);
+        ((bones[self.head[0]].transform_point3a(rest) + bones[self.mouth[0]].transform_point3a(rest)) * 0.5).into()
+    }
+
+    /// The body without its limbs, from the neck to the tail: the ends of each part, and how thick they
+    /// are there. The head comes first.
+    pub fn trunk(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> [([Vec3; 2], [f32; 2]); 5] {
+        // Metres of the model.
+        let joints = [
+            (self.head[0], 0.24),
+            (self.back[10], 0.24),
+            (self.back[7], 0.36),
+            (self.back[4], 0.72),
+            (self.back[1], 0.60),
+            (self.back[14], 0.20),
+        ];
+        let at = joints.map(|(bone, thick)| {
+            let rest = self.rest[bone] + self.young[bone] * anatomy.young();
+            (Vec3::from(bones[bone].transform_point3a(rest)), thick * anatomy.size)
+        });
+        std::array::from_fn(|i| ([at[i].0, at[i + 1].0], [at[i].1, at[i + 1].1]))
     }
 
     /// The bodies of the simulation have the shape of an adult male at every size. The young have a

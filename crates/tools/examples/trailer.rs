@@ -427,6 +427,8 @@ fn main() -> Result<()> {
                         paddle: 0.,
                         mass: actor.mass,
                         reserve: player.body.reserve,
+                        breath: Vec3::ZERO,
+                        fuel: 1.,
                         style: flight::Style::Poses,
                     };
                     camera = eye.look(&eye::Followed::new(Some(&dragon)), island, 1. / 60.);
@@ -483,7 +485,8 @@ fn main() -> Result<()> {
             if scout && take {
                 renderer.cut();
             }
-            let frame = Frame { camera, hour, time: 100. + f64::from(t), weather: &weather, dragons: &dragons, sheep: &[], text: &[] };
+            let frame =
+                Frame { camera, hour, time: 100. + f64::from(t), weather: &weather, dragons: &dragons, sheep: &[], fires: &[], text: &[] };
             for _ in 0..if scout && take {
                 20
             } else if tick == -before {

@@ -28,7 +28,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build needs and growth | 5 and 8 |
 | Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
-| Decide how dragons fight, then build the first ability | 5, but only for the building |
+| Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only looks and lights | 5, but only for the building |
 | A HUD and menus, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
 ## Milestones
@@ -48,6 +48,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 
 Small things that are known and may be a good start:
 
+- Fire breath has no sound yet, and it burns nothing. Its light casts no shadows.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The text on screen is all the UI there is. There is no gamepad support.

@@ -19,6 +19,8 @@ pub enum Command {
     Leave,
     /// What it wants to do from now on, until the next one says otherwise.
     Steer(Steer),
+    /// Whether it wants to breathe fire from now on.
+    Breathe(bool),
     /// For testing only: goes somewhere at once.
     Move(DVec3),
     /// For testing only: changes the hour, from 0 to 24.
@@ -63,6 +65,10 @@ pub struct Dragon {
     pub mass: f32,
     /// What is left of the strength for bursts, from 0 to 1.
     pub reserve: f32,
+    /// Where it breathes fire. The length says how hard, from 0 to 1.
+    pub breath: Vec3,
+    /// What is left to breathe, from 0 to 1.
+    pub fuel: f32,
     /// What moves it in the air.
     pub style: Style,
 }
@@ -127,6 +133,8 @@ mod tests {
                 paddle: 0.0,
                 mass: 5.0,
                 reserve: 1.0,
+                breath: Vec3::ZERO,
+                fuel: 1.0,
                 style: Style::Poses,
             }],
             sheep: vec![Sheep {

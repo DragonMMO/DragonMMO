@@ -51,7 +51,7 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 ### Measurements
 
-`tools speed` at 1080p on an RTX 5090, 30 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no particles and no gameplay in it.
+`tools speed` at 1080p on an RTX 5090, 30 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
@@ -89,6 +89,8 @@ This load leaves nothing to spare, so nothing else may use the computer meanwhil
 
 Without the drawing scale, seven copies on High only reach 40 to 53 frames per second. So a card like the RTX 4060 holds 60 on High by drawing fewer pixels in dense places. Cards of other makers and older processors can still behave differently.
 
+**Fire** costs nothing until a dragon breathes it. Then it adds 0.36 to 0.52 ms at 1080p on High and about 0.3 ms on Low, measured on the RTX 5090: half of that for the gas, and the rest for drawing it and for its light. By the factors above, that is 1.8 to 4 ms on an RTX 4060, so there it uses up the spare time, and the drawing scale has to help in dense places.
+
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
@@ -99,7 +101,20 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
-Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers and the dragon with its glowing wing skin. Still missing: particles and DLSS.
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire and the dragon with its glowing wing skin. Still missing: other particles and DLSS.
+
+## Fire
+
+`fire.rs` keeps a block of 160 × 64 × 64 cells around the breath of a dragon (128 and 96 along the jet on Medium and Low). In each step the card moves hot gas through it, burns its fuel, and lets it rise, whirl and cool. So flames flow around trunks, bodies and rocks and spread over the ground, and no two breaths look the same.
+
+- **The simulation decides where the fire goes.** Its drops of burning liquid feed the gas. Whatever fire does to the world has to follow from the drops, not from the picture.
+- **The jet has a shape of its own for the first 12 m**, because it is thinner there than a cell.
+- **Sixteen lamps along the fire** light land, water and animals. They cast no shadows.
+- **It is drawn at half the size.** Curls that are smaller than a cell come from noise that rides on the gas.
+- **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
+- **Only the nearest dragon that breathes has a fire.** More of them need more blocks, or smaller ones.
+
+`tools film <folder> 4913 fire` shows it as a strip of pictures.
 
 ## The landscape from every distance
 

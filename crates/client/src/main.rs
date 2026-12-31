@@ -100,10 +100,15 @@ impl ApplicationHandler for App {
                 if !focused {
                     playing.held.clear();
                     playing.eye.look_around(false);
+                    playing.game.breathe(false);
                     playing.look(false);
                 }
             }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => playing.look(true),
+            // The first click only takes the pointer.
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } if !playing.looking => {
+                playing.look(true);
+            }
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => playing.game.breathe(state == ElementState::Pressed),
             WindowEvent::MouseInput { state, button: MouseButton::Right, .. } => {
                 playing.eye.look_around(state == ElementState::Pressed);
             }
@@ -193,7 +198,10 @@ impl Playing {
             return;
         }
         match key {
-            KeyCode::Escape => self.look(false),
+            KeyCode::Escape => {
+                self.game.breathe(false);
+                self.look(false);
+            }
             KeyCode::KeyR => self.game.call(),
             KeyCode::KeyM | KeyCode::Minus | KeyCode::Equal | KeyCode::NumpadAdd | KeyCode::NumpadSubtract => {
                 let change = match key {
@@ -356,9 +364,10 @@ impl Playing {
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
         let camera = self.eye.look(&Followed::new(me), &self.game.scene.island, seconds);
-        self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some());
         dragons.extend(self.game.family(seconds as f32, camera.eye));
+        let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, camera.eye);
+        self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some());
         let text = self.text(&shown);
         self.window.pre_present_notify();
         self.renderer.draw(&Frame {
@@ -368,6 +377,7 @@ impl Playing {
             weather: &self.game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            fires: &fires,
             text: &text,
         });
     }
@@ -404,7 +414,7 @@ impl Playing {
                 let p = dragon.pose.position;
                 add(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z), WHITE);
                 add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
-                add(format!("strength {:.0}%", dragon.reserve * 100.0), WHITE);
+                add(format!("strength {:.0}%, breath {:.0}%", dragon.reserve * 100.0, dragon.fuel * 100.0), WHITE);
             }
         }
         if self.help {

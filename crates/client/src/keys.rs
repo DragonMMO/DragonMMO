@@ -8,6 +8,7 @@ use winit::keyboard::KeyCode;
 
 pub const HELP: &[&str] = &[
     "Mouse\twhere to go (click to start, Esc to stop)",
+    "Left button\tbreathe fire",
     "Right button\tlook around",
     "On the ground",
     "    W A S D\twalk, with Shift run, with Ctrl slowly",

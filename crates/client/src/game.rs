@@ -4,14 +4,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use dragon_core::{EntityId, FixedClock, PlayerId};
+use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind, Poses};
 use glam::DVec3;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::Scene;
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
-use sim::{Flocks, Land, Reflexes, Save, Simulation, Start};
+use sim::breath::{Jets, OPEN};
+use sim::{Flocks, Land, Reflexes, Save, Simulation, Spray, Start};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -34,6 +35,11 @@ pub struct Game {
     pub scene: Scene,
     pub sounds: Sounds,
     sent: Option<Steer>,
+    /// What breath does, and the drops of it that follow from the snapshots.
+    spray: Spray,
+    land: Land,
+    jets: Jets,
+    breathes: bool,
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
@@ -46,12 +52,12 @@ pub struct Game {
     pub tick_time: f64,
 }
 
-fn numbers(assets: &Path) -> std::io::Result<(Weather, Poses, Start, Flocks)> {
+fn numbers(assets: &Path) -> std::io::Result<(Weather, Poses, Start, Spray, Flocks)> {
     let data = assets.join("data");
     let poses: Poses = world::read_text(data.join("poses.ron"))?;
     let poses = poses.check().map_err(std::io::Error::other)?;
-    let (weather, start) = (world::read_text(data.join("weather.ron"))?, world::read_text(data.join("dragon.ron"))?);
-    Ok((weather, poses, start, world::read_text(data.join("sheep.ron"))?))
+    let read = (world::read_text(data.join("weather.ron"))?, poses, world::read_text(data.join("dragon.ron"))?);
+    Ok((read.0, read.1, read.2, world::read_text(data.join("breath.ron"))?, world::read_text(data.join("sheep.ron"))?))
 }
 
 /// As the renderer wants it.
@@ -66,7 +72,7 @@ fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
 
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let (weather, poses, start, flocks) = numbers(assets)?;
+        let (weather, poses, start, spray, flocks) = numbers(assets)?;
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
         let trunks = Arc::new(Trunks::new(&island, &nature));
@@ -75,7 +81,7 @@ impl Game {
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land, weather.clone(), mind, poses, start, flocks);
+        let mut simulation = Simulation::new(land.clone(), weather.clone(), mind, poses, start, spray.clone(), flocks);
         let new = simulation.snapshot();
         let mut game = Self {
             assets: assets.into(),
@@ -88,6 +94,10 @@ impl Game {
             scene: Scene { island, nature },
             sounds: Sounds::new(trunks),
             sent: None,
+            spray,
+            land,
+            jets: Jets::default(),
+            breathes: false,
             rig,
             shown: HashMap::new(),
             sheep,
@@ -111,6 +121,14 @@ impl Game {
         }
     }
 
+    /// Breathes fire from now on, or stops.
+    pub fn breathe(&mut self, on: bool) {
+        if self.breathes != on {
+            self.breathes = on;
+            self.send(Command::Breathe(on));
+        }
+    }
+
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
@@ -122,6 +140,7 @@ impl Game {
             while let Some(snapshot) = self.link.snapshot() {
                 self.old = std::mem::replace(&mut self.new, snapshot);
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
+                self.jets.follow(&self.spray, &self.land, &self.new);
             }
         }
         if ticks > 0 {
@@ -150,7 +169,8 @@ impl Game {
             if own.0.mass != dragon.mass {
                 *own = new();
             }
-            own.1.call(self.sounds.mouth(dragon.id, shown.time));
+            own.1.call(self.sounds.mouth(dragon.id, shown.time).max(dragon.breath.length()));
+            own.1.breathe(dragon.breath);
             let before = own.1.breathing().0;
             let bones = self.rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
@@ -176,11 +196,39 @@ impl Game {
         near.into_iter().map(show).collect()
     }
 
+    /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
+    pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
+        let before = (TICK * (1.0 - self.clock.blend())) as f32;
+        let mut fires = Vec::new();
+        for (dragon, own) in shown.dragons.iter().zip(drawn) {
+            let Some((anatomy, _)) = self.shown.get(&dragon.id) else { continue };
+            let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
+            let drops = self.jets.shown(&self.spray, dragon, before, mouth);
+            let Some(end) = drops.first() else { continue };
+            // Its own head would be in the way.
+            let trunk = self.rig.trunk(anatomy, &own.bones);
+            let body = trunk[1..].iter().map(|(ends, radii)| (ends.map(|end| own.at + end.as_dvec3()), *radii));
+            let trees = self.land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
+            let solids = body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect();
+            fires.push(render::Fire {
+                id: dragon.id.0,
+                size: anatomy.growth,
+                mouth,
+                velocity: dragon.velocity,
+                on: dragon.breath.length() >= OPEN,
+                drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+                solids,
+            });
+        }
+        fires
+    }
+
     /// Reads the numbers in the data files again.
     pub fn reload(&mut self) -> std::io::Result<()> {
-        let (weather, poses, start, flocks) = numbers(&self.assets)?;
+        let (weather, poses, start, spray, flocks) = numbers(&self.assets)?;
         self.family = family(&self.assets, &self.scene.island)?;
-        self.simulation.tune(weather.clone(), poses, start, flocks);
+        self.simulation.tune(weather.clone(), poses, start, spray.clone(), flocks);
+        self.spray = spray;
         self.weather = weather;
         Ok(())
     }
@@ -202,6 +250,8 @@ impl Game {
         self.simulation.load(&save);
         self.sounds.cut(self.new.time);
         self.sent = None;
+        self.breathes = false;
+        self.send(Command::Breathe(false));
         Ok(())
     }
 }

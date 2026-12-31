@@ -2,6 +2,7 @@
 //use sky
 //use shadows
 //use air
+//use lamps
 // Light on everything solid, the haze in front of it, and the sky behind it.
 
 @group(1) @binding(0) var depth_map: texture_depth_2d;
@@ -14,6 +15,7 @@
 @group(1) @binding(7) var sky: texture_2d<f32>;
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
+@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
 
 const TAPS: i32 = 8;
 
@@ -166,6 +168,14 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         // Between needles it finds gaps, though each needle lets little through.
         result += c.rgb * within / PI * mix(s.w, 0.50, 0.6) * open;
     }
+    // Fire.
+    let glow = glow_on(world, n);
+    result += c.rgb * glow.front / PI * mix(1.0, open, 0.6);
+    if s.w > 0.1 {
+        let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.55, 0.62, 0.22), skin);
+        result += c.rgb * tint * glow.behind * s.w / PI * c.a;
+    }
+    result += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
     let edge = pow(1.0 - saturate(dot(n, -way)), 5.0);
     let mirror = reflect(way, n);
     result += ambient_on(normalize(mirror + n)) / PI * (0.04 + 0.96 * edge * square(1.0 - s.z)) * open * open * 0.45;

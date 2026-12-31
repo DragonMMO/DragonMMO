@@ -3,6 +3,7 @@
 //!
 //! How dragons move is the business of the `flight` crate. This one gives them a place and wishes.
 
+pub mod breath;
 mod place;
 mod save;
 pub mod sheep;
@@ -20,6 +21,8 @@ use world::island::{HALF, Island};
 use world::trunks::Trunks;
 use world::wind::Weather;
 
+use breath::Breath;
+pub use breath::Spray;
 use place::Place;
 pub use save::{Save, SaveError};
 pub use sheep::Flocks;
@@ -86,7 +89,7 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn new(land: Land, weather: Weather, reflexes: Reflexes, poses: Poses, start: Start, flocks: Flocks) -> Self {
+    pub fn new(land: Land, weather: Weather, reflexes: Reflexes, poses: Poses, start: Start, spray: Spray, flocks: Flocks) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
         world.insert_resource(Clock { tick: 0, hour: weather.hour.into() });
@@ -94,19 +97,21 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(Looks(poses));
         world.insert_resource(start);
+        world.insert_resource(spray);
         world.insert_resource(flocks);
         world.insert_resource(NextId(1));
         sheep::settle(&mut world);
         let mut schedule = Schedule::default();
-        schedule.add_systems((pass_time, fly, sheep::graze).chain());
+        schedule.add_systems((pass_time, fly, breath::breathe, sheep::graze).chain());
         Self { world, schedule }
     }
 
     /// Takes changed numbers from the data files.
-    pub fn tune(&mut self, weather: Weather, poses: Poses, start: Start, flocks: Flocks) {
+    pub fn tune(&mut self, weather: Weather, poses: Poses, start: Start, spray: Spray, flocks: Flocks) {
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
+        self.world.insert_resource(spray);
         self.world.insert_resource(flocks);
     }
 
@@ -131,7 +136,8 @@ impl Simulation {
                 let id = &mut self.world.resource_mut::<NextId>().0;
                 let new = EntityId(*id);
                 *id += 1;
-                self.world.spawn((Id(new), Pilot(order.player), Wish::default(), Body { anatomy, dragon, style: Style::default() }));
+                let body = Body { anatomy, dragon, style: Style::default() };
+                self.world.spawn((Id(new), Pilot(order.player), Wish::default(), body, Breath::default()));
             }
             (Command::Leave, Some(own)) => {
                 self.world.despawn(own);
@@ -140,6 +146,11 @@ impl Simulation {
             (Command::Steer(steer), Some(own)) => {
                 if let Some(mut wish) = self.world.get_mut::<Wish>(own) {
                     wish.0 = *steer;
+                }
+            }
+            (Command::Breathe(wish), Some(own)) => {
+                if let Some(mut breath) = self.world.get_mut::<Breath>(own) {
+                    breath.wish = *wish;
                 }
             }
             (Command::Move(to), Some(own)) if to.is_finite() => {
@@ -172,10 +183,10 @@ impl Simulation {
 
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath)>();
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body)| protocol::Dragon {
+            .map(|(id, pilot, body, breath)| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: body.dragon.pose(),
@@ -184,6 +195,8 @@ impl Simulation {
                 paddle: if body.dragon.mode == Mode::Water { body.dragon.legs.phase } else { 0.0 },
                 mass: body.anatomy.mass,
                 reserve: body.dragon.reserve,
+                breath: breath.now,
+                fuel: breath.reserve,
                 style: body.style,
             })
             .collect();

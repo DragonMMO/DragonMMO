@@ -39,7 +39,7 @@ fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
     let start = Start { mass: ADULT, place: "nest".into() };
-    Simulation::new(land(), read("weather.ron"), Reflexes(Arc::new(mind)), read("poses.ron"), start, flocks)
+    Simulation::new(land(), read("weather.ron"), Reflexes(Arc::new(mind)), read("poses.ron"), start, read("breath.ron"), flocks)
 }
 
 fn order(command: Command) -> Order {

@@ -11,7 +11,7 @@ With real air and real muscle, our model stops working at about 360 kg, and even
 | Stronger wings on key poses | Our muscles, already 6× too strong, lift an adult at 2.5 m/s at most | 2 to 2.6 times as strong again, so that everyone gains height quickly: 6 m/s, and 10 m/s in a burst |
 | Wings that hold in a dive, on key poses | Even our stronger tissue holds 2.7 times the weight of the dragon | 6.5 times when it is fast, so that it gets out of a dive in 1 to 2.5 s |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
-| Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy, limited by a stored reserve |
+| Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25 |
 
 Gravity is normal. Any new cheat must be added to this table.
 

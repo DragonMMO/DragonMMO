@@ -1,9 +1,10 @@
-//use shared
+//use lamps
 // Measures how bright the picture is, and lets the eye get used to it.
 
 @group(1) @binding(0) var given: texture_2d<f32>;
 @group(1) @binding(1) var<storage, read_write> bins: array<atomic<u32>, 64>;
 @group(1) @binding(2) var<storage, read_write> eye: Eye;
+@group(1) @binding(3) var<storage, read> lamps: array<vec4f, 34>;
 
 struct Eye {
     exposure: f32,
@@ -16,6 +17,7 @@ const LOW: f32 = -13.0;
 const HIGH: f32 = 7.0;
 // What the brightest tenth may have after exposure before all gets darker.
 const GLARE: f32 = 1.3;
+const DAZZLE: f32 = 1.1;
 
 @compute @workgroup_size(8, 8)
 fn count(@builtin(global_invocation_id) id: vec3u) {
@@ -57,7 +59,15 @@ fn settle() {
     // From inside a cave one still wants to see the sky.
     let glare = wanted * exp2(bright / max(bright_weight, 1.0));
     wanted *= pow(min(GLARE / glare, 1.0), 0.8);
+    // A fire next to the eye dazzles it, however dark the rest is.
+    if lamps[0].w > 0.0 {
+        var fire = 0.0;
+        for (var i = 1; i <= 16; i++) { fire += brightness(lamps[i * 2 + 1].rgb); }
+        let away = lamps[0].xyz - g.eye;
+        wanted = min(wanted, DAZZLE * (dot(away, away) + square(lamps[0].w * 0.06)) / max(fire, 1e-3));
+    }
     let aim = clamp(wanted, 0.02, 30.0);
-    let t = 1.0 - exp(-max(g.time - g.last_time, 0.0) * 1.6);
+    // Eyes get used to light faster than to the dark.
+    let t = 1.0 - exp(-max(g.time - g.last_time, 0.0) * select(1.6, 3.5, aim < eye.exposure));
     eye.exposure = select(exp2(mix(log2(max(eye.exposure, 1e-4)), log2(aim), t)), aim, fresh == 1u || eye.exposure <= 0.0);
 }

@@ -174,3 +174,38 @@ fn the_family_at_the_lookout_stands_on_the_rocks() {
     }
     assert!(cast.show(&rig, DVec3::ZERO, 0.0).is_empty(), "nobody sees them from there");
 }
+
+#[test]
+fn the_open_mouth_points_along_the_breath() {
+    let (_, rig) = model();
+    for mass in [HATCHLING, ADULT] {
+        let anatomy = Anatomy::new(mass);
+        let pose = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z).pose();
+        for way in [Vec3::NEG_Z, Vec3::new(0.4, 0.0, -1.0), Vec3::new(0.0, -0.4, -1.0)].map(Vec3::normalize) {
+            let mut motion = Motion::default();
+            let shut = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+            let mut last = shut.clone();
+            for _ in 0..90 {
+                motion.breathe(way);
+                last = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+            }
+            let (head, jaw) = (rig.head[0], rig.mouth[0]);
+            let start = |bones: &[Affine3A], bone: usize| {
+                Vec3::from(bones[bone].transform_point3a(rig.rest[bone] + rig.young[bone] * anatomy.young()))
+            };
+            let mouth = rig.lips(&anatomy, &last) - start(&last, head).midpoint(start(&last, jaw));
+            assert!(mouth.angle_between(way) < 0.25, "{mass} {way} {}", mouth.normalize());
+            // The jaw stays on the head, and the head on the neck.
+            let apart = |bones: &[Affine3A], a: usize, b: usize| start(bones, a).distance(start(bones, b));
+            for (a, b) in [(head, jaw), (rig.back[10], head), (rig.back[9], rig.back[10])] {
+                assert!((apart(&last, a, b) - apart(&shut, a, b)).abs() < 0.02 * anatomy.size);
+            }
+            // Afterwards all is as it was.
+            for _ in 0..180 {
+                motion.breathe(Vec3::ZERO);
+                last = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+            }
+            assert!(start(&last, head).distance(start(&shut, head)) < 0.02);
+        }
+    }
+}

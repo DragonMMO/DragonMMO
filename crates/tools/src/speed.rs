@@ -91,6 +91,7 @@ pub fn pace(slower: f32) -> Result<(), Box<dyn Error>> {
                 weather: &weather,
                 dragons: &[],
                 sheep: &[],
+                fires: &[],
                 text: &[],
             });
             renderer.wait();
@@ -156,8 +157,16 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
     renderer.change(quality.into());
     let mut show = |t: f64| {
         let way = (share + t / 300.0).fract();
-        let frame =
-            Frame { camera: camera(&scene.island, way), hour, time: 100.0 + t, weather: &weather, dragons: &[], sheep: &[], text: &[] };
+        let frame = Frame {
+            camera: camera(&scene.island, way),
+            hour,
+            time: 100.0 + t,
+            weather: &weather,
+            dragons: &[],
+            sheep: &[],
+            fires: &[],
+            text: &[],
+        };
         let start = Instant::now();
         renderer.draw(&frame);
         renderer.wait();
@@ -223,7 +232,16 @@ pub fn hours() -> Result<(), Box<dyn Error>> {
         for i in 0..FRAMES + 40 {
             let t = i.saturating_sub(40) as f64 / FRAMES as f64;
             let time = 100.0 + i as f64 / 60.0;
-            renderer.draw(&Frame { camera: camera(&scene.island, t), hour, time, weather: &weather, dragons: &[], sheep: &[], text: &[] });
+            renderer.draw(&Frame {
+                camera: camera(&scene.island, t),
+                hour,
+                time,
+                weather: &weather,
+                dragons: &[],
+                sheep: &[],
+                fires: &[],
+                text: &[],
+            });
             renderer.wait();
             if i >= 40 {
                 let times = renderer.last_times().to_vec();
@@ -272,6 +290,7 @@ pub fn measure() -> Result<(), Box<dyn Error>> {
                 weather: &weather,
                 dragons: &[],
                 sheep: &[],
+                fires: &[],
                 text: &[],
             });
             let work = start.elapsed().as_secs_f32() * 1000.0;

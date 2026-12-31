@@ -7,6 +7,8 @@
 @group(1) @binding(2) var depth_map: texture_depth_2d;
 @group(1) @binding(3) var history: texture_2d<f32>;
 @group(1) @binding(4) var to: texture_storage_2d<rgba16float, write>;
+// How fire moves, its distance, and how much it covers, at half the size. One empty pixel without a fire.
+@group(1) @binding(5) var fire_map: texture_2d<f32>;
 
 var<immediate> fresh: u32;
 
@@ -81,7 +83,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         }
     }
     let now = sum / weight;
-    let motion = textureLoad(motion_map, closest, 0).rg;
+    var motion = textureLoad(motion_map, closest, 0).rg;
+    // Smooth between its pixels, or the edge of a fire would show them.
+    let fire = textureSampleLevel(fire_map, smooth_clamp, uv, 0.0);
+    if fire.a > 0.35 { motion = fire.xy; }
     let before = uv - motion;
     if fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
         textureStore(to, id.xy, vec4f(wild(join(now)), 1.0));
@@ -99,6 +104,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let out = max(abs(d.x), max(abs(d.y), abs(d.z)));
     old = select(old, mean + (old - mean) / out, out > 1.0);
     // The nearer a drawn pixel is to this one, the more it counts.
-    let much = clamp(0.085 * most + saturate(pace / 60.0) * 0.06, 0.02, 0.2);
+    let much = clamp(0.085 * most + saturate(pace / 60.0) * 0.06 + 0.10 * fire.a, 0.02, 0.24);
     textureStore(to, id.xy, vec4f(max(wild(join(mix(old, now, much))), vec3f(0.0)), 1.0));
 }

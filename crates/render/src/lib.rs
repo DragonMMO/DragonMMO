@@ -1,6 +1,7 @@
 //! Everything that touches the graphics card. Nothing else in the project knows about wgpu.
 
 mod animals;
+mod fire;
 mod frame;
 mod gpu;
 mod land;
@@ -14,6 +15,7 @@ mod text;
 mod water;
 
 pub use animals::Animal;
+pub use fire::{Drop, Fire, Solid};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
 pub use text::Line;
@@ -56,6 +58,8 @@ pub struct Settings {
     pub corners: u32,
     /// Steps through a cloud.
     pub cloud_steps: u32,
+    /// Cells along the fire that a dragon breathes.
+    pub fire: u32,
 }
 
 /// 60 frames per second, with some time left for everything else on the screen.
@@ -78,6 +82,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 4,
                 corners: 1,
                 cloud_steps: 24,
+                fire: 96,
             },
             Quality::Medium => Self {
                 scale: 0.75,
@@ -93,6 +98,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 6,
                 corners: 1,
                 cloud_steps: 32,
+                fire: 128,
             },
             Quality::High => Self {
                 scale: 1.0,
@@ -108,6 +114,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 8,
                 corners: 2,
                 cloud_steps: 48,
+                fire: 160,
             },
         }
     }

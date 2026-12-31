@@ -71,8 +71,9 @@ impl Flocks {
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
         let poses = world::read_text::<Poses>(data.join("poses.ron"))?.check()?;
         let (start, flocks) = (world::read_text(data.join("dragon.ron"))?, world::read_text(data.join("sheep.ron"))?);
+        let spray = world::read_text(data.join("breath.ron"))?;
         Ok(Self {
-            simulation: Simulation::new(land, weather.clone(), mind, poses, start, flocks),
+            simulation: Simulation::new(land, weather.clone(), mind, poses, start, spray, flocks),
             rig: rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?,
             motions: HashMap::new(),
         })
@@ -109,7 +110,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             let hour = hour.unwrap_or(weather.hour);
             let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
             let sheep = flocks.show(&scene.island, camera.eye);
-            renderer.draw(&Frame { camera, hour, time, weather: &weather, dragons: &dragons, sheep: &sheep, text: &[] });
+            renderer.draw(&Frame { camera, hour, time, weather: &weather, dragons: &dragons, sheep: &sheep, fires: &[], text: &[] });
         }
         let ([width, height], pixels) = renderer.picture();
         let path = folder.join(format!("{name}.png"));

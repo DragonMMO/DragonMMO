@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use dragon_core::PlayerId;
 use flight::{Anatomy, Mind, Poses, Style};
-use glam::{DVec3, Quat, Vec3};
+use glam::{Affine3A, DVec3, Quat, Vec3};
 use protocol::{Command, Order, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
-use sim::{Land, Reflexes, Simulation};
+use sim::breath::{Jets, OPEN};
+use sim::{Land, Reflexes, Simulation, Spray};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -37,7 +38,22 @@ struct Scene {
     camera: [f32; 3],
     /// What it is told after so many seconds.
     steer: fn(f32) -> Steer,
+    /// From when to when it breathes fire, and the hour of the day.
+    fire: Option<[f32; 2]>,
+    hour: f32,
 }
+
+const PLAIN: Scene = Scene {
+    name: "",
+    place: "meadow",
+    high: 0.0,
+    before: 0.0,
+    long: 0.0,
+    camera: [0.0; 3],
+    steer: |_| ground(Vec3::ZERO, false, 0.0),
+    fire: None,
+    hour: 10.0,
+};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
 
@@ -58,6 +74,7 @@ const SCENES: &[Scene] = &[
         long: 6.0,
         camera: [50.0, 12.0, 11.0],
         steer: |_| ground(Vec3::ZERO, false, 0.0),
+        ..PLAIN
     },
     // The camera looks at its head.
     Scene {
@@ -68,6 +85,7 @@ const SCENES: &[Scene] = &[
         long: 9.0,
         camera: [35.0, 12.0, 4.5],
         steer: |_| ground(Vec3::ZERO, false, 0.0),
+        ..PLAIN
     },
     Scene {
         name: "walk",
@@ -77,6 +95,7 @@ const SCENES: &[Scene] = &[
         long: 2.2,
         camera: [80.0, 8.0, 11.0],
         steer: |_| ground(NORTH * 0.4, false, 0.0),
+        ..PLAIN
     },
     Scene {
         name: "trot",
@@ -86,6 +105,7 @@ const SCENES: &[Scene] = &[
         long: 1.2,
         camera: [80.0, 8.0, 11.0],
         steer: |_| ground(NORTH, false, 0.0),
+        ..PLAIN
     },
     Scene {
         name: "run",
@@ -95,6 +115,7 @@ const SCENES: &[Scene] = &[
         long: 1.0,
         camera: [80.0, 8.0, 11.0],
         steer: |_| ground(NORTH, true, 0.0),
+        ..PLAIN
     },
     Scene {
         name: "leap",
@@ -104,6 +125,7 @@ const SCENES: &[Scene] = &[
         long: 4.0,
         camera: [70.0, 5.0, 17.0],
         steer: |t| ground(Vec3::ZERO, true, f32::from(t > 2.0)),
+        ..PLAIN
     },
     Scene {
         name: "start",
@@ -113,6 +135,7 @@ const SCENES: &[Scene] = &[
         long: 4.0,
         camera: [70.0, 5.0, 17.0],
         steer: |t| ground(NORTH, true, f32::from(t > 4.0)),
+        ..PLAIN
     },
     Scene {
         name: "flap",
@@ -122,6 +145,7 @@ const SCENES: &[Scene] = &[
         long: 1.4,
         camera: [60.0, 12.0, 15.0],
         steer: |_| air(NORTH, 1.0, 1.0, true),
+        ..PLAIN
     },
     Scene {
         name: "side",
@@ -131,6 +155,7 @@ const SCENES: &[Scene] = &[
         long: 1.15,
         camera: [90.0, 2.0, 24.0],
         steer: |_| air(NORTH, 1.0, 1.0, true),
+        ..PLAIN
     },
     Scene {
         name: "front",
@@ -140,6 +165,7 @@ const SCENES: &[Scene] = &[
         long: 1.15,
         camera: [0.0, 3.0, 24.0],
         steer: |_| air(NORTH, 1.0, 1.0, true),
+        ..PLAIN
     },
     Scene {
         name: "top",
@@ -149,6 +175,7 @@ const SCENES: &[Scene] = &[
         long: 1.15,
         camera: [90.0, 88.0, 24.0],
         steer: |_| air(NORTH, 1.0, 1.0, true),
+        ..PLAIN
     },
     Scene {
         name: "glide",
@@ -158,6 +185,7 @@ const SCENES: &[Scene] = &[
         long: 4.0,
         camera: [140.0, 15.0, 15.0],
         steer: |_| air(NORTH, 0.0, 0.0, false),
+        ..PLAIN
     },
     Scene {
         name: "below",
@@ -167,6 +195,7 @@ const SCENES: &[Scene] = &[
         long: 2.0,
         camera: [150.0, -35.0, 14.0],
         steer: |_| air(NORTH, 0.0, 0.0, false),
+        ..PLAIN
     },
     Scene {
         name: "turn",
@@ -176,6 +205,7 @@ const SCENES: &[Scene] = &[
         long: 6.0,
         camera: [180.0, 15.0, 17.0],
         steer: |t| air(if t < 4.5 { NORTH } else { Vec3::Z }, 0.0, 0.0, false),
+        ..PLAIN
     },
     Scene {
         name: "dive",
@@ -185,6 +215,7 @@ const SCENES: &[Scene] = &[
         long: 6.6,
         camera: [100.0, 5.0, 17.0],
         steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 0.0, 0.0, false),
+        ..PLAIN
     },
     // Around a corner into the dive with all its strength, and up again.
     Scene {
@@ -199,6 +230,7 @@ const SCENES: &[Scene] = &[
             4.0..8.0 => air(Vec3::new(-0.6, -0.8, 0.3), 1.0, 0.0, true),
             _ => air(Vec3::NEG_X, 0.0, 1.0, false),
         },
+        ..PLAIN
     },
     // The same dive as the player sees it.
     Scene {
@@ -209,6 +241,7 @@ const SCENES: &[Scene] = &[
         long: 6.6,
         camera: [170.0, 25.0, 13.0],
         steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 0.0, 0.0, false),
+        ..PLAIN
     },
     Scene {
         name: "land",
@@ -218,6 +251,7 @@ const SCENES: &[Scene] = &[
         long: 5.5,
         camera: [70.0, 6.0, 17.0],
         steer: |_| air(NORTH, 0.0, -1.0, false),
+        ..PLAIN
     },
     Scene {
         name: "swim",
@@ -227,6 +261,17 @@ const SCENES: &[Scene] = &[
         long: 3.0,
         camera: [70.0, 12.0, 13.0],
         steer: |_| ground(NORTH, false, -1.0),
+        ..PLAIN
+    },
+    // Breath over the meadow, from the first drop to the last smoke.
+    Scene {
+        name: "fire",
+        before: 1.9,
+        long: 5.5,
+        camera: [75.0, 6.0, 24.0],
+        steer: |_| Steer { aim: Vec3::new(0.0, -0.12, -1.0), ..ground(Vec3::ZERO, false, 0.0) },
+        fire: Some([2.0, 5.5]),
+        ..PLAIN
     },
 ];
 
@@ -237,6 +282,34 @@ fn deep(island: &Island, from: DVec3, metres: f32) -> Option<DVec3> {
         .find(|p| island.water(p.x, p.z).is_some_and(|level| level - island.height(p.x, p.z) > metres))
 }
 
+/// The fire that a dragon breathes, as the game draws it.
+fn fire(
+    rig: &Rig,
+    anatomy: &Anatomy,
+    dragon: &protocol::Dragon,
+    bones: &[Affine3A],
+    jets: &Jets,
+    spray: &Spray,
+    land: &Land,
+) -> Vec<render::Fire> {
+    let at = dragon.pose.position;
+    let mouth = at + rig.lips(anatomy, bones).as_dvec3();
+    let drops = jets.shown(spray, dragon, 0.0, mouth);
+    let Some(end) = drops.first() else { return Vec::new() };
+    let body = rig.trunk(anatomy, bones);
+    let body = body[1..].iter().map(|(ends, radii)| (ends.map(|end| at + end.as_dvec3()), *radii));
+    let trees = land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
+    vec![render::Fire {
+        id: dragon.id.0,
+        size: anatomy.growth,
+        mouth,
+        velocity: dragon.velocity,
+        on: dragon.breath.length() >= OPEN,
+        drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+        solids: body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect(),
+    }]
+}
+
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
     let scene = shots::scene()?;
     let weather: Weather = world::read_text("assets/data/weather.ron")?;
@@ -244,6 +317,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let rig = Rig::new(&skin.bones)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
     let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
+    let spray: Spray = world::read_text("assets/data/breath.ron")?;
     let flocks: sim::Flocks = world::read_text("assets/data/sheep.ron")?;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
@@ -255,7 +329,9 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
         let start = sim::Start { mass, place: "nest".into() };
-        let mut simulation = Simulation::new(land, weather.clone(), mind.clone(), poses.clone(), start, flocks.clone());
+        let mut simulation =
+            Simulation::new(land.clone(), weather.clone(), mind.clone(), poses.clone(), start, spray.clone(), flocks.clone());
+        let mut jets = Jets::default();
         let order = |command| Order { player: ME, command };
         let place = scene.island.place(scene_now.place).ok_or("no such place")?;
         let place = if scene_now.name == "swim" { deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")? } else { place };
@@ -274,10 +350,14 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         renderer.cut();
         for tick in 0..=ticks {
             let steer = (scene_now.steer)(tick as f32 / 60.0 / slow);
-            simulation.step(&[order(Command::Steer(steer))]);
+            let breathes = scene_now.fire.is_some_and(|[from, to]| (from..to).contains(&(tick as f32 / 60.0 / slow)));
+            simulation.step(&[order(Command::Steer(steer)), order(Command::Breathe(breathes)), order(Command::SetHour(scene_now.hour))]);
             let snapshot = simulation.snapshot();
+            jets.follow(&spray, &land, &snapshot);
             let dragon = snapshot.of(ME).ok_or("the dragon is gone")?;
             let pose = &dragon.pose;
+            motion.call(dragon.breath.length());
+            motion.breathe(dragon.breath);
             let bones = rig.bones(&anatomy, false, pose, &mut motion, 1.0 / 60.0);
             if tick + 40 < first {
                 middle = pose.position;
@@ -296,6 +376,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             eye.y = eye.y.max(scene.island.floor(eye + DVec3::Y * 5.0) + 0.4 * f64::from(anatomy.size));
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
+            let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray, &land);
             let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, bones }];
             renderer.draw(&Frame {
                 camera,
@@ -304,6 +385,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 weather: &weather,
                 dragons: &dragons,
                 sheep: &[],
+                fires: &fires,
                 text: &[],
             });
             if tick >= first && shown < count && tick - first >= shown * (ticks - first) / (count - 1) {

@@ -13,6 +13,7 @@ use world::wind::{Weather, sun};
 
 use crate::Settings;
 use crate::animals::{Animal, Animals, SKIN};
+use crate::fire::{self, Fire, Fires};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
@@ -94,6 +95,7 @@ pub struct Frame<'a> {
     pub weather: &'a Weather,
     pub dragons: &'a [Animal],
     pub sheep: &'a [Animal],
+    pub fires: &'a [Fire],
     pub text: &'a [Line],
 }
 
@@ -220,6 +222,7 @@ struct Programs {
     cloud_shade: Compute,
     clouds: Compute,
     clouds_over: Draw,
+    fire: fire::Programs,
     show: Draw,
     text: Draw,
 }
@@ -319,6 +322,7 @@ impl Programs {
             cloud_shade: build.compute("cloud_shade", "main"),
             clouds: build.compute_with("clouds", "main", &[("STEPS", settings.cloud_steps.to_string())]),
             clouds_over: build.draw("clouds_over", Look { targets: &[HDR], blend: Some(OVER), ..Default::default() }),
+            fire: fire::Programs::new(build, OVER),
             show: build.draw("show", Look { targets: &[screen], ..Default::default() }),
             text: build.draw(
                 "text",
@@ -343,6 +347,8 @@ struct Targets {
     depth_behind: Texture,
     clouds: [Texture; 2],
     cloud_far: [Texture; 2],
+    /// The light of fire, and how it moves.
+    fire: [Texture; 2],
     history: [Texture; 2],
     glow: Vec<Texture>,
     glow_up: Vec<Texture>,
@@ -370,6 +376,7 @@ impl Targets {
             behind: gpu.texture("behind", size, HDR, U::COPY_DST),
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
+            fire: [0, 1].map(|_| gpu.texture("flames", half, HDR, U::STORAGE_BINDING)),
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
             pyramid,
@@ -459,6 +466,9 @@ pub struct Renderer {
     bodies: wgpu::Buffer,
     dragons: Animals,
     sheep: Animals,
+    fires: Fires,
+    /// In the place of the picture of a fire while there is none.
+    empty: Texture,
     hole: Texture,
     hole_area: wgpu::Buffer,
     /// Corner and side of the map of the hole.
@@ -721,6 +731,8 @@ impl Renderer {
             cloud_map: lut("cloud map", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             cloud_shade: lut("cloud shade", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             island: scene.island.clone(),
+            fires: Fires::new(&gpu, settings.fire),
+            empty: gpu.texture("empty", [1; 2], HDR, U::COPY_DST),
             bins: gpu.buffer("bins", 64 * 4, B::STORAGE),
             exposure: gpu.buffer("exposure", 32, B::STORAGE | B::COPY_SRC),
             letters: Letters::load(&gpu, assets)?,
@@ -796,6 +808,7 @@ impl Renderer {
             (self.shadow_maps, self.shadow_layers) = shadow_maps(&self.gpu, settings.shadows);
             self.maps = [None; CASCADES];
         }
+        self.fires.resize(&self.gpu, settings.fire);
         self.targets = Targets::new(&self.gpu, self.targets.output, settings.scale);
         self.pace = Pace::new(settings.budget, settings.scale);
         self.settings = settings;
@@ -1203,6 +1216,7 @@ impl Renderer {
         self.gpu.write(&self.bodies, &instances);
         self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some());
         self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some());
+        self.fires.show(&self.gpu, frame, &self.island, self.frame, (frame.time - last_time) as f32);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1246,6 +1260,8 @@ impl Renderer {
             run(encoder, &programs.cloud_shade, &[&self.cloud_map, &self.cloud_lumps, &self.cloud_shade], &[], tiles([512; 2]));
         }
         self.timers.mark(encoder, "sky");
+        self.fires.burn(encoder, &programs.fire, &run);
+        self.timers.mark(encoder, "fire");
 
         // Waves.
         let level = &self.wave_mips[0][0];
@@ -1477,7 +1493,7 @@ impl Renderer {
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
         };
-        let bound: [&dyn Bound; 10] = [
+        let bound: [&dyn Bound; 11] = [
             &targets.depth,
             &targets.gbuffer[0],
             &targets.gbuffer[1],
@@ -1488,6 +1504,7 @@ impl Renderer {
             &self.sky,
             &self.air,
             &self.ambient,
+            &self.fires.lamps,
         ];
         fill(encoder, &programs.lighting, &bound, &targets.light.view);
         self.timers.mark(encoder, "lighting");
@@ -1497,7 +1514,7 @@ impl Renderer {
             encoder.copy_texture_to_texture(from.texture.as_image_copy(), to.texture.as_image_copy(), from.texture.size());
         }
         {
-            let bound: [&dyn Bound; 11] = [
+            let bound: [&dyn Bound; 12] = [
                 &targets.behind,
                 &targets.depth_behind,
                 &self.wave_shift,
@@ -1509,6 +1526,7 @@ impl Renderer {
                 &self.air,
                 &self.ambient,
                 &self.cloud_map,
+                &self.fires.lamps,
             ];
             let group = group(gpu, &programs.sea.layout, &bound);
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
@@ -1562,8 +1580,36 @@ impl Renderer {
         }
         self.timers.mark(encoder, "clouds");
 
+        // Fire.
+        if self.fires.burns {
+            let around: [&dyn Bound; 6] = [&targets.depth, &self.shade, &self.cloud_shade, &self.shadow_maps, &self.air, &self.ambient];
+            self.fires.draw(encoder, &programs.fire, &around, &targets.fire, &run);
+            let (program, bound) = self.fires.over(&programs.fire);
+            let mut bound = bound.to_vec();
+            let more: [&dyn Bound; 8] = [
+                &targets.fire[0],
+                &targets.fire[1],
+                &targets.depth,
+                &targets.clouds[now],
+                &targets.cloud_far[now],
+                &self.air,
+                &self.ambient,
+                &self.exposure,
+            ];
+            bound.extend(more);
+            let group = group(gpu, &program.layout, &bound);
+            let mut pass = begin_with(encoder, "flames", &[&targets.light.view], wgpu::LoadOp::Load, None);
+            pass.set_pipeline(&program.pipeline);
+            pass.set_bind_group(0, shared, &[]);
+            pass.set_bind_group(1, &group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.timers.mark(encoder, "flames");
+
         // Many frames become one.
-        let bound: [&dyn Bound; 5] = [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now]];
+        let flames = if self.fires.burns { &targets.fire[1] } else { &self.empty };
+        let bound: [&dyn Bound; 6] =
+            [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now], flames];
         run(encoder, &programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
         self.timers.mark(encoder, "anti-aliasing");
 
@@ -1584,7 +1630,7 @@ impl Renderer {
             run(encoder, &programs.bloom_up, &[small, &targets.glow[i], &targets.glow_up[i]], &[], tiles(targets.glow_up[i].size()));
         }
         let small = &targets.glow[2];
-        let bound: [&dyn Bound; 3] = [small, &self.bins, &self.exposure];
+        let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.fires.lamps];
         run(encoder, &programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
         run(encoder, &programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
         fill(encoder, &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);

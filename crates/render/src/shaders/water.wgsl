@@ -1,6 +1,7 @@
 //use sky
 //use shadows
 //use air
+//use lamps
 // Sea, lake and rivers, drawn over the finished light of everything solid.
 
 @group(1) @binding(0) var behind: texture_2d<f32>;
@@ -14,6 +15,7 @@
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(10) var cloud_map: texture_2d<f32>;
+@group(1) @binding(11) var<storage, read> lamps: array<vec4f, 34>;
 
 // The layer of the ground textures with foam.
 const T_FOAM = 13;
@@ -318,6 +320,10 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         }
         result = mix(below, shown, mirror);
         result += sun * min(glint(n, -way, g.to_light, 0.0006 + rough * 0.5), 60.0);
+        // Fire over the water: its picture in the waves, and what it lights in the water.
+        let fire = glow_on(world, vec3f(0.0, 1.0, 0.0));
+        result += fire.all * min(glint(n, -way, fire.way, 0.02 + rough * 0.5), 6.0);
+        result += fire.front * SCATTERED / lost * 0.36 * (1.0 - exp(-lost * thick * 1.8));
     } else {
         // From below: a round window to the sky, and a mirror of the deep around it.
         let window = smoothstep(0.60, 0.72, nv);

@@ -61,6 +61,9 @@ pub fn mirror_axis(a: Vec3A, side: usize) -> Vec3A {
 /// The root of the tail, which is the position of a dragon.
 pub const ROOT: Vec3A = v(0.0, 2.019, 1.403);
 
+/// Between the front teeth, where breath leaves the skull.
+pub const MOUTH: Vec3A = v(0.0, 3.13, -4.15);
+
 /// Parent and axis of each hinge, and where it is.
 const HINGES: [(usize, Vec3A, Vec3A); BODIES] = {
     const PITCH: Vec3A = v(1.0, 0.0, 0.0);
