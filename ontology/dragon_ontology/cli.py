@@ -37,7 +37,9 @@ def find_problems(o: Ontology) -> list[str]:
 
 def generate(o: Ontology) -> dict[str, str]:
     """Every generated file, by its path from the root."""
-    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o)}
+    # Without the layout, nobody would notice that a save holds something else. So it is as needed as the others.
+    layout = {structure.LAYOUT: f"{rust.save_version(o)}\n{rust.save_layout(o)}"} if o.one("SaveFormat") else {}
+    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o), **layout}
 
 
 def stale(files: dict[str, str]) -> list[str]:
@@ -110,8 +112,6 @@ def build(check_only: bool) -> int:
     for path in old:
         write(ROOT / path, files[path])
         print(f"  wrote {path}")
-    if o.one("SaveFormat"):
-        write(ROOT / structure.LAYOUT, f"{rust.save_version(o)}\n{rust.save_layout(o)}")
     return 0
 
 

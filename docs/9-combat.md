@@ -178,8 +178,8 @@ Step 1 is the one that counts. If it isn't fun in grey, wounds won't save it.
 | Part | Home |
 |---|---|
 | Strikes, snap, knocks, the lock | `flight/src/strike.rs`, on top of `grasp.rs`. A small hook in `soar.rs` for spin |
-| Who hits whom, harm, wounds, bleeding | `sim/src/combat.rs`, `assets/data/combat.ron` |
-| Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
+| Who hits whom, harm, wounds, bleeding | `sim/src/systems/`, `ontology/data/combat.jsonld` |
+| Minds of opponents | `sim/src/systems/`, `ontology/data/minds.jsonld` |
 | Messages | `protocol/src/combat.rs`: strike and snap as commands, wounds and hits in snapshots |
 | Wounds, holes, effects | `render/src/wounds.rs`, `render/src/effects.rs` |
 

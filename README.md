@@ -39,7 +39,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 The game is two halves that only talk through messages, even in singleplayer. That is what makes online play possible later, and what lets people work on both sides at once.
 
 ```
-   assets/  island, models, textures, sounds, numbers   <-- made by --  tools, trainer, art/
+   assets/  island, models, textures, sounds, numbers   <-- made by --  tools, trainer, art/, ontology/
       |
       v
    client                                      sim
@@ -50,7 +50,7 @@ The game is two halves that only talk through messages, even in singleplayer. Th
       +-- render   everything on the GPU         +-- world    the land and its data
 ```
 
-It is written in Rust with our own engine on top of wgpu. More in [Architecture](docs/1-architecture.md).
+It is written in Rust with our own engine on top of wgpu. What the game is made of, with every number and what it means, is in `ontology/`: **[look around in it](https://hmatt1.github.io/DragonMMO/)**. A build checks it and makes code from it. More in [Architecture](docs/1-architecture.md).
 
 ## Modules
 
@@ -65,10 +65,11 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Rendering | `crates/render` | Playable |
 | Sound | `crates/client/src/sound`, `assets/sounds` | Playable |
 | Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
+| Ontology and its build | `ontology`, `crates/defs` | Works |
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
-| Needs and growth | `crates/sim/src/needs.rs` | Food and water work, growth is open |
+| Needs and growth | `crates/sim/src/systems/live.rs` and `digest.rs` | Food and water work, growth is open |
 | Abilities and combat | `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`, only the breath and what it burns so far | Open |
-| Animals and hunting | `art/sheep`, `crates/sim/src/sheep.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them |
+| Animals and hunting | `art/sheep`, `crates/sim/src/systems`, `crates/sim/src/sheep.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them |
 | Rival dragons | none yet | Open |
 | Online play | none yet | After the demo |
 
@@ -109,6 +110,9 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 |---|---|
 | [Status](STATUS.md) | The tracker: needs, milestones and known gaps |
 | [Contributing](CONTRIBUTING.md) | Setting up, picking work, tools and checks |
+| [How to change this game](AGENTS.md) | The ontology, its commands, and where each kind of change goes |
+| [Code map](CODEMAP.md) | Every system, state, definition and file. Generated |
+| [Rules](docs/RULES.md) | What must stay true, and what holds it. Generated |
 | [Architecture](docs/1-architecture.md) | The two halves, the crates and the rules |
 | [Modules](docs/6-modules.md) | Who can work on what at the same time |
 | [Decisions](docs/7-decisions.md) | What is settled, assumed and open |

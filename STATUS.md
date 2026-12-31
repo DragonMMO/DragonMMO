@@ -1,6 +1,6 @@
 # Status
 
-*Updated on 30 December 2026*
+*Updated on 31 December 2026*
 
 **You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, flocks of sheep and hunting them are built. Growing and fighting are not, and most of their design is open.
 
@@ -15,11 +15,9 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | 2 | **A download for testers** who don't have Rust | Anyone can download a current build for Windows and start it with a double-click. The [licences of the libraries](CREDITS.md#libraries) are in it | Anyone who can build it | Started: the speed test folder of need 4 has a playable build in it. It can go into a release on GitHub |
 | 3 | **Test flights** by people who didn't build it, also from the beach to the summit as an adult | We know if they want to keep flying, and what annoys them | Anyone who plays | After 2 |
 | 4 | **Speed on a midrange PC** (RTX 4060 class) | `tools speed` ran there, and the numbers are in [Rendering](docs/3-rendering.md#measurements) | Anyone with such a PC | Free. A test folder for Windows is ready, ask the project owner for it |
-| 5 | **Split the simulation**, so that each gameplay feature has its own files | [Split 1](docs/6-modules.md#where-we-still-collide) is in, and all tests pass | Rust | Free |
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |
 | 7 | **The generator of trees and small plants** | It is in `crates/tools`, so that anyone can change a tree and make it again | Project owner | Free |
 | 8 | **Decide what thirst should do and how growing works.** [Eating](docs/2-flight-and-biology.md#hunger) and [drinking](docs/2-flight-and-biology.md#water) work | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
-| 10 | **A build folder that works on every PC** without a setting, and **automatic checks** of each pull request | `cargo run --release` works right after cloning and `tools fetch`, and GitHub runs the three checks of [Contributing](CONTRIBUTING.md#make-a-change) | Rust | Free |
 
 ## Next
 
@@ -27,9 +25,9 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 |---|---|
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them. Run the crowd test on a card like the RTX 4060 | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
-| Build growth and the other needs | 5 and 8 |
-| Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
-| Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only burns plants and sheep | 5, but only for the building |
+| Build growth and the other needs | 8 |
+| Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | |
+| Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only burns plants and sheep | |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
 ## Milestones

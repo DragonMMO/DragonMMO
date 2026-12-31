@@ -51,7 +51,7 @@ No animation clips exist. A dragon is a body of 27 joints, and the picture shows
 
 In the air and on the ground there are two ways to move, and F7 switches between them. We try both, and keep the one that feels better:
 
-- **Key poses** (the new way, and the default). The path comes first, and [its rules are simple](#flight-on-key-poses). The body then follows the path. It blends a few poses, such as glide, hover, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `assets/data/poses.ron`.
+- **Key poses** (the new way, and the default). The path comes first, and [its rules are simple](#flight-on-key-poses). The body then follows the path. It blends a few poses, such as glide, hover, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `ontology/data/dragon/poses.jsonld`.
 - **Trained reflexes** (the first way). Muscles hold every wing against the air, and a small neural network moves them. It is closer to real physics, but it never stops correcting, so it looks restless.
 
 | Measured with 625 kg / 4,900 kg | Key poses | Trained reflexes |
@@ -103,7 +103,7 @@ Every tick, at 60 Hz:
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 
-**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `young` in `assets/data/poses.ron`.
+**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `young` in `ontology/data/dragon/poses.jsonld`.
 
 **Age also shows in the shape.** The young have a large head, short horns, neck and tail, and brighter colours. The game blends the hatchling and the adult of `art/dragon` by weight, so that a juvenile and a subadult look as they were made (`young` in `crates/flight/src/anatomy.rs`). Hips, spine, legs and wings are alike at every age, and the bodies that the simulation moves always have the shape of an adult.
 
@@ -111,7 +111,7 @@ Every tick, at 60 Hz:
 
 **The air stands still for dragons.** It has no thermals, no lift at cliffs and no gusts, so a dragon goes where the player steers it and nowhere else. Height comes from beating wings, from speed, or from starting high.
 
-There is a wind to look at: clouds drift, waves run, and grass and trees bend with it. Its strength and direction are in `assets/data/weather.ron`.
+There is a wind to look at: clouds drift, waves run, and grass and trees bend with it. Its strength and direction are in `ontology/data/world.jsonld`.
 
 ## Body
 
@@ -132,13 +132,13 @@ A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult,
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
-**The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
+**The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.jsonld` and `needs.jsonld` in `ontology/data/dragon`.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 
 ### Water
 
-Swimming in the lake or a river tops up water automatically in five seconds if the dragon is not breathing fire. The sea is salty. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values in `assets/data/needs.ron` reload with F5.
+Swimming in the lake or a river tops up water automatically in five seconds if the dragon is not breathing fire. The sea is salty. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values are in `ontology/data/dragon/needs.jsonld`.
 
 ## Checking the model
 

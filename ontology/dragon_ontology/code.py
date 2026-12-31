@@ -173,7 +173,7 @@ def names_in_code(o: Ontology) -> frozenset[str]:
     return _read_names(o.root)
 
 
-@enforces("Ontology 7")
+@enforces("Ontology 5")
 def check_nothing_is_unused(o: Ontology) -> list[str]:
     """The game's code names every definition and every field that it gets, and what only the build gets is referred to."""
     problems, known = [], names_in_code(o)

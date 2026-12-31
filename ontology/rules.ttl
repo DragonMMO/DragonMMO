@@ -15,7 +15,8 @@ dragon:Game2 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 2 ;
     dragon:statement "Nobody starves. The hungry only tire sooner." ;
     dragon:enforcedBy "Shape" .
 
-dragon:Ontology a dragon:RuleGroup ; dragon:number 2 ; dragon:title "The ontology" .
+dragon:Ontology a dragon:RuleGroup ; dragon:number 2 ; dragon:title "The ontology" ;
+    dragon:statement "The build writes nothing while anything is wrong. What it writes is never changed by hand, and `dragon-ontology check` fails if it was." .
 
 dragon:Ontology1 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 1 ;
     dragon:statement "Every number has a unit and says what more of it means." ;
@@ -27,10 +28,10 @@ dragon:Ontology2 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 2 
 dragon:Ontology3 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 3 ;
     dragon:statement "Numbers that someone may want to tune are in the data. One that stays in converted code says why." ;
     dragon:enforcedBy "Check" .
-dragon:Ontology5 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 5 ;
+dragon:Ontology4 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 4 ;
     dragon:statement "What is fixed, what changes and what changes it are different things. Definitions never change while the game runs." ;
     dragon:enforcedBy "Schema" .
-dragon:Ontology7 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 7 ;
+dragon:Ontology5 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 5 ;
     dragon:statement "Everything that is declared is used, or says in keptFor what will use it." ;
     dragon:enforcedBy "Check" .
 

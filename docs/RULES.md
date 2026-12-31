@@ -36,15 +36,17 @@ What makes it this game. Change these only on purpose.
 
 ## The ontology
 
+The build writes nothing while anything is wrong. What it writes is never changed by hand, and `dragon-ontology check` fails if it was.
+
 1. **Every number has a unit and says what more of it means.**
    - The schema: Every number has a unit and says what more of it means, and nothing else does. (`check_numbers`)
 2. **Every number of a definition has a least and a most.** *Why:* A typing error is caught, and the tune panel knows how far it can go.
    - A check: Every number in a definition has a least and a most, from its shape or its unit, for the tune panel and for typing errors. (`check_ranges`)
 3. **Numbers that someone may want to tune are in the data. One that stays in converted code says why.**
    - A check: A number in converted code says why it isn't in the data: `// fixed: why` on its line, above it, or above its function. (`check_loose_numbers`)
-5. **What is fixed, what changes and what changes it are different things. Definitions never change while the game runs.**
+4. **What is fixed, what changes and what changes it are different things. Definitions never change while the game runs.**
    - The schema: What is fixed, what changes and what changes it never mix: no class descends from two of the roots. (`check_roots`)
-7. **Everything that is declared is used, or says in keptFor what will use it.**
+5. **Everything that is declared is used, or says in keptFor what will use it.**
    - A check: The game's code names every definition and every field that it gets, and what only the build gets is referred to. (`check_nothing_is_unused`)
 
 ## Systems

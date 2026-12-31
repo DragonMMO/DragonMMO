@@ -144,7 +144,7 @@ Working today: land, forest and grass, sun shadows, ambient occlusion, atmospher
 
 The land has a map with a square for each half metre. A square only stores when it caught fire and how hot it burned, and a tree stores when, where and how far it burned. `burnt.wgsl` turns that age into flames, embers, char and ash, and into leaves that are gone. So nothing has to be sent or stored while it burns, everybody sees the same, and black land costs as little as green land.
 
-- **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `burn.rs` in `sim` and `breath.ron` have the numbers.
+- **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `ontology/data/dragon/fire.jsonld` has the numbers.
 - **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
 - **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.

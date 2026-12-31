@@ -28,12 +28,13 @@ In the demo both halves run in one program and messages pass through memory. Goi
 | Crate | Job | May depend on |
 |---|---|---|
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
-| `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core` |
-| `rig` | Turns the pose of that body into the bones of the model, and moves the legs, neck and ears of the sheep | `core`, `flight`, `protocol`, `world` |
-| `protocol` | Command and snapshot types | `core`, `flight` |
-| `world` | Terrain tiles, weather, content file formats | `core` |
-| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `flight`, `protocol`, `world` |
-| `render` | Everything that touches wgpu | `core`, `world` |
+| `defs` | The types of all definitions, generated from the [ontology](#the-ontology), and the reader of their numbers | nothing of ours |
+| `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core`, `defs` |
+| `rig` | Turns the pose of that body into the bones of the model, and moves the legs, neck and ears of the sheep | `core`, `defs`, `flight`, `protocol`, `world` |
+| `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `world` |
+| `world` | Terrain tiles, weather, content file formats | `core`, `defs` |
+| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `defs`, `flight`, `protocol`, `world` |
+| `render` | Everything that touches wgpu | `core`, `defs`, `world` |
 | `client` | The game program: window, input, camera, UI, audio | all of the above |
 | `tools` | Asset cooking, terrain generation, benchmarks, films of moving dragons | all of the above |
 | `trainer` | Teaches the reflexes to fly. Runs before the game, never in it | `core`, `flight` |
@@ -49,11 +50,37 @@ In the demo both halves run in one program and messages pass through memory. Goi
 3. **There is no "the player" in the simulation.** There are dragons, and some are controlled by a player. Two dragons controlled by two players work today and have to keep working.
 4. **Fixed 60 Hz simulation.** Rendering runs at any rate and blends between the last two snapshots.
 5. **All simulation state can be saved and loaded.** Saves have a version number.
-6. **Numbers live in data files.** Weather, poses, hunger, sheep and the sound mix are text files that reload while the game runs. Abilities should be too.
+6. **Numbers live in the [ontology](#the-ontology).** Weather, poses, hunger, sheep, keys and the sound mix are there, and reload while the game runs. Abilities should be too.
 7. **Real units everywhere.** Metres, kilograms, seconds, watts. Y is up.
-8. **One feature, one place.** A new feature gets files of its own instead of growing a shared one. [The shape we aim for](6-modules.md#the-shape-of-a-gameplay-feature) is still a proposal.
+8. **One feature, one place.** A new feature gets files of its own instead of growing a shared one, in [this shape](6-modules.md#the-shape-of-a-gameplay-feature).
 
 To keep rules 1 and 3 honest, F4 in the game converts every message to bytes and back, and pressing it again adds 0.1 s of delay each way.
+
+These and all others are in [Rules](RULES.md), with the check, test or shape that holds each of them.
+
+## The ontology
+
+What the game is made of is written down once, in `ontology/`, in formats that machines can check:
+
+```
+ schema/*.ttl    OWL      what there can be: definitions, state, entities, units, and what each field means
+ shapes/*.ttl    SHACL    what is allowed: least, most, and rules between numbers
+ data/*.jsonld   JSON-LD  what there is: every number, every key, every flock, and every system
+ rules.ttl                what must stay true, and what holds it
+        |
+        v
+ dragon-ontology build    checks everything, and writes nothing if something is wrong
+        |
+        +--> assets/data/game.ron, client.ron    the numbers
+        +--> crates/defs, components.rs, ...     types, state, the order of the systems, what each may touch
+        +--> CODEMAP.md, docs/RULES.md, docs/site    what people read
+```
+
+- **Definitions are fixed**, and components hold only what changes. An entity is an id with components.
+- **Each system says what it reads and changes.** A test asks the compiled system what it can reach and compares. So the [site](https://hmatt1.github.io/DragonMMO/#systems) can show who changed something before a system sees it.
+- **The game doesn't know any of this.** At run time there are only plain Rust types and two text files.
+
+[AGENTS.md](../AGENTS.md) says where each kind of change goes.
 
 ## Positions
 
@@ -92,7 +119,9 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 
 - `flight` runs whole dragons of several sizes: glide and climb, walking, take-off, landing, dives and how they end, and standing on a slope. `trainer exam` prints the numbers.
 - `sim` runs headless: two players at once, saves, the nest cave, the first flight of a hatchling, landings all over the island, dives at the sea and all over the island, and that no wind carries a dragon. Starving and growing up follow with the gameplay.
-- A recorded list of commands replayed on the same build must give the same result.
+- A recorded list of commands replayed on the same build must give the same result. `dragon-ontology replay` plays 74 scenarios with an older version and with this one, and compares every tick.
+- The example `balance` in `sim` plays the game with simple computer players and compares what it measures with targets from the ontology.
+- The tests in `ontology/tests` break the ontology in every way that a check knows, and expect a clear message.
 - `render` has a fixed fly-through that records GPU time for each pass: `tools speed`.
 - The example `crowd` in `client` measures a full server: 128 dragons that all breathe fire into a forest. [Rendering](3-rendering.md#a-crowd-of-128) has the numbers.
 - `client` checks the recordings, plays a flight through the sound mixer and visits the island by ear. These tests run without a sound card.

@@ -55,7 +55,7 @@ Everything that moves is smooth and lively, never robotic. These techniques get 
 - **Don't depend on the frame rate.** Simulate in fixed steps and blend the picture between them.
 - **Move large numbers in the shader,** such as grass and leaves, and write their [motion vectors](3-rendering.md#how-it-works).
 
-Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `soar.rs` and `legs.rs` in `crates/flight/src`, `swing` in `nature.wgsl`, and `eye.rs` for the camera.
+Numbers to tune go into the [ontology](1-architecture.md#the-ontology), and F8 changes them while the game runs. Good examples are `soar.rs` and `legs.rs` in `crates/flight/src`, `swing` in `nature.wgsl`, and `eye.rs` for the camera.
 
 ## UI
 

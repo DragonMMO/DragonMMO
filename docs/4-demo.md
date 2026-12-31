@@ -20,7 +20,7 @@ About 7 km across with a 1,080 m peak, on a map of 8 km. It changes with your si
 | Beach and shallows | Easy food |
 | Forest | Cover for small dragons, hard for large ones |
 | Rock needles, alone and in crowds | High perches, and gaps to fly through |
-| Red tableland and its canyon | A long, deep flight between walls. For now the game starts on its rim, as an adult (`assets/data/dragon.ron`) |
+| Red tableland and its canyon | A long, deep flight between walls. For now the game starts on its rim, as an adult (`NewDragon` in `ontology/data/world.jsonld`) |
 | Fjord | Cliffs on both sides of still water |
 | River and lake | Water, grazing herd |
 | Sunlit rock slopes | Open ground on the way up, where a large dragon can land and rest |

@@ -31,6 +31,7 @@ To move something, open an issue or change this page in a pull request, and say 
 
 | Topic | For now | Where |
 |---|---|---|
+| One source for the design | An ontology describes definitions, state, systems and rules, and a build checks it and generates code from it | [Architecture](1-architecture.md#the-ontology) |
 | Two ways to move | Key poses are the default, trained reflexes are one key away. One of them should go in the end | [Flight](2-flight-and-biology.md#how-a-dragon-moves) |
 | Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |

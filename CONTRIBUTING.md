@@ -15,6 +15,8 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 780 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
+To change numbers, keys, systems or rules, also install [uv](https://docs.astral.sh/uv/). It gets the right Python and all else by itself. [AGENTS.md](AGENTS.md) says where each kind of change goes, for people and for coding agents.
+
 Only work on the models in `art` needs Blender (5.2). Only the trained reflexes need training.
 
 ## Pick work
@@ -33,7 +35,7 @@ Put your name in the tracker or say in an issue what you take, above all if it i
 1. One pull request does one thing, in one module if possible.
 2. A change to a [contract](docs/6-modules.md#contracts) goes in alone and first.
 3. Keep the [rules of the architecture](docs/1-architecture.md#rules). The most important one: the client never changes the world.
-4. Numbers that someone may want to tune go into `assets/data`, not into code.
+4. Numbers that someone may want to tune go into `ontology/data`, not into code. Files that the build generates are never changed by hand.
 5. New behaviour in the simulation comes with a test that runs without a window.
 6. If you decide something that was open, update [Decisions](docs/7-decisions.md) in the same pull request.
 7. New art and sound follow the [style](docs/8-style.md), and [Credits](CREDITS.md#adding-something) says how they were made. A pull request with a third-party asset can't be merged.
@@ -46,6 +48,15 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets
 cargo test --release --workspace
 ```
+
+And after a change in `ontology` or to a system, in the folder `ontology`:
+
+```
+uv run dragon-ontology build
+uv run pytest
+```
+
+GitHub runs the same checks for each pull request, except the tests of `render`, which need a graphics card.
 
 For a change to the picture, add pictures from before and after (`tools shots`) and the times (`tools speed`). For a change to movement, add a film sheet (`tools film`).
 
@@ -68,11 +79,12 @@ Whoever merges it tries the packs with `tools fetch from <folder>`, and adds the
 
 ## Keys for testing
 
-F1 shows all keys. These help most while you work:
+F1 shows all keys. These help most while you work. All but F, F1 and F2 are only in builds with the feature `developer`, which is on by default:
 
 | Key | What it does |
 |---|---|
-| F5 | Reads shaders, sound levels and most of `assets/data` again while the game runs. `nature.ron` and `flight.mind` need a restart |
+| F5 | Reads shaders and all numbers again while the game runs, after `dragon-ontology build`. Trees, plants, the number of sheep and `flight.mind` need a restart |
+| F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
@@ -99,6 +111,10 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower |
 | `pops [folder]` | Looks for things that pop in on that flight, and takes pictures of the worst places |
 
+`cargo run --release -p sim --example balance -- assets` plays the game without a window and says if hunting, food, fire and flight are where the ontology wants them. The tools of the ontology itself are in [AGENTS.md](AGENTS.md#commands).
+
+**A build for others** goes without the keys for testing: run `uv run dragon-ontology release` in `ontology`. It builds the program and refuses it if something for developers is in it.
+
 ## Training the reflexes
 
 The trained reflexes learned to fly by practice. Whoever changes their body, their muscles or the air in `crates/flight` has to let them practise again:
@@ -110,4 +126,4 @@ cargo run --release -p trainer -- exam
 
 The first line takes 20 minutes on a fast processor and writes `assets/data/flight.mind`. It goes on from `crates/trainer/progress.bin`, so keep that file: without it they start as beginners. The second one prints how well they fly.
 
-The key poses need no training. They are in `assets/data/poses.ron`, and the five posed dragons at the lookout (key 7) in `assets/data/lookout.ron`. F5 reads both again.
+The key poses need no training. They are in `ontology/data/dragon/poses.jsonld`, and the five posed dragons at the lookout (key 7) in `ontology/data/lookout.jsonld`. F8 changes them while the game runs.

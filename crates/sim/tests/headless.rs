@@ -524,7 +524,7 @@ fn whoever_outgrows_the_nest_is_in_front_of_it() {
     }
 }
 
-/// What the game begins with, from `assets/data/dragon.ron`.
+/// What the game begins with, from `NewDragon` in the ontology.
 #[test]
 fn the_game_starts_on_solid_ground_from_where_one_can_fly() {
     let island = land().island;

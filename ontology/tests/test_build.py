@@ -291,6 +291,26 @@ def test_the_build_says_what_is_wrong(case: Case, copy: Copy) -> None:
     case.check(copy)
 
 
+def older_save(copy: Copy) -> str:
+    """As if a save had held one more thing in the last build. Gives the name of the entry with the version."""
+    copy.edit("ontology/save-layout.txt", "DragonEntity.Id", "DragonEntity.Mane { length: f32 }\nDragonEntity.Id")
+    return real().one("SaveFormat").name
+
+
+def test_another_layout_of_saves_needs_a_new_version(copy: Copy) -> None:
+    name = older_save(copy)
+    expected = "a save holds something else than before (DragonEntity.Mane { length: f32 }), so SaveFormat.saveVersion must be more than"
+    assert any(expected in problem for problem in copy.problems())
+    copy.set(name, saveVersion=real().one("SaveFormat")["saveVersion"] + 1)
+    assert not any("a save holds" in problem for problem in copy.problems())
+
+
+def test_the_check_needs_the_last_layout_of_saves(monkeypatch: pytest.MonkeyPatch, copy: Copy) -> None:
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    (copy.root / "ontology/save-layout.txt").unlink()
+    assert "ontology/save-layout.txt" in cli.stale(cli.generate(load(copy.root)))
+
+
 def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:
     held = {enforcer.name for enforcer in [*ENFORCERS, *real().shape_enforcers()]}
     # Changing what a save holds has a test of its own.

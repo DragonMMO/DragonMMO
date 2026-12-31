@@ -52,7 +52,7 @@ def check_vocabulary(o: Ontology) -> list[str]:
     return problems
 
 
-@enforces("Ontology 5", by="Schema")
+@enforces("Ontology 4", by="Schema")
 def check_roots(o: Ontology) -> list[str]:
     """What is fixed, what changes and what changes it never mix: no class descends from two of the roots."""
     problems = []
