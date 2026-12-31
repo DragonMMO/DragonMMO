@@ -20,6 +20,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Technology | Rust, wgpu on Vulkan, our own engine. Libraries for windowing, entities and audio devices |
 | Platforms | Windows and Linux |
 | Look | [Realistic](8-style.md), like a wildlife film with dragons in it |
+| UI | [Clean and out of the way](8-style.md#ui). What the world can tell, the screen leaves out, so no compass, speed or height |
 | Making assets | New models come from Opus 5.6 with Python scripts for Blender, new sounds from Astra 6.3. Whoever has no access [asks on Discord](https://discord.gg/9RkuZuSSH) |
 | Assets | [No third-party assets](../CREDITS.md#the-rule), whatever their licence. Everything is made for this project. Fonts with an open licence and code libraries are allowed |
 | Large assets | Not in Git. They are [packs in a release](../CONTRIBUTING.md#large-assets), and `assets/packs.ron` says which ones fit the code |
@@ -52,7 +53,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | What is there to do for an adult that rules the summit? | The arc |
 | Does it matter whether a dragon is male or female? Both models exist | Growth, later genetics |
 | Will there be more species, and must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
-| How much does the screen tell you, and how much does the dragon show? | HUD |
+| Which values does the screen show, and which does only the dragon show? | HUD |
 
 **Name**
 

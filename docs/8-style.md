@@ -6,6 +6,7 @@
 |---|---|
 | Look | Realistic. Invented creatures too |
 | Speed | Full detail near the eye, something cheaper that looks the same far away |
+| UI | [Clean and out of the way](#ui) |
 | Models | Made by [Opus 5.6, with Python scripts for Blender](#models) |
 | Sounds | Made by [Astra 6.3](#sounds) |
 | No access to one of them? | Ask on Discord, and somebody makes it for you |
@@ -55,6 +56,33 @@ Everything that moves is smooth and lively, never robotic. These techniques get 
 - **Move large numbers in the shader,** such as grass and leaves, and write their [motion vectors](3-rendering.md#how-it-works).
 
 Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `soar.rs` and `legs.rs` in `crates/flight/src`, `swing` in `nature.wgsl`, and `eye.rs` for the camera.
+
+## UI
+
+**Clean and out of the way.** People come to see the island, so most of the time there is almost nothing in front of it.
+
+- **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
+- **Show it when it matters, then let it go.** Things fade in and out within a second or two.
+- **Teach a key a few times,** then stop. Only what one can do right here shows every time.
+- **Keep the middle free.** Keys are at the bottom, and what one can do right here is a little below the middle. If something does need a bar or a symbol, it goes into a lower corner. A place name may be large, for a few seconds.
+- **No boxes over the game.** Text has a soft shadow and, if it needs more, a dark shade without a visible edge.
+- **Menus leave the game in view.** They are on the left, over a shade that fades out to the right. Only pages full of pictures or text darken the whole screen.
+- **Plain shapes:** flat areas, thin lines, symbols in one colour. No parchment, wood, metal frames, gloss or glow.
+- **One accent colour, for what is selected or matters now.** A shape, a place or a word always says the same.
+- **Few words.** Titles and menu entries are one to three words, in capitals.
+- **Calm.** Nothing bounces, blinks, flies in or pushes other things aside.
+
+These sizes are for a screen 1080 pixels high, and scale with the height.
+
+| | |
+|---|---|
+| Font | Rubik, weight 450 for text, 600 to 700 for titles |
+| Text sizes | Place names 76, titles 64, menu entries 34, lists 25, keys 20 to 24. Nothing under 17 |
+| Distance from the edge | At least 40, and 120 on the left for menus |
+| Text | Warm white `#F7F4EB`. 66% opacity if it isn't selected, 24% for the empty part of a bar |
+| Accent | Amber `#FFB52E`, which stands out from sea, sky and forest |
+| Danger | Red `#ED3321` |
+| Shade | Black, about 50% in the game and 80% for menus |
 
 ## Budgets
 
@@ -120,6 +148,7 @@ Work in this order, and look at your own renders after each step:
 - [ ] Next to existing assets, it looks or sounds as if it came from the same film.
 - [ ] A model was checked from the closest view, from far away, at noon and with a low sun.
 - [ ] Motion was watched in the game from start to stop, also when interrupted halfway. Nothing jumps, freezes or repeats exactly.
+- [ ] UI is easy to read over bright clouds, over the sea and at night, also in a small window.
 - [ ] A sound was heard in the game, ten times in a row, and doesn't annoy.
 - [ ] It keeps to its budget or its file format.
 - [ ] The script is in the pull request, or for a sound, the text that you gave Astra.

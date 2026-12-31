@@ -32,7 +32,7 @@ These need design as much as code. The homes are proposals.
 | **Fish and other animals** | A file of their own in `protocol`, `sim` and `rig`, like the sheep. Models in `art/` | A model and a rig of their own, places to live | Which species, how clever they are |
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
-| **HUD, menus and guidance** | `client/src/ui/` | Drawing of shapes and pictures in `render`, which has only text now | How much to show at all |
+| **HUD, menus and guidance** | `client/src/ui/` | Drawing of shapes and pictures in `render`, which has only text now | Which values to show at all. [Style](8-style.md#ui) says how it looks |
 | **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs) | Events in snapshots | Burning grass, steam and embers, blood or none |
 | **Online play** | a new crate `server` | Everything above keeps to the message rule | After the demo |
 
