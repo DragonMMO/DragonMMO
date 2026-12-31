@@ -43,6 +43,10 @@ struct Count {
     holds: [[u32; 2]; 2],
     held: [f64; 2],
     chews: f32,
+    /// Swipes that landed, rakes, and the harm of both.
+    swipes: u32,
+    rakes: u32,
+    claws: f32,
     /// Seconds close to each other, lower than the trees, and more than 60 sizes apart.
     close: f64,
     low: f64,
@@ -138,14 +142,20 @@ fn fight(land: &Land, reflexes: &Reflexes, numbers: &Definitions, masses: [f32; 
             count.winds[side] += u32::from(one.fight.bite == Bite::Winds && old.fight.bite != Bite::Winds);
             count.snaps[side] += u32::from(!one.fight.snaps && old.fight.snaps);
             if let Some(blow) = one.fight.blow.filter(|blow| old.fight.blow.is_none_or(|old| old.count != blow.count)) {
-                count.bites[1 - side] += 1;
                 count.harm[1 - side] += blow.harm;
-                if one.fight.clinch.is_some_and(|clinch| !clinch.holds && clinch.side == Side::Back) {
+                match blow.scratch {
+                    Some(scratch) if scratch.both => count.rakes += 1,
+                    Some(_) => count.swipes += 1,
+                    None => count.bites[1 - side] += 1,
+                }
+                count.claws += if blow.scratch.is_some() { blow.harm } else { 0.0 };
+                if blow.scratch.is_none() && one.fight.clinch.is_some_and(|clinch| !clinch.holds && clinch.side == Side::Back) {
                     count.chews += blow.harm;
                 }
                 if trace {
                     let who = ["me", "foe"][side];
-                    println!("{time:6.2} s  {who:<4}{:?}, harm {:.2}, life {:.2}", blow.part, blow.harm, one.fight.life);
+                    let what = blow.scratch.map_or("", |scratch| if scratch.both { "rake " } else { "claws " });
+                    println!("{time:6.2} s  {who:<4}{what}{:?}, harm {:.2}, life {:.2}", blow.part, blow.harm, one.fight.life);
                 }
             }
         }
@@ -347,7 +357,7 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
     }
     println!(
         "{FIGHTS} fights for each pair. Numbers are for a minute: meetings with jaws at the skin, bites begun and landed (first, second).\n\
-         {:<18}{:>9}{:>7}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8}{:>8}{:>12}{:>12}{:>12}{:>8}{:>16}",
+         {:<18}{:>9}{:>7}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8}{:>8}{:>12}{:>12}{:>12}{:>8}{:>8}{:>8}{:>8}{:>16}",
         "who",
         "seconds",
         "meet",
@@ -364,6 +374,9 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
         "from front",
         "for seconds",
         "chewed",
+        "swipes",
+        "rakes",
+        "claws",
         "won (1st, 2nd)"
     );
     let circles = words.first().is_some_and(|word| word == "circles");
@@ -385,7 +398,7 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
         let sits = all.iter().map(|count| count.sits).fold(0.0, f64::max);
         let won = [1, 0].map(|side| all.iter().filter(|count| count.lost == Some(side)).count());
         println!(
-            "{name:<18}{:>9.0}{:>7.1}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8.0}{:>8.2}{:>12}{:>12}{:>12}{:>8.2}{:>16}",
+            "{name:<18}{:>9.0}{:>7.1}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8.0}{:>8.2}{:>12}{:>12}{:>12}{:>8.2}{:>8.1}{:>8.2}{:>8.2}{:>16}",
             60.0 * minutes / FIGHTS as f64,
             each(&|count| count.both.into()),
             two(&|count| count.meets),
@@ -401,6 +414,9 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
             two(&|count| count.holds.map(|from| from[1])),
             lasts,
             each(&|count| f64::from(count.chews)),
+            each(&|count| count.swipes.into()),
+            each(&|count| count.rakes.into()),
+            each(&|count| f64::from(count.claws)),
             format!("{} {} of {FIGHTS}", won[0], won[1]),
         );
     }

@@ -556,14 +556,19 @@ impl Soar {
         // The more the wings carry, the higher the nose, and each stroke rocks it a little.
         let rocks = 0.035 * self.beating.at * self.strength.at * (TAU * (beat - 0.34)).cos();
         let nose = (0.06 * (self.pull.at - 1.0)).clamp(-0.10, 0.20) - path.tips + body.nose.to_radians();
-        let nose = self.nose.follow(nose, 2.0 / pace, 1.0, dt) + rocks;
+        let nose = self.nose.follow(nose, 2.0 / pace, 1.0, dt) + rocks + dragon.fight.rake.nose(pace, false);
         let right = path.ahead.cross(path.up).normalize_or(Vec3::X);
         // On its side, that would point the nose into the turn, and it would seem to slide out of it.
         let high = (Vec3::Y - path.ahead * path.ahead.y) * (1.0 - self.hover.at.clamp(0.0, 1.0));
         let tilt = Quat::from_scaled_axis((right - high * (0.75 * right.dot(high))) * nose);
+        // Close to the ground, there is no room for wings that roll.
+        let rolls = dragon.fight.rake.rolls(pace) * smoothstep(0.4, 1.0, dragon.above);
+        let tilt = tilt * Quat::from_axis_angle(path.ahead, rolls);
         let aim = tilt * Quat::from_mat3(&Mat3::from_cols(right, right.cross(path.ahead), -path.ahead));
         let whirl = self.settle.turn(dragon, aim, 1.8, pace, dt);
 
+        // Both wings beat down with a blow of the claws.
+        let body = Key { up: body.up + dragon.fight.rake.flaps(pace), ..body };
         let keys = [0, 1].map(|side| self.wing(side, path.speed, beat, &body, poses, dragon.since / pace));
         self.wings.follow(dragon, &keys, pace, dt);
         let ease = 1.0 - (-5.0 * dt / pace).exp();
@@ -605,6 +610,7 @@ impl Soar {
         }
         aim[HEAD] += 0.25 * self.dive.at.clamp(0.0, 1.0) * (1.0 - falls);
         dragon.grasp.nods(&mut aim);
+        dragon.swings(anatomy, &mut aim);
         let faster = path.faster * (1.0 - 0.9 * self.dive.at.max(falls).clamp(0.0, 1.0));
         trail(dragon, anatomy, &places, &aim, faster, whirl, dt);
         dragon.bite(anatomy, dt);

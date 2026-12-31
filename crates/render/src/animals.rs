@@ -58,6 +58,25 @@ pub struct Animal {
     pub bones: Vec<Affine3A>,
 }
 
+/// Where claws tore the skin of a dragon, on its model at rest: four lines next to each other.
+#[derive(Clone, Copy, Debug)]
+pub struct Wound {
+    /// The middle of the lines, which way they go, and out of the skin.
+    pub at: Vec3,
+    pub along: Vec3,
+    pub out: Vec3,
+    /// Half as long as they are, and how far they are from each other, in metres of the model.
+    pub long: f32,
+    pub gap: f32,
+    /// 1 when they are new, and 0 when nothing is left of them.
+    pub fresh: f32,
+    /// Another number for each, from 0 to 1.
+    pub luck: f32,
+}
+
+/// So many of them can be on one dragon. They have their place behind its bones.
+const WOUNDS: usize = 6;
+
 /// Rows of the matrix from the model to metres around the animal. The last row says how black the skin there is.
 type Bone = [Vec4; 4];
 
@@ -74,7 +93,8 @@ struct Body {
     toasted: f32,
     /// 1 if some of its bones have soot.
     sooty: f32,
-    unused: f32,
+    /// The place of its first wound among the bones, and in the upper 8 bits how many it has.
+    wounds: u32,
 }
 
 /// What the last frame showed of one, for motion: where it was, the place of its bones, and its shape in each view.
@@ -119,6 +139,9 @@ pub struct Animals {
     last: HashMap<u64, Last>,
 }
 
+/// How black fire has made some of them, from 0 to 1, for each bone, and what claws have torn.
+type Skins<'a> = (&'a HashMap<u64, &'a [f32]>, &'a HashMap<u64, Vec<Wound>>);
+
 impl Animals {
     /// `name` is that of the model, and `off` belongs to its simpler shapes.
     pub fn load(gpu: &Gpu, assets: &Path, name: &str, off: &'static [f32]) -> io::Result<Self> {
@@ -162,7 +185,7 @@ impl Animals {
                 .collect(),
             materials,
             pupils: skin.materials.iter().map(|material| material.pupils).collect(),
-            bones: gpu.buffer("bones", (2 * MOST * joints.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
+            bones: gpu.buffer("bones", (2 * MOST * (joints.len() + WOUNDS) * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
             half: 0,
             bodies: gpu.buffer("animals", (MOST * size_of::<Body>()) as u64, wgpu::BufferUsages::STORAGE),
             lists: gpu.buffer("animals in view", (VIEWS * MOST * 4) as u64, wgpu::BufferUsages::STORAGE),
@@ -174,8 +197,8 @@ impl Animals {
     }
 
     /// Takes the ones of this frame, and chooses those that each view shows. Without `moving` they stood still
-    /// since the last one. `soot` is how black fire has made some of them, from 0 to 1, for each bone.
-    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], soot: &HashMap<u64, &[f32]>, eye: DVec3, moving: bool, views: &[View]) {
+    /// since the last one.
+    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], (soot, all_wounds): Skins, eye: DVec3, moving: bool, views: &[View]) {
         let each = self.joints.len();
         self.count[0] = animals.len();
         // The nearest ones first, because they hide what is behind them.
@@ -185,8 +208,8 @@ impl Animals {
         animals.truncate(MOST);
         self.count[1] = animals.len();
         self.half = 1 - self.half;
-        let first = self.half * MOST * each;
-        let mut bones: Vec<Bone> = Vec::with_capacity(animals.len() * each);
+        let first = self.half * MOST * (each + WOUNDS);
+        let mut bones: Vec<Bone> = Vec::with_capacity(animals.len() * (each + WOUNDS));
         let mut bodies = Vec::with_capacity(animals.len());
         let mut seen = HashMap::with_capacity(animals.len());
         let mut wanted: [Vec<(bool, u8, u32)>; VIEWS] = Default::default();
@@ -201,6 +224,12 @@ impl Animals {
                 let joint = bone.transform_point3a(*joint);
                 (low, high) = (low.min(joint), high.max(joint));
             }
+            let torn = all_wounds.get(&animal.id).map_or(&[][..], |torn| &torn[..torn.len().min(WOUNDS)]);
+            let wounds = (first + bones.len()) as u32 | (torn.len() as u32) << 24;
+            bones.extend(torn.iter().map(|wound| {
+                let Wound { at, along, out, long, gap, fresh, luck } = *wound;
+                [at.extend(long), along.extend(gap), out.extend(fresh), Vec4::new(luck, 0.0, 0.0, 0.0)]
+            }));
             let away = (animal.at - eye).as_vec3();
             let size = animal.bones.first().map_or(1.0, |bone| bone.matrix3.y_axis.length());
             let middle = away + Vec3::from((low + high) / 2.0);
@@ -230,7 +259,7 @@ impl Animals {
                 young: animal.young,
                 toasted: animal.toasted,
                 sooty: f32::from(soot.is_some()),
-                unused: 0.0,
+                wounds,
             });
             seen.insert(animal.id, still);
         }

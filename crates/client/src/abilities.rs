@@ -37,26 +37,44 @@ impl Rules {
     }
 }
 
+/// Whether it hangs on the back of another one.
+pub fn rides(me: &Dragon) -> bool {
+    me.fight.clinch.is_some_and(|clinch| clinch.holds && clinch.side == Side::Back)
+}
+
 // fixed: what is in front of somebody, how much breath can be seen, and that a ball is full but for what is lost by rounding
 fn state(rules: &Rules, ability: AbilityName, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> State {
     let fight = &me.fight;
     let foe = shown.dragons.iter().find(|dragon| Some(dragon.id) == fight.foe);
-    // Whether it hangs on the back of another one, and whether another one holds it, and hangs on its back.
-    let rides = fight.clinch.is_some_and(|clinch| clinch.holds && clinch.side == Side::Back);
+    let rides = rides(me);
+    // Whether another one holds it, and hangs on its back.
     let held_by = fight.clinch.is_some_and(|clinch| !clinch.holds);
     let carries = held_by && !rides && fight.clinch.is_some_and(|clinch| clinch.side == Side::Back);
+    // Whether its opponent is right in front of it, and so many sizes away at most.
+    let faces = |near: f32| {
+        foe.is_some_and(|foe| {
+            let to = (foe.pose.position - me.pose.position).as_vec3();
+            let ahead = to.normalize_or_zero().dot(me.pose.ahead()) > 0.5;
+            ahead && !foe.fight.beaten && to.length() < near * flight::anatomy::size_of(me.mass)
+        })
+    };
     match ability {
         AbilityName::Bite => State {
             can: !fight.beaten && !carries && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
             on: fight.bite != Bite::Rest,
-            calls: rides
-                || foe.is_some_and(|foe| {
-                    let to = (foe.pose.position - me.pose.position).as_vec3();
-                    let ahead = to.normalize_or_zero().dot(me.pose.ahead()) > 0.5;
-                    ahead && !foe.fight.beaten && to.length() < rules.feel.bite_calls_within * flight::anatomy::size_of(me.mass)
-                }),
+            calls: rides || faces(rules.feel.bite_calls_within),
             // From behind it never has to rest.
             full: if rides { 1.0 } else { fight.ready },
+        },
+        AbilityName::Claws => State {
+            can: !fight.beaten
+                && !carries
+                && me.pose.mode != Mode::Water
+                && held.is_none_or(|(limb, _)| limb == Limb::Jaws)
+                && me.reserve >= fight.claws.costs,
+            on: fight.claws.bite != Bite::Rest,
+            calls: rides || faces(rules.feel.claws_call_within),
+            full: fight.claws.ready,
         },
         AbilityName::Fire => {
             State { can: !me.recharging && me.pose.mode != Mode::Water, on: me.breath.length() > 0.05, calls: false, full: me.fuel }
@@ -80,7 +98,7 @@ fn state(rules: &Rules, ability: AbilityName, me: &Dragon, shown: &Snapshot, hel
             calls: held_by
                 || shown.dragons.iter().any(|other| {
                     let to = (me.pose.position - other.pose.position).as_vec3();
-                    let bites = other.id != me.id && other.fight.bite != Bite::Rest;
+                    let bites = other.id != me.id && (other.fight.bite != Bite::Rest || other.fight.claws.bite != Bite::Rest);
                     let at_me = other.fight.foe == Some(me.id) || to.normalize_or_zero().dot(other.pose.ahead()) > 0.4;
                     bites && at_me && to.length() < rules.feel.dodge_calls_within * flight::anatomy::size_of(other.mass)
                 }),
@@ -169,6 +187,29 @@ mod tests {
             let shown = game.pass(TICK);
             of(&now(&game, &shown), AbilityName::Fire).can
         }));
+    }
+
+    /// The slot of the claws is on while they strike, fills up again after that, and is dim without the strength for it.
+    #[test]
+    fn the_slot_shows_when_claws_are_ready() {
+        let mut game = game();
+        game.send(Command::Move(game.scene.island.place("meadow").unwrap() + glam::DVec3::Y * 120.0));
+        let shown = wait(&mut game, 1.0);
+        let claws = |game: &Game, shown: &Snapshot| of(&now(game, shown), AbilityName::Claws);
+        let state = claws(&game, &shown);
+        assert!(state.can && !state.on && !state.calls && state.full == 1.0, "{state:?}");
+        game.swipe(true);
+        let shown = wait(&mut game, 0.1);
+        let state = claws(&game, &shown);
+        assert!(state.can && state.on && state.full < 0.2, "{state:?}");
+        game.swipe(false);
+        let shown = wait(&mut game, 2.0);
+        let state = claws(&game, &shown);
+        assert!(state.can && !state.on && state.full == 1.0, "{state:?}");
+        let mut me = game.me(&shown).unwrap().clone();
+        me.reserve = 0.5 * me.fight.claws.costs;
+        let tired = states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, &me, &shown, None, 1.0);
+        assert!(!of(&tired, AbilityName::Claws).can, "it has no strength for that");
     }
 
     /// The slot fills with the ball between the jaws and is lit when that is full. After the throw it fills up while the

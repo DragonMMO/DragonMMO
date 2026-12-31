@@ -312,7 +312,7 @@ pub(crate) fn strikes(
     let way = (places.at[piece] + to).normalize_or(blast.velocity.normalize_or(Vec3::Y).into());
     let at = (Vec3A::ZERO - to).clamp_length_max(places.at[piece].length() + anatomy.size);
     dragon.flinch(anatomy, &places, piece, at, way);
-    fighter.struck(blast.by, part, at.into(), harm);
+    fighter.struck(blast.by, part, at.into(), harm, None);
     // Only flames light somebody.
     if dragon.mode != Mode::Water && gap < oil::flames(blast.oil) {
         fighter.kindled((fire, healing), blast.by, blast.mass, anatomy.mass);

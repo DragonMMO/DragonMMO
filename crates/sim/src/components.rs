@@ -23,6 +23,10 @@ pub(crate) struct Fighter {
     pub bite: bool,
     /// Whether the key went down since the last tick. A press shorter than a tick counts too.
     pub tapped: bool,
+    /// Whether it wants to use its claws, again and again.
+    pub swipe: bool,
+    /// Whether the key for that went down since the last tick.
+    pub swiped: bool,
     /// Where it wants to throw itself.
     pub dodge: Option<dragon_core::glam::Vec3>,
     /// Whether a ball of fire should grow between its jaws.
@@ -462,4 +466,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 26;
+pub(crate) const SAVE_VERSION: u32 = 27;

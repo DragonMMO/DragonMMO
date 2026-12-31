@@ -14,6 +14,19 @@
       "pressesEarly": 0.4
     },
     {
+      "@id": "dragon:TheClawing", "@type": "dragon:Clawing",
+      "summary": "Quicker than jaws, with less reach and less harm, and each time costs some strength. A rake with both on a back does more than two bites, and ends the hold.",
+      "clawDamage": 7.0,
+      "clawAgainSeconds": 1.0,
+      "clawCosts": 0.03,
+      "clawHelpsWithin": 1.0,
+      "clawFrontWithin": 1.8,
+      "clawWide": 0.7,
+      "rakeDamage": 35.0,
+      "rakeCosts": 0.25,
+      "rakeLeaves": 2.3
+    },
+    {
       "@id": "dragon:TheDodging", "@type": "dragon:Dodging",
       "summary": "A short leap to a side that no jaws can follow, and then a pause.",
       "dodgeSpeed": 2.4,

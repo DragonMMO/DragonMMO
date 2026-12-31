@@ -226,6 +226,27 @@
     "chest": {
       "@type": "@id"
     },
+    "clawAgainSeconds": {
+      "@type": "xsd:double"
+    },
+    "clawCosts": {
+      "@type": "xsd:double"
+    },
+    "clawDamage": {
+      "@type": "xsd:double"
+    },
+    "clawFrontWithin": {
+      "@type": "xsd:double"
+    },
+    "clawHelpsWithin": {
+      "@type": "xsd:double"
+    },
+    "clawWide": {
+      "@type": "xsd:double"
+    },
+    "clawsCallWithin": {
+      "@type": "xsd:double"
+    },
     "clawsNotice": {
       "@type": "xsd:double"
     },
@@ -1154,6 +1175,18 @@
     "raised": {
       "@type": "xsd:double"
     },
+    "rakeCosts": {
+      "@type": "xsd:double"
+    },
+    "rakeDamage": {
+      "@type": "xsd:double"
+    },
+    "rakeLeaves": {
+      "@type": "xsd:double"
+    },
+    "rakesBelow": {
+      "@type": "xsd:double"
+    },
     "rams": {
       "@type": "xsd:integer"
     },
@@ -1412,6 +1445,12 @@
     "sways": {
       "@type": "xsd:double"
     },
+    "swipe": {
+      "@type": "xsd:boolean"
+    },
+    "swiped": {
+      "@type": "xsd:boolean"
+    },
     "symbolLeast": {
       "@type": "xsd:double"
     },
@@ -1428,6 +1467,9 @@
       "@type": "xsd:double"
     },
     "takesBites": {
+      "@type": "xsd:double"
+    },
+    "takesSwipes": {
       "@type": "xsd:double"
     },
     "tanglesSeconds": {

@@ -148,3 +148,26 @@ fn jaws_find_whoever_is_right_in_front() {
     assert!(!hits(Vec3::new(0.0, 0.0, -14.0), Vec3::NEG_Z), "too far away");
     assert!(!hits(Vec3::new(0.0, 0.0, 9.0), Vec3::NEG_Z), "behind it");
 }
+
+/// Claws hurt whoever is close in front, less than jaws do, and each swipe costs a little strength. They miss whoever is
+/// farther away than a paw, and whoever is behind.
+#[test]
+fn claws_hurt_whoever_is_close() {
+    for mass in [ADULT, HATCHLING] {
+        let swipes = |off: Vec3| {
+            let (mut sim, ahead) = along(mass, off);
+            for tick in 0..60 {
+                sim.step(&[order(BITES, glide(ahead)), order(BITES, Command::Swipe(tick == 0))]);
+            }
+            let now = sim.snapshot();
+            let (one, other) = (now.of(BITES).unwrap(), now.of(DODGES).unwrap());
+            assert!(other.fight.blow.is_none_or(|blow| blow.scratch.is_some_and(|scratch| !scratch.both)));
+            assert!(one.fight.life == 1.0 && one.reserve < 0.99, "{} of its strength is left", one.reserve);
+            1.0 - other.fight.life
+        };
+        let near = [Vec3::new(0.0, 0.0, -3.6), Vec3::new(1.4, 0.0, -2.6), Vec3::new(-1.4, 0.0, -2.6)].map(swipes);
+        println!("{mass:.0} kg: {near:.2?}");
+        assert!(near.into_iter().all(|harm| harm > 0.03 && harm < 0.12), "{near:?}");
+        assert_eq!([Vec3::new(0.0, 0.0, -13.0), Vec3::new(0.0, 0.0, 9.0)].map(swipes), [0.0; 2]);
+    }
+}

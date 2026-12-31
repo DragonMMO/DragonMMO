@@ -48,7 +48,9 @@ pub(crate) fn run(
         let Ok([own, other]) = list.get_disjoint_mut([i, j]) else { continue };
         let apart = (own.body.dragon.position - other.body.dragon.position).length() as f32;
         let torn = apart > TORN * (own.body.anatomy.size + other.body.anatomy.size) || other.grip.held.is_none_or(|(by, _)| by != own.id);
-        if !own.intent.hunts || !own.able() || !other.able() || torn {
+        // Once both paws are drawn back, they come down, even if the key for the hold is up by then.
+        let stays = own.intent.hunts || own.grip.rides() && own.body.dragon.fight.rake.both();
+        if !stays || !own.able() || !other.able() || torn {
             part(&rules, own, other, 0.8);
         }
     }

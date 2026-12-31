@@ -68,6 +68,13 @@ pub struct Legs {
     pub height: f64,
 }
 
+impl Foot {
+    /// How fast it moves, as the body sees it that the leg hangs on.
+    pub fn drift(&self) -> Vec3 {
+        self.drift
+    }
+}
+
 impl Default for Legs {
     fn default() -> Self {
         Self {
@@ -198,6 +205,15 @@ impl Legs {
         if foot.step >= 1.0 {
             (foot.planted, foot.trust) = (true, 1.0);
         }
+    }
+
+    /// A paw that strikes is where it wants to be. When that is over, it goes back to the ground with a step that takes
+    /// `long` seconds.
+    pub(crate) fn lifts(&mut self, leg: usize, at: DVec3, up: Vec3, long: f32) {
+        let foot = &mut self.feet[leg];
+        (foot.at, foot.up, foot.from) = (at, up, at);
+        (foot.planted, foot.trust, foot.load) = (false, 0.0, 0.0);
+        (foot.step, foot.quick) = (0.0, long);
     }
 
     pub fn release(&mut self) {

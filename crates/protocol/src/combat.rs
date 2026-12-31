@@ -17,6 +17,17 @@ pub enum Bite {
     Lunges,
 }
 
+/// What the claws of its front paws are doing.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Claws {
+    /// The same as for jaws.
+    pub bite: Bite,
+    /// How far it is with getting ready for the next time, from 0 to 1.
+    pub ready: f32,
+    /// The share of its strength that this will cost.
+    pub costs: f32,
+}
+
 /// The state of a dragon in a fight.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
@@ -29,6 +40,7 @@ pub struct Fight {
     pub bite: Bite,
     /// How far it is with getting ready for the next bite, from 0 to 1.
     pub ready: f32,
+    pub claws: Claws,
     /// Whether it could throw itself aside now.
     pub snaps: bool,
     /// How far it is with getting ready for that, from 0 to 1.
@@ -41,7 +53,7 @@ pub struct Fight {
     pub foe: Option<EntityId>,
     /// How many times it roared at somebody.
     pub calls: u32,
-    /// The last bite that it took.
+    /// The last bite or blow that it took.
     pub blow: Option<Blow>,
     /// Whom it holds, or who holds it.
     pub clinch: Option<Clinch>,
@@ -71,6 +83,7 @@ impl Default for Fight {
             burns: false,
             bite: Bite::Rest,
             ready: 1.0,
+            claws: Claws { bite: Bite::Rest, ready: 1.0, costs: 0.0 },
             snaps: true,
             rested: 1.0,
             hurls: Vec3::ZERO,
@@ -94,4 +107,17 @@ pub struct Blow {
     pub at: Vec3,
     /// The share of its health that it took.
     pub harm: f32,
+    /// If claws did it.
+    pub scratch: Option<Scratch>,
+}
+
+/// How claws went over the skin of a dragon.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Scratch {
+    /// The body that they caught on, as in [`flight::strike::Piece`].
+    pub body: u8,
+    /// Which way they went.
+    pub along: Vec3,
+    /// Whether that was a rake with both paws along its back.
+    pub both: bool,
 }

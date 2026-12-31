@@ -1,18 +1,18 @@
 //! Dragons that hold each other move together, after all others have moved.
 
 use bevy_ecs::prelude::*;
-use defs::{Grappling, Healing};
+use defs::{Clawing, Grappling, Healing};
 use dragon_core::TICK;
 use flight::grapple::{Side, rides};
 
 use crate::body::Body;
 use crate::components::{Fighter, Hunt, Intent};
-use crate::grapple::{Grip, Wrestler, part, place, sorted};
+use crate::grapple::{Grip, Wrestler, part, place, rake, sorted};
 use crate::{Id, Land, Moves};
 
 // fixed: how hard they push each other off, and the moment in which both bodies find to each other
 pub(crate) fn run(
-    (rules, healing): (Res<Grappling>, Res<Healing>),
+    (rules, claws, healing): (Res<Grappling>, Res<Clawing>, Res<Healing>),
     (land, moves): (Res<Land>, Res<Moves>),
     mut all: Query<(&Id, &Intent, &mut Body, &mut Fighter, &mut Grip, &mut Hunt)>,
 ) {
@@ -34,6 +34,7 @@ pub(crate) fn run(
         let around = place(&land, own.body.dragon.position);
         let touches;
         let spent;
+        let mut tears = false;
         if let Some(knot) = &mut hold.knot {
             let stands = knot.stands;
             let goals = [own.pulls(stands), other.pulls(stands)];
@@ -59,10 +60,13 @@ pub(crate) fn run(
             let Body { anatomy, dragon, .. } = &mut *own.body;
             touches = dragon.clings(anatomy, &moves.0, &around, &berth, other.one());
             dragon.clutches(anatomy, other.one(), None, &around);
-            // It costs strength to hang on, and more when the other one throws itself about.
-            let costs = rules.cling_drains * dt + rules.cling_tears * f32::from(jerks[1]);
+            // It costs strength to hang on, and more when the other one throws itself about. Whoever draws its paws back for a
+            // rake has given the strength for that already. Only a jerk still throws it off then, if nothing more is left.
+            let rakes = dragon.fight.rake.both();
+            let costs = if rakes { 0.0 } else { rules.cling_drains * dt } + rules.cling_tears * f32::from(jerks[1]);
             dragon.reserve = (dragon.reserve - costs * heavier).max(0.0);
-            spent = dragon.reserve <= 0.0;
+            spent = dragon.reserve <= 0.0 && (!rakes || jerks[1]);
+            tears = dragon.fight.rake.tears(anatomy);
         }
         for (one, jerks) in [&mut *own, &mut *other].into_iter().zip(jerks) {
             one.grip.jerks += u32::from(jerks);
@@ -71,7 +75,9 @@ pub(crate) fn run(
         let since = hold.since;
         own.grip.hold = Some(hold);
         // They hit the land with all the speed that they have. What happens then is the business of their bodies.
-        if touches && since > 0.25 {
+        if tears {
+            rake((&rules, &claws, &healing), own, other);
+        } else if touches && since > 0.25 {
             part(&rules, own, other, if front { 0.0 } else { 0.5 });
         } else if spent {
             part(&rules, own, other, 1.3);

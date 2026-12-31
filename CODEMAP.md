@@ -28,10 +28,10 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 6 | [clinch](crates/sim/src/systems/clinch.rs) | Dragons that are close take hold of each other, and let go. | **reads** Id, Intent, Land, Moves; **changes** Body, Fighter, Grip, Hunt; **numbers of** Grappling |
 | 7 | [choose](crates/sim/src/systems/choose.rs) | Every dragon looks for something to catch. | **reads** Id, Intent, Body, Thirst, SheepIs, Stand, Handling, Toasted, Land, Grip; **changes** Hunt; **numbers of** Hunting, Aiming, SheepKind |
 | 8 | [seek](crates/sim/src/systems/seek.rs) | Every thirsty dragon looks for water, and drinks if its player wants that. | **reads** Intent, Body, Needs, Fighter, Land, Grip; **changes** Hunt, Thirst; **numbers of** Drinking |
-| 9 | [aim](crates/sim/src/systems/aim.rs) | Whoever bites aims, and everyone looks at whom they fight. | **reads** Id, Intent, Body, BreathReserve, Grip; **changes** Fighter; **numbers of** Biting, Dodging, Healing, FireBreath, Fireball, Grappling |
+| 9 | [aim](crates/sim/src/systems/aim.rs) | Whoever bites or swipes aims, and everyone looks at whom they fight. | **reads** Id, Intent, Body, BreathReserve, Grip; **changes** Fighter; **numbers of** Biting, Clawing, Dodging, Healing, FireBreath, Fireball, Grappling |
 | 10 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Intent, Hunt, Needs, Fighter, Land, Clock, Reflexes, Moves, Grip; **changes** Body, Thirst; **numbers of** Diet, Biting, Grappling |
-| 11 | [wrestle](crates/sim/src/systems/wrestle.rs) | Dragons that hold each other move together, after all others have moved. | **reads** Id, Intent, Land, Moves; **changes** Body, Fighter, Grip, Hunt; **numbers of** Grappling, Healing |
-| 12 | [meet](crates/sim/src/systems/meet.rs) | Jaws close, crashes hurt, and nobody stays inside somebody else. | **reads** Id, Grip; **changes** Body, Fighter; **numbers of** Biting, Dodging, CrashHarm, Healing, Grappling |
+| 11 | [wrestle](crates/sim/src/systems/wrestle.rs) | Dragons that hold each other move together, after all others have moved. | **reads** Id, Intent, Land, Moves; **changes** Body, Fighter, Grip, Hunt; **numbers of** Grappling, Clawing, Healing |
+| 12 | [meet](crates/sim/src/systems/meet.rs) | Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else. | **reads** Id, Grip; **changes** Body, Fighter; **numbers of** Biting, Clawing, Dodging, CrashHarm, Healing, Grappling |
 | 13 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire or charge a ball of it, or get their reserve back. | **reads** Intent, Body, Hunt, Land; **changes** BreathReserve; **numbers of** FireBreath, Aiming, Fireball |
 | 14 | [spray](crates/sim/src/systems/spray.rs) | Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons. | **reads** Body, BreathReserve, Land, Id; **changes** Jet; **numbers of** FireBreath |
 | 15 | [hurl](crates/sim/src/systems/hurl.rs) | Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way. | **reads** Id, SheepIs, Stand, Handling, Land; **changes** Body, Fighter, NextId, Fireballs; **numbers of** Fireball, Dodging, FireHarm, Healing |
@@ -89,13 +89,14 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 
 | Definition | Side | File | Entries | What it is | Used by |
 | --- | --- | --- | --- | --- | --- |
-| **Ability** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 5 | How the screen shows an ability. There is one entry for each name, in the order of the names. | the client |
+| **Ability** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 6 | How the screen shows an ability. There is one entry for each name, in the order of the names. | the client |
 | **Age** | client | [data/world.jsonld](ontology/data/world.jsonld) | 7 | An age that a developer can try, from the youngest to the oldest. | the client |
 | **Aiming** | both | [data/aiming.jsonld](ontology/data/aiming.jsonld) | 1 | How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this. | choose, breathe |
 | **BalanceTarget** | tools | [data/tools.jsonld](ontology/data/tools.jsonld) | 76 | How much of something is right for the game. The balance runs play the simulation and compare. | the balance runs |
 | **Biting** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How dragons bite, and what their jaws find. | decide, aim, fly, meet |
 | **CameraFeel** | client | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | server | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
+| **Clawing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs. | aim, wrestle, meet |
 | **CrashHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What it costs to fly into something. | meet |
 | **Diet** | both | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **Dodging** | both | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon throws itself aside with one hard beat of its wings. | aim, meet, hurl |
@@ -141,6 +142,7 @@ Side: **client**
 
 | File | Folder | What it does |
 | --- | --- | --- |
+| [claws.rs](crates/client/examples/claws.rs) | examples | Sheets of pictures of a dragon that swipes with its claws, alone or at another one. This runs the game as it is, only without its window. |
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
 | [fireball.rs](crates/client/examples/fireball.rs) | examples | Sheets of pictures of a ball of fire: how a dragon throws it, how it flies, and how it bursts. This runs the game as it is, only without its window. |
@@ -217,9 +219,10 @@ Side: **both**
 | [pilot.rs](crates/flight/src/pilot.rs) | src | Turns simple wishes, such as "there" and "harder", into something a dragon can do right now. |
 | [pose.rs](crates/flight/src/pose.rs) | src | What others see of a dragon: how it is placed and bent, and nothing of what it feels or wants. |
 | [poses.rs](crates/flight/src/poses.rs) | src | Key poses: what a dragon looks like at the moments that matter, such as the lowest point of a wingbeat or a steep dive. They come from the ontology, and everything between them is blended. |
+| [rake.rs](crates/flight/src/rake.rs) | src | What a dragon does with the claws of its front paws in a fight. |
 | [room.rs](crates/flight/src/room.rs) | src | Room for the wings: they keep out of ground, water and rock. |
 | [soar.rs](crates/flight/src/soar.rs) | src | Flight on key poses. |
-| [strike.rs](crates/flight/src/strike.rs) | src | What a body does in a fight: it bites, throws itself aside, and flinches. |
+| [strike.rs](crates/flight/src/strike.rs) | src | What a body does in a fight: it bites, throws itself aside, and flinches. Its claws are in [`crate::rake`]. |
 | [tread.rs](crates/flight/src/tread.rs) | src | Walking on key poses. |
 | [tree.rs](crates/flight/src/tree.rs) | src | Motion of bodies that hang on each other by hinges, after Featherstone's articulated body method. |
 | [wary.rs](crates/flight/src/wary.rs) | src | Eyes for whoever flies without a player: they see the land ahead and steer clear of it. |
@@ -295,6 +298,7 @@ Side: **client**
 | [tests.rs](crates/rig/src/tests.rs) | src |  |
 | [trout.rs](crates/rig/src/trout.rs) | src | Lets the model of a trout swim where the simulation has one. |
 | [wings.rs](crates/rig/src/wings.rs) | src | Wings: they open and close like fans, and their fingers bend like bows. |
+| [wounds.rs](crates/rig/src/wounds.rs) | src | What claws do to the skin of a dragon that they go over: four torn lines for each paw, which close again after a while, and scales that fly off. All of it is only for the eye. |
 
 ### sim
 
@@ -337,7 +341,7 @@ Side: **server**
 | [schedule.rs](crates/sim/src/schedule.rs) | src | *Generated.* |
 | [sheep.rs](crates/sim/src/sheep.rs) | src | Sheep live in flocks, and deer in smaller ones just like them. They graze, stay together, look up at dragons, and run from those that come too close. |
 | [splash.rs](crates/sim/src/splash.rs) | src | What happens where the breath of a dragon hits another one: most drops cling to it and burn there, and some glance off and fall. |
-| [aim.rs](crates/sim/src/systems/aim.rs) | src/systems | Turns wishes into what the flight code needs to know: where the jaws and a ball of fire go, and whom to look at. |
+| [aim.rs](crates/sim/src/systems/aim.rs) | src/systems | Turns wishes into what the flight code needs to know: where jaws, claws and a ball of fire go, and whom to look at. |
 | [breathe.rs](crates/sim/src/systems/breathe.rs) | src/systems | Dragons breathe fire or charge a ball of it, or get their reserve back. |
 | [burn.rs](crates/sim/src/systems/burn.rs) | src/systems | Drops and balls of fire light what they touch, and fire creeps on through the grass. |
 | [choose.rs](crates/sim/src/systems/choose.rs) | src/systems | Every dragon looks for something to catch. |
@@ -349,7 +353,7 @@ Side: **server**
 | [grab.rs](crates/sim/src/systems/grab.rs) | src/systems | Dragons take hold of sheep, carry them, let go of them and swallow them. |
 | [hurl.rs](crates/sim/src/systems/hurl.rs) | src/systems | Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way. |
 | [live.rs](crates/sim/src/systems/live.rs) | src/systems | Food and water run low, and drinking fills up the water again. |
-| [meet.rs](crates/sim/src/systems/meet.rs) | src/systems | Jaws close, crashes hurt, and nobody stays inside somebody else, but for those who hold each other. |
+| [meet.rs](crates/sim/src/systems/meet.rs) | src/systems | Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else, but for those who hold each other. |
 | [mod.rs](crates/sim/src/systems/mod.rs) | src/systems | The steps of a tick, each in a file of its own. The ontology says in which order they run and what each may touch: see `ontology/data/systems.jsonld`. |
 | [obey.rs](crates/sim/src/systems/obey.rs) | src/systems | Follows what the players sent since the last tick. |
 | [pass_time.rs](crates/sim/src/systems/pass_time.rs) | src/systems | A tick passes, and the day goes on. |

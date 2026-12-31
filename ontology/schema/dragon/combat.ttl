@@ -14,6 +14,13 @@ dragon:Biting a owl:Class ;
     dragon:fields ( dragon:biteDamage dragon:biteAgainSeconds dragon:biteHelpsWithin dragon:biteFrontWithin dragon:biteWide dragon:windsUp dragon:lunges dragon:pressesEarly ) ;
     rdfs:comment "How dragons bite, and what their jaws find." .
 
+dragon:Clawing a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheClawing" ;
+    dragon:single true ;
+    dragon:fields ( dragon:clawDamage dragon:clawAgainSeconds dragon:clawCosts dragon:clawHelpsWithin dragon:clawFrontWithin dragon:clawWide dragon:rakeDamage dragon:rakeCosts dragon:rakeLeaves ) ;
+    rdfs:comment "How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs." .
+
 dragon:Dodging a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheDodging" ;
@@ -102,7 +109,61 @@ dragon:pressesEarly a owl:DatatypeProperty ;
     rdfs:domain dragon:Biting ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "pressing the key too early counts more often" ;
-    rdfs:comment "A press counts from this long before the jaws are ready." .
+    rdfs:comment "A press counts from this long before the jaws or the claws are ready." .
+
+dragon:clawDamage a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Health ; dragon:moreMeans "swipes hurt more" ;
+    rdfs:comment "What a swipe with one paw takes from someone of the same weight, at a soft place that counts once." .
+
+dragon:clawAgainSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "dragons use their claws less often" ;
+    rdfs:comment "How long after a swipe begins the next one can begin." .
+
+dragon:clawCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons can swipe less often before they are tired" ;
+    rdfs:comment "How much of its strength a swipe costs." .
+
+dragon:clawHelpsWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the paw also goes for someone who is farther beside where the player looks" ;
+    rdfs:comment "The paw goes to whoever is no farther than this beside where the player looks." .
+
+dragon:clawFrontWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the paw finds someone in front of the dragon more easily, wherever the player looks" ;
+    rdfs:comment "Without anyone there, it goes to whoever is no farther than this beside the way that the dragon points." .
+
+dragon:clawWide a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "swipes hit more easily" ;
+    rdfs:comment "Whoever is this close to the claws on their way is hurt." .
+
+dragon:rakeDamage a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Health ; dragon:moreMeans "raking a back hurts more" ;
+    rdfs:comment "What a rake with both paws takes from someone of the same weight on whose back it hangs." .
+
+dragon:rakeCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons have to rake a back earlier, before too little strength is left" ;
+    rdfs:comment "How much of its strength it needs for that, and uses up." .
+
+dragon:rakeLeaves a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons get away faster after they raked a back" ;
+    rdfs:comment "How hard it kicks itself off with that. Whoever only lets go pushes with 0.8." .
 
 dragon:dodgeSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:Dodging ;

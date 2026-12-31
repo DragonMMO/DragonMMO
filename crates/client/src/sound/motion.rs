@@ -349,15 +349,21 @@ impl Track {
         }
     }
 
-    /// Bites that hit it, jaws that shoot ahead, a snap, and roars at somebody.
+    /// Bites and claws that hit it, jaws and paws that shoot ahead, a snap, and roars at somebody.
     fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
         let (before, fight) = (&old.fight, &now.fight);
         if let Some(blow) = fight.blow.filter(|blow| before.blow.is_none_or(|old| old.count != blow.count)) {
             let force = smoothstep(0.02, 0.3, blow.harm);
             if time >= self.next_blow {
                 events.play(body.at(blow.at), Cue::Strike, (0.30 + 0.40 * force) * body.gain, body.rate);
-                // The jaws of the other one shut.
-                events.play(body.at(blow.at), Cue::Fold, 0.40 * body.gain, 1.5 * body.rate);
+                if let Some(scratch) = blow.scratch {
+                    // Claws rip over scales.
+                    let (gain, rate) = if scratch.both { (0.62, 1.12) } else { (0.40, 1.45) };
+                    events.play(body.at(blow.at), Cue::Strain, gain * body.gain, rate * body.rate);
+                } else {
+                    // The jaws of the other one shut.
+                    events.play(body.at(blow.at), Cue::Fold, 0.40 * body.gain, 1.5 * body.rate);
+                }
                 self.next_blow = time + 0.12;
             }
             self.quiet_until = self.quiet_until.min(time);
@@ -373,6 +379,17 @@ impl Track {
         }
         if fight.bite == Bite::Lunges && before.bite != Bite::Lunges {
             body.play(events, Cue::Recover, 0.36);
+        }
+        let rides = fight.clinch.is_some_and(|clinch| clinch.holds && clinch.side == Side::Back);
+        if fight.claws.bite == Bite::Winds && before.claws.bite != Bite::Winds && rides {
+            // Its wings go up, and it takes a deep breath.
+            body.play(events, Cue::Recover, 0.42);
+            self.quiet_until = self.quiet_until.min(time);
+            self.grunt(events, body, time, 0.52);
+        }
+        if fight.claws.bite == Bite::Lunges && before.claws.bite != Bite::Lunges {
+            // The paw goes through the air.
+            events.play(body.source, Cue::Recover, 0.44 * body.gain, 1.35 * body.rate);
         }
         if before.snaps && !fight.snaps {
             body.play(events, Cue::Stroke, 0.74);

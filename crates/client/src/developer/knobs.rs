@@ -138,6 +138,65 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "TheClawing",
+        knobs: &[
+            Knob {
+                field: "clawDamage",
+                about: &CLAW_DAMAGE,
+                get: |game, _| f64::from(game.clawing.claw_damage),
+                set: |game, _, x| game.clawing.claw_damage = x as f32,
+            },
+            Knob {
+                field: "clawAgainSeconds",
+                about: &CLAW_AGAIN_SECONDS,
+                get: |game, _| f64::from(game.clawing.claw_again_seconds),
+                set: |game, _, x| game.clawing.claw_again_seconds = x as f32,
+            },
+            Knob {
+                field: "clawCosts",
+                about: &CLAW_COSTS,
+                get: |game, _| f64::from(game.clawing.claw_costs),
+                set: |game, _, x| game.clawing.claw_costs = x as f32,
+            },
+            Knob {
+                field: "clawHelpsWithin",
+                about: &CLAW_HELPS_WITHIN,
+                get: |game, _| f64::from(game.clawing.claw_helps_within),
+                set: |game, _, x| game.clawing.claw_helps_within = x as f32,
+            },
+            Knob {
+                field: "clawFrontWithin",
+                about: &CLAW_FRONT_WITHIN,
+                get: |game, _| f64::from(game.clawing.claw_front_within),
+                set: |game, _, x| game.clawing.claw_front_within = x as f32,
+            },
+            Knob {
+                field: "clawWide",
+                about: &CLAW_WIDE,
+                get: |game, _| f64::from(game.clawing.claw_wide),
+                set: |game, _, x| game.clawing.claw_wide = x as f32,
+            },
+            Knob {
+                field: "rakeDamage",
+                about: &RAKE_DAMAGE,
+                get: |game, _| f64::from(game.clawing.rake_damage),
+                set: |game, _, x| game.clawing.rake_damage = x as f32,
+            },
+            Knob {
+                field: "rakeCosts",
+                about: &RAKE_COSTS,
+                get: |game, _| f64::from(game.clawing.rake_costs),
+                set: |game, _, x| game.clawing.rake_costs = x as f32,
+            },
+            Knob {
+                field: "rakeLeaves",
+                about: &RAKE_LEAVES,
+                get: |game, _| f64::from(game.clawing.rake_leaves),
+                set: |game, _, x| game.clawing.rake_leaves = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheCrashHarm",
         knobs: &[
             Knob {
@@ -4326,6 +4385,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.opponent_mind.takes_bites = x as f32,
             },
             Knob {
+                field: "takesSwipes",
+                about: &TAKES_SWIPES,
+                get: |game, _| f64::from(game.opponent_mind.takes_swipes),
+                set: |game, _, x| game.opponent_mind.takes_swipes = x as f32,
+            },
+            Knob {
                 field: "dodgesBites",
                 about: &DODGES_BITES,
                 get: |game, _| f64::from(game.opponent_mind.dodges_bites),
@@ -4360,6 +4425,12 @@ pub const GROUPS: &[Group] = &[
                 about: &GRABS_WITH,
                 get: |game, _| f64::from(game.opponent_mind.grabs_with),
                 set: |game, _, x| game.opponent_mind.grabs_with = x as f32,
+            },
+            Knob {
+                field: "rakesBelow",
+                about: &RAKES_BELOW,
+                get: |game, _| f64::from(game.opponent_mind.rakes_below),
+                set: |game, _, x| game.opponent_mind.rakes_below = x as f32,
             },
             Knob {
                 field: "dropsBelow",
@@ -5449,7 +5520,7 @@ pub const GROUPS: &[Group] = &[
         }],
     },
     Group {
-        entry: "Ability_Dodge",
+        entry: "Ability_Claws",
         knobs: &[Knob {
             field: "painting",
             about: &PAINTING,
@@ -5458,12 +5529,21 @@ pub const GROUPS: &[Group] = &[
         }],
     },
     Group {
-        entry: "Ability_Roar",
+        entry: "Ability_Dodge",
         knobs: &[Knob {
             field: "painting",
             about: &PAINTING,
             get: |_, client| f64::from(client.abilities[4].painting),
             set: |_, client, x| client.abilities[4].painting = x as u32,
+        }],
+    },
+    Group {
+        entry: "Ability_Roar",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[5].painting),
+            set: |_, client, x| client.abilities[5].painting = x as u32,
         }],
     },
     Group {
@@ -5908,6 +5988,12 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.hotbar_feel.bite_calls_within = x as f32,
             },
             Knob {
+                field: "clawsCallWithin",
+                about: &CLAWS_CALL_WITHIN,
+                get: |_, client| f64::from(client.hotbar_feel.claws_call_within),
+                set: |_, client, x| client.hotbar_feel.claws_call_within = x as f32,
+            },
+            Knob {
                 field: "dodgeCallsWithin",
                 about: &DODGE_CALLS_WITHIN,
                 get: |_, client| f64::from(client.hotbar_feel.dodge_calls_within),
@@ -6042,7 +6128,7 @@ const PRESSES_EARLY: About = About {
     most: 10.0,
     whole: false,
     short: true,
-    help: "A press counts from this long before the jaws are ready.",
+    help: "A press counts from this long before the jaws or the claws are ready.",
     more: "pressing the key too early counts more often",
 };
 const STRUGGLE_SECONDS: About = About {
@@ -6143,6 +6229,87 @@ const GETS_UP_SECONDS: About = About {
     short: true,
     help: "How long one lies there that lived through its fall, before it runs.",
     more: "a sheep that was dropped lies there for longer",
+};
+const CLAW_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What a swipe with one paw takes from someone of the same weight, at a soft place that counts once.",
+    more: "swipes hurt more",
+};
+const CLAW_AGAIN_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long after a swipe begins the next one can begin.",
+    more: "dragons use their claws less often",
+};
+const CLAW_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of its strength a swipe costs.",
+    more: "dragons can swipe less often before they are tired",
+};
+const CLAW_HELPS_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "The paw goes to whoever is no farther than this beside where the player looks.",
+    more: "the paw also goes for someone who is farther beside where the player looks",
+};
+const CLAW_FRONT_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "Without anyone there, it goes to whoever is no farther than this beside the way that the dragon points.",
+    more: "the paw finds someone in front of the dragon more easily, wherever the player looks",
+};
+const CLAW_WIDE: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "Whoever is this close to the claws on their way is hurt.",
+    more: "swipes hit more easily",
+};
+const RAKE_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What a rake with both paws takes from someone of the same weight on whose back it hangs.",
+    more: "raking a back hurts more",
+};
+const RAKE_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of its strength it needs for that, and uses up.",
+    more: "dragons have to rake a back earlier, before too little strength is left",
+};
+const RAKE_LEAVES: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How hard it kicks itself off with that. Whoever only lets go pushes with 0.8.",
+    more: "dragons get away faster after they raked a back",
 };
 const CRASH_BEGINS: About = About {
     unit: "Speeds",
@@ -8132,6 +8299,15 @@ const TAKES_BITES: About = About {
     help: "How many of the chances to bite that it sees it takes.",
     more: "opponents bite more often",
 };
+const TAKES_SWIPES: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How many of the chances to use its claws it takes. It does that mostly while its jaws rest.",
+    more: "opponents use their claws more often",
+};
 const DODGES_BITES: About = About {
     unit: "Chance",
     least: 0.0,
@@ -8185,6 +8361,15 @@ const GRABS_WITH: About = About {
     short: true,
     help: "How much of its strength it wants to have for that.",
     more: "opponents only grab others while they are fresh",
+};
+const RAKES_BELOW: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "On a back it uses its claws as soon as less strength than this is left. It has to be more than rakeCosts, or it only lets go.",
+    more: "opponents rake a back earlier, and bite it less before that",
 };
 const DROPS_BELOW: About = About {
     unit: "Share",
@@ -9582,6 +9767,15 @@ const BITE_CALLS_WITHIN: About = About {
     short: true,
     help: "How near an opponent in front has to be for the bite to light up.",
     more: "the bite lights up for opponents farther away",
+};
+const CLAWS_CALL_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How near an opponent in front has to be for the claws to light up. They reach less far than jaws.",
+    more: "the claws light up for opponents farther away",
 };
 const DODGE_CALLS_WITHIN: About = About {
     unit: "Sizes",

@@ -42,6 +42,12 @@ const REARS: [f32; 2] = [1.02, 0.93];
 /// Where paws hold the other one, in the model at rest: shoulders, flanks and thighs.
 const SHOULDER: Vec3A = Vec3A::new(0.46, 2.30, -0.98);
 const FLANK: Vec3A = Vec3A::new(0.46, 2.12, 0.62);
+/// Where a rake begins on the back of the other one, and where claws tear loose there.
+const RIPS: [Vec3A; 2] = [Vec3A::new(0.36, 2.42, -1.02), Vec3A::new(0.52, 2.30, 0.42)];
+/// How far whoever rakes somebody lifts its chest from there before that, how far it leans back, in sizes, and how far
+/// its nose goes up, in radians.
+const LIFTS: [f32; 2] = [0.46, 0.34];
+const REARS_UP: f32 = 0.52;
 /// Where hind claws meet between two in the air: beside the middle, and below it.
 const TALONS: [f32; 2] = [0.44, 1.52];
 /// How wide its hind feet stand, how far they may be from where they should, and how long a step takes.
@@ -127,6 +133,11 @@ impl Grapple {
     /// Whether it holds on to somebody, and doesn't move by itself.
     pub fn clings(&self) -> bool {
         self.cling.is_some()
+    }
+
+    /// From where it does that.
+    pub(crate) fn side(&self) -> Option<Side> {
+        self.cling.as_ref().map(|cling| cling.side)
     }
 
     /// Whether somebody holds it, or it does that.
@@ -360,7 +371,10 @@ pub fn rides((own, anatomy): One, (other, theirs): One, around: &impl Around) ->
     let (up, ahead) = (turned * Vec3::Y, turned * Vec3::NEG_Z);
     let time = own.grapple.cling.as_ref().map_or(0.0, |cling| cling.since) / anatomy.pace;
     let stands = other.mode != Mode::Air;
-    let breast = (breast(other, theirs, &places) - other.position).as_vec3() + up * (THICK * (size + theirs.size));
+    // For a rake it rears up, and only its hind claws still hold on.
+    let rears = own.fight.rake.rears(anatomy.pace);
+    let lifts = (up * LIFTS[0] - ahead * LIFTS[1]) * (rears * size);
+    let breast = (breast(other, theirs, &places) - other.position).as_vec3() + up * (THICK * (size + theirs.size)) + lifts;
     // It pulls and pushes on the other one, and shifts its weight.
     let twists = Quat::from_rotation_y(0.13 * sways(time, 1.1, 0.0)) * Quat::from_rotation_z(0.16 * sways(time, 0.9, 1.5));
     let (at, turn) = if stands {
@@ -371,11 +385,11 @@ pub fn rides((own, anatomy): One, (other, theirs): One, around: &impl Around) ->
         let high = (other.position.y - floor) as f32 + breast.y - HIPS * size;
         let steep = (high / (AHEAD * size)).clamp(-0.1, STEEPEST.sin()).asin();
         let heading = Quat::from_rotation_y((-flat.x).atan2(-flat.z));
-        let turn = heading * twists * Quat::from_rotation_x(steep + 0.05 * sways(time, 1.2, 2.2));
+        let turn = heading * twists * Quat::from_rotation_x(steep + 0.05 * sways(time, 1.2, 2.2) + 0.5 * REARS_UP * rears);
         (breast - turn * Vec3::NEG_Z * (AHEAD * size), turn)
     } else {
         let breast = breast - ahead * (BEHIND * size);
-        let turn = turned * twists * Quat::from_rotation_x(RIDES + 0.07 * sways(time, 1.2, 2.2));
+        let turn = turned * twists * Quat::from_rotation_x(RIDES + 0.07 * sways(time, 1.2, 2.2) + REARS_UP * rears);
         (breast - turn * Vec3::NEG_Z * (AHEAD * size), turn)
     };
     let velocity = other.velocity + other.spin.cross(at);
@@ -601,12 +615,12 @@ impl Dragon {
             (Side::Front, true) => (30.0, 0.25 + 0.65 * bursts, 0.95),
         };
         let mut key = poses.glide.add(&poses.glide, &now, strong);
-        key.up += raises;
+        key.up += raises + self.fight.rake.flaps(pace);
         let keys = [0, 1].map(|side| {
             // The two are never quite alike, because the other one pulls on it.
             let wave = |quick: f32, shift: f32| sways(time, quick, shift + 2.6 * side as f32);
             Key {
-                up: (key.up + 9.0 * wave(1.1, 0.0)).min(74.0),
+                up: (key.up + 9.0 * wave(1.1, 0.0)).min(78.0),
                 back: key.back + 7.0 * wave(0.8, 1.0),
                 hand: key.hand + 6.0 * wave(1.3, 2.0),
                 elbow: (key.elbow * open + 0.05 * wave(0.9, 0.5)).clamp(0.0, 1.0),
@@ -661,6 +675,7 @@ impl Dragon {
             aim[TAIL + 2 * part] = lifts + 0.12 * sways(time - late, 1.0, 0.3);
             aim[TAIL + 2 * part + 1] = [0.14, 0.20, 0.26, 0.30][part] * sways(time - late, 1.0, 1.9);
         }
+        self.swings(anatomy, &mut aim);
         aim
     }
 
@@ -679,10 +694,17 @@ impl Dragon {
             (other.position + at.as_dvec3(), Vec3::from((at - middle).normalize_or(Vec3A::Y)))
         };
         let flat = level(Mat3A::from_quat(trunk(&places)));
+        let before = [0, 1].map(|leg| self.legs.feet[leg]);
+        let rips = self.fight.rake.rips(pace);
         for leg in 0..LEGS {
             let body = Anatomy::leg_body(leg);
             let hip = self.position + places.point(body, anatomy.hips[leg] - anatomy.hinges[body].at).as_dvec3();
             let (aim, up) = match (leg < 2, side, stands) {
+                // Claws go down into the back, and along it.
+                (true, Side::Back, _) if rips.is_some() => {
+                    let (at, out) = holds(leg, CHEST, RIPS[0].lerp(RIPS[1], rips.unwrap_or_default()));
+                    (at, (out + 1.2 * other.ahead()).normalize_or(out))
+                }
                 (true, ..) => holds(leg, CHEST, SHOULDER),
                 (false, Side::Front, false) => {
                     let Some((knot, which)) = knot else { continue };
@@ -706,7 +728,8 @@ impl Dragon {
             let aim = hip + (aim - hip).as_vec3().clamp_length_max(0.99 * anatomy.reach[leg]).as_dvec3();
             let to = places.turn[body].transpose() * ((aim - self.position).as_vec3a() - places.at[body]);
             let foot = &mut self.legs.feet[leg];
-            let quick = lerp(5.0, 11.0, smoothstep(0.0, 1.5, self.grapple.cling.as_ref().map_or(0.0, |cling| cling.since) / pace)) / pace;
+            let since = self.grapple.cling.as_ref().map_or(0.0, |cling| cling.since) / pace;
+            let quick = if leg < 2 && rips.is_some() { 22.0 } else { lerp(5.0, 11.0, smoothstep(0.0, 1.5, since)) } / pace;
             let next: [Spring; 3] = std::array::from_fn(|i| {
                 let mut spring = Spring { at: foot.local[i], speed: foot.drift[i] };
                 spring.follow(to[i], quick, 0.95, dt);
@@ -718,6 +741,23 @@ impl Dragon {
             foot.up = foot.up.lerp(up, ease(5.0, dt, pace)).normalize_or(up);
             foot.planted = foot.at.distance(aim) < f64::from(0.35 * size);
         }
+        if rips.is_some() {
+            self.hooks(anatomy, dt);
+        } else {
+            self.slashes(anatomy, &places, &before, dt);
+        }
+    }
+
+    /// Kicks itself off from the back of the other one, right after its claws came down there, and leaves it that way.
+    pub fn kicks_off(&mut self, anatomy: &Anatomy, way: Vec3, hard: f32) {
+        let [right, left] = [0, 1].map(|leg| self.legs.feet[leg].drift);
+        self.lets_go(anatomy, way, hard);
+        let push = 1.8 * anatomy.size / anatomy.pace;
+        for (foot, drift) in self.legs.feet.iter_mut().zip([right, left, Vec3::new(0.0, -push, push), Vec3::new(0.0, -push, push)]) {
+            foot.drift = drift;
+        }
+        // Its wings are on their way down.
+        self.beat = 0.30 * TAU;
     }
 
     /// Lets go of the other one, or is thrown off, and leaves it that way. It keeps its speed.

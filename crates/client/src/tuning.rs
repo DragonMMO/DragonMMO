@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "41cf72fd1c3fe8a4";
+pub const FINGERPRINT: &str = "e1b7c93df9c250bc";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -37,13 +37,14 @@ pub enum AbilityName {
     Bite,
     Fire,
     Fireball,
+    Claws,
     Dodge,
     Roar,
 }
 
 #[allow(dead_code)]
 impl AbilityName {
-    pub const ALL: [Self; 5] = [Self::Bite, Self::Fire, Self::Fireball, Self::Dodge, Self::Roar];
+    pub const ALL: [Self; 6] = [Self::Bite, Self::Fire, Self::Fireball, Self::Claws, Self::Dodge, Self::Roar];
 }
 
 /// Everything that a key can do, but for the abilities. Those are in the slots of the hotbar.
@@ -488,6 +489,10 @@ pub struct HotbarFeel {
     /// the same number fits every age. An adult's is 1.7 m. With more of it, the bite lights up for opponents farther
     /// away.
     pub bite_calls_within: f32,
+    /// How near an opponent in front has to be for the claws to light up. They reach less far than jaws. In Sizes:
+    /// lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the
+    /// claws light up for opponents farther away.
+    pub claws_call_within: f32,
     /// How near someone who bites has to be for the dodge to light up. Until the jaws shut, two that fly at each other
     /// come much closer. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
     /// m. With more of it, the dodge warns earlier, and more often for nothing.

@@ -71,12 +71,12 @@
     },
     {
       "@id": "dragon:System_Aim", "@type": "dragon:System",
-      "summary": "Whoever bites aims, and everyone looks at whom they fight.",
+      "summary": "Whoever bites or swipes aims, and everyone looks at whom they fight.",
       "order": 9,
       "sourceFile": "crates/sim/src/systems/aim.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:BreathReserve", "dragon:Grip"],
       "writes": ["dragon:Fighter"],
-      "uses": ["dragon:Biting", "dragon:Dodging", "dragon:Healing", "dragon:FireBreath", "dragon:Fireball", "dragon:Grappling"]
+      "uses": ["dragon:Biting", "dragon:Clawing", "dragon:Dodging", "dragon:Healing", "dragon:FireBreath", "dragon:Fireball", "dragon:Grappling"]
     },
     {
       "@id": "dragon:System_Fly", "@type": "dragon:System",
@@ -94,16 +94,16 @@
       "sourceFile": "crates/sim/src/systems/wrestle.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Land", "dragon:Moves"],
       "writes": ["dragon:Body", "dragon:Fighter", "dragon:Grip", "dragon:Hunt"],
-      "uses": ["dragon:Grappling", "dragon:Healing"]
+      "uses": ["dragon:Grappling", "dragon:Clawing", "dragon:Healing"]
     },
     {
       "@id": "dragon:System_Meet", "@type": "dragon:System",
-      "summary": "Jaws close, crashes hurt, and nobody stays inside somebody else.",
+      "summary": "Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.",
       "order": 12,
       "sourceFile": "crates/sim/src/systems/meet.rs",
       "reads": ["dragon:Id", "dragon:Grip"],
       "writes": ["dragon:Body", "dragon:Fighter"],
-      "uses": ["dragon:Biting", "dragon:Dodging", "dragon:CrashHarm", "dragon:Healing", "dragon:Grappling"]
+      "uses": ["dragon:Biting", "dragon:Clawing", "dragon:Dodging", "dragon:CrashHarm", "dragon:Healing", "dragon:Grappling"]
     },
     {
       "@id": "dragon:System_Breathe", "@type": "dragon:System",

@@ -24,7 +24,7 @@ dragon:FlockMark a owl:Class ;
     rdfs:comment "The symbol above a flock of sheep, which turns into the key when the dragon could grab one." .
 
 dragon:AbilityName a rdfs:Datatype ;
-    owl:oneOf ( "Bite" "Fire" "Fireball" "Dodge" "Roar" ) ;
+    owl:oneOf ( "Bite" "Fire" "Fireball" "Claws" "Dodge" "Roar" ) ;
     rdfs:comment "What a dragon can do besides moving. Each of these can be in any slot of the hotbar." .
 
 dragon:Ability a owl:Class ;
@@ -48,7 +48,7 @@ dragon:HotbarFeel a owl:Class ;
     dragon:idPrefix "TheHotbarFeel" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:keyTapSeconds dragon:dodgeWaits dragon:biteCallsWithin dragon:dodgeCallsWithin ) ;
+    dragon:fields ( dragon:keyTapSeconds dragon:dodgeWaits dragon:biteCallsWithin dragon:clawsCallWithin dragon:dodgeCallsWithin ) ;
     rdfs:comment "How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here." .
 
 dragon:hintStays a owl:DatatypeProperty ;
@@ -223,6 +223,12 @@ dragon:biteCallsWithin a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Sizes ; dragon:moreMeans "the bite lights up for opponents farther away" ;
     rdfs:comment "How near an opponent in front has to be for the bite to light up." .
+
+dragon:clawsCallWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the claws light up for opponents farther away" ;
+    rdfs:comment "How near an opponent in front has to be for the claws to light up. They reach less far than jaws." .
 
 dragon:dodgeCallsWithin a owl:DatatypeProperty ;
     rdfs:domain dragon:HotbarFeel ;

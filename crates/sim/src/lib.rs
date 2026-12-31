@@ -36,7 +36,7 @@ use std::sync::Arc;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SingleThreadedExecutor;
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
-use defs::{Biting, Definitions, Dodging, FireBreath, Fireball, Grappling};
+use defs::{Biting, Clawing, Definitions, Dodging, FireBreath, Fireball, Grappling};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::{Mind, Mode, Poses};
 use protocol::{Order, Snapshot};
@@ -146,8 +146,9 @@ impl Simulation {
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
         let fire = *self.world.resource::<FireBreath>();
-        let (biting, dodging) = (*self.world.resource::<Biting>(), *self.world.resource::<Dodging>());
-        let (ball, grappling) = (*self.world.resource::<Fireball>(), *self.world.resource::<Grappling>());
+        let (biting, clawing) = (*self.world.resource::<Biting>(), *self.world.resource::<Clawing>());
+        let (dodging, grappling) = (*self.world.resource::<Dodging>(), *self.world.resource::<Grappling>());
+        let ball = *self.world.resource::<Fireball>();
         // Whoever is held shows the same as whoever holds it.
         let mut all = self.world.query::<(&Body, &Grip)>();
         let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&grappling, &body.dragon)).collect();
@@ -179,7 +180,12 @@ impl Simulation {
                 drinks: thirst.drinks,
                 fed: needs.fed,
                 water: needs.water,
-                fight: fighter.shown((&biting, &dodging, &fire, &ball), body, breath, grip.shown(id.0, &holds, &grappling, &body.dragon)),
+                fight: fighter.shown(
+                    (&biting, &clawing, &dodging, &fire, &ball),
+                    body,
+                    breath,
+                    grip.shown(id.0, &holds, &grappling, &body.dragon),
+                ),
                 style: body.style,
             })
             .collect();

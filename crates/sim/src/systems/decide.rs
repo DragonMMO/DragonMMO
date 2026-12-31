@@ -30,7 +30,9 @@ pub(crate) fn run(
         .map(|(_, id, body, _, intent, fighter, _, mind)| {
             let dragon = &body.dragon;
             let flies = dragon.mode == Mode::Air;
-            let (at, winds) = (dragon.throat(&body.anatomy), dragon.fight.winds() || dragon.fight.lunges());
+            let bites = dragon.fight.winds() || dragon.fight.lunges();
+            let swipes = dragon.fight.rake.winds(&body.anatomy) || dragon.fight.rake.cuts(&body.anatomy);
+            let (at, winds) = (dragon.throat(&body.anatomy), bites || swipes);
             let caved = land.island.in_cave(dragon.position);
             let down = fighter.beaten || dragon.mode == Mode::Water || caved;
             let front = front(
@@ -77,6 +79,7 @@ pub(crate) fn run(
             intent.steer = Steer { aim: circles + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
             mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
             fighter.press(false);
+            fighter.swipe(false);
             intent.hunts = false;
             continue;
         };

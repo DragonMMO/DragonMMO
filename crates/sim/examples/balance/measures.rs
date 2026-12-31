@@ -428,7 +428,7 @@ fn drinking(world: &World) -> Vec<Value> {
 }
 
 /// Two minds fight until one gives up. Gives the seconds, the bites and how many of them landed, and whether the first won.
-/// Bites in a hold don't count, because nobody can dodge them.
+/// Bites in a hold don't count, because nobody can dodge them, and neither do claws.
 fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool) {
     let place = world.land.island.place("meadow").expect("a place of the island") + DVec3::Y * 120.0;
     let mut play = Play::new(world, mass, with(world, vec![]), |_| place);
@@ -451,7 +451,7 @@ fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool)
             }
             before[i] = one.fight.bite;
             let blow = other.fight.blow.filter(|blow| blow.count != blows[i]);
-            hits += f32::from(blow.is_some() && counts[i]);
+            hits += f32::from(counts[i] && blow.is_some_and(|blow| blow.scratch.is_none()));
             blows[i] = blow.map_or(blows[i], |blow| blow.count);
         }
         let seconds = play.seconds() - from;
