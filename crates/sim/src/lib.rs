@@ -284,7 +284,7 @@ fn fly(
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
         let mut goal = wish.0.goal(dragon, anatomy);
-        dragon.hunt(anatomy, &place, hunt.aim.as_ref(), &mut goal);
+        dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
         let strength = dragon.reserve;
         match style {
             Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),

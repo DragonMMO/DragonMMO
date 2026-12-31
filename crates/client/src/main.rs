@@ -387,7 +387,8 @@ impl Playing {
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
-        let prey = me.filter(|me| me.hunts).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
+        // In the air the player flies where they look, so nobody else may turn the camera.
+        let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
         let followed = Followed::new(me);
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));

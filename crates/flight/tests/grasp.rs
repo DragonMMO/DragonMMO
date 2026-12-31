@@ -70,8 +70,9 @@ impl Hunt {
     fn tick(&mut self, steer: Steer, hunts: bool) {
         let before = self.dragon.pose();
         let mut goal = steer.goal(&self.dragon, &self.anatomy);
-        let prey = (hunts && self.held.is_none()).then_some(self.prey);
-        self.dragon.hunt(&self.anatomy, &Plain, prey.as_ref(), &mut goal);
+        let open = hunts && self.held.is_none();
+        let prey = open.then_some(self.prey);
+        self.dragon.hunt(&self.anatomy, &Plain, open, prey.as_ref(), &mut goal);
         self.dragon.soar(&self.anatomy, &self.poses, &Plain, &goal);
         self.time += DT;
         if let Some(limb) = self.held {
@@ -100,6 +101,25 @@ impl Hunt {
                 self.quick = self.quick.max(quick);
             }
         }
+    }
+
+    /// Metres that the shoulders are above the ground, compared with its size.
+    fn high(&self) -> f32 {
+        self.dragon.above * self.anatomy.span / self.anatomy.size
+    }
+
+    /// Flies on with a player who holds the key, until the dragon has the sheep or is past it. They look at a
+    /// place so many sizes beside the sheep, or fly level to the north.
+    fn pass(&mut self, look: Option<f32>, burst: bool) -> Option<Limb> {
+        for _ in 0..self.ticks(60.0) {
+            let to = (self.prey.at - self.dragon.position).as_vec3();
+            if to.dot(self.dragon.ahead()) < -2.0 * self.anatomy.size || self.held.is_some() {
+                break;
+            }
+            let aim = look.map_or(NORTH, |aside| (to + Vec3::X * aside * self.anatomy.size).normalize());
+            self.tick(Steer { aim, ahead: 1.0, burst, ..Default::default() }, true);
+        }
+        self.held
     }
 
     /// Goes on with a player who looks at the sheep and holds the key, until the dragon has it.
@@ -137,41 +157,140 @@ impl Hunt {
     }
 }
 
+/// Runs a test for all sizes at the same time.
+fn each(test: impl Fn(f32) + Sync) {
+    std::thread::scope(|s| {
+        for share in SHARES {
+            let test = &test;
+            s.spawn(move || test(share));
+        }
+    });
+}
+
 #[test]
-fn it_snatches_a_sheep_from_the_ground_and_flies_on() {
-    for share in SHARES {
-        let (mut gaps, mut slowest, mut first) = (vec![], 0.0f32, 0);
-        for high in [6.0, 12.0, 25.0, 50.0] {
-            for (far, aside) in [(3.0, 0.0), (4.0, 0.7), (6.0, -1.5), (10.0, 0.0)] {
-                for flees in [Vec3::ZERO, NORTH, Vec3::X] {
-                    let size = Anatomy::new(share * ADULT).size;
-                    let mut hunt = Hunt::new(share, Some(high * size)).sheep(high * far, high * aside, flees * FLEES);
-                    let what = format!("{:.0} kg from {high} high and {far} far, {flees}", hunt.anatomy.mass);
-                    let limb = hunt.hunt(40.0);
-                    assert!(matches!(limb, Some(Limb::Right | Limb::Left)), "{what}: {limb:?}");
-                    gaps.push(hunt.gap);
-                    slowest = slowest.max(hunt.time / size.sqrt());
-                    first += usize::from(hunt.time * 7.8 * unit(&hunt.anatomy) < 1.6 * high * far * size);
-                    // And up again, without a break.
-                    let ahead = hunt.dragon.velocity.with_y(0.0).normalize();
-                    for _ in 0..hunt.ticks(4.0) {
-                        hunt.tick(Steer { aim: ahead, ahead: 1.0, ..Default::default() }, false);
+fn open_claws_leave_the_flight_alone() {
+    each(|share| {
+        // Nothing is there, or it is too far below, or too far to the side.
+        for sheep in [None, Some((30.0, 0.0)), Some((8.0, 0.0)), Some((3.2, 3.5))] {
+            let size = Anatomy::new(share * ADULT).size;
+            let (high, aside) = sheep.unwrap_or((20.0, 0.0));
+            let mut hunt = Hunt::new(share, Some(high * size)).sheep(60.0, aside, Vec3::ZERO);
+            let (poses, anatomy, mut other) = (hunt.poses.clone(), Anatomy::new(share * ADULT), hunt.dragon.clone());
+            for i in 0..hunt.ticks(24.0) {
+                let t = i as f32 * DT / size.sqrt();
+                // Straight over the sheep. Without one it flies curves, climbs, dives, brakes and stands in the air.
+                let steer = if sheep.is_some() {
+                    Steer { aim: NORTH, ahead: 1.0, ..Default::default() }
+                } else {
+                    let aim = Quat::from_rotation_y((0.5 * t).sin()) * Vec3::new(0.0, 0.5 * (0.9 * t).sin(), -1.0).normalize();
+                    let [ahead, up] = [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, -1.0]][(t / 4.0) as usize % 6];
+                    Steer { aim, ahead, up, walk: Vec3::X * 0.5, burst: t > 12.0 }
+                };
+                let goal = steer.goal(&other, &anatomy);
+                other.soar(&anatomy, &poses, &Plain, &goal);
+                if sheep.is_some() {
+                    hunt.tick(steer, true);
+                } else {
+                    let before = hunt.dragon.grasp.grip[0];
+                    let mut goal = steer.goal(&hunt.dragon, &anatomy);
+                    hunt.dragon.hunt(&anatomy, &Plain, true, None, &mut goal);
+                    hunt.dragon.soar(&anatomy, &poses, &Plain, &goal);
+                    assert!(hunt.dragon.grasp.grip[0] <= before, "claws only open");
+                }
+                let (a, b) = (&hunt.dragon, &other);
+                assert!(a.position == b.position && a.velocity == b.velocity && a.turn == b.turn, "{share}, {sheep:?}: {t:.2} s differs");
+            }
+            // Both claws are open, and further down and ahead than tucked in.
+            assert!(hunt.held.is_none() && hunt.dragon.grasp.grip.iter().all(|grip| *grip < -0.95));
+            for leg in 0..2 {
+                let [open, tucked] = [&hunt.dragon, &other].map(|dragon| dragon.legs.feet[leg].local / size);
+                assert!(open.y < tucked.y - 0.6 && open.z < tucked.z - 0.2, "{share}: {open} {tucked}");
+            }
+        }
+    });
+}
+
+#[test]
+fn whoever_flies_low_over_a_sheep_gets_it() {
+    each(|share| {
+        let (mut gaps, mut dips) = (vec![], 0.0f32);
+        // Level at a height, or down from higher up with a look at the sheep.
+        for (look, high) in [(false, 3.0), (false, 3.5), (false, 4.0), (true, 3.2), (true, 6.0), (true, 15.0), (true, 30.0)] {
+            for burst in [false, true] {
+                for aside in [0.0, 0.6, -1.0] {
+                    for flees in [Vec3::ZERO, NORTH] {
+                        let size = Anatomy::new(share * ADULT).size;
+                        let far = if high > 10.0 { 4.0 * high } else { 45.0 };
+                        let mut hunt = Hunt::new(share, Some(high * size)).sheep(far, if look { 0.0 } else { aside }, flees * FLEES);
+                        let what = format!("{:.0} kg, looks {look}, {high} high, {aside} aside, {burst}, {flees}", hunt.anatomy.mass);
+                        let limb = hunt.pass(look.then_some(aside), burst);
+                        assert!(matches!(limb, Some(Limb::Right | Limb::Left)), "{what}: {limb:?}");
+                        assert!(hunt.hit == 0.0 && hunt.dragon.mode == Mode::Air, "{what}: hits the ground with {:.1}", hunt.hit);
+                        gaps.push(hunt.gap);
+                        dips = dips.max(hunt.dragon.grasp.dipped());
                     }
-                    let up = hunt.dragon.position.y as f32 / size;
-                    let fast = hunt.dragon.velocity.length() / unit(&hunt.anatomy);
-                    assert!(hunt.hit == 0.0 && hunt.dragon.mode == Mode::Air, "{what}: hits the ground with {:.1}", hunt.hit);
-                    assert!(up > 4.0 && fast > 6.0, "{what}: {up:.1} sizes high and {fast:.1} fast afterwards");
                 }
             }
         }
         let (mean, worst) = (gaps.iter().sum::<f32>() / gaps.len() as f32, gaps.iter().copied().fold(0.0, f32::max));
-        println!(
-            "{:.0} kg: {first} of {} at the first try, the slowest in {slowest:.0} s, {mean:.2} sizes off, at most {worst:.2}",
-            share * ADULT,
-            gaps.len()
-        );
-        assert!(mean < 0.12 && worst < 0.7);
-    }
+        println!("{:.0} kg: {mean:.2} sizes off, at most {worst:.2}, dips by {dips:.2} at most", share * ADULT);
+        assert!(mean < 0.12 && worst < 0.6 && dips < 1.6);
+    });
+}
+
+#[test]
+fn a_dip_is_small_and_ends_where_it_began() {
+    each(|share| {
+        for (high, aside) in [(3.0, 0.0), (3.4, 0.5), (4.0, -0.5)] {
+            let size = Anatomy::new(share * ADULT).size;
+            let mut hunt = Hunt::new(share, Some(high * size)).sheep(45.0, aside, Vec3::ZERO);
+            let (poses, anatomy, mut other) = (hunt.poses.clone(), Anatomy::new(share * ADULT), hunt.dragon.clone());
+            let steer = Steer { aim: NORTH, ahead: 1.0, ..Default::default() };
+            let (mut deepest, mut hardest, mut before) = (0.0f32, 0.0f32, 0.0);
+            for _ in 0..hunt.ticks(6.0) {
+                let goal = steer.goal(&other, &anatomy);
+                other.soar(&anatomy, &poses, &Plain, &goal);
+                hunt.tick(steer, true);
+                let off = (hunt.dragon.position - other.position).as_vec3() / size;
+                let sinks = (hunt.dragon.velocity.y - other.velocity.y) / GRAVITY;
+                hardest = hardest.max((sinks - before).abs() / DT);
+                before = sinks;
+                deepest = deepest.max(-off.y);
+                // It never leaves its way to the side, and nobody is faster or slower for it.
+                assert!(off.with_y(0.0).length() < 0.02 && off.y < 0.15, "{share}, {high}: {off}");
+            }
+            let off = (hunt.dragon.position - other.position).as_vec3().length() / size;
+            println!(
+                "{:.0} kg from {high}: dips by {deepest:.2} sizes with {hardest:.2} g, and ends {off:.3} beside its way",
+                share * ADULT
+            );
+            assert!(hunt.held.is_some() && (0.3..1.6).contains(&deepest) && hardest < 1.5 && off < 0.2);
+        }
+    });
+}
+
+#[test]
+fn it_takes_a_sheep_below_it_while_it_stands_in_the_air() {
+    each(|share| {
+        for (ahead, right) in [(2.0, 0.0), (1.2, 0.8), (2.3, -1.0)] {
+            let size = Anatomy::new(share * ADULT).size;
+            let mut hunt = Hunt::new(share, Some(4.0 * size));
+            // The player goes down until it is low enough.
+            for _ in 0..hunt.ticks(14.0) {
+                let soon = hunt.high() + 1.5 * hunt.dragon.velocity.y / unit(&hunt.anatomy);
+                let up = if soon > 3.5 { -1.0 } else { 0.0 };
+                hunt.tick(Steer { aim: NORTH, up, ..Default::default() }, false);
+            }
+            assert!(hunt.dragon.mode == Mode::Air);
+            // From the chest, which is in front of the root of the tail.
+            hunt = hunt.sheep(ahead + 1.25, right, Vec3::ZERO);
+            for _ in 0..hunt.ticks(6.0) {
+                hunt.tick(Steer { aim: NORTH, ..Default::default() }, true);
+            }
+            let what = format!("{:.0} kg, {ahead} ahead: {:.1} high, {:?}", hunt.anatomy.mass, hunt.high(), hunt.dragon.grasp);
+            assert!(hunt.held.is_some() && hunt.hit == 0.0, "{what}");
+        }
+    });
 }
 
 #[test]
@@ -235,7 +354,7 @@ fn it_eats_while_it_flies_and_walks() {
             let size = Anatomy::new(share * ADULT).size;
             let mut hunt = Hunt::new(share, flies.then_some(25.0 * size));
             hunt = hunt.sheep(if flies { 90.0 } else { 6.0 }, 0.0, Vec3::ZERO);
-            assert!(hunt.hunt(20.0).is_some());
+            assert!(if flies { hunt.pass(Some(0.0), false) } else { hunt.hunt(20.0) }.is_some());
             (hunt.quick, hunt.time) = (0.0, 0.0);
             let gap = hunt.eat();
             println!("{:.0} kg, flies {flies}: swallows it after {:.1} s, {gap:.3} off", hunt.anatomy.mass, hunt.time);

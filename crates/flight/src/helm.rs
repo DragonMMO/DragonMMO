@@ -58,7 +58,9 @@ impl Steer {
         let hard = if burst { smoothstep(0.0, 0.12, dragon.reserve) } else { 0.0 };
         let now = dragon.velocity / unit;
         let (speed, level) = (now.length(), now.with_y(0.0).length());
-        let height = dragon.above * anatomy.span / anatomy.size;
+        // A dip towards its prey is not a part of its way.
+        let dipped = dragon.grasp.dipped();
+        let height = dragon.above * anatomy.span / anatomy.size + dipped;
         // How fast the ground below rises or falls away.
         let ground = -now.dot(dragon.under.with_y(0.0)) / dragon.under.y.max(0.3);
         let ground = ground.clamp(-4.0, 3.0) * smoothstep(20.0, 6.0, height);
@@ -107,7 +109,7 @@ impl Steer {
         };
 
         // Whoever goes down between trees can't be fast there.
-        let tops = dragon.clear * anatomy.span / anatomy.size;
+        let tops = dragon.clear * anatomy.span / anatomy.size + dipped;
         let threads = if tops < height - 0.5 { lerp(BRISK * SPRINT, THREADS, smoothstep(LANDS + 1.0, 0.0, tops)) } else { f32::MAX };
         if lands {
             // It falls until it has to catch itself. Whoever is too fast to run brakes just above the ground.

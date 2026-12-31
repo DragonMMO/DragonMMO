@@ -53,7 +53,7 @@ Everything draws on two reserves that exist: **strength** (burst) and **fuel** f
 | **Clash** | Two strikes that meet stop each other. The heavier and faster one wins | Beat a stronger opponent by timing |
 | **Aim** | You look at the part that you want to hit | Wings to bring it down, neck to finish it |
 
-**Help with aiming is small.** A limb corrects by at most one size of the dragon (1.7 m for an adult) in the last moment. It never bends your path, as hunting does. Hunting should be easy, and fighting should be earned.
+**Help with aiming is small.** A limb corrects by at most one size of the dragon (1.7 m for an adult) in the last moment. It never moves the body, as the small dip over a sheep does. Hunting should be easy, and fighting should be earned.
 
 ### Abilities
 

@@ -13,7 +13,7 @@ use crate::hints::{AMBER, WHITE};
 use crate::symbols;
 
 /// Metres to a flock from which its symbol fades, and where it is gone.
-const SEEN: [f32; 2] = [650.0, 850.0];
+const SEEN: [f32; 2] = [110.0, 150.0];
 /// Metres between two sheep of one flock, and between two that were in one flock a moment ago.
 const TOGETHER: [f64; 2] = [25.0, 40.0];
 /// Metres that a symbol is above the middle of a flock, and above the middle of a sheep.
@@ -44,7 +44,7 @@ struct Mark {
     /// How much of it is there, and how much of that is in view, from 0 to 1.
     share: f32,
     clear: f32,
-    /// How far it has turned into a key, and whether the dragon goes for that sheep.
+    /// How far it has turned into a key, and whether the player holds that.
     key: f32,
     hunts: f32,
 }
@@ -321,7 +321,7 @@ mod tests {
         let mut game = game();
         let near = world(&mut game);
         let mut far = near.clone();
-        far.sheep.iter_mut().for_each(|sheep| sheep.position.z -= 900.0);
+        far.sheep.iter_mut().for_each(|sheep| sheep.position.z -= 100.0);
         assert!(pass(&mut Marks::default(), &game, &far, 1.0).0.is_empty());
         let mut marks = Marks::default();
         assert_eq!(pass(&mut marks, &game, &near, 1.0).0.len(), 1);
@@ -378,15 +378,19 @@ mod tests {
         game.send(Command::Move(first + DVec3::new(0.0, 60.0, 170.0)));
         let mut marks = Marks::default();
         let mut before: Vec<(Vec<EntityId>, DVec3)> = Vec::new();
-        let (mut offered, mut caught) = (0, false);
-        for tick in 0..60 * 40 {
+        let (mut offered, mut caught, mut past) = (0, false, false);
+        for tick in 0..60 * 60 {
             let shown = game.pass(TICK);
             let me = game.me(&shown).unwrap();
             let own = me.pose.position;
             let near = (shown.sheep.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
             let to = (near.middle() - own).as_vec3();
-            let eye = own - to.normalize().as_dvec3() * 20.0 + DVec3::Y * 6.0;
-            let look = (near.middle() - eye).as_vec3().normalize();
+            // Whoever has flown past them flies on for a bit, and turns around then.
+            let off = me.velocity.with_y(0.0).angle_between(to.with_y(0.0));
+            past = if past { to.length() < 100.0 && off > 0.3 } else { off > 0.6 && to.length() < 60.0 };
+            let way = if past { me.velocity.with_y(0.0).normalize().with_y(0.1) } else { to }.normalize();
+            let eye = own - way.as_dvec3() * 20.0 + DVec3::Y * 6.0;
+            let look = if past { way } else { (near.middle() - eye).as_vec3().normalize() };
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: Camera::VIEW };
             marks.follow(Some(me), &shown, &camera, ASPECT, |_| false, TICK as f32);
             let now: Vec<_> = marks.0.iter().map(|mark| (mark.sheep.clone(), mark.at + mark.off.as_dvec3())).collect();
@@ -396,7 +400,7 @@ mod tests {
                 assert!(at.distance(*old) < 8.0, "{} m in a tick at {tick}", at.distance(*old));
             }
             before = now;
-            if me.prey == Some(near.id) {
+            if me.prey == Some(near.id) && !past {
                 offered += 1;
                 assert!(marks.0.iter().any(|mark| mark.prey == me.prey), "no key at {tick}");
             }
@@ -404,7 +408,7 @@ mod tests {
             if caught {
                 break;
             }
-            game.steer(Steer { aim: to.normalize(), ..Default::default() });
+            game.steer(Steer { aim: way, ahead: 1.0, ..Default::default() });
             game.hunt(offered > 30);
         }
         assert!(caught && offered > 30, "{caught} {offered}");

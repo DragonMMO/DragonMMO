@@ -39,8 +39,10 @@ struct Play {
     now: Snapshot,
     size: f64,
     steer: Steer,
-    /// The dragon looks at this sheep.
+    /// The player looks at this sheep, or flies over it.
     watches: Option<EntityId>,
+    /// They fly past it, to come back for another try.
+    past: bool,
     seconds: f64,
 }
 
@@ -65,7 +67,7 @@ impl Play {
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);
         let now = sim.snapshot();
         let steer = Steer { aim: Vec3::NEG_Z, ..Default::default() };
-        Self { sim, now, size: size_of(mass).into(), steer, watches: None, seconds: 0.0 }
+        Self { sim, now, size: size_of(mass).into(), steer, watches: None, past: false, seconds: 0.0 }
     }
 
     fn me(&self) -> &Dragon {
@@ -82,7 +84,17 @@ impl Play {
 
     fn step(&mut self, command: Option<Command>) {
         if let Some(sheep) = self.watches.and_then(|id| self.sheep(id)) {
-            self.steer.aim = (sheep.middle() - self.me().pose.position).as_vec3().normalize();
+            let me = self.me();
+            let to = (sheep.middle() - me.pose.position).as_vec3();
+            let way = me.velocity.with_y(0.0).normalize_or(me.pose.ahead().with_y(0.0));
+            if me.pose.mode == Mode::Air && self.steer.ahead > 0.0 {
+                // Nobody can turn to something close beside or behind them. They fly on for a bit, and turn around then.
+                let (far, off) = (to.length() / self.size as f32, way.angle_between(to.with_y(0.0)));
+                self.past = if self.past { far < 60.0 && off > 0.3 } else { off > 0.6 && far < 35.0 };
+            } else {
+                self.past = false;
+            }
+            self.steer.aim = if self.past { way.with_y(0.1) } else { to }.normalize();
         }
         let steer = Command::Steer(self.steer);
         let orders: Vec<_> = [Some(steer), command].into_iter().flatten().map(|command| Order { player: ME, command }).collect();
@@ -242,7 +254,9 @@ fn it_toasts_what_it_carries_tosses_it_and_snaps_it_out_of_the_air() {
         play.step(Some(Command::Breathe(false)));
         play.wait(1.0);
         let toasted = play.sheep(sheep).unwrap().toasted;
+        // Whoever flies steadily gets it back.
         play.steer.aim = ahead;
+        play.wait(2.0);
         play.step(Some(Command::Drop));
         // At once, while its head still swings up.
         play.wait(0.1);
@@ -257,22 +271,52 @@ fn it_toasts_what_it_carries_tosses_it_and_snaps_it_out_of_the_air() {
 }
 
 #[test]
-fn only_the_player_ends_a_hunt() {
-    let mut play = Play::new(ADULT, 0, 230.0, 80.0);
-    play.steer.ahead = 1.0;
-    let id = play.watch();
+fn the_key_opens_the_claws_and_the_player_flies() {
+    let begin = || {
+        let mut play = Play::new(ADULT, 2, 230.0, 22.0);
+        play.steer.ahead = 1.0;
+        play
+    };
+    let (mut open, mut other) = (begin(), begin());
+    open.step(Some(Command::Hunt(true)));
+    other.step(None);
+    let near = 45.0 * open.size;
+    let mut offered = 0;
+    for _ in 0..60 * 11 {
+        // Level towards the nearest sheep, and over all of them.
+        let id = open.watch();
+        open.watches = None;
+        let to = (open.sheep(id).unwrap().position - open.me().pose.position).as_vec3().with_y(0.0);
+        if to.length() > 60.0 {
+            (open.steer.aim, other.steer.aim) = (to.normalize(), to.normalize());
+        }
+        open.step(None);
+        other.step(None);
+        let me = open.me();
+        assert!(me.hunts && !other.me().hunts);
+        // High above the flock, the key changes nothing about the way that the dragon flies.
+        assert_eq!((me.pose.position, me.velocity), (other.me().pose.position, other.me().velocity));
+        assert_eq!(me.prey, other.me().prey);
+        let far = me.prey.map(|id| open.sheep(id).unwrap().position.distance(me.pose.position));
+        offered += usize::from(far.is_some());
+        assert!(far.is_none_or(|far| far < near + 3.0), "offers one {far:?} m away");
+    }
+    assert!(offered > 30 && open.held().is_none(), "{offered} {:?}", open.held());
+    assert!(open.me().pose.grip.iter().all(|grip| *grip < -0.9) && other.me().pose.grip == [0.0; 2]);
+    open.step(Some(Command::Hunt(false)));
+    open.wait(3.0);
+    assert!(!open.me().hunts && open.me().pose.grip.iter().all(|grip| grip.abs() < 0.1));
+}
+
+#[test]
+fn on_foot_only_the_player_ends_a_hunt() {
+    let mut play = Play::new(ADULT, 0, 60.0, 0.5);
+    play.watch();
     play.wait(0.2);
-    assert_eq!((play.me().prey, play.me().hunts), (Some(id), false));
+    assert!(play.me().prey.is_some() && !play.me().hunts);
     play.step(Some(Command::Hunt(true)));
     play.wait(0.5);
-    assert!(play.me().hunts && play.me().prey == Some(id));
-    // Climbing comes first, but afterwards it goes on.
-    play.steer.up = 1.0;
-    play.wait(0.2);
-    assert!(!play.me().hunts);
-    play.steer.up = 0.0;
-    play.wait(0.2);
-    assert!(play.me().hunts);
+    assert!(play.me().hunts && play.me().pose.mode == Mode::Ground);
     // Whoever looks away doesn't want it any more.
     play.watches = None;
     play.steer.aim = Vec3::new(1.0, 0.1, 0.6).normalize();

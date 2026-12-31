@@ -81,7 +81,7 @@ pub struct Dragon {
     pub recharging: bool,
     /// What it goes for, or could go for now.
     pub prey: Option<EntityId>,
-    /// Whether it goes for that.
+    /// Whether it goes for that on foot, or its claws are open for it in the air.
     pub hunts: bool,
     /// How full its belly is, from 0 to 1.
     pub fed: f32,

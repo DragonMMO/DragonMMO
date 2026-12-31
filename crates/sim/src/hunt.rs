@@ -3,8 +3,9 @@
 //! How a dragon moves for that is the business of [`flight::grasp`]. This decides which sheep it goes for,
 //! and what happens to that one: it hangs in a paw or in the jaws, falls, lies somewhere, or is gone.
 //!
-//! One key does nearly all of it. Held down, the dragon goes for what the player looks at and then eats it.
-//! Whoever lets go of the key after the catch carries it along, and the next press eats it.
+//! One key does nearly all of it. Held down in the air, it opens the claws, and the player flies low over a sheep
+//! to catch it. On foot the dragon goes for what the player looks at. Then it eats it. Whoever lets go of the key
+//! after the catch carries it along, and the next press eats it.
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Quat, Vec3};
@@ -71,7 +72,8 @@ pub(crate) struct Hunt {
     left: f32,
     /// It should let go of what it has.
     drops: bool,
-    /// What it goes for, or could go for, and whether it does.
+    /// What it goes for, or could go for, and whether it does. In the air that means open claws, with or without
+    /// something below them.
     pub prey: Option<EntityId>,
     pub hunts: bool,
     /// Where the player looked when that was last in view.
@@ -362,17 +364,17 @@ pub(crate) fn choose(
         };
 
         let reaches = dragon.grasp.reaches();
-        let wants = (hunt.wish || hunt.left > 0.0) && !hunt.spent || reaches;
+        let wants = (hunt.wish || hunt.left > 0.0) && !hunt.spent || reaches && !flies;
         let old = hunt.prey.and_then(|prey| sheep.iter().find(|(id, _)| id.0 == prey)).map(|(_, sheep)| sheep);
         let old = old.filter(|sheep| sheep.held().is_none());
         // Something in the air doesn't wait.
         let falls = sheep.iter().any(|(_, sheep)| sheep.falls() && cost(sheep, far).is_some());
-        let stays = old.filter(|sheep| reaches || !falls || sheep.falls()).is_some_and(|sheep| {
+        let stays = old.filter(|sheep| !flies && (reaches || !falls || sheep.falls())).is_some_and(|sheep| {
             if cost(sheep, 1.5 * far).is_some() {
                 hunt.look = aim;
                 return wants;
             }
-            // The dragon may have flown past it. Only a player who looks somewhere else ends the hunt.
+            // The dragon may have run past it. Only a player who looks somewhere else ends the hunt.
             reaches || wants && aim.angle_between(hunt.look) < hunting.leaves
         });
         if !stays {
@@ -389,13 +391,34 @@ pub(crate) fn choose(
         let raw = sheep.iter().find(|(id, sheep)| Some(id.0) == hunt.prey && sheep.toasted < 1.2);
         hunt.sees = raw.map(|(_, sheep)| (sheep.middle(), sheep.moves()));
 
-        // Whoever climbs, brakes or lands does that first.
-        let steer = &wish.0;
-        let busy = steer.up > 0.5 || flies && (steer.up < -0.1 || steer.ahead < -0.5);
         // It needs a moment after it tossed something.
         let own = |sheep: &Sheep| sheep.loose.as_ref().is_some_and(|loose| loose.by == Some(id.0) && loose.since < 0.7 * anatomy.pace);
+        if flies {
+            hunt.hunts = wants;
+            if !wants {
+                continue;
+            }
+            // Its claws take what comes closest to them, wherever the player looks.
+            let place =
+                Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+            let near = f64::from(40.0 * anatomy.size);
+            let meets = sheep.iter().filter_map(|(id, sheep)| {
+                if sheep.held().is_some() || own(sheep) || sheep.middle().distance_squared(dragon.position) > near * near {
+                    return None;
+                }
+                let prey = sheep.prey(&land, &hunting);
+                let again = if reaches && hunt.prey == Some(id.0) { 1.0 } else { 0.0 };
+                dragon.meets(anatomy, &place, &prey).map(|cost| (cost - again, id.0, prey))
+            });
+            if let Some((_, id, prey)) = meets.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) {
+                (hunt.prey, hunt.aim) = (Some(id), Some(prey));
+            }
+            continue;
+        }
+
+        // Whoever leaps does that first.
         if wants
-            && !busy
+            && wish.0.up <= 0.5
             && let Some((_, prey)) = sheep.iter().find(|(id, _)| Some(id.0) == hunt.prey)
             && !own(prey)
         {

@@ -132,7 +132,7 @@ A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult,
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
-**The player steers and the dragon catches.** While the player holds the key, it goes for the sheep they look at, bends its path only as far as it could fly anyway, and reaches with a paw or the jaws. The path to the catch is planned again in every tick, so it stays smooth when the sheep runs. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
+**The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 

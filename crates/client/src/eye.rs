@@ -67,9 +67,8 @@ pub struct Eye {
     wide: f32,
     /// Where the dragon still goes while the player looks around.
     held: Option<(f32, f32)>,
-    /// Seconds since the player last turned it, and since the dragon went for something.
+    /// Seconds since the player last turned it.
     rests: f32,
-    after: f32,
     /// How fast it turns by itself, in radians per second to the right and up.
     drift: [f32; 2],
     /// How far it goes to the side to show what the dragon holds, in radians, and how fast that changes.
@@ -95,7 +94,6 @@ impl Eye {
             wide: 0.0,
             held: None,
             rests: 0.0,
-            after: f32::MAX,
             drift: [0.0; 2],
             glance: [0.0; 2],
             held_by: None,
@@ -159,11 +157,9 @@ impl Eye {
         (right * wish.x + Vec3::Y * wish.y + self.ahead() * wish.z).clamp_length_max(1.0)
     }
 
-    /// While the dragon goes for something, and for a moment after that, it turns there by itself. Whoever
-    /// moves the mouse always wins.
+    /// While the dragon goes for something on foot, it turns there by itself. Whoever moves the mouse always wins.
     pub fn follow(&mut self, prey: Option<DVec3>, dragon: &Followed, seconds: f32) {
         self.rests += seconds;
-        self.after = if prey.is_some() { 0.0 } else { self.after + seconds };
         let slow = dragon.size.sqrt();
         let mut wish = None;
         if let Some(prey) = prey {
@@ -172,11 +168,6 @@ impl Eye {
             // A little above the dragon in the picture, or that would hide it. What is close moves too fast.
             let pitch = (to.y.atan2(flat) - 0.13).clamp(-0.75, 0.25);
             wish = Some((to.x.atan2(-to.z), pitch, smoothstep(4.0, 12.0, flat / dragon.size)));
-        } else if self.after < 2.6 * slow && dragon.flies {
-            // Then it looks where the dragon goes, so nobody flies on into the ground.
-            let way = dragon.velocity;
-            let much = smoothstep(2.6 * slow, 1.6 * slow, self.after) * smoothstep(1.0, 4.0, way.with_y(0.0).length());
-            wish = Some((way.x.atan2(-way.z), -0.12, much));
         }
         let much = smoothstep(0.35, 0.9, self.rests);
         let mut aims = [0.0; 2];

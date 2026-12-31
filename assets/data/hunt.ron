@@ -1,11 +1,11 @@
 // Catching sheep, and what happens to them then. F5 reads this again.
 (
-    // Radians. A dragon goes for what is this close to where the player looks, and gives up when the player
-    // looks this far away from it.
+    // Radians. The key is at a sheep that is this close to where the player looks. On foot the dragon goes for
+    // that one, and gives up when the player looks this far away from it.
     sees: 0.6,
     leaves: 0.7,
     below: 0.10,        // the middle of the picture is this far below where the dragon flies
-    far: (150.0, 45.0), // how far it goes for something in the air and on the ground, in lengths of its trunk
+    far: (45.0, 45.0),  // how far away that can be in the air and on the ground, in lengths of its trunk
     eats: 0.55,         // seconds after a catch until it eats, if the player still holds the key
     // Kilograms.
     ram: 90.0,

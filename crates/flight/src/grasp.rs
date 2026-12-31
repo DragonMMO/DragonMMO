@@ -1,56 +1,58 @@
 //! Catching things, carrying them and eating them, without a stop.
 //!
-//! A hunt is no state of its own. While the dragon flies or runs as always, its path bends until it meets
-//! the prey, and a paw or the jaws get there in the same moment. Then the prey still has its own speed. The
-//! leg swings back with it and pulls it along, as far as a spring lets it.
+//! In the air the player flies, and the dragon only opens its claws. A paw goes to what comes close enough, and
+//! gets there in the same moment. Whoever passes right over something a little too high dips down to it, and is
+//! back on its old way after that. On foot it runs to its prey, and its neck darts out.
+//!
+//! What it caught still has its own speed. The leg swings back with it and pulls it along, as far as a spring
+//! lets it.
 //!
 //! Lengths are in sizes and times in the pace of the dragon, so all sizes hunt alike. Places of paws and
 //! jaws are seen from the chest.
 
-use dragon_core::glam::{DVec3, Mat3A, Quat, Vec2, Vec3, Vec3A};
+use dragon_core::glam::{DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
-use std::f32::consts::TAU;
 
 use crate::anatomy::{Anatomy, CHEST, GRAVITY, HEAD, MOUTH, NECK, ROOT, SKULL};
-use crate::dragon::{Around, Dragon, Goal, Mode, STEADY};
+use crate::dragon::{Around, Dragon, Goal, Mode};
 use crate::legs::{Foot, level};
-use crate::pilot::Steer;
-use crate::pilot::{CRUISE, SLOW, unit};
+use crate::pilot::unit;
 use crate::pose::Pose;
+use crate::soar::room;
 use crate::tree::Places;
 
-/// Where a paw meets its prey while the dragon flies over it, and where the jaws do.
-const MEETS: Vec3 = Vec3::new(0.37, -1.80, -2.05);
+/// Where an open claw waits for something, and where the jaws do while it flies.
+const WAITS: Vec3 = Vec3::new(0.46, -1.70, -1.75);
 const SNAPS: [f32; 2] = [3.8, 1.0];
+/// How far ahead of its shoulder and below it a paw takes hold at best, while it flies over its prey.
+const MEETS: [f32; 2] = [0.87, 1.59];
+/// How far something may be behind that place and ahead of it, and how far to the side, so that a paw still
+/// gets it.
+const ALONG: [f32; 2] = [-1.4, 0.3];
+const ASIDE: f32 = 1.5;
+/// The farthest that it dips down to something, how long before that it begins, how long it takes to come back
+/// up, and how hard it goes down and up, in weights.
+const DIPS: f32 = 1.5;
+const EARLY: f32 = 3.4;
+const BACK: f32 = 4.0;
+const SOFT: f32 = 1.2;
 /// Where a paw carries something, and where it holds it for the jaws to take.
 const CARRIES: Vec3 = Vec3::new(0.40, -1.30, -1.15);
 const OFFERS: Vec3 = Vec3::new(0.10, -1.05, -2.45);
-/// The nose is a little up when a paw takes hold, in radians.
-const NOSE: f32 = 0.10;
-/// How long before that a paw and the jaws set out, and how long a paw needs to bring something to them.
-const SWINGS: f32 = 2.1;
+/// How long before that a paw and the jaws set out in the air, how long a strike on the ground takes, and how
+/// long a paw needs to bring something to the jaws.
+const SWINGS: [f32; 2] = [1.3, 2.1];
 const STRIKES: f32 = 1.5;
 const PASSES: f32 = 2.3;
+/// The hardest that a paw is pulled along, in weights.
+const JERKS: f32 = 45.0;
 /// How far from its middle a paw and the jaws can take hold of something, besides how thick that is.
 const GRIPS: [f32; 2] = [0.34, 0.36];
 /// The farthest and the nearest that jaws reach from where the neck begins.
 const NECKS: [f32; 2] = [3.25, 1.0];
 /// The fastest that the jaws move, in sizes in its pace.
 const FLICKS: f32 = 9.0;
-/// How fast it is when it comes round for another try, in units. The slower, the tighter it turns.
-const ROUNDS: f32 = 5.6;
-/// How hard it turns then, in weights, and how many sizes it flies until it leans over.
-const TIGHT: f32 = 2.0;
-const LEANS: f32 = 4.0;
-/// How fast it is when it brakes for a steep way down, in units.
-const BRAKED: f32 = 5.6;
-/// The fastest that it flies when it takes something from the ground, in units.
-const FAST: f32 = 11.5;
-/// Seconds that its path is behind what it plans.
-const LATE: f32 = 0.95;
-/// How long it goes up after a catch.
-const RISES: f32 = 5.0;
 /// How long each bite takes, and swallowing.
 const BITE: f32 = 1.7;
 const GULP: f32 = 3.6;
@@ -161,10 +163,13 @@ pub struct Grasp {
     pub gape: f32,
     /// Where the jaws are and how fast they move, while they do something.
     jaws: Option<[Vec3; 2]>,
-    /// How near it dares to get to the ground, from 0 to 1.
-    pub(crate) dares: f32,
-    /// Seconds that it still goes up after a catch, and until something that it tossed has fallen back.
-    rises: f32,
+    /// Whether its claws are open to catch something.
+    open: bool,
+    /// How many sizes it is below the way that it flies, to get at something, and how fast that grows in its pace.
+    dip: [f32; 2],
+    /// Where its eyes go instead of where it flies.
+    pub(crate) eyes: Option<Vec3>,
+    /// Seconds until something that it tossed has fallen back.
     waits: f32,
     /// Seconds since it began to eat what is in its jaws, and how many bites that needs.
     meal: Option<(f32, u32)>,
@@ -172,18 +177,6 @@ pub struct Grasp {
     pub gulp: f32,
     /// Radians that the head is lifted to swallow, or tossed with each bite.
     nod: f32,
-    /// To which side it turns while it comes round for another try: 1 is left and -1 right. It is half of that
-    /// while it still flies away.
-    round: Option<f32>,
-    /// Seconds that it has looked for a way down, and whether it lands beside its prey instead.
-    looks: f32,
-    lands: bool,
-    /// How much is in the way of a swoop, in sizes.
-    shut: f32,
-    /// The way that it flies to get to its prey. Its eyes look somewhere else.
-    pub(crate) course: Option<Vec3>,
-    /// Metres to its prey in a swoop. What lies behind that is no reason to pull up yet.
-    pub(crate) ends: Option<f32>,
 }
 
 /// Whole ticks until something happens.
@@ -206,12 +199,6 @@ fn apart(share: f32) -> f32 {
     (1.7 * share.cbrt()).min(0.85)
 }
 
-/// How much the land rises along a way over a place.
-fn steep(around: &impl Around, at: DVec3, way: Vec3, size: f32) -> f32 {
-    let floor = |far: f32| around.floor(at + (way * (far * size)).as_dvec3() + DVec3::Y * f64::from(4.0 * size)).height;
-    ((floor(6.0) - floor(-6.0)) as f32 / (12.0 * size)).clamp(-0.5, 0.5)
-}
-
 /// The middle of the bite in the model at rest, behind the front teeth.
 pub fn bitten() -> Vec3A {
     MOUTH + Vec3A::new(0.0, 0.02, 0.30)
@@ -228,19 +215,41 @@ fn nearest(a: Vec3, b: Vec3) -> Vec3 {
     a + way * (-a.dot(way) / way.length_squared().max(1e-9)).clamp(0.0, 1.0)
 }
 
-/// How it can get something.
+/// How it can get something on foot.
 #[derive(Clone, Copy, Debug)]
-pub struct Plan {
-    pub limb: Limb,
+struct Plan {
     /// Seconds until it has it.
-    pub left: f32,
+    left: f32,
     /// How hard that is, where more than 1 is too hard.
-    pub hard: f32,
-    /// The way that it has to go now, and how fast in units. In the air, up and down count too.
+    hard: f32,
+    /// The way that it has to go now, and how fast in units.
     way: Vec3,
     fast: f32,
     /// How fast it has to step back, because the prey lies under its chest.
     back: f32,
+}
+
+/// How a paw or the jaws get something while the dragon only flies on.
+#[derive(Clone, Copy, Debug)]
+struct Pass {
+    limb: Limb,
+    /// Seconds until it is as close as it gets. Without `fast`, both move nearly alike, and it can take its time.
+    left: f32,
+    fast: bool,
+    /// How many sizes away from the limb that is.
+    miss: f32,
+    /// How many sizes the prey is below the chest then, on the way that the dragon flies, and how many are the
+    /// best for a paw.
+    deep: f32,
+    best: f32,
+}
+
+impl Pass {
+    /// How many sizes it has to dip down for it.
+    fn dips(&self) -> f32 {
+        let far = self.deep - self.best;
+        far.clamp(0.0, DIPS) * smoothstep(DIPS + 1.0, DIPS + 0.4, far) * smoothstep(ASIDE, 0.7 * ASIDE, self.miss)
+    }
 }
 
 impl Grasp {
@@ -253,9 +262,31 @@ impl Grasp {
         self.jobs.iter().any(|job| matches!(job, Job::Reach { .. }))
     }
 
-    /// Whether it is close to the ground because of a hunt, and not to land.
+    /// Whether it is close to the ground to catch something, and not to land.
     pub(crate) fn skims(&self) -> bool {
-        self.reaches() || self.rises > 0.0
+        self.open || self.dip != [0.0; 2]
+    }
+
+    /// How many sizes it is below the way that it flies, and how fast it leaves that, in metres per second.
+    pub fn dipped(&self) -> f32 {
+        self.dip[0]
+    }
+
+    pub(crate) fn sinks(&self, anatomy: &Anatomy) -> f32 {
+        self.dip[1] * anatomy.size / anatomy.pace
+    }
+
+    /// Goes on with a dip that should be so deep in `left` seconds, or comes back up.
+    fn dips(&mut self, anatomy: &Anatomy, aim: Option<(f32, f32)>, dt: f32) {
+        let dt = dt / anatomy.pace;
+        let [at, speed] = self.dip;
+        let (aim, left, calm) = aim.map_or((0.0, BACK, 5.0), |(aim, left)| (aim, (left / anatomy.pace).max(0.5), 4.0));
+        let pull = ((aim - at) * (6.0 / (left * left)) - speed * (calm / left)).clamp(-SOFT, SOFT);
+        let speed = speed + pull * dt;
+        self.dip = [at + speed * dt, speed];
+        if aim == 0.0 && self.dip.iter().all(|part| part.abs() < 1e-3) {
+            self.dip = [0.0; 2];
+        }
     }
 
     /// Whether what a paw offers can go to the jaws now.
@@ -353,7 +384,6 @@ impl Grasp {
         };
         let pace = anatomy.pace;
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
-        self.rises = (self.rises - dt).max(0.0);
         for job in &mut self.jobs {
             match job {
                 Job::Reach { left, .. } | Job::Offer { left, .. } | Job::Toss { left, .. } => *left -= dt,
@@ -363,6 +393,7 @@ impl Grasp {
         }
         for (grip, job) in self.grip.iter_mut().zip(&self.jobs) {
             let (aim, quick) = match job {
+                Job::Free if self.open => (-1.0, 5.0),
                 Job::Free => (0.0, 3.0),
                 Job::Reach { left, .. } => (-1.0, if *left < 0.0 { 1.0 } else { 5.0 }),
                 Job::Hold { .. } | Job::Offer { .. } | Job::Toss { .. } => (1.0, 16.0),
@@ -424,6 +455,18 @@ impl Grasp {
     }
 }
 
+/// Where a front leg begins, from the chest at rest.
+fn shoulder(anatomy: &Anatomy, leg: usize) -> Vec3A {
+    anatomy.hips[leg] - anatomy.hinges[CHEST].at
+}
+
+/// The place closest to this one that a front paw can reach, and how far that is from it.
+fn stretched(anatomy: &Anatomy, leg: usize, to: Vec3) -> (Vec3, f32) {
+    let hip = Vec3::from(shoulder(anatomy, leg));
+    let within = hip + (to - hip).clamp_length_max(0.98 * anatomy.reach[leg]);
+    (within, within.distance(to))
+}
+
 /// Where a paw or the jaws hold something, from the position of the dragon, and how they are turned.
 fn holds(anatomy: &Anatomy, places: &Places, limb: Limb, foot: impl Fn(usize) -> Vec3) -> (Vec3, Quat) {
     match limb {
@@ -445,203 +488,85 @@ impl Dragon {
         places.speed(CHEST, places.at[CHEST]).into()
     }
 
-    /// How it could get something from where it is now. There is none if it is out of the question.
-    pub fn plan(&self, anatomy: &Anatomy, around: &impl Around, prey: &Prey) -> Option<Plan> {
-        let places = self.places(anatomy);
-        match self.mode {
-            Mode::Air if prey.falls => self.snap(anatomy, &places, prey),
-            Mode::Air => self.swoop(anatomy, &places, around, prey),
-            Mode::Ground => self.strike(anatomy, &places, prey),
-            Mode::Water => None,
+    /// How hard it is to get something for a dragon that only flies on, where less is better. There is nothing if it
+    /// doesn't come close enough.
+    pub fn meets(&self, anatomy: &Anatomy, around: &impl Around, prey: &Prey) -> Option<f32> {
+        let pass = self.pass(anatomy, &self.places(anatomy), around, prey)?;
+        Some(pass.miss + (pass.deep - pass.best - DIPS).max(0.0) + 0.3 * pass.left / anatomy.pace)
+    }
+
+    fn pass(&self, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
+        if self.mode != Mode::Air {
+            None
+        } else if prey.falls {
+            self.snap(anatomy, places, prey)
+        } else {
+            self.sweep(anatomy, places, around, prey)
         }
     }
 
-    /// Towards something that falls, or was tossed, to snap it out of the air.
-    fn snap(&self, anatomy: &Anatomy, places: &Places, prey: &Prey) -> Option<Plan> {
+    /// Something that falls, or was tossed, comes past its jaws.
+    fn snap(&self, anatomy: &Anatomy, places: &Places, prey: &Prey) -> Option<Pass> {
         if self.grasp.jobs[2].holds() {
             return None;
         }
-        let (size, unit, pace) = (anatomy.size, unit(anatomy), anatomy.pace);
-        let ahead = self.velocity.normalize_or(self.ahead());
+        let (size, pace) = (anatomy.size, anatomy.pace);
+        let ahead = Vec3::from(level(places.turn[CHEST]).z_axis * -1.0);
         // The jaws are that far in front of the chest, and higher, because it comes from above.
         let chest = self.position + places.at[CHEST].as_dvec3() + ((ahead * SNAPS[0] + Vec3::Y * SNAPS[1]) * size).as_dvec3();
-        // The moment at which it can be there with the least pull. The neck does a part of the way.
         let begun = if let Job::Reach { left, .. } = self.grasp.jobs[2] { Some(left) } else { None };
         let (from, step) = begun.map_or((0.12, 0.12), |left| ((left / pace - 0.4).max(0.01), 0.0125));
-        let mut best = (f32::MAX, 0.0, Vec3::ZERO);
-        for i in 0..60 {
+        let there = (0..60).map(|i| {
             let left = (from + step * i as f32) * pace;
-            let off = (prey.soon(left) - chest).as_vec3() - self.velocity * left;
-            let far = off.length().max(1e-3);
-            let pull = off * ((far - 0.3 * size).max(0.0) / far * 2.0 / left.max(0.6 * pace).powi(2));
-            // Once the neck is on its way, only how close they get counts.
-            let cost = if begun.is_some() { far } else { pull.length() / GRAVITY + 0.012 * i as f32 };
-            if cost < best.0 {
-                best = (cost, left, pull);
-            }
-        }
-        let (_, left, pull) = best;
-        // Its path lags behind what it wants.
-        let speed = self.velocity + pull * left.min(1.6 * pace);
-        let hard = pull.length() / (1.3 * GRAVITY) * smoothstep(0.0, 1.2 * pace, left);
-        Some(Plan { limb: Limb::Jaws, left, hard, way: speed.normalize_or(ahead), fast: speed.length() / unit, back: 0.0 })
+            (left, ((prey.soon(left) - chest).as_vec3() - self.velocity * left).length() / size)
+        });
+        let (left, miss) = there.min_by(|a, b| a.1.total_cmp(&b.1))?;
+        // The neck does the rest of the way, if it can.
+        (miss < 2.6).then_some(Pass { limb: Limb::Jaws, left, fast: true, miss, deep: 0.0, best: 0.0 })
     }
 
-    /// A path through the air that is level when it meets what is on the ground.
-    fn swoop(&self, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Plan> {
-        let (size, unit) = (anatomy.size, unit(anatomy));
-        let chest = self.position + places.at[CHEST].as_dvec3();
-        let flat = self.velocity.with_y(0.0);
-        let speed = flat.length().max(2.0 * unit);
-        let ahead = flat.normalize_or(self.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
-        let off = (prey.at - chest).as_vec3();
-        // The paw on this side takes it, or the other one if that is full.
-        let full = |side: usize| self.grasp.jobs[side].holds();
-        let before = (0..2).find(|&side| matches!(self.grasp.jobs[side], Job::Reach { .. }));
-        let side = before.unwrap_or(usize::from(off.dot(ahead.cross(Vec3::Y)) < 0.0));
-        let side = if full(side) { 1 - side } else { side };
-        if full(side) {
-            return None;
-        }
-        let limb = [Limb::Right, Limb::Left][side];
-        let meets = MEETS * Vec3::new([1.0, -1.0][side], 1.0, 1.0);
-        let tilted = Quat::from_rotation_x(NOSE) * meets * size;
-        // From the chest to where it takes hold, for a way that it flies.
-        let hold = |ahead: Vec3| ahead.cross(Vec3::Y) * tilted.x + Vec3::Y * tilted.y - ahead * tilted.z;
-
-        // Both move, so it looks a few times where they meet.
-        let (mut left, mut way) = (0.0, ahead);
-        let mut to = off - hold(way);
-        for _ in 0..4 {
-            to = (prey.runs(around, left) - chest).as_vec3() - hold(way);
-            let far = to.with_y(0.0);
-            way = if far.dot(ahead) > 0.0 { far.normalize_or(ahead) } else { ahead };
-            left = far.length() / speed;
-        }
-        let flat = to.with_y(0.0);
-        let far = (flat.length() / size).max(0.05);
-        let fast = speed / unit;
-        let turn = ahead.cross(flat).y.atan2(ahead.dot(flat));
-
-        // Down a straight way, and then a bend that ends along the ground.
-        let holds = lerp(1.5, 4.5, smoothstep(8.5, 14.0, fast));
-        let along = steep(around, prey.runs(around, left), way, size) + 0.03;
-        let high = along * far - to.y / size;
-        // It gets faster on its way down.
-        let quick = fast * fast + 0.8 * high.max(0.0);
-        let least = 2.0 * high.abs() * quick / (far * far);
-        let pull = least.max(0.6 * holds);
-        let down = (far - (far * far - 2.0 * high.abs() * quick / pull).max(0.0).sqrt()) * pull / quick * high.signum();
-        let bend = down.abs() * quick / pull;
-        // Its path lags behind what it wants, so it asks for the slope that it needs a moment later.
-        let late = LATE * fast;
-        let slope = if far > bend + late {
-            along - down
-        } else {
-            // From here on it corrects its way until it is there.
-            let now = self.velocity.y / speed;
-            let far = far.max(1.2 * late);
-            let curve = 6.0 * to.y / size / (far * far) - (4.0 * now + 2.0 * along) / far;
-            now + curve.clamp(-1.2 / quick, holds / quick) * late
-        };
-
-        // How hard its wings have to pull for that, and how tightly it has to turn.
-        let turns = fast * fast * 2.0 * turn.sin().abs() / far / 1.7;
-        // The last bit is up to the paw.
-        let near = smoothstep(0.0, 0.5 * SWINGS * anatomy.pace, left);
-        let past = f32::from(flat.dot(ahead) < 0.0) * 2.0;
-        let hard = ((least / holds).max(turns) * near)
-            .max(past)
-            .max(smoothstep(0.9, 1.4, turn.abs()) * 2.0)
-            .max((down.abs() - 1.3).max(0.0) * 4.0);
-        // It takes a while to lean over, so the closer it is, the more it leans. The last bit is up to the paw.
-        let soon = left / anatomy.pace;
-        let turn = (turn * (6.0 / soon.max(0.1)).clamp(1.6, 3.0) * smoothstep(0.2, 1.8, soon)).clamp(-1.3, 1.3);
-        let way = (Quat::from_rotation_y(turn) * ahead + Vec3::Y * slope).normalize();
-        Some(Plan { limb, left, hard, way, fast: (speed / unit).clamp(CRUISE, FAST), back: 0.0 })
-    }
-
-    /// How much land and trees are in the way of a swoop over a place, in sizes. It is 0 for a free way.
-    fn shut(&self, anatomy: &Anatomy, around: &impl Around, at: DVec3, way: Vec3) -> f32 {
-        let size = anatomy.size;
-        let slope = steep(around, at, way, size).clamp(-0.35, 0.35);
-        let mut worst = 0.0f32;
-        for far in [-38.0f32, -30.0, -23.0, -17.0, -12.0, -7.0, 6.0, 12.0, 20.0, 30.0] {
-            let p = at + (way * (far * size)).as_dvec3() + DVec3::Y * f64::from(30.0 * size);
-            let floor = around.floor(p).height.max(around.water(p).unwrap_or(f64::MIN));
-            let top = around.tree(p, 4.0 + 1.5 * size).map_or(floor, |top| top.max(floor));
-            // A straight way down or up, and a bend before and after it.
-            let bent = 0.012 * far * far;
-            let free = slope * far + bent.min(0.7 * far.abs() - 8.0f32.min(0.35 * far.abs()));
-            worst = worst.max(((top - at.y) as f32 / size - free - 0.6) / (1.0 + 0.05 * far.abs()));
-        }
-        worst
-    }
-
-    /// Which way to fly to get into a place from which it can swoop, and how much is in the way of that swoop.
-    /// It flies on for a bit if it has to, and then comes round in one turn that ends towards its prey, with
-    /// room left for the way down. Meanwhile it trades speed for height, because slower turns are tighter.
-    fn around(&mut self, anatomy: &Anatomy, around: &impl Around, prey: &Prey) -> (Vec3, f32) {
+    /// Something on the ground comes under its claws.
+    fn sweep(&self, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
         let (size, pace) = (anatomy.size, anatomy.pace);
-        let chest = self.position + self.places(anatomy).at[CHEST].as_dvec3();
-        let flat = self.velocity.with_y(0.0);
-        let ahead = flat.normalize_or(self.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
-        let left = Vec3::Y.cross(ahead);
-        let high = (chest.y - prey.at.y) as f32 / size;
-        let speed = self.velocity.length() / unit(anatomy);
-        // All lengths are in sizes.
-        let round = (0.5 * (speed + ROUNDS)).powi(2) / TIGHT;
-        let room = 28.0 + 0.8 * high.clamp(4.0, 20.0);
-        // Once it turns, it doesn't fly away again for a little more room.
-        let needs = if self.grasp.round.is_some_and(|before| before.abs() == 1.0) { 0.6 * room } else { room };
-        let mut best = (f32::MAX, 0.0, 0.0);
-        for side in [1.0f32, -1.0] {
-            for on in [0.0, 12.0, 25.0, 45.0, 70.0, 100.0] {
-                // It has to lean over first.
-                let leans = if on == 0.0 { (self.leans() * side).clamp(0.0, 1.0) } else { 0.0 };
-                let begins = on + LEANS * (1.0 - leans);
-                let (mut turn, mut rest, mut soon, mut at) = (0.0, 0.0, 0.0, prey.at);
-                for _ in 0..3 {
-                    at = prey.runs(around, soon);
-                    let to = (at - chest).as_vec3() / size;
-                    // From the middle of its turn.
-                    let to = Vec2::new(to.dot(ahead) - begins, to.dot(left) * side - round);
-                    rest = (to.length_squared() - round * round).max(0.0).sqrt();
-                    turn = (to.to_angle() + round.atan2(rest)).rem_euclid(TAU);
-                    soon = ((begins + turn * round + rest) / ROUNDS * pace).min(6.0);
-                }
-                let way = Quat::from_rotation_y(turn * side) * ahead;
-                let shut = self.shut(anatomy, around, at, way);
-                let again = if self.grasp.round.is_some_and(|before| before * side < 0.0) { 14.0 } else { 0.0 };
-                let cost = begins + turn * round + rest + 40.0 * shut.min(2.5) + 5.0 * (needs - rest).max(0.0) + again;
-                if cost < best.0 {
-                    let turn = if on == 0.0 { side * (1.5 * turn).min(1.5) } else { 0.0 };
-                    best = (cost, turn, shut);
-                }
+        let ahead = Vec3::from(level(places.turn[CHEST]).z_axis * -1.0);
+        let right = ahead.cross(Vec3::Y);
+        let chest = self.position + places.at[CHEST].as_dvec3();
+        let off = (prey.at - chest).as_vec3().with_y(0.0) / size;
+        let closing = (prey.velocity - self.velocity).with_y(0.0) * (pace / size);
+        let fast = closing.length() > 1.5;
+        let mut best: Option<Pass> = None;
+        for limb in [Limb::Right, Limb::Left] {
+            let job = &self.grasp.jobs[limb as usize];
+            if job.holds() {
+                continue;
+            }
+            let shoulder = Vec3::from(places.turn[CHEST] * shoulder(anatomy, limb as usize)) / size;
+            let off = off - shoulder.with_y(0.0) - ahead * MEETS[0];
+            let left = (-off.dot(closing) / closing.length_squared().max(0.1)).clamp(0.0, EARLY + 1.0);
+            let off = off + closing * left;
+            let along = off.dot(ahead);
+            let miss = off.dot(right).hypot(along - along.clamp(ALONG[0], ALONG[1]));
+            // A paw that is on its way goes on.
+            let begun = if matches!(job, Job::Reach { .. }) { 0.6 } else { 0.0 };
+            if left <= EARLY && miss < ASIDE && best.is_none_or(|best| miss - begun < best.miss) {
+                best = Some(Pass { limb, left: left * pace, fast, miss, deep: 0.0, best: MEETS[1] - shoulder.y });
             }
         }
-        let (_, turn, shut) = best;
-        self.grasp.round = Some(if turn == 0.0 { self.grasp.round.unwrap_or(0.0).clamp(-0.5, 0.5) } else { turn.signum() });
-        let turn = if self.veer != 0.0 { self.veer * (self.veer * turn).max(1.2) } else { turn };
-        // Up there, no tree is in its way.
-        let (mut heading, mut p, mut needs) = (ahead, chest, f32::MIN);
-        for step in 1..=6 {
-            let step = 3.0 * step as f32;
-            heading = Quat::from_rotation_y(turn.clamp(-step / round, step / round)) * heading;
-            p += (heading * (step * size)).as_dvec3();
-            let floor = around.floor(p + DVec3::Y * f64::from(30.0 * size)).height;
-            let top = around.tree(p, 4.0 + 1.5 * size).map_or(floor, |top| top.max(floor));
-            let far = (p - chest).as_vec3().with_y(0.0).length() / size;
-            needs = needs.max(((top - chest.y) as f32 / size + 4.5) / far.max(8.0));
-        }
-        let climb = (0.035 * (6.0 - high) + 0.09 * (speed - ROUNDS - 0.5).max(0.0)).clamp(-0.22, 0.45);
-        let climb = climb.max(needs.min(0.8));
-        ((Quat::from_rotation_y(turn) * ahead + Vec3::Y * climb).normalize(), shut)
+        let mut pass = best?;
+        // How high it is then, on its own way. Close to the ground it levels off by itself.
+        let below = prey.runs(around, pass.left);
+        let rises = self.velocity.y + self.grasp.sinks(anatomy);
+        let high = chest.y + f64::from(self.grasp.dipped() * size + rises * pass.left);
+        let least = around.floor(below + DVec3::Y * 4.0).height + f64::from(room(self.velocity.length() / unit(anatomy)) * size);
+        let levels = f64::from(smoothstep(0.5, 2.0, pass.left / pace));
+        pass.deep = ((high + (high.max(least) - high) * levels - below.y) / f64::from(size)) as f32;
+        // Whoever flies much too high doesn't try.
+        (0.3..pass.best + DIPS + 1.0).contains(&pass.deep).then_some(pass)
     }
 
     /// A few steps, and then the neck darts out. What falls, it takes out of the air.
     fn strike(&self, anatomy: &Anatomy, places: &Places, prey: &Prey) -> Option<Plan> {
-        if self.grasp.jobs[2].holds() {
+        if self.mode != Mode::Ground || self.grasp.jobs[2].holds() {
             return None;
         }
         let (size, pace) = (anatomy.size, anatomy.pace);
@@ -674,195 +599,135 @@ impl Dragon {
         if let Some(time) = time {
             let hard = hard.max(far.max(0.0) / size / (0.5 + 1.2 * time / pace));
             let fast = far.max(0.0) / (time.max(0.4 * pace) * unit(anatomy));
-            return Some(Plan { limb: Limb::Jaws, left: time, hard, way, fast: fast.clamp(0.0, 3.0), back });
+            return Some(Plan { left: time, hard, way, fast: fast.clamp(0.0, 3.0), back });
         }
         let left = if far <= 0.0 { least } else { far / closing.max(0.35 * unit(anatomy)) };
         // Whoever is close enough only turns to it.
         let fast = (0.8 * far / size).clamp(lerp(0.02, 0.10, smoothstep(0.2, 0.4, angle)), 3.6);
         let hard = if prey.falls { 2.0 } else { hard };
-        Some(Plan { limb: Limb::Jaws, left: left.max(least), hard, way, fast, back })
+        Some(Plan { left: left.max(least), hard, way, fast, back })
     }
 
-    /// Bends the wish of the player towards the prey, and sends out a paw or the jaws in time. Call it in each
-    /// tick before the dragon moves. Without prey it ends what it began.
-    pub fn hunt(&mut self, anatomy: &Anatomy, around: &impl Around, prey: Option<&Prey>, goal: &mut Goal) {
+    /// Sends out a paw or the jaws in time. `open` says whether it wants to catch something, and `prey` what could
+    /// be next. On foot this also bends the wish of the player towards that. In the air it leaves the way alone.
+    /// Call it in each tick before the dragon moves. Without prey it ends what it began.
+    pub fn hunt(&mut self, anatomy: &Anatomy, around: &impl Around, open: bool, prey: Option<&Prey>, goal: &mut Goal) {
         let dt = TICK as f32;
-        let (unit, pace, size) = (unit(anatomy), anatomy.pace, anatomy.size);
         self.grasp.tick(anatomy, dt);
-        (self.grasp.course, self.grasp.ends) = (None, None);
-        let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
-        let plan = prey.and_then(|prey| self.plan(anatomy, around, prey).map(|plan| (prey, plan)));
-        let near = plan.filter(|(_, plan)| self.mode == Mode::Air && plan.limb != Limb::Jaws && self.grasp.round.is_none());
-        let dares = near.map_or(0.0, |(_, plan)| smoothstep(9.0, 5.0, plan.left / pace));
-        self.grasp.dares += (dares - self.grasp.dares) * ease(if dares > self.grasp.dares { 4.0 } else { 0.6 });
+        let flies = self.mode == Mode::Air;
+        self.grasp.open = open && flies;
+        self.grasp.eyes = None;
+        let places = self.places(anatomy);
+        let prey = prey.filter(|_| open);
+        let pass = prey.and_then(|prey| self.pass(anatomy, &places, around, prey));
+        let plan = prey.and_then(|prey| self.strike(anatomy, &places, prey));
+        let limb = pass.map(|pass| pass.limb).or(plan.map(|_| Limb::Jaws));
         for (i, job) in self.grasp.jobs.iter_mut().enumerate() {
             // Too late, or something else is nearer now.
-            let still = plan.is_some_and(|(_, plan)| plan.limb as usize == i);
-            if matches!(job, Job::Reach { left, .. } if !still || *left < -0.25 * pace) {
+            let still = limb.is_some_and(|limb| limb as usize == i);
+            if matches!(job, Job::Reach { left, .. } if !still || *left < -0.25 * anatomy.pace) {
                 *job = Job::Free;
             }
         }
-        if let Some((prey, plan)) = plan {
-            self.go_for(anatomy, around, prey, &plan, goal);
-        } else {
+        if limb.is_none() {
             self.grasp.gaps = [None; 3];
-            (self.grasp.round, self.grasp.looks, self.grasp.lands, self.grasp.shut) = (None, 0.0, false, 0.0);
+        }
+        let dips = pass.filter(|pass| pass.limb != Limb::Jaws && !goal.land);
+        if flies {
+            let aim = dips.map(|pass| (pass.dips(), if pass.fast { pass.left } else { 2.5 * anatomy.pace }));
+            self.grasp.dips(anatomy, aim.filter(|aim| aim.0 > 0.0), dt);
+            // Wings that beat this low would hit the ground, so whoever is fast enough only glides.
+            let speed = self.velocity.length() / unit(anatomy);
+            goal.effort *= 1.0 - smoothstep(0.1, 0.5, self.grasp.dip[0]) * smoothstep(4.6, 6.0, speed);
+        } else {
+            self.grasp.dip = [0.0; 2];
+        }
+        if let Some(prey) = prey {
+            if let Some(pass) = pass {
+                self.sends(anatomy, &places, prey, &pass);
+            } else if let Some(plan) = plan {
+                self.go_for(anatomy, &places, prey, &plan, goal);
+            }
         }
 
         let level = self.velocity.with_y(0.0);
-        if self.mode == Mode::Air
-            && self.grasp.waits > 0.0
-            && plan.is_none()
-            && goal.slow < 0.5
-            && goal.go.with_y(0.0).length() < level.length()
-        {
+        if flies && self.grasp.waits > 0.0 && goal.slow < 0.5 && goal.go.with_y(0.0).length() < level.length() {
             // What it tossed falls back to it if it doesn't slow down.
             goal.go = level + Vec3::Y * goal.go.y;
         }
-        if self.mode == Mode::Air && self.grasp.rises > 0.0 && plan.is_none() && goal.slow < 0.5 {
-            // Out of the swoop it goes up again, on the speed that it still has.
-            let much = smoothstep(0.0, 0.5 * RISES * pace, self.grasp.rises);
-            let speed = goal.go.length().max(0.9 * CRUISE * unit);
-            let slope = goal.go.normalize_or_zero().y.asin();
-            let level = goal.go.with_y(0.0).normalize_or(self.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
-            let high = lerp(0.30, 0.05, smoothstep(5.0, 11.0, self.above * anatomy.span / size));
-            let slope = slope.max(high * much);
-            goal.go = (level * slope.cos() + Vec3::Y * slope.sin()) * speed;
-            // Whoever had to brake for it beats its wings harder.
-            let slow = smoothstep(8.0, 6.0, self.velocity.length() / unit);
-            goal.effort = goal.effort.max(lerp(0.6, 1.0, slow) * much);
-            goal.land = false;
-        }
     }
 
-    fn go_for(&mut self, anatomy: &Anatomy, around: &impl Around, prey: &Prey, plan: &Plan, goal: &mut Goal) {
-        let (unit, pace) = (unit(anatomy), anatomy.pace);
-        let places = self.places(anatomy);
-        let limb = plan.limb as usize;
-        let mut begun = matches!(self.grasp.jobs[limb], Job::Reach { .. });
-        if begun && self.mode == Mode::Air && !prey.falls && plan.hard > 2.0 && plan.left > 0.5 * pace {
-            // Missed.
-            self.grasp.jobs[limb] = Job::Free;
-            begun = false;
-        }
-        goal.look = (prey.at - self.position - mouth(anatomy, &places).as_dvec3()).as_vec3().normalize_or(goal.look);
-        if self.mode == Mode::Air {
-            let speed = self.velocity.length() / unit;
-            // It sees the ground too, and dares to get as low as it has to.
-            let off = (prey.at - self.position).as_vec3().with_y(0.0);
-            let slow = speed < 4.5 && self.above * anatomy.span < 9.0 * anatomy.size;
-            if self.grasp.lands && (slow || off.length() < 24.0 * anatomy.size) {
-                let aim = off.normalize_or(self.ahead());
-                let look = goal.look;
-                *goal = Steer { aim, up: -1.0, ..Steer::default() }.goal(self, anatomy);
-                goal.look = look;
-                return;
-            }
-            let round = self.grasp.round.is_some();
-            // Close to it, a hard try is better than another round.
-            let mut misses = plan.hard > if round { 0.75 } else { lerp(2.6, 1.25, smoothstep(1.2, 4.5, plan.left / pace)) };
-            if misses && prey.falls {
-                return;
-            }
-            if !misses && !prey.falls && plan.left > 2.5 * pace {
-                // Something may be in the way, so that it could never get down in time.
-                let at = prey.runs(around, plan.left);
-                let way = (at - self.position).as_vec3().with_y(0.0).normalize_or_zero();
-                // The prey turns this way and that, so it takes a moment to change its mind, and from far away it
-                // is too early to tell.
-                let shut = self.shut(anatomy, around, at, way).min(3.0) * smoothstep(12.0, 8.0, plan.left / pace);
-                self.grasp.shut += (shut - self.grasp.shut) * (1.0 - (-1.2 * TICK as f32 / pace).exp());
-                misses = self.grasp.shut > if round { 0.6 } else { 1.4 };
-            }
-            misses &= !begun;
-            let way = if misses {
-                let (way, shut) = self.around(anatomy, around, prey);
-                self.grasp.looks += TICK as f32;
-                // Between trees and rocks there is no way down and up again. It lands there, and runs.
-                let looks = self.grasp.looks / pace;
-                self.grasp.lands |=
-                    slow && (self.hit > 2.0 || shut > 0.4) || shut > 0.8 && looks > 2.0 || shut > 0.3 && looks > 25.0 || looks > 70.0;
-                if self.grasp.lands {
-                    // Straight there, and high enough.
-                    let high = (self.position.y - prey.at.y) as f32 / anatomy.size;
-                    (off.normalize_or(way) + Vec3::Y * (0.05 * (8.0 - high)).clamp(-0.4, 0.4)).normalize()
-                } else {
-                    way
-                }
-            } else {
-                self.grasp.round = None;
-                // What is behind it can wait until then.
-                let meets = if prey.falls { prey.soon(plan.left) } else { prey.runs(around, plan.left) };
-                let far = (meets - self.position).as_vec3().with_y(0.0).length();
-                self.grasp.ends = Some(far + if prey.falls { 9.0 } else { 5.0 } * anatomy.size);
-                if self.veer != 0.0 && plan.left > 4.0 * pace {
-                    // Around what is too high to get over.
-                    Quat::from_rotation_y(1.2 * self.veer) * plan.way
-                } else {
-                    plan.way
-                }
-            };
-            self.grasp.course = Some(way);
-            let slope = way.y.asin().max(self.escape);
-            let flat = way.with_y(0.0).normalize_or_zero();
-            // Wings that beat this low would hit the ground, so in the end it lives on its speed.
-            let beats = if prey.falls { 1.0 } else { smoothstep(1.5, 3.5, plan.left / pace) };
-            // Whoever comes in too steeply holds its wings across the path. Slower, it can bend that more tightly.
-            let steep = smoothstep(0.45, 0.95, plan.hard) * smoothstep(2.0, 3.5, plan.left / pace);
-            let fast = if prey.falls {
-                plan.fast
-            } else if misses {
-                ROUNDS
-            } else {
-                let fast = lerp((speed - 1.5).max(SLOW), plan.fast.max((goal.go.length() / unit).min(FAST)), beats);
-                lerp(fast, fast.min(BRAKED), steep)
-            };
-            goal.go = (flat * slope.cos() + Vec3::Y * slope.sin()) * (fast * unit);
-            if slope < 0.0 {
-                // From where it stands in the air it gets faster first, or it would only sink.
-                goal.go.y *= lerp(1.0, (speed / fast).min(1.0), smoothstep(5.5, 3.5, speed));
-            }
-            let brakes = if prey.falls { 0.5 * smoothstep(0.5, 2.0, speed - fast) } else { 0.6 * smoothstep(FAST, FAST + 2.0, speed) };
-            goal.slow = if misses { 0.0 } else { brakes.max(steep) };
-            goal.land = false;
-            goal.effort = goal.effort.max(STEADY) * if misses { 1.0 } else { beats * (1.0 - steep) };
-        } else {
-            // Close to it, it goes along with the prey. Whoever steers somewhere else does that.
-            let wish = goal.go.with_y(0.0);
-            if plan.back > 0.0 && wish.length() < 0.05 * unit {
-                goal.back = plan.back * unit;
-            } else if wish.length() < 0.05 * unit || wish.normalize().dot(plan.way.with_y(0.0).normalize_or_zero()) > 0.4 {
-                let fastest = if self.reserve > 0.02 { 3.6 } else { 1.25 };
-                // What falls comes to it.
-                let along = if prey.falls { Vec3::ZERO } else { prey.velocity.with_y(0.0) / unit };
-                let go = along + plan.way * plan.fast;
-                goal.go = go.clamp_length_max(fastest) * unit;
-                goal.effort = if go.length() > 1.3 { 1.0 } else { goal.effort };
-            }
-        }
-
-        // The paw or the jaws set out when it is time, and correct their way until they are there.
-        let (now, early) = match self.grasp.jobs[limb] {
-            Job::Free => (None, if plan.limb == Limb::Jaws && self.mode == Mode::Ground { STRIKES } else { SWINGS }),
-            Job::Reach { left, .. } => (Some(left), f32::MAX),
+    /// In the air a paw or the jaws set out when it is time, and correct their way until they are there.
+    fn sends(&mut self, anatomy: &Anatomy, places: &Places, prey: &Prey, pass: &Pass) {
+        let (size, pace) = (anatomy.size, anatomy.pace);
+        self.grasp.eyes = (prey.at - self.position - mouth(anatomy, places).as_dvec3()).as_vec3().try_normalize();
+        let limb = pass.limb as usize;
+        let begun = match self.grasp.jobs[limb] {
+            Job::Free => None,
+            Job::Reach { left, .. } => Some(left),
             _ => return,
         };
-        if plan.hard > 1.0 && now.is_none() || plan.left > early * pace {
+        if begun.is_none() && pass.left > SWINGS[usize::from(pass.limb == Limb::Jaws)] * pace {
             return;
         }
-        let left = match now {
-            // On the ground the strike has a time of its own, and in the air the path decides.
-            Some(left) if self.mode == Mode::Ground && !prey.falls => left,
-            _ => plan.left,
+        let left = match begun {
+            // It is past that already.
+            Some(_) if pass.fast && pass.left <= 0.0 => return,
+            None if pass.fast && pass.left < 0.3 * pace => return,
+            _ if pass.fast => pass.left,
+            Some(left) => left,
+            None => 0.9 * pace,
         };
-        let mut chest = self.pace_of(&places);
-        if self.mode == Mode::Air {
-            // At the end of its swoop it flies level.
-            let rises = (plan.way.y / plan.way.with_y(0.0).length().max(0.2)) * chest.with_y(0.0).length();
-            chest.y = lerp(chest.y, rises, 0.5);
+        let chest = self.pace_of(places);
+        let ahead = ticks(left) * TICK as f32;
+        let mut to = (prey.soon(ahead) - self.position).as_vec3a() - places.at[CHEST] - Vec3A::from(chest * ahead);
+        if !prey.falls {
+            // How deep that is follows from the dip that it is in.
+            to.y = lerp(to.y, (pass.dips() - pass.deep) * size, smoothstep(0.1, 0.7, left / pace));
         }
+        let falls = if prey.falls { Vec3::NEG_Y * (GRAVITY * ahead) } else { Vec3::ZERO };
+        let back = places.turn[CHEST].transpose();
+        let with = Vec3::from(back * Vec3A::from(prey.velocity + falls - chest)).clamp_length_max(1.7 * size / pace);
+        let to = Vec3::from(back * to);
+        let (within, off) = if pass.limb == Limb::Jaws { self.within(anatomy, places, to) } else { stretched(anatomy, limb, to) };
+        let most = GRIPS[usize::from(pass.limb == Limb::Jaws)] * size + prey.thick;
+        if off > if begun.is_none() { 0.7 * most } else { 1.5 * size } {
+            self.grasp.jobs[limb] = Job::Free;
+            return;
+        }
+        self.grasp.jobs[limb] = Job::Reach { to: within, with, left };
+    }
+
+    /// On foot it goes to its prey, and the jaws strike.
+    fn go_for(&mut self, anatomy: &Anatomy, places: &Places, prey: &Prey, plan: &Plan, goal: &mut Goal) {
+        let (unit, pace) = (unit(anatomy), anatomy.pace);
+        goal.look = (prey.at - self.position - mouth(anatomy, places).as_dvec3()).as_vec3().normalize_or(goal.look);
+        // Close to it, it goes along with the prey. Whoever steers somewhere else does that.
+        let wish = goal.go.with_y(0.0);
+        if plan.back > 0.0 && wish.length() < 0.05 * unit {
+            goal.back = plan.back * unit;
+        } else if wish.length() < 0.05 * unit || wish.normalize().dot(plan.way.with_y(0.0).normalize_or_zero()) > 0.4 {
+            let fastest = if self.reserve > 0.02 { 3.6 } else { 1.25 };
+            // What falls comes to it.
+            let along = if prey.falls { Vec3::ZERO } else { prey.velocity.with_y(0.0) / unit };
+            let go = along + plan.way * plan.fast;
+            goal.go = go.clamp_length_max(fastest) * unit;
+            goal.effort = if go.length() > 1.3 { 1.0 } else { goal.effort };
+        }
+
+        let now = match self.grasp.jobs[2] {
+            Job::Free => None,
+            Job::Reach { left, .. } => Some(left),
+            _ => return,
+        };
+        if now.is_none() && (plan.hard > 1.0 || plan.left > STRIKES * pace) {
+            return;
+        }
+        // The strike has a time of its own, but what falls doesn't wait.
+        let left = now.filter(|_| !prey.falls).unwrap_or(plan.left);
+        let mut chest = self.pace_of(places);
         if prey.falls {
-            // By then it flies nearly as fast as it has to.
+            // By then it runs nearly as fast as it has to.
             chest += (plan.way * (plan.fast * unit) - self.velocity) * (0.4 * smoothstep(0.3, 1.5, left / pace));
         }
         let ahead = ticks(left) * TICK as f32;
@@ -870,17 +735,12 @@ impl Dragon {
         let falls = if prey.falls { Vec3::NEG_Y * (GRAVITY * ahead) } else { Vec3::ZERO };
         let back = places.turn[CHEST].transpose();
         let with = Vec3::from(back * Vec3A::from(prey.velocity + falls - chest));
-        let most = 1.7 * anatomy.size / pace;
-        let mut to = Vec3::from(back * to);
-        if plan.limb == Limb::Jaws {
-            let (within, off) = self.within(anatomy, &places, to);
-            if off > if now.is_none() { 0.25 } else { 1.5 } * anatomy.size {
-                self.grasp.jobs[limb] = Job::Free;
-                return;
-            }
-            to = within;
-        }
-        self.grasp.jobs[limb] = Job::Reach { to, with: with.clamp_length_max(most), left };
+        let (to, off) = self.within(anatomy, places, Vec3::from(back * to));
+        self.grasp.jobs[2] = if off > if now.is_none() { 0.25 } else { 1.5 } * anatomy.size {
+            Job::Free
+        } else {
+            Job::Reach { to, with: with.clamp_length_max(1.7 * anatomy.size / pace), left }
+        };
     }
 
     /// The place closest to this one that the jaws can reach, and how far that is from it.
@@ -926,7 +786,6 @@ impl Dragon {
             let share = prey.mass / anatomy.mass;
             self.grasp.jobs[i] = Job::Hold { since: 0.0, share };
             self.grasp.gaps = [None; 3];
-            self.grasp.rises = if self.mode == Mode::Air { RISES * anatomy.pace } else { 0.0 };
             // From now on it goes with the prey, and pulls it along.
             let moves = prey.velocity - self.pace_of(&places);
             let moves = Vec3::from(places.turn[CHEST].transpose() * Vec3A::from(moves));
@@ -948,7 +807,9 @@ impl Dragon {
             let foot = &before[leg];
             let other = self.grasp.jobs[1 - leg];
             let pull = match self.grasp.jobs[leg] {
-                Job::Reach { to, with, left } => arrive(foot.local, foot.drift, to, with, left),
+                Job::Reach { to, with, left } => {
+                    arrive(foot.local, foot.drift, to, with, left).clamp_length_max(JERKS * size / (pace * pace))
+                }
                 Job::Offer { left, .. } if left > 0.0 => arrive(foot.local, foot.drift, OFFERS * side * size, Vec3::ZERO, left),
                 Job::Offer { .. } => (OFFERS * side * size - foot.local) * (4.0 / pace).powi(2) - foot.drift * (8.0 / pace),
                 // It gives way at first, and then holds what it has close to its chest.
@@ -956,11 +817,13 @@ impl Dragon {
                     let quick = lerp(1.7, 2.8, smoothstep(0.2, 2.0, since / pace)) / pace;
                     (CARRIES * side * size - foot.local) * (quick * quick) - foot.drift * (1.7 * quick)
                 }
-                // The free paw swings along with the one that reaches, and takes less of the way.
-                Job::Free if matches!(other, Job::Reach { .. }) => {
-                    let Job::Reach { to, left, .. } = other else { continue };
-                    let quick = 3.4 / pace;
-                    let aim = (to * Vec3::new(-0.9, 0.80, 0.92)).lerp(CARRIES * side * size, smoothstep(0.0, 1.6, left / pace) * 0.5);
+                // Open claws wait for what is coming, and the one that reaches takes the other one along.
+                Job::Free if self.grasp.open => {
+                    let quick = 3.0 / pace;
+                    let mut aim = WAITS * side * size;
+                    if let Job::Reach { to, left, .. } = other {
+                        aim = aim.lerp(to * Vec3::new(-0.9, 0.80, 0.92), 0.6 * smoothstep(1.2, 0.0, left / pace));
+                    }
                     (aim - foot.local) * (quick * quick) - foot.drift * (1.8 * quick)
                 }
                 Job::Free | Job::Toss { .. } => continue,
@@ -968,13 +831,10 @@ impl Dragon {
             let foot = &mut self.legs.feet[leg];
             foot.drift = before[leg].drift + pull * dt;
             foot.local = before[leg].local + foot.drift * dt;
-            // No longer than the leg.
-            let hip = Vec3::from(anatomy.hips[leg] - anatomy.hinges[CHEST].at);
-            let line = foot.local - hip;
-            let longest = 0.98 * anatomy.reach[leg];
-            if line.length() > longest {
-                let way = line.normalize();
-                foot.local = hip + way * longest;
+            let (within, off) = stretched(anatomy, leg, foot.local);
+            if off > 0.0 {
+                let way = (foot.local - within) / off;
+                foot.local = within;
                 foot.drift -= way * foot.drift.dot(way).max(0.0);
             }
             foot.at = self.position + places.point(CHEST, foot.local.into()).as_dvec3();

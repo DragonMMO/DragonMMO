@@ -357,7 +357,18 @@ const SCENES: &[Scene] = &[
         steer: |_| ground(NORTH, false, -1.0),
         ..PLAIN
     },
-    // Out of the glide a paw takes a sheep from the ground, and up again.
+    // It flies on with open claws, before it is above any sheep.
+    Scene {
+        name: "claws",
+        high: 12.0,
+        before: -2.4,
+        long: 1.6,
+        camera: [80.0, -14.0, 9.0],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        hunt: Some(HUNT),
+        ..PLAIN
+    },
+    // The player flies low over a sheep, and a paw takes it from the ground.
     Scene {
         name: "snatch",
         high: 12.0,
