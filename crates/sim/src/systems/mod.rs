@@ -8,6 +8,7 @@ pub(crate) mod fly;
 pub(crate) mod grab;
 pub(crate) mod graze;
 pub(crate) mod live;
+pub(crate) mod obey;
 pub(crate) mod pass_time;
 pub(crate) mod restock;
 pub(crate) mod roast;

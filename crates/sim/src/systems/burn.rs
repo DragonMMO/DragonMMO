@@ -6,9 +6,11 @@ use rayon::prelude::*;
 use world::burns::Lit;
 use world::trunks::Crown;
 
+use crate::body::Body;
 use crate::breath::{Breath, Drop, Spray};
 use crate::burn::{Fire, TURNS, crowns};
-use crate::{Body, Clock, Id, Land};
+use crate::components::Clock;
+use crate::{Id, Land};
 
 pub(crate) fn run(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fire: ResMut<Fire>, all: Query<(&Id, &Body, &Breath)>) {
     let tick = clock.tick;

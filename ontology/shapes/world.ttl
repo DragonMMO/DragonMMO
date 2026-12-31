@@ -1,0 +1,43 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The world around everyone: weather, places, a new dragon and saves.
+
+dragon:WeatherShape a sh:NodeShape ;
+    sh:targetClass dragon:Weather ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:windSpeed ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 40.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:windFrom ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:cloudBase ; sh:datatype xsd:double ; sh:minInclusive 100.0 ; sh:maxInclusive 6000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:cloudCover ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:haze ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:beginsAtHour ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dayMinutes ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 1440.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:NewDragonShape a sh:NodeShape ;
+    sh:targetClass dragon:NewDragon ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:newMass ; sh:datatype xsd:double ; sh:minInclusive 20.0 ; sh:maxInclusive 10000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:appearsAt ; sh:class dragon:Place ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:PlaceShape a sh:NodeShape ;
+    sh:targetClass dragon:Place ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:placeName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:SaveFormatShape a sh:NodeShape ;
+    sh:targetClass dragon:SaveFormat ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:saveVersion ; sh:datatype xsd:integer ; sh:minInclusive 14 ; sh:maxInclusive 100000 ; sh:minCount 1 ; sh:maxCount 1 ] .

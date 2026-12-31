@@ -1,0 +1,103 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The world around everyone: weather, places, a new dragon and saves.
+
+dragon:Weather a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheWeather" ;
+    dragon:single true ;
+    dragon:fields ( dragon:windSpeed dragon:windFrom dragon:cloudBase dragon:cloudCover dragon:haze dragon:beginsAtHour dragon:dayMinutes ) ;
+    rdfs:comment "The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon." .
+
+dragon:NewDragon a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheNewDragon" ;
+    dragon:single true ;
+    dragon:fields ( dragon:newMass dragon:appearsAt ) ;
+    rdfs:comment "The dragon that a new player gets." .
+
+dragon:Place a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Place" ;
+    dragon:onlyForTheBuild true ;
+    dragon:calledBy dragon:placeName ;
+    dragon:fields ( dragon:placeName ) ;
+    rdfs:comment "A place of the island that has a name. The tools that make the island say where it is." .
+
+dragon:SaveFormat a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheSaveFormat" ;
+    dragon:single true ;
+    dragon:onlyForTheBuild true ;
+    dragon:readBy "the build, which puts it into the generated code" ;
+    dragon:fields ( dragon:saveVersion ) ;
+    rdfs:comment "How saves are written." .
+
+dragon:windSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "clouds, waves and plants move faster" ;
+    rdfs:comment "How fast the wind blows, high above open ground." .
+
+dragon:windFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the wind turns clockwise" ;
+    rdfs:comment "Where the wind comes from: north at 0, east at 90, and so on." .
+
+dragon:cloudBase a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "clouds hang higher" ;
+    rdfs:comment "How high above the sea clouds begin." .
+
+dragon:cloudCover a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "more of the sky has clouds" ;
+    rdfs:comment "How much of the sky has clouds." .
+
+dragon:haze a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "things far away fade more" ;
+    rdfs:comment "How thick the haze is. At 1 the air is as clear as on Earth." .
+
+dragon:beginsAtHour a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "a new world begins later in the day" ;
+    rdfs:comment "The time of day at which a new world begins." .
+
+dragon:dayMinutes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Weather ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Minutes ; dragon:moreMeans "the sun moves more slowly" ;
+    rdfs:comment "How long a day of the game lasts in real time." .
+
+dragon:newMass a owl:DatatypeProperty ;
+    rdfs:domain dragon:NewDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Kilograms ; dragon:moreMeans "a new dragon is older, larger and stronger" ;
+    rdfs:comment "How heavy it is, which also says how old it is. A hatchling has 625, and an adult 4913." .
+
+dragon:appearsAt a owl:ObjectProperty ;
+    rdfs:domain dragon:NewDragon ;
+    rdfs:range dragon:Place ;
+    rdfs:comment "Where on the island it appears. An adult doesn't fit into the nest." .
+
+dragon:placeName a owl:DatatypeProperty ;
+    rdfs:domain dragon:Place ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Its name in the files of the island." .
+
+dragon:saveVersion a owl:DatatypeProperty ;
+    rdfs:domain dragon:SaveFormat ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "saves from before can no longer be read" ;
+    rdfs:comment "The number at the start of each save. Raise it whenever what a save holds changes, and the build says when that is." .

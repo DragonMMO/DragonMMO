@@ -4,12 +4,13 @@ use std::f32::consts::TAU;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Order, Steer};
-use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation, Start};
+use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
@@ -41,14 +42,16 @@ fn nature() -> Nature {
 
 /// A new dragon hatches in the nest.
 fn simulation() -> Simulation {
-    begin(Start { mass: HATCHLING, place: "nest".into() })
+    begin(NewDragon { new_mass: HATCHLING, appears_at: "nest".into() })
 }
 
-fn begin(start: Start) -> Simulation {
+fn begin(new_dragon: NewDragon) -> Simulation {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    Simulation::new(land(), reflexes, Numbers { start, ..Numbers::read(&assets().join("data")).unwrap() })
+    let mut numbers = Numbers::read(&assets().join("data")).unwrap();
+    numbers.defs.new_dragon = new_dragon;
+    Simulation::new(land(), reflexes, numbers)
 }
 
 fn order(player: u32, command: Command) -> Order {
@@ -113,6 +116,10 @@ fn a_save_continues_exactly() {
     let mut newer = bytes;
     newer[0] = 99;
     assert!(matches!(Save::from_bytes(&newer), Err(SaveError::Version(99))));
+    // The last one from before the ontology.
+    newer[0] = 13;
+    let error = Save::from_bytes(&newer).unwrap_err().to_string();
+    assert!(error.contains("has version 13") && error.contains("reads 14"), "{error}");
 }
 
 #[test]
@@ -521,8 +528,8 @@ fn whoever_outgrows_the_nest_is_in_front_of_it() {
 #[test]
 fn the_game_starts_on_solid_ground_from_where_one_can_fly() {
     let island = land().island;
-    let start: Start = world::read_text(assets().join("data/dragon.ron")).unwrap();
-    let place = island.place(&start.place).expect("a place of the island");
+    let start = Definitions::read(&assets().join("data")).unwrap().new_dragon;
+    let place = island.place(&start.appears_at).expect("a place of the island");
     // Towards the sea, and half to the left and to the right of it. Inland there are trees and a slope.
     for turn in [-1.0, 0.0, 1.0] {
         let mut sim = begin(start.clone());
@@ -531,7 +538,7 @@ fn the_game_starts_on_solid_ground_from_where_one_can_fly() {
             sim.step(&[]);
         }
         let rests = sim.snapshot().of(PlayerId(1)).unwrap().clone();
-        assert!(rests.mass == start.mass && rests.pose.mode == Mode::Ground && rests.velocity.length() < 0.1, "{rests:?}");
+        assert!(rests.mass == start.new_mass && rests.pose.mode == Mode::Ground && rests.velocity.length() < 0.1, "{rests:?}");
         assert!(rests.pose.position.distance(place) < 10.0, "it slid to {}", rests.pose.position);
         // Run, leap and beat the wings.
         let aim = Quat::from_rotation_y(turn * TAU / 8.0) * island.info.cave.out;

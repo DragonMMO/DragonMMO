@@ -8,10 +8,14 @@ use serde::{Deserialize, Serialize};
 pub struct Definitions {
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
     pub diet: Diet,
+    /// The dragon that a new player gets.
+    pub new_dragon: NewDragon,
+    /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
+    pub weather: Weather,
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "59c71f00bab945fa";
+pub const FINGERPRINT: &str = "d2383116edfc2e01";
 
 /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -53,10 +57,45 @@ pub struct Diet {
     pub drink_seconds: f32,
 }
 
+/// The dragon that a new player gets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct NewDragon {
+    /// How heavy it is, which also says how old it is. A hatchling has 625, and an adult 4913. With more of it, a new
+    /// dragon is older, larger and stronger.
+    pub new_mass: f32,
+    /// Where on the island it appears. An adult doesn't fit into the nest.
+    pub appears_at: String,
+}
+
+/// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Weather {
+    /// How fast the wind blows, high above open ground. With more of it, clouds, waves and plants move faster.
+    pub wind_speed: f32,
+    /// Where the wind comes from: north at 0, east at 90, and so on. With more of it, the wind turns clockwise.
+    pub wind_from: f32,
+    /// How high above the sea clouds begin. With more of it, clouds hang higher.
+    pub cloud_base: f32,
+    /// How much of the sky has clouds. With more of it, more of the sky has clouds.
+    pub cloud_cover: f32,
+    /// How thick the haze is. At 1 the air is as clear as on Earth. With more of it, things far away fade more.
+    pub haze: f32,
+    /// The time of day at which a new world begins. With more of it, a new world begins later in the day.
+    pub begins_at_hour: f32,
+    /// How long a day of the game lasts in real time. With more of it, the sun moves more slowly.
+    pub day_minutes: f32,
+}
+
 #[cfg(feature = "ecs")]
 impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
     pub fn insert_into(&self, world: &mut bevy_ecs::prelude::World) {
         world.insert_resource(self.diet);
+        world.insert_resource(self.new_dragon.clone());
+        world.insert_resource(self.weather);
     }
 }

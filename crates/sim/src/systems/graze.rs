@@ -5,9 +5,11 @@ use dragon_core::glam::Vec3Swizzles;
 use flight::anatomy::SCALE;
 use protocol::sheep::Doing;
 
+use crate::body::Body;
 use crate::burn::Fire;
+use crate::components::Clock;
 use crate::sheep::{Flocks, LOOKS, Mate, Sheep, Threat, burning};
-use crate::{Body, Clock, Id, Land};
+use crate::{Id, Land};
 
 pub(crate) fn run(
     land: Res<Land>,

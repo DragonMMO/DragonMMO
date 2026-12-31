@@ -4,11 +4,13 @@ use bevy_ecs::prelude::*;
 use dragon_core::{TICK, smoothstep};
 use flight::Limb;
 
+use crate::body::Body;
 use crate::breath::{Breath, OPEN};
 use crate::burn::Fire;
+use crate::components::Clock;
 use crate::hunt::{GLOWS, Hunting, Loose};
 use crate::sheep::Sheep;
-use crate::{Body, Clock, Id, Land};
+use crate::{Id, Land};
 
 pub(crate) fn run(
     (hunting, clock, land, ground): (Res<Hunting>, Res<Clock>, Res<Land>, Res<Fire>),

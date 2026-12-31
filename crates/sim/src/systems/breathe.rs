@@ -4,12 +4,14 @@ use bevy_ecs::prelude::*;
 use dragon_core::glam::Vec3;
 use dragon_core::{TICK, smoothstep};
 
+use crate::Land;
+use crate::body::Body;
 use crate::breath::{Breath, EASE, Mouth, Spray, within};
+use crate::components::Intent;
 use crate::hunt::Hunt;
-use crate::{Body, Land, Wish};
 
-pub(crate) fn run(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
-    all.par_iter_mut().for_each(|(wish, body, hunt, mut breath)| {
+pub(crate) fn run(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Intent, &Body, &Hunt, &mut Breath)>) {
+    all.par_iter_mut().for_each(|(intent, body, hunt, mut breath)| {
         let breath = &mut *breath;
         let dt = TICK as f32;
         let mouth = Mouth::new(&body.dragon.pose(), &body.anatomy, body.dragon.velocity);
@@ -17,14 +19,14 @@ pub(crate) fn run(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Bo
         let island = &land.island;
         let dry = island.in_cave(mouth.at) || island.water(mouth.at.x, mouth.at.z).is_none_or(|level| mouth.at.y > f64::from(level));
         breath.empty = breath.recharging(spray.least);
-        let wants = breath.wish && dry && !breath.empty;
+        let wants = intent.breathes && dry && !breath.empty;
 
         let pace = body.anatomy.growth.sqrt();
         let step = dt / (EASE * pace);
         let strength = (breath.now.length() + if wants { step } else { -step }).clamp(0.0, 1.0);
         let change = if wants { -strength / spray.lasts } else { 1.0 / spray.refills };
         breath.reserve = (breath.reserve + change * dt / pace).clamp(0.0, 1.0);
-        let aim = if wish.0.aim.is_finite() { wish.0.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
+        let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
         // It bends towards the sheep that the player looks at.
         let bends = hunt.sees.map_or(Vec3::ZERO, |(at, velocity)| {
             let (way, left) = spray.meets(&body.anatomy, &mouth, at, velocity);

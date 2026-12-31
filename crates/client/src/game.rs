@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use defs::Weather;
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
 use glam::DVec3;
@@ -18,7 +19,6 @@ use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::link::Link;
 use crate::sound::Sounds;
@@ -70,7 +70,7 @@ fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
         let numbers = Numbers::read(&assets.join("data"))?;
-        let (weather, spray) = (numbers.weather.clone(), numbers.spray.clone());
+        let (weather, spray) = (numbers.defs.weather, numbers.spray.clone());
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
         let trunks = Arc::new(Trunks::new(&island, &nature));
@@ -255,7 +255,7 @@ impl Game {
     pub fn reload(&mut self) -> std::io::Result<()> {
         let numbers = Numbers::read(&self.assets.join("data"))?;
         self.family = family(&self.assets, &self.scene.island)?;
-        (self.spray, self.weather) = (numbers.spray.clone(), numbers.weather.clone());
+        (self.spray, self.weather) = (numbers.spray.clone(), numbers.defs.weather);
         self.simulation.tune(numbers);
         Ok(())
     }
@@ -273,7 +273,10 @@ impl Game {
     }
 
     pub fn load(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        let save = Save::from_bytes(&std::fs::read(save_path()?)?)?;
+        // Without a save of this version, an older one at least says which version it has.
+        let before = data_folder()?.join("world.save");
+        let path = Some(save_path()?).filter(|path| path.exists() || !before.exists()).unwrap_or(before);
+        let save = Save::from_bytes(&std::fs::read(path)?)?;
         self.simulation.load(&save);
         // Snapshots only bring what is new.
         self.burns = self.simulation.burns().clone();
@@ -287,7 +290,7 @@ impl Game {
 }
 
 fn save_path() -> Result<PathBuf, &'static str> {
-    Ok(data_folder()?.join("world.save"))
+    Ok(data_folder()?.join(format!("world-{}.save", Save::VERSION)))
 }
 
 pub fn data_folder() -> Result<PathBuf, &'static str> {

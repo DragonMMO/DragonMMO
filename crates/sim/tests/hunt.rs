@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, Diet};
+use defs::{Definitions, Diet, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::Mind;
@@ -11,7 +11,7 @@ use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::sheep::Doing;
 use protocol::{Command, Dragon, Limb, Mode, Order, Sheep, Snapshot, Steer};
 use sim::sheep::Flock;
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -55,12 +55,16 @@ impl Play {
     fn with(mass: f32, away: f64, high: f64, flocks: impl Fn(&[Flock]) -> Vec<Flock>) -> Self {
         let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
         let numbers = Numbers::read(&assets().join("data")).unwrap();
-        let start = Start { mass, place: "meadow".into() };
+        let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let flocks = Flocks { flocks: flocks(&numbers.flocks.flocks), ..numbers.flocks.clone() };
         let at = flocks.flocks[0].at;
         // Hungry enough for a whole sheep.
         let diet = Diet { begins_fed: 0.3, ..numbers.defs.diet };
-        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, defs: Definitions { diet }, ..numbers });
+        let mut sim = Simulation::new(
+            land(),
+            Reflexes(Arc::new(mind)),
+            Numbers { flocks, defs: Definitions { diet, new_dragon, ..numbers.defs.clone() }, ..numbers },
+        );
         let island = land().island;
         let at = DVec3::new(at.0, 0.0, at.1 + away);
         let at = at.with_y(f64::from(island.height(at.x, at.z)) + high);

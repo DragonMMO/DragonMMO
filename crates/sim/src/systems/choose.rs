@@ -5,18 +5,20 @@ use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, TICK, smoothstep};
 use flight::{Limb, Mode, Style};
 
+use crate::body::Body;
+use crate::components::Intent;
 use crate::hunt::{Hunt, Hunting};
 use crate::place::Place;
 use crate::sheep::Sheep;
-use crate::{Body, Id, Land, Wish};
+use crate::{Id, Land};
 
 pub(crate) fn run(
     hunting: Res<Hunting>,
     land: Res<Land>,
     sheep: Query<(&Id, &Sheep), Without<Body>>,
-    mut dragons: Query<(&Id, &Wish, &Body, &mut Hunt)>,
+    mut dragons: Query<(&Id, &Intent, &Body, &mut Hunt)>,
 ) {
-    for (id, wish, body, mut hunt) in &mut dragons {
+    for (id, intent, body, mut hunt) in &mut dragons {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.left = (hunt.left - TICK as f32).max(0.0);
@@ -28,7 +30,7 @@ pub(crate) fn run(
         }
 
         // The middle of the picture is a little below where the dragon flies.
-        let aim = if wish.0.aim.is_finite() { wish.0.aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
+        let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
         let down = aim.y.clamp(-1.0, 1.0).asin() - hunting.below;
         let flat = aim.with_y(0.0).normalize_or(dragon.ahead());
         let aim = flat * down.cos() + Vec3::Y * down.sin();
@@ -52,7 +54,7 @@ pub(crate) fn run(
         };
 
         let reaches = dragon.grasp.reaches();
-        let wants = (hunt.wish || hunt.left > 0.0) && !hunt.spent || reaches && !flies;
+        let wants = (intent.hunts || hunt.left > 0.0) && !hunt.spent || reaches && !flies;
         let old = hunt.prey.and_then(|prey| sheep.iter().find(|(id, _)| id.0 == prey)).map(|(_, sheep)| sheep);
         let old = old.filter(|sheep| sheep.held().is_none());
         // Something in the air doesn't wait.
@@ -106,7 +108,7 @@ pub(crate) fn run(
 
         // Whoever leaps does that first.
         if wants
-            && wish.0.up <= 0.5
+            && intent.steer.up <= 0.5
             && let Some((_, prey)) = sheep.iter().find(|(id, _)| Some(id.0) == hunt.prey)
             && !own(prey)
         {

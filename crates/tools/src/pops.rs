@@ -4,9 +4,9 @@
 use std::error::Error;
 use std::path::Path;
 
+use defs::Definitions;
 use rayon::prelude::*;
 use render::{Frame, Quality, Renderer, Scene, Settings};
-use world::wind::Weather;
 
 use crate::{picture, speed};
 
@@ -64,7 +64,7 @@ pub fn find(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
 }
 
 fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box<dyn Error>> {
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let settings = Settings { budget: 0.0, ..quality.into() };
     let full = settings.scale;
     let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), scene, settings)?;

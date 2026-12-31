@@ -1,15 +1,17 @@
 //! Every now and then another one joins a flock that lost some, while no dragon is there to see it.
 
 use bevy_ecs::prelude::*;
+use dragon_core::TICK;
 use dragon_core::glam::{DVec2, Vec3Swizzles};
-use dragon_core::{EntityId, TICK};
 use protocol::sheep::Kind;
 
 use crate::births::Spawner;
+use crate::body::Body;
 use crate::components::SheepEntity;
+use crate::components::{Clock, NextId};
 use crate::hunt::Hunting;
 use crate::sheep::{Flocks, Sheep, appear};
-use crate::{Body, Clock, Id, Land, NextId};
+use crate::{Id, Land};
 
 pub(crate) fn run(
     (land, flocks, hunting, clock): (Res<Land>, Res<Flocks>, Res<Hunting>, Res<Clock>),
@@ -33,8 +35,7 @@ pub(crate) fn run(
         let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
         let taken: Vec<DVec2> = own().map(|sheep| sheep.position.xz()).collect();
         if let Some(sheep) = appear(&land, &flocks, number, kind, flock.roam, &taken, clock.tick as i32) {
-            born.spawn((Id(EntityId(next.0)), sheep));
-            next.0 += 1;
+            born.spawn((Id(next.take()), sheep));
         }
     }
 }

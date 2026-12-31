@@ -324,7 +324,7 @@ impl Burning {
                 }
             }
         }
-        let wind = frame.weather.blowing();
+        let wind = world::wind::blowing(frame.weather);
         for column in columns(&smoke, &lights, eye) {
             let flames = rising(&column, wind);
             if flames.seen(&view.sides, eye) {

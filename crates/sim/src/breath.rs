@@ -222,8 +222,6 @@ impl Jets {
 /// What a dragon has left to breathe, and what it does with it.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Breath {
-    /// Whether it wants to.
-    pub wish: bool,
     /// What is left, from 0 to 1.
     pub reserve: f32,
     /// It ran out, and has to wait for some more.
@@ -244,7 +242,7 @@ impl Breath {
 
 impl Default for Breath {
     fn default() -> Self {
-        Self { wish: false, reserve: 1.0, empty: false, now: Vec3::ZERO, bends: Vec3::ZERO, jet: Jet::default() }
+        Self { reserve: 1.0, empty: false, now: Vec3::ZERO, bends: Vec3::ZERO, jet: Jet::default() }
     }
 }
 
@@ -258,6 +256,7 @@ mod tests {
     use std::path::Path;
     use std::sync::{Arc, OnceLock};
 
+    use defs::NewDragon;
     use dragon_core::PlayerId;
     use flight::Mind;
     use flight::anatomy::{ADULT, HATCHLING};
@@ -267,7 +266,7 @@ mod tests {
     use world::trunks::Trunks;
 
     use super::*;
-    use crate::{Numbers, Reflexes, Simulation, Start};
+    use crate::{Numbers, Reflexes, Simulation};
 
     #[test]
     fn the_jet_stays_near_where_the_head_points() {
@@ -308,8 +307,8 @@ mod tests {
     fn simulation(mass: f32, at: DVec3) -> Simulation {
         let data = assets().join("data");
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-        let start = Start { mass, place: "meadow".into() };
-        let numbers = Numbers { start, flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+        let mut numbers = Numbers { flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+        numbers.defs.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let mut sim = Simulation::new(land(), mind, numbers);
         sim.step(&[order(Command::Join), order(Command::Move(at))]);
         sim

@@ -1,0 +1,13 @@
+14
+DragonEntity.Id { crate::Id }
+DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
+DragonEntity.Body { crate::body::Body }
+DragonEntity.Breath { crate::breath::Breath }
+DragonEntity.Hunt { crate::hunt::Hunt }
+DragonEntity.Needs { fed: f32, water: f32 }
+DragonEntity.Pilot { crate::Pilot }
+SheepEntity.Id { crate::Id }
+SheepEntity.Sheep { crate::sheep::Sheep }
+Clock { tick: u64, hour: f64 }
+Fire { crate::burn::Fire }
+NextId { next: u64 }

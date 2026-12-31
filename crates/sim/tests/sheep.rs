@@ -3,13 +3,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::NewDragon;
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec2, DVec3, Vec3Swizzles};
 use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::sheep::{Doing, Kind, Sheep};
 use protocol::{Command, Order};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -38,9 +39,10 @@ fn flocks() -> Flocks {
 fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
-    let start = Start { mass: ADULT, place: "nest".into() };
-    let numbers = Numbers::read(&assets().join("data")).unwrap();
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers })
+    let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
+    let mut numbers = Numbers::read(&assets().join("data")).unwrap();
+    numbers.defs.new_dragon = new_dragon;
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { flocks, ..numbers })
 }
 
 fn order(command: Command) -> Order {

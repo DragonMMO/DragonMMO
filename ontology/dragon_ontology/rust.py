@@ -288,7 +288,7 @@ def saved(o: Ontology) -> list[str]:
         out.append(
             f"{doc(f'Everything that a save keeps of it. {entity.comment}')}"
             f"#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\npub(crate) struct {entity.name} {{\n{fields}}}\n\n"
-            f"impl {entity.name} {{\n"
+            f"#[allow(clippy::clone_on_copy)] // Some components are only a number.\nimpl {entity.name} {{\n"
             f"    /// All of them in a world, sorted by their ids.\n"
             f"    pub fn all(world: &mut World) -> Vec<Self> {{\n"
             f"        let mut all = world.query::<({query})>();\n"
@@ -297,6 +297,15 @@ def saved(o: Ontology) -> list[str]:
             f"    pub fn spawn(self, world: &mut World) {{\n        let Self {{ {names} }} = self;\n"
             f"        {'let mut new = ' if may else ''}world.spawn(({bundle}));\n{inserts}    }}\n}}\n"
         )
+    states = [c for c in o.of_root("WorldState") if o._marked(c.uri, o_term("saved"))]
+    fields = "".join(f"pub {snake(c.name)}: {path_of(c)},\n" for c in states)
+    reads = ", ".join(f"{snake(c.name)}: world.resource::<{path_of(c)}>().clone()" for c in states)
+    inserts = "".join(f"world.insert_resource(self.{snake(c.name)});\n" for c in states)
+    out.append(
+        "/// Everything that a save keeps of the world itself.\n#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\n"
+        f"pub(crate) struct SavedWorld {{\n{fields}}}\n\nimpl SavedWorld {{\npub fn of(world: &World) -> Self {{\nSelf {{ {reads} }}\n}}\n\n"
+        f"pub fn insert_into(self, world: &mut World) {{\n{inserts}}}\n}}\n"
+    )
     return out
 
 

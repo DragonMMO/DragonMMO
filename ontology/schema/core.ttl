@@ -99,6 +99,8 @@ dragon:single a owl:AnnotationProperty ; rdfs:comment "On a definition: true whe
 dragon:calledBy a owl:AnnotationProperty ; rdfs:comment "On a definition: the field by which the game's code calls an entry when another one refers to it." .
 dragon:onlyForTheClient a owl:AnnotationProperty ; rdfs:comment "On a definition: true when only the client program knows it, and not the simulation." .
 dragon:onlyForTheBuild a owl:AnnotationProperty ; rdfs:comment "On a definition: true when the game doesn't get it. The build or another entry uses it." .
+dragon:readBy a owl:AnnotationProperty ; rdfs:comment "On a definition that is only for the build: what the build does with it, when no other entry refers to it." .
+dragon:listedAs a owl:AnnotationProperty ; rdfs:comment "On a definition: what the code calls the list of all entries, when that is not its name with an s." .
 dragon:needsRestart a owl:AnnotationProperty ; rdfs:comment "On a definition: why a change only counts after a restart. All others count as soon as F5 reads them again." .
 dragon:checksItself a owl:AnnotationProperty ; rdfs:comment "On a definition: true when the entries need an order that a check of the build looks after." .
 
@@ -116,6 +118,7 @@ dragon:handWritten a owl:AnnotationProperty ; rdfs:comment "On a component or a 
 dragon:beginsEmpty a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: true when a new one starts with nothing in it." .
 dragon:writersBecause a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: why more than one system may change it." .
 dragon:usedBesides a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world that no system touches: who does." .
+dragon:saved a owl:AnnotationProperty ; rdfs:comment "On a state of the world: true when a save keeps it." .
 dragon:has a owl:AnnotationProperty ; rdfs:comment "On an entity: the components that every one has, in the order in which a save writes them." .
 dragon:mayHave a owl:AnnotationProperty ; rdfs:comment "On an entity: components that only some have." .
 

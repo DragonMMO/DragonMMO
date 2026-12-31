@@ -5,6 +5,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::{Definitions, NewDragon};
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3};
@@ -17,7 +18,6 @@ use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::{picture, shots};
 
@@ -554,7 +554,7 @@ fn flocks(
 
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
     let scene = shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
     let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
@@ -570,8 +570,12 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     for scene_now in SCENES.iter().filter(|scene| names.is_empty() || names.iter().any(|name| *name == scene.name)) {
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
-        let start = sim::Start { mass, place: "nest".into() };
-        let mut simulation = Simulation::new(land.clone(), mind.clone(), Numbers { start, ..numbers.clone() });
+        let new_dragon = NewDragon { new_mass: mass, appears_at: "nest".into() };
+        let mut simulation = Simulation::new(
+            land.clone(),
+            mind.clone(),
+            Numbers { defs: Definitions { new_dragon, ..numbers.defs.clone() }, ..numbers.clone() },
+        );
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let order = |command| Order { player: ME, command };

@@ -36,7 +36,7 @@ impl World {
     /// Some numbers of each feature that can change while the game runs, as F5 does it.
     pub fn retuned(&self) -> Numbers {
         let mut numbers = self.numbers.clone();
-        numbers.weather.day_minutes = 10.0;
+        numbers.defs.weather.day_minutes = 10.0;
         numbers.defs.diet.full_belly_minutes = 0.5;
         numbers.defs.diet.full_drink_minutes = 4.0;
         numbers.spray.lasts = 3.0;

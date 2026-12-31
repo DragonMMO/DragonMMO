@@ -9,16 +9,16 @@ use flight::pilot::unit;
 use flight::{Dragon, Limb, Mode};
 
 use crate::births::Remover;
-use crate::breath::Breath;
-use crate::components::{Needs, SheepEntity};
+use crate::body::Body;
+use crate::components::{Intent, Needs, SheepEntity};
 use crate::hunt::{Hunt, Hunting, Loose};
 use crate::sheep::Sheep;
-use crate::{Body, Id, Land, Wish};
+use crate::{Id, Land};
 
 pub(crate) fn run(
     (hunting, diet, land): (Res<Hunting>, Res<Diet>, Res<Land>),
     mut gone: Remover<SheepEntity>,
-    mut dragons: Query<(&Id, &Wish, &mut Body, &mut Hunt, &mut Needs, &Breath)>,
+    mut dragons: Query<(&Id, &Intent, &mut Body, &mut Hunt, &mut Needs)>,
     mut sheep: Query<(Entity, &Id, &mut Sheep), Without<Body>>,
 ) {
     // In a fixed order, or a save would decide who is first.
@@ -44,7 +44,7 @@ pub(crate) fn run(
         sheep.fall(&land, &hunting);
     }
 
-    for (id, wish, body, hunt, needs, breath) in &mut dragons {
+    for (id, intent, body, hunt, needs) in &mut dragons {
         let id = id.0;
         let Body { anatomy, dragon, .. } = &mut **body;
         let hunt = &mut **hunt;
@@ -59,7 +59,7 @@ pub(crate) fn run(
             loose.held = Some((id, limb));
             loose.off = dragon.hold(anatomy, limb).1.inverse() * gap;
             (loose.by, loose.since, loose.lies) = (Some(id), 0.0, 0.0);
-            (hunt.kept, hunt.eats, hunt.spent, hunt.pressed) = (hunt.wish.then_some(0.0), false, true, false);
+            (hunt.kept, hunt.eats, hunt.spent, hunt.pressed) = (intent.hunts.then_some(0.0), false, true, false);
         }
 
         // The key.
@@ -67,9 +67,9 @@ pub(crate) fn run(
         let paw = [Limb::Right, Limb::Left].into_iter().find(|&limb| has(limb, dragon));
         // Whoever presses it during a toss already means the catch after that.
         let holds = paw.is_some() || has(Limb::Jaws, dragon) && !dragon.grasp.tosses();
-        hunt.kept = hunt.kept.filter(|_| hunt.wish && holds).map(|kept| kept + TICK as f32);
+        hunt.kept = hunt.kept.filter(|_| intent.hunts && holds).map(|kept| kept + TICK as f32);
         hunt.eats = holds && (hunt.eats || hunt.pressed || hunt.kept.is_some_and(|kept| kept > hunting.eats));
-        hunt.spent |= hunt.wish && holds;
+        hunt.spent |= intent.hunts && holds;
         if !dragon.grasp.tosses() {
             hunt.pressed = false;
         }
@@ -84,7 +84,7 @@ pub(crate) fn run(
             (hunt.eats, hunt.kept) = (false, None);
         }
         // For fire, and for a landing on all four feet, it takes what a paw has into its mouth.
-        let brings = paw.is_some() && !has(Limb::Jaws, dragon) && (breath.wish || dragon.mode == Mode::Air && wish.0.up < -0.1);
+        let brings = paw.is_some() && !has(Limb::Jaws, dragon) && (intent.breathes || dragon.mode == Mode::Air && intent.steer.up < -0.1);
         if hunt.eats || brings {
             dragon.grasp.eat(anatomy);
         }

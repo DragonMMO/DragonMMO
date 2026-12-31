@@ -505,6 +505,7 @@ dependencies = [
  "bevy_tasks",
  "claxon",
  "cpal",
+ "defs",
  "dragon_core",
  "flight",
  "glam 0.34.4",
@@ -2174,6 +2175,7 @@ dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
  "bytemuck",
+ "defs",
  "dragon_core",
  "glam 0.34.4",
  "png",
@@ -2653,6 +2655,7 @@ name = "tools"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "defs",
  "dragon_core",
  "flate2",
  "flight",
@@ -3444,6 +3447,7 @@ name = "world"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "defs",
  "dragon_core",
  "flate2",
  "glam 0.34.4",

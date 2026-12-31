@@ -1,34 +1,13 @@
 //! The weather and the sun. The wind moves clouds, waves, trees and grass, and nothing else: dragons fly
 //! as in still air.
 
+use defs::Weather;
 use glam::{Vec2, Vec3};
-use serde::{Deserialize, Serialize};
 
-/// The numbers in `assets/data/weather.ron`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Weather {
-    /// Metres per second, 10 m above open ground.
-    pub wind: f32,
-    /// Where it comes from, in degrees: 0 is north, 90 east.
-    pub from: f32,
-    /// Where clouds begin, in metres.
-    pub cloud_base: f32,
-    /// Share of the sky that has clouds, from 0 to 1.
-    pub cloud_cover: f32,
-    /// How thick the haze is, where 1 is clear air.
-    pub haze: f32,
-    /// The hour at which the world begins.
-    pub hour: f32,
-    /// Real minutes in a day of the game.
-    pub day_minutes: f32,
-}
-
-impl Weather {
-    /// Metres per second towards the east and the south.
-    pub fn blowing(&self) -> Vec2 {
-        let (s, c) = self.from.to_radians().sin_cos();
-        Vec2::new(-s, c) * self.wind
-    }
+/// Metres per second towards the east and the south.
+pub fn blowing(weather: &Weather) -> Vec2 {
+    let (s, c) = weather.wind_from.to_radians().sin_cos();
+    Vec2::new(-s, c) * weather.wind_speed
 }
 
 /// Points to the sun at an hour from 0 to 24, in late spring at 45° north.
@@ -57,8 +36,16 @@ mod tests {
 
     #[test]
     fn a_west_wind_blows_east() {
-        let weather = Weather { wind: 8.0, from: 270.0, cloud_base: 1100.0, cloud_cover: 0.3, haze: 1.0, hour: 10.0, day_minutes: 30.0 };
-        let blowing = weather.blowing();
+        let weather = Weather {
+            wind_speed: 8.0,
+            wind_from: 270.0,
+            cloud_base: 1100.0,
+            cloud_cover: 0.3,
+            haze: 1.0,
+            begins_at_hour: 10.0,
+            day_minutes: 30.0,
+        };
+        let blowing = blowing(&weather);
         assert!((blowing - Vec2::new(8.0, 0.0)).length() < 1e-4, "{blowing}");
     }
 }

@@ -1,6 +1,12 @@
 {
   "@context": {
     "@vocab": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "appearsAt": {
+      "@type": "@id"
+    },
+    "beginsAtHour": {
+      "@type": "xsd:double"
+    },
     "beginsFed": {
       "@type": "xsd:double"
     },
@@ -10,7 +16,19 @@
     "bellyHolds": {
       "@type": "xsd:double"
     },
+    "breathes": {
+      "@type": "xsd:boolean"
+    },
     "burntIsWorth": {
+      "@type": "xsd:double"
+    },
+    "cloudBase": {
+      "@type": "xsd:double"
+    },
+    "cloudCover": {
+      "@type": "xsd:double"
+    },
+    "dayMinutes": {
       "@type": "xsd:double"
     },
     "dragon": "https://github.com/DragonMMO/DragonMMO/ontology#",
@@ -29,8 +47,23 @@
     "fullDrinkMinutes": {
       "@type": "xsd:double"
     },
+    "haze": {
+      "@type": "xsd:double"
+    },
+    "hour": {
+      "@type": "xsd:double"
+    },
     "hungryBelow": {
       "@type": "xsd:double"
+    },
+    "hunts": {
+      "@type": "xsd:boolean"
+    },
+    "newMass": {
+      "@type": "xsd:double"
+    },
+    "next": {
+      "@type": "@id"
     },
     "onlyWith": {
       "@type": "@id"
@@ -50,11 +83,23 @@
     "removes": {
       "@type": "@id"
     },
+    "saveVersion": {
+      "@type": "xsd:integer"
+    },
+    "sent": {
+      "@type": "@id"
+    },
     "spawns": {
       "@type": "@id"
     },
     "starvingStrength": {
       "@type": "xsd:double"
+    },
+    "steer": {
+      "@type": "@id"
+    },
+    "tick": {
+      "@type": "@id"
     },
     "toastedIsWorth": {
       "@type": "xsd:double"
@@ -63,6 +108,12 @@
       "@type": "@id"
     },
     "water": {
+      "@type": "xsd:double"
+    },
+    "windFrom": {
+      "@type": "xsd:double"
+    },
+    "windSpeed": {
       "@type": "xsd:double"
     },
     "workCosts": {

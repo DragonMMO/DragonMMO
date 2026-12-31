@@ -10,6 +10,7 @@ mod picture;
 #[path = "../../sim/src/place.rs"]
 mod place;
 
+use defs::Definitions;
 use flight::{
     Anatomy, Around, Dragon, Floor, Pose, Poses, Steer,
     anatomy::{TAIL, WING},
@@ -25,7 +26,7 @@ use std::{
     process::{Command, Stdio},
     sync::Arc,
 };
-use world::{island::Island, skin::Skin, trunks::Trunks, wind::Weather};
+use world::{island::Island, skin::Skin, trunks::Trunks};
 
 // Shot 9 is the five-second alternate opening. It replaces shots 0-2.
 const FRAMES: [i32; 10] = [240, 150, 180, 210, 270, 270, 210, 180, 330, 300];
@@ -319,7 +320,7 @@ fn main() -> Result<()> {
     };
     let island = &scene.island;
     let trunks = Trunks::new(island, &scene.nature);
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let actors: Vec<Actor> = world::read_text("assets/data/lookout.ron")?;
     let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;

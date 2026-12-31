@@ -222,10 +222,8 @@ pub(crate) fn settle(world: &mut World) {
             let new = appear(&land, &flocks, number, kind, wide, &taken, (number * 1000 + i) as i32);
             let Some(sheep) = new else { continue };
             taken.push(sheep.position.xz());
-            let id = &mut world.resource_mut::<NextId>().0;
-            let new = EntityId(*id);
-            *id += 1;
-            world.spawn((Id(new), sheep));
+            let id = Id(world.resource_mut::<NextId>().take());
+            world.spawn((id, sheep));
         }
     }
 }

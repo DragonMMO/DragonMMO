@@ -1,0 +1,32 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheWeather", "@type": "dragon:Weather",
+      "summary": "A fresh morning with some clouds and a wind from the west.",
+      "windSpeed": 8.0,
+      "windFrom": 262.0,
+      "cloudBase": 1350.0,
+      "cloudCover": 0.42,
+      "haze": 1.2,
+      "beginsAtHour": 9.5,
+      "dayMinutes": 40.0
+    },
+    {
+      "@id": "dragon:TheNewDragon", "@type": "dragon:NewDragon",
+      "summary": "An adult on the rim of the canyon, because growing up isn't in the game yet.",
+      "newMass": 4913.0,
+      "appearsAt": "dragon:Place_Plateau"
+    },
+    {
+      "@id": "dragon:Place_Plateau", "@type": "dragon:Place",
+      "summary": "The rim of the red tableland, with the canyon below.",
+      "placeName": "plateau"
+    },
+    {
+      "@id": "dragon:TheSaveFormat", "@type": "dragon:SaveFormat",
+      "summary": "Versions up to 13 are those from before there was an ontology.",
+      "saveVersion": 14
+    }
+  ]
+}

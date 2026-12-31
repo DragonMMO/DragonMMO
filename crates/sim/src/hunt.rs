@@ -61,8 +61,7 @@ impl Hunting {
 /// What a dragon has in mind.
 #[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Hunt {
-    /// Whether the key is down, and whether that is new.
-    pub wish: bool,
+    /// Whether the key went down since the last tick that could do something about it.
     pub pressed: bool,
     /// Seconds that a short press still counts.
     pub left: f32,
@@ -89,15 +88,9 @@ pub(crate) struct Hunt {
 }
 
 impl Hunt {
-    pub fn press(&mut self, on: bool) {
-        if on && !self.wish {
-            (self.pressed, self.spent, self.left) = (true, false, TAP);
-        }
-        self.wish = on;
-    }
-
-    pub fn let_go(&mut self) {
-        self.drops = true;
+    /// The key goes down.
+    pub fn press(&mut self) {
+        (self.pressed, self.spent, self.left) = (true, false, TAP);
     }
 }
 
