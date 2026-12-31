@@ -1,0 +1,361 @@
+//! As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it.
+//! This runs the game as it is, only without its window, and measures what each part of it costs.
+//!
+//!     cargo run --release -p client --example crowd -- [word]...
+//!
+//! A number is how many dragons there are, `low`, `medium` and `high` are how to draw them, and there can be
+//! several of each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes
+//! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
+//! back, and `behind` shows all dragons instead. Without words, 1, 64 and 128 dragons fly on High. Each run takes
+//! half a minute. Let nothing else run meanwhile.
+
+#[allow(unused)]
+#[path = "../src/eye.rs"]
+mod eye;
+#[allow(unused)]
+#[path = "../src/game.rs"]
+mod game;
+#[allow(unused)]
+#[path = "../src/link.rs"]
+mod link;
+#[path = "../../tools/src/picture.rs"]
+mod picture;
+#[allow(unused)]
+#[path = "../src/sound/mod.rs"]
+mod sound;
+
+use std::error::Error;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
+use dragon_core::{PlayerId, TICK};
+use flight::Mind;
+use glam::{DVec3, Vec3};
+use protocol::{Command, Mode, Order, Snapshot, Steer};
+use render::{Camera, Frame, Quality, Renderer};
+use sim::breath::{Jets, OPEN};
+use sim::{Land, Numbers, Reflexes, Simulation};
+use world::burns::Burns;
+use world::island::Island;
+use world::trunks::Trunks;
+
+use eye::{Eye, Followed};
+use game::Game;
+
+/// East and south of where the last row begins. From here to the north lies the largest forest of the island:
+/// 9,100 trees on 480 by 830 m.
+const START: [f64; 2] = [-2240.0, 2740.0];
+/// Dragons in a row, and metres to the next one and to the next row. An adult is 25 m wide.
+const ROW: usize = 16;
+const APART: [f64; 2] = [30.0, 26.0];
+/// Metres per second.
+const PACE: f64 = 36.0;
+/// Metres above the trees: at first, and at the end of the dive in which they begin to breathe.
+const ABOVE: [f64; 2] = [42.0, 5.0];
+
+/// Ticks. First they turn to the north high up. Then they are put in their rows, and from `FIRE` on nobody
+/// lets go of the button. A full breath lasts for 7 s, and then all of them have to wait for more.
+const ROWS: usize = 240;
+const DRAWN: usize = 300;
+const FIRE: usize = 480;
+const PHASES: [(&str, Range<usize>); 3] = [("all fly", 360..FIRE), ("all breathe", FIRE + 30..900), ("forest burns", 930..1200)];
+const TICKS: usize = 1200;
+
+/// The way of the whole crowd is north.
+const NORTH: DVec3 = DVec3::NEG_Z;
+
+fn order(player: usize, command: Command) -> Order {
+    Order { player: PlayerId(player as _), command }
+}
+
+/// The place of a player in the crowd: metres to the right and ahead of the middle of the last row. The first
+/// player, who has the camera, is there.
+fn slot(player: usize, count: usize) -> [f64; 2] {
+    let wide = ROW.min(count);
+    let (row, column) = ((player - 1) / wide, (player - 1) % wide);
+    // From the middle to both sides.
+    let side = column.div_ceil(2) as f64 * if column % 2 == 1 { 1.0 } else { -1.0 };
+    let shift = if row % 2 == 1 { 0.5 } else { 0.0 };
+    [(side + shift) * APART[0], row as f64 * APART[1]]
+}
+
+/// Metres that the last row has gone after so many ticks.
+fn way(tick: usize) -> f64 {
+    tick.saturating_sub(ROWS) as f64 * TICK * PACE
+}
+
+/// Metres above the trees that they want to be.
+fn above(tick: usize) -> f64 {
+    let dive = (tick.saturating_sub(FIRE - 150) as f64 / 210.0).min(1.0);
+    ABOVE[0] + (ABOVE[1] - ABOVE[0]) * dive
+}
+
+/// The highest ground or tree around a place.
+fn top(land: &Land, x: f64, z: f64) -> f64 {
+    let p = DVec3::new(x, 0.0, z);
+    let ground = f64::from(land.island.height(x, z));
+    land.trunks.top(p, 12.0).map_or(ground, |tree| tree.max(ground))
+}
+
+/// What all players send in a tick.
+fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize) -> Vec<Order> {
+    let mut all = Vec::new();
+    for player in 1..=count {
+        let [right, ahead] = slot(player, count);
+        let place = DVec3::new(START[0] + right, 0.0, START[1] - ahead - way(tick));
+        let mut say = |command| all.push(order(player, command));
+        if tick == 0 {
+            say(Command::Join);
+            say(Command::Move(place.with_y(600.0)));
+        }
+        if tick < ROWS {
+            say(Command::Steer(Steer { aim: NORTH.as_vec3(), ..Default::default() }));
+            continue;
+        }
+        if tick == ROWS {
+            say(Command::Move(place.with_y(top(land, place.x, place.z) + above(tick))));
+        }
+        if tick == FIRE {
+            say(Command::Breathe(true));
+        }
+        let Some(me) = now.and_then(|now| now.of(PlayerId(player as _))) else { continue };
+        let (at, speed) = (me.pose.position, me.velocity.as_dvec3());
+        let trees = [0.0, 25.0, 50.0].map(|far| top(land, at.x, at.z - far)).into_iter().fold(f64::MIN, f64::max);
+        let (off, low) = (place - at, trees + above(tick) - at.y);
+        // While they breathe they look down into the forest, until they are close above it.
+        let down = if tick >= FIRE && low < 4.0 { -0.12 } else { 0.0 };
+        let aim = NORTH
+            + DVec3::X * ((off.x - speed.x) / 60.0).clamp(-0.4, 0.4)
+            + DVec3::Y * ((low - 0.5 * speed.y) / 40.0 + down).clamp(-0.4, 0.4);
+        let late = -off.z;
+        say(Command::Steer(Steer {
+            aim: aim.normalize().as_vec3(),
+            walk: Vec3::ZERO,
+            ahead: (0.5 + late / 12.0).clamp(-1.0, 1.0) as f32,
+            up: 0.0,
+            burst: late > 10.0 || low > 12.0,
+        }));
+    }
+    all
+}
+
+/// Numbers by name, for each phase.
+#[derive(Default)]
+struct Table(Vec<(String, [Vec<f64>; PHASES.len()])>);
+
+impl Table {
+    fn add(&mut self, tick: usize, name: &str, number: f64) {
+        let Some(phase) = PHASES.iter().position(|(_, ticks)| ticks.contains(&tick)) else { return };
+        let row = self.0.iter().position(|row| row.0 == name).unwrap_or_else(|| {
+            self.0.push((name.into(), Default::default()));
+            self.0.len() - 1
+        });
+        self.0[row].1[phase].push(number);
+    }
+
+    /// Adds the milliseconds since `start`, and gives the time now.
+    fn took(&mut self, tick: usize, name: &str, start: Instant) -> Instant {
+        let now = Instant::now();
+        self.add(tick, name, (now - start).as_secs_f64() * 1000.0);
+        now
+    }
+
+    fn print(&mut self, title: &str) {
+        print!("\n{title:26}");
+        PHASES.iter().for_each(|(name, _)| print!("{name:>22}"));
+        println!();
+        for (name, phases) in &mut self.0 {
+            print!("  {name:24}");
+            for numbers in phases {
+                numbers.sort_by(f64::total_cmp);
+                let at = |share: f64| numbers.get(((numbers.len().max(1) - 1) as f64 * share) as usize).copied().unwrap_or(0.0);
+                print!("{:>12.2} {:>9.2}", at(0.5), at(0.95));
+            }
+            println!();
+        }
+    }
+}
+
+/// Runs only the simulation, as a server would, and gives all that the players sent.
+fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
+    let data = Path::new("assets/data");
+    let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
+    let numbers = Numbers::read(data)?;
+    let spray = numbers.spray.clone();
+    let mut simulation = Simulation::new(land.clone(), mind, numbers);
+    let (mut jets, mut burns) = (Jets::default(), Burns::default());
+    let mut table = Table::default();
+    let mut sent = Vec::new();
+    let mut now: Option<Snapshot> = None;
+    let (mut fly, mut breathe, mut close) = (usize::MAX, usize::MAX, usize::MAX);
+    for tick in 0..TICKS {
+        let all = orders(land, now.as_ref(), tick, count);
+        let start = Instant::now();
+        simulation.step(&all);
+        let next = table.took(tick, "tick, ms", start);
+        let snapshot = simulation.snapshot();
+        table.took(tick, "snapshot, ms", next);
+        let bytes = postcard::to_stdvec(&snapshot)?.len() as f64;
+        table.add(tick, "snapshot, kB", bytes / 1000.0);
+        // Each client makes the drops of all dragons again.
+        let start = Instant::now();
+        jets.follow(&spray, land, &snapshot);
+        table.took(tick, "drops in a client, ms", start);
+        burns.follow(&snapshot.lit, snapshot.tick);
+        table.add(tick, "drops of fire", snapshot.dragons.iter().map(|dragon| jets.of(dragon.id).len()).sum::<usize>() as f64);
+        table.add(tick, "trees that burned", burns.trees().0.len() as f64);
+        if tick >= PHASES[0].1.start {
+            fly = fly.min(snapshot.dragons.iter().filter(|dragon| dragon.pose.mode == Mode::Air).count());
+            let near = |(dragon, player): &(&protocol::Dragon, usize)| {
+                let [right, ahead] = slot(*player, count);
+                let off = dragon.pose.position - DVec3::new(START[0] + right, 0.0, START[1] - ahead - way(tick));
+                off.x.hypot(off.z) < 50.0
+            };
+            close = close.min(snapshot.dragons.iter().zip(1..).filter(near).count());
+        }
+        if PHASES[1].1.contains(&tick) {
+            breathe = breathe.min(snapshot.dragons.iter().filter(|dragon| dragon.breath.length() >= OPEN).count());
+        }
+        now = Some(snapshot);
+        sent.push(all);
+    }
+    println!("\n{count} flying: at least {fly} in the air, {breathe} breathing, and {close} within 50 m of their places");
+    table.print("Server");
+    Ok(sent)
+}
+
+/// Where the picture is taken from.
+#[derive(Clone, Copy, PartialEq)]
+enum View {
+    /// Behind the dragon of the first player, as in the game.
+    Player,
+    /// Behind and above all of them.
+    All,
+}
+
+struct Show<'a> {
+    assets: &'a Path,
+    count: usize,
+    quality: Quality,
+    view: View,
+    folder: Option<&'a Path>,
+}
+
+/// Plays it again as the game does it, with everything that it does for a picture.
+fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
+    let mut game = Game::new(show.assets)?;
+    // Without a window, the renderer never draws fewer pixels to save time.
+    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &game.scene, show.quality.into())?;
+    let island = game.scene.island.clone();
+    let mut eye = Eye::new(0.0);
+    let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
+    for (tick, all) in sent.iter().enumerate() {
+        all.iter().for_each(|order| game.link.send(order.clone()));
+        let start = Instant::now();
+        let shown = game.pass(TICK);
+        let mut next = table.took(tick, "tick and messages", start);
+        let mut dragons = game.dragons(TICK as f32, &shown);
+        next = table.took(tick, "bones of dragons", next);
+        let followed = Followed::new(game.me(&shown));
+        eye.follow(None, &followed, TICK as f32);
+        let camera = match show.view {
+            View::Player => eye.look(&followed, &island, TICK),
+            View::All => behind(&island, tick, show.count),
+        };
+        dragons.extend(game.family(TICK as f32, camera.eye));
+        next = table.took(tick, "camera", next);
+        let fires = game.fires(&shown, &dragons);
+        next = table.took(tick, "fires", next);
+        let sheep = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
+        next = table.took(tick, "sheep", next);
+        if tick < DRAWN {
+            continue;
+        }
+        renderer.draw(&Frame {
+            camera,
+            hour: shown.hour,
+            time: shown.time,
+            weather: &game.weather,
+            dragons: &dragons,
+            sheep: &sheep,
+            fires: &fires,
+            burns: Some(&game.burns),
+            text: &[],
+        });
+        table.took(tick, "draw", next);
+        table.took(tick, "all of the processor", start);
+        renderer.wait();
+        // The first frames after a jump are not like the others.
+        let times = renderer.last_times();
+        passes.add(tick, "all of the card", times.iter().map(|time| f64::from(time.1)).sum());
+        times.iter().for_each(|(name, time)| passes.add(tick, name, f64::from(*time)));
+        for (name, [wanted, drawn]) in renderer.room() {
+            room.add(tick, &format!("{name}, wanted"), wanted as f64);
+            room.add(tick, &format!("{name}, drawn"), drawn as f64);
+        }
+        if let Some(folder) = show.folder
+            && [FIRE - 20, FIRE + 90, FIRE + 240, FIRE + 400, 1100].contains(&tick)
+        {
+            let ([width, height], pixels) = renderer.picture();
+            let view = if show.view == View::All { "all" } else { "player" };
+            let path = folder.join(format!("{}_{:?}_{view}_{tick}.png", show.count, show.quality).to_lowercase());
+            picture::write(&path, width as usize, height as usize, 4, &pixels)?;
+        }
+    }
+    let view = if show.view == View::All { "seen from behind all" } else { "seen by the player at the back" };
+    println!("\n{} dragons, {:?} at 1920x1080 on {}, {view}", show.count, show.quality, renderer.card());
+    table.print("Processor, ms");
+    passes.print("Card, ms");
+    room.print("Room in the renderer");
+    Ok(())
+}
+
+/// Sees the whole crowd and what it has set on fire.
+fn behind(island: &Island, tick: usize, count: usize) -> Camera {
+    let deep = slot(count, count)[1];
+    let z = START[1] - way(tick) + 90.0 + 0.45 * deep;
+    let ground = [0.0, 100.0, 200.0].map(|far| island.height(START[0], z - far)).into_iter().fold(f32::MIN, f32::max);
+    Camera { eye: DVec3::new(START[0], f64::from(ground) + 110.0, z), yaw: 0.0, pitch: -0.24, roll: 0.0, view: Camera::VIEW }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let (mut counts, mut qualities, mut folder, mut draws) = (Vec::new(), Vec::new(), None, true);
+    let mut view = View::Player;
+    for word in std::env::args().skip(1) {
+        match word.as_str() {
+            "low" => qualities.push(Quality::Low),
+            "medium" => qualities.push(Quality::Medium),
+            "high" => qualities.push(Quality::High),
+            "server" => draws = false,
+            "behind" => view = View::All,
+            _ => match word.split_once('=') {
+                Some(("folder", path)) => folder = Some(PathBuf::from(path)),
+                Some(("threads", threads)) => {
+                    let threads = threads.parse()?;
+                    ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(threads).build());
+                }
+                _ => counts.push(word.parse::<usize>()?.max(1)),
+            },
+        }
+    }
+    if counts.is_empty() {
+        counts = vec![1, 64, 128];
+    }
+    if qualities.is_empty() {
+        qualities.push(Quality::High);
+    }
+    let island = Arc::new(Island::load(Path::new("assets/island"))?);
+    let trunks = Arc::new(Trunks::new(&island, &world::read_text("assets/data/nature.ron")?));
+    let land = Land { island, trunks };
+    println!("Each phase has the usual number, and the one of the slowest twentieth.");
+    for count in counts {
+        let sent = serve(&land, count)?;
+        for &quality in qualities.iter().filter(|_| draws) {
+            play(&Show { assets: Path::new("assets"), count, quality, view, folder: folder.as_deref() }, &sent)?;
+        }
+    }
+    Ok(())
+}

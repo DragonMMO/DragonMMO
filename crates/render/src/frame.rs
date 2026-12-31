@@ -1011,6 +1011,18 @@ impl Renderer {
         std::array::from_fn(|i| totals[i * 8 + 5])
     }
 
+    /// What the last frame was asked to show, and how much of that there was room for. Only for measurements.
+    pub fn room(&self) -> [(&'static str, [usize; 2]); 5] {
+        let [pages, boxes] = self.burning.room();
+        [
+            ("dragons", self.dragons.room()),
+            ("sheep", self.sheep.room()),
+            ("breaths", [self.fires.wanted, usize::from(self.fires.burns)]),
+            ("burning land", pages),
+            ("flames, smoke", boxes),
+        ]
+    }
+
     /// The size and the pixels of the last frame, four bytes for each. Only without a window.
     pub fn picture(&self) -> ([u32; 2], Vec<u8>) {
         let canvas = self.canvas.as_ref().expect("a renderer for pictures");

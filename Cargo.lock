@@ -501,12 +501,15 @@ checksum = "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688"
 name = "client"
 version = "0.1.0"
 dependencies = [
+ "bevy_tasks",
  "claxon",
  "cpal",
  "dragon_core",
  "flight",
  "glam 0.34.4",
  "hound",
+ "png",
+ "postcard",
  "protocol",
  "render",
  "rig",

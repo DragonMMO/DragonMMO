@@ -121,6 +121,8 @@ pub(crate) struct Burning {
     map: Texture,
     boxes: wgpu::Buffer,
     box_count: u32,
+    /// How many pages with flames and how many boxes there were in this frame, also those without room.
+    wanted: [usize; 2],
     /// How tall and wide trees of each kind are, and how pointed.
     kinds: Vec<Option<[f32; 3]>>,
 }
@@ -149,6 +151,7 @@ impl Burning {
             map: gpu.texture("flame map", [(MAP_ROW * WITH_EDGE) as u32; 2], HDR, U::STORAGE_BINDING),
             boxes: gpu.buffer("flames", (MOST_BOXES * size_of::<Flames>()) as u64, B::STORAGE),
             box_count: 0,
+            wanted: [0; 2],
             kinds: kinds.collect(),
         }
     }
@@ -165,6 +168,11 @@ impl Burning {
 
     pub fn has_trees(&self) -> bool {
         !self.known.is_empty()
+    }
+
+    /// Pages of land with flames, and boxes of flames and smoke: how many there were, and how many are drawn.
+    pub fn room(&self) -> [[usize; 2]; 2] {
+        [[self.wanted[0], self.page_count as usize], [self.wanted[1], self.box_count as usize]]
     }
 
     /// Takes what burned until this frame. The lamps go behind those of the breath, see `lamps.wgsl`.
@@ -250,6 +258,7 @@ impl Burning {
         }
         // The nearest ones first, and each one adds to what is still open behind them.
         boxes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.wanted = [self.slots.values().filter(|slot| slot.until > time).count(), boxes.len()];
         boxes.truncate(MOST_BOXES);
         self.box_count = boxes.len() as u32;
         self.page_count = pages.len() as u32;

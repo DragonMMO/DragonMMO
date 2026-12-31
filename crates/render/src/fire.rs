@@ -240,6 +240,8 @@ pub(crate) struct Fires {
     /// Whether this frame has a step, and whether there is a fire at all.
     steps: bool,
     pub burns: bool,
+    /// How many fires there were to draw in this frame.
+    pub wanted: usize,
 }
 
 /// Runs a program: what it is bound to, its immediates, and its groups.
@@ -280,6 +282,7 @@ impl Fires {
             fresh: true,
             steps: false,
             burns: false,
+            wanted: 0,
             cells,
         }
     }
@@ -295,6 +298,7 @@ impl Fires {
     pub fn show(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, seconds: f32) {
         self.steps = false;
         let alive = |fire: &&Fire| !fire.drops.is_empty();
+        self.wanted = frame.fires.iter().filter(alive).count();
         let far = |fire: &&Fire| fire.mouth.distance_squared(frame.camera.eye);
         let own = frame.fires.iter().filter(alive).find(|fire| Some(fire.id) == self.id);
         // A fire that is almost out makes room for a new one.

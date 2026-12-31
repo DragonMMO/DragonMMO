@@ -28,8 +28,8 @@ pub const SKIN: [Option<wgpu::VertexBufferLayout>; 2] = [
         attributes: &wgpu::vertex_attr_array![5 => Float32x3, 6 => Snorm16x2],
     }),
 ];
-/// So many are drawn of each kind.
-const MOST: usize = 64;
+/// So many are drawn of each kind. A server has up to 128 dragons, and the lookout has some of its own.
+const MOST: usize = 160;
 /// Metres from the eye to where the next simpler shape begins, if the model has one.
 const SIMPLER: [f64; 3] = [16.0, 40.0, 110.0];
 
@@ -78,6 +78,8 @@ pub struct Animals {
     pupils: Vec<[f32; 2]>,
     bones: wgpu::Buffer,
     looks: Vec<Look>,
+    /// How many there were to draw in this frame, also those without room.
+    wanted: usize,
     /// What the last frame showed, for motion.
     last: HashMap<u64, (DVec3, Vec<Affine3A>)>,
 }
@@ -124,6 +126,7 @@ impl Animals {
             pupils: skin.materials.iter().map(|material| material.pupils).collect(),
             bones: gpu.buffer("bones", (MOST * skin.bones.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
             looks: Vec::new(),
+            wanted: 0,
             last: HashMap::new(),
         })
     }
@@ -133,6 +136,7 @@ impl Animals {
         let mut all = Vec::with_capacity(animals.len().min(MOST) * self.bones_each);
         let mut seen = HashMap::new();
         self.looks.clear();
+        self.wanted = animals.len();
         for animal in animals.iter().filter(|animal| animal.bones.len() == self.bones_each).take(MOST) {
             let rows = |at: DVec3, bone: &Affine3A| {
                 let away = (at - eye).as_vec3() + Vec3::from(bone.translation);
@@ -151,6 +155,11 @@ impl Animals {
         if !all.is_empty() {
             gpu.write(&self.bones, &all);
         }
+    }
+
+    /// How many there were to draw, and how many are drawn.
+    pub fn room(&self) -> [usize; 2] {
+        [self.wanted, self.looks.len()]
     }
 
     /// For each material the one of males and the one of females.

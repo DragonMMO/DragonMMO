@@ -93,6 +93,25 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 **Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
 
+### A crowd of 128
+
+A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. It runs the code of the game without its window, and also says what the renderer had no room for. These are frames of the player in the last row on High at 1080p, on an RTX 5090 with the processor held to 6 cores, 30 December 2026. The second number is the slowest twentieth.
+
+| Milliseconds while all breathe | 1 dragon | 128 dragons |
+|---|---|---|
+| **Processor, whole frame** | 2.2 and 2.7 | **21.4 and 24.6** |
+| Simulation tick (budget: 4) | 0.2 and 0.2 | 5.1 and 6.0 |
+| Drops of all breaths, made again by the client | 0.1 and 0.1 | 9.9 and 10.4 |
+| Preparing the picture | 1.6 and 1.9 | 4.0 and 6.1 |
+| **Card, whole frame** | 4.0 and 4.7 | **6.6 and 8.8** |
+
+So a full server doesn't hold 60 frames per second yet, and more cores don't help: the client makes the drops on one thread. What else it shows:
+
+- **Only one of the 128 breaths is drawn.** One costs the card about 0.3 ms in a usual frame, so 128 of the same kind are no way out.
+- **Flames have too little room.** 187 pages of land burned at once and 64 have a place. 5,751 boxes of flames and smoke were wanted and 2,048 are drawn. Pages without a place show the flames of another one.
+- **Dragons have one level of detail**, also in the shadows far away. 127 more of them add about 2.5 ms on the card.
+- **A snapshot has 51 kB.** Sent whole 60 times a second, that is 25 Mbit/s for each player and 3 Gbit/s for the server.
+
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.

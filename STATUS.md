@@ -25,6 +25,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 
 | Need | Waits for |
 |---|---|
+| **60 frames per second with 128 dragons.** The [crowd test](docs/3-rendering.md#a-crowd-of-128) shows what is too slow, and that only one breath is drawn | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 5 and 8 |
 | Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |

@@ -94,6 +94,7 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 - `sim` runs headless: two players at once, saves, the nest cave, the first flight of a hatchling, landings all over the island, dives at the sea and all over the island, and that no wind carries a dragon. Starving and growing up follow with the gameplay.
 - A recorded list of commands replayed on the same build must give the same result.
 - `render` has a fixed fly-through that records GPU time for each pass: `tools speed`.
+- The example `crowd` in `client` measures a full server: 128 dragons that all breathe fire into a forest. [Rendering](3-rendering.md#a-crowd-of-128) has the numbers.
 - `client` checks the recordings, plays a flight through the sound mixer and visits the island by ear. These tests run without a sound card.
 
 ## Practical note
