@@ -14,12 +14,12 @@ use crate::breath::Drop;
 use crate::combat::LONG;
 
 /// The share of the drops that glance off when they hit straight on, and how much that grows until they only graze.
-const GLANCES: (f32, f32) = (0.15, 0.6);
+const GLANCES: (f32, f32) = (0.15, 0.6); // fixed: about how burning oil sticks to skin
 /// The share of their speed that those keep along the skin, and how fast they leave it.
-const KEEPS: f32 = 0.45;
-const LEAVES: f32 = 0.1;
+const KEEPS: f32 = 0.45; // fixed: about how burning oil slides over skin
+const LEAVES: f32 = 0.1; // fixed: about how burning oil slides over skin
 /// Metres that a drop and a dragon never move towards each other in a tick.
-const SLACK: f64 = 3.0;
+const SLACK: f64 = 3.0; // fixed: faster than any dive
 
 /// What a drop has met on its way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -134,6 +134,7 @@ pub(crate) fn carried(drop: &mut Drop, near: &[&Target]) -> bool {
     true
 }
 
+// fixed: too slow to say where it goes
 /// Lets a drop hit whoever is in its way, after it has flown from a place to where it is now. `room` is how thick it is,
 /// and `lucky` a number from 0 to 1.
 pub(crate) fn hits(drop: &mut Drop, from: DVec3, near: &[&Target], room: f32, lucky: f32) -> Option<Contact> {

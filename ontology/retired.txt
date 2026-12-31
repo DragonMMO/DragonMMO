@@ -1,0 +1,1 @@
+# Names of entries that a released game may still know, in a save or in the files of the island. They are never used again.

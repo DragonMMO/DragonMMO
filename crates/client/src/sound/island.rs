@@ -1,12 +1,13 @@
 //! Continuous sounds follow the listener. The shoreline is heard from either side of the waterline.
 
+use defs::Weather;
 use dragon_core::{lerp, smoothstep};
 use flight::anatomy::{GRAVITY, size_of};
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use protocol::{Dragon, Mode, Snapshot};
 use render::Camera;
 use world::island::Island;
-use world::wind::{Weather, sun};
+use world::wind::{blowing, sun};
 
 use super::{Bed, Cue, Layer, Listener, Mix, Sounds, Source};
 
@@ -130,8 +131,8 @@ impl Sounds {
         let close = smoothstep(105.0, 5.0, above);
         let land = close * water.shore.loudest * outside;
         let daylight = smoothstep(-0.08, 0.15, sun(shown.hour).y);
-        let breeze = smoothstep(0.0, 17.0, weather.wind);
-        let wind = -weather.blowing().normalize_or_zero().dot(Vec2::new(right.x, right.z));
+        let breeze = smoothstep(0.0, 17.0, weather.wind_speed);
+        let wind = -blowing(weather).normalize_or_zero().dot(Vec2::new(right.x, right.z));
         let life = land * (1.0 - altitude * 0.94);
         let quiet = self.tracks.values().map(|track| track.startled(point, shown.time)).fold(0.0, f32::max);
         // Light and shelter decide which birds can be heard. Two unrelated recordings take

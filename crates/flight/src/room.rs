@@ -334,14 +334,15 @@ mod tests {
     /// Flies for a while. Gives the deepest that a point of a wing was in the land, in sizes, and how far it leaned
     /// and how far its left and right wings were open, on average.
     fn flies(share: f32, land: &Land, at: DVec3, steer: impl Fn(f32, &Dragon) -> Steer) -> (f32, f32, [f32; 2], Dragon) {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses =
+            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
         let anatomy = Anatomy::new(share * ADULT);
         let size = anatomy.size;
         let mut dragon = Dragon::flying(at * f64::from(size), NORTH * (8.0 * unit(&anatomy)), Quat::IDENTITY);
         let (mut deepest, mut leans, mut open) = (0.0f32, 0.0, [0.0; 2]);
         let ticks = (12.0 * anatomy.size.sqrt() * 60.0) as usize;
         for i in 0..ticks {
-            let goal = steer(i as f32 / 60.0 / size.sqrt(), &dragon).goal(&dragon, &anatomy);
+            let goal = steer(i as f32 / 60.0 / size.sqrt(), &dragon).goal(&dragon, &anatomy, &poses.feel);
             dragon.soar(&anatomy, &poses, land, &goal);
             assert!(dragon.mode == crate::Mode::Air && dragon.hit == 0.0);
             let places = dragon.places(&anatomy);

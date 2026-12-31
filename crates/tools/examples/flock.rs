@@ -45,10 +45,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
 
     let assets = Path::new("assets");
+    let numbers = defs::Definitions::read(&assets.join("data"))?;
     let island = Arc::new(Island::load(&assets.join("island"))?);
-    let scene = Scene { island: island.clone(), nature: Arc::new(world::read_text(assets.join("data/nature.ron"))?) };
+    let scene = Scene { island: island.clone(), nature: Arc::new(world::nature::Nature::new(&numbers)) };
     let mut renderer = Renderer::for_pictures(SIZE, assets, &scene, render::Quality::High.into())?;
-    let weather: world::wind::Weather = world::read_text(assets.join("data/weather.ron"))?;
     let rigs = Rigs::load(&assets.join("models"))?;
     // Clear of the grass, because that would hide the hooves.
     let place = island.place("beach").ok_or("no beach")?;
@@ -83,7 +83,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 "hang" => Some(Loose { turn: Quat::IDENTITY, velocity: Vec3::ZERO, held, alive: part < 0.4, gone: 0.0 }),
                 "eaten" => Some(Loose { turn: Quat::IDENTITY, velocity: Vec3::ZERO, held, alive: false, gone: part.min(1.0) }),
                 "lie" => {
-                    sheep.position.y += f64::from(sheep.kind.thick());
+                    sheep.position.y += f64::from(protocol::sheep::thick(sheep.kind));
                     Some(Loose { turn: Quat::from_rotation_z(-1.57), velocity: Vec3::ZERO, held: None, alive: false, gone: 0.0 })
                 }
                 _ => None,
@@ -109,7 +109,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             camera,
             hour: 10.0,
             time,
-            weather: &weather,
+            weather: &numbers.weather,
             dragons: &[],
             sheep: &sheep,
             deer: &deer,

@@ -20,7 +20,7 @@ About 7 km across with a 1,080 m peak, on a map of 8 km. It changes with your si
 | Beach and shallows | Easy food |
 | Forest | Cover for small dragons, hard for large ones |
 | Rock needles, alone and in crowds | High perches, and gaps to fly through |
-| Red tableland and its canyon | A long, deep flight between walls. For now the game starts on its rim, as an adult (`assets/data/dragon.ron`) |
+| Red tableland and its canyon | A long, deep flight between walls. For now the game starts on its rim, as an adult (`NewDragon` in `ontology/data/world.jsonld`) |
 | Fjord | Cliffs on both sides of still water |
 | River and lake | Water, grazing herd |
 | Sunlit rock slopes | Open ground on the way up, where a large dragon can land and rest |
@@ -39,17 +39,17 @@ Works today:
 - Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
 - Hunger, and hunting sheep and deer: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
+- A first try at fights: health, a bite, a dodge, claws that hold on, fire that hurts, and opponents that one can call
 - A fireball that you charge, and that bursts, burns the land and hurts whoever is near
 - Day and night, clouds, and a wind that moves plants and waves but no dragon
 - Save and load
 
 Proposed:
 
-- Health
 - Growth by eating
 - Claws and tail, for slots of the hotbar that are empty, and a way to arrange the moves
 - A nest where you rest, save and respawn
-- Fish as food, and one more kind of AI: a rival dragon
+- Fish as food, and one more kind of AI: a rival dragon that has a home and doesn't wait to be called
 
 ## Not in the demo
 

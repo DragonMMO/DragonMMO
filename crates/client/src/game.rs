@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use defs::{Definitions, FireBreath, Fireball, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
+use flight::strike::Piece;
 use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
 use protocol::fireball::Struck;
@@ -17,38 +19,44 @@ use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
 use rig::scorch::{Hit, Scorched};
 use rig::{Motion, Rig, blast};
-use sim::breath::{Jets, Mouth, OPEN};
+use sim::breath::{Jets, Mouth};
+use sim::fireball::{Course, Thrower};
 use sim::splash::Met;
-use sim::{Land, Numbers, Reflexes, Save, Simulation, Spray};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
+use world::nature::Nature;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::link::Link;
 use crate::sound::Sounds;
+use crate::tuning::ClientDefinitions;
 
-const ME: PlayerId = PlayerId(1);
+pub const ME: PlayerId = PlayerId(1);
 
 /// How hard a dragon feels it when a ball of fire leaves its jaws, from 0 to 1.
 const KICKS: f32 = 0.10;
 
 pub struct Game {
+    /// What only the client knows, and what everything shares.
+    pub defs: ClientDefinitions,
+    pub numbers: Definitions,
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub assets: PathBuf,
     simulation: Simulation,
     pub link: Link,
     clock: FixedClock,
     /// The last two snapshots that arrived.
     old: Snapshot,
-    new: Snapshot,
+    pub new: Snapshot,
     pub weather: Weather,
     pub scene: Scene,
     pub sounds: Sounds,
     sent: Option<Steer>,
     /// What breath does, and the drops of it that follow from the snapshots.
-    spray: Spray,
-    pub land: Land,
+    fire: FireBreath,
+    land: Land,
     jets: Jets,
     /// What that does to dragons, and how they burn in the picture.
     scorched: Scorched,
@@ -65,8 +73,6 @@ pub struct Game {
     /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
     pub balls: render::Balls,
     throw: Option<DVec3>,
-    /// What balls of fire do.
-    pub hurling: sim::fireball::Hurling,
     charges: bool,
     /// What bursts will do to the own dragon, and when that gets there.
     pushes: Vec<(f64, Felt)>,
@@ -86,6 +92,44 @@ pub struct Game {
     family: Cast,
     /// Milliseconds that the last ticks took.
     pub tick_time: f64,
+}
+
+/// What a player can find out about a ball of fire before it flies. It flies the same way here as in the simulation, over the
+/// same land.
+#[derive(Clone, Copy)]
+pub struct Throws<'a> {
+    pub rules: &'a Fireball,
+    pub land: &'a Land,
+}
+
+impl<'a> Throws<'a> {
+    pub fn island(&self) -> &'a Island {
+        &self.land.island
+    }
+
+    pub fn trunks(&self) -> &'a Trunks {
+        &self.land.trunks
+    }
+
+    /// A dragon that somebody sees, with a ball of that share of a full one between its jaws.
+    pub fn from(&self, dragon: &protocol::Dragon, anatomy: &Anatomy, charge: f32) -> Thrower {
+        sim::fireball::thrower(self.rules, &dragon.pose, anatomy, dragon.velocity, charge)
+    }
+
+    /// How a ball flies that is meant for a place.
+    pub fn course(&self, from: &Thrower, to: DVec3) -> Course {
+        sim::fireball::course(self.rules, self.land, from, to)
+    }
+
+    /// Where a ball meets something that flies on as it does now, if it can.
+    pub fn meets(&self, from: &Thrower, at: DVec3, velocity: Vec3) -> Option<DVec3> {
+        sim::fireball::meets(self.rules, from, at, velocity)
+    }
+
+    /// Whether a ball on that course hits somebody made of these pieces, who flies on as they do now.
+    pub fn catches(&self, from: &Thrower, course: &Course, at: DVec3, velocity: Vec3, (pieces, wide): (&[Piece], f32)) -> bool {
+        sim::fireball::catches(from, course, at, velocity, pieces, wide)
+    }
 }
 
 /// As the renderer wants it.
@@ -118,26 +162,29 @@ fn drop(drop: &sim::breath::Drop) -> render::Drop {
     render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age, fate }
 }
 
-fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
-    Ok(Cast::new(world::read_text(assets.join("data/lookout.ron"))?, island))
+fn family(defs: &Definitions, island: &Island) -> Cast {
+    Cast::new(defs.lookout_dragons.clone(), island)
 }
 
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let numbers = Numbers::read(&assets.join("data"))?;
-        let (weather, spray, hurling) = (numbers.weather.clone(), numbers.spray.clone(), numbers.rules.fireball.clone());
+        let data = assets.join("data");
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        let (weather, fire) = (defs.weather, defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
-        let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
+        let nature = Arc::new(Nature::new(&defs));
         let trunks = Arc::new(Trunks::new(&island, &nature));
-        let family = family(assets, &island)?;
+        let family = family(&defs, &island);
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rigs::load(&assets.join("models"))?;
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land.clone(), mind, numbers);
+        let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
         let new = simulation.snapshot();
         let mut game = Self {
+            defs: client,
+            numbers: defs,
             assets: assets.into(),
             simulation,
             link: Link::default(),
@@ -146,9 +193,9 @@ impl Game {
             new,
             weather,
             scene: Scene { island, nature },
-            sounds: Sounds::new(trunks),
+            sounds: Sounds::new(trunks, fire.opens_at),
             sent: None,
-            spray,
+            fire,
             land,
             jets: Jets::default(),
             scorched: Scorched::default(),
@@ -161,7 +208,6 @@ impl Game {
             felt: Vec::new(),
             balls: render::Balls::default(),
             throw: None,
-            hurling,
             charges: false,
             pushes: Vec::new(),
             breathes: false,
@@ -194,7 +240,7 @@ impl Game {
 
     /// Nobody steers for now, so the own dragon stays in the air where it is.
     pub fn wait(&mut self, aim: Vec3) {
-        let steer = self.new.of(ME).map_or(Steer { aim, ..Default::default() }, |me| me.waits(aim));
+        let steer = self.new.of(ME).map_or(Steer { aim, ..Default::default() }, |me| me.waits(&self.numbers.flight_feel, aim));
         self.steer(steer);
     }
 
@@ -209,6 +255,11 @@ impl Game {
     /// Charges a ball of fire for a place from now on, or lets go of it.
     pub fn hurl(&mut self, at: Option<DVec3>) {
         self.throw = at;
+    }
+
+    /// What a player who aims a ball of fire can find out about it.
+    pub fn throwing(&self) -> Throws<'_> {
+        Throws { rules: &self.numbers.fireball, land: &self.land }
     }
 
     /// Goes for what the player looks at from now on, and eats it, or stops.
@@ -231,18 +282,6 @@ impl Game {
         }
     }
 
-    /// Calls an opponent as large as the own dragon to where the player looks. Whichever was there before goes.
-    pub fn duel(&mut self) {
-        self.part();
-        self.send(Command::Duel(self.new.of(ME).map(|me| me.mass)));
-    }
-
-    /// Sends all opponents away. Says whether there was one.
-    pub fn part(&mut self) -> bool {
-        self.send(Command::Duel(None));
-        self.new.dragons.iter().any(|dragon| dragon.player.is_none())
-    }
-
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
@@ -258,7 +297,7 @@ impl Game {
             while let Some(snapshot) = self.link.snapshot() {
                 self.old = std::mem::replace(&mut self.new, snapshot);
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
-                self.jets.follow(&self.spray, &self.land, &self.new);
+                self.jets.follow(&self.fire, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
                 self.scorch();
                 self.crash();
@@ -340,6 +379,7 @@ impl Game {
     }
 
     /// Whether the own dragon is in the cave.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub fn caved(&self) -> bool {
         self.new.of(ME).is_some_and(|me| self.scene.island.in_cave(me.pose.position))
     }
@@ -459,14 +499,14 @@ impl Game {
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
-            let mut drops = self.jets.shown(&self.spray, dragon, before, mouth);
+            let mut drops = self.jets.shown(&self.fire, dragon, before, mouth);
             self.settle(&mut drops, shown, drawn);
             (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
-                on: dragon.breath.length() >= OPEN,
+                on: dragon.breath.length() >= self.fire.opens_at,
                 drops: drops.iter().map(drop).collect(),
             })
         };
@@ -506,7 +546,7 @@ impl Game {
             })
         };
         let splashes = self.scorched.spots.iter().filter_map(lands).collect();
-        self.blazes.follow(bodies, splashes, self.weather.blowing(), shown.time);
+        self.blazes.follow(bodies, splashes, world::wind::blowing(&self.weather), shown.time);
     }
 
     /// The balls of fire to draw. Those that grow are between the drawn jaws, and all others leave from there. `drawn` are
@@ -542,13 +582,14 @@ impl Game {
         self.balls.follow(all, shown.time);
     }
 
-    /// Reads the numbers in the data files again.
-    pub fn reload(&mut self) -> std::io::Result<()> {
-        let numbers = Numbers::read(&self.assets.join("data"))?;
-        self.family = family(&self.assets, &self.scene.island)?;
-        (self.spray, self.weather, self.hurling) = (numbers.spray.clone(), numbers.weather.clone(), numbers.rules.fireball.clone());
-        self.simulation.tune(numbers);
-        Ok(())
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, defs: Definitions) {
+        self.family = family(&defs, &self.scene.island);
+        (self.fire, self.weather) = (defs.fire_breath, defs.weather);
+        self.sounds.tune(defs.fire_breath.opens_at);
+        self.simulation.tune(defs.clone());
+        self.numbers = defs;
     }
 
     pub fn save(&mut self) -> Result<PathBuf, Box<dyn std::error::Error>> {
@@ -564,7 +605,10 @@ impl Game {
     }
 
     pub fn load(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        let save = Save::from_bytes(&std::fs::read(save_path()?)?)?;
+        // Without a save of this version, an older one at least says which version it has.
+        let before = data_folder()?.join("world.save");
+        let path = Some(save_path()?).filter(|path| path.exists() || !before.exists()).unwrap_or(before);
+        let save = Save::from_bytes(&std::fs::read(path)?)?;
         self.simulation.load(&save);
         // Snapshots only bring what is new.
         self.burns = self.simulation.burns().clone();
@@ -582,7 +626,7 @@ impl Game {
 }
 
 fn save_path() -> Result<PathBuf, &'static str> {
-    Ok(data_folder()?.join("world.save"))
+    Ok(data_folder()?.join(format!("world-{}.save", Save::VERSION)))
 }
 
 pub fn data_folder() -> Result<PathBuf, &'static str> {

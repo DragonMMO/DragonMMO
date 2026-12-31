@@ -129,7 +129,7 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
-Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Still missing: spray, dust and DLSS.
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: spray, dust of wingbeats, and DLSS.
 
 ## A world larger than the memory
 
@@ -187,7 +187,7 @@ Embers and clods fly out of it, dust or spray goes up, and the land catches fire
 
 The land has a map with a square for each half metre. A square only stores when it caught fire and how hot it burned, and a tree stores when, where and how far it burned. `burnt.wgsl` turns that age into flames, embers, char and ash, and into leaves that are gone. So nothing has to be sent or stored while it burns, everybody sees the same, and black land costs as little as green land.
 
-- **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `burn.rs` in `sim` and `breath.ron` have the numbers.
+- **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `ontology/data/dragon/fire.jsonld` has the numbers.
 - **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
 - **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.

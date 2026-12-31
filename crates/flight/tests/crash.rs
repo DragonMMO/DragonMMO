@@ -64,7 +64,8 @@ struct Came {
 }
 
 fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl Fn(&Dragon) -> Steer) -> (Came, Dragon) {
-    let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+    let poses =
+        Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
     let anatomy = Anatomy::new(share * ADULT);
     let (unit, size) = (unit(&anatomy), anatomy.size);
     let land = Land(what, f64::from(size));
@@ -74,7 +75,7 @@ fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl F
     let (mut start, mut after) = (None, 0);
     for tick in 0..(40.0 * size.sqrt() / DT) as usize {
         let before = dragon.clone();
-        let goal = steer(&dragon).goal(&dragon, &anatomy);
+        let goal = steer(&dragon).goal(&dragon, &anatomy, &poses.feel);
         dragon.soar(&anatomy, &poses, &land, &goal);
         let turned = before.turn.angle_between(dragon.turn) / DT * anatomy.pace;
         let bent = (0..BODIES).map(|i| (before.angles[i] - dragon.angles[i]).abs()).fold(0.0, f32::max) / DT * anatomy.pace;
@@ -146,7 +147,8 @@ fn sound(what: &str, came: &Came) {
 fn land_changes_nothing_until_it_touches_that() {
     for share in SHARES {
         let anatomy = Anatomy::new(share * ADULT);
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses =
+            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
         let side = |turn: f32| Quat::from_rotation_y(turn) * NORTH;
         for (name, what, from, aim) in [
             ("down onto a plain", What::Plain, Vec3::Y * 14.0, down(8.0)),
@@ -169,7 +171,7 @@ fn land_changes_nothing_until_it_touches_that() {
                 let (mut sum, mut count) = (0.0, 0.0);
                 for tick in 0..(12.0 * anatomy.size.sqrt() / DT) as usize {
                     for (land, dragon) in &mut both {
-                        let goal = Steer { aim, ahead, up, ..Default::default() }.goal(dragon, &anatomy);
+                        let goal = Steer { aim, ahead, up, ..Default::default() }.goal(dragon, &anatomy, &poses.feel);
                         dragon.soar(&anatomy, &poses, land, &goal);
                     }
                     let [(_, empty), (_, dragon)] = &both;

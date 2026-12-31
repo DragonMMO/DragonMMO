@@ -11,13 +11,14 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::Definitions;
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::Mind;
 use glam::{DVec3, Quat, Vec3};
 use protocol::trout::{Doing, Trout};
 use protocol::{Command, Order};
 use render::{Camera, Frame, Renderer, Rings, Scene};
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -33,10 +34,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let what = word(1).ok_or("Which scene?")?;
     let assets = Path::new("assets");
     let island = Arc::new(Island::load(&assets.join("island"))?);
-    let nature: Arc<world::nature::Nature> = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
+    let nature: Arc<world::nature::Nature> = Arc::new(world::nature::Nature::read(&assets.join("data"))?);
     let scene = Scene { island: island.clone(), nature: nature.clone() };
     let mut renderer = Renderer::for_pictures(SIZE, assets, &scene, render::Quality::High.into())?;
-    let weather: world::wind::Weather = world::read_text(assets.join("data/weather.ron"))?;
+    let weather = Definitions::read(&assets.join("data"))?.weather;
     let rig = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?)?;
     let mut motions: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
     let mut rings = Rings::default();
@@ -53,9 +54,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(number) = what.strip_prefix("shoal=") {
         hour = word(2).map_or(Ok(10.0), str::parse::<f32>)?;
         let (view, wanted) = (word(3).unwrap_or("above"), word(4).unwrap_or("cruise"));
-        let mut numbers = Numbers::read(&assets.join("data"))?;
-        numbers.shoals.shoals = vec![numbers.shoals.shoals.get(number.parse::<usize>()?).ok_or("no such shoal")?.clone()];
-        numbers.flocks.flocks.clear();
+        let mut numbers = Definitions::read(&assets.join("data"))?;
+        numbers.shoals = vec![*numbers.shoals.get(number.parse::<usize>()?).ok_or("no such shoal")?];
+        numbers.flocks.clear();
         let land = Land { island: island.clone(), trunks: Arc::new(Trunks::new(&island, &nature)) };
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let mut sim = Simulation::new(land, mind, numbers);

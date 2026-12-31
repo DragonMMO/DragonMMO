@@ -7,13 +7,8 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Limb;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Kind {
-    Ram,
-    Ewe,
-    Lamb,
-    Deer,
-}
+/// The kinds of sheep, and deer. What is special about each is in the ontology.
+pub use defs::SheepKindName as Kind;
 
 /// How long a lamb and a deer are, compared with an adult sheep.
 pub const LAMB: f32 = 0.56;
@@ -22,25 +17,23 @@ pub const DEER: f32 = 1.25;
 const MIDDLE: [f32; 2] = [0.57, 0.78];
 const THICK: [f32; 2] = [0.25, 0.23];
 
-impl Kind {
-    /// Compared with an adult sheep.
-    pub fn size(self) -> f32 {
-        match self {
-            Self::Ram | Self::Ewe => 1.0,
-            Self::Lamb => LAMB,
-            Self::Deer => DEER,
-        }
+/// How large it is, compared with an adult sheep. That follows from the models.
+pub fn size(kind: Kind) -> f32 {
+    match kind {
+        Kind::Ram | Kind::Ewe => 1.0,
+        Kind::Lamb => LAMB,
+        Kind::Deer => DEER,
     }
+}
 
-    /// Metres from its hooves to the middle of its trunk.
-    pub fn middle(self) -> f32 {
-        if self == Self::Deer { MIDDLE[1] } else { MIDDLE[0] * self.size() }
-    }
+/// Metres from its hooves to the middle of its trunk.
+pub fn middle(kind: Kind) -> f32 {
+    if kind == Kind::Deer { MIDDLE[1] } else { MIDDLE[0] * size(kind) }
+}
 
-    /// Metres from there to its skin.
-    pub fn thick(self) -> f32 {
-        if self == Self::Deer { THICK[1] } else { THICK[0] * self.size() }
-    }
+/// Metres from there to its skin.
+pub fn thick(kind: Kind) -> f32 {
+    if kind == Kind::Deer { THICK[1] } else { THICK[0] * size(kind) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,7 +99,7 @@ impl Sheep {
 
     /// The middle of its trunk.
     pub fn middle(&self) -> DVec3 {
-        self.position + (self.turned() * Vec3::Y * self.kind.middle()).as_dvec3()
+        self.position + (self.turned() * Vec3::Y * middle(self.kind)).as_dvec3()
     }
 
     pub fn blend(&self, now: &Self, t: f64) -> Self {

@@ -6,101 +6,35 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
+use defs::{Every, Shoal, TroutLife};
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3Swizzles};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
-use flight::anatomy::SCALE;
 use protocol::sheep::turn;
 use protocol::trout::{Doing, FIN, NOSE};
-use serde::{Deserialize, Serialize};
 use world::island::Island;
 use world::noise::{hash, unit};
 
+use crate::components::{NextId, Swimmer};
 use crate::sheep::{ahead, heading};
-use crate::{Body, Clock, Id, Land, NextId};
+use crate::{Id, Land};
 
 const SEED: u32 = 0x7207;
 const DT: f32 = TICK as f32;
 /// Ticks between two looks around.
-const LOOKS: u64 = 4;
+pub(crate) const LOOKS: u64 = 4;
+/// How fast a river is on the whole, as a share of its fastest thread.
+const RIVERS: f32 = 0.7; // fixed: as in real rivers
 /// Metres between two points at which the water is measured.
-const CELL: f64 = 0.5;
-/// Metres per second to the side of a current that is none.
-const STILL: f32 = 0.06;
+const CELL: f64 = 0.5; // fixed: finer than any river bends
+/// Metres per second of a current that is none.
+const STILL: f32 = 0.06; // fixed: slower than any river
 /// Metres in which the fright of one is that of others.
-const SEEN: f64 = 6.0;
-/// The length that the speeds in the data file are for.
-const USUAL: f32 = 0.5;
+const SEEN: f64 = 6.0; // fixed: as far as one sees in clear water
+/// Metres that a trout is long for which the ontology gives speeds.
+const USUAL: f32 = 0.5; // fixed: what the ontology says about them
 /// How steep they jump, in radians, and how deep the water has to be for that, in metres.
-const JUMP: (f32, f32) = (0.95, 1.5);
-const GRAVITY: f32 = 9.81;
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Shoal {
-    /// Metres to the east and to the south.
-    pub at: (f64, f64),
-    pub roam: f64,
-    pub count: u32,
-    pub length: (f32, f32),
-}
-
-/// The numbers in `assets/data/trout.ron`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Resource)]
-#[serde(deny_unknown_fields)]
-pub struct Shoals {
-    pub shoals: Vec<Shoal>,
-    pub cruise: f32,
-    pub dart: f32,
-    pub tires: f32,
-    pub room: f64,
-    pub flee: f32,
-    pub still: f32,
-    pub used: f32,
-    pub ahead: f32,
-    pub calm: f32,
-    pub rises: f32,
-    pub leaps: f32,
-    pub rests: f32,
-}
-
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Trout {
-    /// Its place in the list of shoals.
-    shoal: u32,
-    length: f32,
-    position: DVec3,
-    yaw: f32,
-    /// How fast it turns.
-    spin: f32,
-    pitch: f32,
-    /// Metres per second through the water, and up. In the air, the first one is over the ground.
-    pace: f32,
-    climb: f32,
-    doing: Doing,
-    /// Seconds until it does something else.
-    left: f32,
-    /// Where it swims to, or stays.
-    goal: DVec2,
-    /// What it decided when it last looked around: its heading, its pace, and how high to swim.
-    way: f32,
-    wish: f32,
-    height: f64,
-    /// How far below the surface it likes to be, in metres.
-    likes: f32,
-    /// The level of the water where it is.
-    level: f32,
-    /// How high it jumps, and whether it is in the air.
-    jump: f32,
-    air: bool,
-    danger: DVec2,
-    /// Whether it saw itself what it flees from.
-    saw: bool,
-    /// How used it is to the dragon that is near, and how far it is out of breath, from 0 to 1.
-    used: f32,
-    tired: f32,
-    /// How often it was up to luck so far.
-    luck: u32,
-}
+const JUMP: (f32, f32) = (0.95, 1.5); // fixed: as real trout jump
+const GRAVITY: f32 = 9.81; // fixed: that of the earth
 
 /// The water at a point.
 #[derive(Clone, Copy, Debug)]
@@ -143,7 +77,7 @@ impl Waters {
             let [x, z] = key.map(|k| f64::from(k) * CELL);
             let fresh = island.fresh_flow(x, z)?;
             // A river is slower than its fastest thread.
-            Some(Cell { level: fresh.level, flow: fresh.flow * 0.7, ground: island.height(x, z) })
+            Some(Cell { level: fresh.level, flow: fresh.flow * RIVERS, ground: island.height(x, z) })
         })
     }
 
@@ -176,11 +110,11 @@ impl Waters {
 }
 
 /// The water as one fish sees it.
-struct Pool<'a> {
-    waters: &'a mut Waters,
-    island: &'a Island,
+pub(crate) struct Pool<'a> {
+    pub waters: &'a mut Waters,
+    pub island: &'a Island,
     /// Metres of water that it needs.
-    needs: f32,
+    pub needs: f32,
 }
 
 impl Pool<'_> {
@@ -189,12 +123,14 @@ impl Pool<'_> {
     }
 
     /// Whether a straight line is free.
+    // fixed: shorter than any bend
     fn straight(&mut self, from: DVec2, to: DVec2) -> bool {
         let steps = (from.distance(to) / 0.6).ceil().max(1.0) as u32;
         (1..=steps).all(|i| self.at(from.lerp(to, f64::from(i) / f64::from(steps))).is_some())
     }
 
     /// The heading nearest to `wish` that is free for so many metres, or free for the longest way.
+    // fixed: the directions that it tries
     fn free(&mut self, from: DVec2, wish: f32, far: f64) -> f32 {
         let mut best = (f32::MIN, wish);
         for turned in [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, PI] {
@@ -217,65 +153,73 @@ impl Pool<'_> {
 }
 
 /// What a trout knows about another one of its shoal.
-struct Mate {
-    id: EntityId,
-    shoal: u32,
-    at: DVec2,
-    yaw: f32,
-    doing: Doing,
-    goal: DVec2,
-    danger: Option<DVec2>,
+pub(crate) struct Mate {
+    pub id: EntityId,
+    pub shoal: u32,
+    pub at: DVec2,
+    pub yaw: f32,
+    pub doing: Doing,
+    pub goal: DVec2,
+    pub danger: Option<DVec2>,
 }
 
 /// The nearest dragon.
-struct Threat {
-    at: DVec2,
+pub(crate) struct Threat {
+    pub at: DVec2,
     /// Metres that an adult would be away that is as frightening.
-    near: f32,
+    pub near: f32,
     /// Whether it hardly moves.
-    calm: bool,
+    pub calm: bool,
 }
 
 /// How lively they are at some hour, from 0 to 1: most in the morning and in the evening.
-fn lively(hour: f32) -> f32 {
+// fixed: hours that it lasts
+pub(crate) fn lively(life: &TroutLife, hour: f32) -> f32 {
     let near = |best: f32| smoothstep(3.2, 1.2, (hour - best).abs());
-    near(6.8).max(near(19.0))
+    near(life.lively_morning).max(near(life.lively_evening))
+}
+
+/// The middle of its water.
+fn middle(shoal: &Shoal) -> DVec2 {
+    DVec2::new(shoal.shoal_east, shoal.shoal_south)
 }
 
 /// Puts all shoals into their water.
+// fixed: how they begin, each a little different
 pub(crate) fn settle(world: &mut World) {
-    let (land, shoals) = (world.resource::<Land>().clone(), world.resource::<Shoals>().clone());
+    let (land, shoals) = (world.resource::<Land>().clone(), world.resource::<Every<Shoal>>().0.clone());
+    let room = world.resource::<TroutLife>().fish_room;
     let mut waters = Waters::default();
     std::thread::scope(|s| {
-        let near = |shoal: &Shoal| Waters::around(&land.island, shoal.at.into(), shoal.roam + 3.0);
-        let parts: Vec<_> = shoals.shoals.iter().map(|shoal| s.spawn(move || near(shoal))).collect();
+        let near = |shoal: &Shoal| Waters::around(&land.island, middle(shoal), shoal.shoal_roam + 3.0);
+        let parts: Vec<_> = shoals.iter().map(|shoal| s.spawn(move || near(shoal))).collect();
         for part in parts {
             let part = part.join().expect("only looks at the water");
             waters.wet.extend(part.wet);
             waters.open.extend(part.open);
         }
     });
-    for (number, shoal) in (0..).zip(&shoals.shoals) {
+    for (number, shoal) in (0..).zip(&shoals) {
         let mut taken: Vec<DVec2> = Vec::new();
-        for i in 0..shoal.count {
+        for i in 0..shoal.fish_count {
             let mut luck = 0;
             let mut random = || {
                 luck += 1;
                 unit(hash((number * 1000 + i) as i32, luck, SEED + 1))
             };
-            let length = lerp(shoal.length.0, shoal.length.1, random());
+            let length = lerp(shoal.shortest, shoal.longest, random());
             let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(length) };
             let place = (0..200).find_map(|_| {
-                let (far, side) = (f64::from(random().sqrt()) * shoal.roam, random() * TAU);
-                let at = DVec2::from(shoal.at) + ahead(side) * far;
-                let room = taken.iter().all(|other| other.distance(at) > shoals.room);
-                pool.at(at).filter(|_| room).map(|cell| (at, cell))
+                let (far, side) = (f64::from(random().sqrt()) * shoal.shoal_roam, random() * TAU);
+                let at = middle(shoal) + ahead(side) * far;
+                let free = taken.iter().all(|other| other.distance(at) > room);
+                pool.at(at).filter(|_| free).map(|cell| (at, cell))
             });
             // There may be no room for more.
             let Some((at, cell)) = place else { continue };
             taken.push(at);
             let yaw = if cell.flow.length() > STILL { heading(-cell.flow) } else { random() * TAU };
-            let mut trout = Trout {
+            let mut trout = Swimmer {
                 shoal: number,
                 length,
                 position: at.extend(0.0).xzy(),
@@ -302,63 +246,20 @@ pub(crate) fn settle(world: &mut World) {
             };
             trout.height = trout.swims_at(&cell);
             trout.position.y = trout.height;
-            let id = &mut world.resource_mut::<NextId>().0;
-            let new = EntityId(*id);
-            *id += 1;
-            world.spawn((Id(new), trout));
+            let id = Id(world.resource_mut::<NextId>().take());
+            world.spawn((id, trout));
         }
     }
     *world.resource_mut::<Waters>() = waters;
 }
 
 /// Metres of water that one of this length needs.
-fn needs(length: f32) -> f32 {
+// fixed: follows from its shape
+pub(crate) fn needs(length: f32) -> f32 {
     0.10 + 0.55 * length
 }
 
-/// Every trout does what the water, its shoal and the dragons make it do.
-pub(crate) fn swim(
-    land: Res<Land>,
-    shoals: Res<Shoals>,
-    clock: Res<Clock>,
-    mut waters: ResMut<Waters>,
-    dragons: Query<&Body>,
-    mut all: Query<(&Id, &mut Trout), Without<Body>>,
-) {
-    // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
-    let mut mates: Vec<Mate> = (all.iter())
-        .map(|(id, trout)| Mate {
-            id: id.0,
-            shoal: trout.shoal,
-            at: trout.position.xz(),
-            yaw: trout.yaw,
-            doing: trout.doing,
-            goal: trout.goal,
-            danger: (trout.saw && trout.doing == Doing::Flee).then_some(trout.danger),
-        })
-        .collect();
-    mates.sort_by_key(|mate| mate.id);
-    let lively = lively(clock.hour as f32);
-    for (id, mut trout) in &mut all {
-        let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(trout.length) };
-        if (clock.tick + id.0.0).is_multiple_of(LOOKS) && !trout.air {
-            let threat = |body: &Body| {
-                let to = (trout.position - body.dragon.position).as_vec3();
-                let far = to.length();
-                let toward = body.dragon.velocity.dot(to / far.max(1.0)).max(0.0);
-                let large = 0.35 + 0.65 * body.anatomy.size / SCALE;
-                let calm = body.dragon.velocity.length() < 1.2;
-                Threat { at: body.dragon.position.xz(), near: (far - toward * shoals.ahead) / large, calm }
-            };
-            let threat = dragons.iter().map(threat).min_by(|a, b| a.near.total_cmp(&b.near));
-            let near: Vec<&Mate> = mates.iter().filter(|mate| mate.shoal == trout.shoal && mate.id != id.0).collect();
-            trout.look(id.0, &mut pool, &shoals, &near, threat.as_ref(), lively, clock.tick);
-        }
-        if trout.doing == Doing::Leap { trout.leap(&mut pool) } else { trout.go(&mut pool) }
-    }
-}
-
-impl Trout {
+impl Swimmer {
     pub(crate) fn shown(&self, id: EntityId) -> protocol::Trout {
         let Self { length, position, yaw, pitch, pace, doing, level, .. } = *self;
         protocol::Trout { id, length, position, yaw, pitch, pace, doing, deep: (f64::from(level) - position.y) as f32 }
@@ -370,11 +271,13 @@ impl Trout {
     }
 
     /// The middle of its water, and how far it may be from there.
-    fn home(&self, shoals: &Shoals) -> (DVec2, f64) {
-        shoals.shoals.get(self.shoal as usize).map_or((self.position.xz(), 15.0), |shoal| (shoal.at.into(), shoal.roam))
+    fn home(&self, shoals: &[Shoal]) -> (DVec2, f64) {
+        // fixed: only for a save with more shoals than there are now
+        shoals.get(self.shoal as usize).map_or((self.position.xz(), 15.0), |shoal| (middle(shoal), shoal.shoal_roam))
     }
 
     /// The lowest and the highest that its middle may be, so that no fin is in the ground or in the air.
+    // fixed: so that no fin touches anything
     fn room(&self, cell: &Cell) -> [f64; 2] {
         let fin = f64::from(FIN * self.length);
         let low = f64::from(cell.ground) + fin + 0.03;
@@ -382,6 +285,7 @@ impl Trout {
     }
 
     /// The height at which it wants to be.
+    // fixed: where in the water, for each thing that it does
     fn swims_at(&self, cell: &Cell) -> f64 {
         let [low, high] = self.room(cell);
         match self.doing {
@@ -395,28 +299,38 @@ impl Trout {
     }
 
     /// Looks around, and decides where to go.
+    // fixed: how much one trout differs from another
     #[allow(clippy::too_many_arguments)]
-    fn look(&mut self, id: EntityId, pool: &mut Pool, shoals: &Shoals, mates: &[&Mate], threat: Option<&Threat>, lively: f32, tick: u64) {
+    pub fn look(
+        &mut self,
+        id: EntityId,
+        pool: &mut Pool,
+        (life, shoals): (&TroutLife, &[Shoal]),
+        mates: &[&Mate],
+        threat: Option<&Threat>,
+        lively: f32,
+        tick: u64,
+    ) {
         let step = DT * LOOKS as f32;
         self.left -= step;
-        self.mind(id, shoals, mates, threat, step);
+        self.mind(id, life, mates, threat, step);
         let here = self.position.xz();
         let Some(cell) = pool.at(here).or_else(|| pool.waters.at(pool.island, here)) else { return };
         let flows = cell.flow.length() > STILL;
         if self.left <= 0.0 {
-            self.choose(id, pool, shoals, mates, flows);
+            self.choose(id, pool, (life, shoals), mates, flows);
         }
-        let quiet = threat.is_none_or(|threat| threat.near > shoals.still) && self.used < 0.5;
+        let quiet = threat.is_none_or(|threat| threat.near > life.fish_still) && self.used < 0.5;
         if quiet && matches!(self.doing, Doing::Cruise | Doing::Hold) {
             // Once in so many seconds on average, but never two of them in a row like a clock.
-            let every = |seconds: f32| step / (seconds * lerp(shoals.rests, 1.0, lively)).max(step);
+            let every = |seconds: f32| step / (seconds * lerp(life.quiet_longer, 1.0, lively)).max(step);
             let [rises, leaps] = [self.random(id), self.random(id)];
-            if leaps < every(shoals.leaps) && self.may_jump(pool, here) {
+            if leaps < every(life.leaps_every) && self.may_jump(pool, here) {
                 self.doing = Doing::Leap;
                 self.jump = lerp(0.30, 0.85, self.random(id));
                 self.left = 3.0;
                 return;
-            } else if rises < every(shoals.rises) {
+            } else if rises < every(life.rises_every) {
                 self.doing = Doing::Rise;
                 self.left = 3.5;
             }
@@ -431,16 +345,16 @@ impl Trout {
                 // It never stays at a point, but wavers around it.
                 let sway = Vec2::new((time * 0.41).sin(), (time * 0.33 + 1.0).sin()) * if self.doing == Doing::Hide { 0.03 } else { 0.16 };
                 let to = (self.goal - here).as_vec2() + sway;
-                ((to * 0.8).clamp_length_max(shoals.cruise * own) - drift, 0.8)
+                ((to * 0.8).clamp_length_max(life.cruise_speed * own) - drift, 0.8)
             }
             Doing::Rise => (ahead(self.yaw).as_vec2() * 0.55 * own - drift * 0.6, 1.2),
             Doing::Cruise => {
                 // A few strokes, and then it glides.
                 let strokes = 1.0 + 0.4 * (time * 2.6 + 1.5 * (time * 0.37).sin()).sin();
-                (self.along(mates, shoals) * shoals.cruise * own * strokes - drift, 2.4)
+                (self.along(mates, life) * life.cruise_speed * own * strokes - drift, 2.4)
             }
             Doing::Flee => {
-                let dart = shoals.dart * own * lerp(1.0, 0.30, smoothstep(0.35, 1.0, self.tired));
+                let dart = life.dart_speed * own * lerp(1.0, 0.30, smoothstep(0.35, 1.0, self.tired));
                 (self.flight(mates, self.home(shoals)) * dart, 4.0)
             }
             Doing::Leap => return,
@@ -459,11 +373,13 @@ impl Trout {
     }
 
     /// Where the water carries it. Near the ground it is slow.
+    // fixed: the current is slow near the ground
     fn drift(&self, cell: &Cell) -> Vec2 {
         let up = (self.position.y - f64::from(cell.ground)) as f32 / cell.deep().max(0.1);
         cell.flow * lerp(0.35, 0.9, up.clamp(0.0, 1.0))
     }
 
+    // fixed: metres of free water that a jump needs
     fn may_jump(&mut self, pool: &mut Pool, here: DVec2) -> bool {
         let below = (f64::from(self.level) - self.position.y) as f32;
         let deep = pool.needs;
@@ -474,20 +390,22 @@ impl Trout {
     }
 
     /// Whether a dragon, or the fright of another one, changes what it does.
-    fn mind(&mut self, id: EntityId, shoals: &Shoals, mates: &[&Mate], threat: Option<&Threat>, step: f32) {
+    // fixed: how quickly fear comes and goes
+    fn mind(&mut self, id: EntityId, life: &TroutLife, mates: &[&Mate], threat: Option<&Threat>, step: f32) {
         let flees = self.doing == Doing::Flee;
         // It gets used to a dragon that stays where it is.
         let quiet = threat.is_none_or(|threat| threat.calm);
         let near = threat.map_or(f32::MAX, |threat| threat.near);
-        let sees = near < shoals.flee * 1.6;
+        let sees = near < life.fish_flee * 1.6;
         let change = match (sees, quiet) {
-            (true, true) => step / shoals.used,
+            (true, true) => step / life.fish_used_seconds,
             (true, false) => -step / 1.5,
-            (false, _) => -step / (3.0 * shoals.used),
+            (false, _) => -step / (3.0 * life.fish_used_seconds),
         };
         self.used = (self.used + change).clamp(0.0, 1.0);
-        let far = lerp(shoals.flee, shoals.still, smoothstep(0.3, 1.0, self.used)) * if self.doing == Doing::Hide { 0.75 } else { 1.0 };
-        self.tired = (self.tired + if flees { step / shoals.tires } else { -step / (5.0 * shoals.tires) }).clamp(0.0, 1.0);
+        let far =
+            lerp(life.fish_flee, life.fish_still, smoothstep(0.3, 1.0, self.used)) * if self.doing == Doing::Hide { 0.75 } else { 1.0 };
+        self.tired = (self.tired + if flees { step / life.darts_seconds } else { -step / (5.0 * life.darts_seconds) }).clamp(0.0, 1.0);
         if let Some(threat) = threat.filter(|_| near < far) {
             if !flees {
                 self.left = 0.7 + 0.8 * self.random(id);
@@ -502,7 +420,7 @@ impl Trout {
         let warned = mates.iter().filter(|mate| mate.at.distance(here) < SEEN).find_map(|mate| mate.danger);
         // It runs through the shoal like a wave.
         if let Some(danger) = warned.filter(|_| !flees && self.doing != Doing::Hide)
-            && self.random(id) < 0.35
+            && self.random(id) < life.fish_warned
         {
             (self.doing, self.danger) = (Doing::Flee, danger);
             self.left = 0.6 + 0.6 * self.random(id);
@@ -510,14 +428,15 @@ impl Trout {
     }
 
     /// What it does next, when it has done the last thing for long enough.
-    fn choose(&mut self, id: EntityId, pool: &mut Pool, shoals: &Shoals, mates: &[&Mate], flows: bool) {
+    // fixed: how long and how far, each a little different
+    fn choose(&mut self, id: EntityId, pool: &mut Pool, (life, shoals): (&TroutLife, &[Shoal]), mates: &[&Mate], flows: bool) {
         let (home, roam) = self.home(shoals);
         let here = self.position.xz();
         let before = std::mem::replace(&mut self.doing, Doing::Hold);
         match before {
             Doing::Flee => {
                 (self.doing, self.goal) = (Doing::Hide, here);
-                self.left = shoals.calm * (0.5 + 1.0 * self.random(id));
+                self.left = life.hides_seconds * (0.5 + 1.0 * self.random(id));
                 return;
             }
             Doing::Rise if flows => {
@@ -552,21 +471,22 @@ impl Trout {
                 _ if flows && !lost => here + ahead(side) * (1.0 + 7.0 * far),
                 _ => home + ahead(side) * (roam * far.sqrt()),
             };
-            let taken = mates.iter().any(|mate| mate.at.distance(goal).min(mate.goal.distance(goal)) < shoals.room);
+            let taken = mates.iter().any(|mate| mate.at.distance(goal).min(mate.goal.distance(goal)) < life.fish_room);
             let inside = goal.distance(home) < roam && pool.at(goal).is_some();
             // On a long way back there may be a bend, and it finds its way around that.
             if (taken && !lost) || !inside || !(lost || pool.straight(here, goal)) {
                 continue;
             }
             (self.doing, self.goal) = (Doing::Cruise, goal);
-            self.left = 1.0 + 1.5 * goal.distance(here) as f32 / (shoals.cruise * self.length / USUAL).max(0.05);
+            self.left = 1.0 + 1.5 * goal.distance(here) as f32 / (life.cruise_speed * self.length / USUAL).max(0.05);
             return;
         }
         (self.goal, self.left) = (here, 2.0 + 3.0 * self.random(id));
     }
 
     /// Where one goes that swims about: to its goal, with the others, and not into them.
-    fn along(&mut self, mates: &[&Mate], shoals: &Shoals) -> Vec2 {
+    // fixed: how closely they swim together
+    fn along(&mut self, mates: &[&Mate], life: &TroutLife) -> Vec2 {
         let here = self.position.xz();
         let to = (self.goal - here).as_vec2();
         if to.length() < 0.6 {
@@ -580,7 +500,7 @@ impl Trout {
                 // The nearer another one is, the more its way counts.
                 wish += ahead(mate.yaw).as_vec2() * 0.25 * (1.0 - apart / 5.0) - off / apart * 0.06;
             }
-            let room = shoals.room as f32;
+            let room = life.fish_room as f32;
             if apart < room {
                 wish += off / apart * 1.2 * (1.0 - apart / room);
             }
@@ -590,6 +510,7 @@ impl Trout {
     }
 
     /// Where it flees to: away from the danger, but not far from home.
+    // fixed: how they keep out of each other's way
     fn flight(&self, mates: &[&Mate], (home, roam): (DVec2, f64)) -> Vec2 {
         let here = self.position.xz();
         let away = (here - self.danger).as_vec2();
@@ -607,7 +528,8 @@ impl Trout {
     }
 
     /// One tick on its way.
-    fn go(&mut self, pool: &mut Pool) {
+    // fixed: how a fish turns, speeds up and rises
+    pub fn go(&mut self, pool: &mut Pool) {
         let here = self.position.xz();
         let Some(cell) = pool.waters.at(pool.island, here) else { return };
         self.level = cell.level;
@@ -665,7 +587,8 @@ impl Trout {
     }
 
     /// One tick of a jump: up with all its strength, through the air, and back into the water.
-    fn leap(&mut self, pool: &mut Pool) {
+    // fixed: how a fish leaves the water and falls back
+    pub fn leap(&mut self, pool: &mut Pool) {
         let here = self.position.xz();
         let along = if self.air {
             self.climb -= GRAVITY * DT;

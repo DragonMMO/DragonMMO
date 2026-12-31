@@ -15,7 +15,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4};
 use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, SQUARE, Stamp, Tree};
 use world::island::{HALF, Island};
-use world::nature::{Nature, Sort};
+use world::nature::{Nature, Sort, crown};
 
 use crate::balls::Balls;
 use crate::blaze::Blazes;
@@ -210,7 +210,7 @@ impl Burning {
         let side = (SHELF * WITH_EDGE) as u32;
         let kinds = nature.objects.iter().map(|kind| {
             let pointed = if kind.sort == Sort::Pine { 1.0 } else { 0.0 };
-            Some([kind.height, kind.sort.crown()? * kind.height, pointed])
+            Some([kind.height, crown(kind.sort)? * kind.height, pointed])
         });
         Self {
             pages: gpu.texture("burned pages", [PAGES as u32; 2], F::R16Uint, U::COPY_DST),
@@ -269,7 +269,7 @@ impl Burning {
     /// Finds out which flames and which smoke the picture shows.
     pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (balls, blazes): (&Balls, &Blazes), island: &Island, view: &View) {
         let (time, eye) = (frame.time, frame.camera.eye.as_vec3());
-        let (jets, breath) = self.jets.show(gpu, frame.fires, (balls, blazes), time, eye, frame.weather.blowing());
+        let (jets, breath) = self.jets.show(gpu, frame.fires, (balls, blazes), time, eye, world::wind::blowing(frame.weather));
         let (mut lights, mut smoke) = (Lights::default(), Lights::default());
         let mut boxes: Vec<(f32, Flames)> = jets.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
         let mut pages: Vec<Vec4> = Vec::new();
@@ -362,7 +362,7 @@ impl Burning {
                 }
             }
         }
-        let wind = frame.weather.blowing();
+        let wind = world::wind::blowing(frame.weather);
         for column in columns(&smoke, &lights, eye) {
             let flames = rising(&column, wind);
             if flames.seen(&view.sides, eye) {

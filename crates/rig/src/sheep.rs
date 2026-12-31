@@ -204,7 +204,7 @@ impl Rig {
             let muzzle = points.max_by(|a, b| (-a.y - a.z).total_cmp(&(-b.y - b.z)));
             let muzzle = muzzle.ok_or("it has no mouth")?.with_x(0.0);
             let (bites, nose) = if kind == Kind::Deer { (0.14, 62.0) } else { (0.03, 74.0) };
-            let (size, middle, higher) = (kind.size(), kind.middle(), [0.0; CHAIN.len()]);
+            let (size, middle, higher) = (protocol::sheep::size(kind), protocol::sheep::middle(kind), [0.0; CHAIN.len()]);
             Ok::<_, String>((kind, Form { size, middle, scale, rest, muzzle, bites, nose, higher }))
         };
         let legs: Vec<[usize; 4]> = LEGS.into_iter().map(|leg| all(leg, find)).collect::<Result<_, _>>()?;
@@ -375,7 +375,7 @@ impl Rig {
                 None if neck(i) => [0.55, 1.0],
                 None => [1.0, 0.0],
             };
-            let thick = |i: usize| sheep.kind.thick() * part(i)[0] * scales[i];
+            let thick = |i: usize| protocol::sheep::thick(sheep.kind) * part(i)[0] * scales[i];
             motion.limp.press(sheep.position, &mut out, thick, |i| part(i)[1], |i| facing * middle(i));
         }
         out

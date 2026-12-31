@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn it_throws_up_what_is_there_and_shakes_whoever_is_near() {
         let island = std::sync::Arc::new(Island::load("../../assets/island".as_ref()).unwrap());
-        let trunks = Trunks::new(&island, &world::read_text("../../assets/data/nature.ron").unwrap());
+        let trunks = Trunks::new(&island, &world::nature::Nature::read("../../assets/data".as_ref()).unwrap());
         let place = island.place("meadow").unwrap();
         let ground = place.with_y(f64::from(island.height(place.x, place.z)));
         let blast = |at: DVec3, on: Struck| Blast {

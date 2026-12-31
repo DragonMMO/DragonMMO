@@ -13,43 +13,48 @@ use std::f32::consts::PI;
 use dragon_core::glam::Vec3;
 
 /// Kilograms in a ball of size 1. All that is drawn and heard of one is made for that, and grows with its size.
-pub const WHOLE: f32 = 8.0;
+pub const WHOLE: f32 = 8.0; // fixed: all pictures and sounds are made for that
 /// Kilojoules in a kilogram of oil or fat, and the share of them that leaves the flames as light and heat rays.
-const ENERGY: f32 = 40_000.0;
-const SHINES: f32 = 0.3;
+const ENERGY: f32 = 40_000.0; // fixed: a law of nature
+const SHINES: f32 = 0.3; // fixed: measured in burning tanks
 /// Kilograms of a cubic metre of oil and of air, and how much air a ball pushes aside, compared with a flat plate.
-const OIL: f32 = 900.0;
-const AIR: f32 = 1.2;
-const BLUNT: f32 = 0.47;
+const OIL: f32 = 900.0; // fixed: a law of nature
+const AIR: f32 = 1.2; // fixed: a law of nature
+const BLUNT: f32 = 0.47; // fixed: measured for balls
 /// Metres per second that everything falls faster in each second.
-pub const FALLS: f32 = 9.81;
+pub const FALLS: f32 = 9.81; // fixed: a law of nature
 
 /// How large a ball of so many kilograms is, compared with one of [`WHOLE`].
 pub fn size(kilograms: f32) -> f32 {
     (kilograms / WHOLE).cbrt()
 }
 
+// fixed: from the model of Martinsen and Marx
 /// Metres from the middle of its flames to their edge when it bursts, once they are as large as they get.
 pub fn flames(kilograms: f32) -> f32 {
     2.9 * kilograms.cbrt()
 }
 
+// fixed: from the model of Martinsen and Marx
 /// Seconds that these flames last.
 pub fn lasts(kilograms: f32) -> f32 {
     0.9 * kilograms.powf(0.25)
 }
 
+// fixed: the surface of a ball
 /// Kilojoules that each square metre gets which faces them so many metres from their middle. Inside of them it doesn't get
 /// hotter.
 pub fn heat(kilograms: f32, far: f32) -> f32 {
     SHINES * ENERGY * kilograms / (4.0 * PI * far.max(flames(kilograms)).powi(2))
 }
 
+// fixed: the surface of a ball
 /// Metres from their middle at which a square metre gets that many kilojoules.
 pub fn reach(kilograms: f32, heat: f32) -> f32 {
     (SHINES * ENERGY * kilograms / (4.0 * PI * heat.max(1e-3))).sqrt()
 }
 
+// fixed: the volume and the drag of a ball
 /// The share of its speed that a ball loses on each metre.
 fn brakes(kilograms: f32) -> f32 {
     let radius = (3.0 * kilograms / (4.0 * PI * OIL)).cbrt();

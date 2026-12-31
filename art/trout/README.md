@@ -9,7 +9,7 @@ A copperfin trout, 0.5 m long in the model and 0.26 to 0.6 m in the game. It has
 - gives the four paired fins a back side, because they are single sheets,
 - takes the three pictures out of the full model. They are the same in all three.
 
-Swimming is code, in [the rig](../../crates/rig/src/trout.rs). The files hold no animations. How trout live is in [the simulation](../../crates/sim/src/trout.rs), with its numbers in [trout.ron](../../assets/data/trout.ron).
+Swimming is code, in [the rig](../../crates/rig/src/trout.rs). The files hold no animations. How trout live is in [the simulation](../../crates/sim/src/trout.rs), with its numbers in [the ontology](../../ontology/data/trout.jsonld).
 
 Only this text is in Git. `cargo run --release -p tools -- fetch trout` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 

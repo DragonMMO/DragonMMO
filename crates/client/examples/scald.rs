@@ -19,6 +19,9 @@ mod picture;
 #[allow(unused)]
 #[path = "../src/sound/mod.rs"]
 mod sound;
+#[allow(unused)]
+#[path = "../src/tuning.rs"]
+mod tuning;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -123,7 +126,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
     other(&mut game, Command::SetMass(sheet.mass[1]));
     game.send(Command::SetHour(sheet.hour));
     let glide = Steer { aim: Vec3::NEG_Z, walk: Vec3::ZERO, ahead: if sheet.stands { 0.0 } else { 1.0 }, up: 0.0, burst: false };
-    let mut eye = Eye::new(0.0);
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     let mut sheets = vec![0u8; SIZE[0] * ACROSS * SIZE[1] * sheet.at.len().div_ceil(ACROSS) * 4];
     let (mut next, mut costs, mut glows) = (0, Vec::new(), Vec::new());
     for tick in 0.. {
@@ -153,7 +156,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
         let mut dragons = game.dragons(TICK as f32, &shown);
         let (me, foe) = (game.me(&shown).ok_or("no dragon")?.clone(), find(&shown, OTHER).ok_or("no other dragon")?);
         let followed = Followed::new(Some(if matches!(sheet.view, View::Player(true)) { &foe } else { &me }));
-        game.felt.drain(..).for_each(|felt| eye.feel(felt.way, felt.hard));
+        game.felt.drain(..).for_each(|felt| eye.hit(felt.way, felt.hard));
         // A player looks where the fire goes.
         eye.pitch = to.y.asin().clamp(-1.0, 0.3) - 0.1;
         eye.yaw = to.x.atan2(-to.z);

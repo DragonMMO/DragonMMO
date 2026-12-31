@@ -6,10 +6,10 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use defs::Definitions;
 use glam::DVec3;
 use render::{Camera, Frame, Quality, Renderer, Settings};
 use world::island::Island;
-use world::wind::Weather;
 
 const FRAMES: usize = 2400;
 
@@ -71,7 +71,7 @@ pub fn camera(island: &Island, t: f64) -> Camera {
 pub fn pace(slower: f32) -> Result<(), Box<dyn Error>> {
     const FRAMES: usize = 18_000;
     let scene = crate::shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     println!("As if this card were {slower} times slower, at 1920x1080 and 60 m/s, times in milliseconds");
     println!(
         "{:8} {:>7} {:>18} {:>7} {:>22} {:>7} {:>7}",
@@ -157,7 +157,7 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
     let quality =
         [Quality::High, Quality::Medium, Quality::Low].into_iter().find(|q| format!("{q:?}") == quality).ok_or("unknown quality")?;
     let scene = crate::shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, quality.into())?;
     renderer.wait_for_land(false);
     // Pictures always have the full scale, and the game does not.
@@ -233,7 +233,7 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
 pub fn hours() -> Result<(), Box<dyn Error>> {
     const FRAMES: usize = 600;
     let scene = crate::shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, Quality::High.into())?;
     renderer.wait_for_land(false);
     println!("High at 1920x1080 on {}, in milliseconds", renderer.card());
@@ -288,7 +288,7 @@ pub fn hours() -> Result<(), Box<dyn Error>> {
 
 pub fn measure() -> Result<(), Box<dyn Error>> {
     let scene = crate::shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     for quality in [Quality::High, Quality::Medium, Quality::Low] {
         let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, quality.into())?;
         renderer.wait_for_land(false);
@@ -367,7 +367,7 @@ pub fn across() -> Result<(), Box<dyn Error>> {
     const PARTS: usize = 12;
     const FAST: f64 = 250.0;
     let scene = crate::shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let ends = |at: world::tile::At| [f64::from(at.corner()[0]), f64::from(at.corner()[0] + at.side())];
     let all = scene.island.tiles.known().iter().filter(|known| known.at.scale == 0).map(|known| ends(known.at));
     let [west, east] = all.fold([f64::MAX, f64::MIN], |[west, east], [from, to]| [west.min(from), east.max(to)]);

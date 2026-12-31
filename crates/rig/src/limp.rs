@@ -166,7 +166,7 @@ impl Rig {
         let opens = motion.jaws.map_or(0.0, |jaws| (-jaws.shut).max(0.0));
         motion.along = enters;
         // The throat of an adult has room for a whole sheep.
-        let tight = motion.jaws.map_or(0.45, |jaws| (1.0 - 0.15 * jaws.size / sheep.kind.thick()).clamp(0.0, 0.45));
+        let tight = motion.jaws.map_or(0.45, |jaws| (1.0 - 0.15 * jaws.size / protocol::sheep::thick(sheep.kind)).clamp(0.0, 0.45));
         let narrows = |z: f32| if own.gone > 0.0 { tight * enters * smoothstep(depth + 0.50 * size, depth + 0.08 * size, z) } else { 0.0 };
 
         let [neck, front, hind] = motion.swings.map(|swing| swing.map(|own| own.at));

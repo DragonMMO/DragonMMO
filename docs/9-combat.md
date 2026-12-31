@@ -45,11 +45,11 @@ So the physics would have fit. The first three reasons count more.
 - **A dragon burns where it was hit.** From there the flames creep on to the parts next to it, and stream away with the air. They go out after 4 s or in water, and leave soot on the skin for about a minute. Whoever catches fire cries out and flinches, and both dragons feel the jet land. A fireball does the same to whoever is near its flames.
 - **Bites and fire never change where anybody flies.** The part that is hit flinches, and that is only for the eye. Only claws do that, because somebody hangs on them.
 - **Bodies glide apart** when they touch, softly and without harm. Two that hold each other slide along each other's skin. In 24 fights of 45 s, two of them were clearly inside each other for 1.6 s in all, nearly always just as one grabs the other.
-- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, a full dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
+- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, and up to 56 in the fastest dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
 - **On the screen** ten red scales above the [hotbar](8-style.md#ui) show your health, and a thin line above the opponent shows theirs. Each scale holds 10 health, so a 15-point bite takes one and a half scales. Yours are only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
 
-All numbers are in `assets/data/combat.ron`, and F5 reads them again.
+All numbers are in `ontology/data/dragon/combat.jsonld`. F8 changes them while the game runs.
 
 ### Grabbing another dragon
 
@@ -103,9 +103,9 @@ The laws for size and time are the model of Martinsen and Marx, as [this compari
 
 ### Opponents
 
-An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It grabs too, more often from behind than face to face, lets go in time, and throws itself about when somebody holds it. It can't breathe fire or throw fireballs yet. How it thinks is in `assets/data/minds.ron`.
+An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It grabs too, more often from behind than face to face, lets go in time, and throws itself about when somebody holds it. It can't breathe fire or throw fireballs yet. How it thinks is in `ontology/data/dragon/minds.jsonld`.
 
-`O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
+`O` calls one, as heavy as you, to where you look, and `L` sends it away. Both keys are for testing, so only builds with the feature `developer` have them. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
 ### What fights look like in numbers
 
@@ -143,29 +143,29 @@ Suggestions, in this order. None of them is decided.
 | Question | How it is now, or a suggestion |
 |---|---|
 | Does the loser die? What does that cost? | Nobody dies now. Open, together with the [nest](7-decisions.md#open) |
-| Should a hatchling be able to beat an adult? | Not now. Raising `limits` and lowering `weight` changes that |
+| Should a hatchling be able to beat an adult? | Not now. Lowering `weightCounts` and `weightMost`, and raising `weightLeast`, changes that |
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |
-| How long should a hold last, and how much should it hurt? | From behind, an equal takes about three quarters of the health of the other one before its strength is gone if that one does nothing, and less than half if it dodges as often as it can. A guess, `grapple` in `combat.ron` |
+| How long should a hold last, and how much should it hurt? | From behind, an equal takes about three quarters of the health of the other one before its strength is gone if that one does nothing, and less than half if it dodges as often as it can. A guess, `dragon:TheGrappling` in `ontology/data/dragon/combat.jsonld` |
 | Should a dodge out of a hold cost anything more? | It costs the usual 5% of strength |
 | Should it cost strength to hold somebody face to face? | Not now, because both hold on |
 | How much harm does a fireball do? | A full one as much as nearly three bites if it hits, because it takes 7.5 s from one to the next, and whoever turns can avoid it. A guess, made before a ring showed where to aim, so it may be too much now. No opponent throws any, so it is not measured |
-| How long should it take to charge one, and to wait for the next? | 1.5 s and 6 s. Both are guesses, `charges` and `again` in `combat.ron` |
+| How long should it take to charge one, and to wait for the next? | 1.5 s and 6 s. Both are guesses, `ballFillsSeconds` and `ballAgainSeconds` in the same file |
 
 ## Where it is
 
 | Part | Home |
 |---|---|
 | How a body bites, dodges and flinches | `flight/src/strike.rs` |
-| How two bodies hold each other, and who holds whom | `flight/src/grapple.rs`, `sim/src/grapple.rs` |
+| How two bodies hold each other, and who holds whom | the systems `clinch` and `wrestle`, with `flight/src/grapple.rs` and `sim/src/grapple.rs` |
 | Jolts and dust when they do | `rig/src/clash.rs` |
-| Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
+| Who hits whom, damage, health, burning | the systems `aim`, `meet` and `scorch`, with `sim/src/combat.rs` and `ontology/data/dragon/combat.jsonld` |
 | Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
-| Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
-| Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `Hurling::course` and `Hurling::meets` in `sim/src/fireball.rs` |
-| Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
+| Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | the system `hurl`, with `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
+| Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `course` and `meets` in `sim/src/fireball.rs` |
+| Minds of opponents | the system `decide`, with `sim/src/minds.rs` and `ontology/data/dragon/minds.jsonld` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
-| Keys, moves in their slots, what works right now, and how that looks | `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
+| Keys, moves in their slots, what works right now, and how that looks | `ontology/data/client`, and `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
 | Tests | `sim/tests/duel.rs`, `sim/tests/grapple.rs`, `sim/tests/dodge.rs`, `sim/tests/fireball.rs`, `sim/tests/scald.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |

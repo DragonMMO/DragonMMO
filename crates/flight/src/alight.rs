@@ -14,7 +14,6 @@ use dragon_core::{lerp, smoothstep};
 use crate::anatomy::{Anatomy, CHEST, GRAVITY, LEGS};
 use crate::crash::{TUMBLES, Touch};
 use crate::dragon::{Around, Dragon, Goal, Mode};
-use crate::helm::DRIFT;
 use crate::legs::{Way, level};
 use crate::pilot::unit;
 use crate::poses::Manner;
@@ -52,6 +51,8 @@ const BRAKES: f32 = 0.35;
 const DIGS: f32 = 0.7;
 const BEATS: f32 = 1.5;
 const SETTLES: f32 = 1.1;
+/// Faster than this over the ground it flies, and doesn't only stand in the air.
+const FLIES: f32 = 2.4;
 /// It changes the foot that throws up dust that often.
 const TURNS: f32 = 0.09;
 
@@ -91,7 +92,7 @@ impl Dragon {
     /// Whether open claws keep it off the ground. They do that while it flies. On the spot it sinks, and stands there in
     /// the end.
     pub(crate) fn skims(&self, anatomy: &Anatomy) -> bool {
-        let flies = self.velocity.with_y(0.0).length() > DRIFT * unit(anatomy);
+        let flies = self.velocity.with_y(0.0).length() > FLIES * unit(anatomy);
         self.grasp.skims() && (flies || self.grasp.busy())
     }
 

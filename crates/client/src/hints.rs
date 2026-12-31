@@ -2,20 +2,16 @@
 //! lower corner. All of it fades in, stays for a moment and fades out again. How to get a sheep is in the world,
 //! see [`crate::marks`].
 
+use defs::Definitions;
 use dragon_core::smoothstep;
 use protocol::{Dragon, Snapshot};
 use render::Line;
 
-/// Seconds that something stays, and that it takes to come and to go.
-const STAYS: f32 = 5.0;
-const COMES: f32 = 0.35;
-const GOES: f32 = 0.9;
-/// Whoever saw it a moment ago doesn't need it again. In seconds.
-const AGAIN: f32 = 6.0;
+use crate::tuning::{ClientDefinitions, HintTimes};
 
 /// `#F7F4EB` and `#FFB52E`, as light and not as numbers in a file, because the screen turns them into those.
-pub const WHITE: [f32; 3] = [0.930, 0.905, 0.831];
-pub const AMBER: [f32; 3] = [1.0, 0.462, 0.027];
+pub const WHITE: [f32; 3] = [0.930, 0.905, 0.831]; // fixed: a colour of the interface
+pub const AMBER: [f32; 3] = [1.0, 0.462, 0.027]; // fixed: a colour of the interface
 
 /// One hint, and how visible it is.
 #[derive(Default)]
@@ -27,27 +23,31 @@ struct Hint {
 }
 
 impl Hint {
-    fn follow(&mut self, wanted: bool, seconds: f32) {
+    fn follow(&mut self, times: &HintTimes, wanted: bool, seconds: f32) {
         if wanted {
-            if self.off > AGAIN {
+            if self.off > times.hint_again {
                 self.on = 0.0;
             }
             (self.on, self.off) = (self.on + seconds, 0.0);
         } else {
             self.off += seconds;
         }
-        let shows = wanted && self.on < STAYS;
-        let step = seconds / if shows { COMES } else { -GOES };
+        let shows = wanted && self.on < times.hint_stays;
+        let step = seconds / if shows { times.hint_comes } else { -times.hint_goes };
         self.share = (self.share + step).clamp(0.0, 1.0);
     }
 
     fn color(&self, color: [f32; 3]) -> [f32; 4] {
         let [r, g, b] = color;
-        [r, g, b, 0.95 * smoothstep(0.0, 1.0, self.share)]
+        [r, g, b, 0.95 * smoothstep(0.0, 1.0, self.share)] // fixed: words let a little of the world through
     }
 }
 
 pub struct Hints {
+    times: HintTimes,
+    /// When hunger begins to count, and how long after a catch the dragon eats by itself.
+    hungry_below: f32,
+    eats_after: f32,
     carry: Hint,
     hungry: Hint,
     /// Whether it already eats what it holds, whether the key was up since the catch, and for how long it is down.
@@ -58,11 +58,21 @@ pub struct Hints {
     told: f32,
 }
 
-impl Default for Hints {
-    fn default() -> Self {
+impl Hints {
+    pub fn new(client: &ClientDefinitions, defs: &Definitions) -> Self {
+        Self::fresh(client.hint_times, defs.diet.hungry_below, defs.hunting.eats_after_seconds)
+    }
+
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, client: &ClientDefinitions, defs: &Definitions) {
+        (self.times, self.hungry_below, self.eats_after) = (client.hint_times, defs.diet.hungry_below, defs.hunting.eats_after_seconds);
+    }
+
+    fn fresh(times: HintTimes, hungry_below: f32, eats_after: f32) -> Self {
         // The first time counts as long ago.
         let new = || Hint { off: f32::MAX, ..Hint::default() };
-        Self { carry: new(), hungry: new(), eats: false, released: false, kept: 0.0, told: 1.0 }
+        Self { times, hungry_below, eats_after, carry: new(), hungry: new(), eats: false, released: false, kept: 0.0, told: 1.0 }
     }
 }
 
@@ -70,19 +80,20 @@ impl Hints {
     /// Lets time pass. `key` says whether the key for hunting is down.
     pub fn follow(&mut self, me: Option<&Dragon>, shown: &Snapshot, key: bool, seconds: f32) {
         let Some(me) = me else {
-            *self = Self::default();
+            *self = Self::fresh(self.times, self.hungry_below, self.eats_after);
             return;
         };
         let holds = shown.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some_and(|(by, _)| by == me.id)));
         let carries = self.carries(holds, key, seconds);
-        self.carry.follow(carries, seconds);
-        // At a quarter, at a tenth, and when nothing is left.
-        let step = [0.25, 0.10, 0.001].into_iter().filter(|&step| me.fed < step).fold(1.0, f32::min);
+        self.carry.follow(&self.times, carries, seconds);
+        // When it begins to count, when it is bad, and when nothing is left.
+        // fixed: nothing left, but for what is lost by rounding
+        let step = [self.hungry_below, self.times.very_hungry_below, 0.001].into_iter().filter(|&step| me.fed < step).fold(1.0, f32::min);
         if step < self.told {
             self.hungry = Hint { off: f32::MAX, ..Hint::default() };
         }
         self.told = step;
-        self.hungry.follow(step < 1.0, seconds);
+        self.hungry.follow(&self.times, step < 1.0, seconds);
     }
 
     /// Whether it carries something along instead of eating it. Whoever keeps the key down after the catch eats
@@ -91,7 +102,7 @@ impl Hints {
         if holds {
             self.kept = if key { self.kept + seconds } else { 0.0 };
             self.released |= !key;
-            self.eats |= key && (self.released || self.kept > 0.5);
+            self.eats |= key && (self.released || self.kept > self.eats_after);
         } else {
             (self.eats, self.released, self.kept) = (false, false, 0.0);
         }
@@ -99,6 +110,7 @@ impl Hints {
     }
 
     /// For a picture of so many pixels.
+    // fixed: where they are in the picture, and how large
     pub fn lines(&self, [width, height]: [f32; 2], hotbar_top: f32) -> Vec<Line> {
         let scale = height / 1080.0;
         let least = 13.0;
@@ -136,9 +148,14 @@ impl Hints {
 mod tests {
     use super::*;
 
+    fn hints() -> Hints {
+        let data = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
+        Hints::new(&ClientDefinitions::read(data).unwrap(), &Definitions::read(data).unwrap())
+    }
+
     #[test]
     fn carry_prompts_leave_room_for_the_meters() {
-        let mut hints = Hints::default();
+        let mut hints = hints();
         hints.carry.share = 1.0;
         for (screen, top) in [([320.0, 240.0], 155.0), ([1600.0, 900.0], 719.0)] {
             let lines = hints.lines(screen, top);
@@ -149,10 +166,11 @@ mod tests {
 
     #[test]
     fn a_hint_comes_goes_and_does_not_nag() {
+        let times = hints().times;
         let mut hint = Hint { off: f32::MAX, ..Hint::default() };
         let mut pass = |wanted: bool, seconds: f32| {
             for _ in 0..(seconds * 60.0) as usize {
-                hint.follow(wanted, 1.0 / 60.0);
+                hint.follow(&times, wanted, 1.0 / 60.0);
             }
             hint.share
         };
@@ -166,7 +184,7 @@ mod tests {
 
     #[test]
     fn it_says_how_to_eat_when_the_key_is_up_after_a_catch() {
-        let mut hints = Hints::default();
+        let mut hints = hints();
         let mut pass =
             |holds: bool, key: bool, seconds: f32| (0..(seconds * 60.0) as usize).fold(false, |_, _| hints.carries(holds, key, 1.0 / 60.0));
         assert!(!pass(false, true, 2.0));

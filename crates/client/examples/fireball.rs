@@ -33,6 +33,9 @@ mod symbols;
 #[allow(unused)]
 #[path = "../src/throw.rs"]
 mod throw;
+#[allow(unused)]
+#[path = "../src/tuning.rs"]
+mod tuning;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -160,7 +163,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
     game.send(Command::Move(high(start) + DVec3::Y * 200.0));
     game.send(Command::SetHour(sheet.hour));
     game.pass(TICK);
-    let mut eye = Eye::new(0.0);
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     // Into the sky if it throws at something in the air.
     eye.pitch = if sheet.above > 0.0 { 0.12 } else { -0.10 };
     let mut goal = None;
@@ -218,7 +221,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         let mut dragons = game.dragons(TICK as f32, &shown);
         let me = game.me(&shown).ok_or("no dragon")?;
         let followed = Followed::new(Some(me));
-        game.felt.drain(..).for_each(|felt| eye.feel(felt.way, felt.hard));
+        game.felt.drain(..).for_each(|felt| eye.hit(felt.way, felt.hard));
         let seen = eye.look(&followed, &island, TICK);
         let fires = game.fires(&shown, &dragons);
         game.throws(&shown, &dragons);
@@ -238,7 +241,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         camera.eye.y = camera.eye.y.max(ground(camera.eye) + 1.2);
         last = Some(camera);
         if matches!(sheet.view, View::Player) {
-            let sees = Sees { camera: &camera, over: eye.over(), me, shown: &shown, land: &game.land, rules: &game.hurling };
+            let sees = Sees { camera: &camera, over: eye.over(), me, shown: &shown, throws: game.throwing() };
             let begun = std::time::Instant::now();
             ring.follow((pressed.is_some() && left.is_none()).then_some(sees), TICK as f32);
             works.push(begun.elapsed().as_secs_f32() * 1000.0);

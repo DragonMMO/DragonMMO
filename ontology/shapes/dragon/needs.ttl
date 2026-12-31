@@ -1,0 +1,40 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What a dragon needs to live well.
+
+dragon:DietShape a sh:NodeShape ;
+    sh:targetClass dragon:Diet ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:fullBellyMinutes ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:workCosts ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 20.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:bellyHolds ; sh:datatype xsd:double ; sh:minInclusive 0.001 ; sh:maxInclusive 0.5 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rawIsWorth ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:toastedIsWorth ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:burntIsWorth ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:hungryBelow ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:starvingStrength ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:beginsFed ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:beginsWatered ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fullDrinkMinutes ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fireDries ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:drinkSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ToastingPaysRule a sh:NodeShape ;
+    sh:targetClass dragon:Diet ;
+    dragon:enforces dragon:Game1 ;
+    sh:message "Toasted meat is worth more than raw meat, and raw meat more than burnt meat." ;
+    sh:property [ sh:path dragon:burntIsWorth ; sh:lessThan dragon:rawIsWorth ] ;
+    sh:property [ sh:path dragon:rawIsWorth ; sh:lessThan dragon:toastedIsWorth ] .
+
+dragon:NobodyStarvesRule a sh:NodeShape ;
+    sh:targetClass dragon:Diet ;
+    dragon:enforces dragon:Game2 ;
+    sh:message "With an empty belly a dragon must still get its strength back, at a tenth of the usual pace or faster." ;
+    sh:property [ sh:path dragon:starvingStrength ; sh:minInclusive 0.1 ] .

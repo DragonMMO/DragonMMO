@@ -3,13 +3,15 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING};
+use protocol::combat::Part;
 use protocol::fireball::Struck;
 use protocol::{Blast, Command, Order, Snapshot, Steer};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
@@ -25,14 +27,14 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        let nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+        let nature = world::nature::Nature::read(&assets().join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     land.clone()
 }
 
-fn numbers() -> Numbers {
-    Numbers::read(&assets().join("data")).unwrap()
+fn numbers() -> Definitions {
+    Definitions::read(&assets().join("data")).unwrap()
 }
 
 fn say(sim: &mut Simulation, player: PlayerId, commands: &[Command]) {
@@ -43,10 +45,10 @@ fn say(sim: &mut Simulation, player: PlayerId, commands: &[Command]) {
 /// A player with a dragon of so many kilograms.
 fn simulation(mass: f32, at: DVec3, flocks: bool) -> Simulation {
     let numbers = numbers();
-    let start = Start { mass, place: "meadow".into() };
-    let flocks = if flocks { numbers.flocks.clone() } else { Flocks { flocks: Vec::new(), ..numbers.flocks.clone() } };
+    let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
+    let flocks = if flocks { numbers.flocks.clone() } else { Vec::new() };
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let mut sim = Simulation::new(land(), mind, Numbers { start, flocks, ..numbers });
+    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, flocks, ..numbers });
     say(&mut sim, ME, &[Command::Join, Command::Move(at)]);
     sim
 }
@@ -133,7 +135,7 @@ fn it_flies_to_where_the_player_looks() {
 /// It takes some of the fire, and the next one needs time. Without enough fire nothing happens.
 #[test]
 fn it_costs_fire_and_time() {
-    let rules = numbers().rules.fireball;
+    let rules = numbers().fireball;
     let mut sim = simulation(ADULT, above("meadow", 2.0), false);
     let far = above("meadow", 60.0) + DVec3::X * 300.0;
     let mut thrown = Vec::new();
@@ -149,16 +151,20 @@ fn it_costs_fire_and_time() {
         }
     }
     println!("{thrown:?}");
-    assert!((thrown[0].1 - (1.0 - rules.costs)).abs() < 0.02, "it has {} left", thrown[0].1);
+    assert!((thrown[0].1 - (1.0 - rules.ball_costs)).abs() < 0.02, "it has {} left", thrown[0].1);
     // One has to wait and to charge it again.
     assert!(thrown.len() >= 4);
     for two in thrown.windows(2) {
         let between = (two[1].0 - two[0].0) as f32 / 60.0;
-        assert!((rules.again + rules.charges..rules.again + rules.charges + 0.5).contains(&between), "{two:?}");
+        assert!(
+            (rules.ball_again_seconds + rules.ball_fills_seconds..rules.ball_again_seconds + rules.ball_fills_seconds + 0.5)
+                .contains(&between),
+            "{two:?}"
+        );
     }
     // With too little fire nothing happens.
     say(&mut sim, ME, &[Command::Fireball(None), Command::Breathe(true)]);
-    while sim.snapshot().of(ME).unwrap().fuel > 0.5 * rules.costs * rules.least {
+    while sim.snapshot().of(ME).unwrap().fuel > 0.5 * rules.ball_costs * rules.ball_least {
         sim.step(&[]);
     }
     say(&mut sim, ME, &[Command::Breathe(false), Command::Fireball(Some(far))]);
@@ -171,24 +177,24 @@ fn it_costs_fire_and_time() {
 /// Whoever holds it for too long has no fire left for more, and it flies by itself.
 #[test]
 fn a_full_one_burns_fire_until_that_is_gone() {
-    let rules = numbers().rules.fireball;
+    let rules = numbers().fireball;
     let mut sim = simulation(ADULT, above("meadow", 2.0), false);
     say(&mut sim, ME, &[Command::Fireball(Some(above("meadow", 60.0) + DVec3::X * 300.0))]);
-    let full = (1.0 - rules.costs) / rules.feeds;
+    let full = (1.0 - rules.ball_costs) / rules.ball_feeds;
     let ticks = (0..).find(|_| {
         sim.step(&[]);
         !sim.snapshot().balls.is_empty()
     });
     let held = ticks.unwrap() as f32 / 60.0;
     println!("it flies after {held:.1} s");
-    assert!((held - rules.charges - full).abs() < 1.0 && sim.snapshot().of(ME).unwrap().fuel < 0.02);
+    assert!((held - rules.ball_fills_seconds - full).abs() < 1.0 && sim.snapshot().of(ME).unwrap().fuel < 0.02);
 }
 
 /// The more oil is in it, the larger it is and the more it hurts. Before there is enough, it goes out, and one can begin
 /// anew at once.
 #[test]
 fn more_oil_makes_a_larger_burst() {
-    let rules = numbers().rules.fireball;
+    let rules = numbers().fireball;
     let place = above("meadow", 0.0) + DVec3::NEG_Z * 40.0;
     let to = place.with_y(f64::from(land().island.height(place.x, place.z)));
     let size = |share: f32| {
@@ -203,7 +209,7 @@ fn more_oil_makes_a_larger_burst() {
 
     let mut sim = simulation(ADULT, above("meadow", 2.0), false);
     say(&mut sim, ME, &[Command::Fireball(Some(to))]);
-    while !holds(&sim.snapshot(), 0.5 * rules.least) {
+    while !holds(&sim.snapshot(), 0.5 * rules.ball_least) {
         sim.step(&[]);
     }
     say(&mut sim, ME, &[Command::Fireball(None)]);
@@ -274,7 +280,14 @@ fn shoot(sim: &mut Simulation, off: Vec3) -> Vec<Snapshot> {
 
 #[test]
 fn it_hurts_whom_it_hits_and_that_one_burns() {
-    let rules = numbers().rules;
+    let numbers = numbers();
+    let healing = numbers.healing;
+    let soft = |part: Part| match part {
+        Part::Head => healing.head_soft,
+        Part::Body => healing.body_soft,
+        Part::Wing => healing.wing_soft,
+        Part::Tail => healing.tail_soft,
+    };
     let mut sim = pair(ADULT, ADULT, 60.0, 0.0);
     let path = |sim: &mut Simulation| sim.snapshot().of(OTHER).unwrap().velocity;
     let before = path(&mut sim);
@@ -287,7 +300,7 @@ fn it_hurts_whom_it_hits_and_that_one_burns() {
     let harm = other(hit - 1).fight.life - other(hit).fight.life;
     println!("it takes {harm:.3} at once, and {:.3} in the end", 1.0 - other(all.len() - 1).fight.life);
     let blow = other(hit).fight.blow.unwrap();
-    assert!((harm - rules.fireball.damage * rules.soft(blow.part) / 100.0).abs() < 0.01 && other(hit).fight.burns);
+    assert!((harm - numbers.fireball.ball_damage * soft(blow.part) / 100.0).abs() < 0.01 && other(hit).fight.burns);
     // The flames go on for a while.
     assert!(1.0 - other(all.len() - 1).fight.life > harm + 0.07);
     // It still flies as before, and whoever threw it has nothing.
@@ -398,7 +411,7 @@ fn it_bursts_in_the_air_after_a_while() {
     let me = sim.snapshot().of(ME).unwrap().pose.position;
     let (blast, all) = throw(&mut sim, me + DVec3::new(0.0, 800.0, -1500.0));
     let flew = all.iter().filter(|now| !now.balls.is_empty()).count() as f32 / 60.0;
-    assert!(blast.on == Struck::Air && (flew - numbers().rules.fireball.lasts).abs() < 0.1, "{flew} s");
+    assert!(blast.on == Struck::Air && (flew - numbers().fireball.ball_lasts_seconds).abs() < 0.1, "{flew} s");
 }
 
 /// A sheep beside it is done, and flies away from there.

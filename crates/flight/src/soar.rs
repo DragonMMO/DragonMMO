@@ -14,6 +14,7 @@
 //! pace of the dragon. In these numbers dragons of all sizes are the same, but for their
 //! [`crate::poses::Manner`].
 
+use defs::FlightFeel;
 use dragon_core::glam::{Mat3, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -22,7 +23,7 @@ use crate::alight::{Alight, RUNS};
 use crate::anatomy::{ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, NECK, PELVIS, SPINE, TAIL, WING};
 use crate::crash::{Blow, Touch, bounced};
 use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, STEADY, WILLS, will};
-use crate::helm::{BRISK, DRIFT, STANDS, rise};
+use crate::helm::rise;
 use crate::pilot::unit;
 use crate::poses::{Key, Poses};
 use crate::room::Room;
@@ -30,41 +31,8 @@ use crate::tree::Places;
 
 const TAU: f32 = std::f32::consts::TAU;
 
-/// How hard it gets faster, and how hard it brakes.
-const PUSHES: f32 = 1.0;
-const BRAKES: f32 = 2.0;
-/// How hard its path bends, in and after a fast dive too. No animal of this size could hold that.
-const BENDS: f32 = 3.4;
-const PULLS: f32 = 6.5;
-/// The same for each unit of its speed, so that the slow don't spin around.
-const TURNS: f32 = 0.55;
-/// How hard it bends down, and when it throws itself into a dive.
-const DROPS: f32 = 0.92;
-const THROWS: f32 = 2.3;
-/// How hard it goes down and up while it stands in the air. Its wings push it down too.
-const FALLS: f32 = 1.4;
-const RISES: f32 = 1.8;
-/// The steepest lean in a turn, in and after a fast dive too, in radians.
-const LEAN: f32 = 0.80;
-const BANKS: f32 = 0.96;
-/// How fast it turns around while it stands in the air, in radians.
-const SPINS: f32 = 0.7;
-/// Below the first speed it stands in the air, and above the second one it flies.
-const HANGS: [f32; 2] = [2.6, 4.6];
-/// The steepest dive, in radians.
+/// The steepest way down that an opponent looks at, in radians. The steepest that it flies is in the ontology.
 pub(crate) const NADIR: f32 = 1.4;
-/// Sizes below its shoulders that a wing takes for granted when it looks for room.
-const LOW: f32 = 2.9;
-
-/// How hard it drops while a blow has taken its wings away.
-const FALTERS: f32 = 0.7;
-/// How hard and how fast it drops while it stands in the air on one wing, and how far that one tips it over, in radians.
-/// That is faster than it sinks by itself, and just not fast enough to lose hold of itself on the ground.
-const SLIPS: f32 = 0.6;
-const SLUMPS: f32 = 4.4;
-const TOPPLES: f32 = 0.42;
-/// How much of its speed it keeps while it presses against the land.
-const SQUEEZED: f32 = 0.45;
 
 /// How much of the strength for fast dives its wings have at a speed in units.
 fn swift(speed: f32) -> f32 {
@@ -72,8 +40,8 @@ fn swift(speed: f32) -> f32 {
 }
 
 /// How hard its path can bend at a speed.
-pub(crate) fn bends(speed: f32) -> f32 {
-    (TURNS * speed).min(lerp(BENDS, PULLS, swift(speed)))
+pub(crate) fn bends(feel: &FlightFeel, speed: f32) -> f32 {
+    (feel.bends_by_speed * speed).min(lerp(feel.turns_hard, feel.pulls_out, swift(speed)))
 }
 
 /// What moves a dragon while it flies.
@@ -312,6 +280,7 @@ impl Soar {
         holds: [f32; 2],
         dt: f32,
     ) -> Path {
+        let feel = &poses.feel;
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
         let manner = poses.manner(anatomy.growth);
@@ -332,7 +301,7 @@ impl Soar {
             // Nobody gets into the ground, and nobody gets faster there. Whoever stays for a while wants to walk.
             let into = wish.dot(alight.up);
             sits = if alight.stays { smoothstep(0.5, 1.0, self.leans_on.length()) } else { 0.0 };
-            wish = (wish - alight.up * into.min(0.0)).clamp_length_max(BRISK.max(speed));
+            wish = (wish - alight.up * into.min(0.0)).clamp_length_max(feel.level_speed.max(speed));
         }
         self.leans_on *= 1.0 - ease(3.0);
         if !goal.land && self.leans_on.length() > 0.1 {
@@ -341,7 +310,7 @@ impl Soar {
             let into = -wish.dot(out).min(0.0);
             let presses = smoothstep(0.1, 0.5, into / wish.length().max(0.1)) * self.leans_on.length();
             let presses = presses.max(sits);
-            wish = (wish + out * into * self.leans_on.length()) * lerp(1.0, SQUEEZED, presses);
+            wish = (wish + out * into * self.leans_on.length()) * lerp(1.0, feel.squeezed, presses);
         }
         // It also stands in the air when it goes straight up or down, but not when it dives.
         let wants = smoothstep(4.2, 6.0, wish.length());
@@ -349,16 +318,16 @@ impl Soar {
         // Whoever only goes back doesn't turn there.
         let level = now.with_y(0.0).length();
         let level = lerp(now.dot(facing).max(0.0), level, smoothstep(3.5, 5.0, level));
-        let flies = smoothstep(HANGS[0], HANGS[1], lerp(level.hypot((now.y.abs() - 4.5).max(0.0)), speed, wants));
+        let flies = smoothstep(feel.hangs_below, feel.flies_above, lerp(level.hypot((now.y.abs() - 4.5).max(0.0)), speed, wants));
 
         // While it stands, it looks where the player does, or where it wants to fly.
         let there = wish.with_y(0.0);
         let look = goal.look.with_y(0.0).normalize_or(facing);
         let asks = goal.go.with_y(0.0) / unit;
-        let turning = there.length() > 1.2 * DRIFT || (asks.length() > 1.0 && asks.dot(look) > -0.2 * asks.length());
+        let turning = there.length() > 1.2 * feel.drift_speed || (asks.length() > 1.0 && asks.dot(look) > -0.2 * asks.length());
         let to = if turning { there.normalize_or(facing) } else { look };
         let off = facing.cross(to).y.atan2(facing.dot(to));
-        let spins = (1.4 * off).clamp(-SPINS, SPINS) * lerp(1.0, manner.rolls, 0.5) / pace;
+        let spins = (1.4 * off).clamp(-feel.spins, feel.spins) * lerp(1.0, manner.rolls, 0.5) / pace;
         self.yaws += (lerp(spins, self.turns, flies) - self.yaws) * ease(2.5);
         let face = Quat::from_rotation_y(self.yaws * dt) * facing;
         // What it has of speed comes around with it.
@@ -366,21 +335,21 @@ impl Soar {
         core = Quat::from_rotation_y(self.yaws * dt * carried) * core;
         let now = core / unit;
         // Nobody flies off before it looks there.
-        let looks = lerp(DRIFT, there.length().max(DRIFT), smoothstep(0.2, 0.85, facing.dot(to)));
+        let looks = lerp(feel.drift_speed, there.length().max(feel.drift_speed), smoothstep(0.2, 0.85, facing.dot(to)));
         // It never slides to the side: it turns there, and flies ahead meanwhile. Only on its way down between rocks it does.
         let creeps = 0.3 * there.length() * smoothstep(-0.5, 0.2, facing.dot(to));
-        let along = there.dot(facing).max(if turning { creeps } else { -DRIFT });
+        let along = there.dot(facing).max(if turning { creeps } else { -feel.drift_speed });
         let aside = if goal.land { (there - facing * there.dot(facing)) * self.wall.length() } else { Vec3::ZERO };
         let drifts = (facing * along + aside).clamp_length_max(looks) - now.with_y(0.0);
         let slides = drifts - facing * drifts.dot(facing);
         let drifts = drifts * 1.1 + slides * 1.4;
-        let hangs =
-            drifts.clamp_length_max(lerp(PUSHES, 0.75 * BRAKES, goal.slow)) + Vec3::Y * (2.0 * (wish.y - now.y)).clamp(-FALLS, RISES);
+        let hangs = drifts.clamp_length_max(lerp(feel.pushes, 0.75 * feel.brakes_hard, goal.slow))
+            + Vec3::Y * (2.0 * (wish.y - now.y)).clamp(-feel.falls_hard, feel.rises_hard);
         // One wing alone can't hold it up there, and the key for up doesn't change that. Whoever flies off gets away, and
         // whoever lands goes down anyway.
-        let stays = if goal.land { 0.0 } else { smoothstep(DRIFT, 0.7 * DRIFT, asks.length()) };
+        let stays = if goal.land { 0.0 } else { smoothstep(feel.drift_speed, 0.7 * feel.drift_speed, asks.length()) };
         let slips = stays * (1.0 - holds[0].min(holds[1]));
-        let drops = (2.0 * (-SLUMPS - now.y)).clamp(-SLIPS, RISES);
+        let drops = (2.0 * (-feel.slumps_speed - now.y)).clamp(-feel.slips_hard, feel.rises_hard);
         let hangs = hangs.with_y(lerp(hangs.y, hangs.y.min(drops), slips));
         let slips = slips * (1.0 - flies);
 
@@ -396,21 +365,22 @@ impl Soar {
         let slope = to.y.clamp(-0.99, 0.99).asin();
         let late = wish.length() - speed;
         // The earth helps on the way down.
-        let along = (0.3 * late).clamp(-BRAKES, PUSHES - 0.6 * sin);
+        let along = (0.3 * late).clamp(-feel.brakes_hard, (feel.pushes - 0.6 * sin).max(-feel.brakes_hard));
         // Into a dive it throws itself, and out of a fast one it pulls at once.
         let dives = if goal.land { 0.0 } else { smoothstep(-0.25, -0.6, slope) * smoothstep(5.0, 6.5, speed) };
         // Whoever is about to take something from the ground pays attention.
         let urgent = swift(speed).max(dives).max(goal.low);
-        let most = bends(speed);
+        let most = bends(feel, speed);
         let off = slope - sin.clamp(-1.0, 1.0).asin();
-        let climbs = (lerp(1.0, 1.6, urgent) * off * speed).clamp(-lerp(DROPS, THROWS, dives.max(0.4 * goal.low)), most);
+        let climbs =
+            (lerp(1.0, 1.6, urgent) * off * speed).clamp(-lerp(feel.drops_down, feel.throws_down, dives.max(0.4 * goal.low)), most);
         // A turn gets what a pull-out leaves of its strength.
         let spare = (most * most - climbs * climbs).max(0.0).sqrt();
         let side = (speed * cos * turn).clamp(-spare, spare);
 
         let aim = hangs.lerp(ahead * along + left * side + up * climbs, flies);
         // After a hard hit its wings don't find the air at once, and it drops.
-        let aim = aim.lerp(Vec3::NEG_Y * FALTERS, dragon.crash.daze);
+        let aim = aim.lerp(Vec3::NEG_Y * feel.falters, dragon.crash.daze);
         self.push += (aim - self.push) * ease(lerp(3.0, 5.0, urgent));
         core += self.push * (GRAVITY * dt);
         // What bends its path comes around with it, or it would push it ahead in a turn.
@@ -421,12 +391,12 @@ impl Soar {
         // First it leans over, and the push carries it around a moment later. Down and around at once it rolls
         // onto its side and beyond.
         let over = (climbs + cos).max(0.5 - 1.5 * dives * smoothstep(0.4, 1.5, side.abs()));
-        let steepest = lerp(LEAN, BANKS, swift(speed));
+        let steepest = lerp(feel.leans_most, feel.banks_most, swift(speed));
         let leans = (-side).atan2(over).clamp(-steepest, steepest);
         // On the spot it leans a little into its turn.
         let sways = -0.35 * hangs.dot(Vec3::Y.cross(face)) - 0.2 * self.yaws * pace;
         // The wing that still beats lifts its own side.
-        let leans = self.room.leans(lerp(sways, leans, flies)) + TOPPLES * (holds[1] - holds[0]) * slips;
+        let leans = self.room.leans(lerp(sways, leans, flies)) + feel.topples * (holds[1] - holds[0]) * slips;
         self.lean += (leans - self.lean) * ease(6.0 * manner.rolls);
         let bank = self.bank.follow(self.lean, 2.2 * manner.rolls * lerp(1.0, 1.4, urgent) / pace, 0.95, dt);
         self.face = face.lerp(straight, flies * ease(8.0)).normalize_or(face);
@@ -438,7 +408,7 @@ impl Soar {
 
         // How much its wings have to do. Whoever sinks, or is faster than it wants to be, only glides.
         let hard = ((goal.effort - STEADY) / (1.0 - STEADY)).clamp(0.0, 1.0) * smoothstep(0.0, 0.12, dragon.reserve);
-        let rises = lerp(now.y, wish.y, 0.6) / rise(anatomy, 0.0);
+        let rises = lerp(now.y, wish.y, 0.6) / rise(feel, anatomy, 0.0);
         let flying = 0.36 + 0.8 * along + 0.9 * rises + 0.3 * hard;
         let hanging = (0.70 + 0.4 * rises + 0.3 * drifts.length().min(1.0)).max(0.4);
         let works = lerp(hanging, flying, flies).clamp(0.0, 1.0) * smoothstep(0.0, STEADY, goal.effort);
@@ -700,12 +670,12 @@ impl Dragon {
         let moment = self.look_around(anatomy, around);
         self.treetops(anatomy, around);
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
-        for (throws, aim) in soar.throws.iter_mut().zip(self.throws(anatomy)) {
+        for (throws, aim) in soar.throws.iter_mut().zip(self.throws(&poses.dodging, anatomy)) {
             throws.follow(aim, 11.0 / anatomy.pace, 0.8, dt);
         }
         let whirl = self.shaken(anatomy, dt);
         soar.settle.jolt(self, whirl, anatomy.pace);
-        let low = if goal.land { STANDS } else { LOW };
+        let low = if goal.land { poses.feel.stands_high } else { poses.feel.wing_room };
         let holds = soar.room.look(self, anatomy, around, soar.turns, soar.lean, low, dt);
         let mut alight = self.alights(anatomy, around, goal, soar.leans_on);
         let rested = soar.leans_on.length();

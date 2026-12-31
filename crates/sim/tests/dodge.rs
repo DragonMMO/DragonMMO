@@ -3,13 +3,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::combat::Bite;
 use protocol::{Command, Order, Steer};
-use sim::{Flocks, Land, Numbers, Reflexes, Simulation, Start};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -21,15 +22,14 @@ fn two(mass: f32) -> (Simulation, DVec3) {
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets.join("island")).unwrap());
-        let nature = world::read_text(assets.join("data/nature.ron")).unwrap();
+        let nature = world::nature::Nature::read(&assets.join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
-    let numbers = Numbers::read(&assets.join("data")).unwrap();
-    let start = Start { mass, place: "meadow".into() };
-    let flocks = Flocks { flocks: Vec::new(), ..numbers.flocks.clone() };
+    let numbers = Definitions::read(&assets.join("data")).unwrap();
+    let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
     let mind = Arc::new(Mind::load(assets.join("data/flight.mind")).unwrap());
     let at = land.island.place("meadow").unwrap() + DVec3::Y * 200.0;
-    (Simulation::new(land.clone(), Reflexes(mind), Numbers { start, flocks, ..numbers }).alone(), at)
+    (Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, flocks: Vec::new(), ..numbers }).alone(), at)
 }
 
 const fn order(player: PlayerId, command: Command) -> Order {

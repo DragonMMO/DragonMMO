@@ -2,6 +2,8 @@
 
 mod abilities;
 mod arrow;
+#[cfg(feature = "developer")]
+mod developer;
 mod duel;
 mod eye;
 mod game;
@@ -15,6 +17,7 @@ mod pools;
 mod sound;
 mod symbols;
 mod throw;
+mod tuning;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -22,7 +25,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use glam::{DVec3, Vec3};
-use protocol::{Command, Mode, Steer, Style};
+use protocol::{Command, Mode, Steer};
 use render::{Frame, Line, Quality, Renderer};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -37,11 +40,12 @@ use eye::{Eye, Followed};
 use game::Game;
 use hints::Hints;
 use hotbar::Hotbar;
-use keys::{Ability, Button, Dodge, Held, Moves, Tap, Wish};
+use keys::{Button, Dodge, Held, Keys, Tap, Wish};
 use marks::Marks;
 use pools::Pools;
 use sound::{Audio, Cue};
 use throw::{Aim, Sees};
+use tuning::{AbilityName, Action};
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("Loading the island...");
@@ -79,9 +83,8 @@ struct Playing {
     game: Game,
     audio: Audio,
     eye: Eye,
+    keys: Arc<Keys>,
     held: Held,
-    /// Which move is in each slot of the bar.
-    moves: Moves,
     tap: Tap,
     dodge: Dodge,
     /// Whether the key for a ball of fire is down.
@@ -103,6 +106,10 @@ struct Playing {
     carries: bool,
     help: bool,
     numbers: bool,
+    #[cfg(feature = "developer")]
+    panel: developer::tune::Panel,
+    #[cfg(feature = "developer")]
+    fresh: developer::Fresh,
     waits: bool,
     /// Something to tell, and until when.
     note: Option<(String, Instant)>,
@@ -160,14 +167,9 @@ impl ApplicationHandler for App {
                 let down = event.state == ElementState::Pressed;
                 playing.held.set(key, down);
                 if event.repeat {
-                    return;
-                }
-                match key {
-                    keys::USE => playing.uses(down),
-                    keys::LOOK => playing.eye.look_around(down),
-                    _ if playing.slot(Button::Key(key), down) => {}
-                    _ if down => playing.press(key),
-                    _ => {}
+                    playing.repeat(key);
+                } else if !playing.slot(Button::Key(key), down) {
+                    playing.press(key, down);
                 }
             }
             WindowEvent::RedrawRequested => playing.frame(),
@@ -197,38 +199,43 @@ impl Playing {
         let size = window.inner_size();
         let quality = Quality::High;
         let renderer = Renderer::for_window(window.clone(), [size.width, size.height], assets, &game.scene, quality.into())?;
-        let audio = Audio::new(assets, game::data_folder().ok());
+        let audio = Audio::new(assets, game.defs.sound_mix, game::data_folder().ok());
         println!("Ready on {}", renderer.card());
         let out = game.scene.island.info.cave.out;
+        let keys = Arc::new(Keys::new(&game.defs));
         Ok(Self {
             window,
             renderer,
-            game,
             audio,
-            eye: Eye::new(out.x.atan2(-out.z)),
-            held: Held::default(),
-            moves: keys::MOVES,
+            eye: Eye::new(game.defs.camera_feel, game.numbers.aiming, out.x.atan2(-out.z)),
+            held: Held::new(keys.clone()),
+            keys,
             tap: Tap::default(),
             dodge: Dodge::default(),
             charges: false,
             aim: Aim::default(),
-            hints: Hints::default(),
-            hotbar: Hotbar::default(),
+            hints: Hints::new(&game.defs, &game.numbers),
+            hotbar: Hotbar::new(&game.defs),
             cursor: None,
-            duel: Duel::default(),
+            duel: Duel::new(game.defs.hint_times),
             arrow: Arrow::default(),
-            marks: Marks::default(),
-            pools: Pools::default(),
+            marks: Marks::new(game.defs.flock_mark),
+            pools: Pools::new(game.defs.flock_mark),
             quality,
             looking: false,
             flies: false,
             carries: false,
             help: false,
             numbers: false,
+            #[cfg(feature = "developer")]
+            panel: developer::tune::Panel::new(&game.numbers, &game.defs),
+            #[cfg(feature = "developer")]
+            fresh: developer::Fresh::new(assets),
             waits: true,
             note: None,
             last: Instant::now(),
             pace: 1.0 / 60.0,
+            game,
         })
     }
 
@@ -253,23 +260,23 @@ impl Playing {
 
     /// The key of a slot goes down or up. Says whether there is such a slot.
     fn slot(&mut self, button: Button, down: bool) -> bool {
-        let Some(slot) = keys::slot(button) else { return false };
-        if let Some(ability) = self.moves[slot] {
+        let Some(slot) = self.keys.slot(button) else { return false };
+        if let Some(ability) = slot.holds {
             self.does(ability, down);
         }
         true
     }
 
-    fn does(&mut self, ability: Ability, down: bool) {
+    fn does(&mut self, ability: AbilityName, down: bool) {
         // The free camera has other uses for these, but one can look at the fire from everywhere.
-        let away = self.eye.free.is_some() && matches!(ability, Ability::Bite | Ability::Dodge);
+        let away = self.eye.free.is_some() && matches!(ability, AbilityName::Bite | AbilityName::Dodge);
         let down = down && !away;
         match ability {
-            Ability::Bite => self.game.bite(down),
-            Ability::Fire => self.game.breathe(down),
-            Ability::Fireball => self.charges = down,
-            Ability::Dodge if down && self.flies => self.dodge.press(),
-            Ability::Roar if down => self.game.call(),
+            AbilityName::Bite => self.game.bite(down),
+            AbilityName::Fire => self.game.breathe(down),
+            AbilityName::Fireball => self.charges = down,
+            AbilityName::Dodge if down && self.flies => self.dodge.press(),
+            AbilityName::Roar if down => self.game.call(),
             _ => {}
         }
     }
@@ -290,70 +297,69 @@ impl Playing {
 
     /// Lets go of all keys of the dragon.
     fn let_go(&mut self) {
-        for ability in self.moves.into_iter().flatten() {
-            self.does(ability, false);
+        for slot in &self.keys.clone().slots {
+            slot.holds.into_iter().for_each(|ability| self.does(ability, false));
         }
         self.tap.clear();
         self.game.hunt(false);
     }
 
-    fn press(&mut self, key: KeyCode) {
-        match key {
-            KeyCode::Escape => {
+    fn press(&mut self, key: KeyCode, down: bool) {
+        let keys = self.keys.clone();
+        for action in keys.of(Button::Key(key)) {
+            match action {
+                Action::Use => self.uses(down),
+                Action::LookAround => self.eye.look_around(down),
+                _ if down => self.act(action),
+                _ => {}
+            }
+            #[cfg(feature = "developer")]
+            if down {
+                self.develop(action);
+            }
+        }
+    }
+
+    /// A key that stays down only counts again in the tune panel.
+    fn repeat(&mut self, key: KeyCode) {
+        #[cfg(feature = "developer")]
+        for action in self.keys.clone().of(Button::Key(key)) {
+            if matches!(action, Action::TuneLess | Action::TuneMore | Action::TuneUp | Action::TuneDown) {
+                self.turn_knob(action);
+            }
+        }
+        #[cfg(not(feature = "developer"))]
+        let _ = key;
+    }
+
+    fn act(&mut self, action: Action) {
+        match action {
+            Action::Release => {
                 self.let_go();
                 self.look(false);
             }
-            KeyCode::KeyO => {
-                self.game.duel();
-                self.game.sounds.toggle(true);
-                self.duel.call(true, self.game.caved());
-            }
-            KeyCode::KeyL => {
-                if self.game.part() {
-                    self.game.sounds.toggle(false);
-                    self.duel.call(false, false);
-                }
-            }
-            KeyCode::KeyM | KeyCode::Minus | KeyCode::Equal | KeyCode::NumpadAdd | KeyCode::NumpadSubtract => {
-                let change = match key {
-                    KeyCode::KeyM => 0,
-                    KeyCode::Minus | KeyCode::NumpadSubtract => -5,
+            Action::Mute | Action::Quieter | Action::Louder => {
+                let change = match action {
+                    Action::Mute => 0,
+                    Action::Quieter => -5,
                     _ => 5,
                 };
                 let note = self.audio.adjust(change);
                 self.game.sounds.toggle(change >= 0);
                 self.say(note);
             }
-            KeyCode::KeyP => {
+            Action::FreeCamera => {
                 self.eye.free = match self.eye.free {
                     Some(_) => None,
                     None => Some(self.camera_place()),
                 };
                 self.game.sounds.toggle(self.eye.free.is_some());
             }
-            KeyCode::KeyT | KeyCode::KeyG => {
-                let shown = self.game.pass(0.0);
-                let step = if key == KeyCode::KeyT { 1.0 } else { -1.0 };
-                self.game.send(Command::SetHour((shown.hour + step).rem_euclid(24.0)));
-                self.game.sounds.toggle(step > 0.0);
-            }
-            KeyCode::BracketLeft | KeyCode::BracketRight => {
-                let shown = self.game.pass(0.0);
-                let Some(mass) = self.game.me(&shown).map(|dragon| dragon.mass) else { return };
-                let mut ages = keys::AGES.into_iter();
-                let next =
-                    if key == KeyCode::BracketRight { ages.find(|&age| age > mass * 1.01) } else { ages.rfind(|&age| age < mass * 0.99) };
-                if let Some(mass) = next {
-                    self.game.send(Command::SetMass(mass));
-                    self.game.sounds.toggle(key == KeyCode::BracketRight);
-                    self.say(format!("{mass:.0} kg"));
-                }
-            }
-            KeyCode::F1 => {
+            Action::Help => {
                 self.help = !self.help;
                 self.game.sounds.toggle(self.help);
             }
-            KeyCode::F2 => {
+            Action::Quality => {
                 self.quality = match self.quality {
                     Quality::Low => Quality::Medium,
                     Quality::Medium => Quality::High,
@@ -362,50 +368,23 @@ impl Playing {
                 self.renderer.change(self.quality.into());
                 self.game.sounds.ui(Cue::On);
             }
-            KeyCode::F3 => {
-                self.numbers = !self.numbers;
-                self.game.sounds.toggle(self.numbers);
-            }
-            KeyCode::F4 => {
-                self.game.link.carry = self.game.link.carry.next();
-                self.game.sounds.ui(Cue::On);
-                self.say(format!("Messages travel through {}", self.game.link.carry.name()));
-            }
-            KeyCode::F5 => {
-                let numbers = self.game.reload().map_err(|error| error.to_string());
-                let levels = self.audio.reload(&self.game.assets);
-                let read = numbers.and_then(|()| self.renderer.reload()).and(levels.map_err(|error| error.to_string()));
-                self.game.sounds.ui(if read.is_ok() { Cue::On } else { Cue::Error });
-                self.say(read.err().unwrap_or("Reloaded shaders, data and sound levels".into()));
-            }
-            KeyCode::F6 => {
+            Action::Save => {
                 let saved = self.game.save();
                 self.game.sounds.ui(if saved.is_ok() { Cue::Saved } else { Cue::Error });
                 self.say(saved.map_or_else(|error| format!("Not saved: {error}"), |path| format!("Saved to {}", path.display())));
             }
-            KeyCode::F7 => {
-                let shown = self.game.pass(0.0);
-                let Some(style) = self.game.me(&shown).map(|dragon| dragon.style) else { return };
-                let (style, text) = match style {
-                    Style::Reflexes => (Style::Poses, "Flies on key poses"),
-                    Style::Poses => (Style::Reflexes, "Flies on trained reflexes"),
-                };
-                self.game.send(Command::SetStyle(style));
-                self.game.sounds.ui(Cue::On);
-                self.say(text);
-            }
-            KeyCode::F9 => {
+            Action::Load => {
                 let loaded = self.game.load();
                 self.game.sounds.ui(if loaded.is_ok() { Cue::Loaded } else { Cue::Error });
                 self.renderer.cut();
                 self.say(loaded.map_or_else(|error| format!("Not loaded: {error}"), |()| "Loaded".into()));
             }
-            KeyCode::F11 => {
+            Action::FullScreen => {
                 let whole = self.window.fullscreen().is_some();
                 self.window.set_fullscreen((!whole).then_some(Fullscreen::Borderless(None)));
                 self.game.sounds.toggle(!whole);
             }
-            KeyCode::KeyV => {
+            Action::WaitForScreen => {
                 self.waits = !self.waits;
                 self.renderer.wait_for_screen(self.waits);
                 self.game.sounds.toggle(self.waits);
@@ -424,6 +403,8 @@ impl Playing {
         let seconds = now.duration_since(self.last).as_secs_f64();
         self.last = now;
         self.pace += (seconds - self.pace) * 0.05;
+        #[cfg(feature = "developer")]
+        self.take_new_numbers();
 
         let wish = self.held.wish();
         let fast = self.held.fast();
@@ -443,11 +424,11 @@ impl Playing {
                 burst: fast && wish != Vec3::ZERO,
             });
         }
-        if let Some([right, up]) = self.dodge.follow(&self.held, seconds as f32) {
+        if let Some([right, up]) = self.dodge.follow(&self.game.defs.hotbar_feel, &self.held, seconds as f32) {
             self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up));
             self.duel.dodges();
         }
-        let held_on = self.tap.follow(self.carries, seconds as f32);
+        let held_on = self.tap.follow(&self.game.defs.hotbar_feel, self.carries, seconds as f32);
         self.wishes(held_on);
         // The ball goes to where the ring was in the last picture, because that is what the player saw.
         self.game.hurl(self.aim.place().filter(|_| self.charges));
@@ -462,7 +443,7 @@ impl Playing {
         self.duel.follow(me, foe, seconds as f32);
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
         self.eye.wrestle(me, &shown, seconds as f32);
-        self.game.felt.drain(..).for_each(|felt| self.eye.feel(felt.way, felt.hard));
+        self.game.felt.drain(..).for_each(|felt| self.eye.hit(felt.way, felt.hard));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
         self.carries = held.is_some();
@@ -473,8 +454,8 @@ impl Playing {
         if self.eye.free.is_some() {
             self.aim.free(me);
         } else {
-            let (over, land, rules) = (self.eye.over(), &self.game.land, &self.game.hurling);
-            let sees = me.filter(|_| self.charges).map(|me| Sees { camera: &camera, over, me, shown: &shown, land, rules });
+            let (over, throws) = (self.eye.over(), self.game.throwing());
+            let sees = me.filter(|_| self.charges).map(|me| Sees { camera: &camera, over, me, shown: &shown, throws });
             self.aim.follow(sees, seconds as f32);
         }
         let target = Target::new(me, foe);
@@ -482,10 +463,10 @@ impl Playing {
         let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
         self.arrow.follow(&camera, width / height, target, seconds as f32);
         let near = target.is_some_and(|target| target.far < 40.0);
-        let dodge = keys::key_of(&self.moves, Ability::Dodge);
+        let dodge = self.keys.key_of(AbilityName::Dodge);
         self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
         let clinch = me.and_then(|me| me.fight.clinch);
-        self.duel.wrestles(clinch, dodge, keys::key_of(&self.moves, Ability::Bite));
+        self.duel.wrestles(clinch, dodge, self.keys.key_of(AbilityName::Bite));
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         self.game.throws(&shown, &dragons);
@@ -501,14 +482,23 @@ impl Playing {
         let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
         self.pools.draw(&camera, [width, height], &mut signs, &mut text);
         signs.extend(self.aim.draw(&camera, [width, height]));
-        let states = steers.map(|me| (me, abilities::states(me, &shown, &self.moves, held, voice)));
+        let states = steers.map(|me| {
+            (me, abilities::states(&abilities::Rules::of(&self.game.defs, &self.game.numbers), &self.keys.slots, me, &shown, held, voice))
+        });
         self.hotbar.follow(states.as_ref(), seconds as f32);
         self.hotbar.draw([width, height], states.as_ref(), self.cursor);
         let arrow = self.arrow.draw([width, height]);
         signs.extend(self.hotbar.signs.drain(..).chain(arrow.0));
-        let tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
+        #[cfg_attr(not(feature = "developer"), allow(unused_mut))]
+        let mut tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
         text.append(&mut self.hotbar.lines);
         text.extend(self.text(&shown));
+        #[cfg(feature = "developer")]
+        if self.panel.open {
+            let (plates, lines) = self.panel.draw(&self.game.numbers, &self.game.defs, [width, height]);
+            tiles.extend(plates);
+            text.extend(lines);
+        }
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
         self.renderer.balls(&self.game.balls);
@@ -574,7 +564,7 @@ impl Playing {
         }
         if self.help {
             add(String::new(), WHITE);
-            for line in keys::help(&self.moves) {
+            for line in self.keys.help() {
                 add(line, WHITE);
             }
         }

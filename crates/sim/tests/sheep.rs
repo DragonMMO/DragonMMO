@@ -3,19 +3,16 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, Flock, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec2, DVec3, Vec3Swizzles};
 use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::sheep::{Doing, Kind, Sheep};
 use protocol::{Command, Order};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
-
-fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    world::read_text(assets().join("data").join(name)).unwrap()
-}
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
@@ -25,22 +22,27 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        Land { trunks: Arc::new(Trunks::new(&island, &read("nature.ron"))), island }
+        Land { trunks: Arc::new(Trunks::new(&island, &world::nature::Nature::read(&assets().join("data")).unwrap())), island }
     });
     land.clone()
 }
 
-fn flocks() -> Flocks {
-    read("sheep.ron")
+fn defs() -> Definitions {
+    Definitions::read(&assets().join("data")).unwrap()
+}
+
+fn pasture(flock: &Flock) -> DVec2 {
+    DVec2::new(flock.pasture_east, flock.pasture_south)
 }
 
 /// Only with one of the flocks.
 fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
-    let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
-    let start = Start { mass: ADULT, place: "nest".into() };
-    let numbers = Numbers::read(&assets().join("data")).unwrap();
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers })
+    let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.new_dragon = new_dragon;
+    numbers.flocks = vec![numbers.flocks[number]];
+    Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
 }
 
 fn order(command: Command) -> Order {
@@ -54,7 +56,7 @@ fn middle(all: &[Sheep]) -> DVec2 {
 /// Runs a test on every flock at the same time.
 fn each(test: impl Fn(usize) + Sync) {
     std::thread::scope(|s| {
-        (0..flocks().flocks.len()).for_each(|number| {
+        (0..defs().flocks.len()).for_each(|number| {
             _ = s.spawn({
                 let test = &test;
                 move || test(number)
@@ -85,7 +87,7 @@ fn overlap(all: &[Sheep]) -> usize {
 fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
     each(|number| {
         let mut sim = begin(number);
-        let flock = &flocks().flocks[number];
+        let flock = &defs().flocks[number];
         let first = sim.snapshot().sheep;
         let count = |kind| first.iter().filter(|sheep| sheep.kind == kind).count() as u32;
         let kinds = [Kind::Ram, Kind::Ewe, Kind::Lamb, Kind::Deer].map(count);
@@ -98,8 +100,8 @@ fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
                 stands_well(&now, number);
                 assert_eq!(overlap(&now), 0, "flock {number}");
                 for sheep in &now {
-                    let away = sheep.position.xz().distance(DVec2::from(flock.at));
-                    assert!(away < flock.roam + 6.0, "flock {number}: one is {away:.0} m away");
+                    let away = sheep.position.xz().distance(pasture(flock));
+                    assert!(away < flock.roam_metres + 6.0, "flock {number}: one is {away:.0} m away");
                     assert!(sheep.pace < 3.0 && sheep.doing != Doing::Flee);
                     grazing += u32::from(sheep.doing == Doing::Graze);
                     seen += 1;
@@ -158,7 +160,7 @@ fn a_flock_looks_up_at_a_dragon_runs_from_it_and_comes_back() {
 
         // And it leaves.
         sim.step(&[order(Command::Leave)]);
-        let (home, roam) = (DVec2::from(flocks().flocks[number].at), flocks().flocks[number].roam);
+        let (home, roam) = (pasture(&defs().flocks[number]), defs().flocks[number].roam_metres);
         let mut minutes = 0;
         loop {
             (0..60 * 60).for_each(|_| sim.step(&[]));
@@ -201,23 +203,23 @@ fn a_chased_flock_stays_on_dry_ground() {
         }
         println!("flock {number}: the fastest ran {fastest:.1} m/s, and {inside} of {seen} times two were in the same place");
         assert!(inside * 50 < seen);
-        assert!(fastest > 8.0 && fastest <= flocks().run + 0.01);
+        assert!(fastest > 8.0 && fastest <= defs().sheep_life.run_speed + 0.01);
     });
 }
 
 #[test]
 fn a_save_from_before_there_were_deer_gets_them() {
-    let begin = |flocks: Flocks| {
+    let begin = |flocks: Vec<Flock>| {
         let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).unwrap();
-        let mut numbers = Numbers::read(&assets().join("data")).unwrap();
-        numbers.hunting.returns = 2.0;
-        Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { flocks, ..numbers })
+        let mut numbers = defs();
+        numbers.sheep_life.return_seconds = 2.0;
+        Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { flocks, ..numbers })
     };
-    let all = flocks();
+    let all = defs().flocks;
     // The sheep come first in the list, so that they keep their numbers.
-    let old: Vec<_> = all.flocks.iter().take_while(|flock| flock.deer == 0).cloned().collect();
-    let deer: u32 = all.flocks.iter().skip(old.len()).map(|flock| flock.deer).sum();
-    let mut before = begin(Flocks { flocks: old, ..flocks() });
+    let old: Vec<_> = all.iter().take_while(|flock| flock.deer == 0).copied().collect();
+    let deer: u32 = all.iter().skip(old.len()).map(|flock| flock.deer).sum();
+    let mut before = begin(old);
     before.step(&[]);
     let save = Save::from_bytes(&before.save().to_bytes()).unwrap();
     let mut after = begin(all);

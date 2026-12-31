@@ -10,7 +10,7 @@ use world::nature::Nature;
 use world::texture::Packed;
 
 pub fn check() -> io::Result<()> {
-    let nature: Nature = world::read_text("assets/data/nature.ron")?;
+    let nature = Nature::read(Path::new("assets/data"))?;
     let objects = nature.objects.iter().map(|kind| &kind.model);
     let names: Vec<&String> = objects.chain(nature.plants.iter().map(|plant| &plant.model)).collect();
     let models: Vec<Model> =

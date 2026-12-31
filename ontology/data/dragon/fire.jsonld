@@ -1,0 +1,50 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheFireBreath", "@type": "dragon:FireBreath",
+      "summary": "A jet of burning liquid for seven seconds, that reaches some fifty metres.",
+      "dropSpeed": 46.0,
+      "dropDrag": 0.42,
+      "dropSpread": 0.085,
+      "dropBurnsSeconds": 1.5,
+      "dropSlides": 3.0,
+      "dropSize": 0.17,
+      "dropsEachTick": 2,
+      "slowestShare": 0.45,
+      "gushes": 0.07,
+      "sputters": 0.06,
+      "jetCone": 0.45,
+      "beginsSeconds": 0.24,
+      "opensAt": 0.5,
+      "fuelSeconds": 7.0,
+      "refillSeconds": 25.0,
+      "restartsAt": 0.12,
+      "bendsQuickly": 7.0,
+      "helpsWithin": 0.42,
+      "helpsFullyWithin": 0.24,
+      "helpsUntil": 0.8
+    },
+    {
+      "@id": "dragon:TheFireSpread", "@type": "dragon:FireSpread",
+      "summary": "Grass burns a little farther than the breath went, and stays black.",
+      "groundBurns": {"Grass": 1.0, "Moss": 0.5, "Soil": 0.8, "Mud": 0.0, "Pebbles": 0.05, "Sand": 0.0, "Rock": 0.0, "Earth": 0.3},
+      "turfBurns": 0.7,
+      "creepChance": 0.45,
+      "coolChance": 0.6,
+      "creepTicks": 10,
+      "creepTicksMore": 45.0,
+      "relightSeconds": 1.6,
+      "treeKindleSeconds": 1.5,
+      "treeCools": 0.01,
+      "lowBranchChance": 0.08,
+      "twigs": 6,
+      "twigTicks": 260,
+      "twigTicksMore": 160.0,
+      "poorBelow": 0.1,
+      "patchBegins": 0.3,
+      "patchGrows": 1.6,
+      "dropTurns": 3
+    }
+  ]
+}

@@ -3,14 +3,15 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, FireBreath, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use flight::{Mind, Part};
 use protocol::{Command, Order, Steer};
-use sim::breath::{Jets, Spray};
+use sim::breath::Jets;
 use sim::splash::Met;
-use sim::{Flocks, Land, Numbers, Reflexes, Simulation, Start};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -20,7 +21,7 @@ const BURNS: PlayerId = PlayerId(2);
 struct Trial {
     sim: Simulation,
     land: Land,
-    spray: Spray,
+    fire: FireBreath,
     jets: Jets,
 }
 
@@ -39,14 +40,14 @@ impl Trial {
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let land = LAND.get_or_init(|| {
             let island = Arc::new(Island::load(&assets.join("island")).unwrap());
-            let nature = world::read_text(assets.join("data/nature.ron")).unwrap();
+            let nature = world::nature::Nature::read(&assets.join("data")).unwrap();
             Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
         });
-        let numbers = Numbers::read(&assets.join("data")).unwrap();
-        let start = Start { mass, place: "meadow".into() };
-        let flocks = Flocks { flocks: Vec::new(), ..numbers.flocks.clone() };
+        let numbers = Definitions::read(&assets.join("data")).unwrap();
+        let fire = numbers.fire_breath;
+        let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let mind = Arc::new(Mind::load(assets.join("data/flight.mind")).unwrap());
-        let mut sim = Simulation::new(land.clone(), Reflexes(mind), Numbers { start, flocks, ..numbers }).alone();
+        let mut sim = Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, flocks: Vec::new(), ..numbers }).alone();
         let at = land.island.place("meadow").unwrap() + DVec3::Y * 200.0;
         let both = |first, second| [order(BREATHES, first), order(BURNS, second)];
         sim.step(&both(Command::Join, Command::Join));
@@ -55,8 +56,7 @@ impl Trial {
         sim.step(&both(glide(ahead), glide(ahead)));
         let there = at + (ahead * behind * size_of(mass)).as_dvec3();
         sim.step(&both(Command::Move(at), Command::Move(there)));
-        let spray = world::read_text(assets.join("data/breath.ron")).unwrap();
-        let mut trial = Self { sim, land: land.clone(), spray, jets: Jets::default() };
+        let mut trial = Self { sim, land: land.clone(), fire, jets: Jets::default() };
         (0..30).for_each(|_| trial.step(false, Vec3::ZERO));
         trial
     }
@@ -70,7 +70,7 @@ impl Trial {
         let [me, foe] = [self.who(BREATHES), self.who(BURNS)];
         let to = (foe.pose.position - me.pose.position).as_vec3() + beside;
         self.sim.step(&[order(BREATHES, Command::Breathe(on)), order(BREATHES, glide(to.normalize()))]);
-        self.jets.follow(&self.spray, &self.land, &protocol::through_bytes(&self.sim.snapshot()).unwrap());
+        self.jets.follow(&self.fire, &self.land, &protocol::through_bytes(&self.sim.snapshot()).unwrap());
     }
 }
 
@@ -103,7 +103,7 @@ fn a_dragon_stops_the_fire() {
         }
         // And both are the same for whoever only sees snapshots, also after that one is gone.
         trial.sim.step(&[order(BURNS, Command::Move(foe.pose.position + DVec3::X * 500.0))]);
-        trial.jets.follow(&trial.spray, &trial.land, &trial.sim.snapshot());
+        trial.jets.follow(&trial.fire, &trial.land, &trial.sim.snapshot());
         assert!(!trial.jets.of(me.id).iter().any(|drop| matches!(drop.met, Met::Clings { .. })), "{:?}", me.id);
     }
 }

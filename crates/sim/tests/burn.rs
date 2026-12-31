@@ -3,12 +3,13 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING};
 use protocol::{Command, Order, Steer};
-use sim::{Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::{Burns, SQUARE, Square};
 use world::island::Island;
 use world::nature::Nature;
@@ -24,7 +25,7 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let read = || {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        let nature: Nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+        let nature = Nature::read(&assets().join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     };
     LAND.get_or_init(read).clone()
@@ -38,8 +39,9 @@ fn order(command: Command) -> Order {
 fn simulation(mass: f32, x: f64, z: f64) -> Simulation {
     let data = assets().join("data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-    let start = Start { mass, place: "meadow".into() };
-    let numbers = Numbers { start, flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+    let mut numbers = Definitions::read(&data).unwrap();
+    numbers.flocks.clear();
+    numbers.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
     let mut sim = Simulation::new(land(), mind, numbers);
     let y = f64::from(land().island.height(x, z)) + 4.0;
     sim.step(&[order(Command::Join), order(Command::Move(DVec3::new(x, y, z)))]);

@@ -11,9 +11,10 @@ use flight::strike::{Part, Piece, closest};
 use glam::{DVec3, Quat, Vec2, Vec3, Vec3A};
 use protocol::{Dragon, Sheep, Snapshot};
 use render::{Camera, Sign};
-use sim::Land;
-use sim::fireball::Hurling;
+use world::island::Island;
+use world::trunks::Trunks;
 
+use crate::game::Throws;
 use crate::hints::{AMBER, WHITE};
 use crate::marks::spot;
 use crate::symbols;
@@ -45,26 +46,26 @@ const GAP: [f32; 2] = [13.0, 9.0];
 const DOTS: [f32; 2] = [5.0, 3.0];
 
 /// Whether something solid or water is at a place, or leaves.
-fn solid(land: &Land, at: DVec3) -> bool {
-    let island = &land.island;
+fn solid(island: &Island, trunks: &Trunks, at: DVec3) -> bool {
     if island.in_cave(at) {
         return false;
     }
     let (height, water) = island.height_and_water(at.x, at.z);
     let low = f64::from(water.unwrap_or(height).max(height));
-    at.y < low || at.y < island.floor_above(at, height) || !land.trunks.over(at).is_empty()
+    at.y < low || at.y < island.floor_above(at, height) || !trunks.over(at).is_empty()
 }
 
 /// Metres from the eye to the first thing on that way, not nearer than `begin`.
-fn ahead(land: &Land, eye: DVec3, way: DVec3, begin: f64) -> f64 {
+fn ahead(throws: Throws, eye: DVec3, way: DVec3, begin: f64) -> f64 {
+    let solid = |at| solid(throws.island(), throws.trunks(), at);
     let mut free = begin;
     while free < FAR {
         let next = free + 1.0 + 0.02 * free;
-        if solid(land, eye + way * next) {
+        if solid(eye + way * next) {
             let (mut free, mut full) = (free, next);
             for _ in 0..7 {
                 let middle = (free + full) / 2.0;
-                if solid(land, eye + way * middle) { full = middle } else { free = middle }
+                if solid(eye + way * middle) { full = middle } else { free = middle }
             }
             return full;
         }
@@ -108,7 +109,7 @@ impl Foe<'_> {
     fn wide(&self) -> f32 {
         match self {
             Self::Dragon(dragon) => WIDE * size_of(dragon.mass),
-            Self::Sheep(sheep) => sheep.kind.thick(),
+            Self::Sheep(sheep) => protocol::sheep::thick(sheep.kind),
         }
     }
 
@@ -123,7 +124,10 @@ impl Foe<'_> {
                 let trunk = dragon.pose.pieces(&anatomy).into_iter().filter(|piece| piece.part == Part::Body);
                 (trunk.map(moved).collect(), 5.0 * anatomy.size)
             }
-            Self::Sheep(sheep) => (vec![Piece { part: Part::Body, body: 0, ends: [Vec3A::ZERO; 2], radius: 0.5 * sheep.kind.size() }], 2.0),
+            Self::Sheep(sheep) => {
+                let radius = 0.5 * protocol::sheep::size(sheep.kind);
+                (vec![Piece { part: Part::Body, body: 0, ends: [Vec3A::ZERO; 2], radius }], 2.0)
+            }
         }
     }
 }
@@ -136,8 +140,7 @@ pub struct Sees<'a> {
     pub over: f32,
     pub me: &'a Dragon,
     pub shown: &'a Snapshot,
-    pub land: &'a Land,
-    pub rules: &'a Hurling,
+    pub throws: Throws<'a>,
 }
 
 /// Where the next ball goes, and what shows that.
@@ -188,13 +191,13 @@ impl Aim {
             (self.place, self.whom) = (None, None);
             return;
         };
-        let Sees { camera, over, me, land, rules, .. } = sees;
+        let Sees { camera, over, me, throws, .. } = sees;
         let anatomy = Anatomy::new(me.mass);
-        let from = rules.thrower(&me.pose, &anatomy, me.velocity, grown);
+        let from = throws.from(me, &anatomy, grown);
         let (eye, way) = (camera.eye, camera.turn() * Quat::from_rotation_x(over) * Vec3::NEG_Z);
         // The own dragon and what is beside it are in the way of the eye, but not of the ball.
         let begin = (me.pose.position - eye).as_vec3().dot(way).max(0.0) + 5.0 * anatomy.size;
-        let far = ahead(land, eye, way.as_dvec3(), f64::from(begin));
+        let far = ahead(throws, eye, way.as_dvec3(), f64::from(begin));
 
         let foe = self.choose(sees, way, begin);
         if foe.map(|foe| foe.id()) != self.whom.map(|whom| whom.0) {
@@ -209,9 +212,9 @@ impl Aim {
         self.whom = foe.map(|foe| (foe.id(), moves));
         let meets = foe.and_then(|foe| {
             let at = foe.middle();
-            let to = rules.meets(&from, at, moves)?;
+            let to = throws.meets(&from, at, moves)?;
             // Whoever comes down lands, and doesn't fly into the ground.
-            let island = &land.island;
+            let island = throws.island();
             let high = (at.y - island.floor(at)).clamp(0.0, foe.wide().into());
             Some((foe, to.with_y(to.y.max(island.floor(to.with_y(to.y.max(at.y))) + high))))
         });
@@ -225,10 +228,10 @@ impl Aim {
             nothing + (f64::from(deep) - nothing) * f64::from(much)
         });
         let place = eye + way.as_dvec3() * deep;
-        let course = rules.course(land, &from, place);
+        let course = throws.course(&from, place);
         let hits = foe.is_some_and(|foe| {
             let (pieces, wide) = foe.pieces();
-            rules.catches(&from, &course, foe.middle(), moves, &pieces, wide)
+            throws.catches(&from, &course, foe.middle(), moves, (&pieces, wide))
         });
         self.circle = meets.map(|(_, to)| to).or(self.circle);
         let off = meets.map_or(0.0, |(foe, to)| (to - eye).as_vec3().angle_between((foe.middle() - eye).as_vec3()));
@@ -245,7 +248,7 @@ impl Aim {
 
     /// Whoever is closest to where the player looks, or will be.
     fn choose<'a>(&self, sees: Sees<'a>, way: Vec3, begin: f32) -> Option<Foe<'a>> {
-        let Sees { camera, me, shown, land, .. } = sees;
+        let Sees { camera, me, shown, throws, .. } = sees;
         let free = |dragon: &&Dragon| dragon.id != me.id && !dragon.fight.beaten;
         let dragons = shown.dragons.iter().filter(free).map(Foe::Dragon);
         let sheep = shown.sheep.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none())).map(Foe::Sheep);
@@ -263,7 +266,7 @@ impl Aim {
             .collect();
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
         // Nobody finds out who is behind a hill.
-        all.into_iter().take(8).map(|(_, foe)| foe).find(|foe| !land.island.hides(camera.eye, foe.middle()))
+        all.into_iter().take(8).map(|(_, foe)| foe).find(|foe| !throws.island().hides(camera.eye, foe.middle()))
     }
 
     /// How much of something behind or beside the own dragon the camera sees, from 0 to 1.
@@ -346,7 +349,7 @@ mod tests {
             let place = game.scene.island.place("meadow").unwrap();
             game.send(Command::Move(place + DVec3::Y * high));
             let shown = game.pass(TICK);
-            let mut eye = Eye::new(0.0);
+            let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
             let camera = eye.look(&Followed::new(game.me(&shown)), &game.scene.island, 1.0);
             Self { game, eye, aim: Aim::default(), camera, shown }
         }
@@ -363,7 +366,7 @@ mod tests {
             let Self { game, eye, aim, camera, shown } = self;
             let me = game.me(shown).unwrap();
             *camera = eye.look(&Followed::new(Some(me)), &game.scene.island, TICK);
-            let sees = Sees { camera, over: eye.over(), me, shown, land: &game.land, rules: &game.hurling };
+            let sees = Sees { camera, over: eye.over(), me, shown, throws: game.throwing() };
             aim.follow(charges.then_some(sees), TICK as f32);
         }
 

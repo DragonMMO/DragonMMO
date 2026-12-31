@@ -6,11 +6,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
+use defs::Weather;
 use glam::{DVec2, DVec3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
 use world::burns::Burns;
 use world::island::Island;
 use world::nature::Nature;
-use world::wind::{Weather, sun};
+use world::wind::{self, sun};
 
 use crate::Settings;
 use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
@@ -1196,7 +1197,7 @@ impl Renderer {
         self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
-        let blowing = weather.blowing();
+        let blowing = wind::blowing(weather);
         self.gpu.write(
             &self.globals,
             &[Globals {

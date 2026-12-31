@@ -1,0 +1,27 @@
+26
+DragonEntity.Id { crate::Id }
+DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
+DragonEntity.Body { crate::body::Body }
+DragonEntity.BreathReserve { fuel: f32, ranDry: bool, flame: dragon_core::glam::Vec3, bends: dragon_core::glam::Vec3 }
+DragonEntity.Jet { crate::breath::Jet }
+DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
+DragonEntity.Needs { fed: f32, water: f32 }
+DragonEntity.Thirst { drinkMotion: flight::Drink, spot: Option<dragon_core::glam::DVec3>, drinks: bool, looksAgain: f32 }
+DragonEntity.Fighter { bite: bool, tapped: bool, dodge: Option<dragon_core::glam::Vec3>, charges: bool, throwsAt: Option<dragon_core::glam::DVec3>, life: f32, beaten: bool, foe: Option<dragon_core::EntityId>, calm: f32, burnsFor: f32, scorches: f32, calls: u32, blow: Option<protocol::combat::Blow> }
+DragonEntity.Grip { crate::grapple::Grip }
+maybe DragonEntity.Pilot { crate::Pilot }
+maybe DragonEntity.Rival { crate::minds::Rival }
+SheepEntity.Id { crate::Id }
+SheepEntity.SheepIs { isKind: protocol::sheep::Kind, flock: u32 }
+SheepEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }
+SheepEntity.Mood { doing: protocol::sheep::Doing, left: f32, gaze: dragon_core::glam::Vec3, danger: dragon_core::glam::DVec2, saw: bool, used: f32, tired: f32 }
+SheepEntity.Route { way: f32, goal: dragon_core::glam::DVec2, trail: Vec<dragon_core::glam::DVec2>, tries: u32 }
+SheepEntity.Luck { draws: u32 }
+SheepEntity.Handling { loose: Option<crate::carcass::Loose> }
+SheepEntity.Toasted { toasted: f32 }
+TroutEntity.Id { crate::Id }
+TroutEntity.Swimmer { shoal: u32, fishLength: f32, fishPosition: dragon_core::glam::DVec3, fishYaw: f32, fishSpin: f32, fishPitch: f32, fishPace: f32, fishClimb: f32, fishDoing: protocol::trout::Doing, fishLeft: f32, fishGoal: dragon_core::glam::DVec2, fishWay: f32, fishWish: f32, fishHeight: f64, fishLikes: f32, fishLevel: f32, fishJump: f32, fishAir: bool, fishDanger: dragon_core::glam::DVec2, fishSaw: bool, fishUsed: f32, fishTired: f32, fishDraws: u32 }
+Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>, warm: std::collections::BTreeMap<u32, f32> }
+Clock { tick: u64, hour: f64 }
+Fireballs { balls: Vec<crate::fireball::Ball>, blasts: Vec<crate::fireball::Blast> }
+NextId { next: u64 }

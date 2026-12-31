@@ -41,6 +41,9 @@ mod sound;
 #[allow(unused)]
 #[path = "../src/symbols.rs"]
 mod symbols;
+#[allow(unused)]
+#[path = "../src/tuning.rs"]
+mod tuning;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -54,7 +57,8 @@ use duel::Duel;
 use eye::{Eye, Followed};
 use game::Game;
 use hotbar::Hotbar;
-use keys::{Ability, MOVES};
+use keys::Keys;
+use tuning::AbilityName;
 
 const SIZE: [usize; 2] = [800, 500];
 const ACROSS: usize = 3;
@@ -174,10 +178,11 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
     game.send(Command::SetHour(10.0));
     game.pass(TICK);
     // `Move` keeps the way that a dragon looks, so the second one turns first if it has to.
-    let mut eye = Eye::new(0.0);
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     eye.pitch = -0.14;
     // What the player has on the screen.
-    let (mut bar, mut duel) = (Hotbar::default(), Duel::default());
+    let (mut bar, mut duel) = (Hotbar::new(&game.defs), Duel::new(game.defs.hint_times));
+    let (keys, rules) = (Keys::new(&game.defs), abilities::Rules::of(&game.defs, &game.numbers));
     let screen = SIZE.map(|x| x as f32);
     let mut held: Option<i32> = None;
     let mut sheets = vec![0u8; SIZE[0] * ACROSS * SIZE[1] * sheet.at.len().div_ceil(ACROSS) * 4];
@@ -276,7 +281,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
         let followed = Followed::new(Some(me));
         eye.wrestle(Some(me), &shown, TICK as f32);
         eye.glance(None, &followed, TICK as f32);
-        game.felt.drain(..).for_each(|felt| eye.feel(felt.way, felt.hard));
+        game.felt.drain(..).for_each(|felt| eye.hit(felt.way, felt.hard));
         let seen = eye.look(&followed, &island, TICK);
         let since = held.map_or((settled - before).min(-0.02), |held| f64::from(tick - held) * TICK);
         let middle = me.pose.position.midpoint(foe.pose.position);
@@ -290,9 +295,9 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
             break;
         }
         let clinch = me.fight.clinch;
-        duel.wrestles(clinch, keys::key_of(&MOVES, Ability::Dodge), keys::key_of(&MOVES, Ability::Bite));
+        duel.wrestles(clinch, keys.key_of(AbilityName::Dodge), keys.key_of(AbilityName::Bite));
         duel.follow(Some(me), Some(foe), TICK as f32);
-        let states = Some((me, abilities::states(me, &shown, &MOVES, None, 1.0)));
+        let states = Some((me, abilities::states(&rules, &keys.slots, me, &shown, None, 1.0)));
         bar.follow(states.as_ref(), TICK as f32);
         let Some(renderer) = &mut renderer else { continue };
         if settled < -0.5 {

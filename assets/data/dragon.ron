@@ -1,5 +1,0 @@
-// The dragon of a new player.
-(
-    mass: 4913.0,       // kilograms: an adult. A hatchling has 625
-    place: "plateau",   // a hatchling starts in the "nest", where an adult doesn't fit
-)

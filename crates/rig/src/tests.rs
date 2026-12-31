@@ -5,8 +5,9 @@ use world::island::Island;
 use world::model::unpack_normal;
 use world::skin::Skin;
 
-use super::cast::{Actor, Cast};
+use super::cast::{Cast, pose};
 use super::*;
+use defs::{Bend, Definitions, LookoutDragon, PawPlace, PoseName};
 
 struct Plain;
 
@@ -20,6 +21,20 @@ impl Around for Plain {
     fn wall(&self, _: DVec3) -> Option<(f32, Vec3)> {
         None
     }
+}
+
+fn defs() -> Definitions {
+    Definitions::read(std::path::Path::new("../../assets/data")).unwrap()
+}
+
+/// One of the lookout that only stands there.
+fn straight() -> LookoutDragon {
+    let none = Bend { raised: 0.0, right: 0.0, rolled: 0.0 };
+    let paw = PawPlace { to_the_right: 0.0, ahead: 0.0, above_ground: 0.0 };
+    let (east, south, heading, lowered, mouth_open) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let turns =
+        LookoutDragon { hips: none, chest: none, head: none, neck: [none; 2], tail_parts: [none; 4], ..defs().lookout_dragons.remove(0) };
+    LookoutDragon { east, south, heading, lowered, mouth_open, paws: [paw; 4], ..turns }
 }
 
 fn model() -> (Skin, Rig) {
@@ -55,7 +70,7 @@ fn follow(mass: f32, mut each: impl FnMut(&Dragon, &[Affine3A], &[Affine3A])) {
     for tick in 0..900 {
         let walk = [Vec3::NEG_Z * 0.4, Vec3::NEG_Z, Vec3::X, Vec3::NEG_Z][tick / 225];
         let steer = Steer { aim: walk, walk, burst: tick > 675, up: f32::from(tick > 800), ahead: 0.0 };
-        let goal: Goal = steer.goal(&dragon, &anatomy);
+        let goal: Goal = steer.plan(&dragon, &anatomy).0;
         dragon.step(&anatomy, &Plain, &goal);
         let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
         if let Some(last) = &last {
@@ -113,7 +128,7 @@ fn planted_toes_do_not_slide() {
 #[test]
 fn heads_of_all_ages_have_room_between_closed_wings() {
     let (skin, rig) = model();
-    let poses: Poses = world::read_text("../../assets/data/poses.ron").unwrap();
+    let poses = Poses::new(&defs());
     // Corners that mostly follow some bones.
     let on = |names: &[&str]| -> Vec<usize> {
         let follows = |i: usize, k: usize| {
@@ -136,7 +151,7 @@ fn heads_of_all_ages_have_room_between_closed_wings() {
             let mut dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
             let mut motion = Motion::default();
             for tick in 0..1500 {
-                let goal = Steer { aim: Vec3::NEG_Z, walk, ..Default::default() }.goal(&dragon, &anatomy);
+                let goal = Steer { aim: Vec3::NEG_Z, walk, ..Default::default() }.goal(&dragon, &anatomy, &poses.feel);
                 dragon.soar(&anatomy, &poses, &Plain, &goal);
                 let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
                 if tick % 15 > 0 {
@@ -157,13 +172,13 @@ fn heads_of_all_ages_have_room_between_closed_wings() {
 #[test]
 fn the_skin_of_closed_wings_is_not_inside_out() {
     let (skin, rig) = model();
-    let poses: Poses = world::read_text("../../assets/data/poses.ron").unwrap();
     let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains("wing")).unwrap();
     let faces = &skin.indices[part.first as usize..(part.first + part.count) as usize];
     for (mass, female) in [(HATCHLING, false), (980.0, false), (ADULT, false), (ADULT, true)] {
         let anatomy = Anatomy::new(mass);
-        let stance = cast::Stance { wings: [poses.folded; 2], ..Default::default() };
-        let bones = rig.bones(&anatomy, female, &stance.pose(&anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
+        let folded = defs().key_poses[PoseName::Folded as usize].wings;
+        let stance = LookoutDragon { both_wings: [folded; 2], ..straight() };
+        let bones = rig.bones(&anatomy, female, &pose(&stance, &anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
         // Where a corner is, and the way out of the skin there.
         let place = |i: u32| {
             let (corner, young) = (&skin.corners[i as usize], &skin.young[i as usize]);
@@ -192,7 +207,7 @@ fn the_skin_of_closed_wings_is_not_inside_out() {
 fn the_family_at_the_lookout_stands_on_the_rocks() {
     let (skin, rig) = model();
     let island = Island::load("../../assets/island".as_ref()).unwrap();
-    let actors: Vec<Actor> = world::read_text("../../assets/data/lookout.ron").unwrap();
+    let actors = defs().lookout_dragons;
     let mut cast = Cast::new(actors.clone(), &island);
     let shown = cast.show(&rig, island.info.lookout.eye, 0.0);
     assert_eq!(shown.len(), 5);
@@ -202,9 +217,9 @@ fn the_family_at_the_lookout_stands_on_the_rocks() {
             let grown = if one.female { bone.female } else { bone.at };
             let at = one.at + moved.transform_point3(grown.lerp(bone.young, one.young)).as_dvec3();
             let above = at.y - island.floor(at.with_y(1e4));
-            assert!(above > -0.15, "{}: {} is {above:.2} m above the ground", actor.name, bone.name);
+            assert!(above > -0.15, "{}: {} is {above:.2} m above the ground", actor.actor_name, bone.name);
             if bone.name.contains("toe1_a") {
-                assert!(above < 0.25, "{}: {} is {above:.2} m above the ground", actor.name, bone.name);
+                assert!(above < 0.25, "{}: {} is {above:.2} m above the ground", actor.actor_name, bone.name);
             }
         }
     }

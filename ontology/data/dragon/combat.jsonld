@@ -1,0 +1,93 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheBiting", "@type": "dragon:Biting",
+      "summary": "A bite takes a seventh of a life from someone of the same weight, and one can see it coming.",
+      "biteDamage": 15.0,
+      "biteAgainSeconds": 1.4,
+      "biteHelpsWithin": 1.2,
+      "biteFrontWithin": 2.5,
+      "biteWide": 0.7,
+      "windsUp": 0.8,
+      "lunges": 0.6,
+      "pressesEarly": 0.4
+    },
+    {
+      "@id": "dragon:TheDodging", "@type": "dragon:Dodging",
+      "summary": "A short leap to a side that no jaws can follow, and then a pause.",
+      "dodgeSpeed": 2.4,
+      "dodgeAgain": 3.0,
+      "dodgeSafe": 0.8,
+      "dodgeCosts": 0.05
+    },
+    {
+      "@id": "dragon:TheFireHarm", "@type": "dragon:FireHarm",
+      "summary": "Fire alone wins no fight, but it goes on hurting for some seconds.",
+      "fireDamage": 5.0,
+      "burningDamage": 2.5,
+      "burningSeconds": 4.0
+    },
+    {
+      "@id": "dragon:TheCrashHarm", "@type": "dragon:CrashHarm",
+      "summary": "A crash hurts, but never takes the last of anyone's health.",
+      "crashBegins": 5.0,
+      "crashFull": 20.0,
+      "crashDamage": 45.0,
+      "waterSofter": 0.4,
+      "crashLeaves": 0.1
+    },
+    {
+      "@id": "dragon:TheHealing", "@type": "dragon:Healing",
+      "summary": "The heavier one hurts more. Whoever is left alone for a while gets better, and whoever loses only gives up.",
+      "weightCounts": 0.5,
+      "weightLeast": 0.4,
+      "weightMost": 2.5,
+      "headSoft": 1.5,
+      "bodySoft": 1.0,
+      "wingSoft": 0.75,
+      "tailSoft": 0.5,
+      "healsAfterSeconds": 15.0,
+      "healsSeconds": 60.0,
+      "restsSeconds": 20.0,
+      "risesWith": 0.5,
+      "foeForgottenBeyond": 400.0,
+      "foeWatchedWithin": 45.0
+    },
+    {
+      "@id": "dragon:TheFireball", "@type": "dragon:Fireball",
+      "summary": "A full one takes almost half of a life from whoever it hits. It has to be charged first, and then comes a pause.",
+      "ballOil": 8.0,
+      "ballFillsSeconds": 1.5,
+      "ballLeast": 0.4,
+      "ballAgainSeconds": 6.0,
+      "ballCosts": 0.35,
+      "ballFeeds": 0.03,
+      "ballSpeed": 60.0,
+      "ballLastsSeconds": 4.0,
+      "ballLeaves": 1.5,
+      "ballDamage": 40.0,
+      "heatStands": 87.0,
+      "heatHurts": 0.18,
+      "heatKindles": 297.0
+    },
+    {
+      "@id": "dragon:TheGrappling", "@type": "dragon:Grappling",
+      "summary": "From behind it costs strength and gives free bites. Face to face both can bite, and in the air both fall.",
+      "grabReach": 2.1,
+      "grabLeap": 3.4,
+      "grabShows": 12.0,
+      "grabLeast": 0.15,
+      "clingDrains": 0.13,
+      "clingAgain": 0.0,
+      "clingHarm": 0.4,
+      "clingTears": 0.14,
+      "wrestlesSeconds": 6.0,
+      "wrestleTears": 0.35,
+      "grabRestsSeconds": 3.0,
+      "grabSparesSeconds": 2.5,
+      "carrySlows": 0.8,
+      "carrySinks": 0.8
+    }
+  ]
+}

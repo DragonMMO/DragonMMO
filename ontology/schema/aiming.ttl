@@ -1,0 +1,21 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What the player's look means.
+
+dragon:Aiming a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheAiming" ;
+    dragon:single true ;
+    dragon:fields ( dragon:looksBelowFlight ) ;
+    rdfs:comment "How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this." .
+
+dragon:looksBelowFlight a owl:DatatypeProperty ;
+    rdfs:domain dragon:Aiming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera looks down on the dragon more, and what is in the middle of the picture is farther below its flight" ;
+    rdfs:comment "How far the middle of the picture is below the way that the dragon flies." .

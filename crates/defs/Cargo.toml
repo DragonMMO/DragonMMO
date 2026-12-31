@@ -1,0 +1,17 @@
+[package]
+name = "defs"
+description = "What the ontology says there is, as Rust types, and the reader for its numbers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Only the simulation keeps its state in an ECS. Flight and the trainer do without.
+ecs = ["dep:bevy_ecs"]
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+ron.workspace = true
+serde.workspace = true

@@ -4,13 +4,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use flight::{Anatomy, Mind};
 use protocol::combat::{Bite, Part};
 use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -24,7 +25,7 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        let nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+        let nature = world::nature::Nature::read(&assets().join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     land.clone()
@@ -33,10 +34,9 @@ fn land() -> Land {
 /// A player with a dragon of so many kilograms, high above the meadow.
 fn alone(mass: f32, high: f64) -> Simulation {
     let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
-    let numbers = Numbers::read(&assets().join("data")).unwrap();
-    let start = Start { mass, place: "meadow".into() };
-    let flocks = Flocks { flocks: Vec::new(), ..numbers.flocks.clone() };
-    let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers });
+    let numbers = Definitions::read(&assets().join("data")).unwrap();
+    let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
+    let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, flocks: Vec::new(), ..numbers });
     let at = land().island.place("meadow").unwrap() + DVec3::Y * high;
     order(&mut sim, &[Command::Join, Command::Move(at)]);
     sim
@@ -254,7 +254,14 @@ fn a_fight_can_be_saved_at_any_moment() {
 /// What a bite does follows from the numbers in the data file and from both weights, never from the speed.
 #[test]
 fn a_heavier_dragon_bites_harder_and_speed_does_not_matter() {
-    let rules = Numbers::read(&assets().join("data")).unwrap().rules;
+    let numbers = Definitions::read(&assets().join("data")).unwrap();
+    let (rules, biting) = (numbers.healing, numbers.biting);
+    let soft = |part: Part| match part {
+        Part::Head => rules.head_soft,
+        Part::Body => rules.body_soft,
+        Part::Wing => rules.wing_soft,
+        Part::Tail => rules.tail_soft,
+    };
     let bite = |mass: f32, faster: f32| {
         let mut sim = alone(mass, 300.0);
         order(&mut sim, &[Command::Duel(Some(ADULT))]);
@@ -267,7 +274,7 @@ fn a_heavier_dragon_bites_harder_and_speed_does_not_matter() {
             if let Some(blow) = foe.fight.blow {
                 assert!(blow.by == me.id && foe.fight.life < me.fight.life, "{} {}", foe.fight.life, me.fight.life);
                 println!("{mass:.0} kg, {faster:.0} m/s faster: {:?}, harm {:.2}", blow.part, blow.harm);
-                return blow.harm / rules.soft(blow.part);
+                return blow.harm / soft(blow.part);
             }
             let to = (foe.pose.position - me.pose.position).as_vec3();
             let steer = Steer { aim: to.normalize(), ahead: 1.0, burst: true, ..Default::default() };
@@ -278,9 +285,9 @@ fn a_heavier_dragon_bites_harder_and_speed_does_not_matter() {
         panic!("{mass:.0} kg and {faster:.0} m/s faster: the bite never lands");
     };
     let [slow, fast, small] = [bite(ADULT, 8.0), bite(ADULT, 20.0), bite(HATCHLING, 20.0)];
-    assert!((slow - fast).abs() < 1e-4 && (fast - 0.01 * rules.bite.damage).abs() < 1e-4, "{slow} {fast}");
-    assert!(small < 0.5 * fast && small >= 0.99 * rules.limits.0 * fast, "{small}");
-    assert!(rules.soft(Part::Head) > rules.soft(Part::Body) && rules.soft(Part::Body) > rules.soft(Part::Tail));
+    assert!((slow - fast).abs() < 1e-4 && (fast - 0.01 * biting.bite_damage).abs() < 1e-4, "{slow} {fast}");
+    assert!(small < 0.5 * fast && small >= 0.99 * rules.weight_least * fast, "{small}");
+    assert!(soft(Part::Head) > soft(Part::Body) && soft(Part::Body) > soft(Part::Tail));
 }
 
 /// Nobody is hurt any more after giving up, and is well again after a while.

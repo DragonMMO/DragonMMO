@@ -1,0 +1,249 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The breath of a dragon, and what it does to the land.
+
+dragon:GroundKind a rdfs:Datatype ;
+    owl:oneOf ( "Grass" "Moss" "Soil" "Mud" "Pebbles" "Sand" "Rock" "Earth" ) ;
+    rdfs:comment "What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the island know them by their place in this list, so it never changes." .
+
+dragon:FireBreath a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheFireBreath" ;
+    dragon:single true ;
+    dragon:fields ( dragon:dropSpeed dragon:dropDrag dragon:dropSpread dragon:dropBurnsSeconds dragon:dropSlides dragon:dropSize dragon:dropsEachTick dragon:slowestShare dragon:gushes dragon:sputters dragon:jetCone dragon:beginsSeconds dragon:opensAt dragon:fuelSeconds dragon:refillSeconds dragon:restartsAt dragon:bendsQuickly dragon:helpsWithin dragon:helpsFullyWithin dragon:helpsUntil ) ;
+    rdfs:comment "The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time." .
+
+dragon:FireSpread a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheFireSpread" ;
+    dragon:single true ;
+    dragon:fields ( dragon:groundBurns dragon:turfBurns dragon:creepChance dragon:coolChance dragon:creepTicks dragon:creepTicksMore dragon:relightSeconds dragon:treeKindleSeconds dragon:treeCools dragon:lowBranchChance dragon:twigs dragon:twigTicks dragon:twigTicksMore dragon:poorBelow dragon:patchBegins dragon:patchGrows dragon:dropTurns ) ;
+    rdfs:comment "How fire goes on by itself, through grass and trees." .
+
+dragon:dropSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "fire reaches farther" ;
+    rdfs:comment "How fast drops leave the mouth." .
+
+dragon:dropDrag a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "fire reaches less far and falls sooner" ;
+    rdfs:comment "The share of their speed that the air takes from drops in a second." .
+
+dragon:dropSpread a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the jet is wider" ;
+    rdfs:comment "How far a drop may miss the middle of the jet." .
+
+dragon:dropBurnsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fire reaches farther and stays longer where it lands" ;
+    rdfs:comment "How long a drop burns." .
+
+dragon:dropSlides a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "drops stop sooner where they land" ;
+    rdfs:comment "The share of its speed that a drop loses in a second on the ground." .
+
+dragon:dropSize a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "fire keeps farther away from what it hits" ;
+    rdfs:comment "How far a drop stays away from everything solid." .
+
+dragon:dropsEachTick a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "the jet is denser and costs more time" ;
+    rdfs:comment "How many drops leave the mouth in a tick." .
+
+dragon:slowestShare a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a weak breath already reaches far" ;
+    rdfs:comment "How fast drops still are when the breath has hardly begun, as a share of their full speed." .
+
+dragon:gushes a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "fire comes in stronger gushes" ;
+    rdfs:comment "How much the speed of the jet changes from gush to gush." .
+
+dragon:sputters a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the jet looks more uneven" ;
+    rdfs:comment "How much the speed differs from drop to drop." .
+
+dragon:jetCone a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "a dragon can breathe farther to the side" ;
+    rdfs:comment "How far the jet may turn away from where the head points." .
+
+dragon:beginsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fire begins and ends more slowly" ;
+    rdfs:comment "How long the jet takes to reach its full strength, or to end." .
+
+dragon:opensAt a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the mouth opens longer before fire comes" ;
+    rdfs:comment "Below this strength the dragon only opens or shuts its mouth." .
+
+dragon:fuelSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon can breathe fire for longer" ;
+    rdfs:comment "How long a full reserve is enough for." .
+
+dragon:refillSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon has to wait longer for its next breath" ;
+    rdfs:comment "How long an empty reserve takes to be full again." .
+
+dragon:restartsAt a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a dragon that ran dry has to wait longer" ;
+    rdfs:comment "How much of the reserve it needs to begin again after it was empty." .
+
+dragon:bendsQuickly a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the jet turns to a sheep faster" ;
+    rdfs:comment "How quickly the jet bends towards the sheep that the player looks at." .
+
+dragon:helpsWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the jet also bends to sheep farther to the side" ;
+    rdfs:comment "How far a sheep may be from where the player looks for the jet to bend towards it at all." .
+
+dragon:helpsFullyWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the jet bends all the way to more sheep" ;
+    rdfs:comment "How near a sheep has to be to where the player looks for the jet to bend all the way." .
+
+dragon:helpsUntil a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireBreath ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the jet also bends to sheep farther away" ;
+    rdfs:comment "How much of their time drops may need to a sheep before the help with aiming fades." .
+
+dragon:groundBurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "fire lights it more easily and goes on through it" ;
+    dragon:byEach dragon:GroundKind ;
+    rdfs:comment "How well each kind of ground burns." .
+
+dragon:turfBurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "fire goes on more easily on top of rocks" ;
+    rdfs:comment "How well the turf on top of rock towers burns." .
+
+dragon:creepChance a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "fire goes much farther. Above a half it seldom stops early" ;
+    rdfs:comment "How likely fire in dry grass goes on to the next half metre." .
+
+dragon:coolChance a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "fire that creeps on dies sooner" ;
+    rdfs:comment "How likely fire loses some of its heat with each half metre." .
+
+dragon:creepTicks a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Ticks ; dragon:moreMeans "fire creeps more slowly" ;
+    rdfs:comment "The least time that fire takes for half a metre." .
+
+dragon:creepTicksMore a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Ticks ; dragon:moreMeans "fire creeps more slowly and more unevenly" ;
+    rdfs:comment "How much longer it may take, by luck." .
+
+dragon:relightSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a jet on one place makes fewer new flames" ;
+    rdfs:comment "How long something has to burn until it can be lit once more." .
+
+dragon:treeKindleSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon has to breathe at a tree for longer" ;
+    rdfs:comment "How long a tree has to be in the fire until it burns, counted for each drop in its crown." .
+
+dragon:treeCools a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a tree that is only warm is safe again sooner" ;
+    rdfs:comment "How much of that a tree forgets in each tick." .
+
+dragon:lowBranchChance a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "burning grass lights more trees" ;
+    rdfs:comment "How likely hot burning grass lights the low branches above it." .
+
+dragon:twigs a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "a burning tree lights more of the ground below" ;
+    rdfs:comment "How many burning twigs fall from a tree." .
+
+dragon:twigTicks a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Ticks ; dragon:moreMeans "twigs fall later" ;
+    rdfs:comment "How long after the tree caught fire the first of them land. About half of them land then." .
+
+dragon:twigTicksMore a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Ticks ; dragon:moreMeans "some twigs fall much later than others" ;
+    rdfs:comment "How much later the others may land, by luck." .
+
+dragon:poorBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "more ground only smoulders" ;
+    rdfs:comment "Ground that burns no better than this only smoulders, and passes no fire on." .
+
+dragon:patchBegins a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "a fresh drop lights a wider patch" ;
+    rdfs:comment "How wide the patch is that a fresh drop of an adult lights." .
+
+dragon:patchGrows a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "old drops light a much wider patch" ;
+    rdfs:comment "How much wider it is when the drop has nearly burned up." .
+
+dragon:dropTurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:FireSpread ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Ticks ; dragon:moreMeans "drops of fire do less and cost less time" ;
+    rdfs:comment "Each drop only counts in one of so many ticks." .

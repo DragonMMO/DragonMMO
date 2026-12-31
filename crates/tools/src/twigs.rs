@@ -17,7 +17,7 @@ const FAR: f32 = 2.0;
 const CELL: f32 = 0.12;
 
 pub fn make() -> io::Result<()> {
-    let nature: Nature = world::read_text("assets/data/nature.ron")?;
+    let nature = Nature::read(Path::new("assets/data"))?;
     let names: Vec<&String> = nature.objects.iter().map(|kind| &kind.model).filter(|name| name.starts_with("trees/")).collect();
     let lines: Vec<String> = names
         .par_iter()

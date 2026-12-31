@@ -12,7 +12,7 @@ pub const GRAVITY: f32 = 9.81;
 pub const AIR: f32 = 1.84;
 /// How many times as long as the model an adult is, and as strong for its weight: twice as long means
 /// eight times as heavy, but only four times the muscle. With that strength all sizes fly alike, only
-/// slower, so the reflexes don't have to learn it again. A new dragon weighs what `dragon.ron` says.
+/// slower, so the reflexes don't have to learn it again. A new dragon weighs what `NewDragon` in the ontology says.
 pub const SCALE: f32 = 1.7;
 /// The weight of a dragon that has the size of the model.
 pub const MODEL: f32 = 1000.0;

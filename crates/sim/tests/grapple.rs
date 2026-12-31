@@ -4,13 +4,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use flight::{Anatomy, Mind};
 use protocol::combat::{Clinch, Side};
 use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -29,7 +30,7 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        let nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+        let nature = world::nature::Nature::read(&assets().join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     land.clone()
@@ -37,10 +38,9 @@ fn land() -> Land {
 
 fn empty() -> Simulation {
     let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
-    let numbers = Numbers::read(&assets().join("data")).unwrap();
-    let flocks = Flocks { flocks: Vec::new(), ..numbers.flocks.clone() };
-    let start = Start { mass: ADULT, place: "meadow".into() };
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers })
+    let numbers = Definitions::read(&assets().join("data")).unwrap();
+    let new_dragon = NewDragon { new_mass: ADULT, appears_at: "meadow".into() };
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, flocks: Vec::new(), ..numbers })
 }
 
 /// Two players, and what they press.
@@ -364,11 +364,12 @@ fn a_hold_can_be_saved() {
 fn cost_of_a_crowd() {
     let middle = land().island.place("meadow").unwrap() + DVec3::Y * 140.0;
     for (what, looks, grabs) in [("nobody looks for others", false, false), ("nobody grabs", true, false), ("all grab", true, true)] {
-        let mut numbers = Numbers::read(&assets().join("data")).unwrap();
-        numbers.flocks = Flocks { flocks: Vec::new(), ..numbers.flocks };
-        numbers.start.mass = ADULT;
+        let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+        numbers.flocks.clear();
+        numbers.new_dragon.new_mass = ADULT;
         if !looks {
-            (numbers.rules.grapple.shows, numbers.rules.grapple.reach) = (-100.0, (0.0, 0.0));
+            let grappling = &mut numbers.grappling;
+            (grappling.grab_shows, grappling.grab_reach, grappling.grab_leap) = (-100.0, 0.0, 0.0);
         }
         let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
         let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), numbers);

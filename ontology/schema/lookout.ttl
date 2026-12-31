@@ -1,0 +1,155 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The family of dragons that stands at the lookout and only breathes.
+
+dragon:Bend a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:raised dragon:right dragon:rolled ) ;
+    rdfs:comment "How something bends away from where it is at rest." .
+
+dragon:PawPlace a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:toTheRight dragon:ahead dragon:aboveGround ) ;
+    rdfs:comment "Where a paw is, compared with its usual place, for a dragon of the size of the model." .
+
+dragon:LookoutDragon a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "LookoutDragon" ;
+    dragon:fields ( dragon:actorName dragon:female dragon:actorMass dragon:drawnSize dragon:east dragon:south dragon:heading dragon:lowered dragon:hips dragon:chest dragon:neck dragon:head dragon:mouthOpen dragon:tailParts dragon:bothWings dragon:paws ) ;
+    rdfs:comment "A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut." .
+
+dragon:raised a owl:DatatypeProperty ;
+    rdfs:domain dragon:Bend ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it bends up more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far it bends up." .
+
+dragon:right a owl:DatatypeProperty ;
+    rdfs:domain dragon:Bend ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it bends to the right more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far it bends to the right." .
+
+dragon:rolled a owl:DatatypeProperty ;
+    rdfs:domain dragon:Bend ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it rolls to the right more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far it rolls to the right." .
+
+dragon:toTheRight a owl:DatatypeProperty ;
+    rdfs:domain dragon:PawPlace ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "the paw stands farther to the right" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far to the right it is." .
+
+dragon:ahead a owl:DatatypeProperty ;
+    rdfs:domain dragon:PawPlace ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "the paw stands farther ahead" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far ahead it is." .
+
+dragon:aboveGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:PawPlace ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "the paw is lifted higher" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far above the ground it is." .
+
+dragon:actorName a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What tools and tests call it." .
+
+dragon:female a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it is female, which only shows." .
+
+dragon:actorMass a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Kilograms ; dragon:moreMeans "it looks older" ;
+    rdfs:comment "How heavy one of its age is. That says how old it looks." .
+
+dragon:drawnSize a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is drawn larger" ;
+    rdfs:comment "How large it is, compared with one of that weight in the game." .
+
+dragon:east a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it stands farther to the east" ;
+    dragon:precise true ;
+    rdfs:comment "Where the middle between its feet is." .
+
+dragon:south a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it stands farther to the south" ;
+    dragon:precise true ;
+    rdfs:comment "Where the middle between its feet is." .
+
+dragon:heading a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it looks farther to the right" ;
+    rdfs:comment "Where it looks: north at 0, and east at 90." .
+
+dragon:lowered a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it lies down more" ;
+    rdfs:comment "How far its hips are lowered, from standing to lying on the ground." .
+
+dragon:hips a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:Bend ;
+    rdfs:comment "How its hips lean. Up is with the nose, and only right counts besides." .
+
+dragon:chest a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:Bend ;
+    rdfs:comment "How its chest bends against the hips." .
+
+dragon:neck a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:Bend ;
+    rdfs:comment "The lower and the upper half of its neck." .
+
+dragon:head a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:Bend ;
+    rdfs:comment "How its head is turned." .
+
+dragon:mouthOpen a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "its mouth is open wider" ;
+    rdfs:comment "How wide its mouth is open." .
+
+dragon:tailParts a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:Bend ;
+    rdfs:comment "Four parts of its tail, from the root on." .
+
+dragon:bothWings a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:WingPose ;
+    rdfs:comment "The right and the left wing. Nose, tail and legs do nothing here." .
+
+dragon:paws a owl:ObjectProperty ;
+    rdfs:domain dragon:LookoutDragon ;
+    rdfs:range dragon:PawPlace ;
+    rdfs:comment "Front right, front left, hind right and hind left." .

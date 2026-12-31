@@ -1,0 +1,498 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:KeyBinding_Ahead", "@type": "dragon:KeyBinding",
+      "summary": "Walks, or flies there.",
+      "does": "Ahead",
+      "keys": ["KeyW"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Back", "@type": "dragon:KeyBinding",
+      "summary": "Walks, or flies there.",
+      "does": "Back",
+      "keys": ["KeyS"]
+    },
+    {
+      "@id": "dragon:KeyBinding_ToTheLeft", "@type": "dragon:KeyBinding",
+      "summary": "Walks, or flies there.",
+      "does": "ToTheLeft",
+      "keys": ["KeyA"]
+    },
+    {
+      "@id": "dragon:KeyBinding_ToTheRight", "@type": "dragon:KeyBinding",
+      "summary": "Walks, or flies there.",
+      "does": "ToTheRight",
+      "keys": ["KeyD"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Rise", "@type": "dragon:KeyBinding",
+      "summary": "Leaps into the air, and rises there.",
+      "does": "Rise",
+      "keys": ["Space"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Sink", "@type": "dragon:KeyBinding",
+      "summary": "Goes down and lands.",
+      "does": "Sink",
+      "keys": ["ControlLeft", "KeyC"],
+      "situation": "InTheAir"
+    },
+    {
+      "@id": "dragon:KeyBinding_Slow", "@type": "dragon:KeyBinding",
+      "summary": "Walks slowly.",
+      "does": "Slow",
+      "keys": ["ControlLeft"],
+      "situation": "OnTheGround"
+    },
+    {
+      "@id": "dragon:KeyBinding_Fast", "@type": "dragon:KeyBinding",
+      "summary": "Runs, or flies with all its strength.",
+      "does": "Fast",
+      "keys": ["ShiftLeft"]
+    },
+    {
+      "@id": "dragon:KeyBinding_LookAround", "@type": "dragon:KeyBinding",
+      "summary": "Looks around, or at the opponent, without steering.",
+      "does": "LookAround",
+      "keys": ["AltLeft"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Use", "@type": "dragon:KeyBinding",
+      "summary": "For whatever is in the world: another dragon to grab, a sheep to grab, eat or drop, or water to drink. No slot takes this key.",
+      "does": "Use",
+      "keys": ["KeyE"]
+    },
+    {
+      "@id": "dragon:KeyBinding_FreeCamera", "@type": "dragon:KeyBinding",
+      "summary": "Leaves the dragon alone and flies through the world.",
+      "does": "FreeCamera",
+      "keys": ["KeyP"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Release", "@type": "dragon:KeyBinding",
+      "summary": "Gives the pointer back.",
+      "does": "Release",
+      "keys": ["Escape"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Mute", "@type": "dragon:KeyBinding",
+      "summary": "Turns the sound off and on.",
+      "does": "Mute",
+      "keys": ["KeyM"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Quieter", "@type": "dragon:KeyBinding",
+      "summary": "Turns the sound down.",
+      "does": "Quieter",
+      "keys": ["Minus", "NumpadSubtract"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Louder", "@type": "dragon:KeyBinding",
+      "summary": "Turns the sound up.",
+      "does": "Louder",
+      "keys": ["Equal", "NumpadAdd"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Help", "@type": "dragon:KeyBinding",
+      "summary": "Shows all keys.",
+      "does": "Help",
+      "keys": ["F1"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Quality", "@type": "dragon:KeyBinding",
+      "summary": "Goes through Low, Medium and High.",
+      "does": "Quality",
+      "keys": ["F2"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Save", "@type": "dragon:KeyBinding",
+      "summary": "Saves the world.",
+      "does": "Save",
+      "keys": ["F6"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Load", "@type": "dragon:KeyBinding",
+      "summary": "Loads the last save.",
+      "does": "Load",
+      "keys": ["F9"]
+    },
+    {
+      "@id": "dragon:KeyBinding_FullScreen", "@type": "dragon:KeyBinding",
+      "summary": "Fills the screen, or not.",
+      "does": "FullScreen",
+      "keys": ["F11"]
+    },
+    {
+      "@id": "dragon:KeyBinding_WaitForScreen", "@type": "dragon:KeyBinding",
+      "summary": "Waits for the screen, so that pictures don't tear, or not.",
+      "does": "WaitForScreen",
+      "keys": ["KeyV"]
+    },
+    {
+      "@id": "dragon:KeyBinding_Opponent", "@type": "dragon:KeyBinding",
+      "summary": "Calls an opponent as large as the dragon, for testing.",
+      "does": "Opponent",
+      "keys": ["KeyO"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Part", "@type": "dragon:KeyBinding",
+      "summary": "Sends the opponent away, for testing.",
+      "does": "Part",
+      "keys": ["KeyL"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Later", "@type": "dragon:KeyBinding",
+      "summary": "Makes it an hour later, for testing.",
+      "does": "Later",
+      "keys": ["KeyT"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Earlier", "@type": "dragon:KeyBinding",
+      "summary": "Makes it an hour earlier, for testing.",
+      "does": "Earlier",
+      "keys": ["KeyG"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Younger", "@type": "dragon:KeyBinding",
+      "summary": "Makes the dragon younger, for testing.",
+      "does": "Younger",
+      "keys": ["BracketLeft"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Older", "@type": "dragon:KeyBinding",
+      "summary": "Makes the dragon older, for testing.",
+      "does": "Older",
+      "keys": ["BracketRight"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Numbers", "@type": "dragon:KeyBinding",
+      "summary": "Shows how long everything takes.",
+      "does": "Numbers",
+      "keys": ["F3"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Transport", "@type": "dragon:KeyBinding",
+      "summary": "Changes how messages travel, to see if they could cross a network.",
+      "does": "Transport",
+      "keys": ["F4"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Reload", "@type": "dragon:KeyBinding",
+      "summary": "Reads shaders and numbers again.",
+      "does": "Reload",
+      "keys": ["F5"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Style", "@type": "dragon:KeyBinding",
+      "summary": "Changes between key poses and trained reflexes.",
+      "does": "Style",
+      "keys": ["F7"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_Tune", "@type": "dragon:KeyBinding",
+      "summary": "Opens the panel that changes numbers while the game runs.",
+      "does": "Tune",
+      "keys": ["F8"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneUp", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the number above.",
+      "does": "TuneUp",
+      "keys": ["ArrowUp"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneDown", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the number below.",
+      "does": "TuneDown",
+      "keys": ["ArrowDown"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneLess", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: makes the number smaller. With Shift ten times as fast.",
+      "does": "TuneLess",
+      "keys": ["ArrowLeft"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneMore", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: makes the number larger. With Shift ten times as fast.",
+      "does": "TuneMore",
+      "keys": ["ArrowRight"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneBefore", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the definition before.",
+      "does": "TuneBefore",
+      "keys": ["PageUp"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneNext", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the next definition.",
+      "does": "TuneNext",
+      "keys": ["PageDown"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneBack", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: gives the number the value back that is in the data.",
+      "does": "TuneBack",
+      "keys": ["Backspace"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneExport", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: writes all changes to a file that the ontology's build can take over.",
+      "does": "TuneExport",
+      "keys": ["Enter"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Mouse", "@type": "dragon:HelpLine",
+      "summary": "What the help says about mouse.",
+      "aboutKeys": "Mouse",
+      "says": "where to go (click to start, Esc to stop)"
+    },
+    {
+      "@id": "dragon:HelpLine_LookAround", "@type": "dragon:HelpLine",
+      "summary": "What the help says about left Alt.",
+      "aboutKeys": "Left Alt",
+      "says": "look around, or at your opponent, and fly on as before"
+    },
+    {
+      "@id": "dragon:HelpLine_Grab", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e in the air.",
+      "aboutKeys": "E in the air",
+      "says": "hold and fly low over a sheep or a deer to grab it, keep holding to eat it, release to carry it"
+    },
+    {
+      "@id": "dragon:HelpLine_Carry", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e with a catch.",
+      "aboutKeys": "E with a catch",
+      "says": "hold to eat it, tap to drop it or to toss it up"
+    },
+    {
+      "@id": "dragon:HelpLine_Grapple", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e close to a dragon.",
+      "aboutKeys": "E close to a dragon",
+      "says": "hold to grab it, in the air or on the ground, and let go to get away"
+    },
+    {
+      "@id": "dragon:HelpLine_FromBehind", "@type": "dragon:HelpLine",
+      "summary": "What the help says about grabbing a dragon from behind.",
+      "aboutKeys": "from behind",
+      "says": "you hang on its back: that costs stamina, but bites need no rest",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_FaceToFace", "@type": "dragon:HelpLine",
+      "summary": "What the help says about grabbing a dragon from the front.",
+      "aboutKeys": "from the front",
+      "says": "you hold each other, and fall together in the air",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_BreakFree", "@type": "dragon:HelpLine",
+      "summary": "What the help says about being grabbed.",
+      "aboutKeys": "if it grabs you",
+      "says": "dodge to break free, more than once if you have to",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Drink", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e at a lake or river.",
+      "aboutKeys": "E at a lake or river",
+      "says": "hold to drink"
+    },
+    {
+      "@id": "dragon:HelpLine_Abilities", "@type": "dragon:HelpLine",
+      "summary": "What the help says about moves, in the slots of the bar.",
+      "aboutKeys": "Moves, in the slots of the bar",
+      "listsAbilities": true
+    },
+    {
+      "@id": "dragon:HelpLine_Meters", "@type": "dragon:HelpLine",
+      "summary": "What the help says about meters.",
+      "aboutKeys": "Meters",
+      "says": "fire and stamina above the bar, food left, water right"
+    },
+    {
+      "@id": "dragon:HelpLine_Ground", "@type": "dragon:HelpLine",
+      "summary": "What the help says about on the ground.",
+      "aboutKeys": "On the ground"
+    },
+    {
+      "@id": "dragon:HelpLine_Walk", "@type": "dragon:HelpLine",
+      "summary": "What the help says about w A S D.",
+      "aboutKeys": "W A S D",
+      "says": "walk, with Shift run, with Ctrl slowly",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Leap", "@type": "dragon:HelpLine",
+      "summary": "What the help says about space.",
+      "aboutKeys": "Space",
+      "says": "leap into the air, best from a run or a cliff",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Air", "@type": "dragon:HelpLine",
+      "summary": "What the help says about in the air, without a key it glides, or stays in place once you have braked.",
+      "aboutKeys": "In the air, without a key it glides, or stays in place once you have braked"
+    },
+    {
+      "@id": "dragon:HelpLine_Fly", "@type": "dragon:HelpLine",
+      "summary": "What the help says about w.",
+      "aboutKeys": "W",
+      "says": "fly where you look, with Shift fast",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Dive", "@type": "dragon:HelpLine",
+      "summary": "What the help says about w and look down.",
+      "aboutKeys": "W and look down",
+      "says": "dive, look up to pull out",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Sides", "@type": "dragon:HelpLine",
+      "summary": "What the help says about a, D.",
+      "aboutKeys": "A, D",
+      "says": "turn and fly to the sides",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Brake", "@type": "dragon:HelpLine",
+      "summary": "What the help says about s.",
+      "aboutKeys": "S",
+      "says": "brake until it stays in place, then back",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_RiseAndSink", "@type": "dragon:HelpLine",
+      "summary": "What the help says about space, Ctrl.",
+      "aboutKeys": "Space, Ctrl",
+      "says": "rise, go down and land (C does too)",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_Opponent", "@type": "dragon:HelpLine",
+      "summary": "What the help says about o, L.",
+      "aboutKeys": "O, L",
+      "says": "call an opponent as large as you to where you look, send it away",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Volume", "@type": "dragon:HelpLine",
+      "summary": "What the help says about m, - and =.",
+      "aboutKeys": "M, - and =",
+      "says": "mute, quieter and louder"
+    },
+    {
+      "@id": "dragon:HelpLine_Wheel", "@type": "dragon:HelpLine",
+      "summary": "What the help says about wheel.",
+      "aboutKeys": "Wheel",
+      "says": "distance, or speed of the free camera"
+    },
+    {
+      "@id": "dragon:HelpLine_Age", "@type": "dragon:HelpLine",
+      "summary": "What the help says about [ ].",
+      "aboutKeys": "[ ]",
+      "says": "younger, older",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_FreeCamera", "@type": "dragon:HelpLine",
+      "summary": "What the help says about p.",
+      "aboutKeys": "P",
+      "says": "free camera"
+    },
+    {
+      "@id": "dragon:HelpLine_Hour", "@type": "dragon:HelpLine",
+      "summary": "What the help says about t, G.",
+      "aboutKeys": "T, G",
+      "says": "an hour later, earlier",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Help", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f1.",
+      "aboutKeys": "F1",
+      "says": "this help"
+    },
+    {
+      "@id": "dragon:HelpLine_Quality", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f2.",
+      "aboutKeys": "F2",
+      "says": "Low, Medium, High"
+    },
+    {
+      "@id": "dragon:HelpLine_Numbers", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f3.",
+      "aboutKeys": "F3",
+      "says": "numbers",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Transport", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f4.",
+      "aboutKeys": "F4",
+      "says": "how messages travel",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Reload", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f5.",
+      "aboutKeys": "F5",
+      "says": "read shaders and numbers again",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_SaveAndLoad", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f6, F9.",
+      "aboutKeys": "F6, F9",
+      "says": "save, load"
+    },
+    {
+      "@id": "dragon:HelpLine_Style", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f7.",
+      "aboutKeys": "F7",
+      "says": "move on key poses, or on trained reflexes",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_Tune", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f8.",
+      "aboutKeys": "F8",
+      "says": "change numbers while the game runs",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_FullScreen", "@type": "dragon:HelpLine",
+      "summary": "What the help says about f11.",
+      "aboutKeys": "F11",
+      "says": "whole screen"
+    },
+    {
+      "@id": "dragon:HelpLine_Screen", "@type": "dragon:HelpLine",
+      "summary": "What the help says about v.",
+      "aboutKeys": "V",
+      "says": "wait for the screen"
+    }
+  ]
+}
