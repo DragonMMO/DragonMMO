@@ -11,7 +11,6 @@ use crate::anatomy::{
 use crate::crash::{Crash, DRAGS, THROWS, TIPS, Tips, Touch};
 use crate::drink::Sip;
 use crate::grasp::Grasp;
-use crate::helm::DRIFT;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
 use crate::pilot::unit;
 use crate::soar::Soar;
@@ -476,11 +475,8 @@ impl Dragon {
                 let before = [0, 1].map(|leg| self.legs.feet[leg]);
                 self.legs.hang(anatomy, places, self.position, out, dt);
                 self.paws(anatomy, places, &before, dt);
-                // Open claws keep it off the ground while it flies. On the spot it sinks, and stands there in the end.
-                let flies = self.velocity.with_y(0.0).length() > DRIFT * unit(anatomy);
-                let skims = self.grasp.skims() && (flies || self.grasp.busy());
                 // Its chest may hang over an edge when it wants to land.
-                let low = goal.land || (moment.above * anatomy.span < 4.0 * size && !slides && !skims);
+                let low = !slides && (goal.land || (moment.above * anatomy.span < 4.0 * size && !self.skims(anatomy)));
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {
                     let floors = std::array::from_fn(|leg| floor(self.legs.feet[leg].at + DVec3::Y * f64::from(size)));
                     let touches = self.legs.touch(&floors);

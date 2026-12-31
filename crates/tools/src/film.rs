@@ -344,14 +344,24 @@ const SCENES: &[Scene] = &[
         steer: |t| air(NORTH, f32::from(t > 4.4), 0.0, false),
         ..PLAIN
     },
-    // Into the ground, flat and steep, head first into the cliffs, and along them.
+    // Onto its feet much too fast, flat and hard, then head first into the ground and the cliffs, and along them.
     Scene {
         name: "skid",
-        high: 24.0,
-        before: -0.1,
-        long: 3.4,
-        camera: [120.0, 12.0, 13.0],
-        steer: |_| air(Vec3::new(0.0, -0.5, -0.86), 1.0, 0.0, false),
+        high: 7.0,
+        before: -0.45,
+        long: 3.6,
+        camera: [120.0, 10.0, 11.0],
+        steer: |_| air(Vec3::new(0.0, -0.26, -0.966), 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    Scene {
+        name: "slam",
+        high: 14.0,
+        before: -0.4,
+        long: 3.6,
+        camera: [70.0, 10.0, 11.0],
+        steer: |_| air(Vec3::new(0.0, -0.36, -0.93), 1.0, 0.0, false),
         strikes: true,
         ..PLAIN
     },

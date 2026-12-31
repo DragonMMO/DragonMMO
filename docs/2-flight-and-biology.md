@@ -105,19 +105,22 @@ Every tick, at 60 Hz:
 
 | Into it | What happens |
 |---|---|
+| Ground that one can walk on, up to 5 units (21 m/s for an adult) | Its legs catch it, see the landing below |
 | Slowly, up to 1.2 units (5 m/s for an adult) | A jolt, and it slides along |
 | Harder, up to 5 units (21 m/s for an adult) | It bounces off, turns around the part that was hit, and obeys badly for a moment |
 | Faster | It loses hold of itself. A limp body with weight in all its parts tumbles, slides and falls for a second or two, drops what it carries, and finds its wings or its feet again |
 | A wing against a trunk or a rock | That wing snaps shut, and the dragon goes on |
 | Into water | It dives in a few lengths deep, and comes up again |
 
-Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and hard hits [take health](9-combat.md#what-is-built). The code is `crash.rs` in `crates/flight/src`, and in `crates/rig/src` for what flies up. `tools film` shows it with `skid`, `crash`, `wall`, `graze`, `tree` and `plunge`.
+Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and hard hits [take health](9-combat.md#what-is-built). The code is `crash.rs` in `crates/flight/src`, and in `crates/rig/src` for what flies up. `tools film` shows it with `skid`, `slam`, `crash`, `wall`, `graze`, `tree` and `plunge`.
 
 **The wings keep clear** of ground, water and cliffs, on key poses. That is only for the eye and never changes where the dragon flies, but for the case below. Every tick it looks at the land beside it, now and a moment later. Close to the ground it leans less and lifts its wings, and beside a cliff it folds the one that has no room. By itself it never leans more than 46° in a turn, or 55° out of a fast dive. Until it touches something, a wing is in the ground or a cliff in less than 1% of the time, and trees don't count. Whoever holds it against a cliff still sees wings in the rock, for 5 to 8% of the time in our test. The code is `room.rs` in `crates/flight/src`, and `cargo run --release -p rig --example wings` measures it all over the island.
 
 **One wing can't hold it up.** To stand in the air, a dragon needs room to beat both wings. Beside a cliff that is about 7 of its sizes, 6 m for a hatchling and 12 m for an adult. Closer than that it tips to the side of the cliff, beats hard with the free wing and drops, and Space doesn't help. Nothing pushes it away from the rock. It catches itself as soon as the player flies on or turns to face the cliff, or where both wings have room again. Who flies along a cliff or lands beside it notices nothing of this. `tools film` shows it with `slip`.
 
 **A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
+
+**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 

@@ -175,7 +175,8 @@ fn open_claws_leave_the_flight_alone() {
         // Nothing is there, or it is too far below, or too far to the side.
         for sheep in [None, Some((30.0, 0.0)), Some((8.0, 0.0)), Some((3.2, 3.5))] {
             let size = Anatomy::new(share * ADULT).size;
-            let (high, aside) = sheep.unwrap_or((20.0, 0.0));
+            // Close to the ground closed claws would get ready to land.
+            let (high, aside) = sheep.unwrap_or((60.0, 0.0));
             let mut hunt = Hunt::new(share, Some(high * size)).sheep(60.0, aside, Vec3::ZERO);
             let (poses, anatomy, mut other) = (hunt.poses.clone(), Anatomy::new(share * ADULT), hunt.dragon.clone());
             for i in 0..hunt.ticks(24.0) {

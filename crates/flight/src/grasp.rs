@@ -341,6 +341,20 @@ impl Grasp {
         }
     }
 
+    /// Whether a front paw has something, and no time to walk on.
+    pub(crate) fn carries(&self) -> bool {
+        self.jobs[..2].iter().any(Job::holds)
+    }
+
+    /// Whether a paw has something that its jaws have room for. It begins to bring it there if that is `sure`.
+    pub(crate) fn hands_over(&mut self, anatomy: &Anatomy, sure: bool) -> bool {
+        let brings = self.carries() && self.jobs[2] == Job::Free;
+        if brings && sure {
+            self.eat(anatomy);
+        }
+        brings
+    }
+
     /// Begins to toss up what is in its jaws, unless it already eats that.
     pub fn toss(&mut self, anatomy: &Anatomy) {
         if let Job::Hold { share, .. } = self.jobs[2]

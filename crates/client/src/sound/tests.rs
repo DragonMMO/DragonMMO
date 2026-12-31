@@ -306,6 +306,7 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
         assert_eq!(events.list.iter().filter(|p| p.cue == cue).count(), 1, "{cue:?}");
     };
     d.pose.mode = Mode::Air;
+    d.pose.feet.iter_mut().for_each(|foot| foot.down = 0.0);
     d.velocity = Vec3::ZERO;
     d.hit = 14.0;
     d.pose.position = tree;

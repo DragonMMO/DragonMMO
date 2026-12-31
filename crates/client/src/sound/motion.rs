@@ -51,6 +51,21 @@ fn angle(dragon: &Dragon) -> f32 {
     (dragon.pose.angles[a] + dragon.pose.angles[b]) * 0.5
 }
 
+fn feet_down(dragon: &Dragon) -> bool {
+    dragon.pose.feet.iter().any(|foot| foot.down >= 0.5)
+}
+
+/// The paws that touch down now. Those which do that together share the weight of the same stride.
+fn steps(events: &mut Events, body: &Body, island: &Island, old: &Dragon, now: &Dragon, run: f32) {
+    let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
+    let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (steps.clone().count().max(1) as f32).sqrt();
+    for (leg, foot) in steps {
+        let cue = surface(island, now.pose.position + foot.at.as_dvec3());
+        let weight = if leg < 2 { 0.91 } else { 1.0 };
+        events.play(body.at(foot.at), cue, gain * weight * body.gain, body.rate / weight.sqrt());
+    }
+}
+
 /// The material under this particular paw. Rocks and the nest floor sit on top of the soil map.
 fn surface(island: &Island, at: DVec3) -> Cue {
     if island.in_cave(at + DVec3::Y * 0.25) {
@@ -154,6 +169,8 @@ impl Track {
                         self.grunt(events, &body, time, 0.22);
                     }
                 }
+                // It landed before that, and only runs on.
+                (Mode::Air, Mode::Ground) if feet_down(old) && hit < 0.3 => {}
                 (Mode::Air, Mode::Ground) => {
                     let force = smoothstep(0.1, 2.3, hit + run * 0.22);
                     let paw = now.pose.feet.iter().find(|foot| foot.down > 0.5).unwrap_or(&now.pose.feet[0]);
@@ -197,19 +214,13 @@ impl Track {
                     body.play(events, Cue::Adjust, 0.093);
                     self.next_adjust = time + 3.5;
                 }
-                // Paws which touch down together share the weight of the same stride.
-                let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
-                let count = steps.clone().count();
-                if count > 0 {
-                    let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (count as f32).sqrt();
-                    for (leg, foot) in steps {
-                        let cue = surface(island, at + foot.at.as_dvec3());
-                        let weight = if leg < 2 { 0.91 } else { 1.0 };
-                        events.play(body.at(foot.at), cue, gain * weight * body.gain, body.rate / weight.sqrt());
-                    }
-                }
+                steps(events, &body, island, old, now, run);
             }
             Mode::Air => {
+                // Whoever lands fast runs before it walks. While it slides, only that can be heard.
+                if now.touch.out == Vec3::ZERO {
+                    steps(events, &body, island, old, now, run);
+                }
                 // Look a fraction of a second ahead, so the centre of the rush passes the ear
                 // as the wing clears the obstacle. Only the first close approach makes a sound.
                 let ahead = at + (now.velocity * 0.38).as_dvec3();
@@ -268,11 +279,23 @@ impl Track {
             let near = [0.0, 2.0, 5.0, -4.0].map(|d| at + (now.pose.ahead() * size * d).as_dvec3());
             near.into_iter().chain([there]).any(|p| trees.near(p).is_some())
         };
-        if hit > 0.8 && (time >= self.next_impact || hit > 1.5 * self.impact) {
-            let (force, heavy) = (smoothstep(0.8, 4.5, hit), smoothstep(3.5, 14.0, hit));
+        // Feet touch the ground softer than bodies.
+        let feet = now.pose.mode == Mode::Air && !now.tumbles && feet_down(now);
+        let least = if feet { 0.3 } else { 0.8 };
+        if hit > least && (time >= self.next_impact || hit > 1.5 * self.impact) {
+            let (force, heavy) = (smoothstep(least, 4.5, hit), smoothstep(3.5, 14.0, hit));
             let tree = tree();
             let deep = body.rate * lerp(1.0, 0.80, heavy);
-            events.play(body.at(now.touch.at), if tree { Cue::Branches } else { Cue::Strike }, (0.30 + 0.48 * force) * body.gain, deep);
+            events.play(
+                body.at(now.touch.at),
+                match (tree, feet) {
+                    (true, _) => Cue::Branches,
+                    (_, true) => Cue::Land,
+                    _ => Cue::Strike,
+                },
+                (0.30 + 0.48 * force) * body.gain,
+                deep,
+            );
             // The weight of the body behind that, and what breaks loose there.
             if heavy > 0.0 {
                 events.play(body.source, Cue::Land, (0.25 + 0.55 * heavy) * body.gain, 0.92 * deep);

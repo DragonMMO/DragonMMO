@@ -16,6 +16,12 @@ use crate::tree::{Places, Push};
 const GRIP: f32 = 0.95;
 /// Metres from the middle of a paw of the model to where its push can go.
 const PAW: f32 = 0.20;
+/// Share of a stride that a foot stays down in the fastest run after a landing.
+const HASTY: f32 = 0.20;
+/// The shortest time in which a foot gets from one place to the next.
+const SWINGS: f32 = 0.2;
+/// How much faster than the ground passes a foot can move, in units.
+const HURRIES: f32 = 3.0;
 /// Seconds of crouching before a leap, in units of its pace.
 pub const LEAP: f32 = 0.85;
 
@@ -357,6 +363,11 @@ impl Legs {
         }
     }
 
+    /// Begins at a full gallop.
+    pub fn gallops(&mut self) {
+        (self.gait, self.duty) = (2.0, HASTY);
+    }
+
     /// Steps in time with a body that moves evenly by itself. `way` is how it moves now.
     #[expect(clippy::too_many_arguments)]
     pub fn tread(
@@ -378,7 +389,9 @@ impl Legs {
         ease(&mut self.gait, brisk + gallop, 1.8);
         let (brisk, gallop) = (self.gait.min(1.0), (self.gait - 1.0).max(0.0));
         let slow = lerp(0.76, 0.66, smoothstep(0.02, 0.30, froude));
-        ease(&mut self.duty, lerp(lerp(slow, 0.56 * manner.stands, brisk), 0.36 * manner.stands, gallop), 3.0);
+        // Whoever is faster than any gallop flies most of the way from step to step.
+        let gallops = lerp(0.36 * manner.stands, HASTY, smoothstep(6.0, 16.0, froude));
+        ease(&mut self.duty, lerp(lerp(slow, 0.56 * manner.stands, brisk), gallops, gallop), 3.0);
 
         // Animals of every size take strides in the same proportion to their speed, as far as legs reach.
         let stride = 2.3 * high * froude.max(0.03).powf(0.3);
@@ -446,9 +459,14 @@ impl Legs {
             }
             if !foot.planted {
                 (foot.trust, foot.load) = (0.0, 0.0);
+                if foot.step >= 1.0 && going && (0.0..0.4).contains(&swings) {
+                    // The body was too high for it to reach the ground. It goes on with the next step.
+                    (foot.from, foot.step) = (foot.at, 0.0);
+                }
                 // It comes down when its share of the stride begins again.
                 let left = if going && swings > 0.0 { (1.0 - now) / self.pace } else { (1.0 - foot.step) * foot.quick };
-                foot.step = (foot.step + (1.0 - foot.step) * dt / left.max(dt)).min(1.0);
+                // Whoever starts in the middle of a stride has too little time for that, and takes a little more.
+                foot.step = (foot.step + ((1.0 - foot.step) * dt / left.max(dt)).min(dt / (SWINGS * pace))).min(1.0);
                 // It lands where its hip will be in the middle of the next step.
                 let turn = Quat::from_rotation_y(way.turn * (left + 0.5 * stance));
                 let around = turn * (home[leg] - position).as_vec3().with_y(0.0);
@@ -479,7 +497,10 @@ impl Legs {
                 at.y = at.y.max(under.height);
                 // No longer than the leg.
                 let away = (at - hip).clamp_length_max(f64::from(anatomy.reach[leg] * 1.08));
-                foot.at = hip + away;
+                // Whatever changes its mind, no foot jumps there.
+                let was = position + places.point(body, foot.local.into()).as_dvec3();
+                let most = f64::from((1.2 * speed + HURRIES * (GRAVITY * size).sqrt()) * dt);
+                foot.at = was + (hip + away - was).clamp_length_max(most);
                 foot.up = foot.up.lerp(ground.up, 1.0 - (-6.0 * dt / pace).exp()).normalize_or(Vec3::Y);
                 if t >= 1.0 && foot.at.y - under.height < f64::from(0.08 * size) {
                     foot.at.y = under.height;
@@ -494,6 +515,52 @@ impl Legs {
         for foot in &mut self.feet {
             foot.load = if foot.planted { share } else { 0.0 };
         }
+    }
+
+    /// Stretches all feet to the front, and lets them slide over the ground with a body that is too fast to run. `way` is
+    /// how fast it moves over the ground.
+    pub fn skid(&mut self, anatomy: &Anatomy, places: &Places, position: DVec3, way: Vec3, floor: &impl Fn(DVec3) -> Floor, dt: f32) {
+        let size = anatomy.size;
+        let ahead = way.normalize_or_zero();
+        let aside = ahead.cross(Vec3::Y);
+        // The ground is never quite even, and shakes them.
+        let gone = (position.x * f64::from(ahead.x) + position.z * f64::from(ahead.z)) as f32 / size;
+        for leg in 0..LEGS {
+            let body = Anatomy::leg_body(leg);
+            let side = if leg.is_multiple_of(2) { 1.0 } else { -1.0 };
+            let [reaches, spreads] = if leg < 2 { [0.55, 0.10] } else { [0.95, 0.16] };
+            // One of each pair is a little ahead.
+            let reaches = reaches + [0.16, -0.16, -0.18, 0.18][leg];
+            let shakes = [(gone * 1.7 + leg as f32 * 2.1).sin(), (gone * 2.3 + leg as f32 * 1.3).sin()].map(|x| 0.05 * x);
+            let off = ahead * (reaches + shakes[0]) + aside * (side * spreads + shakes[1]);
+            let hip = position + places.point(body, anatomy.hips[leg] - anatomy.hinges[body].at).as_dvec3();
+            let mut to = rest(anatomy, places, position, leg) + (off * size).as_dvec3();
+            let under = floor(to.with_y(hip.y));
+            to.y = under.height;
+            // Whoever is high above the ground stretches less far, so that the feet stay on it.
+            let reach = f64::from(anatomy.reach[leg] * 1.02);
+            let down = (hip.y - to.y).clamp(0.0, 0.98 * reach);
+            let level = (to - hip).with_y(0.0).clamp_length_max((reach * reach - down * down).sqrt());
+            let to = hip + level - DVec3::Y * down;
+
+            let foot = &mut self.feet[leg];
+            // They go there with the body, like weights on springs.
+            let quick = 9.0 / anatomy.pace;
+            let aim = Vec3::from(places.turn[body].transpose() * ((to - position).as_vec3a() - places.at[body]));
+            let pull = (aim - foot.local) * quick * quick - foot.drift * (1.8 * quick);
+            foot.drift += pull * dt;
+            foot.local += foot.drift * dt;
+            foot.at = position + places.point(body, foot.local.into()).as_dvec3();
+            let under = floor(foot.at.with_y(hip.y));
+            foot.planted = foot.at.y < under.height + f64::from(0.06 * size);
+            if foot.at.y < under.height {
+                foot.at.y = under.height;
+                foot.local = (places.turn[body].transpose() * ((foot.at - position).as_vec3a() - places.at[body])).into();
+            }
+            foot.up = foot.up.lerp(under.up, 0.2).normalize_or(Vec3::Y);
+            (foot.trust, foot.load, foot.step) = (0.0, 0.0, 1.0);
+        }
+        self.pace = 0.0;
     }
 
     /// How far the middle of the feet is from where the body would have it.

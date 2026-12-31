@@ -153,7 +153,7 @@ impl Dragon {
     }
 
     /// Its trunk got another velocity all at once, and the rest of its body still flies on as before.
-    fn whips(&mut self, anatomy: &Anatomy, places: &Places, changed: Vec3, most: f32) {
+    pub(crate) fn whips(&mut self, anatomy: &Anatomy, places: &Places, changed: Vec3, most: f32) {
         let nose = places.point(SKULL, (MOUTH - ROOT) * anatomy.size - anatomy.hinges[SKULL].at);
         let least = (0.6 * anatomy.size).powi(2);
         let most = most / anatomy.pace;
@@ -433,8 +433,8 @@ impl Dragon {
         }
     }
 
-    /// The tail of a limp body bends where it meets the ground, and lies on that.
-    fn drapes(&mut self, anatomy: &Anatomy, moment: &Moment) {
+    /// The tail bends where it meets the ground, and lies on that.
+    pub(crate) fn drapes(&mut self, anatomy: &Anatomy, moment: &Moment) {
         for tube in anatomy.tubes.iter().filter(|tube| (TAIL..WING[0]).contains(&tube.body)) {
             let places = self.places(anatomy);
             let end = places.point(tube.body, tube.middle + tube.along * (0.5 * tube.length * tube.along.z.signum()));

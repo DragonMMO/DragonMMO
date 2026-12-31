@@ -84,7 +84,10 @@ impl Tread {
         let ahead = level(places.turn[CHEST]).z_axis * -1.0;
         // Whoever lands has its nose up, and lets it come down.
         let nose = (-(places.turn[PELVIS].z_axis + places.turn[CHEST].z_axis).y * 0.5).clamp(-0.6, 0.6).asin();
-        dragon.legs.begin(anatomy);
+        // Whoever already ran when it landed goes on with that stride.
+        if dragon.legs.pace == 0.0 {
+            dragon.legs.begin(anatomy);
+        }
         Self {
             settle: Settle::default(),
             wings: Wings::new(dragon),

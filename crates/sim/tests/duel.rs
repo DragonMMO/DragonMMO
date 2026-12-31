@@ -156,7 +156,8 @@ fn an_adult_that_flees_from_an_adult_gets_away() {
             if flees.is_none() && tick > 240 && to.length() < 20.0 {
                 (flees, hurt) = (Some(tick), me.fight.life);
             }
-            if flees.is_some_and(|from| tick > from + 45 * 60) {
+            // It only looks away from the other one, so it would fly into a mountain sooner or later.
+            if flees.is_some_and(|from| tick > from + 45 * 60 || to.length() > 100.0) {
                 break;
             }
             let steer = match flees {
@@ -170,7 +171,7 @@ fn an_adult_that_flees_from_an_adult_gets_away() {
         }
         let now = sim.snapshot();
         let me = now.of(ME).unwrap();
-        println!("from {high} m: {:.0} m apart after 45 s, life {:.2} of {hurt:.2}", apart(&now), me.fight.life);
+        println!("from {high} m: {:.0} m apart in the end, life {:.2} of {hurt:.2}", apart(&now), me.fight.life);
         assert!(flees.is_some(), "the opponent never comes");
         assert!(!me.fight.beaten && me.fight.life > hurt - 0.4 && apart(&now) > 45.0);
     }

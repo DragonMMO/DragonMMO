@@ -190,12 +190,6 @@ fn land_changes_nothing_until_it_touches_that() {
 #[test]
 fn it_slides_along_where_it_only_grazes_something() {
     for share in SHARES {
-        for steep in [2.0f32, 6.0, 12.0] {
-            let (came, _) = flies(share, What::Plain, Vec3::Y * 12.0, 8.6, down(steep), ahead(down(steep)));
-            let what = format!("{:.0} kg, {steep} degrees down", share * ADULT);
-            sound(&what, &came);
-            assert!(came.limp == 0.0 && came.mode == Mode::Air && came.fast > 5.0, "{what}: it doesn't fly on");
-        }
         for into in [5.0f32, 10.0] {
             let way = Quat::from_rotation_y((into - 90.0).to_radians()) * NORTH;
             let (came, _) = flies(share, What::Cliff, Vec3::new(0.0, 40.0, 6.0), 8.6, way, ahead(way));

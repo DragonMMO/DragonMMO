@@ -118,7 +118,7 @@ impl Crashes {
         if slides > SLIDES && time - track.slid > AGAIN * f64::from(size.sqrt()) {
             track.slid = time;
             let strong = smoothstep(SLIDES, 9.0, slides);
-            puffs.push(puff(0.15 + 0.35 * strong, 0.7));
+            puffs.push(puff(0.2 + 0.5 * strong, 0.7 + 0.3 * strong));
             return Some(Felt { way: Vec3::ZERO, hard: 0.15 + 0.35 * strong });
         }
         None

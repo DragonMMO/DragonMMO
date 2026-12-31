@@ -6,6 +6,7 @@
 //! ([`mind`]). That body is also what tumbles when it flies into something ([`crash`]).
 
 pub mod air;
+mod alight;
 pub mod anatomy;
 pub mod crash;
 pub mod dragon;
