@@ -25,7 +25,8 @@ macro_rules! key_codes {
 fn code(key: Key) -> Option<KeyCode> {
     key_codes!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyM KeyQ KeyR KeyS KeyT KeyV KeyW
         Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 F1 F2 F3 F4 F5 F6 F7 F8 F9 F11
-        Space ControlLeft ShiftLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight)
+        Space ControlLeft ShiftLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight
+        ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Backspace Enter)
 }
 
 fn button(key: Key) -> Option<MouseButton> {

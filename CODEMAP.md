@@ -74,7 +74,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **HintTimes** | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | When hints come and go. | the client |
 | **HotbarSlot** | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 6 | A slot of the hotbar, from left to right. It does something, says what it will do, or is empty. | the client |
 | **Hunting** | [data/dragon/hunt.jsonld](ontology/data/dragon/hunt.jsonld) | 1 | Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size. | choose, grab |
-| **KeyBinding** | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 41 | What a key does. | the client |
+| **KeyBinding** | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 49 | What a key does. | the client |
 | **KeyPose** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 13 | One key pose. There is one for each name, in the order of the names. | code that reads `key_poses` |
 | **LookoutDragon** | [data/lookout.jsonld](ontology/data/lookout.jsonld) | 5 | A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut. | code that reads `lookout_dragons` |
 | **NewDragon** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The dragon that a new player gets. | code that reads `new_dragon` |
@@ -99,6 +99,8 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
 | [look.rs](crates/client/examples/look.rs) | examples | Writes down what a player would see and hear, without a window, a graphics card or a sound card: where the camera is, the symbols in the world, the hints, the hotbar and every sound. It is for comparing old code with new code on the same PC, like the example `record` in `sim`. |
+| [knobs.rs](crates/client/src/developer/knobs.rs) | src/developer | *Generated.* |
+| [tune.rs](crates/client/src/developer/tune.rs) | src/developer | The tune panel: changes numbers of the ontology while the game runs. F8 opens it. |
 | [developer.rs](crates/client/src/developer.rs) | src | What only builds for development can do: orders that change the world at once, other ways to move, and looking under the hood. Everything of this kind is in this file, and the feature `developer` brings it in. |
 | [eye.rs](crates/client/src/eye.rs) | src | The camera: behind the dragon, or free. |
 | [game.rs](crates/client/src/game.rs) | src | The game without its window: the simulation, the messages to and from it, and what to show. |

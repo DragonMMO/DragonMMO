@@ -84,6 +84,8 @@ struct Playing {
     flies: bool,
     help: bool,
     numbers: bool,
+    #[cfg(feature = "developer")]
+    panel: developer::tune::Panel,
     waits: bool,
     /// Something to tell, and until when.
     note: Option<(String, Instant)>,
@@ -145,6 +147,8 @@ impl ApplicationHandler for App {
                 }
                 if down && !event.repeat {
                     playing.press(key);
+                } else if down {
+                    playing.repeat(key);
                 }
             }
             WindowEvent::RedrawRequested => playing.frame(),
@@ -194,6 +198,8 @@ impl Playing {
             flies: false,
             help: false,
             numbers: false,
+            #[cfg(feature = "developer")]
+            panel: developer::tune::Panel::new(&game.numbers, &game.defs),
             waits: true,
             note: None,
             last: Instant::now(),
@@ -230,6 +236,18 @@ impl Playing {
             #[cfg(not(feature = "developer"))]
             let _ = place;
         }
+    }
+
+    /// A key that stays down only counts again in the tune panel.
+    fn repeat(&mut self, key: KeyCode) {
+        #[cfg(feature = "developer")]
+        for (action, _) in self.keys.clone().of(key) {
+            if matches!(action, Action::TuneLess | Action::TuneMore | Action::TuneUp | Action::TuneDown) {
+                self.turn_knob(action);
+            }
+        }
+        #[cfg(not(feature = "developer"))]
+        let _ = key;
     }
 
     fn act(&mut self, action: Action) {
@@ -348,6 +366,14 @@ impl Playing {
         signs.append(&mut self.hotbar.signs);
         words.append(&mut self.hotbar.lines);
         words.extend(self.text(&shown));
+        #[cfg_attr(not(feature = "developer"), allow(unused_mut))]
+        let mut tiles = self.hotbar.tiles.clone();
+        #[cfg(feature = "developer")]
+        if self.panel.open {
+            let (plates, lines) = self.panel.draw(&self.game.numbers, &self.game.defs, [width, height]);
+            tiles.extend(plates);
+            words.extend(lines);
+        }
         self.window.pre_present_notify();
         let frame = Frame {
             camera,
@@ -361,7 +387,7 @@ impl Playing {
             signs: &signs,
             text: &words,
         };
-        self.renderer.draw_with_tiles(&frame, &self.hotbar.tiles);
+        self.renderer.draw_with_tiles(&frame, &tiles);
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {

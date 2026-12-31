@@ -92,7 +92,8 @@ def check_keys(o: Ontology) -> list[str]:
 
 
 # Actions that change the world at once or look under the hood. Whoever plays could cheat with them, or be confused.
-FOR_DEVELOPERS = ("Go", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style", "Tune")
+FOR_DEVELOPERS = ("Go", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style")
+FOR_DEVELOPERS += ("Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
 DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
 TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle")
 

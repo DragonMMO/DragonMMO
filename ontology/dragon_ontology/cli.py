@@ -2,6 +2,9 @@
 
 build    checks everything, tries generated Rust in a copy of the repository, and only then writes what is generated
 check    checks everything, and that the generated files are up to date
+apply    takes over the numbers that the tune panel of the game exported, then builds
+release  builds the game without what developers need, and refuses to let it out if something is left
+replay   plays the recorded scenarios with an older version of the code and with this one, and compares them
 """
 
 from __future__ import annotations
@@ -13,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import code, game, pages, rust, structure
+from . import code, game, knobs, pages, release, replay, rust, structure
 from .model import Ontology, OntologyError, load
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +37,7 @@ def find_problems(o: Ontology) -> list[str]:
 
 def generate(o: Ontology) -> dict[str, str]:
     """Every generated file, by its path from the root."""
-    return {**rust.generate(o), **pages.generate(o)}
+    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o)}
 
 
 def stale(files: dict[str, str]) -> list[str]:
@@ -112,12 +115,67 @@ def build(check_only: bool) -> int:
     return 0
 
 
+def apply(changes: Path) -> int:
+    """Takes over what the tune panel exported, if all of it holds together."""
+    before: dict[Path, str] = {}
+    files: dict[Path, str] = {}
+    try:
+        files = knobs.tuned(load(ROOT), changes)
+        before = {path: path.read_text(encoding="utf-8") for path in files}
+        for path, content in files.items():
+            write(path, content)
+        problems = find_problems(load(ROOT))
+    except OntologyError as error:
+        problems = [str(error)]
+    if problems:
+        for path, content in before.items():
+            write(path, content)
+        print("[FAIL] nothing was changed:\n" + "\n".join(f"  - {problem}" for problem in problems), file=sys.stderr)
+        return 1
+    for path in files:
+        print(f"  changed {path.relative_to(ROOT).as_posix()}")
+    return build(check_only=False)
+
+
+def ship() -> int:
+    """Checks whether a build of this state may go out to others."""
+    if build(check_only=True):
+        return 1
+    problems = release.state_problems(ROOT)
+    print("       building the game without the feature `developer`")
+    program, wrong = release.build_for_others(ROOT, target() / "release-check")
+    problems += [f"it doesn't build without the feature `developer`:\n{wrong}"] if wrong else release.program_problems(program)
+    if problems:
+        print("[FAIL] not ready to go out:\n" + "\n".join(f"  - {problem}" for problem in problems), file=sys.stderr)
+        return 1
+    print(f"[PASS] ready to go out: {program}")
+    print("       It also needs assets/, LICENSE, and the licences of the libraries: see CREDITS.md")
+    return 0
+
+
+def replays(version: str) -> int:
+    same, said = replay.compare(ROOT, target(), version)
+    print(f"[{'PASS' if same else 'FAIL'}] compared with {version}: {said}")
+    return 0 if same else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="dragon-ontology", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("build", help="check everything, then write what is generated")
     commands.add_parser("check", help="check everything, and that what is generated is up to date")
+    taken = commands.add_parser("apply", help="take over the numbers that the tune panel of the game exported, then build")
+    taken.add_argument("changes", type=Path, help="the file that the panel wrote")
+    commands.add_parser("release", help="check that a build has nothing in it for developers, and that all of it is pushed")
+    older = commands.add_parser("replay", help="play all recorded scenarios with an older version and with this one, and compare")
+    older.add_argument("version", nargs="?", default="baseline", help="a commit or a tag, usually `baseline`")
     args = parser.parse_args()
+    if args.command == "release":
+        return ship()
+    if args.command == "replay":
+        return replays(args.version)
+    if args.command == "apply":
+        return apply(args.changes)
     return build(check_only=args.command == "check")
 
 

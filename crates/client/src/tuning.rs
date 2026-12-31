@@ -25,7 +25,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "62da4b71261de70b";
+pub const FINGERPRINT: &str = "c6f9ecd2a0a4fe1d";
 
 /// Everything that a key can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -64,11 +64,19 @@ pub enum Action {
     Reload,
     Style,
     Tune,
+    TuneUp,
+    TuneDown,
+    TuneLess,
+    TuneMore,
+    TuneBefore,
+    TuneNext,
+    TuneBack,
+    TuneExport,
 }
 
 #[allow(dead_code)]
 impl Action {
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 42] = [
         Self::Ahead,
         Self::Back,
         Self::ToTheLeft,
@@ -103,6 +111,14 @@ impl Action {
         Self::Reload,
         Self::Style,
         Self::Tune,
+        Self::TuneUp,
+        Self::TuneDown,
+        Self::TuneLess,
+        Self::TuneMore,
+        Self::TuneBefore,
+        Self::TuneNext,
+        Self::TuneBack,
+        Self::TuneExport,
     ];
 }
 
@@ -150,13 +166,21 @@ pub enum Key {
     NumpadSubtract,
     BracketLeft,
     BracketRight,
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    PageUp,
+    PageDown,
+    Backspace,
+    Enter,
     MouseLeft,
     MouseRight,
 }
 
 #[allow(dead_code)]
 impl Key {
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 51] = [
         Self::KeyA,
         Self::KeyC,
         Self::KeyD,
@@ -198,6 +222,14 @@ impl Key {
         Self::NumpadSubtract,
         Self::BracketLeft,
         Self::BracketRight,
+        Self::ArrowUp,
+        Self::ArrowDown,
+        Self::ArrowLeft,
+        Self::ArrowRight,
+        Self::PageUp,
+        Self::PageDown,
+        Self::Backspace,
+        Self::Enter,
         Self::MouseLeft,
         Self::MouseRight,
     ];

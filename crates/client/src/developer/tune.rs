@@ -1,0 +1,314 @@
+//! The tune panel: changes numbers of the ontology while the game runs. F8 opens it. Which numbers there are, their ranges
+//! and what they mean comes from the schema, through the generated `knobs.rs`. Nothing here is saved by itself: Enter
+//! writes all changes to a file, and `uv run dragon-ontology apply` puts them into the data.
+
+use std::fmt::Write;
+use std::path::Path;
+
+use defs::Definitions;
+use render::{Line, Tile};
+
+use super::knobs::GROUPS;
+use crate::tuning::{Action, ClientDefinitions};
+
+/// What the schema says about a field.
+pub struct About {
+    pub unit: &'static str,
+    pub least: f64,
+    pub most: f64,
+    /// Whether it has no fractions, and whether Rust keeps it with 32 bits.
+    pub whole: bool,
+    pub short: bool,
+    pub help: &'static str,
+    /// What happens with more of it.
+    pub more: &'static str,
+}
+
+/// A number that can change.
+pub struct Knob {
+    /// Where it is inside its entry, as in the data.
+    pub field: &'static str,
+    pub about: &'static About,
+    pub get: fn(&Definitions, &ClientDefinitions) -> f64,
+    pub set: fn(&mut Definitions, &mut ClientDefinitions, f64),
+}
+
+/// All numbers of one entry.
+pub struct Group {
+    pub entry: &'static str,
+    pub knobs: &'static [Knob],
+}
+
+impl About {
+    /// How far one press goes: a round number, about a hundredth of what there is.
+    fn step(&self) -> f64 {
+        if self.whole {
+            return ((self.most - self.least) / 200.0).round().max(1.0);
+        }
+        let rough = (self.most - self.least).min(8.0 * self.most.abs().max(self.least.abs())) / 200.0;
+        let ten = 10f64.powf(rough.log10().floor());
+        [1.0, 2.0, 5.0].into_iter().map(|times| times * ten).rfind(|step| *step <= rough).unwrap_or(ten)
+    }
+
+    /// The number with as many digits as it needs.
+    fn written(&self, value: f64) -> String {
+        if self.unit == "yes or no" {
+            return if value > 0.5 { "true" } else { "false" }.into();
+        }
+        if self.whole {
+            return format!("{value:.0}");
+        }
+        let text = if self.short { format!("{}", value as f32) } else { format!("{value}") };
+        if text.contains('.') { text } else { text + ".0" }
+    }
+
+    /// Some steps farther, on a multiple of the step, and never beyond the range of the schema.
+    fn moved(&self, value: f64, steps: f64) -> f64 {
+        let step = self.step();
+        let digits = (-step.log10().floor()).max(0.0) as i32 + 1;
+        let round = 10f64.powi(digits);
+        (((value + steps * step) / step).round() * step * round).round().clamp(self.least * round, self.most * round) / round
+    }
+}
+
+/// The panel, and the numbers as they are in the data.
+pub struct Panel {
+    pub open: bool,
+    group: usize,
+    knob: usize,
+    before: (Definitions, ClientDefinitions),
+}
+
+impl Panel {
+    /// The same place in the panel, with other numbers in the data.
+    pub fn renewed(&self, game: &Definitions, client: &ClientDefinitions) -> Self {
+        Self { before: (game.clone(), client.clone()), ..*self }
+    }
+
+    pub fn new(game: &Definitions, client: &ClientDefinitions) -> Self {
+        Self { open: false, group: 0, knob: 0, before: (game.clone(), client.clone()) }
+    }
+
+    fn knob(&self) -> &'static Knob {
+        &GROUPS[self.group].knobs[self.knob]
+    }
+
+    /// Does what a key means. Says whether a number has changed.
+    pub fn act(&mut self, action: Action, fast: bool, game: &mut Definitions, client: &mut ClientDefinitions) -> bool {
+        let (groups, knobs) = (GROUPS.len(), GROUPS[self.group].knobs.len());
+        let knob = self.knob();
+        match action {
+            Action::TuneUp => self.knob = (self.knob + knobs - 1) % knobs,
+            Action::TuneDown => self.knob = (self.knob + 1) % knobs,
+            Action::TuneBefore => (self.group, self.knob) = ((self.group + groups - 1) % groups, 0),
+            Action::TuneNext => (self.group, self.knob) = ((self.group + 1) % groups, 0),
+            Action::TuneLess | Action::TuneMore => {
+                let old = (knob.get)(game, client);
+                let steps = if action == Action::TuneMore { 1.0 } else { -1.0 } * if fast { 10.0 } else { 1.0 };
+                (knob.set)(game, client, knob.about.moved(old, steps));
+                return (knob.get)(game, client) != old;
+            }
+            Action::TuneBack => {
+                (knob.set)(game, client, (knob.get)(&self.before.0, &self.before.1));
+                return true;
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// All numbers that are no longer as in the data: the entry, the field and the value.
+    fn changes(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<(&'static str, &'static str, String)> {
+        let changed = |knob: &&Knob| (knob.get)(game, client) != (knob.get)(&self.before.0, &self.before.1);
+        let all = GROUPS.iter().flat_map(|group| group.knobs.iter().filter(changed).map(move |knob| (group.entry, knob)));
+        all.map(|(entry, knob)| (entry, knob.field, knob.about.written((knob.get)(game, client)))).collect()
+    }
+
+    /// Writes the changes to a file. Gives how many there are.
+    pub fn export(&self, path: &Path, game: &Definitions, client: &ClientDefinitions) -> std::io::Result<usize> {
+        let changes = self.changes(game, client);
+        let mut text = String::from("{\"changes\": [");
+        for (i, (entry, field, value)) in changes.iter().enumerate() {
+            let comma = if i > 0 { "," } else { "" };
+            write!(text, "{comma}\n  {{\"entry\": \"{entry}\", \"field\": \"{field}\", \"value\": {value}}}")
+                .expect("text can always grow");
+        }
+        std::fs::write(path, text + "\n]}\n")?;
+        Ok(changes.len())
+    }
+
+    /// For a picture of so many pixels.
+    pub fn draw(&self, game: &Definitions, client: &ClientDefinitions, [width, height]: [f32; 2]) -> (Vec<Tile>, Vec<Line>) {
+        const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
+        const DIM: [f32; 4] = [0.62, 0.62, 0.60, 0.95];
+        const AMBER: [f32; 4] = [1.0, 0.462, 0.027, 1.0];
+        const ROWS: usize = 14;
+        let size = (height / 62.0).max(13.0).round();
+        let (wide, x) = ((46.0 * size).min(0.94 * width), size);
+        let (group, chosen) = (&GROUPS[self.group], self.knob());
+        let mut lines = Vec::new();
+        let mut y = size;
+        let mut add = |text: String, dx: f32, color: [f32; 4], down: f32| {
+            lines.push(Line { at: [x + dx, y], size, color, middle: false, moves: false, text });
+            y += down * size;
+        };
+        let changes = self.changes(game, client).len();
+        add(format!("{}   {} of {}, {changes} changed", group.entry, self.group + 1, GROUPS.len()), size, AMBER, 1.7);
+        let first = self.knob.saturating_sub(ROWS / 2).min(group.knobs.len().saturating_sub(ROWS));
+        for (i, knob) in group.knobs.iter().enumerate().skip(first).take(ROWS) {
+            let (now, was) = ((knob.get)(game, client), (knob.get)(&self.before.0, &self.before.1));
+            let color = if i == self.knob { WHITE } else { DIM };
+            let was = if now == was { String::new() } else { format!("   was {}", knob.about.written(was)) };
+            add(format!("{} {}", if i == self.knob { ">" } else { "  " }, knob.field), size, color, 0.0);
+            add(format!("{}{was}", knob.about.written(now)), 25.0 * size, if was.is_empty() { color } else { AMBER }, 1.35);
+        }
+        add(String::new(), size, DIM, 0.4);
+        for line in wrapped(chosen.about.help, (wide / (0.52 * size)) as usize) {
+            add(line, size, WHITE, 1.3);
+        }
+        if !chosen.about.more.is_empty() {
+            for line in wrapped(&format!("With more of it, {}.", chosen.about.more), (wide / (0.52 * size)) as usize) {
+                add(line, size, WHITE, 1.3);
+            }
+        }
+        add(
+            format!(
+                "{}, from {} to {}",
+                chosen.about.unit,
+                chosen.about.written(chosen.about.least),
+                chosen.about.written(chosen.about.most)
+            ),
+            size,
+            DIM,
+            1.6,
+        );
+        add("Arrows choose and change, Shift faster, Page Up and Down other numbers".into(), size, DIM, 1.3);
+        add("Backspace as in the data, Enter export, F8 close".into(), size, DIM, 1.6);
+        (vec![Tile::plate([x, 0.5 * size, wide, y], 0.4 * size, [0.008, 0.010, 0.009, 0.9])], lines)
+    }
+}
+
+/// Text in lines of so many letters.
+fn wrapped(text: &str, most: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in text.split_whitespace() {
+        let line = lines.last_mut().expect("there is always one");
+        if !line.is_empty() && line.len() + word.len() >= most {
+            lines.push(word.into());
+        } else {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read() -> (Definitions, ClientDefinitions) {
+        let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
+        (Definitions::read(data).unwrap(), ClientDefinitions::read(data).unwrap())
+    }
+
+    #[test]
+    fn every_number_can_go_to_both_ends_of_its_range_and_back() {
+        let (mut game, mut client) = read();
+        let before = (game.clone(), client.clone());
+        for knob in GROUPS.iter().flat_map(|group| group.knobs) {
+            let old = (knob.get)(&game, &client);
+            assert!(
+                knob.about.least < knob.about.most && (knob.about.least - 1e-6..=knob.about.most + 1e-6).contains(&old),
+                "{}: {old}",
+                knob.field
+            );
+            for (steps, end) in [(1e6, knob.about.most), (-1e6, knob.about.least)] {
+                (knob.set)(&mut game, &mut client, knob.about.moved(old, steps));
+                let now = (knob.get)(&game, &client);
+                assert!((now - end).abs() <= 1e-5 * end.abs().max(1.0), "{}: {now} and not {end}", knob.field);
+            }
+            let one = knob.about.moved(old, 1.0);
+            assert!(one > old || old == knob.about.most, "{}: a press does nothing from {old}", knob.field);
+            (knob.set)(&mut game, &mut client, old);
+        }
+        assert!(before == (game, client), "a number didn't come back");
+    }
+
+    #[test]
+    fn changes_are_exported_as_the_data_has_them() {
+        let (mut game, mut client) = read();
+        let mut panel = Panel::new(&game, &client);
+        while GROUPS[panel.group].entry != "TheDiet" {
+            panel.act(Action::TuneNext, false, &mut game, &mut client);
+        }
+        assert!(panel.act(Action::TuneMore, true, &mut game, &mut client));
+        let path = std::env::temp_dir().join(format!("dragon-tuned-{}.json", std::process::id()));
+        assert_eq!(panel.export(&path, &game, &client).unwrap(), 1);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let wanted = format!("\"entry\": \"TheDiet\", \"field\": \"fullBellyMinutes\", \"value\": {:?}", game.diet.full_belly_minutes);
+        assert!(text.contains(&wanted), "{text}");
+        assert!(panel.act(Action::TuneBack, false, &mut game, &mut client));
+        assert!(panel.changes(&game, &client).is_empty());
+    }
+
+    #[test]
+    fn it_fits_on_a_small_screen() {
+        let (game, client) = read();
+        let mut panel = Panel::new(&game, &client);
+        for (group, one) in GROUPS.iter().enumerate() {
+            panel.group = group;
+            for size in [[1280.0, 720.0], [3840.0, 2160.0]] {
+                let (tiles, lines) = panel.draw(&game, &client, size);
+                assert!(tiles.len() == 1 && lines.iter().all(|line| line.at[1] + line.size < size[1]), "{}", one.entry);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "writes a GPU preview to the path in TUNE_PREVIEW"]
+    fn preview_beside_the_meadow() {
+        use crate::eye::{Eye, Followed};
+        use render::{Frame, Quality, Renderer};
+        let mut game = crate::game::Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut panel = Panel::new(&game.numbers, &game.defs);
+        while GROUPS[panel.group].entry != "TheSheepLife" {
+            panel.group += 1;
+        }
+        panel.knob = 11;
+        let (mut numbers, mut client) = (game.numbers.clone(), game.defs.clone());
+        panel.act(Action::TuneMore, true, &mut numbers, &mut client);
+        game.tune(numbers);
+        let size = [1600, 900];
+        let mut renderer = Renderer::for_pictures(size, &game.assets, &game.scene, Quality::High.into()).unwrap();
+        let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.6);
+        for _ in 0..40 {
+            let shown = game.pass(1.0 / 60.0);
+            let dragons = game.dragons(1.0 / 60.0, &shown);
+            let camera = eye.look(&Followed::new(game.me(&shown)), &game.scene.island, 1.0 / 60.0);
+            let (tiles, lines) = panel.draw(&game.numbers, &game.defs, size.map(|n| n as f32));
+            let (weather, time) = (&game.weather, shown.time);
+            let frame = Frame {
+                camera,
+                hour: 11.0,
+                time,
+                weather,
+                dragons: &dragons,
+                sheep: &[],
+                fires: &[],
+                burns: None,
+                signs: &[],
+                text: &lines,
+            };
+            renderer.draw_with_tiles(&frame, &tiles);
+        }
+        let ([w, h], bytes) = renderer.picture();
+        let path = std::env::var_os("TUNE_PREVIEW").expect("choose a destination for the preview PNG");
+        let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+    }
+}

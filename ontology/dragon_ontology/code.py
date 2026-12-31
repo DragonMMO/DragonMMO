@@ -11,7 +11,7 @@ from pathlib import Path
 from .model import Ontology, enforces, snake
 from .rust import CLIENT_DEFS, COMPONENTS, CONTRACTS, DEFS, SCHEDULE, definitions, is_built, o_term, parts_of, plural, said_in_game
 
-GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS}
+GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "crates/client/src/developer/knobs.rs"}
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
 CONVERTED = (
     "crates/sim/src/",

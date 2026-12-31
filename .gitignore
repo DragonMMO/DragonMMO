@@ -40,3 +40,6 @@ __pycache__/
 /art/sheep/SheepRam.glb
 /art/sheep/renders/
 /art/sheep/textures/
+
+# Changes that the tune panel exported.
+/tuned.json

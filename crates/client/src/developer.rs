@@ -2,12 +2,18 @@
 //! the hood. Everything of this kind is in this file, and the feature `developer` brings it in. The ontology's build
 //! refuses such an order anywhere else in the client, so a release can't have it by accident.
 
+mod knobs;
+pub mod tune;
+
 use flight::Style;
 use flight::anatomy::{ADULT, SCALE};
 use glam::DVec3;
 use protocol::Command;
 
 use crate::Playing;
+use crate::hints::Hints;
+use crate::hotbar::Hotbar;
+use crate::marks::Marks;
 use crate::sound::Cue;
 use crate::tuning::Action;
 
@@ -67,15 +73,55 @@ impl Playing {
                 self.game.sounds.ui(Cue::On);
                 self.say(text);
             }
-            _ => {}
+            Action::Tune => {
+                self.panel.open = !self.panel.open;
+                self.game.sounds.toggle(self.panel.open);
+            }
+            _ => self.turn_knob(action),
         }
+    }
+
+    /// What the panel does with a key, while it is open.
+    pub fn turn_knob(&mut self, action: Action) {
+        if !self.panel.open {
+            return;
+        }
+        if action == Action::TuneExport {
+            let path = self.game.assets.join("../tuned.json");
+            let done = self.panel.export(&path, &self.game.numbers, &self.game.defs);
+            self.game.sounds.ui(if done.is_ok() { Cue::Saved } else { Cue::Error });
+            match done {
+                Ok(count) => {
+                    self.say(format!("{count} changes are in tuned.json. In ontology/: uv run dragon-ontology apply ../tuned.json"))
+                }
+                Err(error) => self.say(format!("Not exported: {error}")),
+            }
+            return;
+        }
+        let (mut numbers, mut client) = (self.game.numbers.clone(), self.game.defs.clone());
+        if self.panel.act(action, self.held.fast(), &mut numbers, &mut client) {
+            self.game.defs = client;
+            self.game.tune(numbers);
+            self.refresh();
+        }
+    }
+
+    /// Everything that keeps a copy of numbers gets the new ones.
+    fn refresh(&mut self) {
+        let (client, numbers) = (&self.game.defs, &self.game.numbers);
+        self.audio.mix(client.sound_mix);
+        self.eye.feel = client.camera_feel;
+        self.eye.aiming = numbers.aiming;
+        self.hints = Hints::new(client, numbers);
+        self.marks = Marks::new(client.flock_mark);
+        self.hotbar = Hotbar::new(client);
     }
 
     /// Reads all numbers again, and says what happened.
     fn reload(&mut self) -> std::io::Result<&'static str> {
         let restart = self.game.reload()?;
-        self.audio.mix(self.game.defs.sound_mix);
-        self.eye.feel = self.game.defs.camera_feel;
+        self.panel = self.panel.renewed(&self.game.numbers, &self.game.defs);
+        self.refresh();
         Ok(if restart {
             "Reloaded. Trees, plants and the number of sheep only count after a restart"
         } else {

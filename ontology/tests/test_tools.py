@@ -1,0 +1,107 @@
+"""The tools around the build: taking numbers over from the tune panel, the release check and the replays."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import Copy, real
+
+from dragon_ontology import cli, knobs, release, replay
+from dragon_ontology.cli import ROOT
+from dragon_ontology.model import OntologyError, load
+
+
+def changes(copy: Copy, *listed: tuple[str, str, object]) -> Path:
+    path = copy.root / "tuned.json"
+    path.write_text(json.dumps({"changes": [{"entry": e, "field": f, "value": v} for e, f, v in listed]}), encoding="utf-8")
+    return path
+
+
+def test_every_data_file_is_written_the_way_the_tune_panel_would_write_it() -> None:
+    """So that taking over one number changes one line."""
+    for path in sorted((ROOT / "ontology/data").rglob("*.jsonld")):
+        text = path.read_text(encoding="utf-8")
+        assert knobs.written(json.loads(text)) == text, path.name
+
+
+def test_numbers_get_back_into_the_data(copy: Copy, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    monkeypatch.setattr(cli, "build", lambda check_only: 0)
+    path = changes(
+        copy, ("TheDiet", "rawIsWorth", 1.1), ("TheWingbeat", "moments[2].wings.up", -31.0), ("TheFireSpread", "groundBurns.Moss", 0.6)
+    )
+    assert cli.apply(path) == 0
+    o = load(copy.root)
+    assert o.entry("TheDiet")["rawIsWorth"] == 1.1
+    assert o.entry("TheWingbeat")["moments"][2]["wings"]["up"] == -31.0
+    assert o.entry("TheFireSpread")["groundBurns"]["Moss"] == 0.6
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (("TheDiet", "rawIsWorth", 1.9), "Toasted meat is worth more than raw meat"),
+        (("TheDiet", "rawIsWorth", "a lot"), "must be a number"),
+        (("TheMoon", "rawIsWorth", 1.0), "changes TheMoon, which there isn't"),
+        (("TheWingbeat", "moments[9].wings.up", 1.0), "changes TheWingbeat.moments[9].wings.up, which there isn't"),
+    ],
+)
+def test_numbers_that_break_a_rule_change_nothing(
+    copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], change: tuple[str, str, object], expected: str
+) -> None:
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    before = {path: path.read_bytes() for path in (copy.root / "ontology/data").rglob("*.jsonld")}
+    assert cli.apply(changes(copy, change)) == 1
+    said = capsys.readouterr().err
+    assert expected in said and "nothing was changed" in said
+    assert before == {path: path.read_bytes() for path in (copy.root / "ontology/data").rglob("*.jsonld")}
+
+
+def test_a_file_that_the_panel_did_not_write_is_refused(copy: Copy) -> None:
+    (copy.root / "tuned.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(OntologyError, match="is not a file that the tune panel wrote"):
+        knobs.tuned(load(copy.root), copy.root / "tuned.json")
+
+
+def test_the_panel_has_every_number_that_counts_at_once() -> None:
+    text = knobs.knobs(real())
+    assert '"fullBellyMinutes"' in text and '"moments[5].wings.tail"' in text and '"groundBurns.Earth"' in text
+    # These only count after a restart.
+    assert "Flock_Meadow" not in text and "Scenery_" not in text
+
+
+def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:
+    program = tmp_path / "client.exe"
+    program.write_bytes(b"\0game\0Messages travel through\0")
+    assert "tool for developers" in release.program_problems(program)[0]
+    program.write_bytes(b"\0game\0")
+    assert release.program_problems(program) == []
+    assert "there is no" in release.program_problems(tmp_path / "nothing")[0]
+
+
+def test_the_marks_of_developer_tools_are_in_their_files() -> None:
+    """Or the release check would look for words that no build has."""
+    folder = ROOT / "crates/client/src"
+    files = [folder / "developer.rs", folder / "developer/tune.rs", folder / "link.rs"]
+    text = b"".join(path.read_bytes() for path in files)
+    assert all(mark in text for mark in release.MARKS)
+
+
+def test_a_release_of_something_that_nobody_has_is_refused(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "tuned.json").write_text("{}", encoding="utf-8")
+    problems = " ".join(release.state_problems(tmp_path))
+    assert "aren't committed: tuned.json" in problems and "from the tune panel" in problems and "push it first" in problems
+
+
+def test_replays_say_what_is_missing(tmp_path: Path) -> None:
+    assert replay.compare(tmp_path, tmp_path / "target", "baseline") == (
+        False,
+        "the island is missing. Get it with: cargo run --release -p tools -- fetch",
+    )
+    (tmp_path / "assets/island").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    assert replay.compare(tmp_path, tmp_path / "target", "baseline") == (False, "git doesn't know baseline")

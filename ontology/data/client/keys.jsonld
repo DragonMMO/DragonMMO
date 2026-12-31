@@ -275,6 +275,62 @@
       "forDevelopers": true
     },
     {
+      "@id": "dragon:KeyBinding_TuneUp", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the number above.",
+      "does": "TuneUp",
+      "keys": ["ArrowUp"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneDown", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the number below.",
+      "does": "TuneDown",
+      "keys": ["ArrowDown"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneLess", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: makes the number smaller. With Shift ten times as fast.",
+      "does": "TuneLess",
+      "keys": ["ArrowLeft"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneMore", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: makes the number larger. With Shift ten times as fast.",
+      "does": "TuneMore",
+      "keys": ["ArrowRight"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneBefore", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the definition before.",
+      "does": "TuneBefore",
+      "keys": ["PageUp"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneNext", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: goes to the next definition.",
+      "does": "TuneNext",
+      "keys": ["PageDown"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneBack", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: gives the number the value back that is in the data.",
+      "does": "TuneBack",
+      "keys": ["Backspace"],
+      "forDevelopers": true
+    },
+    {
+      "@id": "dragon:KeyBinding_TuneExport", "@type": "dragon:KeyBinding",
+      "summary": "In the panel: writes all changes to a file that the ontology's build can take over.",
+      "does": "TuneExport",
+      "keys": ["Enter"],
+      "forDevelopers": true
+    },
+    {
       "@id": "dragon:HelpLine_Mouse", "@type": "dragon:HelpLine",
       "summary": "What the help says about mouse.",
       "aboutKeys": "Mouse",

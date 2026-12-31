@@ -46,7 +46,7 @@ impl Followed {
 
 pub struct Eye {
     pub feel: CameraFeel,
-    aiming: Aiming,
+    pub aiming: Aiming,
     pub yaw: f32,
     pub pitch: f32,
     /// Where the free camera is. It follows the dragon if there is none.
