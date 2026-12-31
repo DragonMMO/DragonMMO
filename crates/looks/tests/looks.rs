@@ -1,6 +1,6 @@
 //! Checks the catalogue of traits together with the real model.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
@@ -32,10 +32,25 @@ fn every_shape_of_the_model_has_a_trait_and_every_kind_of_piece_grows() {
 fn the_usual_look_is_the_model() {
     let tailor = Tailor::new(skin()).unwrap();
     let points = tailor.points(&catalogue().values(&Look::default()), 0.0);
-    let grown: HashSet<u32> = skin().varied.as_ref().unwrap().grain.iter().map(|grain| grain.corner).collect();
-    for (i, (point, corner)) in points.iter().zip(&skin().corners).enumerate() {
-        let off = Vec3::from(point.position).distance(corner.position.into());
-        assert!(off < if grown.contains(&(i as u32)) { 0.13 } else { 1e-5 }, "corner {i} is {off} m off");
+    let place = |i: u32| Vec3::from(points[i as usize].position);
+    let off = |i: u32| place(i).distance(skin().corners[i as usize].position.into());
+    let varied = skin().varied.as_ref().unwrap();
+    let mut grown: HashMap<u16, Vec<u32>> = HashMap::new();
+    for grain in &varied.grain {
+        grown.entry(grain.piece).or_default().push(grain.corner);
+    }
+    let on_pieces: HashSet<u32> = grown.values().flatten().copied().collect();
+    for i in (0..points.len() as u32).filter(|i| !on_pieces.contains(i)) {
+        assert!(off(i) < 1e-5, "corner {i} is {} m off", off(i));
+    }
+    for (piece, corners) in grown {
+        let kind = &varied.pieces[usize::from(piece)].kind;
+        // Those that the usual one doesn't have are nothing but a point below the skin.
+        let hidden = corners.iter().all(|&i| place(i) == place(corners[0]));
+        let new = ["barb", "horn_second", "joint", "mane", "scute", "shoulder", "thorn"].contains(&kind.as_str());
+        assert_eq!(hidden, new, "{kind} {piece}");
+        let most = corners.iter().map(|&i| off(i)).fold(0.0, f32::max);
+        assert!(hidden || most < 0.01, "{kind} {piece} is {most} m off");
     }
 }
 

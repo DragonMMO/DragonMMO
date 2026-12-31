@@ -19,6 +19,8 @@ use crate::tree::Places;
 const WINDS: f32 = 0.62;
 const THROWS: f32 = 0.30;
 const LEAVES: f32 = 0.12;
+/// How long after its player lets go the ball leaves, once the head is all the way back.
+pub const LATE: f32 = THROWS - LEAVES;
 const RESTS: f32 = 1.0;
 /// Seconds that a full ball takes to go out, whoever holds it.
 const FADES: f32 = 0.4;

@@ -7,9 +7,9 @@
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
-use flight::hurl::ASIDE;
-use flight::strike::closest;
-use flight::{Around, Mode, Part};
+use flight::hurl::{ASIDE, LATE};
+use flight::strike::{Piece, closest};
+use flight::{Anatomy, Around, Mode, Part, Pose};
 use protocol::fireball::Struck;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +23,9 @@ use crate::{Body, Id, Land, NextId, oil};
 const THICK: f32 = 0.45;
 /// The longest way at once, or it would fly through thin trunks.
 const STEP: f32 = 0.6;
+/// Metres that a ball may miss what it is meant to meet, and seconds that it flies on to see whether it bursts there.
+const MISSES: f32 = 2.0;
+const PASSES: f32 = 0.1;
 
 /// The numbers for this in `assets/data/combat.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,6 +59,28 @@ struct Ball {
     age: f32,
     /// Metres that it has flown through leaves.
     leaves: f32,
+}
+
+/// A dragon that could throw a ball, as somebody sees it who wants to know where that would go.
+#[derive(Clone, Copy, Debug)]
+pub struct Thrower {
+    mouth: Mouth,
+    ahead: Vec3,
+    oil: f32,
+    /// Seconds from when its player lets go to when the ball leaves.
+    late: f32,
+}
+
+/// How a ball would fly.
+#[derive(Clone, Debug)]
+pub struct Course {
+    /// Where it is after each tick, up to where it bursts or passes the place that it is meant for.
+    pub way: Vec<DVec3>,
+    /// Seconds from when its player lets go to the end of that, and how fast it is there.
+    pub time: f32,
+    pub velocity: Vec3,
+    /// What of the land it bursts on there, if it does. Nobody else is in its way.
+    pub on: Option<Struck>,
 }
 
 /// Where a ball burst.
@@ -133,6 +158,74 @@ impl Hurling {
             }
         }
         (to - at, time)
+    }
+
+    /// A dragon that somebody sees, with a ball of that share of a full one between its jaws.
+    pub fn thrower(&self, pose: &Pose, anatomy: &Anatomy, velocity: Vec3, charge: f32) -> Thrower {
+        let late = LATE * anatomy.pace;
+        let mut mouth = Mouth::new(pose, anatomy, velocity);
+        mouth.at += (velocity * late).as_dvec3();
+        Thrower { mouth, ahead: pose.ahead(), oil: self.oil * charge.clamp(self.least, 1.0) * anatomy.growth.powi(3), late }
+    }
+
+    /// How a ball flies that is meant for a place.
+    pub fn course(&self, land: &Land, from: &Thrower, to: DVec3) -> Course {
+        let Thrower { mouth, ahead, oil, late } = *from;
+        let nobody = EntityId(0);
+        let velocity = self.throws(oil, &mouth, ahead, to);
+        let mut ball = Ball { id: nobody, by: nobody, mass: 0.0, oil, charge: 1.0, at: mouth.at, velocity, age: 0.0, leaves: 0.0 };
+        let mut way = vec![mouth.at];
+        // How it is where it passes that place.
+        let mut there = None;
+        loop {
+            if let Some((on, at, ..)) = ball.fly(self, land, &[], &[]) {
+                way.push(at);
+                return Course { way, time: late + ball.age, velocity: ball.velocity, on: Some(on) };
+            }
+            way.push(ball.at);
+            if there.is_none() && (to - ball.at).as_vec3().dot(ball.velocity) <= 0.0 {
+                there = Some((way.len(), ball.age, ball.velocity));
+            }
+            if let Some((many, age, velocity)) = there.filter(|(_, age, _)| ball.age - age > PASSES) {
+                way.truncate(many);
+                return Course { way, time: late + age, velocity, on: None };
+            }
+        }
+    }
+
+    /// Where a ball meets something that flies on as it does now, if it can. `at` is where that is when the player lets go.
+    pub fn meets(&self, from: &Thrower, at: DVec3, velocity: Vec3) -> Option<DVec3> {
+        let Thrower { mouth, ahead, oil, late } = *from;
+        let mut to = at;
+        for _ in 0..12 {
+            let way = self.throws(oil, &mouth, ahead, to);
+            let (miss, time) = self.misses(oil, way, (to - mouth.at).as_vec3());
+            let next = at + (velocity * (late + time)).as_dvec3();
+            let off = next.distance(to);
+            to = next;
+            if off < 0.1 {
+                return (miss.length() < MISSES && time < self.lasts - PASSES).then_some(to);
+            }
+        }
+        None
+    }
+
+    /// Whether a ball on that course hits somebody made of these pieces, or its flames reach them where it bursts. They
+    /// are at `at` when the player lets go, and fly on as they do now.
+    pub fn catches(&self, from: &Thrower, course: &Course, at: DVec3, velocity: Vec3, pieces: &[Piece], wide: f32) -> bool {
+        let Some(end) = course.way.last() else { return false };
+        let off = (*end - at).as_vec3a() - Vec3A::from(velocity * course.time);
+        // As they see it, it comes on a straight line for the last bit of its way, and goes on if nothing else is there.
+        let along = Vec3A::from((course.velocity - velocity).normalize_or_zero()) * wide;
+        let line = [off - along, if course.on.is_some() { off } else { off + along }];
+        let near = |line: [Vec3A; 2], far: f32| {
+            pieces.iter().any(|piece| {
+                let (a, b) = closest(line, piece.ends);
+                a.distance(b) < piece.radius + far
+            })
+        };
+        let bursts = course.on.is_some_and(|on| on != Struck::Air);
+        near(line, THICK * oil::size(from.oil)) || bursts && near([off; 2], oil::flames(from.oil))
     }
 
     /// The damage that the heat of a burst does to a dragon, so many metres from its middle to the skin. `size` is that of
