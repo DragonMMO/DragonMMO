@@ -113,6 +113,7 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 
 - **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
+- **Fire that hits dragons** is not in the table yet. On 31 December 2026, with other programs running, the tick took as long as without it, the drops in the client about 0.4 ms more, and all flames 0.9 ms, and 2.2 ms in the slowest twentieth. Measure it again on a quiet computer.
 - **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
@@ -157,6 +158,18 @@ What the card holds of the world has a fixed size, however large the world is.
 - **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. They cast no shadows, and a lamp that has to make room fades first.
 
 `tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by.
+
+### Dragons on fire
+
+The simulation says which drops of a breath hit another dragon, and on which of its 14 pieces. The client finds the same from the poses, so nothing has to be sent. `scorch.rs` in `rig` turns that into heat and soot for each piece, and `blaze.rs` draws it:
+
+- **The jet ends where most of its drops land.** Its end is round and soft there. If only a few drops hit, the jet goes on.
+- **A splash** spreads from there over the body and to its sides, and throws sparks and burning clods.
+- **Flames cling to every hot piece**, lick along the skin and stream away with the air. They sit on the bones of the picture, not on the body of the simulation, because the young are drawn with other proportions.
+- **Skin glows and gets black** where it burns. That is a number for each bone, so it moves with the body.
+- **There are never more than 480 boxes** with flames on bodies, the nearest first. Far away, only the hottest pieces have flames.
+
+`cargo run --release -p client --example scald -- <folder>` makes sheets of pictures of all that, from the real game: from behind, beside, below and far away, at night, with the young, and as the one that burns sees it. Add `every` to look for flicker. In these pictures all fire together took 0.1 ms on the RTX 5090, and at most 2 ms when it filled the picture.
 
 ### Fireballs
 

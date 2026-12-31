@@ -9,7 +9,9 @@ pub mod cast;
 pub mod clash;
 pub mod crash;
 mod legs;
+pub mod limbs;
 pub mod limp;
+pub mod scorch;
 pub mod sheep;
 pub mod trout;
 mod wings;
@@ -124,6 +126,7 @@ pub struct Rig {
     mouth: [usize; MOUTH.len()],
     wings: [wings::Wing; 2],
     legs: [legs::Leg; LEGS],
+    limbs: limbs::Limbs,
 }
 
 /// Everything about the pose that all parts need.
@@ -162,8 +165,16 @@ impl Rig {
         let model = Anatomy::new(MODEL);
         let pose = Dragon::standing(&model, DVec3::ZERO, Vec3::NEG_Z).pose();
         let standing = Body { anatomy: &model, pose: &pose, places: pose.places(&model), seconds: 0.0 };
+        let rest: Vec<Vec3A> = bones.iter().map(|bone| bone.at.into()).collect();
+        let [back, head] = [&all(BACK.map(|bone| bone.0), find)?[..], &[find(HEAD[0])?]];
+        // The skin of a wing is on both sides of its third finger.
+        let wing = |side: &str| {
+            all(["wing_upper", "wing_hand", "wing_f3_03"].map(|bone| format!("{bone}.{side}")).each_ref().map(|name| &name[..]), find)
+        };
+        let limbs = limbs::Limbs::new(&model, &rest, &[back, head].concat(), [wing(wings::SIDES[0])?, wing(wings::SIDES[1])?]);
         Ok(Self {
-            rest: bones.iter().map(|bone| bone.at.into()).collect(),
+            limbs,
+            rest,
             female: bones.iter().map(|bone| (bone.female - bone.at).into()).collect(),
             young: bones.iter().map(|bone| (bone.young - bone.at).into()).collect(),
             parents: bones.iter().map(|bone| bone.parent.map(|parent| parent as usize)).collect(),

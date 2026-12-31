@@ -8,6 +8,7 @@
 //! How a body bites, throws itself aside and flinches is the business of [`flight::strike`].
 
 use std::cell::OnceCell;
+use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
@@ -18,10 +19,11 @@ use flight::{Dragon, Intent, Mark, Mode, Part, Throw};
 use protocol::combat::{self, Bite, Blow, Clinch};
 use serde::{Deserialize, Serialize};
 
-use crate::breath::{Breath, Jet, Spray};
+use crate::breath::{Breath, Spray};
 use crate::fireball::Hurling;
 use crate::grapple::{self, Grappling, Grip};
-use crate::{Body, Clock, Id, Wish};
+use crate::splash::Contact;
+use crate::{Body, Id, Wish};
 
 pub(crate) const HEALTH: f32 = 100.0;
 /// Seconds before the jaws are ready from which on a press counts.
@@ -39,13 +41,11 @@ const NEAR: f32 = 3.5;
 /// metres.
 const APART: f32 = 0.5;
 const GLIDES: f32 = 0.3;
-/// From tail to head, and how thick that is for fire, in sizes.
-const CATCHES: ([f32; 2], f32) = ([-1.5, 2.5], 1.3);
-/// Fire looks for whom it hits only in each of so many ticks, and only with some of its drops. So many of those
-/// are all the heat there is.
-const LOOKS: u64 = 4;
-const SOME: usize = 3;
-const HOT: f32 = 4.0;
+/// Ticks of the fire that each drop does the damage of. Two of them come in a tick, and never all of them hit.
+const HOT: f32 = 0.8;
+/// How hard a drop pushes what it hits, compared with a bite. The tail is thin, and lashes about in the jet anyway.
+const PUSHES: f32 = 0.16;
+const LASHES: f32 = 0.035;
 
 /// The numbers in `assets/data/combat.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
@@ -488,61 +488,35 @@ fn keep_apart(all: &mut Query<(Entity, &Id, &Grip, &mut Body, &mut Fighter)>) {
     }
 }
 
-/// How much of a jet hits somebody, from 0 to 1.
-fn heat(jet: &Jet, body: &Body) -> f32 {
-    let (size, dragon) = (body.anatomy.size, &body.dragon);
-    let (ends, thick) = CATCHES;
-    let ends = ends.map(|end| Vec3A::from(dragon.ahead()) * (end * size));
-    let thick = thick * size;
-    let inside = jet.drops.iter().step_by(SOME).filter(|drop| {
-        let to = (drop.at - dragon.position).as_vec3a();
-        let line = ends[1] - ends[0];
-        let along = ((to - ends[0]).dot(line) / line.length_squared()).clamp(0.0, 1.0);
-        to.distance_squared(ends[0] + line * along) < thick * thick
-    });
-    (inside.count() as f32 / HOT).min(1.0)
-}
-
-/// Fire hurts whom it touches, and that one burns for a while.
-pub(crate) fn scorch(
-    rules: Res<Rules>,
-    clock: Res<Clock>,
-    bodies: Query<(&Id, &Body, &Breath)>,
-    mut all: Query<(&Id, &Body, &mut Fighter)>,
-) {
-    struct Fire<'a> {
-        id: EntityId,
-        mass: f32,
-        jet: &'a Jet,
-        middle: DVec3,
-        wide: f64,
-    }
-    let fires = bodies.iter().filter_map(|(id, body, breath)| {
-        let drops = &breath.jet.drops;
-        let middle = drops.iter().map(|drop| drop.at).sum::<DVec3>() / drops.len().max(1) as f64;
-        let wide = drops.iter().map(|drop| drop.at.distance_squared(middle)).reduce(f64::max)?.sqrt();
-        Some(Fire { id: id.0, mass: body.anatomy.mass, jet: &breath.jet, middle, wide })
-    });
-    let mut fires: Vec<_> = fires.collect();
-    if fires.is_empty() {
+/// Fire hurts and pushes whom it hits, and that one burns for a while.
+pub(crate) fn scorch(rules: Res<Rules>, fires: Query<(&Id, &Breath)>, mut all: Query<(&Id, &mut Body, &mut Fighter)>) {
+    let mut hits: Vec<(EntityId, &Contact)> =
+        fires.iter().flat_map(|(id, breath)| breath.jet.hits.iter().map(move |hit| (id.0, hit))).collect();
+    if hits.is_empty() {
         return;
     }
-    fires.sort_by_key(|fire| fire.id);
-    all.par_iter_mut().for_each(|(id, body, mut fighter)| {
-        // Not all in the same tick.
-        if fighter.beaten || body.dragon.mode == Mode::Water || !(clock.tick + id.0.0).is_multiple_of(LOOKS) {
+    // Whoever hits the same one keeps the order of its drops.
+    hits.sort_by_key(|(from, hit)| (hit.on, *from));
+    let masses: HashMap<EntityId, f32> = all.iter().map(|(id, body, _)| (id.0, body.anatomy.mass)).collect();
+    all.par_iter_mut().for_each(|(id, mut body, mut fighter)| {
+        let first = hits.partition_point(|(_, hit)| hit.on < id.0);
+        let own = hits[first..].iter().take_while(|(_, hit)| hit.on == id.0);
+        if own.clone().next().is_none() {
             return;
         }
-        for fire in fires.iter().filter(|fire| fire.id != id.0) {
-            let near = fire.wide + f64::from((CATCHES.0[1] + CATCHES.1) * body.anatomy.size);
-            if fire.middle.distance_squared(body.dragon.position) > near * near {
+        let Body { anatomy, dragon, .. } = &mut *body;
+        let places = dragon.places(anatomy);
+        for (from, hit) in own {
+            let way = hit.velocity.normalize_or_zero().into();
+            let much = if hit.part == Part::Tail { LASHES } else { PUSHES };
+            dragon.recoils(anatomy, &places, hit.body, hit.at.into(), way, much);
+            if fighter.beaten || dragon.mode == Mode::Water {
                 continue;
             }
-            let heat = heat(fire.jet, body);
-            if heat > 0.0 {
-                fighter.hurt(rules.harm(rules.fire.damage, fire.mass, body.anatomy.mass) * heat * LOOKS as f32 * TICK as f32);
-                fighter.kindled(&rules, fire.id, fire.mass, body.anatomy.mass);
-            }
+            let mass = masses.get(from).copied().unwrap_or(anatomy.mass);
+            let harm = rules.harm(rules.fire.damage * rules.soft(hit.part), mass, anatomy.mass);
+            fighter.hurt(harm * HOT * TICK as f32);
+            fighter.kindled(&rules, *from, mass, anatomy.mass);
         }
     });
 }

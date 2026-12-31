@@ -318,6 +318,7 @@ impl Shown {
             b: way.extend(tail),
             c: velocity.extend(age),
             d: Vec4::new(own(ball.id), bright, size, held),
+            e: Vec4::ZERO,
         };
         self.boxes.push((far, flames));
         self.lamps.push((at, 9.0 * wide * wide * bright * if ball.grown.is_some() { 1.6 } else { 2.6 }, wide));
@@ -353,6 +354,7 @@ impl Shown {
             b: start.extend(t),
             c: blast.velocity.extend(blast.age),
             d: Vec4::new(own(blast.ball), much, size, f32::from(blast.wet)),
+            e: Vec4::ZERO,
         };
         self.boxes.push((far, flames));
         // A flash at first, and then the light of the fire.

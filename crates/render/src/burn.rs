@@ -18,6 +18,7 @@ use world::island::{HALF, Island};
 use world::nature::{Nature, Sort};
 
 use crate::balls::Balls;
+use crate::blaze::Blazes;
 use crate::crowds::{Crowds, ROOM};
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
@@ -47,6 +48,9 @@ pub(crate) const SOOT: u32 = u32::MAX - 3;
 pub(crate) const BALL: u32 = u32::MAX - 4;
 pub(crate) const TRAIL: u32 = u32::MAX - 5;
 pub(crate) const BLAST: u32 = u32::MAX - 6;
+/// Flames on a piece of a dragon, and where breath lands on one, see `blaze.rs`.
+pub(crate) const BODY: u32 = u32::MAX - 7;
+pub(crate) const SPLASH: u32 = u32::MAX - 8;
 /// Sparks of each tree, of each box of land, of each ball of fire and of each jet, and the metres from which nobody sees
 /// them.
 const SPARKS: [u32; 4] = [40, 9, 128, 130];
@@ -96,6 +100,7 @@ pub(crate) struct Flames {
     pub b: Vec4,
     pub c: Vec4,
     pub d: Vec4,
+    pub e: Vec4,
 }
 
 impl Flames {
@@ -262,9 +267,9 @@ impl Burning {
     }
 
     /// Finds out which flames and which smoke the picture shows.
-    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, balls: &Balls, island: &Island, view: &View) {
+    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (balls, blazes): (&Balls, &Blazes), island: &Island, view: &View) {
         let (time, eye) = (frame.time, frame.camera.eye.as_vec3());
-        let (jets, breath) = self.jets.show(gpu, frame.fires, balls, time, eye, frame.weather.blowing());
+        let (jets, breath) = self.jets.show(gpu, frame.fires, (balls, blazes), time, eye, frame.weather.blowing());
         let (mut lights, mut smoke) = (Lights::default(), Lights::default());
         let mut boxes: Vec<(f32, Flames)> = jets.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
         let mut pages: Vec<Vec4> = Vec::new();
@@ -350,6 +355,7 @@ impl Burning {
                     b: at.extend(age),
                     c: Vec4::new(tree.reach, tree.gone, radius, pointed),
                     d: Vec4::new(lean.x, lean.z, 0.0, 0.0),
+                    e: Vec4::ZERO,
                 };
                 if flames.seen(&view.sides, eye) {
                     boxes.push((middle.distance(eye), flames));
@@ -377,7 +383,7 @@ impl Burning {
         self.spark_boxes[0] = sparks.len() as u32;
         sparks.extend(near().filter(|(one, _)| one.1.page < MOST_PAGES as u32).map(|(_, place)| place));
         self.spark_boxes[1] = sparks.len() as u32 - self.spark_boxes[0];
-        sparks.extend(near().filter(|(one, _)| matches!(one.1.page, BALL | BLAST)).map(|(_, place)| place));
+        sparks.extend(near().filter(|(one, _)| sheds(&one.1)).map(|(_, place)| place));
         self.spark_boxes[2] = sparks.len() as u32 - self.spark_boxes[0] - self.spark_boxes[1];
         let close = self.jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
         let close: Vec<u32> = close.flat_map(|(_, jet)| *jet).take(MOST_BOXES - sparks.len()).collect();
@@ -629,9 +635,14 @@ fn with_edge(burns: &Burns, number: u32, page: &Page) -> Vec<Mark> {
     all
 }
 
-/// Which boxes come after each other, and whether they are balls of fire. The order only changes far away.
+/// Whether sparks fly from it as from a ball of fire.
+fn sheds(one: &Flames) -> bool {
+    matches!(one.page, BALL | BLAST | SPLASH) || one.page == BODY && one.e.w > 0.0
+}
+
+/// Which boxes come after each other, and whether they are balls of fire or burn on dragons. The order only changes far away.
 fn runs(boxes: &mut [(f32, Flames)]) -> Vec<(bool, Range<u32>)> {
-    let ball = |one: &(f32, Flames)| matches!(one.1.page, BALL | TRAIL | BLAST);
+    let ball = |one: &(f32, Flames)| matches!(one.1.page, BALL | TRAIL | BLAST | BODY | SPLASH);
     let changes = (1..boxes.len()).filter(|&i| ball(&boxes[i]) != ball(&boxes[i - 1]));
     if let Some(from) = changes.take(CHANGES).nth(CHANGES - 1) {
         boxes[from..].sort_by_key(|one| !ball(one));
@@ -794,6 +805,7 @@ fn rising(column: &Column, wind: Vec2) -> Flames {
         b: Vec4::new(full.sqrt() * share, foot, (flames / 40.0).min(1.0) * 0.5, 1.0 - smoothstep(0.05, 0.5, flames / much)),
         c: Vec4::ZERO,
         d: Vec4::ZERO,
+        e: Vec4::ZERO,
     }
 }
 
@@ -859,6 +871,6 @@ mod tests {
 
     #[test]
     fn numbers_for_the_card_fit_the_shaders() {
-        assert_eq!((size_of::<Flames>(), size_of::<Burnt>()), (96, 32));
+        assert_eq!((size_of::<Flames>(), size_of::<Burnt>()), (112, 32));
     }
 }

@@ -52,6 +52,7 @@ Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
 - Fireballs borrow the sounds of the breath, of landings and of hits, only deeper. They need their own. Opponents don't throw any yet.
+- A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.

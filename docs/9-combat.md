@@ -28,16 +28,18 @@ So the physics would have fit. The first three reasons count more.
 | Attack | Damage | How it works |
 |---|---|---|
 | **Bite**, left button | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
-| **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. Water puts out the flames |
+| **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. It stops at the body that it hits, which burns there. Water puts out the flames |
 | **[Grab](#grabbing-another-dragon)**, hold E | None by itself, but its bites can't miss | Claws take hold of a dragon that is close, in the air and on the ground. From behind you hang on its back, and face to face you wrestle |
 | **Fireball**, hold 1 and let go | A full one does 40 to whom it hits, and up to 25 to everybody near its flames. The next one can begin 6 s later | The head draws back while a ball of fire grows between the jaws. After 1.5 s it is full, and you can hold it. Let go, and the head darts forward and throws it. Before 0.6 s it is too small, and goes out. The young are quicker. It bursts on whatever it hits, or in the air after 4 s. A full one takes a third of the fire charge, and holding it takes 3% more each second. When nothing is left, it flies by itself |
 
 - **Everybody has 100 health**, large or small.
 - **Weight counts, within limits.** A bite does the square root of the ratio of both weights, but at least 0.4 times and at most 2.5 times its damage. So three bites to the body are enough for an adult to beat a hatchling, and a hatchling needs 17 to beat an adult.
-- **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5.
+- **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5. That goes for bites and for the breath.
 - **Dodge** with Q. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
 - **A fireball goes where you look:** to what is right above your dragon in the picture, which is about where it flies. While Left Alt looks at an opponent, it goes there. It never turns on its way and nobody aims for you, so a target that moves needs some lead. It keeps the speed of your dragon, so you can throw it from a dive to make it faster. It sets land and trees on fire, turns water to steam, hurts and toasts sheep, and never hurts whoever threw it.
-- **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye. Only claws do that, because somebody hangs on them.
+- **Fire doesn't go through anybody.** Each drop of the breath flies until it hits a body, a neck, a tail or the skin of a wing. Most drops stick there and burn, and the others glance off and fall. So a wing in front of the body shields it. How much a breath hurts depends on how many of its drops hit.
+- **A dragon burns where it was hit.** From there the flames creep on to the parts next to it, and stream away with the air. They go out after 4 s or in water, and leave soot on the skin for about a minute. Whoever catches fire cries out and flinches, and both dragons feel the jet land. A fireball does the same to whoever is near its flames.
+- **Bites and fire never change where anybody flies.** The part that is hit flinches, and that is only for the eye. Only claws do that, because somebody hangs on them.
 - **Bodies glide apart** when they touch, softly and without harm. Two that hold each other slide along each other's skin. In 24 fights of 45 s, two of them were clearly inside each other for 1.6 s in all, nearly always just as one grabs the other.
 - **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, a full dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
@@ -155,10 +157,11 @@ Suggestions, in this order. None of them is decided.
 | How two bodies hold each other, and who holds whom | `flight/src/grapple.rs`, `sim/src/grapple.rs` |
 | Jolts and dust when they do | `rig/src/clash.rs` |
 | Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
+| Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
 | Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
 | Where a ball goes | `client/src/throw.rs` |
 | Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
 | Keys, moves in their slots, what works right now, and how that looks | `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
-| Tests | `sim/tests/duel.rs`, `sim/tests/grapple.rs`, `sim/tests/dodge.rs`, `sim/tests/fireball.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |
+| Tests | `sim/tests/duel.rs`, `sim/tests/grapple.rs`, `sim/tests/dodge.rs`, `sim/tests/fireball.rs`, `sim/tests/scald.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |

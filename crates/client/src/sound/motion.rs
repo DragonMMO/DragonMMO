@@ -14,6 +14,8 @@ use super::{Cue, Events, Play, Source};
 
 /// Seconds until a dragon that called can call again.
 const AGAIN: f64 = 5.5;
+/// The same for a cry of pain.
+const CRIES: f64 = 7.0;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
 pub(super) struct Body {
@@ -115,6 +117,8 @@ pub(super) struct Track {
     quiet_until: f64,
     next_ignite: f64,
     call: Option<(f64, Play)>,
+    /// The same for a cry of pain. It never makes a player wait with a call.
+    cry: Option<(f64, Play)>,
 }
 
 impl Track {
@@ -136,6 +140,7 @@ impl Track {
             quiet_until: 0.0,
             next_ignite: 0.0,
             call: None,
+            cry: None,
         }
     }
 
@@ -358,6 +363,14 @@ impl Track {
             self.quiet_until = self.quiet_until.min(time);
             self.grunt(events, body, time, 0.34 + 0.24 * force);
         }
+        if fight.burns {
+            if !before.burns {
+                // It catches fire with a deep blow.
+                body.play(events, Cue::Ignite, 0.62 * body.rate.min(1.0));
+                self.cry(events, now, time);
+            }
+            self.grunt(events, body, time, 0.34);
+        }
         if fight.bite == Bite::Lunges && before.bite != Bite::Lunges {
             body.play(events, Cue::Recover, 0.36);
         }
@@ -477,9 +490,26 @@ impl Track {
         self.quiet_until = time + if young { 2.4 } else { 5.0 };
     }
 
+    /// Shorter and higher than a call.
+    fn cry(&mut self, events: &mut Events, dragon: &Dragon, time: f64) {
+        if self.call.or(self.cry).is_some_and(|(start, _)| time - start < 3.0) || self.cry.is_some_and(|(start, _)| time - start < CRIES) {
+            return;
+        }
+        let body = Body::new(dragon);
+        let young = dragon.mass < 2.5 * HATCHLING;
+        let (cue, rate) = if young { (Cue::Young, 1.02) } else { (Cue::Roar, 1.27) };
+        let play = events.play(body.at(dragon.pose.ahead() * 4.5 * size_of(dragon.mass)), cue, 0.52 * body.gain, rate * body.rate);
+        self.cry = Some((time, play));
+        self.quiet_until = time + 2.4;
+    }
+
+    /// How wide its voice opens the mouth, from 0 to 1.
     pub fn mouth(&self, time: f64) -> f32 {
-        let Some((start, play)) = self.call else { return 0.0 };
-        let t = (time - start) as f32 * play.rate;
+        let of = |voice: Option<(f64, Play)>| voice.map_or(0.0, |(start, play)| Self::opens((time - start) as f32 * play.rate, play));
+        of(self.call).max(of(self.cry))
+    }
+
+    fn opens(t: f32, play: Play) -> f32 {
         let (rise, peak, end) = match (play.cue, play.take) {
             (Cue::Young, 0) => (0.25, 1.30, 1.92),
             (Cue::Young, _) => {

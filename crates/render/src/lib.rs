@@ -3,6 +3,7 @@
 mod animals;
 mod balls;
 mod bare;
+mod blaze;
 mod burn;
 mod crowds;
 mod dust;
@@ -25,10 +26,11 @@ mod water;
 
 pub use animals::Animal;
 pub use balls::{Ball, Balls, Blast};
+pub use blaze::{Blaze, Blazes, Hot, Splash};
 pub use dust::{Burst, Dust, Stuff};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
-pub use jets::{Drop, Fire};
+pub use jets::{Drop, Fate, Fire};
 pub use rings::Rings;
 pub use text::{Line, Sign, Tile};
 

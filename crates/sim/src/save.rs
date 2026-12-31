@@ -10,7 +10,7 @@ use super::fireball::Fireballs;
 use super::{Body, Breath, Clock, Fighter, Grip, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Trout, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 22;
+const VERSION: u32 = 23;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {

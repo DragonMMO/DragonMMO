@@ -10,7 +10,7 @@
         wide: 0.7,      // and hurt whoever is this close to them when they shut
     ),
     fire: (
-        damage: 5.0,    // each second in the middle of the jet
+        damage: 5.0,    // each second if about all of the jet hits the body
         after: 2.5,     // each second while somebody burns after that. Water puts it out
         lasts: 4.0,     // for so many seconds
     ),

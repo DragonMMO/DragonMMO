@@ -131,7 +131,7 @@ impl Crashes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use dragon_core::TICK;
     use dragon_core::glam::Quat;
     use flight::anatomy::ADULT;
@@ -146,7 +146,7 @@ mod tests {
         (island, trunks)
     }
 
-    fn flies(at: DVec3) -> Dragon {
+    pub(crate) fn flies(at: DVec3) -> Dragon {
         Dragon {
             id: EntityId(1),
             player: None,

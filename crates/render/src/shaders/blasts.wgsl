@@ -122,6 +122,8 @@ fn in_blast(box: Box, p: vec3f) -> Flame {
     return Flame(heat, edge * box.d.y / r);
 }
 
+//use blazes
+
 const STEPS: i32 = 64;
 
 @fragment
@@ -131,6 +133,9 @@ fn fragment(seen: Seen) -> Drawn {
     if ray.end <= ray.begin { discard; }
     let ball = box.page == BALL;
     let trail = box.page == TRAIL;
+    let on_dragon = box.page == BODY;
+    let splash = box.page == SPLASH;
+    let burst = box.page == BLAST;
     var one: End;
     var two: End;
     // The sides of a ball that flies.
@@ -153,6 +158,12 @@ fn fragment(seen: Seen) -> Drawn {
         let wide = max(one.wide, two.wide);
         ray = in_piece(ray, one, two, wide * DRIFTS);
         step = max(wide * 0.40, ray.begin * 0.02);
+    } else if on_dragon {
+        ray = in_round(ray, (box.low + box.high) * 0.5, length(box.high - box.low) * 0.5);
+        step = max(box.c.w * 0.11, ray.begin * 0.004);
+    } else if splash {
+        ray = in_round(ray, box.a.xyz, box.a.w * SPREADS);
+        step = max(box.a.w * 0.085, ray.begin * 0.005);
     } else {
         ray = in_round(ray, box.a.xyz, box.a.w * REACH);
         step = max(box.a.w * mix(0.075, 0.15, smoothstep(0.5, 2.0, box.b.w)), ray.begin * 0.005);
@@ -163,10 +174,10 @@ fn fragment(seen: Seen) -> Drawn {
     step = (ray.end - ray.begin) / clamp(ceil((ray.end - ray.begin) / step), 1.0, f32(STEPS));
     // Light of the day on smoke. Only fire is too bright for eyes in the dark.
     let sky = ambient_on(vec3f(0.0, 1.0, 0.0)) / PI;
-    let white = f32(!ball && !trail) * box.d.w;
+    let white = f32(burst) * box.d.w;
     let day = mix(sky * 0.052 + g.light * 0.0110, (sky * 0.50 + g.light * 0.055) * 0.62, white * smoothstep(0.05, 0.5, box.b.w)) / dazzled(exposure.x);
     // The fire inside still shines through young smoke.
-    let inside = vec3f(1.0, 0.27, 0.05) * select(0.0, 0.40 * exp(-2.0 * box.b.w), !ball && !trail);
+    let inside = vec3f(1.0, 0.27, 0.05) * select(0.0, 0.40 * exp(-2.0 * box.b.w), burst);
     var t = ray.begin + step * grain(floor(seen.clip.xy));
     var light = vec3f(0.0);
     var left = 1.0;
@@ -175,7 +186,7 @@ fn fragment(seen: Seen) -> Drawn {
         let p = g.eye + ray.way * t;
         var flame: Flame;
         var stride = step;
-        if ball { flame = in_ball(box, p, u, v); } else if trail { flame = in_trail(one, two, p); } else { flame = in_blast(box, p); }
+        if ball { flame = in_ball(box, p, u, v); } else if trail { flame = in_trail(one, two, p); } else if on_dragon { flame = on_body(box, p); } else if splash { flame = in_splash(box, p); } else { flame = in_blast(box, p); }
         // Their surface needs the closest look.
         if !trail { stride *= mix(0.50, 1.7, smoothstep(0.05, 0.60, abs(deep - 0.08))); }
         if flame.thick > 0.001 {
@@ -189,7 +200,11 @@ fn fragment(seen: Seen) -> Drawn {
     let covers = 1.0 - left;
     if covers < 0.002 { discard; }
     var pace = box.c.xyz;
-    if trail { pace = vec3f(g.wind.x * 0.6, RISES, g.wind.y * 0.6); } else if !ball {
+    if trail { pace = vec3f(g.wind.x * 0.6, RISES, g.wind.y * 0.6); } else if splash {
+        pace += (g.eye + ray.way * mean / covers - box.a.xyz) * 1.5;
+    } else if on_dragon {
+        pace = box.e.xyz + normalize(box.c.xyz) * min(4.0 + 0.35 * length(box.e.xyz), 13.0) * sqrt(box.c.w);
+    } else if burst {
         // It grows, and rises.
         let there = g.eye + ray.way * mean / covers;
         pace = (there - box.a.xyz) * box.grows + vec3f(g.wind.x * 0.6, 2.0, g.wind.y * 0.6) * saturate(box.b.w);

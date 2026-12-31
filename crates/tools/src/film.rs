@@ -10,9 +10,10 @@ use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
-use render::{Camera, Frame, Renderer};
+use render::{Camera, Fate, Frame, Renderer};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
+use sim::splash::Met;
 use sim::{Land, Numbers, Reflexes, Simulation, Spray};
 use world::burns::Burns;
 use world::island::Island;
@@ -721,6 +722,16 @@ fn shore(land: &Land) -> Option<DVec3> {
     (-70..70).filter_map(|i| edge(x + 4.0 * f64::from(i))).filter(level).max_by_key(free)
 }
 
+/// A drop of fire as the card gets it.
+fn drop(drop: &sim::breath::Drop) -> render::Drop {
+    let fate = match drop.met {
+        Met::Nobody => Fate::Flies,
+        Met::Clings { .. } => Fate::Landed,
+        Met::Glanced => Fate::Lost,
+    };
+    render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age, fate }
+}
+
 /// The fire that a dragon breathes, as the game draws it.
 fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &Spray) -> Vec<render::Fire> {
     let mouth = dragon.pose.position + rig.lips(anatomy, bones).as_dvec3();
@@ -734,7 +745,7 @@ fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine
         mouth,
         velocity: dragon.velocity,
         on: dragon.breath.length() >= OPEN,
-        drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+        drops: drops.iter().map(drop).collect(),
     }]
 }
 

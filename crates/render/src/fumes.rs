@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use glam::{Vec2, Vec3, Vec4};
 
+use crate::blaze::Smokes;
 use crate::burn::{Flames, SOOT};
 use crate::jets::{End, smoothstep};
 
@@ -33,6 +34,10 @@ struct Puff {
     /// How large the dragon is next to an adult.
     size: f32,
     much: f32,
+    /// How much it glows at first.
+    glows: f32,
+    /// How large its curls are next to those of a breath.
+    curls: f32,
 }
 
 #[derive(Default)]
@@ -72,14 +77,35 @@ impl Fumes {
             let i = ends.partition_point(|end| end.age < age).clamp(1, ends.len() - 1);
             let [a, b] = [ends[i - 1], ends[i]];
             let t = ((age - a.age) / (b.age - a.age).max(1e-3)).clamp(0.0, 1.0);
+            let much = a.much + (b.much - a.much) * t;
+            if much < 0.05 {
+                continue;
+            }
             self.puffs.push(Puff {
                 at: a.at.lerp(b.at, t),
                 velocity: a.velocity.lerp(b.velocity, t),
                 wide: (a.wide + (b.wide - a.wide) * t) * rare.powf(0.2),
                 born: self.time,
                 size: first.size,
-                much: (a.much + (b.much - a.much) * t) * rare.sqrt(),
+                much: much * rare.sqrt(),
+                glows: 1.0,
+                curls: 1.0,
             });
+        }
+    }
+
+    /// Makes smoke behind one of `count` dragons that burn.
+    pub fn leave(&mut self, from: &Smokes, eye: Vec3, count: usize) {
+        let rare = (from.at.distance(eye) / 100.0).max((count as f32 / FEW).sqrt()).clamp(1.0, 4.5);
+        let every = EVERY * f64::from(from.size.sqrt() * rare);
+        // Its breath has another number.
+        let (next, _) = self.next.entry(from.id | 1 << 62).or_insert((self.time, 0));
+        while *next <= self.time {
+            *next += every;
+            if self.puffs.len() < MOST {
+                let Smokes { at, velocity, wide, size, much, .. } = *from;
+                self.puffs.push(Puff { at, velocity, wide, born: self.time, size, much: much * rare.sqrt(), glows: 0.2, curls: 0.35 });
+            }
         }
     }
 
@@ -108,9 +134,10 @@ impl Fumes {
                     grows: 0.0,
                     a: at.extend(wide),
                     // It still glows from within at first.
-                    b: Vec4::new(much, (-3.2 * t / slow).exp(), part, puff.size),
+                    b: Vec4::new(much, puff.glows * (-3.2 * t / slow).exp(), part, puff.size * puff.curls),
                     c: (puff.velocity * left + drift).extend(0.0),
                     d: Vec4::ZERO,
+                    e: Vec4::ZERO,
                 };
                 (far, flames)
             })

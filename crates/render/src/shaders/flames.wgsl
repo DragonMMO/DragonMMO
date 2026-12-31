@@ -159,8 +159,11 @@ fn in_jet(a: End, b: End, p: vec3f) -> Flame {
     // The largest billows end before REACH, or it would cut them off round.
     body -= smoothstep(0.85, REACH, out) * (1.0 + max(body, 0.0));
     deep = body;
-    // Where it ends, it is torn.
-    var there = smoothstep(lumps + 0.3, lumps + 0.5, mix(a.much, b.much, t));
+    // Where it ends, it is torn. Where it ends within one piece, because it lands on something, a cut would show, so there
+    // it gets thin and round.
+    let lands = smoothstep(0.55, 0.95, abs(a.much - b.much));
+    let much = mix(a.much, b.much, t) - out * out * 0.55 * lands;
+    var there = smoothstep(lumps + mix(0.3, 0.0, lands), lumps + mix(0.5, 0.8, lands), much) * mix(1.0, smoothstep(0.0, 0.35, much), lands);
     // In the throat it begins softly, and round.
     if a.age <= 0.0 { there *= smoothstep(0.0, 0.7 * a.size, past - out * out * a.wide); }
     let flame = smoothstep(0.0, 0.20, body);

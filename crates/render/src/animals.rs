@@ -58,8 +58,8 @@ pub struct Animal {
     pub bones: Vec<Affine3A>,
 }
 
-/// Rows of the matrix from the model to metres around the animal.
-type Bone = [Vec4; 3];
+/// Rows of the matrix from the model to metres around the animal. The last row says how black the skin there is.
+type Bone = [Vec4; 4];
 
 /// One animal as `dragon.wgsl` reads it.
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -72,7 +72,9 @@ struct Body {
     bones_before: u32,
     young: f32,
     toasted: f32,
-    unused: [f32; 2],
+    /// 1 if some of its bones have soot.
+    sooty: f32,
+    unused: f32,
 }
 
 /// What the last frame showed of one, for motion: where it was, the place of its bones, and its shape in each view.
@@ -172,8 +174,8 @@ impl Animals {
     }
 
     /// Takes the ones of this frame, and chooses those that each view shows. Without `moving` they stood still
-    /// since the last one.
-    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], eye: DVec3, moving: bool, views: &[View]) {
+    /// since the last one. `soot` is how black fire has made some of them, from 0 to 1, for each bone.
+    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], soot: &HashMap<u64, &[f32]>, eye: DVec3, moving: bool, views: &[View]) {
         let each = self.joints.len();
         self.count[0] = animals.len();
         // The nearest ones first, because they hide what is behind them.
@@ -191,9 +193,11 @@ impl Animals {
         for (place, (_, animal)) in animals.into_iter().enumerate() {
             let own = (first + bones.len()) as u32;
             let (mut low, mut high) = (Vec3A::MAX, Vec3A::MIN);
-            for (bone, joint) in animal.bones.iter().zip(&self.joints) {
+            let soot = soot.get(&animal.id).filter(|soot| soot.len() == each && soot.iter().any(|much| *much > 0.004));
+            for (i, (bone, joint)) in animal.bones.iter().zip(&self.joints).enumerate() {
                 let (m, at) = (bone.matrix3, bone.translation);
-                bones.push([0, 1, 2].map(|i| Vec4::new(m.x_axis[i], m.y_axis[i], m.z_axis[i], at[i])));
+                let [x, y, z] = [0, 1, 2].map(|i| Vec4::new(m.x_axis[i], m.y_axis[i], m.z_axis[i], at[i]));
+                bones.push([x, y, z, Vec4::new(soot.map_or(0.0, |soot| soot[i]), 0.0, 0.0, 0.0)]);
                 let joint = bone.transform_point3a(*joint);
                 (low, high) = (low.min(joint), high.max(joint));
             }
@@ -225,7 +229,8 @@ impl Animals {
                 bones_before: before.bones,
                 young: animal.young,
                 toasted: animal.toasted,
-                unused: [0.0; 2],
+                sooty: f32::from(soot.is_some()),
+                unused: 0.0,
             });
             seen.insert(animal.id, still);
         }

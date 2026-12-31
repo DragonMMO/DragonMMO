@@ -98,10 +98,13 @@ fn between(from: [Vec3; 2], to: [Vec3; 2]) -> Quat {
     (frame(to) * frame(from).inverse()).normalize()
 }
 
+/// How the names of bones of each wing end.
+pub const SIDES: [&str; 2] = ["R", "L"];
+
 impl Wing {
     /// `standing` is a dragon of the size of the model that stands with closed wings.
     pub fn new(bones: &[Bone], side: usize, find: &impl Fn(&str) -> Result<usize, String>, standing: &Body) -> Result<Self, String> {
-        let letter = ["R", "L"][side];
+        let letter = SIDES[side];
         let named = |name: &str| find(&format!("{name}.{letter}"));
         let (fan, chest) = (Fan::new(standing, side), standing.turn(CHEST));
         let part = |name: &str, closed: [Vec3; 2], plain: Quat| {

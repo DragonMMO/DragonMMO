@@ -11,12 +11,14 @@ use protocol::fireball::Struck;
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
-use render::{Rings, Scene};
+use render::{Fate, Rings, Scene};
 use rig::cast::{Cast, Shown};
 use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
+use rig::scorch::{Hit, Scorched};
 use rig::{Motion, Rig, blast};
 use sim::breath::{Jets, Mouth, OPEN};
+use sim::splash::Met;
 use sim::{Land, Numbers, Reflexes, Save, Simulation, Spray};
 use world::burns::Burns;
 use world::island::Island;
@@ -48,6 +50,9 @@ pub struct Game {
     spray: Spray,
     pub land: Land,
     jets: Jets,
+    /// What that does to dragons, and how they burn in the picture.
+    scorched: Scorched,
+    pub blazes: render::Blazes,
     /// Everything that has burned.
     pub burns: Burns,
     /// Rings on the water around whoever drinks, and where trout touch the surface.
@@ -101,6 +106,16 @@ fn flung(puff: rig::crash::Puff) -> render::Burst {
     render::Burst { at, out, along, wide, strong, stuff }
 }
 
+/// A drop of fire as the renderer wants it.
+fn drop(drop: &sim::breath::Drop) -> render::Drop {
+    let fate = match drop.met {
+        Met::Nobody => Fate::Flies,
+        Met::Clings { .. } => Fate::Landed,
+        Met::Glanced => Fate::Lost,
+    };
+    render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age, fate }
+}
+
 fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
     Ok(Cast::new(world::read_text(assets.join("data/lookout.ron"))?, island))
 }
@@ -134,6 +149,8 @@ impl Game {
             spray,
             land,
             jets: Jets::default(),
+            scorched: Scorched::default(),
+            blazes: render::Blazes::default(),
             burns: Burns::default(),
             rings: Rings::default(),
             crashes: Crashes::default(),
@@ -240,6 +257,7 @@ impl Game {
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
                 self.jets.follow(&self.spray, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
+                self.scorch();
                 self.crash();
                 self.burst();
             }
@@ -249,6 +267,20 @@ impl Game {
             self.tick_time += (took - self.tick_time) * 0.05;
         }
         self.old.blend(&self.new, self.clock.blend())
+    }
+
+    /// Fire that hits dragons burns on them, and the own one feels that.
+    fn scorch(&mut self) {
+        let hits = |by: &protocol::Dragon| {
+            let by = by.id;
+            self.jets.hits(by).iter().map(move |hit| {
+                let way = hit.velocity.normalize_or(-hit.out);
+                Hit { by, on: hit.on, piece: hit.piece, at: hit.at, way, age: hit.age }
+            })
+        };
+        let hits: Vec<Hit> = self.new.dragons.iter().flat_map(hits).collect();
+        let me = self.new.of(ME).map(|me| me.id);
+        self.felt.extend(self.scorched.tick(&self.new, &hits, me));
     }
 
     /// Throws up dust where dragons hit something, and remembers what the own one feels of that.
@@ -390,23 +422,82 @@ impl Game {
         animals
     }
 
+    /// Puts drops that burn on a dragon where that is drawn.
+    fn settle(&self, drops: &mut [sim::breath::Drop], shown: &Snapshot, drawn: &[render::Animal]) {
+        let mut near: Vec<(EntityId, Option<[Vec3; flight::hide::PIECES]>)> = Vec::new();
+        for drop in drops {
+            let Met::Clings { to, piece, .. } = drop.met else { continue };
+            let known = near.iter().position(|(id, _)| *id == to).unwrap_or_else(|| {
+                let on = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == to);
+                near.push((to, on.and_then(|(on, own)| self.apart(on, own))));
+                near.len() - 1
+            });
+            if let Some(apart) = near[known].1 {
+                drop.at += apart[usize::from(piece)].as_dvec3();
+            }
+        }
+    }
+
+    /// See [`rig::scorch::apart`].
+    fn apart(&self, dragon: &protocol::Dragon, own: &render::Animal) -> Option<[Vec3; flight::hide::PIECES]> {
+        let (anatomy, _) = self.shown.get(&dragon.id)?;
+        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, &own.bones)))
+    }
+
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
     pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
-            let drops = self.jets.shown(&self.spray, dragon, before, mouth);
+            let mut drops = self.jets.shown(&self.spray, dragon, before, mouth);
+            self.settle(&mut drops, shown, drawn);
             (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
                 on: dragon.breath.length() >= OPEN,
-                drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+                drops: drops.iter().map(drop).collect(),
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
+    }
+
+    /// The dragons that burn, and the breath that lands on them. `drawn` are all dragons of this picture, and those of the
+    /// simulation come first.
+    pub fn blaze(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
+        let burning = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
+            let skin = self.scorched.of(dragon.id)?;
+            let (anatomy, _) = self.shown.get(&dragon.id)?;
+            let limbs = self.rig.limbs(anatomy, &own.bones);
+            let pieces = limbs.iter().zip(skin.heat).map(|(limb, heat)| render::Hot { ends: limb.ends, radius: limb.radius, heat });
+            Some(render::Blaze {
+                id: own.id,
+                at: own.at,
+                velocity: dragon.velocity,
+                size: anatomy.growth,
+                pieces: pieces.collect(),
+                soot: self.rig.on_bones(&skin.soot),
+            })
+        };
+        let bodies = shown.dragons.iter().zip(drawn).filter_map(burning).collect();
+        let lands = |spot: &rig::scorch::Spot| {
+            let (on, own) = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == spot.on)?;
+            let by = self.shown.get(&spot.by)?;
+            let (at, way) = spot.on(on, &self.apart(on, own)?);
+            Some(render::Splash {
+                id: spot.by.0 << 20 | spot.on.0,
+                at: on.pose.position + at.as_dvec3(),
+                way,
+                velocity: on.velocity,
+                size: by.0.growth,
+                age: spot.age,
+                strong: spot.strong,
+            })
+        };
+        let splashes = self.scorched.spots.iter().filter_map(lands).collect();
+        self.blazes.follow(bodies, splashes, self.weather.blowing(), shown.time);
     }
 
     /// The balls of fire to draw. Those that grow are between the drawn jaws, and all others leave from there. `drawn` are
@@ -471,6 +562,7 @@ impl Game {
         self.sounds.cut(self.new.time);
         (self.sent, self.throw, self.charges) = (None, None, false);
         self.pushes.clear();
+        self.scorched.clear();
         (self.breathes, self.hunts, self.bites) = (false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));

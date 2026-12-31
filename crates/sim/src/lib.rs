@@ -17,6 +17,7 @@ pub mod oil;
 mod place;
 mod save;
 pub mod sheep;
+pub mod splash;
 pub mod trout;
 
 use std::sync::Arc;

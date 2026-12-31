@@ -198,6 +198,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         let seen = eye.look(&followed, &island, TICK);
         let fires = game.fires(&shown, &dragons);
         game.throws(&shown, &dragons);
+        game.blaze(&shown, &dragons);
         let head = me.pose.position + (me.pose.ahead() * 7.5 + Vec3::Y * 1.0).as_dvec3();
         let ahead = me.pose.ahead().with_y(0.0).normalize();
         let goal_way = goal.map_or(ahead, |goal| (goal - me.pose.position).as_vec3().with_y(0.0).normalize());
@@ -218,6 +219,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
         renderer.balls(&game.balls);
+        renderer.blazes(&game.blazes);
         renderer.draw(&Frame {
             camera,
             hour: shown.hour,

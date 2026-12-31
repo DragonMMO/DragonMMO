@@ -2,7 +2,8 @@
 //use heat
 //use boxes
 //use jets
-// Sparks and burning leaves above what burns, and sparks that fly with the breath of a dragon and with balls of fire.
+// Sparks and burning leaves above what burns, and sparks that fly with the breath of a dragon, with balls of fire, and from
+// dragons that burn.
 // Nothing keeps them: where each one is follows from its number and the time.
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
@@ -106,11 +107,79 @@ fn of_jet(corner: u32, which: u32) -> Seen {
     return streak(corner, from_eye(now.xyz), from_eye(then.xyz), (0.014 + 0.022 * more.z) * sqrt(abs(jets[first].size)), light);
 }
 
+/// Sparks and burning clods that fly from where breath lands on a dragon.
+fn of_splash(corner: u32, number: u32, box: Box) -> Seen {
+    let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
+    let slow = sqrt(box.d.z);
+    let key = vec3u(u32(box.d.x * 65536.0), number * 7919u, number * 31u);
+    var luck = random3(key);
+    // The less lands there, the fewer fly.
+    if luck.z > box.b.w * 1.15 { return nothing; }
+    let clod = number < CLODS;
+    let life = slow * select(0.18 + 0.50 * luck.y, 0.7 + 0.7 * luck.y, clod);
+    let turns = g.time / life + luck.x * 7.0;
+    let t = fract(turns) * life;
+    luck = random3(key + vec3u(u32(turns), 71u, 3u));
+    let more = random3(key + vec3u(u32(turns), 17u, 9u));
+    let turn = luck.x * 2.0 * PI;
+    let high = luck.y * 2.0 - 1.0;
+    let round = vec3f(cos(turn) * sqrt(1.0 - high * high), high, sin(turn) * sqrt(1.0 - high * high));
+    // Along the sheet, and some of them back.
+    let side = round - box.b.xyz * dot(round, box.b.xyz) * 0.75;
+    let way = normalize(side + box.b.xyz * (0.55 * more.x - 0.35) + vec3f(0.0, 1e-3, 0.0));
+    let fast = select(9.0 + 22.0 * more.y * more.y, 4.0 + 8.0 * more.y, clod) * slow;
+    let brakes = select(3.2, 0.7, clod) / slow;
+    // The air takes what flies off a dragon, and sparks sooner than clods.
+    let stays = select(1.6, 0.6, clod) / slow;
+    let falls = select(1.5, 4.9, clod);
+    let before = max(t - select(0.012, 0.028, clod), 0.0);
+    var places = array<vec3f, 2>(vec3f(0.0), vec3f(0.0));
+    for (var i = 0; i < 2; i++) {
+        let s = select(before, t, i == 0);
+        let left_behind = box.c.xyz * (s - (1.0 - exp(-stays * s)) / stays);
+        let curl = vec3f(sin(s * 17.0 + more.z * 40.0), cos(s * 15.0 + more.x * 40.0), cos(s * 13.0 + luck.z * 40.0)) * 0.35 * s * select(1.0, 0.0, clod);
+        places[i] = box.a.xyz + round * 0.25 * box.a.w + way * fast * (1.0 - exp(-brakes * s)) / brakes - left_behind - vec3f(0.0, falls * s * s, 0.0) + curl;
+    }
+    let left = 1.0 - t / life;
+    let size = select(0.013 + 0.020 * more.z, 0.040 + 0.055 * more.z, clod) * slow;
+    let light = hot(mix(0.55, 1.0, sqrt(left))) * smoothstep(0.0, 0.3, left) * smoothstep(0.0, 0.04, t) * select(2.4, 1.6, clod);
+    return streak(corner, from_eye(places[0]), from_eye(places[1]), size, light);
+}
+
+/// Embers that a dragon leaves behind while it burns.
+fn of_body(corner: u32, number: u32, box: Box) -> Seen {
+    let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
+    let slow = sqrt(box.c.w);
+    let key = vec3u(u32(box.d.w * 65536.0), number * 7919u, number * 31u);
+    var luck = random3(key);
+    if luck.z > box.e.w * 0.5 { return nothing; }
+    let life = slow * (0.35 + 0.9 * luck.y);
+    let turns = g.time / life + luck.x * 7.0;
+    let t = fract(turns) * life;
+    luck = random3(key + vec3u(u32(turns), 71u, 3u));
+    let more = random3(key + vec3u(u32(turns), 17u, 9u));
+    let start = mix(box.a.xyz, box.b.xyz, luck.x) + (more - 0.5) * 2.0 * box.a.w;
+    let before = max(t - 0.013, 0.0);
+    var places = array<vec3f, 2>(vec3f(0.0), vec3f(0.0));
+    for (var i = 0; i < 2; i++) {
+        let s = select(before, t, i == 0);
+        // It loses the speed of the dragon.
+        let left_behind = box.e.xyz * (s - (1.0 - exp(-3.0 * s)) / 3.0);
+        let curl = vec3f(sin(s * 12.0 + more.x * 30.0), sin(s * 9.0 + more.y * 30.0), cos(s * 11.0 + more.z * 30.0)) * 0.7 * s * box.c.w;
+        places[i] = start - left_behind + curl + vec3f(0.0, (luck.y * 3.2 - 1.2) * s, 0.0);
+    }
+    let left = 1.0 - t / life;
+    let light = hot(mix(0.50, 0.92, left * luck.z + 0.2 * left)) * smoothstep(0.0, 0.3, left) * smoothstep(0.0, 0.05, t) * 2.2;
+    return streak(corner, from_eye(places[0]), from_eye(places[1]), (0.012 + 0.022 * more.z) * slow, light);
+}
+
 /// Embers that a ball of fire sheds, and what it throws around where it bursts.
 fn of_ball(corner: u32, which: u32) -> Seen {
     let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
     let box = boxes[sparkling[many.x + many.y + which / EACH.z]];
     let number = which % EACH.z;
+    if box.page == SPLASH { return of_splash(corner, number, box); }
+    if box.page == BODY { return of_body(corner, number, box); }
     let key = vec3u(u32(box.d.x * 65536.0), number * 7919u, number * 31u);
     var luck = random3(key);
     let large = box.d.z;

@@ -269,3 +269,33 @@ fn the_lips_are_where_the_flight_code_thinks() {
         assert!(least > 0.18 && most < 0.31 && most - least < 0.03);
     }
 }
+
+#[test]
+fn flames_burn_where_the_body_is() {
+    let (skin, rig) = model();
+    for mass in [HATCHLING, ADULT] {
+        let anatomy = Anatomy::new(mass);
+        let mut pose = Dragon::flying(DVec3::ZERO, Vec3::NEG_Z * 20.0, Quat::IDENTITY).pose();
+        pose.open = [1.0; 2];
+        let bones = rig.bones(&anatomy, false, &pose, &mut Motion::default(), 1.0 / 60.0);
+        let (limbs, hide) = (rig.limbs(&anatomy, &bones), flight::Hide::new(&anatomy, &pose));
+        assert_eq!(limbs.len(), hide.pieces.len());
+        // The young are drawn with a shorter neck and a shorter tail. Of a wing, only the side is the same.
+        let most = if mass == ADULT { 0.35 } else { 2.5 };
+        for (i, (limb, piece)) in limbs.iter().zip(&hide.pieces).enumerate().take(10) {
+            for (a, b) in limb.ends.iter().zip(piece.ends) {
+                let off = Vec3A::from(*a).distance(b) / anatomy.size;
+                assert!(off < most, "{mass:.0} kg: piece {i} is {off} sizes off");
+            }
+        }
+        for (limb, piece) in limbs[10..].iter().zip(&hide.pieces[10..]) {
+            assert_eq!(limb.ends[1].x > 0.0, piece.ends[1].x > 0.0, "it is the other wing");
+        }
+    }
+    // Soot on the neck stays there.
+    let mut soot = [0.0; flight::hide::PIECES];
+    soot[2] = 1.0;
+    let on = rig.on_bones(&soot);
+    let of = |name: &str| on[skin.bones.iter().position(|bone| bone.name == name).unwrap()];
+    assert!(of("neck_02") > 0.7 && of("tail_05") < 0.01 && of("wing_f3_03.L") < 0.01, "{} {}", of("neck_02"), of("tail_05"));
+}

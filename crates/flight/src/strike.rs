@@ -200,29 +200,7 @@ pub struct Piece {
 impl Dragon {
     /// All that others can touch, but for the legs and the skin of the wings.
     pub fn pieces(&self, anatomy: &Anatomy, places: &Places) -> Vec<Piece> {
-        let trunk = anatomy.tubes.iter().map(|tube| {
-            let along = tube.along * (0.5 * tube.length);
-            let part = match tube.body {
-                PELVIS..HEAD => Part::Body,
-                HEAD..TAIL => Part::Head,
-                _ => Part::Tail,
-            };
-            let ends = [tube.middle - along, tube.middle + along].map(|end| places.point(tube.body, end));
-            Piece { part, body: tube.body, ends, radius: tube.radius }
-        });
-        let wings = (0..2).flat_map(|side| {
-            let shape = anatomy.wing(side, self.open[side]);
-            let (arm, hand) = (WING[side] + ARM, WING[side] + HAND);
-            let [shoulder, wrist, tip] = [places.at[arm], places.at[hand], places.point(hand, shape.tip - shape.wrist)];
-            let size = anatomy.size;
-            [(arm, [shoulder, wrist], 0.16), (hand, [wrist, tip], 0.10)].map(|(body, ends, radius)| Piece {
-                part: Part::Wing,
-                body,
-                ends,
-                radius: radius * size,
-            })
-        });
-        trunk.chain(wings).collect()
+        pieces(anatomy, places, self.open)
     }
 
     /// Between the teeth.
@@ -332,12 +310,17 @@ impl Dragon {
     /// Somebody bites a body at a place, from the position of the dragon, and pulls it that `way`. What is hit gives
     /// way, and so does all that it hangs on. One sees that, but it never changes where the dragon flies.
     pub fn flinch(&mut self, anatomy: &Anatomy, places: &Places, body: usize, at: Vec3A, way: Vec3A) {
+        self.recoils(anatomy, places, body, at, way, 1.0);
+    }
+
+    /// The same for something that pushes softly, but in many ticks. `much` is 1 for a bite.
+    pub fn recoils(&mut self, anatomy: &Anatomy, places: &Places, body: usize, at: Vec3A, way: Vec3A, much: f32) {
         let fastest = 2.5 / anatomy.pace;
         let mut joint = body;
         while joint != PELVIS {
             let arm = at - places.at[joint];
             let bends = places.axis[joint].dot(arm.cross(way)) / arm.length().max(0.2 * anatomy.size);
-            self.rates[joint] = (self.rates[joint] + bends * fastest).clamp(-2.0 * fastest, 2.0 * fastest);
+            self.rates[joint] = (self.rates[joint] + bends * fastest * much).clamp(-2.0 * fastest, 2.0 * fastest);
             joint = anatomy.hinges[joint].parent;
         }
     }
@@ -360,6 +343,36 @@ impl Dragon {
         self.velocity += give(&mut self.fight.snaps, THROWS);
         give(&mut self.fight.whirl, SHAKES).clamp_length_max(WHIRLS / anatomy.pace)
     }
+}
+
+/// How thick the arm and the hand of a wing are, in sizes.
+pub const WINGS: [f32; 2] = [0.16, 0.10];
+
+/// The same for a dragon whose wings are so far open.
+pub(crate) fn pieces(anatomy: &Anatomy, places: &Places, open: [f32; 2]) -> Vec<Piece> {
+    let trunk = anatomy.tubes.iter().map(|tube| {
+        let along = tube.along * (0.5 * tube.length);
+        let part = match tube.body {
+            PELVIS..HEAD => Part::Body,
+            HEAD..TAIL => Part::Head,
+            _ => Part::Tail,
+        };
+        let ends = [tube.middle - along, tube.middle + along].map(|end| places.point(tube.body, end));
+        Piece { part, body: tube.body, ends, radius: tube.radius }
+    });
+    let wings = (0..2).flat_map(|side| {
+        let shape = anatomy.wing(side, open[side]);
+        let (arm, hand) = (WING[side] + ARM, WING[side] + HAND);
+        let [shoulder, wrist, tip] = [places.at[arm], places.at[hand], places.point(hand, shape.tip - shape.wrist)];
+        let size = anatomy.size;
+        [(arm, [shoulder, wrist], WINGS[0]), (hand, [wrist, tip], WINGS[1])].map(|(body, ends, radius)| Piece {
+            part: Part::Wing,
+            body,
+            ends,
+            radius: radius * size,
+        })
+    });
+    trunk.chain(wings).collect()
 }
 
 /// The points of two straight lines that are closest to each other.

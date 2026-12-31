@@ -283,6 +283,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         next = table.took(tick, "camera", next);
         let fires = game.fires(&shown, &dragons);
         game.throws(&shown, &dragons);
+        game.blaze(&shown, &dragons);
         next = table.took(tick, "fires", next);
         let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
@@ -294,6 +295,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
         renderer.balls(&game.balls);
+        renderer.blazes(&game.blazes);
         renderer.draw(&Frame {
             camera,
             hour: shown.hour,

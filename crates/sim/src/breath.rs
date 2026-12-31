@@ -1,5 +1,5 @@
 //! Breath: a dragon sprays two liquids that burn as soon as they meet. The drops fly, fall, and slide
-//! over what they hit, until they have burned up.
+//! over what they hit, until they have burned up. On other dragons most of them stay, see [`crate::splash`].
 //!
 //! Snapshots only say how hard and where to a dragon breathes. Whoever wants the drops, such as a client
 //! that draws them, lets a [`Jet`] follow the snapshots, and gets the same ones as the simulation.
@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::combat::Rules;
 use crate::place::Place;
-use crate::{Body, Hunt, Land, Wish};
+use crate::splash::{Contact, Met, Others, Target, around, carried, hits};
+use crate::{Body, Hunt, Id, Land, Wish};
 
 /// Drops that leave the mouth in a tick.
 const DROPS: u32 = 2;
@@ -50,6 +51,7 @@ pub struct Drop {
     pub velocity: Vec3,
     /// From 0 when it leaves the mouth to 1 when it has burned up.
     pub age: f32,
+    pub met: Met,
 }
 
 /// Where a jet begins and how it moves.
@@ -76,6 +78,9 @@ pub struct Jet {
     pub drops: Vec<Drop>,
     /// How many there were so far. Their small differences follow from it.
     count: u32,
+    /// Whom it has hit in this tick.
+    #[serde(skip)]
+    pub hits: Vec<Contact>,
 }
 
 impl Spray {
@@ -108,7 +113,8 @@ fn luck(count: u32, which: u32) -> f32 {
 
 impl Jet {
     /// Goes one tick on. The length of `breath` says how hard the dragon breathes, from 0 to 1.
-    pub fn step(&mut self, spray: &Spray, land: &Land, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
+    pub fn step(&mut self, spray: &Spray, land: &Land, others: Others, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
+        self.hits.clear();
         if self.drops.is_empty() && breath == Vec3::ZERO {
             return;
         }
@@ -120,11 +126,25 @@ impl Jet {
         let slows = (-spray.drag / pace * dt).exp();
         // Twice in a tick, so half of it each time.
         let slides = (-spray.slides / pace * dt).exp().sqrt();
-        for drop in &mut self.drops {
+        let near = others.near(&self.drops);
+        for (i, drop) in self.drops.iter_mut().enumerate() {
             drop.age += dt / (spray.burns * pace);
+            if drop.clings() {
+                if !carried(drop, &near) {
+                    drop.age = 1.0;
+                }
+                continue;
+            }
+            let from = drop.at;
             drop.velocity.y -= GRAVITY * dt;
             drop.velocity *= slows;
             drop.fly(&place, 0.17 * anatomy.size, slides, dt);
+            if !near.is_empty() {
+                let lucky = 0.5 + 0.5 * luck(self.count.wrapping_add(i as u32), 1);
+                // Around older drops there is more fire.
+                let room = (0.12 + 0.6 * drop.age) * anatomy.size;
+                self.hits.extend(hits(drop, from, &near, room, lucky));
+            }
         }
         self.drops.retain(|drop| drop.age < 1.0);
 
@@ -141,7 +161,7 @@ impl Jet {
             let fast = spray.speed * pace * gush * (0.45 + 0.55 * strength);
             let velocity = (ahead + off).normalize_or(ahead) * fast + mouth.velocity;
             let at = mouth.at + ((velocity - mouth.velocity) * dt * part).as_dvec3();
-            self.drops.push(Drop { at, velocity, age: dt * part / (spray.burns * pace) });
+            self.drops.push(Drop { at, velocity, age: dt * part / (spray.burns * pace), met: Met::Nobody });
             self.count = self.count.wrapping_add(1);
         }
     }
@@ -191,18 +211,31 @@ impl Jets {
                 own.0 = Anatomy::new(dragon.mass);
             }
         }
+        let jets: Vec<_> = self.0.iter().filter_map(|(id, (_, jet))| Some((*id, around(&jet.drops)?))).collect();
+        let targets = if jets.is_empty() {
+            Vec::new()
+        } else {
+            let who = |dragon: &&protocol::Dragon| (dragon.id, &self.0[&dragon.id].0, dragon.pose.clone(), dragon.velocity);
+            Target::all(&jets, all.values().map(who).collect())
+        };
         let mut alive: Vec<(&protocol::Dragon, &Anatomy, &mut Jet)> = (self.0.iter_mut())
             .map(|(id, (anatomy, jet))| (all[id], &*anatomy, jet))
-            .filter(|(dragon, _, jet)| !jet.drops.is_empty() || dragon.breath != Vec3::ZERO)
+            .filter(|(dragon, _, jet)| !jet.drops.is_empty() || !jet.hits.is_empty() || dragon.breath != Vec3::ZERO)
             .collect();
-        // Each jet only depends on its own dragon.
+        // Each jet only depends on where the dragons are.
         alive.par_iter_mut().with_min_len(4).for_each(|(dragon, anatomy, jet)| {
-            jet.step(spray, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
+            let mouth = Mouth::new(&dragon.pose, anatomy, dragon.velocity);
+            jet.step(spray, land, Others { me: dragon.id, all: &targets }, anatomy, &mouth, dragon.breath);
         });
     }
 
     pub fn of(&self, id: EntityId) -> &[Drop] {
         self.0.get(&id).map_or(&[], |(_, jet)| &jet.drops)
+    }
+
+    /// Whom the fire of a dragon has hit in the last tick.
+    pub fn hits(&self, id: EntityId) -> &[Contact] {
+        self.0.get(&id).map_or(&[], |(_, jet)| &jet.hits)
     }
 
     /// The drops of a dragon some seconds before the last snapshot, for pictures in between. The body of
@@ -214,7 +247,7 @@ impl Jets {
         let shift = |drop: &Drop| {
             let at = drop.at - (drop.velocity * before).as_dvec3();
             let near = (-at.distance(mouth) / f64::from(12.0 * anatomy.growth)).exp();
-            Drop { at: at + (lips - mouth) * near, velocity: drop.velocity, age: drop.age - earlier }
+            Drop { at: at + (lips - mouth) * near, age: drop.age - earlier, ..*drop }
         };
         jet.drops.iter().map(shift).filter(|drop| drop.age >= 0.0).collect()
     }
@@ -255,8 +288,15 @@ fn within(way: Vec3, ahead: Vec3, most: f32) -> Vec3 {
 }
 
 /// Dragons breathe, and their drops fly on.
-pub(crate) fn breathe(land: Res<Land>, (spray, rules): (Res<Spray>, Res<Rules>), mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
-    all.par_iter_mut().for_each(|(wish, body, hunt, mut breath)| {
+pub(crate) fn breathe(land: Res<Land>, (spray, rules): (Res<Spray>, Res<Rules>), mut all: Query<(&Id, &Wish, &Body, &Hunt, &mut Breath)>) {
+    let jets: Vec<_> = all.iter().filter_map(|(id, .., breath)| Some((id.0, around(&breath.jet.drops)?))).collect();
+    let targets = if jets.is_empty() {
+        Vec::new()
+    } else {
+        let bodies = all.iter().map(|(id, _, body, ..)| (id.0, &body.anatomy, body.dragon.pose(), body.dragon.velocity));
+        Target::all(&jets, bodies.collect())
+    };
+    all.par_iter_mut().for_each(|(id, wish, body, hunt, mut breath)| {
         let breath = &mut *breath;
         let dt = TICK as f32;
         let mouth = Mouth::new(&body.dragon.pose(), &body.anatomy, body.dragon.velocity);
@@ -291,7 +331,7 @@ pub(crate) fn breathe(land: Res<Land>, (spray, rules): (Res<Spray>, Res<Rules>),
         breath.bends += (bends - breath.bends) * (1.0 - (-7.0 / pace * dt).exp());
         let aim = (aim + breath.bends).normalize_or(aim);
         breath.now = within(aim, mouth.ahead, spray.cone) * strength;
-        breath.jet.step(&spray, &land, &body.anatomy, &mouth, breath.now);
+        breath.jet.step(&spray, &land, Others { me: id.0, all: &targets }, &body.anatomy, &mouth, breath.now);
     });
 }
 

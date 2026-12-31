@@ -1,5 +1,6 @@
 //! The list of passes that make one picture.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use crate::Settings;
 use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
 use crate::balls::Balls;
 use crate::bare::{self, Bare};
+use crate::blaze::Blazes;
 use crate::burn::{self, Burning};
 use crate::crowds::{CROWDS, Crowds, ROOM};
 use crate::dust::{self, Dust};
@@ -539,6 +541,7 @@ pub struct Renderer {
     ringed: wgpu::Buffer,
     dust: Dust,
     balls: Balls,
+    blazes: Blazes,
     dusty: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
@@ -738,6 +741,7 @@ impl Renderer {
             ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
             dust: Dust::default(),
             balls: Balls::default(),
+            blazes: Blazes::default(),
             dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
@@ -980,6 +984,11 @@ impl Renderer {
     /// The balls of fire in the air, and what is left of them, until someone says otherwise.
     pub fn balls(&mut self, balls: &Balls) {
         self.balls.clone_from(balls);
+    }
+
+    /// The dragons that burn, and the breath that lands on them, until someone says otherwise.
+    pub fn blazes(&mut self, blazes: &Blazes) {
+        self.blazes.clone_from(blazes);
     }
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
@@ -1296,16 +1305,17 @@ impl Renderer {
             })
             .collect();
         self.gpu.write(&self.bodies, &instances);
-        self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some(), &views);
-        self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
-        self.deer.show(&self.gpu, frame.deer, camera.eye, self.last.is_some(), &views);
-        self.trout.show(&self.gpu, frame.trout, camera.eye, self.last.is_some(), &views);
+        self.dragons.show(&self.gpu, frame.dragons, &self.blazes.soot(), camera.eye, self.last.is_some(), &views);
+        let clean = &HashMap::new();
+        self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
+        self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
+        self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
         self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
         let bursts = self.dust.packed(camera.eye, frame.time);
         if !bursts.is_empty() {
             self.gpu.write(&self.dusty, &bursts);
         }
-        self.burning.show(&self.gpu, frame, &self.balls, &self.island, &views[0]);
+        self.burning.show(&self.gpu, frame, (&self.balls, &self.blazes), &self.island, &views[0]);
 
         let gpu = &self.gpu;
         let programs = &self.programs;

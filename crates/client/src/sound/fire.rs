@@ -75,6 +75,11 @@ impl Mix {
                 self.loudest(Bed::Jet, 0.22 * near * grown * grown, pan, lerp(0.55, 0.80, grown));
             }
         }
+        for dragon in shown.dragons.iter().filter(|dragon| dragon.fight.burns) {
+            let size = size_of(dragon.mass);
+            let (near, pan) = self.listener.direction(dragon.pose.position, 11.0 * size, 120.0 * size);
+            self.loudest(Bed::Embers, 0.62 * near, pan, 1.12 + 0.30 * (1.0 - size / SCALE));
+        }
         for fire in fires {
             let size = fire.size * SCALE;
             let rate = 1.0 + 0.36 * (1.0 - fire.size);

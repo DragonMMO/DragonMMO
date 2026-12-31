@@ -481,6 +481,7 @@ impl Playing {
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         self.game.throws(&shown, &dragons);
+        self.game.blaze(&shown, &dragons);
         let [sheep, deer] = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         let trout = self.game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
@@ -502,6 +503,7 @@ impl Playing {
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
         self.renderer.balls(&self.game.balls);
+        self.renderer.blazes(&self.game.blazes);
         self.window.pre_present_notify();
         let frame = Frame {
             camera,
