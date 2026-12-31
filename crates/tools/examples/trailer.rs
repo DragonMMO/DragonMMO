@@ -529,10 +529,10 @@ fn main() -> Result<()> {
                 }
             }
         }
-        if let Some(mut child) = encoder {
-            if !child.wait()?.success() {
-                return Err("ffmpeg failed".into());
-            }
+        if let Some(mut child) = encoder
+            && !child.wait()?.success()
+        {
+            return Err("ffmpeg failed".into());
         }
         println!("shot {shot} in {:.2}s", start.elapsed().as_secs_f32());
     }

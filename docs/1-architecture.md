@@ -99,4 +99,4 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 
 ## Practical note
 
-Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. `.cargo/config.toml` names that folder for one particular PC, and the variable `CARGO_TARGET_DIR` takes its place on yours.
+Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. The variable `CARGO_TARGET_DIR` puts it somewhere else.

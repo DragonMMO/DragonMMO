@@ -83,23 +83,13 @@ git clone https://github.com/DragonMMO/DragonMMO.git
 cd DragonMMO
 ```
 
-**2. Choose a folder for the build output.** It grows to several gigabytes. Without this the build fails on most PCs, because the folder in `.cargo/config.toml` is for one particular PC. Do it again in each new terminal.
-
-```powershell
-$env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
-```
-
-```bash
-export CARGO_TARGET_DIR=~/dragon-build        # Linux
-```
-
-**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
+**2. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
 
 ```
 cargo run --release -p tools -- fetch
 ```
 
-**4. Play**
+**3. Play**
 
 ```
 cargo run --release
@@ -109,7 +99,7 @@ Click to start. The mouse says where to go, W A S D walk, and Space leaps into t
 
 **Ember & Sky.** Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Swim in a lake or river without breathing fire to fill the second. Press Esc and point at a symbol to see its name. The free camera (F) hides the hotbar.
 
-The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
+The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Set `CARGO_TARGET_DIR` to have it somewhere else, and keep it out of synced folders such as OneDrive. After each `git pull`, do step 2 again: it gets only what has changed.
 
 To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 
