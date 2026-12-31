@@ -1,10 +1,11 @@
-//! Smooth letters over the picture.
+//! Smooth letters and flat shapes over the picture.
 
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
 
 use ab_glyph::{Font, FontVec, GlyphId, PxScale, ScaleFont, VariableFont, point};
+use ab_glyph_rasterizer::Rasterizer;
 use bytemuck::{Pod, Zeroable};
 
 use crate::gpu::{Gpu, Texture};
@@ -19,7 +20,30 @@ pub struct Line {
     pub color: [f32; 4],
     /// Whether `at` is the middle of the line, and not its left end.
     pub middle: bool,
+    /// Whether it moves with something in the world. Then it doesn't snap to whole pixels, and is a little softer.
+    pub moves: bool,
     pub text: String,
+}
+
+/// A flat shape on the screen, such as a symbol or the plate behind it. Text is always in front of it.
+#[derive(Clone, Debug)]
+pub struct Sign {
+    /// Pixels from the left and from the top to the upper left corner of its square.
+    pub at: [f32; 2],
+    /// Pixels on each side of that.
+    pub size: f32,
+    pub color: [f32; 4],
+    /// How much of it is there, from the bottom up, from 0 to 1.
+    pub share: f32,
+    /// Whether it has a soft shadow, as letters have.
+    pub shadow: bool,
+    /// Whether it moves with something in the world. See [`Line::moves`].
+    pub moves: bool,
+    /// Radians that it turns to the right around its middle. Each turn is drawn once and kept, so take few of them.
+    pub turn: f32,
+    /// Its outline as in an SVG picture, on a square of 100 units, with the commands M, L, C, Q and Z only. Pieces
+    /// that run the other way round are holes.
+    pub path: &'static str,
 }
 
 /// Font sizes between two columns.
@@ -34,7 +58,7 @@ const WEIGHT: f32 = 450.0;
 /// Texels of the sheet on each side.
 const SIDE: usize = 1024;
 
-/// A letter or its shadow. Its pixels are those of the sheet, one for one.
+/// A letter, a sign or a shadow. Its pixels are those of the sheet, one for one.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[repr(C)]
 pub struct Letter {
@@ -61,15 +85,22 @@ struct Cell {
     offset: [f32; 2],
 }
 
-/// The font, and every letter drawn so far. Each size has its own drawings, so letters are always sharp.
+/// What is on the sheet: a letter with its size and quarters of a pixel, or a sign with its size and turn.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Key {
+    Letter(GlyphId, u32, u8),
+    Sign(&'static str, u32, u32),
+}
+
+/// The font, and everything drawn so far. Each size has its own drawings, so that all of it is always sharp.
 struct Sheet {
     font: FontVec,
     /// What `ab_glyph` calls the size, for a font size of one pixel.
     scale: f32,
     /// Of the widest digit, for a font size of one pixel. All digits take this much, so numbers don't jitter.
     digit: f32,
-    cells: HashMap<(GlyphId, u32, u8), Option<Cell>>,
-    /// Two bytes for each texel, for the letter and for its shadow.
+    cells: HashMap<Key, Option<Cell>>,
+    /// Two bytes for each texel, for the shape and for its shadow.
     texels: Vec<[u8; 2]>,
     /// Where the next letter goes, and how high its row is.
     next: [usize; 2],
@@ -97,7 +128,7 @@ impl Sheet {
     /// Draws a letter, `quarter` quarters of a pixel to the right. Without a cell there is nothing to see.
     /// `Err` if the sheet is full.
     fn draw(&mut self, id: GlyphId, size: f32, quarter: u8) -> Result<Option<Cell>, ()> {
-        let key = (id, size.to_bits(), quarter);
+        let key = Key::Letter(id, size.to_bits(), quarter);
         if let Some(&cell) = self.cells.get(&key) {
             return Ok(cell);
         }
@@ -108,8 +139,35 @@ impl Sheet {
         };
         let bounds = outline.px_bounds();
         let soft = (size * 0.09).max(1.0);
-        let edge = (soft * 2.5).ceil() as usize;
-        let [wide, high] = [bounds.width() as usize + 2 * edge, bounds.height() as usize + 2 * edge];
+        let [wide, high] = [bounds.width(), bounds.height()].map(|side| side as usize);
+        let draws = |set: &mut dyn FnMut(usize, usize, f32)| outline.draw(|x, y, cover| set(x as usize, y as usize, cover));
+        self.put(key, [wide, high], soft, [bounds.min.x, bounds.min.y], draws)
+    }
+
+    /// Draws a sign, unless it is there already.
+    fn sign(&mut self, path: &'static str, size: f32, turn: f32) -> Result<Option<Cell>, ()> {
+        let key = Key::Sign(path, size.to_bits(), turn.to_bits());
+        if let Some(&cell) = self.cells.get(&key) {
+            return Ok(cell);
+        }
+        let side = size as usize;
+        let mut shape = Rasterizer::new(side, side);
+        trace(path, size, turn, &mut shape);
+        let draws = |set: &mut dyn FnMut(usize, usize, f32)| shape.for_each_pixel_2d(|x, y, cover| set(x as usize, y as usize, cover));
+        self.put(key, [side; 2], (size * 0.05).max(1.0), [0.0; 2], draws)
+    }
+
+    /// Finds room for something of so many pixels, and draws it there with its shadow. `Err` if the sheet is full.
+    fn put(
+        &mut self,
+        key: Key,
+        size: [usize; 2],
+        soft: f32,
+        offset: [f32; 2],
+        draws: impl FnOnce(&mut dyn FnMut(usize, usize, f32)),
+    ) -> Result<Option<Cell>, ()> {
+        let edge = edge(soft);
+        let [wide, high] = size.map(|side| side + 2 * edge);
         if self.next[0] + wide > SIDE {
             self.next = [0, self.next[1] + self.row];
             self.row = 0;
@@ -117,20 +175,19 @@ impl Sheet {
         if wide > SIDE || self.next[1] + high > SIDE {
             return Err(());
         }
-        let mut letter = vec![0.0; wide * high];
-        outline.draw(|x, y, cover| letter[(y as usize + edge) * wide + x as usize + edge] = cover.min(1.0));
-        let shadow = blur(&letter, wide, soft);
+        let mut shape = vec![0.0; wide * high];
+        draws(&mut |x, y, cover| shape[(y + edge) * wide + x + edge] = cover.min(1.0));
+        let shadow = blur(&shape, wide, soft);
         let from = self.next;
-        for (i, (letter, shadow)) in letter.iter().zip(&shadow).enumerate() {
+        for (i, (shape, shadow)) in shape.iter().zip(&shadow).enumerate() {
             let at = (from[1] + i / wide) * SIDE + from[0] + i % wide;
             // More than the blur alone, so that thin strokes have a shadow too.
-            self.texels[at] = [letter, &(shadow * 2.4).min(1.0)].map(|share| (share * 255.0).round() as u8);
+            self.texels[at] = [shape, &(shadow * 2.4).min(1.0)].map(|share| (share * 255.0).round() as u8);
         }
         self.next[0] += wide;
         self.row = self.row.max(high);
         self.changed = true;
-        let offset = [bounds.min.x - edge as f32, bounds.min.y - edge as f32];
-        let cell = Some(Cell { from, size: [wide, high], offset });
+        let cell = Some(Cell { from, size: [wide, high], offset: offset.map(|at| at - edge as f32) });
         self.cells.insert(key, cell);
         Ok(cell)
     }
@@ -142,21 +199,41 @@ impl Sheet {
         line.text.chars().filter(|c| !c.is_control()).map(step).sum()
     }
 
-    fn lay_out(&mut self, lines: &[Line]) -> Vec<Letter> {
-        self.try_lay_out(lines).unwrap_or_else(|()| {
+    fn lay_out(&mut self, signs: &[Sign], lines: &[Line]) -> Vec<Letter> {
+        self.try_lay_out(signs, lines).unwrap_or_else(|()| {
             // Old sizes may fill the sheet.
             self.clear();
-            self.try_lay_out(lines).unwrap_or_default()
+            self.try_lay_out(signs, lines).unwrap_or_default()
         })
     }
 
-    fn try_lay_out(&mut self, lines: &[Line]) -> Result<Vec<Letter>, ()> {
+    fn try_lay_out(&mut self, signs: &[Sign], lines: &[Line]) -> Result<Vec<Letter>, ()> {
         let mut all = Vec::new();
+        for sign in signs {
+            let size = sign.size.round().max(1.0);
+            let Some(cell) = self.sign(sign.path, size, sign.turn)? else { continue };
+            // Only whole rows of pixels are there or not.
+            let gone = (size * (1.0 - sign.share.clamp(0.0, 1.0))).round();
+            let cut = if gone > 0.0 { gone - cell.offset[1] } else { 0.0 };
+            let [wide, high] = cell.size.map(|side| side as f32);
+            let [left, top] = if sign.moves { sign.at } else { sign.at.map(f32::round) };
+            let whole = Letter {
+                place: [left + cell.offset[0], top + cell.offset[1] + cut, wide, high - cut],
+                color: sign.color,
+                from: [cell.from[0] as f32, cell.from[1] as f32 + cut],
+                shadow: 0,
+            };
+            if sign.shadow {
+                all.push(Letter { color: [0.0, 0.0, 0.0, sign.color[3] * 0.6], shadow: 1, ..whole });
+            }
+            all.push(whole);
+        }
         for line in lines {
             let size = line.size;
             let scale = PxScale::from(size * self.scale);
             let digit = self.digit * size;
-            let base = (line.at[1] + size * 0.95).round();
+            let base = line.at[1] + size * 0.95;
+            let base = if line.moves { base } else { base.round() };
             let mut x = if line.middle { -0.5 * self.wide(line) } else { 0.0 };
             let first = all.len();
             for c in line.text.chars() {
@@ -170,15 +247,12 @@ impl Sheet {
                     let id = known.unwrap_or_else(|| self.font.glyph_id('?'));
                     let own = self.font.as_scaled(scale).h_advance(id);
                     let step = if c.is_ascii_digit() { digit } else { own };
-                    let quarters = ((line.at[0] + x + (step - own) / 2.0) * 4.0).round();
-                    if let Some(cell) = self.draw(id, size, quarters.rem_euclid(4.0) as u8)? {
+                    let left = line.at[0] + x + (step - own) / 2.0;
+                    let quarters = (left * 4.0).round();
+                    let (left, quarter) = if line.moves { (left, 0) } else { ((quarters / 4.0).floor(), quarters.rem_euclid(4.0) as u8) };
+                    if let Some(cell) = self.draw(id, size, quarter)? {
                         all.push(Letter {
-                            place: [
-                                (quarters / 4.0).floor() + cell.offset[0],
-                                base + cell.offset[1],
-                                cell.size[0] as f32,
-                                cell.size[1] as f32,
-                            ],
+                            place: [left + cell.offset[0], base + cell.offset[1], cell.size[0] as f32, cell.size[1] as f32],
                             color: line.color,
                             from: cell.from.map(|at| at as f32),
                             shadow: 0,
@@ -188,7 +262,9 @@ impl Sheet {
                 }
             }
             // All shadows come first, so that none falls on a letter next to it.
-            let dark = [0.0, 0.0, 0.0, line.color[3] * 0.85];
+            // Dark letters stand on something light, where one would only smudge them.
+            let light = line.color[..3].iter().copied().fold(0.0, f32::max);
+            let dark = [0.0, 0.0, 0.0, line.color[3] * 0.85 * (light * 4.0).min(1.0)];
             let shadows: Vec<Letter> = all[first..].iter().map(|&letter| Letter { color: dark, shadow: 1, ..letter }).collect();
             all.splice(first..first, shadows);
         }
@@ -196,9 +272,62 @@ impl Sheet {
     }
 }
 
+/// Pixels around a shape that its shadow needs.
+fn edge(soft: f32) -> usize {
+    (soft * 2.5).ceil() as usize
+}
+
+/// Draws the outline of a sign with so many pixels on each side. See [`Sign::path`].
+fn trace(path: &str, size: f32, turn: f32, shape: &mut Rasterizer) {
+    let (sin, cos) = turn.sin_cos();
+    let (scale, half) = (size / 100.0, 0.5 * size);
+    let mut numbers: Vec<f32> = Vec::new();
+    let (mut command, mut start, mut at) = (' ', point(0.0, 0.0), point(0.0, 0.0));
+    let words = path.split_whitespace().flat_map(|word| word.split_inclusive(|c: char| c.is_ascii_alphabetic()));
+    // A command may stand right behind a number.
+    let words = words.flat_map(|word| {
+        let (number, command) = word.split_at(word.trim_end_matches(|c: char| c.is_ascii_alphabetic()).len());
+        [number, command]
+    });
+    for word in words.filter(|word| !word.is_empty()) {
+        match word.parse::<f32>() {
+            Ok(number) => numbers.push(number * scale),
+            Err(_) => {
+                command = word.chars().next().unwrap_or(' ');
+                if command == 'Z' {
+                    shape.draw_line(at, start);
+                    at = start;
+                }
+                continue;
+            }
+        }
+        let p = |i: usize| {
+            let (x, y) = (numbers[i] - half, numbers[i + 1] - half);
+            point(half + x * cos - y * sin, half + x * sin + y * cos)
+        };
+        match (command, numbers.len()) {
+            ('M', 2) => (start, at) = (p(0), p(0)),
+            ('L', 2) => {
+                shape.draw_line(at, p(0));
+                at = p(0);
+            }
+            ('Q', 4) => {
+                shape.draw_quad(at, p(0), p(2));
+                at = p(2);
+            }
+            ('C', 6) => {
+                shape.draw_cubic(at, p(0), p(2), p(4));
+                at = p(4);
+            }
+            _ => continue,
+        }
+        numbers.clear();
+    }
+}
+
 /// Spreads each dot over its neighbours, in both directions.
 fn blur(dots: &[f32], wide: usize, soft: f32) -> Vec<f32> {
-    let reach = (soft * 2.5).ceil() as isize;
+    let reach = edge(soft) as isize;
     let weights: Vec<f32> = (-reach..=reach).map(|i| (-0.5 * (i as f32 / soft).powi(2)).exp()).collect();
     let sum: f32 = weights.iter().sum();
     let high = dots.len() / wide;
@@ -216,7 +345,7 @@ fn blur(dots: &[f32], wide: usize, soft: f32) -> Vec<f32> {
     along(&along(dots, [1, 0]), [0, 1])
 }
 
-/// Draws text with the font in the assets.
+/// Draws signs, and text with the font in the assets.
 pub struct Letters {
     sheet: Sheet,
     pub texture: Texture,
@@ -232,8 +361,8 @@ impl Letters {
         Ok(Self { sheet, texture })
     }
 
-    pub fn lay_out(&mut self, gpu: &Gpu, lines: &[Line]) -> Vec<Letter> {
-        let letters = self.sheet.lay_out(lines);
+    pub fn lay_out(&mut self, gpu: &Gpu, signs: &[Sign], lines: &[Line]) -> Vec<Letter> {
+        let letters = self.sheet.lay_out(signs, lines);
         if std::mem::take(&mut self.sheet.changed) {
             gpu.upload(&self.texture.texture, 0, 0, [SIDE as u32; 2], bytemuck::cast_slice(&self.sheet.texels));
         }
@@ -251,12 +380,12 @@ mod tests {
     }
 
     fn line(size: f32, text: &str) -> Line {
-        Line { at: [10.0, 20.0], size, color: [1.0; 4], middle: false, text: text.into() }
+        Line { at: [10.0, 20.0], size, color: [1.0; 4], middle: false, moves: false, text: text.into() }
     }
 
     /// The letters without their shadows.
     fn seen(sheet: &mut Sheet, size: f32, text: &str) -> Vec<Letter> {
-        sheet.lay_out(&[line(size, text)]).into_iter().filter(|letter| letter.shadow == 0).collect()
+        sheet.lay_out(&[], &[line(size, text)]).into_iter().filter(|letter| letter.shadow == 0).collect()
     }
 
     #[test]
@@ -280,11 +409,43 @@ mod tests {
     #[test]
     fn letters_have_smooth_edges_and_a_shadow_below_them() {
         let mut sheet = sheet();
-        let both = sheet.lay_out(&[line(16.0, "Sg")]);
+        let both = sheet.lay_out(&[], &[line(16.0, "Sg")]);
         assert_eq!(both.iter().map(|letter| letter.shadow).collect::<Vec<_>>(), [1, 1, 0, 0]);
         let grey = sheet.texels.iter().filter(|texel| (1..255).contains(&texel[0])).count();
         assert!(grey > 20, "{grey}");
         assert!(sheet.texels.iter().all(|texel| texel[0] < 128 || texel[1] > 0));
+    }
+
+    #[test]
+    fn a_sign_has_holes_and_fills_from_the_bottom() {
+        const FRAME: &str = "M0 0L100 0L100 100L0 100ZM25 25L25 75C25 75 75 75 75 75Q75 50 75 25Z";
+        let mut sheet = sheet();
+        let sign =
+            |share: f32| Sign { at: [10.0, 20.0], size: 40.0, color: [1.0; 4], share, shadow: true, moves: false, turn: 0.0, path: FRAME };
+        let both = sheet.lay_out(&[sign(1.0)], &[]);
+        assert_eq!(both.iter().map(|part| part.shadow).collect::<Vec<_>>(), [1, 0]);
+        let [x, y] = both[1].from.map(|at| at as usize + edge(2.0));
+        let cover = |right: usize, down: usize| sheet.texels[(y + down) * SIDE + x + right][0];
+        assert_eq!([cover(0, 0), cover(5, 20), cover(20, 20), cover(39, 39)], [255, 255, 0, 255]);
+        // The upper edge moves down, and the lower one stays.
+        let half = sheet.lay_out(&[sign(0.5)], &[])[1];
+        assert_eq!(half.place[1], 40.0);
+        assert_eq!(half.place[1] + half.place[3], both[1].place[1] + both[1].place[3]);
+        assert_eq!(half.from[1] as usize, y + 20);
+    }
+
+    #[test]
+    fn what_moves_with_the_world_does_not_snap_to_pixels() {
+        let mut sheet = sheet();
+        let mut left = |moves: bool, x: f32| {
+            let sign =
+                Sign { at: [x, 20.0], size: 20.0, color: [1.0; 4], share: 1.0, shadow: false, moves, turn: 0.0, path: "M0 0L99 0L99 99Z" };
+            let line = Line { at: [x, 20.0], moves, ..line(16.0, "E") };
+            sheet.lay_out(&[sign], &[line]).into_iter().filter(|part| part.shadow == 0).map(|part| part.place[0]).collect::<Vec<_>>()
+        };
+        let (still, moved) = (left(true, 10.0), left(true, 10.4));
+        assert!(still.iter().zip(&moved).all(|(a, b)| (b - a - 0.4).abs() < 1e-4), "{still:?} {moved:?}");
+        assert!(left(false, 10.4).iter().all(|x| x.fract() == 0.0));
     }
 
     #[test]

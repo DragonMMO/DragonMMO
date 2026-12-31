@@ -116,6 +116,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
                 sheep: &sheep,
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             });
         }

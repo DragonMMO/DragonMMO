@@ -562,6 +562,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 sheep: &sheep,
                 fires: &fires,
                 burns: Some(&burns),
+                signs: &[],
                 text: &[],
             });
             if tick >= first && shown < count && tick - first >= shown * (ticks - first) / (count - 1) {

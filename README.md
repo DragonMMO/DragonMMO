@@ -105,7 +105,7 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. Hold E to catch the sheep you look at and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. A small symbol shows where a flock of sheep is, and turns into the E key when you look at one that is close enough. Hold E to grab that sheep and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
 
 The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
 

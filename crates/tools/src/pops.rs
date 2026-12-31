@@ -90,6 +90,7 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
                     sheep: &[],
                     fires: &[],
                     burns: None,
+                    signs: &[],
                     text: &[],
                 });
             }
@@ -120,6 +121,7 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
                 sheep: &[],
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             });
         }

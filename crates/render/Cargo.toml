@@ -11,6 +11,7 @@ publish.workspace = true
 dragon_core.workspace = true
 world.workspace = true
 ab_glyph = "0.2.33"
+ab_glyph_rasterizer = "0.1.10"
 bytemuck.workspace = true
 glam.workspace = true
 png.workspace = true

@@ -283,6 +283,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
             sheep: &sheep,
             fires: &fires,
             burns: Some(&game.burns),
+            signs: &[],
             text: &[],
         });
         table.took(tick, "draw", next);

@@ -238,6 +238,13 @@ impl Island {
         crags.fold(ground, f64::max)
     }
 
+    /// Whether the ground is between two points. Crags and trees don't count.
+    pub fn hides(&self, from: DVec3, to: DVec3) -> bool {
+        let steps = (from.distance(to) / 12.0).ceil().clamp(2.0, 96.0) as u32;
+        let mut between = (1..steps).map(|i| from.lerp(to, f64::from(i) / f64::from(steps)));
+        between.any(|p| p.y < f64::from(self.height(p.x, p.z)) && !self.in_cave(p))
+    }
+
     pub fn place(&self, name: &str) -> Option<DVec3> {
         let place = self.info.places.iter().find(|place| place.name == name)?;
         Some(Vec3::from(place.at).as_dvec3())

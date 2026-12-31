@@ -1,0 +1,157 @@
+"""Draws the symbols on the screen as outlines, and writes them to crates/client/src/symbols.rs.
+
+Run it from the project folder: python art/symbols/make.py [picture.png]
+With a file name it also shows all symbols in three sizes, which needs FFmpeg.
+
+A symbol is a list of pieces on a square of 100 units, with x to the right and y down. `solid` turns a piece the
+right way round, or the other way for a hole. Pieces may overlap.
+"""
+import math
+import subprocess
+import sys
+
+TARGET = "crates/client/src/symbols.rs"
+
+
+def number(v):
+    text = f"{v:.1f}"
+    return text[:-2] if text.endswith(".0") else text
+
+
+def flat(cmds, n=14):
+    """The outlines as many short lines."""
+    subs, cur, p = [], [], (0, 0)
+    for c, *a in cmds:
+        end = tuple(a[-2:])
+        if c == "M":
+            if cur:
+                subs.append(cur)
+            cur = [end]
+        elif c == "L":
+            cur.append(end)
+        else:
+            x1, y1, x2, y2 = a[:4] if c == "C" else (
+                p[0] + (a[0] - p[0]) * 2 / 3, p[1] + (a[1] - p[1]) * 2 / 3,
+                end[0] + (a[0] - end[0]) * 2 / 3, end[1] + (a[1] - end[1]) * 2 / 3)
+            for i in range(1, n + 1):
+                t, u = i / n, 1 - i / n
+                cur.append(tuple(u**3 * p[k] + 3 * u * u * t * (x1, y1)[k] + 3 * u * t * t * (x2, y2)[k] + t**3 * end[k] for k in (0, 1)))
+        p = end
+    return subs + [cur]
+
+
+def area(points):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1])) / 2
+
+
+def back(cmds):
+    """The same outline the other way round."""
+    ends = [c[-2:] for c in cmds]
+    out = [("M", *ends[-1])]
+    for i in range(len(cmds) - 1, 0, -1):
+        c, *a = cmds[i]
+        bends = {"L": [], "Q": a[:2], "C": a[2:4] + a[:2]}[c]
+        out.append((c, *bends, *ends[i - 1]))
+    return out
+
+
+def solid(cmds, hole=False):
+    return cmds if (area(flat(cmds)[0]) > 0) != hole else back(cmds)
+
+
+def path(text):
+    """Reads an outline as SVG pictures have it, with M, L, Q and C."""
+    words, out, i, long = text.split(), [], 0, {"M": 2, "L": 2, "Q": 4, "C": 6}
+    while i < len(words):
+        c, i = words[i], i + 1
+        while i < len(words) and words[i] not in long:
+            out.append((c, *map(float, words[i:i + long[c]])))
+            i += long[c]
+    return out
+
+
+def box(left, top, right, bottom, r, hole=False):
+    """A rectangle with round corners."""
+    k = r * 0.45
+    return solid(path(f"M {left + r} {top} L {right - r} {top} C {right - k} {top} {right} {top + k} {right} {top + r} "
+                      f"L {right} {bottom - r} C {right} {bottom - k} {right - k} {bottom} {right - r} {bottom} "
+                      f"L {left + r} {bottom} C {left + k} {bottom} {left} {bottom - k} {left} {bottom - r} "
+                      f"L {left} {top + r} C {left} {top + k} {left + k} {top} {left + r} {top}"), hole)
+
+
+def puffs(x, y, wide, high, count, out):
+    """Wool: soft bumps around an ellipse."""
+    at = lambda i: (x + wide * math.cos(math.radians(360 * i / count + 200)), y + high * math.sin(math.radians(360 * i / count + 200)))
+    points = [at(i) for i in range(count + 1)]
+    cmds = [("M", *points[0])]
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        dx, dy = (by - ay) * out, (ax - bx) * out
+        cmds.append(("C", ax + dx, ay + dy, bx + dx, by + dy, bx, by))
+    return solid(cmds)
+
+
+def sheep():
+    head = path("M 27 27 C 33 33 32 45 26 52 C 21 58 11 63 6 59 C 1 55 4 47 8 41 C 12 34 19 23 27 27")
+    legs = [box(x, 55, x + 8.5, y, 3.5) for x, y in ((39, 92), (51, 88), (66, 88), (77.5, 92))]
+    return [puffs(60, 42, 29, 20, 9, 0.62), *legs, solid(head)]
+
+
+SYMBOLS = [
+    ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
+    ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
+    ("SHEEP", "", sheep()),
+]
+
+
+def written(pieces):
+    out = ""
+    for cmds in pieces:
+        last = None
+        for c, *a in cmds:
+            out += (c if c != last else " ") + " ".join(map(number, a))
+            last = c
+        out += "Z"
+    return out
+
+
+def cover(pieces, size, fine=6):
+    """How much of each pixel is covered."""
+    n = size * fine
+    edges = [(a[0] * n / 100, a[1] * n / 100, b[0] * n / 100, b[1] * n / 100)
+             for cmds in pieces for sub in flat(cmds) for a, b in zip(sub, sub[1:] + sub[:1]) if a[1] != b[1]]
+    out = [[0.0] * size for _ in range(size)]
+    for row in range(n):
+        y, winds = row + 0.5, 0
+        hits = sorted((x0 + (x1 - x0) * (y - y0) / (y1 - y0), 1 if y1 > y0 else -1) for x0, y0, x1, y1 in edges if min(y0, y1) <= y < max(y0, y1))
+        for (x, way), (after, _) in zip(hits, hits[1:]):
+            winds += way
+            if winds:
+                left, right = max(x, 0) / fine, min(after, n) / fine
+                for at in range(int(left), min(int(right) + 1, size)):
+                    out[row // fine][at] += max(0, min(right, at + 1) - max(left, at)) / fine
+    return out
+
+
+def show(file, sizes=(160, 48, 30)):
+    behind, front = (66, 84, 72), (247, 244, 235)
+    wide, high = len(SYMBOLS) * 180 + 20, sum(sizes) + 14 * (len(sizes) + 1)
+    picture = [[behind] * wide for _ in range(high)]
+    for i, (_, _, pieces) in enumerate(SYMBOLS):
+        top = 14
+        for size in sizes:
+            for y, line in enumerate(cover(pieces, size)):
+                for x, share in enumerate(line):
+                    picture[top + y][20 + i * 180 + (160 - size) // 2 + x] = tuple(round(b + (f - b) * min(share, 1)) for b, f in zip(behind, front))
+            top += size + 14
+    raw = bytes(v for line in picture for pixel in line for v in pixel)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{wide}x{high}", "-i", "-", "-frames:v", "1", file],
+                   input=raw, check=True)
+
+
+text = "//! The symbols on the screen. `python art/symbols/make.py` writes this file, so change them there.\n\n"
+for name, about, pieces in SYMBOLS:
+    text += (f"/// {about}\n" if about else "") + f'pub const {name}: &str = "{written(pieces)}";\n'
+with open(TARGET, "w", encoding="utf8", newline="\n") as file:
+    file.write(text)
+if len(sys.argv) > 1:
+    show(sys.argv[1])

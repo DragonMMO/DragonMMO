@@ -64,13 +64,15 @@ Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `so
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
 - **Teach a key a few times,** then stop. Only what one can do right here shows every time.
-- **Keep the middle free.** Keys are at the bottom, and what one can do right here is just below the dragon. If something does need a bar or a symbol, it goes into a lower corner. A place name may be large, for a few seconds.
-- **No boxes over the game.** Text has a soft shadow and, if it needs more, a dark shade without a visible edge.
+- **Keep the middle free.** Keys are at the bottom, and what one can do with what the dragon has is just below it. If something does need a bar or a symbol, it goes into a lower corner. A place name may be large, for a few seconds.
+- **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It is hidden behind hills, gone from afar, and never there with the free camera.
+- **No boxes over the game,** except a small one around a key. Text has a soft shadow and, if it needs more, a dark shade without a visible edge.
 - **Menus leave the game in view.** They are on the left, over a shade that fades out to the right. Only pages full of pictures or text darken the whole screen.
 - **Plain shapes:** flat areas, thin lines, symbols in one colour. No parchment, wood, metal frames, gloss or glow.
 - **One accent colour, for what is selected or matters now.** A shape, a place or a word always says the same.
 - **Few words.** Titles and menu entries are one to three words, in capitals.
 - **Calm.** Nothing bounces, blinks, flies in or pushes other things aside.
+- **Symbols** are clear at 30 pixels. They come from [make.py](../art/symbols/make.py), which draws them as outlines, so they are sharp on every screen.
 
 These sizes are for a screen 1080 pixels high, and scale with the height.
 

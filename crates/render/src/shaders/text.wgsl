@@ -1,5 +1,5 @@
 //use shared
-// Letters from the sheet, pixel for pixel.
+// Letters and signs from the sheet, pixel for pixel.
 
 @group(1) @binding(0) var letters: texture_2d<f32>;
 
@@ -28,6 +28,12 @@ fn vertex(
 
 @fragment
 fn fragment(seen: Seen) -> @location(0) vec4f {
-    let cover = textureLoad(letters, vec2i(seen.at), 0);
+    // What moves with the world lies between the pixels of the sheet. All else lies on them, and stays as it is.
+    let low = floor(seen.at - 0.5);
+    let part = seen.at - 0.5 - low;
+    let at = vec2i(low);
+    let upper = mix(textureLoad(letters, at, 0), textureLoad(letters, at + vec2i(1, 0), 0), part.x);
+    let lower = mix(textureLoad(letters, at + vec2i(0, 1), 0), textureLoad(letters, at + vec2i(1, 1), 0), part.x);
+    let cover = mix(upper, lower, part.y);
     return vec4f(seen.color.rgb, seen.color.a * select(cover.r, cover.g, seen.shadow == 1u));
 }

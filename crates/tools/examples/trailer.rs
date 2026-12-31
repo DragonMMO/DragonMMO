@@ -498,6 +498,7 @@ fn main() -> Result<()> {
                 sheep: &[],
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             };
             for _ in 0..if scout && take {

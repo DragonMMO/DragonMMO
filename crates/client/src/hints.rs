@@ -1,5 +1,6 @@
-//! What one can do right here, below the dragon in the picture, and what the dragon needs, in the
-//! lower corner. All of it fades in, stays for a moment and fades out again.
+//! What one can do with a sheep that the dragon carries, below it in the picture, and what the dragon needs, in the
+//! lower corner. All of it fades in, stays for a moment and fades out again. How to get a sheep is in the world,
+//! see [`crate::marks`].
 
 use dragon_core::smoothstep;
 use protocol::{Dragon, Snapshot};
@@ -12,8 +13,9 @@ const GOES: f32 = 0.9;
 /// Whoever saw it a moment ago doesn't need it again. In seconds.
 const AGAIN: f32 = 6.0;
 
-const WHITE: [f32; 3] = [0.969, 0.957, 0.922];
-const AMBER: [f32; 3] = [1.0, 0.71, 0.18];
+/// `#F7F4EB` and `#FFB52E`, as light and not as numbers in a file, because the screen turns them into those.
+pub const WHITE: [f32; 3] = [0.930, 0.905, 0.831];
+pub const AMBER: [f32; 3] = [1.0, 0.462, 0.027];
 
 /// One hint, and how visible it is.
 #[derive(Default)]
@@ -46,7 +48,6 @@ impl Hint {
 }
 
 pub struct Hints {
-    catch: Hint,
     carry: Hint,
     hungry: Hint,
     /// Whether it already eats what it holds, whether the key was up since the catch, and for how long it is down.
@@ -61,7 +62,7 @@ impl Default for Hints {
     fn default() -> Self {
         // The first time counts as long ago.
         let new = || Hint { off: f32::MAX, ..Hint::default() };
-        Self { catch: new(), carry: new(), hungry: new(), eats: false, released: false, kept: 0.0, told: 1.0 }
+        Self { carry: new(), hungry: new(), eats: false, released: false, kept: 0.0, told: 1.0 }
     }
 }
 
@@ -73,7 +74,6 @@ impl Hints {
             return;
         };
         let holds = shown.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some_and(|(by, _)| by == me.id)));
-        self.catch.follow(me.prey.is_some() && !me.hunts && !holds, seconds);
         let carries = self.carries(holds, key, seconds);
         self.carry.follow(carries, seconds);
         // At a quarter, at a tenth, and when nothing is left.
@@ -114,18 +114,18 @@ impl Hints {
                 size,
                 color: hint.color(color),
                 middle: true,
+                moves: false,
                 text: text.into(),
             };
             lines.push(line(y, small, AMBER, key));
             lines.push(line(y + 1.25 * small, large, WHITE, word));
         };
-        add(&self.catch, 0.0, "HOLD E", "CATCH");
         add(&self.carry, -70.0, "E", "EAT");
         add(&self.carry, 70.0, "Q", "DROP");
         if self.hungry.share > 0.0 {
             let size = (24.0 * scale).max(least).round();
             let at = [40.0 * scale, height - 40.0 * scale - 1.3 * size];
-            lines.push(Line { at, size, color: self.hungry.color(AMBER), middle: false, text: "HUNGRY".into() });
+            lines.push(Line { at, size, color: self.hungry.color(AMBER), middle: false, moves: false, text: "HUNGRY".into() });
         }
         lines
     }

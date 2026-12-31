@@ -25,7 +25,7 @@ use crate::shader::{Bound, Builder, Compute, Draw, Look, group};
 use crate::sky;
 use crate::solids::{self, POINT};
 use crate::streams::PUFF;
-use crate::text::{LETTER, Letter, Letters, Line};
+use crate::text::{LETTER, Letter, Letters, Line, Sign};
 use crate::water::{self, RIPPLE, WAVES};
 
 /// Columns, rows and slices of the haze in front of the camera.
@@ -110,6 +110,8 @@ pub struct Frame<'a> {
     pub fires: &'a [Fire],
     /// What burned so far, if anything did.
     pub burns: Option<&'a Burns>,
+    /// Shapes on the screen, and text in front of them.
+    pub signs: &'a [Sign],
     pub text: &'a [Line],
 }
 
@@ -1703,7 +1705,7 @@ impl Renderer {
         run(encoder, &programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
         fill(encoder, &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
 
-        let letters = self.letters.lay_out(gpu, frame.text);
+        let letters = self.letters.lay_out(gpu, frame.signs, frame.text);
         let count = letters.len().min(8192);
         if count > 0 {
             gpu.write(&self.letter_buffer, &letters[..count]);

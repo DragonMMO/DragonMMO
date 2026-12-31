@@ -9,7 +9,7 @@ use winit::keyboard::KeyCode;
 pub const HELP: &[&str] = &[
     "Mouse\twhere to go (click to start, Esc to stop)",
     "Left button\tbreathe fire",
-    "E\thold to catch a sheep and eat it, release to carry it",
+    "E\thold to grab a sheep and eat it, release to carry it",
     "Q\tdrop it, or toss it up",
     "Right button\tlook around",
     "On the ground",

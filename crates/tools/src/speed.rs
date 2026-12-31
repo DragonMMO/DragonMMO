@@ -93,6 +93,7 @@ pub fn pace(slower: f32) -> Result<(), Box<dyn Error>> {
                 sheep: &[],
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             });
             renderer.wait();
@@ -167,6 +168,7 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
             sheep: &[],
             fires: &[],
             burns: None,
+            signs: &[],
             text: &[],
         };
         let start = Instant::now();
@@ -243,6 +245,7 @@ pub fn hours() -> Result<(), Box<dyn Error>> {
                 sheep: &[],
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             });
             renderer.wait();
@@ -295,6 +298,7 @@ pub fn measure() -> Result<(), Box<dyn Error>> {
                 sheep: &[],
                 fires: &[],
                 burns: None,
+                signs: &[],
                 text: &[],
             });
             let work = start.elapsed().as_secs_f32() * 1000.0;

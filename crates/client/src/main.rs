@@ -5,7 +5,9 @@ mod game;
 mod hints;
 mod keys;
 mod link;
+mod marks;
 mod sound;
+mod symbols;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -27,6 +29,7 @@ use eye::{Eye, Followed};
 use game::Game;
 use hints::Hints;
 use keys::Held;
+use marks::Marks;
 use sound::{Audio, Cue};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -67,6 +70,7 @@ struct Playing {
     eye: Eye,
     held: Held,
     hints: Hints,
+    marks: Marks,
     quality: Quality,
     looking: bool,
     /// Whether the dragon was in the air in the last picture.
@@ -169,6 +173,7 @@ impl Playing {
             eye: Eye::new(out.x.atan2(-out.z)),
             held: Held::default(),
             hints: Hints::default(),
+            marks: Marks::default(),
             quality,
             looking: false,
             flies: false,
@@ -384,7 +389,14 @@ impl Playing {
         let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
-        let text = self.text(&shown);
+        // The free camera is for looking at the island.
+        let size = self.window.inner_size();
+        let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
+        let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
+        let island = &self.game.scene.island;
+        self.marks.follow(steers, &shown, &camera, width / height, |at| island.hides(camera.eye, at), seconds as f32);
+        let (signs, words) = self.marks.draw(&camera, [width, height]);
+        let text = [words, self.text(&shown)].concat();
         self.window.pre_present_notify();
         self.renderer.draw(&Frame {
             camera,
@@ -395,6 +407,7 @@ impl Playing {
             sheep: &sheep,
             fires: &fires,
             burns: Some(&self.game.burns),
+            signs: &signs,
             text: &text,
         });
     }
@@ -407,7 +420,7 @@ impl Playing {
         let mut lines = Vec::new();
         let mut row = 0.0;
         let mut add = |text: String, color: [f32; 4]| {
-            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, middle: false, text });
+            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, middle: false, moves: false, text });
             row += 1.0;
         };
         if let Some((note, until)) = &self.note
