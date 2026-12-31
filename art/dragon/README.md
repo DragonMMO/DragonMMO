@@ -39,7 +39,7 @@ Eyes: the pupil is 0.036 of the texture wide (half width) on both adults and 0.0
 - Normal maps are OpenGL style (green up). For Unreal, turn on *Flip Green Channel*.
 - FBX cannot carry the `ORM` or `Transmission` maps: connect them in the engine material.
 - Left and right share the same texture space, so unique markings on one side need a second UV set.
-- When a wing is folded flat, its upper and lower skin cross in places. Folds that stay partly open avoid most of it.
+- Fold a wing so that all fingers hang below the forearm and the leading one is the lowest. In any other order the skin turns inside out and cuts through itself. When it is folded flat, its upper and lower side still touch in places, which only shows without back-face culling. `crates/rig/src/wings.rs` has the angles that the game uses.
 - Rebuilding overwrites the files here, including hand edits to `Dragon.blend`. Save edited versions under another name.
 
 Rebuild (needs Blender 5.2 and Rust). `build/retopo.npz` holds the chosen low-poly layout, so the result is the same every time:

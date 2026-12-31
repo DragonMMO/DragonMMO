@@ -10,22 +10,26 @@ use crate::{Body, Placed, Spring, airborne};
 /// How a closed wing lies along the flank: the way of a bone, and out of its upper side. These are for
 /// the right wing: upper arm, forearm, and the two bones of the skin behind the elbow.
 const CLOSED: [(&str, [Vec3; 2]); 4] = [
-    ("wing_upper", [Vec3::new(0.42, 0.30, 0.86), Vec3::new(0.80, 0.55, -0.25)]),
-    ("wing_forearm", [Vec3::new(0.10, 0.20, -0.97), Vec3::new(0.92, 0.35, 0.10)]),
-    ("wing_web_01", [Vec3::new(-0.02, -0.30, 0.93), Vec3::new(0.95, 0.20, 0.02)]),
-    ("wing_web_02", [Vec3::new(-0.10, -0.28, 0.95), Vec3::new(0.95, 0.20, 0.06)]),
+    ("wing_upper", [Vec3::new(0.55, 0.45, 0.70), Vec3::new(0.74, 0.61, -0.28)]),
+    ("wing_forearm", [Vec3::new(0.09, -0.01, -1.00), Vec3::new(0.99, 0.10, 0.07)]),
+    ("wing_web_01", [Vec3::new(-0.16, -0.35, 0.92), Vec3::new(0.71, 0.69, 0.11)]),
+    ("wing_web_02", [Vec3::new(-0.09, -0.21, 0.97), Vec3::new(0.73, 0.68, 0.06)]),
 ];
-/// The same for each part of a finger, from the innermost to the leading one, which lies on top.
+/// The same for each part of a finger, from the innermost to the leading one. All of them hang below the
+/// forearm, and the leading one is the lowest. In any other order the skin between them turns inside out
+/// and cuts through itself.
 fn closed_finger(finger: usize, part: usize) -> [Vec3; 2] {
-    let above = 3.0 - finger as f32;
-    let (down, out) = [(-0.05, 0.03), (-0.13, -0.02), (-0.22, -0.07)][part];
-    [Vec3::new(out + 0.012 * above, down - 0.085 * above, 1.0), Vec3::new(0.96, 0.26, 0.04)]
+    let next = finger as f32;
+    let (down, out) =
+        [(0.31 + 0.17 * next, 0.17 - 0.02 * next), (0.15 + 0.01 * next, 0.04), (0.13 - 0.07 * next, -0.11 - 0.01 * next)][part];
+    [Vec3::new(out, -down, 1.0), Vec3::new(0.94, 0.33, 0.09).lerp(Vec3::new(0.98, 0.17, 0.01), next / 3.0)]
 }
 
 /// How much of the twist of the wing each finger takes.
 const TWIST: [f32; 4] = [0.45, 0.55, 0.70, 0.90];
-/// Radians that the closed wings of a hatchling point farther outwards than those of an adult.
-const WIDER: f32 = 0.13;
+/// Radians that the closed wings of a hatchling point farther outwards than those of an adult: the forearm,
+/// and the fingers with the skin behind the elbow. More of these gets in the way of its hind legs.
+const WIDER: [f32; 2] = [0.22, 0.13];
 /// Radians that the second and third part of a finger bend for a push as strong as the weight.
 const BEND: [f32; 2] = [0.22, 0.16];
 
@@ -149,8 +153,10 @@ impl Wing {
         let fan = Fan::new(body, side);
         let laid = |part: &Part, turn: Quat| turn * Quat::IDENTITY.slerp(part.closed, shut);
         // Heads of the young sit between their closed wings, so these point a little outwards.
-        let wider = shut * anatomy.young() * [-WIDER, WIDER][side];
-        let wider = chest * Quat::from_rotation_y(wider) * chest.inverse();
+        let [wider, along] = WIDER.map(|angle| {
+            let angle = shut * anatomy.young() * [-angle, angle][side];
+            chest * Quat::from_rotation_y(angle) * chest.inverse()
+        });
         // A bone that hangs on another one.
         let hangs = |parent: Placed, start: usize, bone: usize| parent.at + parent.turn * ((rest[bone] - rest[start]) * anatomy.size);
 
@@ -161,7 +167,7 @@ impl Wing {
         placed[self.forearm.bone] = forearm;
         let (mut parent, mut start) = (upper, self.upper.bone);
         for (part, turn) in self.webs.iter().zip(fan.webs) {
-            let turn = laid(part, turn * Quat::from_axis_angle(part.lift, 0.12 * bend));
+            let turn = along * laid(part, turn * Quat::from_axis_angle(part.lift, 0.12 * bend));
             parent = Placed { turn, at: hangs(parent, start, part.bone) };
             start = part.bone;
             placed[part.bone] = parent;
@@ -179,7 +185,7 @@ impl Wing {
                 if j > 0 {
                     turn *= Quat::from_axis_angle(part.lift, BEND[j - 1] * bend);
                 }
-                parent = Placed { turn: wider * laid(part, turn), at: hangs(parent, start, part.bone) };
+                parent = Placed { turn: along * laid(part, turn), at: hangs(parent, start, part.bone) };
                 start = part.bone;
                 placed[part.bone] = parent;
             }

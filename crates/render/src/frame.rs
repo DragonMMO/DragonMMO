@@ -287,7 +287,8 @@ impl Programs {
             solid: build
                 .draw("solid", Look { targets: &GBUFFER, buffers: &[Some(POINT)], depth: nearer, cull: back, ..Default::default() }),
             solid_shadow: shadow("solid", &[Some(POINT)], None),
-            dragon: build.draw("dragon", Look { targets: &GBUFFER, buffers: &SKIN, depth: nearer, ..Default::default() }),
+            // The two sides of a folded wing touch in places. Without this, the inner one shows through.
+            dragon: build.draw("dragon", Look { targets: &GBUFFER, buffers: &SKIN, depth: nearer, cull: back, ..Default::default() }),
             dragon_shadow: shadow("dragon", &SKIN, None),
             nature: build.draw("nature", Look { targets: &GBUFFER, buffers: &[Some(CORNER)], depth: nearer, ..Default::default() }),
             nature_changing: build.draw(

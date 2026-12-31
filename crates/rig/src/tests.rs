@@ -2,6 +2,7 @@ use dragon_core::TICK;
 use flight::anatomy::{ADULT, HATCHLING, SCALE};
 use flight::{Around, Floor, Goal, Poses, Steer};
 use world::island::Island;
+use world::model::unpack_normal;
 use world::skin::Skin;
 
 use super::cast::{Actor, Cast};
@@ -149,6 +150,41 @@ fn heads_of_all_ages_have_room_between_closed_wings() {
         }
         println!("{mass} kg: {nearest:.2} sizes between its head and its wings");
         assert!(nearest > 0.12, "the wings of {mass} kg touch its head");
+    }
+}
+
+/// If the fingers close in the wrong order, the skin between them turns over and cuts through itself.
+#[test]
+fn the_skin_of_closed_wings_is_not_inside_out() {
+    let (skin, rig) = model();
+    let poses: Poses = world::read_text("../../assets/data/poses.ron").unwrap();
+    let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains("wing")).unwrap();
+    let faces = &skin.indices[part.first as usize..(part.first + part.count) as usize];
+    for (mass, female) in [(HATCHLING, false), (980.0, false), (ADULT, false), (ADULT, true)] {
+        let anatomy = Anatomy::new(mass);
+        let stance = cast::Stance { wings: [poses.folded; 2], ..Default::default() };
+        let bones = rig.bones(&anatomy, female, &stance.pose(&anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
+        // Where a corner is, and the way out of the skin there.
+        let place = |i: u32| {
+            let (corner, young) = (&skin.corners[i as usize], &skin.young[i as usize]);
+            let (at, out) =
+                if female { (skin.female[i as usize].position, skin.female[i as usize].normal) } else { (corner.position, corner.normal) };
+            let at = Vec3A::from(Vec3::from(at).lerp(young.position.into(), anatomy.young()));
+            let out = Vec3A::from(unpack_normal(out).lerp(unpack_normal(young.normal), anatomy.young()));
+            (0..4).fold((Vec3A::ZERO, Vec3A::ZERO), |sum, k| {
+                let (bone, much) = (&bones[usize::from(corner.bones[k])], f32::from(corner.weights[k]) / 255.0);
+                (sum.0 + bone.transform_point3a(at) * much, sum.1 + bone.matrix3 * out * much)
+            })
+        };
+        let (mut wrong, mut all) = (0.0, 0.0);
+        for face in faces.as_chunks::<3>().0 {
+            let [a, b, c] = [0, 1, 2].map(|k| place(face[k]));
+            let double = (b.0 - a.0).cross(c.0 - a.0);
+            all += double.length();
+            wrong += if double.dot(a.1 + b.1 + c.1) < 0.0 { double.length() } else { 0.0 };
+        }
+        println!("{mass} kg: {:.1}% of the skin of its closed wings is inside out", 100.0 * wrong / all);
+        assert!(wrong < 0.12 * all, "the closed wings of {mass} kg are folded in the wrong order");
     }
 }
 
