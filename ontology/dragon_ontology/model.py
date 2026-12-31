@@ -625,8 +625,15 @@ def parse_turtle(files: tuple[tuple[str, str], ...]) -> Graph:
     return graph
 
 
+def text_of(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise OntologyError(f"{path.name}: this isn't valid UTF-8: {error}") from error
+
+
 def read_turtle(folder: Path, pattern: str = "**/*.ttl") -> Graph:
-    return parse_turtle(tuple((path.name, path.read_text(encoding="utf-8")) for path in sorted(folder.glob(pattern))))
+    return parse_turtle(tuple((path.name, text_of(path)) for path in sorted(folder.glob(pattern))))
 
 
 def read_rules(o: Ontology, facts: Graph) -> None:
@@ -654,7 +661,7 @@ def load(root: Path) -> Ontology:
     o = Ontology(root, read_turtle(folder / "schema"), read_turtle(folder / "shapes"))
     read_rules(o, read_turtle(folder, "rules.ttl"))
     retired = folder / "retired.txt"
-    lines = retired.read_text(encoding="utf-8").splitlines() if retired.is_file() else []
+    lines = text_of(retired).splitlines() if retired.is_file() else []
     o.retired = tuple(line.strip() for line in lines if line.strip() and not line.startswith("#"))
     paths = sorted((folder / "data").rglob("*.jsonld"))
     if not paths:

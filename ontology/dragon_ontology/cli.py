@@ -221,7 +221,7 @@ def arguments(words: list[str] | None = None) -> argparse.Namespace:
     taken.add_argument("changes", type=Path, help="the file that the panel wrote")
     commands.add_parser("release", help="check that a build has nothing in it for developers, and that all of it is pushed")
     older = commands.add_parser("replay", help="play all recorded scenarios with an older version and with this one, and compare")
-    older.add_argument("version", nargs="?", default="before-ontology", help="a commit or a tag, usually `before-ontology`")
+    older.add_argument("version", nargs="?", default="main", help="a commit, a branch or a tag. Without one it is `main`")
     commands.add_parser("watch", help="check whenever a file is saved, and give new numbers to the running game")
     kinds = commands.add_parser("new", help="begin something new").add_subparsers(dest="kind", required=True)
     fresh = kinds.add_parser("system", help="a new step of a tick, with its entry and its file in Rust")

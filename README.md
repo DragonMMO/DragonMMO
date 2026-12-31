@@ -51,7 +51,7 @@ The game is two halves that only talk through messages, even in singleplayer. Th
       +-- render   everything on the GPU         +-- world    the land and its data
 ```
 
-It is written in Rust with our own engine on top of wgpu. What the game is made of, with every number and what it means, is in `ontology/`: **[look around in it](https://hmatt1.github.io/DragonMMO/)**. A build checks it and makes code from it. More in [Architecture](docs/1-architecture.md).
+It is written in Rust with our own engine on top of wgpu. What the game is made of, with every number and what it means, is in `ontology/`: **[look around in it](docs/site/index.html)**. A build checks it and makes code from it. More in [Architecture](docs/1-architecture.md).
 
 ## Modules
 

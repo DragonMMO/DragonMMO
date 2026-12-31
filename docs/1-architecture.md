@@ -27,7 +27,7 @@ There is no server program yet. When these pages say *server*, they mean the sim
 | Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, sheep, trout, time | Keys, camera, hotbar, hints, sound, dust, pictures |
 | Knows | All state, and what a save holds | The last two snapshots, and what it makes of them |
 
-Which side each system, each piece of state, each definition and each file belongs to is in the [code map](../CODEMAP.md#where-it-runs) and on the [site](https://hmatt1.github.io/DragonMMO/#sides). The build finds it out from the code. It also refuses a client that asks the simulation anything outside of `game.rs`, where the connection to a server would go.
+Which side each system, each piece of state, each definition and each file belongs to is in the [code map](../CODEMAP.md#where-it-runs) and on the [site](site/index.html#sides). The build finds it out from the code. It also refuses a client that asks the simulation anything outside of `game.rs`, where the connection to a server would go.
 
 Before there can be a server, this has to change:
 
@@ -97,7 +97,7 @@ What the game is made of is written down once, in `ontology/`, in formats that m
 ```
 
 - **Definitions are fixed**, and components hold only what changes. An entity is an id with components.
-- **Each system says what it reads and changes.** A test asks the compiled system what it can reach and compares. So the [site](https://hmatt1.github.io/DragonMMO/#systems) can show who changed something before a system sees it.
+- **Each system says what it reads and changes.** A test asks the compiled system what it can reach and compares. So the [site](site/index.html#systems) can show who changed something before a system sees it.
 - **The game doesn't know any of this.** At run time there are only plain Rust types and two text files, and it refuses those if somebody changed them by hand.
 
 [AGENTS.md](../AGENTS.md) says where each kind of change goes.

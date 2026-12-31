@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import Ontology, enforces, snake
+from .model import Ontology, enforces, snake, text_of
 from .rust import (
     CLIENT_DEFS,
     COMPONENTS,
@@ -119,7 +119,7 @@ def closes(code: str, at: int) -> int:
 
 def sources(root: Path, *folders: str) -> list[Source]:
     paths = [path for folder in folders or ("crates",) for path in sorted((root / folder).rglob("*.rs"))]
-    return [Source(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")) for path in paths]
+    return [Source(path.relative_to(root).as_posix(), text_of(path)) for path in paths]
 
 
 def functions(code: str) -> list[tuple[int, int]]:

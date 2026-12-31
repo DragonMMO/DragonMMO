@@ -5,7 +5,7 @@
 
 use std::f64::consts::TAU;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use defs::{Definitions, Flock};
 use dragon_core::glam::{DVec3, Vec3};
@@ -79,15 +79,32 @@ fn largest(world: &World) -> usize {
 /// How many tries run now, in all measures together.
 static RUNNING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
+/// One of the tries that run now. It makes room when it ends, also if it panics, or the others would wait forever.
+struct Turn;
+
+impl Turn {
+    /// Waits until a processor is free.
+    fn wait() -> Self {
+        let most = std::thread::available_parallelism().map_or(1, usize::from);
+        let (count, changed) = &RUNNING;
+        let count = count.lock().unwrap_or_else(PoisonError::into_inner);
+        *changed.wait_while(count, |count| *count >= most).unwrap_or_else(PoisonError::into_inner) += 1;
+        Self
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let (count, changed) = &RUNNING;
+        *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        changed.notify_one();
+    }
+}
+
 /// Waits until a processor is free, plays, and lets the next one go on.
 fn in_turn<T>(play: impl FnOnce() -> T) -> T {
-    let most = std::thread::available_parallelism().map_or(1, usize::from);
-    let (count, changed) = &RUNNING;
-    *changed.wait_while(count.lock().expect("a try panicked"), |count| *count >= most).expect("a try panicked") += 1;
-    let done = play();
-    *count.lock().expect("a try panicked") -= 1;
-    changed.notify_one();
-    done
+    let _turn = Turn::wait();
+    play()
 }
 
 /// Does something for each number, all at once. Each try has a pool of its own with one thread: a simulation also uses rayon,
@@ -443,4 +460,20 @@ fn duels(world: &World) -> Vec<Value> {
     all.extend(values(BitesThatLand, lands));
     all.push(Value { measure: HatchlingWins, age: Some(Hatchling), tries: vec![wins] });
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// More tries panic than there are processors. Each has to make room again, or the last one would wait forever.
+    #[test]
+    fn a_try_that_panics_makes_room_for_the_next() {
+        let most = std::thread::available_parallelism().map_or(1, usize::from);
+        for _ in 0..=most {
+            assert!(std::panic::catch_unwind(|| in_turn(|| panic!("this one is meant to"))).is_err());
+        }
+        assert_eq!(*RUNNING.0.lock().unwrap(), 0);
+        assert_eq!(in_turn(|| 5), 5);
+    }
 }

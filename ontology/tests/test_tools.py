@@ -137,3 +137,20 @@ def test_replays_say_what_is_missing(tmp_path: Path) -> None:
     (tmp_path / "assets/island").mkdir(parents=True)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     assert replay.compare(tmp_path, tmp_path / "target", "baseline") == (False, "git doesn't know baseline")
+
+
+def test_a_version_from_before_the_recorder_is_named(tmp_path: Path) -> None:
+    (tmp_path / "assets/island").mkdir(parents=True)
+    said = ["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "old"]
+    for command in (["init", "-q", "-b", "main"], said):
+        subprocess.run(["git", *command], cwd=tmp_path, check=True)
+    same, why = replay.compare(tmp_path, tmp_path / "target", "main")
+    assert not same and "main is older than the recorder in crates/sim/examples/record" in why
+    # The checkout that it made for that is gone again.
+    listed = subprocess.run(["git", "worktree", "list"], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
+    assert len(listed.splitlines()) == 1
+
+
+def test_a_replay_compares_with_main() -> None:
+    """Everybody has that. A tag may be in one fork only."""
+    assert cli.arguments(["replay"]).version == "main"

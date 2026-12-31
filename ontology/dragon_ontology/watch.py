@@ -28,8 +28,8 @@ def stamps(root: Path) -> dict[Path, tuple[int, int]]:
     for path in [*paths, *(folder / name for name in FILES)]:
         try:
             said = path.stat()
-        except FileNotFoundError:
-            # An editor may put a new file in the place of the old one, and be in the middle of that.
+        except OSError:
+            # An editor may put a new file in the place of the old one, and be in the middle of that. Or somebody else has it open.
             continue
         found[path] = (said.st_mtime_ns, said.st_size)
     return found
@@ -66,6 +66,8 @@ class Watch:
     ) -> None:
         self.root, self.find, self.quick, self.slow, self.write = root, find, quick, slow, write
         self.good: Ontology | None = None
+        # Why the last look came to no end. It may be over a moment later, without anyone saving a file.
+        self.blocked: str | None = None
 
     def different(self, files: dict[str, str]) -> list[str]:
         def same(path: Path, text: str) -> bool:
@@ -82,6 +84,22 @@ class Watch:
 
     def look(self, say: Callable[[str], None] = print) -> bool:
         """Checks everything once. Says whether the game may have what there is now."""
+        try:
+            good = self.check(say)
+        except OSError as error:
+            # Another program has a file open, such as an editor, a virus scanner, or the game that reads its numbers.
+            wrong = f"{error.strerror or error}: {error.filename or 'some file'}"
+            if wrong != self.blocked:
+                say(f"[WAIT] {wrong}. This tries again until it works.")
+            self.blocked = wrong
+            return False
+        except UnicodeDecodeError as error:
+            say(f"[FAIL] a file isn't valid UTF-8. The game keeps the numbers that it has: {error}")
+            good = False
+        self.blocked = None
+        return good
+
+    def check(self, say: Callable[[str], None]) -> bool:
         started = time.monotonic()
         # The code may have changed too since the last time.
         sides.reads.cache_clear()
@@ -100,10 +118,10 @@ class Watch:
             say(f"[WAIT] this changes Rust, so the game has to be built again: {', '.join(rust)}")
             say("       Run `uv run dragon-ontology build` and start the game again. Until then it keeps the numbers that it has.")
             return False
+        numbers = self.put(files)
         for line in changed(self.good, o):
             say(f"  {line}")
         self.good = o
-        numbers = self.put(files)
         took = f"{time.monotonic() - started:.1f} s"
         say(f"[PASS] {took}: {'the game can have the new numbers' if numbers else 'the game has all of it already'}")
         for path in self.put(self.slow(o)):
@@ -113,13 +131,15 @@ class Watch:
     def run(self) -> int:
         seen = stamps(self.root)
         print("Watching ontology/. Save a file there, and the running game gets the new numbers. Ctrl+C ends it.")
-        self.look()
-        sys.stdout.flush()
         try:
+            self.look()
             while True:
+                sys.stdout.flush()
                 time.sleep(LOOKS)
                 now = stamps(self.root)
                 if now == seen:
+                    if self.blocked:
+                        self.look()
                     continue
                 # Some editors save in several steps, and `apply` writes several files.
                 while True:
@@ -131,7 +151,6 @@ class Watch:
                 seen = now
                 print()
                 self.look()
-                sys.stdout.flush()
         except KeyboardInterrupt:
             print("\nNobody watches any more.")
             return 0

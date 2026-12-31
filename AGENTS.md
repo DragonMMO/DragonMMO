@@ -25,7 +25,7 @@ For people and for coding agents. It says how the code is built, and where each 
 
 Whatever is new begins in `ontology/` and ends in Rust, in this order. The build tells you what is missing.
 
-1. **Look first.** [CODEMAP.md](CODEMAP.md) and the [site](https://hmatt1.github.io/DragonMMO/) know every number, state and system. It may be there already, or be one number away.
+1. **Look first.** [CODEMAP.md](CODEMAP.md) and the [site](docs/site/index.html) know every number, state and system. It may be there already, or be one number away.
 2. **Say what it is**, in `ontology/schema`: a definition with its numbers, and state if something has to be remembered from tick to tick.
 3. **Say what is allowed**, in `ontology/shapes`: the least and the most of each number, and rules between them.
 4. **Give it values**, in `ontology/data`.
@@ -48,7 +48,7 @@ You need [uv](https://docs.astral.sh/uv/) besides Rust. Run these in `ontology/`
 | `uv run dragon-ontology apply ../tuned.json` | Takes over what the tune panel exported |
 | `uv run dragon-ontology watch` | Checks each time that you save a file, and gives new numbers to the running game. If something is wrong, it says what, and the game keeps the old ones |
 | `uv run dragon-ontology new system <name> ...` | Begins a system: its entry, its file in Rust and its name in `mod.rs`. `--help` lists what it wants to know |
-| `uv run dragon-ontology replay [version]` | Plays recorded scenarios with an older version and with this one, and compares every tick. `before-ontology` is the original game at `c34bd56` |
+| `uv run dragon-ontology replay [version]` | Plays recorded scenarios with an older version and with this one, and compares every tick. Without a version, the older one is `main` |
 | `uv run dragon-ontology release` | Builds the game without what developers need, and refuses it if something is left |
 | `uv run pytest` | Breaks the ontology in every way that a check knows, and looks if the build says so |
 
@@ -161,7 +161,7 @@ pub(crate) fn run(chill: Res<Chill>, mut all: Query<(&Body, &mut Needs)>) {
 }
 ```
 
-**6. That it works.** Build again. Then a test in `crates/sim/tests` lets one dragon swim and another one stand, and compares how full they are. `uv run dragon-ontology replay main` shows that only scenarios with swimming dragons changed, and the balance runs show whether anyone goes hungry now. The code map, the site, the tune panel and saves know about it without any more work.
+**6. That it works.** Build again. Then a test in `crates/sim/tests` lets one dragon swim and another one stand, and compares how full they are. `uv run dragon-ontology replay` shows that only scenarios with swimming dragons changed, and the balance runs show whether anyone goes hungry now. The code map, the site, the tune panel and saves know about it without any more work.
 
 ## Conventions
 
@@ -195,6 +195,6 @@ cargo test --release --workspace
 cargo run --release -p sim --example balance -- assets
 ```
 
-If a change isn't meant to be felt, `uv run dragon-ontology replay main` in `ontology` shows it for the simulation. After a change to a formula or a range, also
+If a change isn't meant to be felt, `uv run dragon-ontology replay` in `ontology` shows it for the simulation. After a change to a formula or a range, also
 run `cargo test --release -p client no_two -- --ignored`. It tries all pairs of numbers at the ends of their ranges, which takes about ten minutes.
 Say what you didn't test. The tests don't look at the picture, and nobody but you plays it.

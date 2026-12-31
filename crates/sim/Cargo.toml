@@ -20,6 +20,11 @@ postcard.workspace = true
 rayon.workspace = true
 serde.workspace = true
 
+[[example]]
+name = "balance"
+# Its own tests run with all others. Without this, Cargo only builds it.
+test = true
+
 [dev-dependencies]
 # Names of components, for what a broken contract says.
 bevy_ecs = { workspace = true, features = ["debug"] }

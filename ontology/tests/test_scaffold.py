@@ -95,6 +95,13 @@ def test_what_can_not_work_is_refused(one: scaffold.Wanted, expected: str) -> No
         scaffold.system(real(), one)
 
 
+def test_a_component_that_nobody_has_is_named(copy: Copy) -> None:
+    """It looked for an entity that has it, forever."""
+    copy.append("ontology/schema/state.ttl", 'dragon:Scars a owl:Class ; rdfs:subClassOf dragon:Component ; rdfs:comment "Old wounds." .')
+    with pytest.raises(OntologyError, match="no entity has the component Scars: add it to dragon:has"):
+        scaffold.system(load(copy.root), wanted(writes=["Scars"]))
+
+
 def test_a_retired_name_stays_retired(copy: Copy) -> None:
     copy.append("ontology/retired.txt", "System_Chill")
     with pytest.raises(OntologyError, match="was retired"):

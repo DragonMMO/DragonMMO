@@ -7,7 +7,7 @@ description: Change, tune or add a number of DragonMMO, such as damage, speed, h
 
 Read [AGENTS.md](../../../AGENTS.md) first, above all *Ontology first* and *Where to make a change*. It is the only description. This only says what is easy to get wrong.
 
-**First look whether the number is there.** Search `ontology/schema` or the [site](https://hmatt1.github.io/DragonMMO/) for what it does, and not only for its name. `moreMeans` says what happens with more of it.
+**First look whether the number is there.** Search `ontology/schema` or the [site](../../../docs/site/index.html) for what it does, and not only for its name. `moreMeans` says what happens with more of it.
 
 **To change one:** edit its value in `ontology/data`. Never edit `assets/data`. With `uv run dragon-ontology watch` in `ontology/`, the running game takes it as soon as you save.
 

@@ -66,6 +66,10 @@ def check(o: Ontology, wanted: Wanted) -> None:
         known("system", [wanted.after], [system_name(system) for system in o.systems()])
     state = [cls.name for cls in o.of_root("Component", "WorldState")]
     known("state", [*wanted.reads, *wanted.writes], state)
+    owned = {name for entity in o.entities.values() for name in [*entity.has, *entity.may_have]}
+    for name in [*wanted.reads, *wanted.writes]:
+        if o.classes[name].root == "Component" and name not in owned:
+            raise OntologyError(f"no entity has the component {name}: add it to dragon:has of one in ontology/schema/state.ttl")
     known("definition for the simulation", wanted.uses, [cls.name for cls in definitions(o, client=False)])
     known("entity", [*wanted.spawns, *wanted.removes], list(o.entities))
     if both := sorted(set(wanted.reads) & set(wanted.writes)):

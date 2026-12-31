@@ -22,7 +22,7 @@ All of this is from this repository, and most of it was found while the numbers 
 
 Plain data files with Rust types are simpler, and the game had them. They catch a misspelled name. They don't know that toasted meat has to be worth more than raw meat, that a number is in body lengths, which system uses it, or that a key is taken. One can write a check for each of these by hand. Then the meaning is in the checks, and again in the comments, the docs and the panel that changes numbers, and these drift apart.
 
-With one description, the rest follows from it: the Rust types, the checks, the ranges and the help of the F8 panel, the [code map](../CODEMAP.md), the [rules](RULES.md) and the [site](https://hmatt1.github.io/DragonMMO/).
+With one description, the rest follows from it: the Rust types, the checks, the ranges and the help of the F8 panel, the [code map](../CODEMAP.md), the [rules](RULES.md) and the [site](site/index.html).
 
 The formats are standards, OWL for the words, SHACL for the limits and JSON-LD for the content. Nobody has to learn all of them: a new entry looks like the one above it. They are there because other tools can read them, and because we didn't have to invent a language of our own.
 

@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 RECORD = ["-p", "sim", "--example", "record"]
+RECORDER = "crates/sim/examples/record"
 
 
 def run(command: list[str], where: Path, target: Path) -> subprocess.CompletedProcess[str]:
@@ -44,6 +45,8 @@ def compare(root: Path, target: Path, version: str) -> tuple[bool, str]:
     if made.returncode:
         return False, made.stderr
     try:
+        if not (old / RECORDER).is_dir():
+            return False, f"{version} is older than the recorder in {RECORDER}, so it can't play the scenarios: name a later version"
         before, now = target / "replay/before", target / "replay/now"
         for checkout, builds, to in ((old, target / "replay-old", before), (root, target / "replay-new", now)):
             if wrong := record(checkout, builds, island, to):
