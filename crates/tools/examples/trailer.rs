@@ -429,6 +429,9 @@ fn main() -> Result<()> {
                         reserve: player.body.reserve,
                         breath: Vec3::ZERO,
                         fuel: 1.,
+                        prey: None,
+                        hunts: false,
+                        fed: 1.,
                         style: flight::Style::Poses,
                     };
                     camera = eye.look(&eye::Followed::new(Some(&dragon)), island, 1. / 60.);
@@ -445,6 +448,7 @@ fn main() -> Result<()> {
                     at: pose.position,
                     young: player.anatomy.young(),
                     female: actor.female,
+                    toasted: 0.0,
                     bones,
                 });
             }

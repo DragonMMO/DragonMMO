@@ -12,6 +12,7 @@
     walk: 0.9,
     trot: 2.4,      // on the way home
     run: 9.5,
+    tires: 16.0,    // seconds of running until they are out of breath
     room: 1.7,      // metres that they like to keep between each other
     // Metres to an adult dragon. Smaller ones may come closer, and faster ones seem nearer than they are.
     notice: 230.0,  // they look up

@@ -8,23 +8,23 @@
 
 use std::f32::consts::{PI, TAU};
 
-use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3};
+use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{lerp, smoothstep};
+pub use protocol::sheep::LAMB;
 use protocol::sheep::{Doing, Kind, Sheep, turn};
 use world::skin::Skin;
 
 use crate::Spring;
 use crate::cast::Shown;
+use crate::limp;
 
-/// How long a lamb is, compared with an adult. The model holds it at the size of one.
-pub const LAMB: f32 = 0.56;
 /// Farther away than this, one is too small to see.
 pub const SEEN: f64 = 900.0;
 
 /// From the hips to the head. Each one hangs on the one before.
 const CHAIN: [&str; 8] = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "neck_02", "neck_03", "head"];
 const CHEST: usize = 3;
-const NECK: usize = 4;
+pub(crate) const NECK: usize = 4;
 const HEAD: usize = 7;
 /// Upper leg, lower leg, cannon and hoof: in front right and left, and then behind.
 const LEGS: [[&str; 4]; 4] = [
@@ -67,7 +67,7 @@ fn gait(pace: f32) -> Gait {
 }
 
 /// Nose down and to the right, in radians.
-fn bend(down: f32, right: f32) -> Quat {
+pub(crate) fn bend(down: f32, right: f32) -> Quat {
     Quat::from_rotation_y(-right) * Quat::from_rotation_x(-down)
 }
 
@@ -98,37 +98,39 @@ pub struct Motion {
     /// How far the ground falls ahead of it, and how much lower than usual it goes.
     slope: Spring,
     low: Spring,
+    /// What only counts while it hangs, falls or lies somewhere.
+    pub(crate) limp: limp::Motion,
 }
 
 /// Where the joints of a ram, an ewe or a lamb are at rest, in metres.
-struct Form {
-    size: f32,
-    rest: Vec<Vec3>,
+pub(crate) struct Form {
+    pub size: f32,
+    pub rest: Vec<Vec3>,
     /// From the joint of the head to the lowest point of the mouth.
     muzzle: Vec3,
 }
 
 /// The bones of the model, by their jobs.
 pub struct Rig {
-    parents: Vec<Option<usize>>,
+    pub(crate) parents: Vec<Option<usize>>,
     forms: [Form; 3],
-    chain: [usize; CHAIN.len()],
-    legs: [[usize; 4]; 4],
-    ears: [usize; 2],
-    jaw: usize,
-    tail: usize,
+    pub(crate) chain: [usize; CHAIN.len()],
+    pub(crate) legs: [[usize; 4]; 4],
+    pub(crate) ears: [usize; 2],
+    pub(crate) jaw: usize,
+    pub(crate) tail: usize,
 }
 
 /// How a bone is turned from its rest, and where its joint is. x is to the right of the sheep, y up, and z to
 /// its back, in metres from its place on the ground.
 #[derive(Clone, Copy)]
-struct Placed {
-    turn: Quat,
-    at: Vec3,
+pub(crate) struct Placed {
+    pub turn: Quat,
+    pub at: Vec3,
 }
 
 /// Something that wavers slowly between -1 and 1.
-fn waver(time: f32) -> f32 {
+pub(crate) fn waver(time: f32) -> f32 {
     0.6 * (time * 0.73).sin() + 0.4 * (time * 1.31 + 1.0).sin()
 }
 
@@ -173,13 +175,16 @@ impl Rig {
         })
     }
 
-    /// One as the renderer needs it, some seconds after the last time.
-    pub fn show(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, ground: impl Fn(DVec3) -> f64) -> Shown {
+    /// One as the renderer needs it, some seconds after the last time. `held` says how far the paw or the jaws
+    /// that hold it are drawn from where the simulation has them.
+    pub fn show(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, held: Option<Vec3>, ground: impl Fn(DVec3) -> f64) -> Shown {
+        let shift = motion.limp.shifted(held, seconds);
         Shown {
             id: sheep.id.0,
-            at: sheep.position,
+            at: sheep.position + shift.as_dvec3(),
             young: f32::from(sheep.kind == Kind::Lamb),
             female: sheep.kind == Kind::Ewe,
+            toasted: sheep.toasted,
             bones: self.bones(sheep, motion, seconds, ground),
         }
     }
@@ -193,7 +198,7 @@ impl Rig {
             Kind::Lamb => &self.forms[2],
         };
         let size = form.size;
-        let facing = Quat::from_rotation_y(-sheep.yaw);
+        let facing = motion.limp.turned(sheep, seconds);
         // Height of the ground at a point beside or ahead of it, against its own place.
         let high = |x: f32, z: f32| {
             let p = sheep.position + (facing * Vec3::new(x, 0.0, z)).as_dvec3();
@@ -293,11 +298,15 @@ impl Rig {
             self.reach(form, &mut placed, i, foot);
         }
         // Bones without a job of their own follow their parents, which come before them.
+        let scales = self.hang_loose(form, sheep, facing, &mut motion.limp, seconds, &mut placed);
         let mut out = Vec::with_capacity(placed.len());
         for (i, bone) in placed.iter().enumerate() {
-            let turn = facing * bone.turn;
-            let at = facing * bone.at - turn * form.rest[i];
-            out.push(Affine3A { matrix3: Mat3A::from_quat(turn) * size, translation: at.into() });
+            let turn = Mat3A::from_quat(facing * bone.turn) * scales[i];
+            let at = Vec3A::from(facing * bone.at) - turn * Vec3A::from(form.rest[i]);
+            out.push(Affine3A { matrix3: turn * size, translation: at });
+        }
+        if sheep.loose.is_some() {
+            motion.planted = [false; 4];
         }
         out
     }
@@ -340,7 +349,7 @@ impl Rig {
     }
 
     /// The bones from the root to the head, and all others as if they were stiff.
-    fn trunk(&self, form: &Form, down: &[f32], right: &[f32], up: f32) -> Vec<Placed> {
+    pub(crate) fn trunk(&self, form: &Form, down: &[f32], right: &[f32], up: f32) -> Vec<Placed> {
         let mut placed = vec![Placed { turn: Quat::IDENTITY, at: Vec3::ZERO }; form.rest.len()];
         // It turns around the middle between its legs.
         let middle = Vec3::new(0.0, form.rest[self.chain[0]].y * 0.6, 0.03 * form.size);
@@ -365,7 +374,7 @@ impl Rig {
     }
 
     /// Turns a bone against its parent, with all that hangs on it.
-    fn hang(&self, form: &Form, placed: &mut [Placed], bone: usize, turn: Quat) {
+    pub(crate) fn hang(&self, form: &Form, placed: &mut [Placed], bone: usize, turn: Quat) {
         placed[bone].turn *= turn;
         for i in bone + 1..placed.len() {
             if let Some(parent) = self.parents[i].filter(|&parent| parent == bone) {
@@ -478,7 +487,6 @@ impl Rig {
 
 #[cfg(test)]
 mod tests {
-    use dragon_core::glam::Vec3A;
     use dragon_core::{EntityId, TICK};
 
     use super::*;
@@ -490,7 +498,7 @@ mod tests {
     }
 
     fn sheep(kind: Kind, doing: Doing) -> Sheep {
-        Sheep { id: EntityId(3), kind, position: DVec3::ZERO, yaw: 0.0, pace: 0.0, doing, gaze: Vec3::ZERO }
+        Sheep { id: EntityId(3), kind, position: DVec3::ZERO, yaw: 0.0, pace: 0.0, doing, gaze: Vec3::ZERO, loose: None, toasted: 0.0 }
     }
 
     /// Where the joints are, from the place of the sheep.

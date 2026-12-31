@@ -1,0 +1,14 @@
+// What a dragon needs to live well. F5 reads this again.
+(
+    // Minutes that a full belly lasts an adult at rest. With all its strength it needs three times as much, and
+    // smaller dragons need more for their size.
+    lasts: 35.0,
+    holds: 0.045,       // kilograms of meat for each of its own that fill it
+    // What a kilogram is worth raw, well done and burnt.
+    raw: 1.0,
+    done: 1.5,
+    burnt: 0.5,
+    hungry: 0.25,       // from here on down its strength comes back more slowly
+    weak: 0.3,          // the share of that which is left with an empty belly
+    begins: 0.6,        // how full a new dragon is
+)

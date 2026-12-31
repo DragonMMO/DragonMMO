@@ -64,7 +64,7 @@ Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `so
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
 - **Teach a key a few times,** then stop. Only what one can do right here shows every time.
-- **Keep the middle free.** Keys are at the bottom, and what one can do right here is a little below the middle. If something does need a bar or a symbol, it goes into a lower corner. A place name may be large, for a few seconds.
+- **Keep the middle free.** Keys are at the bottom, and what one can do right here is just below the dragon. If something does need a bar or a symbol, it goes into a lower corner. A place name may be large, for a few seconds.
 - **No boxes over the game.** Text has a soft shadow and, if it needs more, a dark shade without a visible edge.
 - **Menus leave the game in view.** They are on the left, over a shade that fades out to the right. Only pages full of pictures or text darken the whole screen.
 - **Plain shapes:** flat areas, thin lines, symbols in one colour. No parchment, wood, metal frames, gloss or glow.

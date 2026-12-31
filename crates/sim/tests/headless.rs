@@ -10,11 +10,10 @@ use flight::anatomy::{ADULT, GRAVITY, HATCHLING, size_of};
 use flight::pilot::{CRUISE, unit};
 use flight::{Anatomy, Mind};
 use protocol::{Command, Mode, Order, Steer};
-use sim::{Land, Reflexes, Save, SaveError, Simulation, Start};
+use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation, Start};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 /// Kilograms of one that is two thirds as long as an adult.
 const YOUNG: f32 = 0.3 * ADULT;
@@ -41,10 +40,6 @@ fn nature() -> Nature {
     world::read_text(assets().join("data/nature.ron")).unwrap()
 }
 
-fn weather() -> Weather {
-    world::read_text(assets().join("data/weather.ron")).unwrap()
-}
-
 /// A new dragon hatches in the nest.
 fn simulation() -> Simulation {
     begin(Start { mass: HATCHLING, place: "nest".into() })
@@ -54,10 +49,7 @@ fn begin(start: Start) -> Simulation {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    let poses = world::read_text(assets().join("data/poses.ron")).unwrap();
-    let spray = world::read_text(assets().join("data/breath.ron")).unwrap();
-    let flocks = world::read_text(assets().join("data/sheep.ron")).unwrap();
-    Simulation::new(land(), weather(), reflexes, poses, start, spray, flocks)
+    Simulation::new(land(), reflexes, Numbers { start, ..Numbers::read(&assets().join("data")).unwrap() })
 }
 
 fn order(player: u32, command: Command) -> Order {

@@ -194,7 +194,7 @@ Step 1 is the one that counts. If it isn't fun in grey, wounds won't save it.
 | What ends a fight? | Usually giving up or getting away. Death is possible |
 | How much help with aiming? | As above: the last metre or two, never the path |
 | May wings push others with air? | Only as an ability, at short range. Weather still pushes nobody. Without it, the tail does that job |
-| Which keys? | Left button bite, right button claws and hunting, Q tail, E breath, Ctrl with a direction snap, Alt look around. Breath and looking around would move there from the mouse buttons |
+| Which keys? | Left button bite, right button claws and hunting, Q tail, E breath, Ctrl with a direction snap, Alt look around. Breath and looking around would move there from the mouse buttons, and hunting and dropping from E and Q |
 | What does dying cost? | Open, together with the [nest](7-decisions.md#open) |
 
 ## Risks

@@ -12,6 +12,7 @@ With real air and real muscle, our model stops working at about 360 kg, and even
 | Wings that hold in a dive, on key poses | Even our stronger tissue holds 2.7 times the weight of the dragon | 6.5 times when it is fast, so that it gets out of a dive in 1 to 2.5 s |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
 | Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25. It [sets land on fire](3-rendering.md#burning-land) |
+| Quick meals | A large reptile lives for weeks on one big meal, and a roast takes hours | A full belly lasts an adult for 35 minutes, and one good breath toasts a sheep |
 
 Gravity is normal. Any new cheat must be added to this table.
 
@@ -104,7 +105,7 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 
 **Mass is the only growth value.** Wingspan, strength and speed are calculated from it, and health and food needs should be too. Food need grows more slowly than mass (mass to the power 0.75, a well-known biological rule), so large dragons eat more in total but less per kilogram.
 
-**A proposal for the demo**, of which only burst exists so far. What needs there are and how they feel is [open](7-decisions.md#open):
+**A proposal for the demo**, of which only burst and [hunger](#hunger) exist so far. What needs there are and how they feel is [open](7-decisions.md#open):
 
 | Need | What it is | Drained by | Restored by |
 |---|---|---|---|
@@ -112,6 +113,14 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 | Burst | Short-term muscle reserve, about a minute | Hard flapping, sprinting, attacks | Gliding or resting |
 | Energy | Food and body fat | Everything, especially flapping | Eating. A surplus becomes growth |
 | Water | Hydration | Time, exertion, breath | Drinking |
+
+### Hunger
+
+A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult, and less than half of one for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
+
+**Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
+
+**The player steers and the dragon catches.** While the player holds the key, it goes for the sheep they look at, bends its path only as far as it could fly anyway, and reaches with a paw or the jaws. The path to the catch is planned again in every tick, so it stays smooth when the sheep runs. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 

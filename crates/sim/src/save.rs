@@ -6,10 +6,10 @@ use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
 use super::burn::Fire;
-use super::{Body, Breath, Clock, Id, NextId, Pilot, Sheep, Simulation, Wish};
+use super::{Body, Breath, Clock, Hunt, Id, Needs, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -30,6 +30,8 @@ struct Dragon {
     state: flight::Dragon,
     style: Style,
     breath: Breath,
+    hunt: Hunt,
+    needs: Needs,
 }
 
 #[derive(Debug)]
@@ -66,10 +68,10 @@ impl Save {
 
 impl Simulation {
     pub fn save(&mut self) -> Save {
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, &Breath)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, &Breath, &Hunt, &Needs)>();
         let mut dragons: Vec<Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, wish, body, breath)| Dragon {
+            .map(|(id, pilot, wish, body, breath, hunt, needs)| Dragon {
                 id: id.0,
                 pilot: pilot.map(|pilot| pilot.0),
                 wish: wish.0,
@@ -77,6 +79,8 @@ impl Simulation {
                 state: body.dragon.clone(),
                 style: body.style,
                 breath: breath.clone(),
+                hunt: hunt.clone(),
+                needs: needs.clone(),
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
@@ -99,7 +103,8 @@ impl Simulation {
         self.world.insert_resource(save.fire.clone());
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
-            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, dragon.breath.clone()));
+            let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone());
+            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, own));
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
             }

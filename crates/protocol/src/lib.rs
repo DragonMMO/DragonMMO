@@ -7,7 +7,7 @@ pub mod sheep;
 
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
-pub use flight::{Mode, Pose, Steer, Style};
+pub use flight::{Limb, Mode, Pose, Steer, Style};
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
@@ -22,6 +22,10 @@ pub enum Command {
     Steer(Steer),
     /// Whether it wants to breathe fire from now on.
     Breathe(bool),
+    /// Whether it wants to catch what it looks at, or to eat what it holds.
+    Hunt(bool),
+    /// Lets go of what it holds. The jaws toss it up.
+    Drop,
     /// For testing only: goes somewhere at once.
     Move(DVec3),
     /// For testing only: changes the hour, from 0 to 24.
@@ -73,6 +77,12 @@ pub struct Dragon {
     pub breath: Vec3,
     /// What is left to breathe, from 0 to 1.
     pub fuel: f32,
+    /// What it goes for, or could go for now.
+    pub prey: Option<EntityId>,
+    /// Whether it goes for that.
+    pub hunts: bool,
+    /// How full its belly is, from 0 to 1.
+    pub fed: f32,
     /// What moves it in the air.
     pub style: Style,
 }
@@ -146,6 +156,9 @@ mod tests {
                 reserve: 1.0,
                 breath: Vec3::ZERO,
                 fuel: 1.0,
+                prey: None,
+                hunts: false,
+                fed: 1.0,
                 style: Style::Poses,
             }],
             sheep: vec![Sheep {
@@ -156,6 +169,8 @@ mod tests {
                 pace: 1.0,
                 doing: sheep::Doing::Walk,
                 gaze: Vec3::ZERO,
+                loose: None,
+                toasted: 0.0,
             }],
             lit: Lit { land: vec![(world::burns::Square(99), 5)], trees: Vec::new() },
         }

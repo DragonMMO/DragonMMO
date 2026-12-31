@@ -6,14 +6,16 @@
 
 pub mod cast;
 mod legs;
+mod limp;
 pub mod sheep;
 mod wings;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::lerp;
 use flight::anatomy::{Anatomy, CHEST, LEGS, MODEL, PELVIS, ROOT, SKULL};
+use flight::grasp::bitten;
 use flight::tree::Places;
-use flight::{Dragon, Mode, Pose};
+use flight::{Dragon, Limb, Mode, Pose};
 use world::skin::Bone;
 
 /// Bones along the back, the two bodies that they are between, and how near they are to the second.
@@ -197,7 +199,7 @@ impl Rig {
         let full = 0.5 - 0.5 * (std::f32::consts::TAU * motion.breath.powf(0.8)).cos();
         let hard = motion.effort;
         let hinge = self.rest[self.mouth[0]];
-        let gape = SHUT - (0.10 * hard + 0.05 * hard * (1.0 - full)).max(0.54 * motion.call.max(motion.raised.at));
+        let gape = SHUT - (0.10 * hard + 0.05 * hard * (1.0 - full)).max(0.54 * motion.call.max(motion.raised.at).max(pose.gape));
         let jaw = body.turn(SKULL) * Quat::from_rotation_x(gape);
         for bone in self.mouth {
             let at = body.carried(SKULL, hinge) + jaw * ((self.rest[bone] - hinge) * anatomy.size);
@@ -227,7 +229,29 @@ impl Rig {
             let turn = bones[bone].matrix3 * wide;
             bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at - turn * rest[bone] };
         }
+        self.gulp(anatomy, pose.gulp, &placed, &rest, &mut bones);
         bones
+    }
+
+    /// What it swallows travels down its neck, and one sees that.
+    fn gulp(&self, anatomy: &Anatomy, gulp: f32, placed: &[Placed], rest: &[Vec3A], bones: &mut [Affine3A]) {
+        if gulp <= 0.0 {
+            return;
+        }
+        // The same meal is large for a small neck.
+        let wide = (0.30 / anatomy.size).min(0.40);
+        for i in 5..=10 {
+            let down = (10 - i) as f32 / 5.0;
+            let near = (down - lerp(-0.5, 1.5, gulp)) / 0.24;
+            let much = wide * (-near * near).exp();
+            let [bone, next] = [self.back[i], if i == 10 { self.head[0] } else { self.back[i + 1] }];
+            let along = (rest[next] - rest[bone]).normalize();
+            // Thicker all around, and as long as before.
+            let thicker =
+                Mat3A::from_diagonal(Vec3::splat(1.0 + much)) - Mat3A::from_cols(along * along.x, along * along.y, along * along.z) * much;
+            let turn = bones[bone].matrix3 * thicker;
+            bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at - turn * rest[bone] };
+        }
     }
 
     /// Turns the head and the upper neck until the mouth points along the breath.
@@ -257,6 +281,18 @@ impl Rig {
         for &bone in self.head.iter().chain(&self.mouth) {
             let bone = &mut placed[bone];
             *bone = Placed { turn: turn(1.0) * bone.turn, at: at + turn(1.0) * (bone.at - head) };
+        }
+    }
+
+    /// Where the drawn paw or the drawn jaws hold something, from the position of the dragon.
+    pub fn hold(&self, anatomy: &Anatomy, bones: &[Affine3A], limb: Limb) -> Vec3 {
+        let at = |bone: usize, rest: Vec3A| bones[bone].transform_point3a(rest + self.young[bone] * anatomy.young());
+        match limb {
+            Limb::Jaws => ((at(self.head[0], bitten()) + at(self.mouth[0], bitten())) * 0.5).into(),
+            _ => {
+                let (paw, sole) = self.legs[limb as usize].sole();
+                at(paw, sole).into()
+            }
         }
     }
 

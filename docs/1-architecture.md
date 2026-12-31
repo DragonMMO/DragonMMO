@@ -11,8 +11,8 @@ The game is two halves that only talk through messages, even in singleplayer.
  rendering               <-- snapshots --    (runs with no window or GPU)
 ```
 
-- **Commands** say what the player wants: "fly there, climb, with all my strength". Later also "bite" or "drink".
-- **Snapshots** say what is true: the hour, and for each dragon its place, pose, mass and strength. Later also health and prey.
+- **Commands** say what the player wants: "fly there, climb, with all my strength, catch that sheep". Later also "bite" or "drink".
+- **Snapshots** say what is true: the hour, and for each dragon its place, pose, mass, strength and how full it is. Later also health.
 
 In the demo both halves run in one program and messages pass through memory. Going online later means putting a network in between. That is a lot of work, but it isn't a rewrite.
 
@@ -49,7 +49,7 @@ In the demo both halves run in one program and messages pass through memory. Goi
 3. **There is no "the player" in the simulation.** There are dragons, and some are controlled by a player. Two dragons controlled by two players work today and have to keep working.
 4. **Fixed 60 Hz simulation.** Rendering runs at any rate and blends between the last two snapshots.
 5. **All simulation state can be saved and loaded.** Saves have a version number.
-6. **Numbers live in data files.** Weather, poses and the sound mix are text files that reload while the game runs. Needs, abilities and prey should be too.
+6. **Numbers live in data files.** Weather, poses, hunger, sheep and the sound mix are text files that reload while the game runs. Abilities should be too.
 7. **Real units everywhere.** Metres, kilograms, seconds, watts. Y is up.
 8. **One feature, one place.** A new feature gets files of its own instead of growing a shared one. [The shape we aim for](6-modules.md#the-shape-of-a-gameplay-feature) is still a proposal.
 

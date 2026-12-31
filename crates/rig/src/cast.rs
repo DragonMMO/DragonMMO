@@ -66,6 +66,8 @@ pub struct Shown {
     pub at: DVec3,
     pub young: f32,
     pub female: bool,
+    /// 0 is raw, 1 well done and 2 burnt.
+    pub toasted: f32,
     pub bones: Vec<Affine3A>,
 }
 
@@ -101,7 +103,7 @@ impl Cast {
             let smaller = Affine3A::from_scale(Vec3::splat(actor.size));
             bones.iter_mut().for_each(|bone| *bone = smaller * *bone);
             // The simulation counts its dragons from below.
-            Shown { id: u64::MAX - i as u64, at: pose.position, young: anatomy.young(), female: actor.female, bones }
+            Shown { id: u64::MAX - i as u64, at: pose.position, young: anatomy.young(), female: actor.female, toasted: 0.0, bones }
         };
         self.0.iter_mut().enumerate().map(show).collect()
     }

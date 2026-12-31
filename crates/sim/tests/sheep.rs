@@ -9,7 +9,7 @@ use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::sheep::{Doing, Kind, Sheep};
 use protocol::{Command, Order};
-use sim::{Flocks, Land, Reflexes, Save, Simulation, Start};
+use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -39,7 +39,8 @@ fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
     let start = Start { mass: ADULT, place: "nest".into() };
-    Simulation::new(land(), read("weather.ron"), Reflexes(Arc::new(mind)), read("poses.ron"), start, read("breath.ron"), flocks)
+    let numbers = Numbers::read(&assets().join("data")).unwrap();
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers })
 }
 
 fn order(command: Command) -> Order {
@@ -152,7 +153,7 @@ fn a_flock_looks_up_at_a_dragon_runs_from_it_and_comes_back() {
         let now = sim.snapshot().sheep;
         let wide = now.iter().map(|sheep| sheep.position.xz().distance(middle(&now))).fold(0.0, f64::max);
         println!("flock {number}: after 15 s the nearest is {:.0} m away, and they are {wide:.0} m around their middle", away(&now));
-        assert!(away(&now) > 75.0, "flock {number}: one is still {:.0} m from the dragon", away(&now));
+        assert!(away(&now) > 55.0, "flock {number}: one is still {:.0} m from the dragon", away(&now));
 
         // And it leaves.
         sim.step(&[order(Command::Leave)]);

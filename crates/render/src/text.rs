@@ -17,6 +17,8 @@ pub struct Line {
     /// Pixels of the font size. Lines need about 1.3 times as much.
     pub size: f32,
     pub color: [f32; 4],
+    /// Whether `at` is the middle of the line, and not its left end.
+    pub middle: bool,
     pub text: String,
 }
 
@@ -133,6 +135,13 @@ impl Sheet {
         Ok(cell)
     }
 
+    /// Pixels from the left end of a line without tabs to the right one.
+    fn wide(&self, line: &Line) -> f32 {
+        let font = self.font.as_scaled(PxScale::from(line.size * self.scale));
+        let step = |c: char| if c.is_ascii_digit() || c == DIGIT_SPACE { self.digit * line.size } else { font.h_advance(font.glyph_id(c)) };
+        line.text.chars().filter(|c| !c.is_control()).map(step).sum()
+    }
+
     fn lay_out(&mut self, lines: &[Line]) -> Vec<Letter> {
         self.try_lay_out(lines).unwrap_or_else(|()| {
             // Old sizes may fill the sheet.
@@ -148,7 +157,7 @@ impl Sheet {
             let scale = PxScale::from(size * self.scale);
             let digit = self.digit * size;
             let base = (line.at[1] + size * 0.95).round();
-            let mut x = 0.0;
+            let mut x = if line.middle { -0.5 * self.wide(line) } else { 0.0 };
             let first = all.len();
             for c in line.text.chars() {
                 if c == '\t' {
@@ -242,7 +251,7 @@ mod tests {
     }
 
     fn line(size: f32, text: &str) -> Line {
-        Line { at: [10.0, 20.0], size, color: [1.0; 4], text: text.into() }
+        Line { at: [10.0, 20.0], size, color: [1.0; 4], middle: false, text: text.into() }
     }
 
     /// The letters without their shadows.

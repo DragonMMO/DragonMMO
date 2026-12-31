@@ -33,7 +33,8 @@ To move something, open an issue or change this page in a pull request, and say 
 | Two ways to move | Key poses are the default, trained reflexes are one key away. One of them should go in the end | [Flight](2-flight-and-biology.md#how-a-dragon-moves) |
 | Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
-| Needs | Health, burst, energy and water. Only burst exists | [Biology](2-flight-and-biology.md#body) |
+| Needs | Health, burst, energy and water. Only burst and hunger exist | [Biology](2-flight-and-biology.md#body) |
+| Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
 | Other life | Flocks of sheep as food for dragons, which exist, and fish and one rival dragon | [Demo](4-demo.md#in-the-demo) |
@@ -48,7 +49,7 @@ To move something, open an issue or change this page in a pull request, and say 
 
 | Question | Holds up |
 |---|---|
-| What does eating, drinking and growing feel like, and how long does growing up take? | Needs and growth |
+| What does drinking and growing feel like, and how long does growing up take? | Needs and growth |
 | How do dragons fight in the air, and what ends a fight? | Abilities, rival |
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |

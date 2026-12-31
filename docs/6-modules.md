@@ -11,6 +11,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 | **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
 | **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, `sheep.ron`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
+| **Hunting and hunger** | `hunt.rs` and `needs.rs` in `crates/sim/src`, `grasp.rs` in `crates/flight/src`, `limp.rs` in `crates/rig/src`, `hints.rs` in `crates/client/src`, `hunt.ron`, `needs.ron` | Commands `Hunt` and `Drop`. `fed` of each dragon and `Loose` of each sheep in the snapshot | `cargo test --release -p sim --test hunt`, `cargo test --release -p flight --test grasp`, `tools film` with `snatch`, `meal`, `toss` or `strike` |
 | **Island and world data** | `crates/world`, `crates/tools/src/island`, `assets/island` | `Island` answers: height, floor, water, ground, named places | `cargo test --release -p world`, `tools island` |
 | **Plants, rocks and ground** | `rocks`, `flowers`, `twigs`, `textures` and `portraits` in `crates/tools/src`, `assets/models`, `assets/textures`, `nature.ron` | File formats in `world`, and the order of the list in `nature.ron` | `tools models`, `tools shots` |
 | **Rendering** | `crates/render` with its shaders | Gets a `Scene` once and a `Frame` for each picture. Knows nothing of the simulation | `cargo test --release -p render`, `tools shots`, `speed`, `pops` |
@@ -27,9 +28,9 @@ These need design as much as code. The homes are proposals.
 
 | Module | Proposed home | Needs from others | Open |
 |---|---|---|---|
-| **Needs and growth** | `sim/src/needs.rs`, `assets/data/needs.ron` | Effort and mass from flight, water from the island | Which needs, how fast one grows, what starving does |
+| **Growth and other needs** | [needs.rs](../crates/sim/src/needs.rs) and `needs.ron`, which have hunger already | Effort and mass from flight, water from the island | Which other needs, how fast one grows |
 | **Abilities and combat** | `sim/src/abilities.rs`, `abilities.ron`. The first one is [breath.rs](../crates/sim/src/breath.rs) with `breath.ron` | Poses for bites and swipes, sounds, effects | Which abilities, how a fight in the air works, what fire does to whom it hits |
-| **Burning land** | `burn.rs` in [sim](../crates/sim/src/burn.rs) and [render](../crates/render/src/burn.rs), and [burns.rs](../crates/world/src/burns.rs) in `world`. It works already | `Snapshot.lit` says what caught fire | Whether and when burnt land grows back, what fire does to animals, sounds of burning |
+| **Burning land** | `burn.rs` in [sim](../crates/sim/src/burn.rs) and [render](../crates/render/src/burn.rs), and [burns.rs](../crates/world/src/burns.rs) in `world`. It works already | `Snapshot.lit` says what caught fire | Whether and when burnt land grows back, sounds of burning |
 | **Fish and other animals** | A file of their own in `protocol`, `sim` and `rig`, like the sheep. Models in `art/` | A model and a rig of their own, places to live | Which species, how clever they are |
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |

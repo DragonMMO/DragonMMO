@@ -2,7 +2,7 @@
 
 *Updated on 30 December 2026*
 
-**You can be a dragon and fly around a whole island, but there is nothing to do there yet.** Movement, landscape, sound and flocks of sheep are built. Eating, growing and fighting are not, and most of their design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, flocks of sheep and hunting them are built. Growing and fighting are not, and most of their design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -18,7 +18,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | 5 | **Split the simulation**, so that each gameplay feature has its own files | [Split 1](docs/6-modules.md#where-we-still-collide) is in, and all tests pass | Rust | Free |
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |
 | 7 | **The generator of trees and small plants** | It is in `crates/tools`, so that anyone can change a tree and make it again | Project owner | Free |
-| 8 | **Decide how eating, drinking and growing work** | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
+| 8 | **Decide how drinking and growing work.** Eating is [built](docs/2-flight-and-biology.md#hunger) | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
 | 10 | **A build folder that works on every PC** without a setting, and **automatic checks** of each pull request | `cargo run --release` works right after cloning and `tools fetch`, and GitHub runs the three checks of [Contributing](CONTRIBUTING.md#make-a-change) | Rust | Free |
 
 ## Next
@@ -26,9 +26,9 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Need | Waits for |
 |---|---|
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
-| Build needs and growth | 5 and 8 |
+| Build growth and the other needs | 5 and 8 |
 | Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
-| Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only burns plants | 5, but only for the building |
+| Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only burns plants and sheep | 5, but only for the building |
 | A HUD and menus, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
 ## Milestones
@@ -41,7 +41,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about four minutes, with one glide to rest (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Begun** | Needs, growth, abilities, fish, rival, nest. Saves, all ages and flocks of sheep exist |
+| 4 | Life | **Begun** | Growth, other needs, abilities, fish, rival, nest. Saves, all ages, flocks of sheep, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps
@@ -49,6 +49,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
+- Catching, biting and swallowing have no sound yet.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The text on screen is all the UI there is. There is no gamepad support.

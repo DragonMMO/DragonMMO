@@ -1,16 +1,18 @@
 //! Sheep live in flocks. They graze, stay together, look up at dragons, and run from those that come too
-//! close. Nobody can catch one yet.
+//! close. What happens to one that a dragon catches is in [`crate::hunt`].
 
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
-use dragon_core::{EntityId, TICK};
+use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::anatomy::SCALE;
 use protocol::sheep::{Doing, Kind, turn};
 use serde::{Deserialize, Serialize};
 use world::noise::{hash, unit};
 
+use crate::burn::Fire;
+use crate::hunt::{Hunting, Loose};
 use crate::{Body, Clock, Id, Land, NextId};
 
 const SEED: u32 = 0x5EE9;
@@ -46,6 +48,7 @@ pub struct Flocks {
     pub walk: f32,
     pub trot: f32,
     pub run: f32,
+    pub tires: f32,
     pub room: f64,
     pub notice: f32,
     pub flee: f32,
@@ -78,8 +81,14 @@ pub(crate) struct Sheep {
     pub(crate) saw: bool,
     /// How used it is to the dragon that is near, from 0 to 1.
     pub(crate) used: f32,
+    /// How far it is out of breath, from 0 to 1.
+    pub(crate) tired: f32,
     /// How often it was up to luck so far.
     pub(crate) luck: u32,
+    /// What happens to it while it is not on its own feet.
+    pub(crate) loose: Option<Loose>,
+    /// 0 is raw, 1 well done and 2 burnt.
+    pub(crate) toasted: f32,
 }
 
 /// What a sheep knows about another one of its flock.
@@ -157,6 +166,46 @@ fn free(land: &Land, from: DVec3, wish: f32, far: f64, steep: f64) -> f32 {
     best.1
 }
 
+/// A new sheep in a flock, at a place where there is room, if there is one within `wide` metres of the middle.
+/// Each `seed` has a luck of its own.
+fn appear(land: &Land, flocks: &Flocks, flock: u32, kind: Kind, wide: f64, taken: &[DVec2], seed: i32) -> Option<Sheep> {
+    let middle = DVec2::from(flocks.flocks[flock as usize].at);
+    let mut luck = 0;
+    let mut random = || {
+        luck += 1;
+        unit(hash(seed, luck, SEED + 1))
+    };
+    let position = (0..60).find_map(|_| {
+        let (far, side) = (f64::from(random().sqrt()) * wide, random() * TAU);
+        let at = middle + ahead(side) * far;
+        let high = land.island.height(at.x, at.y);
+        let good = land.island.normal(at.x, at.y).y > 0.85 && taken.iter().all(|other| other.distance(at) > flocks.room);
+        step(land, DVec3::new(at.x, high.into(), at.y), at, STEEP[0]).filter(|_| good)
+    })?;
+    let yaw = random() * TAU;
+    Some(Sheep {
+        kind,
+        flock,
+        position,
+        yaw,
+        pace: 0.0,
+        doing: Doing::Graze,
+        gaze: Vec3::ZERO,
+        way: yaw,
+        goal: position.xz(),
+        trail: Vec::new(),
+        tries: 0,
+        left: random() * 15.0,
+        danger: position.xz(),
+        saw: false,
+        used: 0.0,
+        tired: 0.0,
+        luck: 0,
+        loose: None,
+        toasted: 0.0,
+    })
+}
+
 /// Puts all flocks on their pastures.
 pub(crate) fn settle(world: &mut World) {
     let (land, flocks) = (world.resource::<Land>().clone(), world.resource::<Flocks>().clone());
@@ -170,40 +219,10 @@ pub(crate) fn settle(world: &mut World) {
                 i if i < flock.ewes + flock.rams => Kind::Ram,
                 _ => Kind::Lamb,
             };
-            let mut luck = 0;
-            let mut random = || {
-                luck += 1;
-                unit(hash((number * 1000 + i) as i32, luck, SEED + 1))
-            };
-            let place = (0..60).find_map(|_| {
-                let (far, side) = (f64::from(random().sqrt()) * wide, random() * TAU);
-                let at = DVec2::from(flock.at) + ahead(side) * far;
-                let high = land.island.height(at.x, at.y);
-                let good = land.island.normal(at.x, at.y).y > 0.85 && taken.iter().all(|other| other.distance(at) > flocks.room);
-                step(&land, DVec3::new(at.x, high.into(), at.y), at, STEEP[0]).filter(|_| good)
-            });
-            // There is no room for more.
-            let Some(position) = place else { continue };
-            taken.push(position.xz());
-            let yaw = random() * TAU;
-            let sheep = Sheep {
-                kind,
-                flock: number,
-                position,
-                yaw,
-                pace: 0.0,
-                doing: Doing::Graze,
-                gaze: Vec3::ZERO,
-                way: yaw,
-                goal: position.xz(),
-                trail: Vec::new(),
-                tries: 0,
-                left: random() * 15.0,
-                danger: position.xz(),
-                saw: false,
-                used: 0.0,
-                luck: 0,
-            };
+            // There may be no room for more.
+            let new = appear(&land, &flocks, number, kind, wide, &taken, (number * 1000 + i) as i32);
+            let Some(sheep) = new else { continue };
+            taken.push(sheep.position.xz());
             let id = &mut world.resource_mut::<NextId>().0;
             let new = EntityId(*id);
             *id += 1;
@@ -212,16 +231,54 @@ pub(crate) fn settle(world: &mut World) {
     }
 }
 
+/// Every now and then another one joins a flock that lost some, while no dragon is there to see it.
+pub(crate) fn restock(
+    (land, flocks, hunting, clock): (Res<Land>, Res<Flocks>, Res<Hunting>, Res<Clock>),
+    mut next: ResMut<NextId>,
+    mut commands: Commands,
+    dragons: Query<&Body>,
+    all: Query<&Sheep>,
+) {
+    let every = (f64::from(hunting.returns.max(1.0)) / TICK) as u64;
+    for (number, flock) in (0..).zip(&flocks.flocks) {
+        if !(clock.tick + u64::from(number) * 97).is_multiple_of(every) {
+            continue;
+        }
+        let at = DVec2::from(flock.at);
+        if dragons.iter().any(|body| body.dragon.position.xz().distance(at) < f64::from(flocks.notice) + flock.roam) {
+            continue;
+        }
+        let own = || all.iter().filter(|sheep| sheep.flock == number && sheep.loose.is_none());
+        let has = |kind: Kind| own().filter(|sheep| sheep.kind == kind).count() as u32;
+        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams)];
+        let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
+        let taken: Vec<DVec2> = own().map(|sheep| sheep.position.xz()).collect();
+        if let Some(sheep) = appear(&land, &flocks, number, kind, flock.roam, &taken, clock.tick as i32) {
+            commands.spawn((Id(EntityId(next.0)), sheep));
+            next.0 += 1;
+        }
+    }
+}
+
+/// The fire around a sheep that it runs from.
+fn burning(fire: &Fire, sheep: &Sheep, tick: u64) -> Option<Threat> {
+    let mut ways = [DVec3::NEG_Z, DVec3::X, DVec3::Z, DVec3::NEG_X].into_iter().map(|way| sheep.position + way * 3.5);
+    let at = ways.find(|&at| fire.burns.burning(at, 2.0, tick))?;
+    Some(Threat { at, near: 0.0 })
+}
+
 /// Every sheep does what the ground, its flock and the dragons make it do.
 pub(crate) fn graze(
     land: Res<Land>,
     flocks: Res<Flocks>,
     clock: Res<Clock>,
+    fire: Res<Fire>,
     dragons: Query<&Body>,
     mut all: Query<(&Id, &mut Sheep), Without<Body>>,
 ) {
     // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
     let mut mates: Vec<Mate> = (all.iter())
+        .filter(|(_, sheep)| sheep.loose.is_none())
         .map(|(id, sheep)| Mate {
             id: id.0,
             kind: sheep.kind,
@@ -232,7 +289,7 @@ pub(crate) fn graze(
         })
         .collect();
     mates.sort_by_key(|mate| mate.id);
-    for (id, mut sheep) in &mut all {
+    for (id, mut sheep) in all.iter_mut().filter(|(_, sheep)| sheep.loose.is_none()) {
         let threat = |body: &Body| {
             let to = (sheep.position - body.dragon.position).as_vec3();
             let far = to.length();
@@ -241,17 +298,20 @@ pub(crate) fn graze(
             Threat { at: body.dragon.position, near: (far - toward * flocks.ahead) / large }
         };
         let threat = dragons.iter().map(threat).min_by(|a, b| a.near.total_cmp(&b.near));
+        let looks = (clock.tick + id.0.0).is_multiple_of(LOOKS);
+        // Nothing is worse than burning grass.
+        let threat = if looks { burning(&fire, &sheep, clock.tick) } else { None }.or(threat);
         let near = || mates.iter().filter(|mate| mate.flock == sheep.flock && mate.id != id.0);
         let mates: Vec<&Mate> = near().collect();
-        let looks = (clock.tick + id.0.0).is_multiple_of(LOOKS);
         sheep.live(id.0, &land, &flocks, &mates, threat.as_ref(), looks);
     }
 }
 
 impl Sheep {
     pub(crate) fn shown(&self, id: EntityId) -> protocol::Sheep {
-        let Self { kind, position, yaw, pace, doing, gaze, .. } = *self;
-        protocol::Sheep { id, kind, position, yaw, pace, doing, gaze }
+        let Self { kind, position, yaw, pace, doing, gaze, toasted, .. } = *self;
+        let loose = self.loose.as_ref().map(Loose::shown);
+        protocol::Sheep { id, kind, position, yaw, pace, doing, gaze, loose, toasted }
     }
 
     fn random(&mut self, id: EntityId) -> f32 {
@@ -289,7 +349,10 @@ impl Sheep {
                 let pace = if far > 25.0 || self.trail.len() > 4 { flocks.trot } else { flocks.walk * if lamb { 1.4 } else { 1.0 } };
                 (heading(to.as_vec2()), pace.min(0.25 + far), f64::from(far.clamp(0.5, 5.0)))
             }
-            Doing::Flee => (self.flight(mates), flocks.run * if lamb { 0.94 } else { 1.0 }, 16.0),
+            Doing::Flee => {
+                let run = flocks.run * if lamb { 0.94 } else { 1.0 };
+                (self.flight(mates, self.home(flocks)), run * lerp(1.0, 0.55, smoothstep(0.5, 1.0, self.tired)), 16.0)
+            }
         };
         if pace > 0.0 && looks {
             self.way = free(land, self.position, wish, far, steep);
@@ -299,6 +362,7 @@ impl Sheep {
 
         // Fast ones turn in a wide bow, and nobody runs well uphill.
         let flees = self.doing == Doing::Flee;
+        self.tired = (self.tired + if flees { dt / flocks.tires } else { -dt / (3.0 * flocks.tires) }).clamp(0.0, 1.0);
         let left = turn(self.yaw, self.way);
         let most = if flees { 4.5 } else { 1.8 } * dt;
         self.yaw = (self.yaw + left.clamp(-most, most)).rem_euclid(TAU);
@@ -382,7 +446,9 @@ impl Sheep {
         let dt = TICK as f32;
         let near = threat.map_or(f32::MAX, |threat| threat.near);
         let flees = self.doing == Doing::Flee;
-        if let Some(threat) = threat.filter(|_| near < flocks.flee * if flees && self.saw { 1.6 } else { 1.0 }) {
+        // Whoever is out of breath is content with less.
+        let far = lerp(if flees && self.saw { 1.6 } else { 1.0 }, 0.65, self.tired);
+        if let Some(threat) = threat.filter(|_| near < flocks.flee * far) {
             (self.doing, self.saw, self.danger, self.gaze) = (Doing::Flee, true, threat.at.xz(), Vec3::ZERO);
             self.left = self.left.max(2.0);
             return;
@@ -473,8 +539,8 @@ impl Sheep {
         }
     }
 
-    /// Where it runs: away from the danger, and with the others.
-    fn flight(&self, mates: &[&Mate]) -> f32 {
+    /// Where it runs: away from the danger, with the others, and round its pasture instead of off it.
+    fn flight(&self, mates: &[&Mate], (home, roam): (DVec2, f64)) -> f32 {
         let here = self.position.xz();
         let away = (here - self.danger).as_vec2();
         // With a dragon right above, every way is as good as the one it already has.
@@ -493,6 +559,11 @@ impl Sheep {
                 }
             }
         }
+        let out = ((here - home) / roam).as_vec2();
+        let (far, out) = (out.length(), out.normalize_or(Vec2::X));
+        let along = out.perp() * out.perp().dot(ahead(self.yaw).as_vec2()).signum();
+        let leaves = wish.dot(out).max(0.0) * smoothstep(0.35, 0.9, far);
+        wish += along * leaves - out * (leaves + 1.5 * smoothstep(0.7, 1.4, far));
         heading(wish)
     }
 }

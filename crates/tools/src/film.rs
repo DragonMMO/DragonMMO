@@ -1,17 +1,18 @@
 //! Sheets of pictures of a dragon that walks, leaps, flies and lands, by the real simulation.
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use dragon_core::PlayerId;
-use flight::{Anatomy, Mind, Poses, Style};
+use dragon_core::{EntityId, PlayerId};
+use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3};
-use protocol::{Command, Order, Steer};
+use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
-use sim::{Land, Reflexes, Simulation, Spray};
+use sim::{Land, Numbers, Reflexes, Simulation, Spray};
 use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
@@ -41,8 +42,25 @@ struct Scene {
     steer: fn(f32) -> Steer,
     /// From when to when it breathes fire, and the hour of the day.
     fire: Option<[f32; 2]>,
+    /// It goes for a sheep.
+    hunt: Option<Hunt>,
     hour: f32,
 }
+
+/// For a scene with a hunt, all seconds of the scene count from the catch. The dragon comes from the south.
+#[derive(Clone, Copy)]
+struct Hunt {
+    /// Sizes from the middle of the flock.
+    away: f32,
+    /// What happens after the catch. Until the first of these, the player holds the key.
+    then: &'static [(f32, Command)],
+    /// How toasted the sheep are.
+    toasted: f32,
+    /// Whether the camera looks at the head.
+    head: bool,
+}
+
+const HUNT: Hunt = Hunt { away: 45.0, then: &[], toasted: 0.0, head: false };
 
 const PLAIN: Scene = Scene {
     name: "",
@@ -53,6 +71,7 @@ const PLAIN: Scene = Scene {
     camera: [0.0; 3],
     steer: |_| ground(Vec3::ZERO, false, 0.0),
     fire: None,
+    hunt: None,
     hour: 10.0,
 };
 
@@ -264,6 +283,69 @@ const SCENES: &[Scene] = &[
         steer: |_| ground(NORTH, false, -1.0),
         ..PLAIN
     },
+    // Out of the glide a paw takes a sheep from the ground, and up again.
+    Scene {
+        name: "snatch",
+        high: 12.0,
+        before: -2.2,
+        long: 4.4,
+        camera: [80.0, 6.0, 12.0],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        hunt: Some(HUNT),
+        ..PLAIN
+    },
+    // The moment of the catch from close by.
+    Scene {
+        name: "grip",
+        high: 12.0,
+        before: -0.55,
+        long: 1.1,
+        camera: [62.0, 2.0, 6.5],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        hunt: Some(HUNT),
+        ..PLAIN
+    },
+    // The paw brings it to the jaws, and then it is gone.
+    Scene {
+        name: "meal",
+        high: 12.0,
+        before: 0.4,
+        long: 4.4,
+        camera: [75.0, 0.0, 7.5],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        hunt: Some(Hunt { head: true, ..HUNT }),
+        ..PLAIN
+    },
+    // Fire while it holds one: the paw hands it to the jaws. Then it tosses it up and snaps it out of the air.
+    Scene {
+        name: "toss",
+        high: 14.0,
+        before: 3.6,
+        long: 4.4,
+        camera: [80.0, 0.0, 9.5],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        hunt: Some(Hunt {
+            then: &[
+                (0.2, Command::Hunt(false)),
+                (0.8, Command::Breathe(true)),
+                (3.4, Command::Breathe(false)),
+                (4.6, Command::Drop),
+                (4.8, Command::Hunt(true)),
+            ],
+            head: true,
+            ..HUNT
+        }),
+        ..PLAIN
+    },
+    // On the ground its neck darts out.
+    Scene {
+        name: "strike",
+        before: -1.1,
+        long: 3.3,
+        camera: [70.0, 7.0, 10.0],
+        hunt: Some(Hunt { away: 11.0, toasted: 1.0, head: true, ..HUNT }),
+        ..PLAIN
+    },
     // Breath over the meadow, from the first drop to the last smoke.
     Scene {
         name: "fire",
@@ -311,15 +393,89 @@ fn fire(
     }]
 }
 
+/// Plays a scene to its end. With a hunt, the player looks at what the dragon goes for.
+fn record(simulation: &mut Simulation, scene: &Scene, slow: f32) -> Result<Vec<Snapshot>, Box<dyn Error>> {
+    let order = |command| Order { player: ME, command };
+    let mut all: Vec<Snapshot> = Vec::new();
+    let mut caught = None;
+    let mut told = 0;
+    loop {
+        let t = all.len() as f32 / 60.0 / slow;
+        let since = caught.map(|from| t - from);
+        let end = if scene.hunt.is_some() { since.unwrap_or(t - 40.0) } else { t };
+        if end > (scene.before + scene.long).max(0.0) {
+            return Ok(all);
+        }
+        let mut steer = (scene.steer)(t);
+        let breathes = scene.fire.is_some_and(|[from, to]| (from..to).contains(&t));
+        let mut orders = vec![order(Command::SetHour(scene.hour))];
+        if scene.hunt.is_none() {
+            orders.push(order(Command::Breathe(breathes)));
+        }
+        if let Some(hunt) = scene.hunt {
+            if let Some(now) = all.last() {
+                let me = now.of(ME).ok_or("the dragon is gone")?;
+                let prey = now.sheep.iter().find(|sheep| Some(sheep.id) == me.prey && sheep.loose.is_none_or(|loose| loose.held.is_none()));
+                if let Some(prey) = prey.filter(|_| t > 1.0) {
+                    steer.aim = (prey.position - me.pose.position).as_vec3().normalize();
+                }
+                if caught.is_none() && now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())) {
+                    caught = Some(t);
+                }
+            }
+            if all.len() as f32 == (1.0 * slow * 60.0).floor() {
+                orders.push(order(Command::Hunt(true)));
+            }
+            if since.is_some() && steer.walk == Vec3::ZERO && scene.high > 0.0 {
+                // Up and away.
+                steer.aim = (steer.aim.with_y(0.0).normalize() + 0.3 * Vec3::Y).normalize();
+            }
+            while let Some((_, command)) = hunt.then.get(told).filter(|(at, _)| since.is_some_and(|since| since > *at)) {
+                orders.push(order(command.clone()));
+                told += 1;
+            }
+        }
+        orders.push(order(Command::Steer(steer)));
+        simulation.step(&orders);
+        let mut now = simulation.snapshot();
+        if let Some(hunt) = scene.hunt {
+            now.sheep.iter_mut().for_each(|sheep| sheep.toasted = sheep.toasted.max(hunt.toasted));
+        }
+        all.push(now);
+    }
+}
+
+/// The sheep near the camera, as the game draws them.
+#[allow(clippy::too_many_arguments)]
+fn flocks(
+    own: &rig::sheep::Rig,
+    rig: &Rig,
+    anatomy: &Anatomy,
+    now: &Snapshot,
+    dragon: &protocol::Dragon,
+    bones: &[Affine3A],
+    motions: &mut HashMap<EntityId, rig::sheep::Motion>,
+    eye: DVec3,
+    floor: impl Fn(DVec3) -> f64,
+) -> Vec<render::Animal> {
+    let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
+    let show = |sheep: &protocol::Sheep| {
+        let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
+        let held = limb.map(|limb| rig.hold(anatomy, bones, limb) - dragon.pose.hold(anatomy, limb).0);
+        shots::drawn(own.show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
+    };
+    near.map(show).collect()
+}
+
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
     let scene = shots::scene()?;
     let weather: Weather = world::read_text("assets/data/weather.ron")?;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
+    let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
-    let spray: Spray = world::read_text("assets/data/breath.ron")?;
-    let flocks: sim::Flocks = world::read_text("assets/data/sheep.ron")?;
+    let numbers = Numbers::read(Path::new("assets/data"))?;
+    let spray = numbers.spray.clone();
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();
@@ -330,8 +486,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
         let start = sim::Start { mass, place: "nest".into() };
-        let mut simulation =
-            Simulation::new(land.clone(), weather.clone(), mind.clone(), poses.clone(), start, spray.clone(), flocks.clone());
+        let mut simulation = Simulation::new(land.clone(), mind.clone(), Numbers { start, ..numbers.clone() });
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let order = |command| Order { player: ME, command };
@@ -341,21 +496,36 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let at = place.with_y(floor + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand));
         simulation.step(&[order(Command::Join), order(Command::SetStyle(style))]);
         simulation.step(&[order(Command::Steer((scene_now.steer)(0.0)))]);
+        let at = scene_now.hunt.map_or(at, |hunt| {
+            // South of the flock that is nearest to the meadow.
+            let sheep = simulation.snapshot().sheep;
+            let near = |at: &DVec3| sheep.iter().map(|sheep| sheep.position).filter(|p| p.distance(*at) < 60.0).collect::<Vec<_>>();
+            let nearest = sheep.iter().map(|sheep| sheep.position).min_by(|a, b| a.distance(place).total_cmp(&b.distance(place)));
+            let some = near(&nearest.unwrap_or(place));
+            let middle = some.iter().sum::<DVec3>() / some.len().max(1) as f64;
+            let at = middle + DVec3::Z * f64::from(hunt.away * anatomy.size);
+            at.with_y(scene.island.floor(at + DVec3::Y * 30.0) + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand))
+        });
         simulation.step(&[order(Command::Move(at))]);
+        let long = |seconds: f32| (seconds * slow * 60.0) as i32;
+        let snapshots = record(&mut simulation, scene_now, slow)?;
+        // With a hunt, everything counts from the catch.
+        let holds = |now: &Snapshot| now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
+        let from = if scene_now.hunt.is_some() { snapshots.iter().position(holds).ok_or("it catches nothing")? as i32 } else { 0 };
         let mut motion = Motion::default();
+        let mut flock = HashMap::new();
         let count = ACROSS * DOWN;
         let [width, height] = SIZE.map(|x| x as usize);
         let mut sheet = vec![0u8; width * ACROSS * height * DOWN * 4];
-        let ticks = ((scene_now.before + scene_now.long) * slow * 60.0) as usize;
-        let first = (scene_now.before * slow * 60.0) as usize;
+        let first = (from + long(scene_now.before)).max(0) as usize;
+        let ticks = (first + long(scene_now.long) as usize).min(snapshots.len() - 1);
+        // The camera of a hunt turns with the way of the catch.
+        let ahead = |now: &Snapshot| now.of(ME).filter(|_| scene_now.hunt.is_some()).map_or(NORTH, |me| me.pose.ahead().with_y(0.0));
+        let mut faces = ahead(&snapshots[first.saturating_sub(40)]);
         let (mut shown, mut middle) = (0, at);
         renderer.cut();
-        for tick in 0..=ticks {
-            let steer = (scene_now.steer)(tick as f32 / 60.0 / slow);
-            let breathes = scene_now.fire.is_some_and(|[from, to]| (from..to).contains(&(tick as f32 / 60.0 / slow)));
-            simulation.step(&[order(Command::Steer(steer)), order(Command::Breathe(breathes)), order(Command::SetHour(scene_now.hour))]);
-            let snapshot = simulation.snapshot();
-            jets.follow(&spray, &land, &snapshot);
+        for (tick, snapshot) in snapshots.iter().enumerate().take(ticks + 1) {
+            jets.follow(&spray, &land, snapshot);
             burns.follow(&snapshot.lit, snapshot.tick);
             let dragon = snapshot.of(ME).ok_or("the dragon is gone")?;
             let pose = &dragon.pose;
@@ -368,8 +538,9 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             }
             middle = middle.lerp(pose.position + dragon.velocity.as_dvec3() / 60.0, 0.2) + dragon.velocity.as_dvec3() / 60.0 * 0.8;
             let [right, up, far] = scene_now.camera;
-            let way = Quat::from_rotation_y(-right.to_radians()) * Quat::from_rotation_x(up.to_radians()) * NORTH;
-            let seen = if scene_now.name == "face" {
+            faces = faces.lerp(ahead(snapshot), 0.04);
+            let way = Quat::from_rotation_y(-faces.x.atan2(-faces.z) - right.to_radians()) * Quat::from_rotation_x(up.to_radians()) * NORTH;
+            let seen = if scene_now.name == "face" || scene_now.hunt.is_some_and(|hunt| hunt.head) {
                 let (skull, moved) = skin.bones.iter().zip(&bones).find(|(bone, _)| bone.name == "head").ok_or("no head")?;
                 pose.position + moved.transform_point3(skull.at.lerp(skull.young, anatomy.young())).as_dvec3()
             } else {
@@ -380,14 +551,15 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
             let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray, &land);
-            let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, bones }];
+            let sheep = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
+            let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
             renderer.draw(&Frame {
                 camera,
                 hour: snapshot.hour,
                 time: snapshot.time,
                 weather: &weather,
                 dragons: &dragons,
-                sheep: &[],
+                sheep: &sheep,
                 fires: &fires,
                 burns: Some(&burns),
                 text: &[],

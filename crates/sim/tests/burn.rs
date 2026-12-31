@@ -8,7 +8,7 @@ use dragon_core::glam::{DVec3, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING};
 use protocol::{Command, Order, Steer};
-use sim::{Land, Reflexes, Save, Simulation, Spray, Start};
+use sim::{Land, Numbers, Reflexes, Save, Simulation, Start};
 use world::burns::{Burns, SQUARE, Square};
 use world::island::Island;
 use world::nature::Nature;
@@ -38,11 +38,9 @@ fn order(command: Command) -> Order {
 fn simulation(mass: f32, x: f64, z: f64) -> Simulation {
     let data = assets().join("data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-    let read = |name: &str| data.join(name);
-    let spray: Spray = world::read_text(read("breath.ron")).unwrap();
     let start = Start { mass, place: "meadow".into() };
-    let (poses, weather) = (world::read_text(read("poses.ron")).unwrap(), world::read_text(read("weather.ron")).unwrap());
-    let mut sim = Simulation::new(land(), weather, mind, poses, start, spray, Default::default());
+    let numbers = Numbers { start, flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+    let mut sim = Simulation::new(land(), mind, numbers);
     let y = f64::from(land().island.height(x, z)) + 4.0;
     sim.step(&[order(Command::Join), order(Command::Move(DVec3::new(x, y, z)))]);
     sim

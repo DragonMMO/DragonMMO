@@ -16,6 +16,10 @@ const TOES: [&str; 5] = ["dew", "toe1", "toe2", "toe3", "toe4"];
 pub const BALL: f32 = 0.18;
 /// How far a paw is rolled when the legs are tucked in, and when they reach for the ground.
 const ROLLED: [[f32; 2]; 2] = [[1.45, -0.30], [1.75, -0.15]];
+/// The same for a front paw that stretches out to catch something, and for one that holds it. And how far
+/// the toes are curled then.
+const GRIPS: [f32; 2] = [-0.35, 0.30];
+const CURLS: [f32; 2] = [-0.30, 0.62];
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Motion {
@@ -82,6 +86,11 @@ impl Leg {
         })
     }
 
+    /// The bone of the paw, and the middle of its sole at rest.
+    pub fn sole(&self) -> (usize, Vec3A) {
+        (self.bones[3], self.paw)
+    }
+
     pub fn place(&self, rest: &[Vec3A], body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
         let (anatomy, seconds) = (body.anatomy, body.seconds);
         let size = anatomy.size;
@@ -114,7 +123,9 @@ impl Leg {
         let [tuck, reach] = [0.0, 1.0].map(|out| tucked(anatomy, self.leg, out) / size);
         let out = ((turn.inverse() * paw / size - tuck).dot(reach - tuck) / (reach - tuck).length_squared()).clamp(0.0, 1.0);
         let [rolled, reaching] = ROLLED[usize::from(!front)];
-        let hanging = lerp(rolled, reaching, out);
+        let grip = if front { body.pose.grip[self.leg].clamp(-1.0, 1.0) } else { 0.0 };
+        let which = usize::from(grip > 0.0);
+        let hanging = lerp(lerp(rolled, reaching, out), GRIPS[which], grip.abs());
         let high = ((away.length() / (self.paw - hip).length()) - 1.0).min(0.0);
         let stepping = (0.10 - 1.5 * high - 0.35 * swing).clamp(-0.1, 0.95);
         let standing = (-0.55 * swing).clamp(-0.10, 0.85);
@@ -122,7 +133,7 @@ impl Leg {
         if !motion.started {
             motion.roll.at = aim;
         }
-        let roll = motion.roll.follow(aim, 3.2 * quick, 0.8, seconds);
+        let roll = motion.roll.follow(aim, lerp(3.2, 7.0, grip.abs()) * quick, 0.8, seconds);
 
         // The shoulder blade glides along the ribs with the leg.
         let (blade_turn, hip_at) = if front {
@@ -184,7 +195,7 @@ impl Leg {
         placed[self.bones[3]] = Placed { turn: paw_turn, at: ankle_at };
 
         // Toes stay on the ground, or curl in the air.
-        let curl = (0.15 + 0.30 * roll).clamp(-0.25, 0.60);
+        let curl = lerp((0.15 + 0.30 * roll).clamp(-0.25, 0.60), CURLS[which], grip.abs());
         // Toes only bend so far, and not at all if the paw does not stand on them.
         let level = near(paw_turn.inverse() * ground);
         let much = level.to_scaled_axis().length();
@@ -193,7 +204,7 @@ impl Leg {
         motion.toes = if new { level } else { motion.toes.rotate_towards(level, most).normalize() };
         for (i, [first, second]) in self.toes.into_iter().enumerate() {
             // The fifth toe points back and curls the other way.
-            let curl = if i == 0 { -curl * 0.6 } else { curl };
+            let curl = if i == 0 { -curl * lerp(0.6, 1.0, grip.max(0.0)) } else { curl };
             let turn = |much: f32| paw_turn * motion.toes * Quat::from_rotation_x(-curl * much * (1.0 - motion.flat));
             let at = ankle_at + paw_turn * ((rest[first] - ankle) * size);
             placed[first] = Placed { turn: turn(1.0), at };

@@ -25,13 +25,14 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 
 | Works | Doesn't exist yet |
 |---|---|
-| Walking, running, leaping, flying, diving, landing and swimming at any age | Food, water, health and growing up by eating |
+| Walking, running, leaping, flying, diving, landing and swimming at any age | Water, health and growing up by eating |
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Fish, and other dragons with a mind of their own |
-| Flocks of sheep that graze, look up and run from dragons | Catching and eating them |
-| Sky, clouds, sea, day and night, three quality levels | Fighting and abilities other than breath |
+| Flocks of sheep that graze, look up and run from dragons | Fighting and abilities other than breath |
+| Hunger, and hunting sheep: snatch them from the ground or out of the air, eat them raw or toast them first | Menus, a real HUD, guidance for new players |
+| Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
 | Fire breath that flows around things and lights them. It burns grass and the leaves of trees | |
-| Sound for movement, voice and places | Menus, a real HUD, guidance for new players |
-| Save and load, and a simulation that takes several players | A server, and playing together |
+| Sound for movement, voice and places | |
+| Save and load, and a simulation that takes several players | |
 
 ## How it fits together
 
@@ -65,9 +66,9 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Sound | `crates/client/src/sound`, `assets/sounds` | Playable |
 | Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
 | Controls, camera and UI | `crates/client` | Controls work, UI is only text |
-| Needs and growth | none yet | Open |
+| Needs and growth | `crates/sim/src/needs.rs`, only hunger so far | Open |
 | Abilities and combat | `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`, only the breath and what it burns so far | Open |
-| Animals | `art/sheep`, `crates/sim/src/sheep.rs`, `crates/rig/src/sheep.rs` | Flocks of sheep live on the island |
+| Animals and hunting | `art/sheep`, `crates/sim/src/sheep.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them |
 | Rival dragons | none yet | Open |
 | Online play | none yet | After the demo |
 
@@ -104,7 +105,7 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. Hold E to catch the sheep you look at and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
 
 The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
 

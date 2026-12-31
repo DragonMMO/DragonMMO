@@ -35,12 +35,13 @@ Works today:
 - One dragon species with every age from hatchling to adult. For now a key changes the age
 - Flying, gliding, diving, landing, walking and swimming
 - Flocks of sheep on the meadows. They graze, look up when a dragon comes near, run from it, and go home when it is gone
+- Hunger, and hunting sheep: snatch them from the ground or out of the air, toast them, eat them in flight
 - Day and night, clouds, and a wind that moves plants and waves but no dragon
 - Save and load
 
 Proposed:
 
-- Health, burst, energy and water. Only burst exists
+- Health, burst, energy and water. Only burst and hunger exist
 - Growth by eating
 - Four ability slots: bite, claws, tail and breath
 - A nest where you rest, save and respawn

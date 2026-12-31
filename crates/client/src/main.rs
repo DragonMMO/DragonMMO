@@ -2,6 +2,7 @@
 
 mod eye;
 mod game;
+mod hints;
 mod keys;
 mod link;
 mod sound;
@@ -24,6 +25,7 @@ use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use eye::{Eye, Followed};
 use game::Game;
+use hints::Hints;
 use keys::Held;
 use sound::{Audio, Cue};
 
@@ -64,6 +66,7 @@ struct Playing {
     audio: Audio,
     eye: Eye,
     held: Held,
+    hints: Hints,
     quality: Quality,
     looking: bool,
     /// Whether the dragon was in the air in the last picture.
@@ -101,6 +104,7 @@ impl ApplicationHandler for App {
                     playing.held.clear();
                     playing.eye.look_around(false);
                     playing.game.breathe(false);
+                    playing.game.hunt(false);
                     playing.look(false);
                 }
             }
@@ -120,6 +124,9 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(key) = event.physical_key else { return };
                 let down = event.state == ElementState::Pressed;
                 playing.held.set(key, down);
+                if key == KeyCode::KeyE {
+                    playing.game.hunt(down && playing.eye.free.is_none());
+                }
                 if down && !event.repeat {
                     playing.press(key);
                 }
@@ -161,6 +168,7 @@ impl Playing {
             audio,
             eye: Eye::new(out.x.atan2(-out.z)),
             held: Held::default(),
+            hints: Hints::default(),
             quality,
             looking: false,
             flies: false,
@@ -200,9 +208,11 @@ impl Playing {
         match key {
             KeyCode::Escape => {
                 self.game.breathe(false);
+                self.game.hunt(false);
                 self.look(false);
             }
             KeyCode::KeyR => self.game.call(),
+            KeyCode::KeyQ => self.game.send(Command::Drop),
             KeyCode::KeyM | KeyCode::Minus | KeyCode::Equal | KeyCode::NumpadAdd | KeyCode::NumpadSubtract => {
                 let change = match key {
                     KeyCode::KeyM => 0,
@@ -363,10 +373,16 @@ impl Playing {
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
-        let camera = self.eye.look(&Followed::new(me), &self.game.scene.island, seconds);
+        let prey = me.filter(|me| me.hunts).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
+        let followed = Followed::new(me);
+        self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
+        let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
+        self.eye.glance(held, &followed, seconds as f32);
+        self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
+        let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
-        let sheep = self.game.sheep(seconds as f32, &shown, camera.eye);
+        let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(&shown);
         self.window.pre_present_notify();
@@ -391,7 +407,7 @@ impl Playing {
         let mut lines = Vec::new();
         let mut row = 0.0;
         let mut add = |text: String, color: [f32; 4]| {
-            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, text });
+            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, middle: false, text });
             row += 1.0;
         };
         if let Some((note, until)) = &self.note
@@ -415,7 +431,8 @@ impl Playing {
                 let p = dragon.pose.position;
                 add(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z), WHITE);
                 add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
-                add(format!("strength {:.0}%, breath {:.0}%", dragon.reserve * 100.0, dragon.fuel * 100.0), WHITE);
+                let [strength, breath, fed] = [dragon.reserve, dragon.fuel, dragon.fed].map(|share| share * 100.0);
+                add(format!("strength {strength:.0}%, breath {breath:.0}%, fed {fed:.0}%"), WHITE);
             }
         }
         if self.help {
@@ -424,6 +441,8 @@ impl Playing {
                 add((*line).into(), WHITE);
             }
         }
+        let size = self.window.inner_size();
+        lines.extend(self.hints.lines([size.width as f32, size.height as f32]));
         lines
     }
 }

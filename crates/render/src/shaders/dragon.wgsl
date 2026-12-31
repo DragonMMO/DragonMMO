@@ -25,6 +25,8 @@ struct Now {
     // Half the width of the pupil in the pictures of an adult and of a hatchling. 0 if this is no eye.
     grown_pupil: f32,
     young_pupil: f32,
+    // What fire did to it: 0 for nothing, 1 for well done, and 2 for burnt.
+    toasted: f32,
 }
 
 var<immediate> now: Now;
@@ -46,6 +48,8 @@ struct Seen {
     @location(2) uv: vec2f,
     @location(3) now: vec4f,
     @location(4) before: vec4f,
+    // On the model at rest, in metres.
+    @location(5) model: vec3f,
 }
 
 fn placed(point: Point, first: u32) -> mat3x4f {
@@ -79,6 +83,7 @@ fn vertex(point: Point, @builtin(instance_index) first: u32) -> Seen {
     let normal = mix(unpack_direction(point.normal), unpack_direction(point.young_normal), now.young);
     seen.normal = normalize(vec4f(normal, 0.0) * bone);
     seen.uv = point.uv;
+    seen.model = at.xyz;
     seen.now = g.steady * vec4f(away, 1.0);
     seen.before = g.before * vec4f(at * placed_before(point, first), 1.0);
     return seen;
@@ -111,6 +116,17 @@ fn blend(grown: texture_2d<f32>, young: texture_2d<f32>, uv: vec2f) -> vec4f {
     return mix(old, textureSample(young, fine_repeat, squeezed(uv, now.young_pupil)), now.young);
 }
 
+// Fleece turns brown in patches, and then black. Fat makes it shine in between.
+fn toast(s: ptr<function, Surface>, p: vec3f) {
+    let patches = 0.6 * value_noise(p.xz * 7.0 + p.y * 5.0) + 0.4 * value_noise(p.zy * 21.0 + p.x * 9.0);
+    let done = smoothstep(0.0, 0.45, now.toasted - 0.5 * patches);
+    let burnt = smoothstep(0.0, 0.5, now.toasted - 1.0 - 0.5 * patches);
+    let light = dot((*s).albedo, vec3f(0.3, 0.6, 0.1));
+    let brown = mix(vec3f(0.10, 0.036, 0.012), vec3f(0.36, 0.17, 0.055), saturate(light * 1.6)) * (0.65 + 0.7 * patches);
+    (*s).albedo = mix(mix((*s).albedo, brown, done), vec3f(0.013, 0.011, 0.010) * (0.6 + patches), burnt);
+    (*s).roughness = mix(mix((*s).roughness, 0.48, done), 0.92, burnt);
+}
+
 @fragment
 fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let surface = blend(surfaces, young_surfaces, seen.uv);
@@ -139,5 +155,6 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     s.occlusion = surface.r;
     // 1 stands for the skin of wings, and leaves have less.
     s.transmission = step(0.35, surface.b);
+    if now.toasted > 0.0 { toast(&s, seen.model); }
     return write(s, moved(seen.now, seen.before));
 }

@@ -8,14 +8,14 @@ use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3};
-use dragon_core::{EntityId, TICK};
+use dragon_core::{EntityId, TICK, smoothstep};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
 use flight::{Anatomy, Around, Pose};
 use protocol::Snapshot;
 use serde::{Deserialize, Serialize};
 
 use crate::place::Place;
-use crate::{Body, Land, Wish};
+use crate::{Body, Hunt, Land, Wish};
 
 /// Drops that leave the mouth in a tick.
 const DROPS: u32 = 2;
@@ -74,6 +74,26 @@ pub struct Jet {
     pub drops: Vec<Drop>,
     /// How many there were so far. Their small differences follow from it.
     count: u32,
+}
+
+impl Spray {
+    /// The way to breathe that hits something that moves, and the share of their time that the drops need to
+    /// get there.
+    fn meets(&self, anatomy: &Anatomy, mouth: &Mouth, at: DVec3, velocity: Vec3) -> (Vec3, f32) {
+        let pace = anatomy.growth.sqrt();
+        let (fast, drag) = (self.speed * pace, self.drag / pace);
+        let to = (at - mouth.at).as_vec3();
+        let longest = self.burns * pace;
+        let (mut way, mut left) = (to, (to.length() / fast).min(longest));
+        for _ in 0..4 {
+            // The air slows them down, and they fall.
+            let slowed = (1.0 - (-drag * left).exp()) / drag;
+            way = to + velocity * left - mouth.velocity * slowed + Vec3::Y * (GRAVITY * (left - slowed) / drag);
+            left = -(1.0 - drag * way.length() / fast).max(0.05).ln() / drag;
+            left = left.min(longest);
+        }
+        (way.normalize_or(mouth.ahead), left / longest)
+    }
 }
 
 /// A number from -1 to 1 that always belongs to the same drop.
@@ -200,12 +220,14 @@ pub(crate) struct Breath {
     empty: bool,
     /// Where it breathes, and how hard. See [`protocol::Dragon::breath`].
     pub now: Vec3,
+    /// How far it turns towards what the player looks at.
+    bends: Vec3,
     pub jet: Jet,
 }
 
 impl Default for Breath {
     fn default() -> Self {
-        Self { wish: false, reserve: 1.0, empty: false, now: Vec3::ZERO, jet: Jet::default() }
+        Self { wish: false, reserve: 1.0, empty: false, now: Vec3::ZERO, bends: Vec3::ZERO, jet: Jet::default() }
     }
 }
 
@@ -215,8 +237,8 @@ fn within(way: Vec3, ahead: Vec3, most: f32) -> Vec3 {
 }
 
 /// Dragons breathe, and their drops fly on.
-pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Body, &mut Breath)>) {
-    all.par_iter_mut().for_each(|(wish, body, mut breath)| {
+pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
+    all.par_iter_mut().for_each(|(wish, body, hunt, mut breath)| {
         let breath = &mut *breath;
         let dt = TICK as f32;
         let mouth = Mouth::new(&body.dragon.pose(), &body.anatomy, body.dragon.velocity);
@@ -232,6 +254,15 @@ pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish,
         let change = if wants { -strength / spray.lasts } else { 1.0 / spray.refills };
         breath.reserve = (breath.reserve + change * dt / pace).clamp(0.0, 1.0);
         let aim = if wish.0.aim.is_finite() { wish.0.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
+        // It bends towards the sheep that the player looks at.
+        let bends = hunt.sees.map_or(Vec3::ZERO, |(at, velocity)| {
+            let (way, left) = spray.meets(&body.anatomy, &mouth, at, velocity);
+            // The middle of the picture is a little lower than the way the dragon goes.
+            let off = way.angle_between((aim - 0.1 * Vec3::Y).normalize_or(aim));
+            (way - aim) * smoothstep(0.42, 0.24, off) * smoothstep(1.0, 0.8, left)
+        });
+        breath.bends += (bends - breath.bends) * (1.0 - (-7.0 / pace * dt).exp());
+        let aim = (aim + breath.bends).normalize_or(aim);
         breath.now = within(aim, mouth.ahead, spray.cone) * strength;
         breath.jet.step(&spray, &land, &body.anatomy, &mouth, breath.now);
     });
@@ -251,7 +282,7 @@ mod tests {
     use world::trunks::Trunks;
 
     use super::*;
-    use crate::{Reflexes, Simulation, Start};
+    use crate::{Numbers, Reflexes, Simulation, Start};
 
     #[test]
     fn the_jet_stays_near_where_the_head_points() {
@@ -292,9 +323,9 @@ mod tests {
     fn simulation(mass: f32, at: DVec3) -> Simulation {
         let data = assets().join("data");
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-        let poses = world::read_text(data.join("poses.ron")).unwrap();
-        let weather = world::read_text(data.join("weather.ron")).unwrap();
-        let mut sim = Simulation::new(land(), weather, mind, poses, Start { mass, place: "meadow".into() }, spray(), Default::default());
+        let start = Start { mass, place: "meadow".into() };
+        let numbers = Numbers { start, flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+        let mut sim = Simulation::new(land(), mind, numbers);
         sim.step(&[order(Command::Join), order(Command::Move(at))]);
         sim
     }

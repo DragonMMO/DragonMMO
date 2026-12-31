@@ -37,7 +37,9 @@ impl Flock {
     fn listen(&mut self, events: &mut Events, shown: &Snapshot, eye: DVec3, motions: &HashMap<EntityId, Motion>) {
         let time = shown.time;
         let distance = |s: &Sheep| s.position.distance_squared(eye);
-        let nearby = shown.sheep.iter().filter(|s| distance(s) < 150.0 * 150.0);
+        // One that a dragon carries off still calls for a moment.
+        let lives = |s: &&Sheep| s.loose.is_none_or(|loose| loose.alive);
+        let nearby = shown.sheep.iter().filter(lives).filter(|s| distance(s) < 150.0 * 150.0);
         let running = nearby.clone().filter(|s| s.doing == Doing::Flee).min_by(|a, b| distance(a).total_cmp(&distance(b)));
         let alarm = running.is_some() && !self.fleeing && time >= self.next_alarm;
         self.fleeing = running.is_some();
@@ -57,7 +59,7 @@ impl Flock {
             }
         }
 
-        let close = nearby.filter(|s| distance(s) < 38.0 * 38.0);
+        let close = nearby.filter(|s| s.loose.is_none() && distance(s) < 38.0 * 38.0);
         if time >= self.next_bite {
             let grazing = close.clone().filter(|s| s.doing == Doing::Graze && distance(s) < 14.0 * 14.0);
             if let Some(s) = grazing.min_by(|a, b| distance(a).total_cmp(&distance(b))) {

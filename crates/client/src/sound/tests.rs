@@ -100,7 +100,7 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
         .collect();
     let mut hear = |shown: &Snapshot, eye| {
         game.sounds.events.list.clear();
-        game.sheep(TICK as f32, shown, eye);
+        game.sheep(TICK as f32, shown, &[], eye);
         game.sounds.events.list.iter().map(|p| p.cue).collect::<Vec<_>>()
     };
     assert_eq!(hear(&shown, eye), [Cue::Bleat, Cue::Graze]);
@@ -554,7 +554,7 @@ fn pasture_sound_check() {
         let me = game.me(&shown).unwrap();
         let fires = game.fires(&shown, &drawn);
         let camera = Camera { eye: p + DVec3::new(2.0, 2.4, 1.0), yaw: 0.0, pitch: 0.0, roll: 0.0, view: Camera::VIEW };
-        game.sheep(TICK as f32, &shown, camera.eye);
+        game.sheep(TICK as f32, &shown, &drawn, camera.eye);
         let mut mix = game.sounds.mix(&game.scene.island, &game.weather, &shown, Some(me), camera, true);
         mix.fire(&shown, &fires);
         mixer.set(Mix { levels, ..mix });

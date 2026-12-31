@@ -42,6 +42,8 @@ pub struct Animal {
     /// 1 for the shape of a hatchling or a lamb, and 0 for that of an adult.
     pub young: f32,
     pub female: bool,
+    /// What fire did to its fleece: 0 for nothing, 1 for well done and 2 for burnt.
+    pub toasted: f32,
     /// From the model at rest to metres around `at`, for each bone of the model.
     pub bones: Vec<Affine3A>,
 }
@@ -58,6 +60,7 @@ struct Bone {
 struct Look {
     young: f32,
     female: bool,
+    toasted: f32,
     level: usize,
 }
 
@@ -142,7 +145,7 @@ impl Animals {
             seen.insert(animal.id, (animal.at, animal.bones.clone()));
             let far = animal.at.distance(eye);
             let level = SIMPLER.iter().filter(|&&from| far > from).count().min(self.levels.len() - 1);
-            self.looks.push(Look { young: animal.young, female: animal.female, level });
+            self.looks.push(Look { young: animal.young, female: animal.female, toasted: animal.toasted, level });
         }
         self.last = seen;
         if !all.is_empty() {
@@ -173,7 +176,7 @@ impl Animals {
                 pass.set_bind_group(1, &groups[usize::from(sex)], &[]);
                 let [grown, young] = self.pupils[material];
                 for (i, look) in some.clone() {
-                    pass.set_immediates(4, bytemuck::bytes_of(&[look.young, grown, young]));
+                    pass.set_immediates(4, bytemuck::bytes_of(&[look.young, grown, young, look.toasted]));
                     // The number of the instance is that of the first bone.
                     let first = (i * self.bones_each) as u32;
                     pass.draw_indexed(self.levels[look.level][material].clone(), 0, first..first + 1);

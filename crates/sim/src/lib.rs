@@ -5,6 +5,9 @@
 
 pub mod breath;
 mod burn;
+pub mod hunt;
+pub mod needs;
+mod numbers;
 mod place;
 mod save;
 pub mod sheep;
@@ -25,6 +28,9 @@ use world::wind::Weather;
 
 use breath::Breath;
 pub use breath::Spray;
+use hunt::Hunt;
+use needs::{Diet, Needs};
+pub use numbers::Numbers;
 use place::Place;
 pub use save::{Save, SaveError};
 pub use sheep::Flocks;
@@ -91,31 +97,32 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn new(land: Land, weather: Weather, reflexes: Reflexes, poses: Poses, start: Start, spray: Spray, flocks: Flocks) -> Self {
+    pub fn new(land: Land, reflexes: Reflexes, numbers: Numbers) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
-        world.insert_resource(Clock { tick: 0, hour: weather.hour.into() });
-        world.insert_resource(Sky(weather));
+        world.insert_resource(Clock { tick: 0, hour: numbers.weather.hour.into() });
         world.insert_resource(reflexes);
-        world.insert_resource(Looks(poses));
-        world.insert_resource(start);
-        world.insert_resource(spray);
-        world.insert_resource(flocks);
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
-        sheep::settle(&mut world);
         let mut schedule = Schedule::default();
-        schedule.add_systems((pass_time, fly, breath::breathe, burn::burn, sheep::graze).chain());
-        Self { world, schedule }
+        let lives = (pass_time, needs::starve, hunt::choose, fly, breath::breathe, burn::burn, hunt::roast);
+        schedule.add_systems((lives.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
+        let mut simulation = Self { world, schedule };
+        simulation.tune(numbers);
+        sheep::settle(&mut simulation.world);
+        simulation
     }
 
     /// Takes changed numbers from the data files.
-    pub fn tune(&mut self, weather: Weather, poses: Poses, start: Start, spray: Spray, flocks: Flocks) {
+    pub fn tune(&mut self, numbers: Numbers) {
+        let Numbers { weather, poses, start, spray, flocks, hunting, diet } = numbers;
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
         self.world.insert_resource(spray);
         self.world.insert_resource(flocks);
+        self.world.insert_resource(hunting);
+        self.world.insert_resource(diet);
     }
 
     /// Follows the orders and goes one tick on.
@@ -140,7 +147,8 @@ impl Simulation {
                 let new = EntityId(*id);
                 *id += 1;
                 let body = Body { anatomy, dragon, style: Style::default() };
-                self.world.spawn((Id(new), Pilot(order.player), Wish::default(), body, Breath::default()));
+                let needs = Needs::new(self.world.resource::<Diet>());
+                self.world.spawn((Id(new), Pilot(order.player), Wish::default(), body, Breath::default(), Hunt::default(), needs));
             }
             (Command::Leave, Some(own)) => {
                 self.world.despawn(own);
@@ -154,6 +162,16 @@ impl Simulation {
             (Command::Breathe(wish), Some(own)) => {
                 if let Some(mut breath) = self.world.get_mut::<Breath>(own) {
                     breath.wish = *wish;
+                }
+            }
+            (Command::Hunt(wish), Some(own)) => {
+                if let Some(mut hunt) = self.world.get_mut::<Hunt>(own) {
+                    hunt.press(*wish);
+                }
+            }
+            (Command::Drop, Some(own)) => {
+                if let Some(mut hunt) = self.world.get_mut::<Hunt>(own) {
+                    hunt.let_go();
                 }
             }
             (Command::Move(to), Some(own)) if to.is_finite() => {
@@ -191,10 +209,10 @@ impl Simulation {
 
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, &Needs)>();
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath)| protocol::Dragon {
+            .map(|(id, pilot, body, breath, hunt, needs)| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: body.dragon.pose(),
@@ -205,6 +223,9 @@ impl Simulation {
                 reserve: body.dragon.reserve,
                 breath: breath.now,
                 fuel: breath.reserve,
+                prey: hunt.prey,
+                hunts: hunt.hunts,
+                fed: needs.fed,
                 style: body.style,
             })
             .collect();
@@ -251,11 +272,17 @@ fn pass_time(mut clock: ResMut<Clock>, sky: Res<Sky>) {
 }
 
 /// Every dragon does what its muscles, the air and the ground make of its wish.
-fn fly(land: Res<Land>, clock: Res<Clock>, reflexes: Res<Reflexes>, looks: Res<Looks>, mut all: Query<(&Wish, &mut Body)>) {
-    all.par_iter_mut().for_each(|(wish, mut body)| {
+fn fly(
+    (land, clock): (Res<Land>, Res<Clock>),
+    (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
+    mut all: Query<(&Wish, &Hunt, &Needs, &mut Body)>,
+) {
+    all.par_iter_mut().for_each(|(wish, hunt, needs, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
-        let goal = wish.0.goal(dragon, anatomy);
+        let mut goal = wish.0.goal(dragon, anatomy);
+        dragon.hunt(anatomy, &place, hunt.aim.as_ref(), &mut goal);
+        let strength = dragon.reserve;
         match style {
             Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),
             Style::Reflexes => {
@@ -266,6 +293,8 @@ fn fly(land: Res<Land>, clock: Res<Clock>, reflexes: Res<Reflexes>, looks: Res<L
                 dragon.step(anatomy, &place, &goal);
             }
         }
+        // A hungry one gets its strength back slowly.
+        dragon.reserve = strength + (dragon.reserve - strength) * if dragon.reserve > strength { diet.strength(needs.fed) } else { 1.0 };
         keep(&place, anatomy, dragon);
     });
 }
