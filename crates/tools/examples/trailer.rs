@@ -441,6 +441,8 @@ fn main() -> Result<()> {
                         recharging: false,
                         prey: None,
                         hunts: false,
+                        pool: None,
+                        drinks: false,
                         fed: 1.,
                         water: 1.,
                         style: flight::Style::Poses,

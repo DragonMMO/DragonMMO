@@ -11,6 +11,7 @@ mod hotbar;
 mod keys;
 mod link;
 mod marks;
+mod pools;
 mod sound;
 mod symbols;
 
@@ -38,6 +39,7 @@ use hints::Hints;
 use hotbar::Hotbar;
 use keys::{Ability, Button, Dodge, Held};
 use marks::Marks;
+use pools::Pools;
 use sound::{Audio, Cue};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -84,6 +86,7 @@ struct Playing {
     duel: Duel,
     arrow: Arrow,
     marks: Marks,
+    pools: Pools,
     quality: Quality,
     looking: bool,
     /// Whether the dragon was in the air in the last picture.
@@ -201,6 +204,7 @@ impl Playing {
             duel: Duel::default(),
             arrow: Arrow::default(),
             marks: Marks::default(),
+            pools: Pools::default(),
             quality,
             looking: false,
             flies: false,
@@ -466,7 +470,9 @@ impl Playing {
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
         let island = &self.game.scene.island;
         self.marks.follow(steers, &shown, &camera, width / height, |at| island.hides(camera.eye, at), seconds as f32);
+        self.pools.follow(steers, |at| island.hides(camera.eye, at), seconds as f32);
         let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
+        self.pools.draw(&camera, [width, height], &mut signs, &mut text);
         let states = steers.map(|me| (me, abilities::states(me, &shown, held, voice)));
         self.hotbar.follow(states.as_ref(), seconds as f32);
         self.hotbar.draw([width, height], states.as_ref(), &self.held, self.cursor, held.is_some());
@@ -475,6 +481,7 @@ impl Playing {
         let tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
         text.append(&mut self.hotbar.lines);
         text.extend(self.text(&shown));
+        self.renderer.rings(&self.game.rings);
         self.window.pre_present_notify();
         let frame = Frame {
             camera,

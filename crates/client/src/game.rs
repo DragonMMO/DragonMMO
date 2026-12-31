@@ -9,7 +9,7 @@ use flight::{Anatomy, Mind};
 use glam::DVec3;
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
-use render::Scene;
+use render::{Rings, Scene};
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
@@ -43,6 +43,8 @@ pub struct Game {
     jets: Jets,
     /// Everything that has burned.
     pub burns: Burns,
+    /// Rings on the water around whoever drinks.
+    pub rings: Rings,
     breathes: bool,
     hunts: bool,
     bites: bool,
@@ -97,6 +99,7 @@ impl Game {
             land,
             jets: Jets::default(),
             burns: Burns::default(),
+            rings: Rings::default(),
             breathes: false,
             hunts: false,
             bites: false,
@@ -221,6 +224,13 @@ impl Game {
         let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&mut all).with_min_len(4).map(bones).unzip();
         for ((dragon, own), before) in shown.dragons.iter().zip(&all).zip(before) {
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
+        }
+        self.rings.pass(shown.time);
+        for (dragon, own) in shown.dragons.iter().zip(&all).filter(|(dragon, _)| dragon.drinks) {
+            if let Some(at) = dragon.wet(&own.0) {
+                // The throat pumps, and the water moves with that.
+                self.rings.touch(dragon.id.0, at, 0.32 * own.0.size, 0.6 + 0.4 * dragon.pose.gulps[1], shown.time);
+            }
         }
         self.shown = shown.dragons.iter().map(|dragon| dragon.id).zip(all).collect();
         animals

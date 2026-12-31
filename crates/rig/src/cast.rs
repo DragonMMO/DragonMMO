@@ -169,6 +169,7 @@ impl Stance {
             grip: [0.0; 2],
             gape: 0.0,
             gulp: 0.0,
+            gulps: [0.0; 2],
         }
     }
 }

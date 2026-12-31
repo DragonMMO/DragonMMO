@@ -11,7 +11,7 @@ The game is two halves that only talk through messages, even in singleplayer.
  rendering               <-- snapshots --    (runs with no window or GPU)
 ```
 
-- **Commands** say what the player wants: "fly there, climb, with all my strength, catch that sheep". Later also "bite" or "drink".
+- **Commands** say what the player wants: "fly there, climb, with all my strength, catch that sheep, or drink". Later also "bite".
 - **Snapshots** say what is true: the hour, and for each dragon its place, pose, mass, strength and how full it is. Later also health.
 
 In the demo both halves run in one program and messages pass through memory. Going online later means putting a network in between. That is a lot of work, but it isn't a rewrite.

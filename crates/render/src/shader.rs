@@ -25,7 +25,7 @@ files! {
     "fire_gather", "fire_lamps", "fire_march", "fire_move", "fire_noise", "fire_over", "fire_press", "fire_push", "fire_solid",
     "fire_split", "flame_map", "flames", "fullscreen", "grass", "grass_blades",
     "grass_cells", "ground", "halve", "heat", "lamps", "land",
-    "lighting", "meadow", "mist", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "scatter", "settle", "shade",
+    "lighting", "meadow", "mist", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "rings", "scatter", "settle", "shade",
     "shadows", "shared", "show", "sky", "sky_air", "sky_ambient", "sky_light", "sky_scatter",
     "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "water", "waves",
 }

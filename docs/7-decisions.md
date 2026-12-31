@@ -36,6 +36,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
 | Needs | Burst, hunger and water exist. Health and growth are open | [Biology](2-flight-and-biology.md#body) |
 | Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
+| Drinking | On purpose, with the key for hunting. Swimming alone fills nobody. An empty dial has no effect yet | [Water](2-flight-and-biology.md#water) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
 | Other life | Flocks of sheep as food for dragons, which exist, and fish and one rival dragon | [Demo](4-demo.md#in-the-demo) |

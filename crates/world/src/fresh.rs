@@ -1,0 +1,72 @@
+//! Lakes and rivers for whoever wants to drink: how high one sees the water, and where it is calm.
+//!
+//! The map gives rivers the level of their line. Where the ground falls away below that, the picture draws
+//! them lower, and a mouth has to get down to what one sees.
+
+use glam::Vec2;
+
+use crate::island::Island;
+
+/// A river never looks higher than this above its bed, in metres.
+pub const DEEPEST: f32 = 0.55;
+/// Points across a river at which its bed counts, from one bank to the other.
+pub const ACROSS: usize = 5;
+/// How much of its width a river has beyond each of its banks, in metres.
+pub const BEYOND: f32 = 0.9;
+/// Where a river falls more metres than this for each metre of its way, nobody can drink from it.
+const CALM: f32 = 0.10;
+/// The sea is at 0, and salty.
+const SALTY: f32 = 0.05;
+
+/// How high a river looks above the points across it, where it neither falls nor meets the sea. `bare` is the
+/// ground there.
+pub fn surface(level: f32, bare: [f32; ACROSS]) -> ([f32; ACROSS], f32) {
+    let beds = bare.map(|bare| level.min(bare + DEEPEST));
+    let middle = beds[ACROSS / 2];
+    (beds, middle.max(beds[1].max(beds[3]).min(middle + 0.6)))
+}
+
+impl Island {
+    /// The level of calm fresh water at a position, as one sees it. For rivers this takes a while.
+    pub fn fresh(&self, x: f64, z: f64) -> Option<f32> {
+        let level = self.water(x, z).filter(|level| *level > SALTY)?;
+        let lake = &self.info.lake;
+        let off = (Vec2::new(x as f32, z as f32) - Vec2::from(lake.middle)).abs();
+        if (level - lake.level).abs() < 0.02 && off.cmple(Vec2::from(lake.size) + 20.0).all() {
+            return Some(level);
+        }
+        let p = Vec2::new(x as f32, z as f32);
+        let point = |p: [f32; 4]| Vec2::new(p[0], p[2]);
+        // The part of a river that is closest, and where on it that is.
+        let parts = self.info.rivers.iter().flat_map(|river| river.line.windows(2));
+        let near = parts.map(|part| {
+            let (a, b) = (point(part[0]), point(part[1]));
+            let along = ((p - a).dot(b - a) / (b - a).length_squared().max(1e-6)).clamp(0.0, 1.0);
+            (p.distance_squared(a.lerp(b, along)), part, along)
+        });
+        let (away, part, along) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let (a, b) = (part[0], part[1]);
+        let long = point(a).distance(point(b)).max(0.5);
+        let half = (a[3] + (b[3] - a[3]) * along) / 2.0 + BEYOND;
+        if (a[1] - b[1]) / long > CALM || away > half * half {
+            return None;
+        }
+        let middle = point(a).lerp(point(b), along);
+        let way = (point(b) - point(a)).normalize_or(Vec2::X);
+        let side = Vec2::new(-way.y, way.x);
+        let bare = std::array::from_fn(|k| {
+            let p = middle + side * (half * (k as f32 * 2.0 / (ACROSS - 1) as f32 - 1.0));
+            self.bare_height(p.x.into(), p.y.into())
+        });
+        if bare[ACROSS / 2] < 0.0 {
+            // The sea comes in here.
+            return None;
+        }
+        let (beds, top) = surface(a[1] + (b[1] - a[1]) * along, bare);
+        let across = ((p - middle).dot(side) / half + 1.0) / 2.0 * (ACROSS - 1) as f32;
+        let k = (across.max(0.0) as usize).min(ACROSS - 2);
+        let [low, high] = [beds[k].min(top), beds[k + 1].min(top)];
+        let seen = low + (high - low) * (across - k as f32).clamp(0.0, 1.0) + 0.02;
+        (seen > self.height(x, z)).then_some(seen)
+    }
+}

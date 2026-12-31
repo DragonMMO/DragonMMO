@@ -8,6 +8,7 @@
 pub mod air;
 pub mod anatomy;
 pub mod dragon;
+pub mod drink;
 pub mod grasp;
 pub mod helm;
 pub mod legs;
@@ -22,6 +23,7 @@ pub mod tree;
 
 pub use anatomy::Anatomy;
 pub use dragon::{Around, Dragon, Goal, Mode};
+pub use drink::Drink;
 pub use grasp::{Grasp, Limb, Prey};
 pub use legs::Floor;
 pub use mind::Mind;

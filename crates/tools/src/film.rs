@@ -44,6 +44,8 @@ struct Scene {
     fire: Option<[f32; 2]>,
     /// It goes for a sheep.
     hunt: Option<Hunt>,
+    /// It is thirsty, stands so many sizes away from the water, and drinks from this second on.
+    drink: Option<[f32; 2]>,
     hour: f32,
 }
 
@@ -72,6 +74,7 @@ const PLAIN: Scene = Scene {
     steer: |_| ground(Vec3::ZERO, false, 0.0),
     fire: None,
     hunt: None,
+    drink: None,
     hour: 10.0,
 };
 
@@ -431,6 +434,24 @@ const SCENES: &[Scene] = &[
         hunt: Some(Hunt { away: 11.0, toasted: 1.0, head: true, ..HUNT }),
         ..PLAIN
     },
+    // From a few steps away to the shore of the lake: down, a few gulps, up to swallow, and down again.
+    Scene { name: "drink", before: 1.9, long: 11.0, camera: [48.0, 7.0, 10.0], drink: Some([1.5, 2.0]), ..PLAIN },
+    // The neck on its way down, and the lips in the water.
+    Scene { name: "dip", before: 2.0, long: 2.2, camera: [70.0, 6.0, 7.8], drink: Some([0.3, 2.0]), ..PLAIN },
+    Scene { name: "gulps", before: 3.6, long: 2.2, camera: [60.0, 10.0, 4.0], drink: Some([0.3, 2.0]), ..PLAIN },
+    // From above, for the rings on the water.
+    Scene { name: "rings", before: 3.2, long: 4.4, camera: [50.0, 24.0, 6.0], drink: Some([0.3, 2.0]), ..PLAIN },
+    // While it swims.
+    Scene {
+        name: "sips",
+        before: 7.4,
+        long: 6.0,
+        camera: [65.0, 12.0, 9.0],
+        steer: |t| ground(Vec3::ZERO, false, -f32::from(t < 5.0)),
+        drink: Some([-16.0, 6.0]),
+        ..PLAIN
+    },
+    Scene { name: "swallow", before: 5.4, long: 4.4, camera: [62.0, 5.0, 7.0], drink: Some([0.3, 2.0]), ..PLAIN },
     // Breath over the meadow, from the first drop to the last smoke.
     Scene {
         name: "fire",
@@ -448,6 +469,18 @@ fn deep(island: &Island, from: DVec3, metres: f32) -> Option<DVec3> {
     (0..4000)
         .map(|i| from + DVec3::new((f64::from(i) * 0.3).cos(), 0.0, (f64::from(i) * 0.3).sin()) * f64::from(i) * 0.1)
         .find(|p| island.water(p.x, p.z).is_some_and(|level| level - island.height(p.x, p.z) > metres))
+}
+
+/// The place on the south shore of the lake that is farthest from trees.
+fn shore(land: &Land) -> Option<DVec3> {
+    let island = &land.island;
+    let [x, z] = island.info.lake.middle.map(f64::from);
+    let edge = |x: f64| (0..2000).map(|i| DVec3::new(x, 0.0, z + 0.25 * f64::from(i))).find(|p| island.water(p.x, p.z).is_none());
+    // The way there may lead over an island.
+    let level =
+        |p: &DVec3| (0..40).all(|i| f64::from(island.height(p.x, p.z + 0.5 * f64::from(i))) < f64::from(island.info.lake.level) + 4.0);
+    let free = |p: &DVec3| (1..12).take_while(|i| land.trunks.top(*p + DVec3::Z * 5.0, 3.0 * *i as f32).is_none()).count();
+    (-70..70).filter_map(|i| edge(x + 4.0 * f64::from(i))).filter(level).max_by_key(free)
 }
 
 /// The fire that a dragon breathes, as the game draws it.
@@ -496,6 +529,9 @@ fn record(simulation: &mut Simulation, scene: &Scene, slow: f32) -> Result<Vec<S
         let mut orders = vec![order(Command::SetHour(scene.hour))];
         if scene.hunt.is_none() {
             orders.push(order(Command::Breathe(breathes)));
+        }
+        if scene.drink.is_some_and(|[_, from]| all.len() as f32 == (from * slow * 60.0).floor()) {
+            orders.push(order(Command::Hunt(true)));
         }
         if let Some(hunt) = scene.hunt {
             if let Some(now) = all.last() {
@@ -571,12 +607,24 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
         let start = sim::Start { mass, place: "nest".into() };
-        let mut simulation = Simulation::new(land.clone(), mind.clone(), Numbers { start, ..numbers.clone() });
+        let mut numbers = Numbers { start, ..numbers.clone() };
+        if scene_now.drink.is_some() {
+            numbers.diet.water = 0.2;
+        }
+        let mut simulation = Simulation::new(land.clone(), mind.clone(), numbers);
         let mut jets = Jets::default();
         let mut burns = Burns::default();
+        let mut rings = render::Rings::default();
         let order = |command| Order { player: ME, command };
         let place = scene.island.place(scene_now.place).ok_or("no such place")?;
         let place = if scene_now.name == "swim" { deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")? } else { place };
+        let place = match scene_now.drink {
+            Some([away, _]) => {
+                let back = away * anatomy.size + flight::drink::root(&anatomy)[1];
+                shore(&land).ok_or("no shore")? + DVec3::Z * f64::from(back)
+            }
+            None => place,
+        };
         let floor = scene.island.floor(place + DVec3::Y * 3.0).max(f64::from(scene.island.water(place.x, place.z).unwrap_or(f32::MIN)));
         let at = place.with_y(floor + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand));
         simulation.step(&[order(Command::Join), order(Command::SetStyle(style))]);
@@ -617,6 +665,10 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             motion.call(dragon.breath.length());
             motion.breathe(dragon.breath);
             let bones = rig.bones(&anatomy, false, pose, &mut motion, 1.0 / 60.0);
+            rings.pass(snapshot.time);
+            if let Some(at) = dragon.wet(&anatomy) {
+                rings.touch(1, at, 0.32 * anatomy.size, 0.6 + 0.4 * pose.gulps[1], snapshot.time);
+            }
             if tick + 40 < first {
                 middle = pose.position;
                 continue;
@@ -625,7 +677,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let [right, up, far] = scene_now.camera;
             faces = faces.lerp(ahead(snapshot), 0.04);
             let way = Quat::from_rotation_y(-faces.x.atan2(-faces.z) - right.to_radians()) * Quat::from_rotation_x(up.to_radians()) * NORTH;
-            let seen = if scene_now.name == "face" || scene_now.hunt.is_some_and(|hunt| hunt.head) {
+            let seen = if scene_now.name == "face" || scene_now.hunt.is_some_and(|hunt| hunt.head) || scene_now.drink.is_some() && far < 8.0
+            {
                 let (skull, moved) = skin.bones.iter().zip(&bones).find(|(bone, _)| bone.name == "head").ok_or("no head")?;
                 pose.position + moved.transform_point3(skull.at.lerp(skull.young, anatomy.young())).as_dvec3()
             } else {
@@ -638,6 +691,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray, &land);
             let sheep = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
             let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
+            renderer.rings(&rings);
             renderer.draw(&Frame {
                 camera,
                 hour: snapshot.hour,

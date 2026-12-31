@@ -1,6 +1,7 @@
 //! Hear what the dragon does, independent of who controls it or which flight controller it uses.
 
 use dragon_core::{TICK, lerp, smoothstep};
+use flight::Anatomy;
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
 use protocol::combat::Bite;
@@ -182,6 +183,10 @@ impl Track {
             self.next_impact = time + 0.59;
         }
 
+        if old.drinks || now.drinks {
+            self.drink(events, &body, old, now, time);
+        }
+
         match now.pose.mode {
             Mode::Ground if time >= self.next_step => {
                 // Hatchlings shuffle their folded wings when resting. Opening to leap is much faster.
@@ -280,6 +285,21 @@ impl Track {
             body.play(events, Cue::Effort, gain);
             self.quiet_until = time + 1.6;
         }
+    }
+
+    /// Lips that dip into the water and come out again, and the gulps between that.
+    fn drink(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
+        let anatomy = Anatomy::new(now.mass);
+        let at = |dragon: &Dragon| dragon.wet(&anatomy).map(|at| (at - dragon.pose.position).as_vec3());
+        let (cue, gain, rate, lips) = match (at(old), at(now)) {
+            (None, Some(lips)) => (Cue::Paddle, 0.12, 1.12, lips),
+            (Some(lips), None) => (Cue::Release, 0.09, 1.20, lips),
+            (Some(_), Some(lips)) if now.pose.gulps[0].floor() > old.pose.gulps[0].floor() => (Cue::Paddle, 0.055, 1.35, lips),
+            _ => return,
+        };
+        events.play(body.at(lips), cue, gain * body.gain, body.rate * rate);
+        // Nobody breathes with the mouth in the water.
+        self.quiet_until = self.quiet_until.max(time + 0.5);
     }
 
     pub fn breathe(&mut self, events: &mut Events, dragon: &Dragon, time: f64, before: f32, phase: f32, effort: f32) {

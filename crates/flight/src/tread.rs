@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::anatomy::{Anatomy, BODIES, CHEST, GRAVITY, HEAD, LEGS, NECK, PELVIS, SPINE, TAIL, WING};
 use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, WILLS};
+use crate::drink::leans;
 use crate::legs::{LEAP, Way, level};
 use crate::pilot::unit;
 use crate::poses::{Key, Manner, Poses};
@@ -298,7 +299,7 @@ impl Tread {
 
         let tilt =
             Quat::from_rotation_x(self.slope[0].at + hips[0]) * Quat::from_rotation_z(self.slope[1].at + self.lean.at + hips[2] + shifts);
-        let aim = Quat::from_rotation_y(self.heading + hips[1]) * tilt;
+        let aim = Quat::from_rotation_y(self.heading + hips[1]) * tilt * leans(goal);
         // After a landing the front comes down softly.
         let whirl = self.settle.turn(dragon, aim, 2.2, pace, dt);
 
@@ -349,6 +350,9 @@ impl Tread {
         aim[NECK] += holds;
         aim[HEAD] -= holds;
         dragon.grasp.nods(&mut aim);
+        if let Some(sip) = &goal.sip {
+            dragon.dips(anatomy, &places, sip, &mut aim);
+        }
         let deep = [4, 5].map(|i| {
             let bump = &anatomy.bumps[i];
             moment.bumps[i].0 + 1.6 * bump.radius - places.point(bump.body, bump.at).y
@@ -369,6 +373,9 @@ impl Tread {
         }
         self.sways = sways;
         dragon.bite(anatomy, dt);
+        if let Some(sip) = &goal.sip {
+            dragon.laps(anatomy, sip, dt);
+        }
     }
 }
 

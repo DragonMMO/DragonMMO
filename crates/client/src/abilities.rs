@@ -59,8 +59,8 @@ fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bo
         },
         Ability::Catch => {
             let eats = held.is_some_and(|(_, eats)| eats);
-            let near = me.prey.is_some();
-            State { can: near || held.is_some(), on: me.hunts || eats, calls: near || held.is_some(), full: 1.0 }
+            let near = me.prey.is_some() || me.pool.is_some();
+            State { can: near || held.is_some(), on: me.hunts || eats || me.drinks, calls: near || held.is_some(), full: 1.0 }
         }
         Ability::Drop => State { can: held.is_some(), on: false, calls: held.is_some(), full: 1.0 },
         Ability::Roar => State { can: true, on: voice < 0.5, calls: false, full: voice },

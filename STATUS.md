@@ -50,7 +50,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
-- Catching, biting and swallowing have no sound yet.
+- Catching, biting and swallowing have no sound yet. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.

@@ -3,15 +3,12 @@
 use bytemuck::{Pod, Zeroable};
 use dragon_core::{lerp, smoothstep};
 use glam::{Vec2, Vec3};
+use world::fresh::{ACROSS, BEYOND, DEEPEST};
 use world::island::Island;
 use world::noise::{hash, unit};
 
 use crate::water::Ripple;
 
-/// Water never stands higher than this above the ground. Where the ground falls away, it does too.
-const DEEPEST: f32 = 0.55;
-/// Points across a stream.
-const ACROSS: usize = 5;
 const GRAVITY: f32 = 9.81;
 /// Drops don't fall faster than this.
 const FASTEST: f32 = 30.0;
@@ -98,7 +95,7 @@ fn run(island: &Island, line: &[[f32; 4]], spray: &mut Vec<Puff>) -> Vec<Row> {
     let mut before = Vec2::new(line[0][0], line[0][2]);
     // Metres per second downwards, seconds on the way, and metres since it began to fall.
     let (mut sinking, mut seconds, mut fallen) = (0.0f32, 0.0f32, 0.0f32);
-    let mut half = line[0][3] / 2.0 + 0.9;
+    let mut half = line[0][3] / 2.0 + BEYOND;
     let (mut flying, mut kept) = (false, true);
     let mut next_puff = 8.0;
     for spot in spots(line) {
@@ -107,7 +104,7 @@ fn run(island: &Island, line: &[[f32; 4]], spray: &mut Vec<Puff>) -> Vec<Row> {
         let steep = spot.fall > 0.55;
         // It fans out on the way down, here more and there less.
         let luck = unit(hash((spot.at.x / 3.0) as i32, (spot.at.y / 3.0) as i32, 91));
-        let fan = if steep || flying { (0.8 + 0.022 * fallen.min(150.0)) * (0.7 + 0.6 * luck) } else { 0.9 };
+        let fan = if steep || flying { (0.8 + 0.022 * fallen.min(150.0)) * (0.7 + 0.6 * luck) } else { BEYOND };
         half = lerp(half, spot.width / 2.0 + fan, 0.4);
         let side = Vec2::new(-spot.way.y, spot.way.x) * half;
         let mut bare = [0.0; ACROSS];
@@ -247,5 +244,49 @@ mod tests {
         }
         assert!(highest > 25.0, "{highest}");
         assert!(count < 80_000, "{count}");
+    }
+
+    /// Whoever drinks has to meet the water that one sees.
+    #[test]
+    fn fresh_water_looks_as_high_as_the_island_says() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/island");
+        let island = Island::load(&folder).unwrap();
+        let (points, indices, _) = crate::water::fresh(&island);
+        // The triangles of the water, by the squares of 8 m that they touch.
+        let mut squares: std::collections::HashMap<[i32; 2], Vec<[Vec3; 3]>> = Default::default();
+        let square = |p: Vec3| [p.x, p.z].map(|x| (x / 8.0).floor() as i32);
+        for corners in indices.as_chunks::<3>().0 {
+            let corners = [0, 1, 2].map(|i| Vec3::from(points[corners[i] as usize].position));
+            let [low, high] = [corners[0].min(corners[1]).min(corners[2]), corners[0].max(corners[1]).max(corners[2])].map(square);
+            for x in low[0]..=high[0] {
+                (low[1]..=high[1]).for_each(|z| squares.entry([x, z]).or_default().push(corners));
+            }
+        }
+        let drawn = |p: Vec2| {
+            let near = squares.get(&square(Vec3::new(p.x, 0.0, p.y))).into_iter().flatten();
+            let heights = near.filter_map(|corners| {
+                let [a, b, c] = corners.map(|p| Vec2::new(p.x, p.z));
+                let area = (b - a).perp_dot(c - a);
+                let (u, v) = ((p - a).perp_dot(c - a) / area, (b - a).perp_dot(p - a) / area);
+                let inside = area.abs() > 1e-9 && u > -1e-3 && v > -1e-3 && u + v < 1.001;
+                inside.then(|| corners[0].y + (corners[1].y - corners[0].y) * u + (corners[2].y - corners[0].y) * v)
+            });
+            heights.max_by(f32::total_cmp)
+        };
+        let mut off = Vec::new();
+        for part in island.info.rivers.iter().flat_map(|river| river.line.windows(2).step_by(3)) {
+            let [a, b] = [part[0], part[1]].map(|p| Vec2::new(p[0], p[2]));
+            let side = (b - a).normalize().perp() * (part[0][3] / 2.0);
+            for share in [-0.95, -0.7, -0.4, 0.4, 0.7, 0.95] {
+                let p = a.lerp(b, 0.4) + side * share;
+                let deep = |level: &f32| *level > island.height(p.x.into(), p.y.into()) + 0.12;
+                if let Some(level) = island.fresh(p.x.into(), p.y.into()).filter(deep) {
+                    off.push(drawn(p).map_or(9.0, |drawn| (drawn - level).abs()));
+                }
+            }
+        }
+        off.sort_by(f32::total_cmp);
+        let part = |share: f32| off[((off.len() - 1) as f32 * share) as usize];
+        assert!(off.len() > 5000 && part(0.9) < 0.04 && part(0.98) < 0.10, "{} {}", part(0.9), part(0.98));
     }
 }

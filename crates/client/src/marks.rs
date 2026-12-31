@@ -54,10 +54,49 @@ pub struct Marks(Vec<Mark>);
 
 /// Where something is in the picture, from its middle to the right and down. The edges are at 1. `aspect` is the
 /// width for a height of 1. What is behind the camera is nowhere.
-fn spot(camera: &Camera, aspect: f32, at: DVec3) -> Option<Vec2> {
+pub(crate) fn spot(camera: &Camera, aspect: f32, at: DVec3) -> Option<Vec2> {
     let to = camera.turn().inverse() * (at - camera.eye).as_vec3();
     let half = (0.5 * camera.view).tan();
     (to.z < -0.1).then(|| Vec2::new(to.x / (half * aspect), -to.y / half) / -to.z)
+}
+
+/// Pixels on a screen of this height.
+fn pixels(height: f32, [wish, least]: [f32; 2]) -> f32 {
+    (wish * height / 1080.0).max(least).round()
+}
+
+/// How far the middle of the key is above what it belongs to. The word is below it.
+pub(crate) fn above(height: f32) -> f32 {
+    1.45 * pixels(height, WORD) + 0.5 * pixels(height, KEY)
+}
+
+/// The key, with what to do below it. It belongs to a place in the picture, and its own middle is higher. `on` is
+/// 1 when the dragon already does that.
+pub(crate) struct Key {
+    pub at: [f32; 2],
+    pub middle: f32,
+    pub share: f32,
+    pub on: f32,
+    pub text: &'static str,
+}
+
+impl Key {
+    pub fn draw(&self, height: f32, signs: &mut Vec<Sign>, lines: &mut Vec<Line>) {
+        let Self { at: [x, y], middle, share, on, text } = *self;
+        let [side, letter, word] = [KEY, LETTER, WORD].map(|size| pixels(height, size));
+        let mix = |from: [f32; 3], to: [f32; 3], clear: f32| {
+            let [r, g, b] = [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * on);
+            [r, g, b, clear * share]
+        };
+        let shapes = [(mix([0.0; 3], AMBER, 0.55 + 0.40 * on), symbols::PLATE), (mix(AMBER, AMBER, 0.95), symbols::RING)];
+        let at = [x - 0.5 * side, middle - 0.5 * side];
+        signs.extend(shapes.map(|(color, path)| Sign { at, size: side, color, share: 1.0, shadow: false, moves: true, turn: 0.0, path }));
+        let mut line = |y: f32, size: f32, color: [f32; 4], text: &str| {
+            lines.push(Line { at: [x, y], size, color, middle: true, moves: true, text: text.into() });
+        };
+        line(middle - 0.6 * letter, letter, mix(WHITE, [0.02, 0.015, 0.01], 0.95), "E");
+        line(y - 1.2 * word, word, mix(WHITE, WHITE, 0.95 * (1.0 - on)), text);
+    }
 }
 
 /// All sheep that stand or lie on the ground, in flocks. `old` says in which one a sheep was before.
@@ -154,37 +193,33 @@ impl Marks {
     /// For a picture of so many pixels.
     pub fn draw(&self, camera: &Camera, [width, height]: [f32; 2]) -> (Vec<Sign>, Vec<Line>) {
         let (mut signs, mut lines) = (Vec::new(), Vec::new());
-        let pixels = |[wish, least]: [f32; 2]| (wish * height / 1080.0).max(least).round();
-        let [symbol, side, letter, word, gap] = [SYMBOL, KEY, LETTER, WORD, GAP].map(pixels);
-        let color = |[r, g, b]: [f32; 3], clear: f32| [r, g, b, clear];
+        let [symbol, gap] = [SYMBOL, GAP].map(|size| pixels(height, size));
         for mark in &self.0 {
             let at = mark.at + mark.off.as_dvec3();
             let Some(spot) = spot(camera, width / height, at) else { continue };
             let (x, y) = ((spot.x + 1.0) * 0.5 * width, (spot.y + 1.0) * 0.5 * height - gap);
-            let [share, clear, key, hunts] = [mark.share, mark.clear, mark.key, mark.hunts].map(|share| smoothstep(0.0, 1.0, share));
+            let [share, clear, key, on] = [mark.share, mark.clear, mark.key, mark.hunts].map(|share| smoothstep(0.0, 1.0, share));
             let far = smoothstep(SEEN[1], SEEN[0], at.distance(camera.eye) as f32);
-            let mut sign = |middle: f32, size: f32, color: [f32; 4], shadow: bool, path: &'static str| {
-                if color[3] > 0.0 {
-                    let at = [x - 0.5 * size, middle - 0.5 * size];
-                    signs.push(Sign { at, size, color, share: 1.0, shadow, moves: true, turn: 0.0, path });
-                }
-            };
             // The word is below the key, so that goes up a little.
-            let up = 1.45 * word + 0.5 * side;
-            let middle = y - 0.5 * symbol + (0.5 * symbol - up) * key;
-            sign(middle, symbol, color(WHITE, 0.95 * share * clear * far * (1.0 - key)), true, symbols::SHEEP);
-            let key = key * share;
-            if key <= 0.0 {
-                continue;
+            let middle = y - 0.5 * symbol + (0.5 * symbol - above(height)) * key;
+            let left = 0.95 * share * clear * far * (1.0 - key);
+            if left > 0.0 {
+                let [r, g, b] = WHITE;
+                signs.push(Sign {
+                    at: [x - 0.5 * symbol, middle - 0.5 * symbol],
+                    size: symbol,
+                    color: [r, g, b, left],
+                    share: 1.0,
+                    shadow: true,
+                    moves: true,
+                    turn: 0.0,
+                    path: symbols::SHEEP,
+                });
             }
-            let mix = |from: [f32; 3], to: [f32; 3]| [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * hunts);
-            sign(middle, side, color(mix([0.0; 3], AMBER), (0.55 + 0.40 * hunts) * key), false, symbols::PLATE);
-            sign(middle, side, color(AMBER, 0.95 * key), false, symbols::RING);
-            let mut line = |y: f32, size: f32, color: [f32; 4], text: &str| {
-                lines.push(Line { at: [x, y], size, color, middle: true, moves: true, text: text.into() });
-            };
-            line(middle - 0.6 * letter, letter, color(mix(WHITE, [0.02, 0.015, 0.01]), 0.95 * key), "E");
-            line(y - 1.2 * word, word, color(WHITE, 0.95 * key * (1.0 - hunts)), "HOLD TO GRAB");
+            let share = key * share;
+            if share > 0.0 {
+                Key { at: [x, y], middle, share, on, text: "HOLD TO GRAB" }.draw(height, &mut signs, &mut lines);
+            }
         }
         (signs, lines)
     }

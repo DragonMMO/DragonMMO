@@ -21,6 +21,7 @@ use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
 use crate::pace::Pace;
+use crate::rings::{self, Rings};
 use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps, group};
 use crate::sky;
 use crate::solids::{self, POINT};
@@ -516,6 +517,9 @@ pub struct Renderer {
     spectrum: wgpu::Buffer,
     spectrum_wind: Vec2,
     waves: wgpu::Buffer,
+    /// What moves calm water, and that as shaders read it.
+    rings: Rings,
+    ringed: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
     wave_mips: Vec<[wgpu::TextureView; 2]>,
@@ -742,6 +746,8 @@ impl Renderer {
             shade: lut("shade", [SHADE; 2], wgpu::TextureFormat::Rg16Float),
             spectrum: gpu.buffer("spectrum", u64::from(WAVES * WAVES * water::CASCADES) * 16, B::STORAGE),
             spectrum_wind: Vec2::ZERO,
+            rings: Rings::default(),
+            ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
             wave_slope,
@@ -962,6 +968,11 @@ impl Renderer {
             }
             take(&portrait.name, size[0] as usize, all);
         }
+    }
+
+    /// The rings on calm water, until someone says otherwise.
+    pub fn rings(&mut self, rings: &Rings) {
+        self.rings.clone_from(rings);
     }
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
@@ -1267,6 +1278,7 @@ impl Renderer {
         self.gpu.write(&self.bodies, &instances);
         self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some(), &views);
         self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
+        self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
         self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
         self.burning.show(&self.gpu, frame, &self.island, &views[0], self.fires.owner(), &self.fires.lamps);
 
@@ -1539,7 +1551,7 @@ impl Renderer {
             steps.encoder().copy_texture_to_texture(from.texture.as_image_copy(), to.texture.as_image_copy(), from.texture.size());
         }
         {
-            let bound: [&dyn Bound; 12] = [
+            let bound: [&dyn Bound; 13] = [
                 &targets.behind,
                 &targets.depth_behind,
                 &self.wave_shift,
@@ -1552,6 +1564,7 @@ impl Renderer {
                 &self.ambient,
                 &self.cloud_map,
                 &self.fires.lamps,
+                &self.ringed,
             ];
             let group = group(gpu, &programs.sea.layout, &bound);
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });

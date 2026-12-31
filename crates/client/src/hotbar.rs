@@ -74,6 +74,7 @@ impl Action {
             Self::Of(Ability::Fire) => "Fire breath",
             Self::Fireball => "Fireball",
             Self::Of(Ability::Catch) if carrying => "Eat",
+            Self::Of(Ability::Catch) if me.pool.is_some() => "Hold to drink",
             Self::Of(Ability::Catch) => "Hold to grab",
             Self::Of(Ability::Bite) => "Bite",
             Self::Of(Ability::Dodge) => "Dodge with A or D",

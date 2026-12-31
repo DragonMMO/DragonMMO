@@ -8,6 +8,7 @@ use crate::air::{blow, blunt, drag, wash};
 use crate::anatomy::{
     ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, LEGS, NECK, PANELS, PELVIS, SCALE, SPINE, TAIL, WING, Weight, WingShape,
 };
+use crate::drink::Sip;
 use crate::grasp::Grasp;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
 use crate::soar::{NADIR, Soar};
@@ -52,6 +53,8 @@ pub struct Goal {
     pub low: f32,
     /// Metres per second to step back with, on key poses.
     pub back: f32,
+    /// How it bends down to drink. See [`crate::drink`].
+    pub sip: Option<Sip>,
 }
 
 /// The share of their full power that muscles can give for hours.
@@ -824,7 +827,10 @@ impl Dragon {
             held[parent].1 += sum;
         }
 
-        let posture = self.posture(anatomy, goal, places, dt);
+        let mut posture = self.posture(anatomy, goal, places, dt);
+        if let Some(sip) = &goal.sip {
+            self.dips(anatomy, places, sip, &mut posture);
+        }
         for i in 1..WING[0] {
             let (quick, calm, hold) = match i {
                 SPINE..NECK => (7.0, 0.9, 1.0),

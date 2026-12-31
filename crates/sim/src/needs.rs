@@ -1,12 +1,13 @@
-//! Food and water. Hunger slows recovery. Thirst only tells the player to find fresh water.
+//! Food and water. Hunger slows recovery. Thirst only tells the player to find fresh water, see [`crate::drink`].
 
 use bevy_ecs::prelude::*;
 use dragon_core::{TICK, lerp, smoothstep};
+use flight::Anatomy;
 use flight::anatomy::ADULT;
-use flight::{Anatomy, Mode};
 use serde::{Deserialize, Serialize};
 
-use crate::{Body, Breath, Land};
+use crate::drink::Thirst;
+use crate::{Body, Breath};
 
 /// The numbers in `assets/data/needs.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
@@ -56,17 +57,14 @@ impl Needs {
     }
 }
 
-pub(crate) fn live(diet: Res<Diet>, land: Res<Land>, mut all: Query<(&Body, &Breath, &mut Needs)>) {
-    for (body, breath, mut needs) in &mut all {
+pub(crate) fn live(diet: Res<Diet>, mut all: Query<(&Body, &Breath, &Thirst, &mut Needs)>) {
+    for (body, breath, thirst, mut needs) in &mut all {
         // A small body burns more for its weight.
         let small = (ADULT / body.anatomy.mass).powf(0.25);
         let work = 1.0 + 2.0 * body.dragon.power.clamp(0.0, 1.0);
         needs.fed = (needs.fed - TICK as f32 / (diet.lasts * 60.0) * small * work).max(0.0);
-        // The sea is at zero. Only the lake and rivers are above it.
-        let p = body.dragon.position;
-        let fresh = body.dragon.mode == Mode::Water && land.island.water(p.x, p.z).is_some_and(|level| level > 0.0);
-        let thirst = small * work / (diet.dry.max(0.01) * 60.0) + diet.fire.max(0.0) * breath.now.length();
-        let change = if fresh && !breath.wish { 1.0 / diet.drink.max(0.01) } else { -thirst };
+        let used = small * work / (diet.dry.max(0.01) * 60.0) + diet.fire.max(0.0) * breath.now.length();
+        let change = if thirst.drink.drinks() { 1.0 / diet.drink.max(0.01) } else { -used };
         needs.water = (needs.water + TICK as f32 * change).clamp(0.0, 1.0);
     }
 }

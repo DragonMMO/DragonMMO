@@ -2,6 +2,7 @@
 //use shadows
 //use air
 //use lamps
+//use rings
 // Sea, lake and rivers, drawn over the finished light of everything solid.
 
 @group(1) @binding(0) var behind: texture_2d<f32>;
@@ -238,6 +239,8 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     var rough = 0.0;
     var folded = 1.0;
     var wild = 0.5;
+    // How much more light gets through a wave, because it bundles that.
+    var lens = 0.0;
     var beach = Surf(0.0, vec2f(0.0), 0.0, vec2f(0.0), 1.0);
     if is_sea {
         // Gusts roughen the sea in patches, which show from high up.
@@ -265,6 +268,9 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             tilt += s.xy * much;
             rough += max(s.z - dot(s.xy, s.xy), 0.0) * much * much;
         }
+        let ring = ringed(seen.rest, max(length(dx), length(dy)));
+        tilt += ring.xy;
+        lens = ring.z;
     }
     var n = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
     let above = front || !is_sea;
@@ -304,7 +310,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         // Crests glow when the sun stands behind them.
         let crest = 1.0 + 2.5 * pow(saturate(dot(way, g.to_light)), 4.0) * saturate(world.y * 0.6 + 0.2) * f32(is_sea);
         let body = glow * scattered / lost * 0.36 * crest * (1.0 - exp(-lost * thick * 1.8));
-        below = below * left + body;
+        below = (below * left + body) * (1.0 + clamp(1.7 * lens, -0.5, 0.9));
         let mirror = 0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 6.0 * sqrt(rough));
         var r = reflect(way, n);
         r.y = abs(r.y);

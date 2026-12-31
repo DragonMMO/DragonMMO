@@ -10,6 +10,7 @@ mod jets;
 mod land;
 mod nature;
 mod pace;
+mod rings;
 mod shader;
 mod sky;
 mod solids;
@@ -21,6 +22,7 @@ pub use animals::Animal;
 pub use fire::{Drop, Fire, Solid};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
+pub use rings::Rings;
 pub use text::{Line, Sign, Tile};
 
 /// How much work goes into the picture.

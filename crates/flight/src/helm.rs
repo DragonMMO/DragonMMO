@@ -131,7 +131,7 @@ impl Steer {
         let slow = if lands { 1.0 } else { back };
         // Whoever wants to go down knows what is there.
         let low = if up < -0.1 { 1.0 } else { on.min(1.0) * smoothstep(0.03, 0.15, -aim.y) };
-        Goal { go: go * unit, look: aim, effort, leap: false, land: lands, slow, low, back: 0.0 }
+        Goal { go: go * unit, look: aim, effort, leap: false, land: lands, slow, low, back: 0.0, sip: None }
     }
 
     /// It looks after itself. The fast see the land ahead, pull up in time and turn away from what is too high.

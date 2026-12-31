@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, OPEN};
 use crate::burn::Fire;
+use crate::drink::Thirst;
 use crate::needs::{Diet, Needs};
 use crate::place::Place;
 use crate::sheep::Sheep;
@@ -90,6 +91,9 @@ pub(crate) struct Hunt {
     /// needs that.
     #[serde(skip)]
     pub sees: Option<(DVec3, Vec3)>,
+    /// Metres to what it could go for, and less than that if the player looks straight at it.
+    #[serde(skip)]
+    pub away: Option<f32>,
 }
 
 impl Hunt {
@@ -102,6 +106,22 @@ impl Hunt {
 
     pub fn let_go(&mut self) {
         self.drops = true;
+    }
+
+    /// Whether the key is down.
+    pub fn down(&self) -> bool {
+        self.wish
+    }
+
+    /// Whether it should do something because of a press that has done nothing yet.
+    pub fn wants(&self) -> bool {
+        (self.wish || self.left > 0.0) && !self.spent
+    }
+
+    /// The key is for something else now. `spent` says that this press has done that.
+    pub fn rests(&mut self, spent: bool) {
+        (self.prey, self.aim, self.away) = (None, None, None);
+        self.spent |= spent;
     }
 }
 
@@ -326,13 +346,13 @@ pub(crate) fn choose(
     hunting: Res<Hunting>,
     land: Res<Land>,
     sheep: Query<(&Id, &Sheep), Without<Body>>,
-    mut dragons: Query<(&Id, &Wish, &Body, &mut Hunt)>,
+    mut dragons: Query<(&Id, &Wish, &Body, &Thirst, &mut Hunt)>,
 ) {
-    for (id, wish, body, mut hunt) in &mut dragons {
+    for (id, wish, body, thirst, mut hunt) in &mut dragons {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.left = (hunt.left - TICK as f32).max(0.0);
-        (hunt.aim, hunt.sees, hunt.hunts) = (None, None, false);
+        (hunt.aim, hunt.sees, hunt.away, hunt.hunts) = (None, None, None, false);
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb));
         if holds || dragon.mode == Mode::Water || *style != Style::Poses {
             hunt.prey = None;
@@ -364,7 +384,8 @@ pub(crate) fn choose(
         };
 
         let reaches = dragon.grasp.reaches();
-        let wants = (hunt.wish || hunt.left > 0.0) && !hunt.spent || reaches && !flies;
+        // The key is for the water if that is closer.
+        let wants = hunt.wants() && thirst.spot.is_none() || reaches && !flies;
         let old = hunt.prey.and_then(|prey| sheep.iter().find(|(id, _)| id.0 == prey)).map(|(_, sheep)| sheep);
         let old = old.filter(|sheep| sheep.held().is_none());
         // Something in the air doesn't wait.
@@ -386,6 +407,12 @@ pub(crate) fn choose(
             hunt.prey = costs.min_by(better).map(|(_, id)| id);
             hunt.look = aim;
         }
+
+        let chosen = sheep.iter().find(|(id, _)| Some(id.0) == hunt.prey);
+        hunt.away = chosen.map(|(_, sheep)| {
+            let to = (sheep.middle() - from).as_vec3();
+            to.length() * smoothstep(0.08, 0.22, to.angle_between(aim))
+        });
 
         // Fire goes for it too, until it is done.
         let raw = sheep.iter().find(|(id, sheep)| Some(id.0) == hunt.prey && sheep.toasted < 1.2);

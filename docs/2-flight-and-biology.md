@@ -139,7 +139,11 @@ Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 
 ### Water
 
-Swimming in the lake or a river tops up water automatically in five seconds if the dragon is not breathing fire. The sea is salty. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values in `assets/data/needs.ron` reload with F5.
+A dragon drinks from the lake and the rivers, at the shore, wading or while it swims. The sea is salty. The player holds the same key as for hunting, and whatever is closer comes first: the water or a sheep. The dragon walks the last steps by itself. A short press is one dip of the head, and whoever walks off, leaps, bites or breathes fire ends it at once. So does a hit.
+
+**It drinks in dips.** The neck comes down from its root, the head follows and the chest leans after it. The throat pumps three to six times with the lips in the water. Then the head comes up, the water runs down the neck, and it goes back to another spot. No two dips are alike. The code is `drink.rs` in `flight` for the motion and in `sim` for finding a place.
+
+Eight seconds with the lips in the water fill an empty dragon, and with the pauses that takes about twice as long. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values in `assets/data/needs.ron` reload with F5.
 
 ## Checking the model
 

@@ -24,7 +24,7 @@ pub enum Command {
     Steer(Steer),
     /// Whether it wants to breathe fire from now on.
     Breathe(bool),
-    /// Whether it wants to catch what it looks at, or to eat what it holds.
+    /// Whether it wants to catch what it looks at, to eat what it holds, or to drink. One key does all that.
     Hunt(bool),
     /// Lets go of what it holds. The jaws toss it up.
     Drop,
@@ -93,6 +93,9 @@ pub struct Dragon {
     pub prey: Option<EntityId>,
     /// Whether it goes for that on foot, or its claws are open for it in the air.
     pub hunts: bool,
+    /// The place on the water where it could drink, and whether it is on that.
+    pub pool: Option<DVec3>,
+    pub drinks: bool,
     /// How full its belly is, from 0 to 1.
     pub fed: f32,
     /// Hydration, from empty to full.
@@ -103,6 +106,13 @@ pub struct Dragon {
 }
 
 impl Dragon {
+    /// Where its lips touch the water, if it drinks.
+    pub fn wet(&self, anatomy: &flight::Anatomy) -> Option<DVec3> {
+        let level = self.pool.filter(|_| self.drinks)?.y;
+        let lips = self.pose.position + self.pose.lips(anatomy).as_dvec3();
+        (lips.y < level + 0.02 * f64::from(anatomy.size)).then(|| lips.with_y(level))
+    }
+
     /// A change of age or a jump farther than it can fly in a tick resets motion and sound.
     pub fn jumped_from(&self, old: &Self) -> bool {
         self.mass != old.mass || self.pose.position.distance_squared(old.pose.position) > 400.0
@@ -174,6 +184,8 @@ mod tests {
                 recharging: false,
                 prey: None,
                 hunts: false,
+                pool: None,
+                drinks: false,
                 fed: 1.0,
                 water: 1.0,
                 fight: Fight::default(),
