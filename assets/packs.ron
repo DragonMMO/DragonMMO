@@ -4,24 +4,28 @@
     source: "https://github.com/DragonMMO/DragonMMO/releases/download/assets/",
     packs: {
         "dragon": (
-            sha256: "66392b08eae81df859ca855d2e015306a69488f8be5cf6cf3f73a522723f8784",
-            bytes: 565733505,
+            sha256: "7dc6c53669d959782647cafea4e7e55877eec08b4742483d68f97eebb4c88584",
+            bytes: 565813246,
         ),
         "island": (
             sha256: "6a4b9300a54bf73618d8e1337768c088b8494da50681bcf77fd7f9ca012b2b5d",
             bytes: 123669732,
         ),
         "models": (
-            sha256: "b4633c131c6ca40eb1d80e44a86115d1fd46c65c80600ae1b3ed85328a42fee4",
-            bytes: 283103788,
+            sha256: "599d3abf2841daa41040c4dfd107b64d73d26ea3a2fef4ef05d5b2c0b4633ac1",
+            bytes: 283883379,
+        ),
+        "sheep": (
+            sha256: "3d66ab62c9eebe0aa82a3a2aba1531b08cd6d31bf4971c17e05e8e729326638a",
+            bytes: 71627675,
         ),
         "sounds": (
             sha256: "bdfb735e756f067c26e0035ff11f34ebf9e740417dd292c2b8a92566fed60556",
             bytes: 27940511,
         ),
         "textures": (
-            sha256: "39c42be71b97cc6a590e0e65943c8c3ff74ecacba434107b04cb403af826d288",
-            bytes: 347565759,
+            sha256: "20f348b87d377389e5846710207d894ac2014bd0ec0d51a440b9ae347ee7509a",
+            bytes: 355199204,
         ),
     },
 )
