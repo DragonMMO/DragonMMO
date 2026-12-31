@@ -1,6 +1,9 @@
 {
   "@context": {
     "@vocab": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "ability": {
+      "@type": "dragon:AbilityName"
+    },
     "aboveFlock": {
       "@type": "xsd:double"
     },
@@ -16,11 +19,17 @@
     "age": {
       "@type": "dragon:TargetAge"
     },
+    "ageMass": {
+      "@type": "xsd:double"
+    },
     "ahead": {
       "@type": "xsd:double"
     },
     "aim": {
       "@type": "@id"
+    },
+    "aimsWrong": {
+      "@type": "xsd:double"
     },
     "alarmChance": {
       "@type": "xsd:double"
@@ -34,6 +43,9 @@
     "at": {
       "@type": "xsd:double"
     },
+    "away": {
+      "@type": "@id"
+    },
     "back": {
       "@type": "xsd:double"
     },
@@ -45,6 +57,9 @@
     },
     "beatRoom": {
       "@type": "xsd:double"
+    },
+    "beaten": {
+      "@type": "xsd:boolean"
     },
     "beatsFaster": {
       "@type": "xsd:double"
@@ -73,7 +88,34 @@
     "bendsQuickly": {
       "@type": "xsd:double"
     },
+    "bite": {
+      "@type": "xsd:boolean"
+    },
+    "biteAgainSeconds": {
+      "@type": "xsd:double"
+    },
+    "biteCallsWithin": {
+      "@type": "xsd:double"
+    },
+    "biteDamage": {
+      "@type": "xsd:double"
+    },
+    "biteFrontWithin": {
+      "@type": "xsd:double"
+    },
+    "biteHelpsWithin": {
+      "@type": "xsd:double"
+    },
+    "biteWide": {
+      "@type": "xsd:double"
+    },
     "bleeds": {
+      "@type": "xsd:double"
+    },
+    "blow": {
+      "@type": "@id"
+    },
+    "bodySoft": {
       "@type": "xsd:double"
     },
     "bothWings": {
@@ -88,10 +130,25 @@
     "breathes": {
       "@type": "xsd:boolean"
     },
+    "burningDamage": {
+      "@type": "xsd:double"
+    },
+    "burningSeconds": {
+      "@type": "xsd:double"
+    },
     "burns": {
       "@type": "@id"
     },
+    "burnsFor": {
+      "@type": "xsd:double"
+    },
     "burntIsWorth": {
+      "@type": "xsd:double"
+    },
+    "calls": {
+      "@type": "xsd:integer"
+    },
+    "calm": {
       "@type": "xsd:double"
     },
     "calmFactor": {
@@ -121,6 +178,9 @@
     "climbSlopeAtMost": {
       "@type": "xsd:double"
     },
+    "climbsInTurns": {
+      "@type": "xsd:double"
+    },
     "cloudBase": {
       "@type": "xsd:double"
     },
@@ -133,6 +193,18 @@
     "coolChance": {
       "@type": "xsd:double"
     },
+    "crashBegins": {
+      "@type": "xsd:double"
+    },
+    "crashDamage": {
+      "@type": "xsd:double"
+    },
+    "crashFull": {
+      "@type": "xsd:double"
+    },
+    "crashLeaves": {
+      "@type": "xsd:double"
+    },
     "creepChance": {
       "@type": "xsd:double"
     },
@@ -142,8 +214,20 @@
     "creepTicksMore": {
       "@type": "xsd:double"
     },
+    "cruiseSpeed": {
+      "@type": "xsd:double"
+    },
     "danger": {
       "@type": "@id"
+    },
+    "dartSpeed": {
+      "@type": "xsd:double"
+    },
+    "dartsFarther": {
+      "@type": "xsd:double"
+    },
+    "dartsSeconds": {
+      "@type": "xsd:double"
     },
     "dayMinutes": {
       "@type": "xsd:double"
@@ -169,6 +253,30 @@
     "diveSpeed": {
       "@type": "xsd:double"
     },
+    "dodge": {
+      "@type": "@id"
+    },
+    "dodgeAgain": {
+      "@type": "xsd:double"
+    },
+    "dodgeCallsWithin": {
+      "@type": "xsd:double"
+    },
+    "dodgeCosts": {
+      "@type": "xsd:double"
+    },
+    "dodgeSafe": {
+      "@type": "xsd:double"
+    },
+    "dodgeSpeed": {
+      "@type": "xsd:double"
+    },
+    "dodgeWaits": {
+      "@type": "xsd:double"
+    },
+    "dodgesBites": {
+      "@type": "xsd:double"
+    },
     "does": {
       "@type": "dragon:Action"
     },
@@ -188,8 +296,23 @@
     "driftSpeed": {
       "@type": "xsd:double"
     },
+    "drinkGivesUp": {
+      "@type": "xsd:double"
+    },
+    "drinkMotion": {
+      "@type": "@id"
+    },
+    "drinkScared": {
+      "@type": "xsd:double"
+    },
     "drinkSeconds": {
       "@type": "xsd:double"
+    },
+    "drinkSeesWithin": {
+      "@type": "xsd:double"
+    },
+    "drinks": {
+      "@type": "xsd:boolean"
     },
     "dropBurnsSeconds": {
       "@type": "xsd:double"
@@ -245,6 +368,9 @@
     "fallsHard": {
       "@type": "xsd:double"
     },
+    "falters": {
+      "@type": "xsd:double"
+    },
     "farCosts": {
       "@type": "xsd:double"
     },
@@ -254,13 +380,106 @@
     "female": {
       "@type": "xsd:boolean"
     },
+    "fightWish": {
+      "@type": "@id"
+    },
+    "fireDamage": {
+      "@type": "xsd:double"
+    },
     "fireDries": {
+      "@type": "xsd:double"
+    },
+    "fishAir": {
+      "@type": "xsd:boolean"
+    },
+    "fishClimb": {
+      "@type": "xsd:double"
+    },
+    "fishCount": {
+      "@type": "xsd:integer"
+    },
+    "fishDanger": {
+      "@type": "@id"
+    },
+    "fishDoing": {
+      "@type": "@id"
+    },
+    "fishDraws": {
+      "@type": "xsd:integer"
+    },
+    "fishExpect": {
+      "@type": "xsd:double"
+    },
+    "fishFlee": {
+      "@type": "xsd:double"
+    },
+    "fishGoal": {
+      "@type": "@id"
+    },
+    "fishHeight": {
+      "@type": "xsd:double"
+    },
+    "fishJump": {
+      "@type": "xsd:double"
+    },
+    "fishLeft": {
+      "@type": "xsd:double"
+    },
+    "fishLength": {
+      "@type": "xsd:double"
+    },
+    "fishLevel": {
+      "@type": "xsd:double"
+    },
+    "fishLikes": {
+      "@type": "xsd:double"
+    },
+    "fishPace": {
+      "@type": "xsd:double"
+    },
+    "fishPitch": {
+      "@type": "xsd:double"
+    },
+    "fishPosition": {
+      "@type": "@id"
+    },
+    "fishRoom": {
+      "@type": "xsd:double"
+    },
+    "fishSaw": {
+      "@type": "xsd:boolean"
+    },
+    "fishSpin": {
+      "@type": "xsd:double"
+    },
+    "fishStill": {
+      "@type": "xsd:double"
+    },
+    "fishTired": {
+      "@type": "xsd:double"
+    },
+    "fishUsed": {
+      "@type": "xsd:double"
+    },
+    "fishUsedSeconds": {
+      "@type": "xsd:double"
+    },
+    "fishWay": {
+      "@type": "xsd:double"
+    },
+    "fishWish": {
+      "@type": "xsd:double"
+    },
+    "fishYaw": {
       "@type": "xsd:double"
     },
     "flame": {
       "@type": "@id"
     },
     "fleeMetres": {
+      "@type": "xsd:double"
+    },
+    "fleesBelow": {
       "@type": "xsd:double"
     },
     "fliesAbove": {
@@ -276,6 +495,21 @@
       "@type": "xsd:double"
     },
     "flockWithin": {
+      "@type": "xsd:double"
+    },
+    "foe": {
+      "@type": "@id"
+    },
+    "foeBacksOff": {
+      "@type": "xsd:double"
+    },
+    "foeForgottenBeyond": {
+      "@type": "xsd:double"
+    },
+    "foeTurnsMost": {
+      "@type": "xsd:double"
+    },
+    "foeWatchedWithin": {
       "@type": "xsd:double"
     },
     "forDevelopers": {
@@ -332,14 +566,20 @@
     "glanceSecondsMore": {
       "@type": "xsd:double"
     },
+    "glideSpeed": {
+      "@type": "xsd:double"
+    },
+    "glidesAbove": {
+      "@type": "xsd:double"
+    },
     "goal": {
       "@type": "@id"
     },
     "goes": {
       "@type": "xsd:boolean"
     },
-    "goesTo": {
-      "@type": "@id"
+    "goneBeyond": {
+      "@type": "xsd:double"
     },
     "grassHeat": {
       "@type": "xsd:double"
@@ -365,13 +605,28 @@
     "hangsBelow": {
       "@type": "xsd:double"
     },
+    "hangsOften": {
+      "@type": "xsd:double"
+    },
+    "hangsSeconds": {
+      "@type": "xsd:double"
+    },
     "haze": {
       "@type": "xsd:double"
     },
     "head": {
       "@type": "@id"
     },
+    "headSoft": {
+      "@type": "xsd:double"
+    },
     "heading": {
+      "@type": "xsd:double"
+    },
+    "healsAfterSeconds": {
+      "@type": "xsd:double"
+    },
+    "healsSeconds": {
       "@type": "xsd:double"
     },
     "heaves": {
@@ -401,6 +656,9 @@
     "helpsWithin": {
       "@type": "xsd:double"
     },
+    "hidesSeconds": {
+      "@type": "xsd:double"
+    },
     "hintAgain": {
       "@type": "xsd:double"
     },
@@ -415,6 +673,27 @@
     },
     "hips": {
       "@type": "@id"
+    },
+    "hitCalms": {
+      "@type": "xsd:double"
+    },
+    "hitPushes": {
+      "@type": "xsd:double"
+    },
+    "hitShakes": {
+      "@type": "xsd:double"
+    },
+    "hitSwings": {
+      "@type": "xsd:double"
+    },
+    "hitTilts": {
+      "@type": "xsd:double"
+    },
+    "hitTurns": {
+      "@type": "xsd:double"
+    },
+    "holds": {
+      "@type": "dragon:AbilityName"
     },
     "holdsHigher": {
       "@type": "xsd:double"
@@ -452,6 +731,9 @@
     "jetCone": {
       "@type": "xsd:double"
     },
+    "keepsPlan": {
+      "@type": "xsd:double"
+    },
     "keepsPrey": {
       "@type": "xsd:double"
     },
@@ -465,6 +747,9 @@
       "@type": "xsd:double"
     },
     "keyStays": {
+      "@type": "xsd:double"
+    },
+    "keyTapSeconds": {
       "@type": "xsd:double"
     },
     "keys": {
@@ -488,6 +773,9 @@
     "leansMost": {
       "@type": "xsd:double"
     },
+    "leapsEvery": {
+      "@type": "xsd:double"
+    },
     "least": {
       "@type": "xsd:double"
     },
@@ -506,14 +794,44 @@
     "levelSpeed": {
       "@type": "xsd:double"
     },
+    "life": {
+      "@type": "xsd:double"
+    },
     "liftsFeet": {
       "@type": "xsd:double"
     },
     "likes": {
       "@container": "@index"
     },
+    "likesBreak": {
+      "@type": "xsd:double"
+    },
+    "likesClimb": {
+      "@type": "xsd:double"
+    },
+    "likesDive": {
+      "@type": "xsd:double"
+    },
+    "likesPress": {
+      "@type": "xsd:double"
+    },
+    "likesRound": {
+      "@type": "xsd:double"
+    },
+    "listsAbilities": {
+      "@type": "xsd:boolean"
+    },
     "lit": {
       "@type": "@id"
+    },
+    "livelyEvening": {
+      "@type": "xsd:double"
+    },
+    "livelyMorning": {
+      "@type": "xsd:double"
+    },
+    "longest": {
+      "@type": "xsd:double"
     },
     "look": {
       "@type": "@id"
@@ -522,6 +840,9 @@
       "@type": "xsd:integer"
     },
     "lookUpChance": {
+      "@type": "xsd:double"
+    },
+    "looksAgain": {
       "@type": "xsd:double"
     },
     "looksAround": {
@@ -533,6 +854,9 @@
     "loose": {
       "@type": "@id"
     },
+    "lowBelow": {
+      "@type": "xsd:double"
+    },
     "lowBranchChance": {
       "@type": "xsd:double"
     },
@@ -540,6 +864,9 @@
       "@type": "xsd:double"
     },
     "lowered": {
+      "@type": "xsd:double"
+    },
+    "lunges": {
       "@type": "xsd:double"
     },
     "markFades": {
@@ -553,6 +880,9 @@
     },
     "measure": {
       "@type": "dragon:BalanceMeasure"
+    },
+    "mindSees": {
+      "@type": "xsd:double"
     },
     "moments": {
       "@type": "@id"
@@ -614,6 +944,9 @@
     "pace": {
       "@type": "xsd:double"
     },
+    "painting": {
+      "@type": "xsd:integer"
+    },
     "passesAt": {
       "@type": "xsd:double"
     },
@@ -656,6 +989,9 @@
     "pressed": {
       "@type": "xsd:boolean"
     },
+    "pressesEarly": {
+      "@type": "xsd:double"
+    },
     "prey": {
       "@type": "@id"
     },
@@ -666,6 +1002,9 @@
       "@type": "xsd:double"
     },
     "pushes": {
+      "@type": "xsd:double"
+    },
+    "quietLonger": {
       "@type": "xsd:double"
     },
     "radius": {
@@ -689,6 +1028,9 @@
     "reachOnFoot": {
       "@type": "xsd:double"
     },
+    "reactsSeconds": {
+      "@type": "xsd:double"
+    },
     "reads": {
       "@type": "@id"
     },
@@ -702,6 +1044,9 @@
       "@type": "@id"
     },
     "restartsAt": {
+      "@type": "xsd:double"
+    },
+    "restsSeconds": {
       "@type": "xsd:double"
     },
     "restsSlower": {
@@ -719,7 +1064,13 @@
     "riseSprint": {
       "@type": "xsd:double"
     },
+    "risesEvery": {
+      "@type": "xsd:double"
+    },
     "risesHard": {
+      "@type": "xsd:double"
+    },
+    "risesWith": {
       "@type": "xsd:double"
     },
     "roamMetres": {
@@ -755,11 +1106,23 @@
     "rushWidens": {
       "@type": "xsd:double"
     },
+    "sags": {
+      "@type": "xsd:double"
+    },
+    "sagsFrom": {
+      "@type": "xsd:double"
+    },
+    "sagsFully": {
+      "@type": "xsd:double"
+    },
     "saveVersion": {
       "@type": "xsd:integer"
     },
     "saw": {
       "@type": "xsd:boolean"
+    },
+    "scorches": {
+      "@type": "xsd:double"
     },
     "sees": {
       "@type": "@id"
@@ -773,10 +1136,25 @@
     "settlesQuickly": {
       "@type": "xsd:double"
     },
-    "shareOfAdult": {
+    "sheepMass": {
       "@type": "xsd:double"
     },
-    "sheepMass": {
+    "shoal": {
+      "@type": "xsd:integer"
+    },
+    "shoalEast": {
+      "@type": "xsd:double"
+    },
+    "shoalRoam": {
+      "@type": "xsd:double"
+    },
+    "shoalSouth": {
+      "@type": "xsd:double"
+    },
+    "shortest": {
+      "@type": "xsd:double"
+    },
+    "showsAhead": {
       "@type": "xsd:double"
     },
     "sinkSpeed": {
@@ -785,10 +1163,16 @@
     "situation": {
       "@type": "dragon:Situation"
     },
-    "slotAction": {
-      "@type": "dragon:SlotAction"
+    "slipsHard": {
+      "@type": "xsd:double"
+    },
+    "slotKey": {
+      "@type": "dragon:Key"
     },
     "slowestShare": {
+      "@type": "xsd:double"
+    },
+    "slumpsSpeed": {
       "@type": "xsd:double"
     },
     "snapsWithin": {
@@ -812,6 +1196,9 @@
     "spins": {
       "@type": "xsd:double"
     },
+    "spot": {
+      "@type": "@id"
+    },
     "springs": {
       "@type": "xsd:double"
     },
@@ -819,6 +1206,9 @@
       "@type": "xsd:double"
     },
     "sputters": {
+      "@type": "xsd:double"
+    },
+    "squeezed": {
       "@type": "xsd:double"
     },
     "standsHigh": {
@@ -869,6 +1259,9 @@
     "stoopSpeed": {
       "@type": "xsd:double"
     },
+    "strollSpeed": {
+      "@type": "xsd:double"
+    },
     "struggleSeconds": {
       "@type": "xsd:double"
     },
@@ -887,7 +1280,25 @@
     "tailParts": {
       "@type": "@id"
     },
+    "tailSoft": {
+      "@type": "xsd:double"
+    },
+    "takesBites": {
+      "@type": "xsd:double"
+    },
+    "tanglesSeconds": {
+      "@type": "xsd:double"
+    },
     "tapSeconds": {
+      "@type": "xsd:double"
+    },
+    "tapped": {
+      "@type": "xsd:boolean"
+    },
+    "thinksSeconds": {
+      "@type": "xsd:double"
+    },
+    "thirstyBelow": {
       "@type": "xsd:double"
     },
     "threadsSpeed": {
@@ -898,6 +1309,12 @@
     },
     "tick": {
       "@type": "@id"
+    },
+    "tightLater": {
+      "@type": "xsd:double"
+    },
+    "tightWithin": {
+      "@type": "xsd:double"
     },
     "tileNumber": {
       "@type": "xsd:integer"
@@ -924,6 +1341,9 @@
       "@type": "xsd:double"
     },
     "toastedIsWorth": {
+      "@type": "xsd:double"
+    },
+    "topples": {
       "@type": "xsd:double"
     },
     "tossPause": {
@@ -972,6 +1392,9 @@
       "@type": "xsd:double"
     },
     "turnsHard": {
+      "@type": "xsd:double"
+    },
+    "turnsSpeed": {
       "@type": "xsd:double"
     },
     "twigTicks": {
@@ -1028,8 +1451,14 @@
     "walksFaster": {
       "@type": "xsd:double"
     },
+    "wantsAbove": {
+      "@type": "xsd:double"
+    },
     "warm": {
       "@type": "@id"
+    },
+    "warnsSeconds": {
+      "@type": "xsd:double"
     },
     "watchSeconds": {
       "@type": "xsd:double"
@@ -1040,7 +1469,19 @@
     "water": {
       "@type": "xsd:double"
     },
+    "waterSofter": {
+      "@type": "xsd:double"
+    },
     "way": {
+      "@type": "xsd:double"
+    },
+    "weightCounts": {
+      "@type": "xsd:double"
+    },
+    "weightLeast": {
+      "@type": "xsd:double"
+    },
+    "weightMost": {
       "@type": "xsd:double"
     },
     "windFrom": {
@@ -1049,8 +1490,23 @@
     "windSpeed": {
       "@type": "xsd:double"
     },
+    "windsUp": {
+      "@type": "xsd:double"
+    },
+    "wingRoom": {
+      "@type": "xsd:double"
+    },
+    "wingSoft": {
+      "@type": "xsd:double"
+    },
     "wings": {
       "@type": "@id"
+    },
+    "wordGoes": {
+      "@type": "xsd:double"
+    },
+    "wordStays": {
+      "@type": "xsd:double"
     },
     "workCosts": {
       "@type": "xsd:double"
@@ -1069,6 +1525,9 @@
       "@type": "xsd:double"
     },
     "zoomStep": {
+      "@type": "xsd:double"
+    },
+    "zoomsUp": {
       "@type": "xsd:double"
     }
   }

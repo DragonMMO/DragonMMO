@@ -6,38 +6,58 @@ use bevy_ecs::prelude::*;
 ///
 /// 1. obey: Follows what the players sent since the last tick.
 /// 2. pass_time: A tick passes, and the day goes on.
-/// 3. live: Food and water run low, and fresh water fills up who swims in it.
-/// 4. choose: Every dragon looks for something to catch.
-/// 5. fly: Every dragon does what its muscles, the air and the ground make of its wish.
-/// 6. breathe: Dragons breathe fire, or get their reserve back.
-/// 7. spray: Drops of fire leave the mouth, fly, and slide over what they hit.
-/// 8. burn: Drops of fire light what they touch, and fire creeps on through the grass.
-/// 9. roast: Fire toasts the sheep that it touches.
-/// 10. think: Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.
-/// 11. walk: Every sheep goes where it wants to, and remembers the way home.
-/// 12. fall: Sheep that nobody holds fall and lie there. Some get up again, and the dead rot.
-/// 13. grab: Dragons take hold of sheep, carry them, let go of them and swallow them.
-/// 14. digest: What dragons swallowed in this tick fills them.
-/// 15. restock: Another sheep joins a flock that lost some, while no dragon is near.
+/// 3. scout: The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it.
+/// 4. live: Food and water run low, and drinking fills up the water again.
+/// 5. decide: Opponents decide what their dragons want, as players do for theirs.
+/// 6. choose: Every dragon looks for something to catch.
+/// 7. seek: Every thirsty dragon looks for water, and drinks if its player wants that.
+/// 8. aim: Whoever bites aims, and everyone looks at whom they fight.
+/// 9. fly: Every dragon does what its muscles, the air and the ground make of its wish.
+/// 10. meet: Jaws close, crashes hurt, and nobody stays inside somebody else.
+/// 11. breathe: Dragons breathe fire, or get their reserve back.
+/// 12. spray: Drops of fire leave the mouth, fly, and slide over what they hit.
+/// 13. scorch: Fire hurts the dragons that it touches, and they burn for a while.
+/// 14. burn: Drops of fire light what they touch, and fire creeps on through the grass.
+/// 15. roast: Fire toasts the sheep that it touches.
+/// 16. think: Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.
+/// 17. walk: Every sheep goes where it wants to, and remembers the way home.
+/// 18. fall: Sheep that nobody holds fall and lie there. Some get up again, and the dead rot.
+/// 19. grab: Dragons take hold of sheep, carry them, let go of them and swallow them.
+/// 20. digest: What dragons swallowed in this tick fills them.
+/// 21. restock: Another sheep joins a flock that lost some, while no dragon is near.
+/// 22. swim: Every trout does what the water, its shoal and the dragons make it do.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
         (
-            crate::systems::obey::run,
-            crate::systems::pass_time::run,
-            crate::systems::live::run,
-            crate::systems::choose::run,
-            crate::systems::fly::run,
-            crate::systems::breathe::run,
-            crate::systems::spray::run,
-            crate::systems::burn::run,
-            crate::systems::roast::run,
-            crate::systems::think::run,
-            crate::systems::walk::run,
-            crate::systems::fall::run,
-            crate::systems::grab::run,
-            crate::systems::digest::run,
-            crate::systems::restock::run,
+            (
+                crate::systems::obey::run,
+                crate::systems::pass_time::run,
+                crate::systems::scout::run,
+                crate::systems::live::run,
+                crate::systems::decide::run,
+                crate::systems::choose::run,
+                crate::systems::seek::run,
+                crate::systems::aim::run,
+                crate::systems::fly::run,
+                crate::systems::meet::run,
+                crate::systems::breathe::run,
+                crate::systems::spray::run,
+            )
+                .chain(),
+            (
+                crate::systems::scorch::run,
+                crate::systems::burn::run,
+                crate::systems::roast::run,
+                crate::systems::think::run,
+                crate::systems::walk::run,
+                crate::systems::fall::run,
+                crate::systems::grab::run,
+                crate::systems::digest::run,
+                crate::systems::restock::run,
+                crate::systems::swim::run,
+            )
+                .chain(),
         )
             .chain(),
     );

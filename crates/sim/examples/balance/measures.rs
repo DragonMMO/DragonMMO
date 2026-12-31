@@ -10,6 +10,7 @@ use std::sync::{Condvar, Mutex};
 use defs::{Definitions, Flock};
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
+use protocol::combat::Bite;
 use protocol::sheep::Kind;
 use protocol::{Command, Sheep, Snapshot, Steer};
 use rayon::ThreadPoolBuilder;
@@ -38,13 +39,24 @@ pub const MEASURED: &[Measured] = &[
     (&[ToastSeconds, ToastedFillsMore], toasting),
     (&[BurntSquareMetres, CreptShare], burning),
     (&[LevelSpeed, SprintSpeed, DiveSpeed, PullOutSeconds, PullOutMetres], flying),
+    (&[DrinkSeconds], drinking),
+    (&[DuelSeconds, BitesThatLand, HatchlingWins], duels),
 ];
 
 /// For the worst try.
 pub fn less_is_better(measure: BalanceMeasure) -> bool {
     matches!(
         measure,
-        AirCatchSeconds | FootCatchSeconds | MealsToFill | ToastSeconds | RegrowMinutes | CreptShare | PullOutSeconds | PullOutMetres
+        AirCatchSeconds
+            | FootCatchSeconds
+            | MealsToFill
+            | ToastSeconds
+            | RegrowMinutes
+            | CreptShare
+            | PullOutSeconds
+            | PullOutMetres
+            | DrinkSeconds
+            | DuelSeconds
     )
 }
 
@@ -159,7 +171,7 @@ fn kilograms(world: &World, kind: Kind) -> f32 {
 }
 
 /// Begins with an empty belly over the meadow, and hunts until it is full. All meat is raw. Of the last sheep only the part
-/// counts that still fits.
+/// counts that still fits. It counts in the weight of an ewe, since a lamb is only a quarter of one.
 fn meals_to_fill(world: &World) -> Vec<Value> {
     let all = each(6, |mass, i| {
         let flock = world.numbers.flocks[largest(world)];
@@ -174,9 +186,9 @@ fn meals_to_fill(world: &World) -> Vec<Value> {
             play.hunt(true, 60.0);
             let Some((sheep, before, after)) = play.eat() else { continue };
             if after >= 1.0 {
-                return meals + (1.0 - before) * full / kilograms(world, sheep.kind);
+                return meals + (1.0 - before) * full / kilograms(world, Kind::Ewe);
             }
-            meals += 1.0;
+            meals += kilograms(world, sheep.kind) / kilograms(world, Kind::Ewe);
         }
         f32::INFINITY
     });
@@ -362,4 +374,71 @@ fn flying(world: &World) -> Vec<Value> {
     let pick = |i: usize| all.iter().map(|(age, tries)| (*age, tries.iter().map(|all| all[i]).collect())).collect();
     let measures = [LevelSpeed, SprintSpeed, DiveSpeed, PullOutSeconds, PullOutMetres];
     measures.into_iter().enumerate().flat_map(|(i, measure)| values(measure, pick(i))).collect()
+}
+
+/// Stands at the shore of the lake without any water, and holds the key until it is full.
+fn drinking(world: &World) -> Vec<Value> {
+    let all = each(4, |mass, i| {
+        let mut numbers = with(world, vec![]);
+        numbers.diet.begins_watered = 0.0;
+        let island = &world.land.island;
+        let [x, z] = island.info.lake.middle.map(f64::from);
+        let out = way(i);
+        let dry = |far: &f64| island.water(x + out.x * far, z + out.z * far).is_none();
+        let shore = (0..4000).map(|i| 0.25 * f64::from(i)).find(dry).expect("a shore of the lake");
+        let at = DVec3::new(x, 0.0, z) + out * (shore + f64::from(size_of(mass)));
+        let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 0.3));
+        play.steer.aim = -out.as_vec3();
+        play.face();
+        let from = play.seconds();
+        play.step(&[Command::Hunt(true)]);
+        while play.me().water < 1.0 {
+            if play.seconds() - from > 90.0 {
+                return f32::INFINITY;
+            }
+            play.step(&[]);
+        }
+        play.seconds() - from
+    });
+    values(DrinkSeconds, all)
+}
+
+/// Two minds fight until one gives up. Gives the seconds, the bites and how many of them landed, and whether the first won.
+fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool) {
+    let place = world.land.island.place("meadow").expect("a place of the island") + DVec3::Y * 120.0;
+    let mut play = Play::new(world, mass, with(world, vec![]), |_| place);
+    // Another moment makes another fight.
+    play.go(0.1 * i as f32, play.steer);
+    play.step(&[Command::Duel(Some(other)), Command::Auto(true)]);
+    let (from, mut bites, mut before) = (play.seconds(), 0.0, [Bite::Rest; 2]);
+    loop {
+        // Its own mind steers it now, and the other one is the only dragon without a player.
+        play.watch();
+        let all = [true, false].map(|own| play.now.dragons.iter().find(|dragon| dragon.player.is_some() == own));
+        let [Some(me), Some(foe)] = all else { return (f32::INFINITY, [bites, 0.0], false) };
+        for (last, dragon) in before.iter_mut().zip([me, foe]) {
+            bites += f32::from(dragon.fight.bite == Bite::Lunges && *last != Bite::Lunges);
+            *last = dragon.fight.bite;
+        }
+        let seconds = play.seconds() - from;
+        if me.fight.beaten || foe.fight.beaten || seconds > 150.0 {
+            let hits = [me, foe].iter().map(|dragon| dragon.fight.blow.map_or(0.0, |blow| blow.count as f32)).sum();
+            let over = me.fight.beaten || foe.fight.beaten;
+            return (if over { seconds } else { f32::INFINITY }, [bites, hits], !me.fight.beaten && over);
+        }
+    }
+}
+
+fn duels(world: &World) -> Vec<Value> {
+    let equal = each(16, |mass, i| duel(world, mass, mass, i));
+    let seconds = equal.iter().map(|(age, all)| (*age, all.iter().map(|one| one.0).collect())).collect();
+    // Of all bites of an age, since one fight has only a few.
+    let land = |all: &[(f32, [f32; 2], bool)]| all.iter().map(|one| one.1[1]).sum::<f32>() / all.iter().map(|one| one.1[0]).sum::<f32>();
+    let lands = equal.iter().map(|(age, all)| (*age, vec![land(all)])).collect();
+    let small = all_at_once(16, |i| duel(world, HATCHLING, ADULT, i));
+    let wins = small.iter().filter(|one| one.2).count() as f32 / small.len() as f32;
+    let mut all = values(DuelSeconds, seconds);
+    all.extend(values(BitesThatLand, lands));
+    all.push(Value { measure: HatchlingWins, age: Some(Hatchling), tries: vec![wins] });
+    all
 }

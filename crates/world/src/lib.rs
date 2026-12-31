@@ -3,6 +3,7 @@
 pub mod burns;
 pub mod cave;
 pub mod crag;
+pub mod fresh;
 pub mod island;
 pub mod model;
 pub mod nature;
@@ -12,6 +13,7 @@ pub mod packs;
 pub mod skin;
 pub mod texture;
 pub mod tile;
+pub mod tiles;
 pub mod trunks;
 pub mod wind;
 

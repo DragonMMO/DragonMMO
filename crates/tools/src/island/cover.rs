@@ -6,13 +6,12 @@ use dragon_core::{lerp, smoothstep};
 use glam::{DVec2, DVec3, Vec2, Vec3};
 use rayon::prelude::*;
 use world::cave::Cave;
-use world::island::{GROUND_SIDE, HALF};
 use world::nature::{Nature, Sort};
 use world::noise::{cell, hash, layered, noise};
 use world::tile::{Ground, Material, Object};
 
 use super::design::{self, SEED};
-use super::grid::Grid;
+use super::grid::{GROUND_SIDE, Grid, HALF};
 use super::lookout::View;
 use super::water::Rivers;
 

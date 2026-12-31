@@ -3,15 +3,22 @@
 //! Commands say what a player wants, and snapshots say what is true. In one program they pass
 //! through memory. Later they can cross a network without either side noticing.
 
+pub mod combat;
 pub mod sheep;
+pub mod trout;
 
+use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
-pub use flight::{Limb, Mode, Pose, Steer, Style};
+use flight::anatomy::{GRAVITY, size_of};
+use flight::helm::glides;
+pub use flight::{Limb, Mode, Pose, Steer, Style, Touch};
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
+pub use combat::Fight;
 pub use sheep::Sheep;
+pub use trout::Trout;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Command {
@@ -22,10 +29,18 @@ pub enum Command {
     Steer(Steer),
     /// Whether it wants to breathe fire from now on.
     Breathe(bool),
-    /// Whether it wants to catch what it looks at, or to eat what it holds.
+    /// Whether it wants to catch what it looks at, to eat what it holds, or to drink. One key does all that.
     Hunt(bool),
     /// Lets go of what it holds. The jaws toss it up.
     Drop,
+    /// Whether it wants to bite where it looks, again and again as soon as it can.
+    Bite(bool),
+    /// Throws itself aside with one hard beat of its wings.
+    Snap(Vec3),
+    /// For testing only: calls an opponent of so many kilograms, or sends all of them away.
+    Duel(Option<f32>),
+    /// For testing only: whether a mind flies the dragon instead of the player.
+    Auto(bool),
     /// For testing only: goes somewhere at once.
     Move(DVec3),
     /// For testing only: changes the hour, from 0 to 24.
@@ -53,6 +68,7 @@ pub struct Snapshot {
     pub time: f64,
     pub dragons: Vec<Dragon>,
     pub sheep: Vec<Sheep>,
+    pub trout: Vec<Trout>,
     /// What caught fire in this tick. Whoever follows all snapshots with [`world::burns::Burns`] knows
     /// what burned.
     pub lit: Lit,
@@ -67,6 +83,10 @@ pub struct Dragon {
     pub velocity: Vec3,
     /// Speed into the hardest contact this tick, in metres per second.
     pub hit: f32,
+    /// Where that is, or what it slides along.
+    pub touch: Touch,
+    /// It has no hold of itself after a crash.
+    pub tumbles: bool,
     /// Phase of the paddling feet, in turns. Zero outside the water.
     pub paddle: f32,
     /// Kilograms.
@@ -83,15 +103,33 @@ pub struct Dragon {
     pub prey: Option<EntityId>,
     /// Whether it goes for that on foot, or its claws are open for it in the air.
     pub hunts: bool,
+    /// The place on the water where it could drink, and whether it is on that.
+    pub pool: Option<DVec3>,
+    pub drinks: bool,
     /// How full its belly is, from 0 to 1.
     pub fed: f32,
     /// Hydration, from empty to full.
     pub water: f32,
+    pub fight: Fight,
     /// What moves it in the air.
     pub style: Style,
 }
 
 impl Dragon {
+    /// What to ask for while nobody steers it: it brakes instead of gliding off, and then it stays in the air there.
+    pub fn waits(&self, feel: &FlightFeel, aim: Vec3) -> Steer {
+        let unit = (GRAVITY * size_of(self.mass)).sqrt();
+        let flies = self.style == Style::Poses && self.pose.mode == Mode::Air && glides(feel, self.velocity, self.pose.ahead(), unit);
+        Steer { aim, ahead: -f32::from(flies), ..Default::default() }
+    }
+
+    /// Where its lips touch the water, if it drinks.
+    pub fn wet(&self, anatomy: &flight::Anatomy) -> Option<DVec3> {
+        let level = self.pool.filter(|_| self.drinks)?.y;
+        let lips = self.pose.position + self.pose.lips(anatomy).as_dvec3();
+        (lips.y < level + 0.02 * f64::from(anatomy.size)).then(|| lips.with_y(level))
+    }
+
     /// A change of age or a jump farther than it can fly in a tick resets motion and sound.
     pub fn jumped_from(&self, old: &Self) -> bool {
         self.mass != old.mass || self.pose.position.distance_squared(old.pose.position) > 400.0
@@ -119,6 +157,10 @@ impl Snapshot {
             let old = self.sheep.iter().find(|old| old.id == now.id);
             old.map_or_else(|| now.clone(), |old| old.blend(now, t))
         });
+        let trout = later.trout.iter().map(|now| {
+            let old = self.trout.iter().find(|old| old.id == now.id);
+            old.map_or_else(|| now.clone(), |old| old.blend(now, t))
+        });
         // Midnight lies between 24 and 0.
         let ahead = (later.hour - self.hour + 36.0).rem_euclid(24.0) - 12.0;
         let hour = if ahead.abs() < 0.5 { (self.hour + ahead * t as f32).rem_euclid(24.0) } else { later.hour };
@@ -128,6 +170,7 @@ impl Snapshot {
             time: self.time + (later.time - self.time) * t,
             dragons: dragons.collect(),
             sheep: sheep.collect(),
+            trout: trout.collect(),
             lit: Lit::default(),
         }
     }
@@ -155,6 +198,8 @@ mod tests {
                 pose: flight::Dragon::flying(DVec3::new(x, 2.0, 3.0), Vec3::X, Quat::IDENTITY).pose(),
                 velocity: Vec3::X,
                 hit: 0.0,
+                touch: Touch::default(),
+                tumbles: false,
                 paddle: 0.0,
                 mass: 5.0,
                 reserve: 1.0,
@@ -163,8 +208,11 @@ mod tests {
                 recharging: false,
                 prey: None,
                 hunts: false,
+                pool: None,
+                drinks: false,
                 fed: 1.0,
                 water: 1.0,
+                fight: Fight::default(),
                 style: Style::Poses,
             }],
             sheep: vec![Sheep {
@@ -177,6 +225,16 @@ mod tests {
                 gaze: Vec3::ZERO,
                 loose: None,
                 toasted: 0.0,
+            }],
+            trout: vec![Trout {
+                id: EntityId(9),
+                length: 0.4,
+                position: DVec3::new(x, 1.0, 4.0),
+                yaw: if tick == 1 { 0.1 } else { 6.2 },
+                pitch: 0.0,
+                pace: 0.5,
+                doing: trout::Doing::Cruise,
+                deep: 1.0,
             }],
             lit: Lit { land: vec![(world::burns::Square(99), 5)], trees: Vec::new() },
         }
@@ -195,11 +253,12 @@ mod tests {
         let between = snapshot(1, 0.0, 23.9).blend(&snapshot(2, 1.0, 0.1), 0.5);
         assert_eq!(between.dragons[0].pose.position.x, 0.5);
         assert_eq!(between.sheep[0].position.x, 0.5);
-        let yaw = between.sheep[0].yaw;
-        assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
+        for yaw in [between.sheep[0].yaw, between.trout[0].yaw] {
+            assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
+        }
         assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
         // A jump is not shown as a flight.
         let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
-        assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x), (900.0, 900.0));
+        assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));
     }
 }

@@ -1,13 +1,18 @@
 //! Hear what the dragon does, independent of who controls it or which flight controller it uses.
 
 use dragon_core::{TICK, lerp, smoothstep};
+use flight::Anatomy;
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
-use protocol::{Dragon, Mode};
+use protocol::combat::Bite;
+use protocol::{Dragon, Limb, Mode, Snapshot};
 use world::island::Island;
 use world::trunks::Trunks;
 
 use super::{Cue, Events, Play, Source};
+
+/// Seconds until a dragon that called can call again.
+const AGAIN: f64 = 5.5;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
 struct Body {
@@ -45,6 +50,21 @@ fn angle(dragon: &Dragon) -> f32 {
     (dragon.pose.angles[a] + dragon.pose.angles[b]) * 0.5
 }
 
+fn feet_down(dragon: &Dragon) -> bool {
+    dragon.pose.feet.iter().any(|foot| foot.down >= 0.5)
+}
+
+/// The paws that touch down now. Those which do that together share the weight of the same stride.
+fn steps(events: &mut Events, body: &Body, island: &Island, old: &Dragon, now: &Dragon, run: f32) {
+    let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
+    let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (steps.clone().count().max(1) as f32).sqrt();
+    for (leg, foot) in steps {
+        let cue = surface(island, now.pose.position + foot.at.as_dvec3());
+        let weight = if leg < 2 { 0.91 } else { 1.0 };
+        events.play(body.at(foot.at), cue, gain * weight * body.gain, body.rate / weight.sqrt());
+    }
+}
+
 /// The material under this particular paw. Rocks and the nest floor sit on top of the soil map.
 fn surface(island: &Island, at: DVec3) -> Cue {
     if island.in_cave(at + DVec3::Y * 0.25) {
@@ -75,11 +95,16 @@ pub(super) struct Track {
     down: bool,
     next_sweep: f64,
     next_impact: f64,
+    /// How hard the last one was, in units.
+    impact: f32,
+    next_scrape: f64,
+    next_blow: f64,
     next_strain: f64,
     next_pass: f64,
     passing: bool,
     next_adjust: f64,
     next_step: f64,
+    jaw_rise: f32,
     quiet_until: f64,
     next_ignite: f64,
     call: Option<(f64, Play)>,
@@ -92,11 +117,15 @@ impl Track {
             down: false,
             next_sweep: 0.0,
             next_impact: 0.0,
+            impact: 0.0,
+            next_scrape: 0.0,
+            next_blow: 0.0,
             next_strain: 0.0,
             next_pass: 0.0,
             passing: false,
             next_adjust: 0.0,
             next_step: 0.0,
+            jaw_rise: 0.0,
             quiet_until: 0.0,
             next_ignite: 0.0,
             call: None,
@@ -126,6 +155,8 @@ impl Track {
             body.play(events, Cue::Fold, 0.24);
         }
 
+        self.fight(events, &body, old, now, time);
+
         // The same landing mustn't also fire four steps and a wall impact.
         if old.pose.mode != now.pose.mode {
             self.passing = false;
@@ -140,6 +171,8 @@ impl Track {
                         self.grunt(events, &body, time, 0.22);
                     }
                 }
+                // It landed before that, and only runs on.
+                (Mode::Air, Mode::Ground) if feet_down(old) && hit < 0.3 => {}
                 (Mode::Air, Mode::Ground) => {
                     let force = smoothstep(0.1, 2.3, hit + run * 0.22);
                     let paw = now.pose.feet.iter().find(|foot| foot.down > 0.5).unwrap_or(&now.pose.feet[0]);
@@ -151,6 +184,12 @@ impl Track {
                 }
                 (Mode::Air, Mode::Water) => {
                     body.play(events, Cue::Splash, 0.49 + 0.37 * smoothstep(0.1, 2.0, hit + run * 0.16));
+                    let heavy = smoothstep(3.0, 14.0, hit);
+                    if heavy > 0.0 {
+                        // The water closes over it.
+                        events.play(body.at(now.touch.at), Cue::Splash, 0.7 * heavy * body.gain, 0.7 * body.rate);
+                        events.play(body.source, Cue::Land, 0.6 * heavy * body.gain, 0.7 * body.rate);
+                    }
                 }
                 (Mode::Water, Mode::Air) => {
                     body.play(events, Cue::Release, 0.59);
@@ -164,14 +203,10 @@ impl Track {
             return;
         }
 
-        if now.hit > 0.8 * unit && time >= self.next_impact {
-            let tree = [0.0, 2.0, 5.0, -4.0].into_iter().any(|d| trees.near(at + (now.pose.ahead() * size * d).as_dvec3()).is_some());
-            let force = smoothstep(0.8, 4.5, now.hit / unit);
-            body.play(events, if tree { Cue::Branches } else { Cue::Strike }, 0.30 + 0.48 * force);
-            if force > 0.3 {
-                self.grunt(events, &body, time, 0.33);
-            }
-            self.next_impact = time + 0.59;
+        self.collide(events, &body, island, trees, now, time);
+
+        if old.drinks || now.drinks {
+            self.drink(events, &body, old, now, time);
         }
 
         match now.pose.mode {
@@ -181,19 +216,13 @@ impl Track {
                     body.play(events, Cue::Adjust, 0.093);
                     self.next_adjust = time + 3.5;
                 }
-                // Paws which touch down together share the weight of the same stride.
-                let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
-                let count = steps.clone().count();
-                if count > 0 {
-                    let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (count as f32).sqrt();
-                    for (leg, foot) in steps {
-                        let cue = surface(island, at + foot.at.as_dvec3());
-                        let weight = if leg < 2 { 0.91 } else { 1.0 };
-                        events.play(body.at(foot.at), cue, gain * weight * body.gain, body.rate / weight.sqrt());
-                    }
-                }
+                steps(events, &body, island, old, now, run);
             }
             Mode::Air => {
+                // Whoever lands fast runs before it walks. While it slides, only that can be heard.
+                if now.touch.out == Vec3::ZERO {
+                    steps(events, &body, island, old, now, run);
+                }
                 // Look a fraction of a second ahead, so the centre of the rush passes the ear
                 // as the wing clears the obstacle. Only the first close approach makes a sound.
                 let ahead = at + (now.velocity * 0.38).as_dvec3();
@@ -242,11 +271,138 @@ impl Track {
         }
     }
 
+    /// The land that it hits, and whatever it slides over after that.
+    fn collide(&mut self, events: &mut Events, body: &Body, island: &Island, trees: &Trunks, now: &Dragon, time: f64) {
+        let size = size_of(now.mass);
+        let hit = now.hit / (GRAVITY * size).sqrt();
+        let at = now.pose.position;
+        let there = at + now.touch.at.as_dvec3();
+        let tree = || {
+            let near = [0.0, 2.0, 5.0, -4.0].map(|d| at + (now.pose.ahead() * size * d).as_dvec3());
+            near.into_iter().chain([there]).any(|p| trees.near(p).is_some())
+        };
+        // Feet touch the ground softer than bodies.
+        let feet = now.pose.mode == Mode::Air && !now.tumbles && feet_down(now);
+        let least = if feet { 0.3 } else { 0.8 };
+        if hit > least && (time >= self.next_impact || hit > 1.5 * self.impact) {
+            let (force, heavy) = (smoothstep(least, 4.5, hit), smoothstep(3.5, 14.0, hit));
+            let tree = tree();
+            let deep = body.rate * lerp(1.0, 0.80, heavy);
+            events.play(
+                body.at(now.touch.at),
+                match (tree, feet) {
+                    (true, _) => Cue::Branches,
+                    (_, true) => Cue::Land,
+                    _ => Cue::Strike,
+                },
+                (0.30 + 0.48 * force) * body.gain,
+                deep,
+            );
+            // The weight of the body behind that, and what breaks loose there.
+            if heavy > 0.0 {
+                events.play(body.source, Cue::Land, (0.25 + 0.55 * heavy) * body.gain, 0.92 * deep);
+                body.play(events, Cue::Fold, 0.35 * heavy);
+            }
+            if now.touch.out != Vec3::ZERO && force > 0.1 {
+                let cue = if tree { Cue::Litter } else { surface(island, there) };
+                events.play(body.at(now.touch.at), cue, (0.18 + 0.20 * force + 0.24 * heavy) * body.gain, 0.86 * deep);
+            }
+            if heavy > 0.15 {
+                self.quiet_until = self.quiet_until.min(time);
+            }
+            if force > 0.3 {
+                self.grunt(events, body, time, 0.33 + 0.27 * heavy);
+            }
+            (self.next_impact, self.impact) = (time + 0.59, hit);
+            self.next_scrape = time + 0.16;
+            return;
+        }
+        let slides = now.touch.slides.length() / (GRAVITY * size).sqrt();
+        if now.pose.mode == Mode::Air && now.touch.out != Vec3::ZERO && slides > 1.6 && time >= self.next_scrape {
+            let cue = if tree() { Cue::Litter } else { surface(island, there) };
+            let gain = 0.10 + 0.24 * smoothstep(1.6, 9.0, slides);
+            let rate = (0.70 + 0.12 * events.random()) * body.rate;
+            events.play(body.at(now.touch.at), cue, gain * body.gain, rate);
+            self.next_scrape = time + 0.10 + 0.08 * f64::from(events.random());
+        }
+    }
+
+    /// Bites that hit it, jaws that shoot ahead, a snap, and roars at somebody.
+    fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
+        let (before, fight) = (&old.fight, &now.fight);
+        if let Some(blow) = fight.blow.filter(|blow| before.blow.is_none_or(|old| old.count != blow.count)) {
+            let force = smoothstep(0.02, 0.3, blow.harm);
+            if time >= self.next_blow {
+                events.play(body.at(blow.at), Cue::Strike, (0.30 + 0.40 * force) * body.gain, body.rate);
+                // The jaws of the other one shut.
+                events.play(body.at(blow.at), Cue::Fold, 0.40 * body.gain, 1.5 * body.rate);
+                self.next_blow = time + 0.12;
+            }
+            self.quiet_until = self.quiet_until.min(time);
+            self.grunt(events, body, time, 0.34 + 0.24 * force);
+        }
+        if fight.bite == Bite::Lunges && before.bite != Bite::Lunges {
+            body.play(events, Cue::Recover, 0.36);
+        }
+        if before.snaps && !fight.snaps {
+            body.play(events, Cue::Stroke, 0.74);
+        }
+        if fight.calls > before.calls {
+            self.call(events, now, time);
+        }
+    }
+
     fn grunt(&mut self, events: &mut Events, body: &Body, time: f64, gain: f32) {
         if time >= self.quiet_until {
             body.play(events, Cue::Effort, gain);
             self.quiet_until = time + 1.6;
         }
+    }
+
+    /// Count only openings with food already in the jaws. Taking it from a paw isn't a chew.
+    pub fn meal(&mut self, events: &mut Events, old: &Dragon, now: &Dragon, snapshot: &Snapshot) {
+        let (cue, gain, pause) = if old.pose.gulp == 0.0 && now.pose.gulp > 0.0 {
+            self.jaw_rise = 0.0;
+            (Cue::Swallow, 0.48, 0.75)
+        } else {
+            let change = now.pose.gape - old.pose.gape;
+            if change == 0.0 {
+                return;
+            }
+            // By the last close the food is already sliding down the throat.
+            let chewing = snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
+            if !chewing {
+                self.jaw_rise = 0.0;
+                return;
+            }
+            if change > 0.0 {
+                self.jaw_rise += change;
+                return;
+            }
+            if std::mem::take(&mut self.jaw_rise) < 0.07 {
+                return;
+            }
+            (Cue::Chomp, 0.52, 0.35)
+        };
+        let body = Body::new(now);
+        let (mouth, _) = now.pose.hold(&Anatomy::new(now.mass), Limb::Jaws);
+        events.play(body.at(mouth), cue, gain * body.gain, body.rate);
+        self.quiet_until = self.quiet_until.max(snapshot.time + pause);
+    }
+
+    /// Lips that dip into the water and come out again, and the gulps between that.
+    fn drink(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
+        let anatomy = Anatomy::new(now.mass);
+        let at = |dragon: &Dragon| dragon.wet(&anatomy).map(|at| (at - dragon.pose.position).as_vec3());
+        let (cue, gain, rate, lips) = match (at(old), at(now)) {
+            (None, Some(lips)) => (Cue::Paddle, 0.12, 1.12, lips),
+            (Some(lips), None) => (Cue::Release, 0.09, 1.20, lips),
+            (Some(_), Some(lips)) if now.pose.gulps[0].floor() > old.pose.gulps[0].floor() => (Cue::Paddle, 0.055, 1.35, lips),
+            _ => return,
+        };
+        events.play(body.at(lips), cue, gain * body.gain, body.rate * rate);
+        // Nobody breathes with the mouth in the water.
+        self.quiet_until = self.quiet_until.max(time + 0.5);
     }
 
     pub fn breathe(&mut self, events: &mut Events, dragon: &Dragon, time: f64, before: f32, phase: f32, effort: f32) {
@@ -267,8 +423,13 @@ impl Track {
         events.play(body.at(dragon.pose.ahead() * 4.5 * size_of(dragon.mass)), cue, gain * body.gain, rate);
     }
 
+    /// How ready it is to call again, from 0 to 1.
+    pub fn voice(&self, time: f64) -> f32 {
+        self.call.map_or(1.0, |(start, _)| ((time - start) / AGAIN).clamp(0.0, 1.0) as f32)
+    }
+
     pub fn call(&mut self, events: &mut Events, dragon: &Dragon, time: f64) {
-        if self.call.is_some_and(|(start, _)| time < start + 5.5) {
+        if self.voice(time) < 1.0 {
             return;
         }
         let body = Body::new(dragon);

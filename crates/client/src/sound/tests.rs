@@ -83,6 +83,81 @@ fn recordings_decode_and_have_clean_edges() {
 }
 
 #[test]
+fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
+    use flight::{Anatomy, Limb};
+    use protocol::sheep::Loose;
+
+    struct Plain;
+    impl flight::Around for Plain {
+        fn floor(&self, _: DVec3) -> flight::Floor {
+            flight::Floor { height: 0.0, up: Vec3::Y }
+        }
+    }
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    let id = game.me(&shown).unwrap().id;
+    shown.dragons.retain(|d| d.id == id);
+    shown.sheep.truncate(1);
+    shown.trout.clear();
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut recording = capture("DRAGON_MEAL_CAPTURE");
+    let muted = Mix { levels: SoundMix { voice: 0.0, ..PLAIN }, ..Default::default() };
+    let meals = [(HATCHLING, 5), (ADULT, 1)];
+    let repeats = if recording.is_some() { 5 } else { 1 };
+    for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
+        let anatomy = Anatomy::new(mass);
+        let mut dragon = flight::Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+        dragon.grasp.take(Limb::Jaws, 70.0 / mass);
+        shown.dragons[0].mass = mass;
+        shown.dragons[0].pose = dragon.pose();
+        let mut peak = 0.0f32;
+        let mut heard = Vec::new();
+        for tick in 0..300 {
+            if tick == 30 {
+                dragon.grasp.eat(&anatomy);
+            }
+            if bites == 0 && tick == 42 {
+                dragon.grasp.free(Limb::Jaws);
+            }
+            dragon.hunt(&anatomy, &Plain, false, None, &mut Default::default());
+            let gone = dragon.grasp.swallowed(&anatomy)[1];
+            if gone >= 1.0 {
+                dragon.grasp.done();
+            }
+            let before = shown.clone();
+            shown.sheep[0].loose = dragon.grasp.holds(Limb::Jaws).then_some(Loose {
+                held: Some((id, Limb::Jaws)),
+                alive: false,
+                gone,
+                turn: glam::Quat::IDENTITY,
+                velocity: Vec3::ZERO,
+            });
+            shown.time += TICK;
+            shown.tick += 1;
+            shown.dragons[0].pose = dragon.pose();
+            game.sounds.tick(&game.scene.island, &before, &shown, PlayerId(1));
+            for play in game.sounds.events.list.drain(..).filter(|p| matches!(p.cue, Cue::Swallow | Cue::Chomp)) {
+                assert!(tick > 30);
+                assert_eq!(muted.volume(play), Vec2::ZERO);
+                heard.push(play.cue);
+                mixer.play(play);
+            }
+            peak = peak.max(frame(&mut mixer, &mut recording));
+        }
+        let mut expected = vec![Cue::Chomp; bites];
+        if bites > 0 {
+            expected.push(Cue::Swallow);
+        }
+        assert_eq!(heard, expected);
+        assert_eq!((0.02..0.99).contains(&peak), bites > 0);
+    }
+    if let Some(writer) = recording {
+        writer.finalize().unwrap();
+    }
+}
+
+#[test]
 fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     use protocol::sheep::{Doing, Kind};
 
@@ -131,6 +206,92 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     assert!(hear(&shown, eye).is_empty());
     shown.time = 45.0;
     assert!(hear(&shown, eye + DVec3::Z * 160.0).is_empty());
+}
+
+#[test]
+fn a_trout_is_heard_once_when_it_breaks_the_surface_and_only_near_by() {
+    use protocol::trout::Doing;
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    shown.trout.truncate(1);
+    let eye = shown.trout[0].position + DVec3::Y * 3.0;
+    let mut hear = |shown: &mut Snapshot, doing: Doing, deep: f32, pitch: f32, eye: DVec3| {
+        game.sounds.events.list.clear();
+        (shown.trout[0].doing, shown.trout[0].deep, shown.trout[0].pitch) = (doing, deep, pitch);
+        assert_eq!(game.trout(TICK as f32, shown, eye).len(), 1);
+        game.sounds.events.list.iter().map(|p| p.cue).collect::<Vec<_>>()
+    };
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    assert_eq!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye), [Cue::TroutRise]);
+    assert!(hear(&mut shown, Doing::Rise, 0.05, 0.4, eye).is_empty(), "it is still the same rise");
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    // It leaves the water, flies, and falls back.
+    assert_eq!(hear(&mut shown, Doing::Leap, 0.05, 0.9, eye), [Cue::TroutLaunch]);
+    assert!(hear(&mut shown, Doing::Leap, -0.6, 0.0, eye).is_empty());
+    assert_eq!(hear(&mut shown, Doing::Leap, -0.05, -0.9, eye), [Cue::TroutPlunge]);
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    assert!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye + DVec3::X * 90.0).is_empty(), "too far away");
+}
+
+#[test]
+fn swishes_follow_the_tail_only_underwater_and_close_up() {
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    shown.trout.truncate(1);
+    let fish = &mut shown.trout[0];
+    fish.doing = protocol::trout::Doing::Cruise;
+    fish.pace = 0.6;
+    fish.length = 0.5;
+    fish.deep = 1.0;
+    fish.position = DVec3::new(296.0, 14.0, 332.0);
+    let at = fish.position;
+    let mut listen = |eye, pace| {
+        let mut heard = Vec::new();
+        shown.trout[0].pace = pace;
+        for tick in 0..180 {
+            shown.time += TICK;
+            game.sounds.events.list.clear();
+            game.trout(TICK as f32, &shown, eye);
+            for play in &game.sounds.events.list {
+                assert_eq!(play.cue, Cue::TroutSwish);
+                heard.push(tick);
+            }
+        }
+        heard
+    };
+    assert!(listen(at + DVec3::Y * 2.0, 0.6).is_empty());
+    assert!(listen(at + DVec3::X * 5.0, 0.6).is_empty());
+    assert!(listen(at, 0.0).is_empty());
+    let cruise = listen(at, 0.6);
+    assert!((4..=7).contains(&cruise.len()), "{cruise:?}");
+    let dart = listen(at, 3.4);
+    assert!(dart.len() > cruise.len() && dart.windows(2).all(|pair| pair[1] - pair[0] >= 16));
+}
+
+#[test]
+fn trout_plays_through_the_wildlife_mix() {
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut events = Events::new();
+    let mut recording = capture("DRAGON_TROUT_CAPTURE");
+    let source = Source::Trout(DVec3::new(0.6, 0.0, -1.0));
+    let listener = Listener { right: Vec3::X, ..Default::default() };
+    let muted = Mix { listener, levels: SoundMix { island: 0.0, ..PLAIN }, ..Default::default() };
+    for (cue, gain, frames) in
+        [(Cue::TroutSwish, 0.08, 30), (Cue::TroutRise, 0.10, 42), (Cue::TroutLaunch, 0.23, 43), (Cue::TroutPlunge, 0.38, 86)]
+    {
+        mixer.set(Mix { listener, under: f32::from(cue == Cue::TroutSwish), ..Default::default() });
+        for _ in 0..10 {
+            let play = events.play(source, cue, gain, 1.0);
+            assert_eq!(muted.volume(play), Vec2::ZERO);
+            mixer.play(play);
+            let peak = (0..frames).map(|_| frame(&mut mixer, &mut recording)).fold(0.0, f32::max);
+            assert!((0.005..0.99).contains(&peak), "{cue:?} {peak}");
+        }
+    }
+    if let Some(writer) = recording {
+        writer.finalize().unwrap();
+    }
 }
 
 #[test]
@@ -208,9 +369,8 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
     let island = &game.scene.island;
     let trees = &game.sounds.trunks;
     let tree = island
-        .objects
-        .iter()
-        .map(|object| Vec3::from(object.position).as_dvec3() + DVec3::Y)
+        .objects()
+        .map(|(_, object)| Vec3::from(object.position).as_dvec3() + DVec3::Y)
         .find(|&p| trees.near(p).is_some_and(|(gap, _)| gap < 0.2))
         .unwrap();
     let summit = island.place("summit").unwrap();
@@ -223,6 +383,7 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
         assert_eq!(events.list.iter().filter(|p| p.cue == cue).count(), 1, "{cue:?}");
     };
     d.pose.mode = Mode::Air;
+    d.pose.feet.iter_mut().for_each(|foot| foot.down = 0.0);
     d.velocity = Vec3::ZERO;
     d.hit = 14.0;
     d.pose.position = tree;
@@ -343,10 +504,9 @@ fn habitats() {
         })
         .unwrap();
     let forest = island
-        .objects
-        .iter()
+        .objects()
         .step_by(60)
-        .map(|object| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0)
+        .map(|(_, object)| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0)
         .find(|&p| game.sounds.trunks.canopy(p) > 0.8)
         .unwrap();
     let mut listen = |eye: DVec3, hour: f32| {

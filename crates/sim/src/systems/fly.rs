@@ -1,28 +1,31 @@
 //! Every dragon does what its muscles, the air and the ground make of its wish.
 
 use bevy_ecs::prelude::*;
+use defs::{Biting, Diet};
 use dragon_core::glam::DVec3;
 use flight::{Anatomy, Dragon, Mode, Style};
-use world::island::HALF;
-
-use defs::Diet;
 
 use crate::body::Body;
-use crate::components::{Clock, Hunt, Intent, Needs};
+use crate::components::{Clock, Fighter, Hunt, Intent, Needs, Thirst};
 use crate::needs;
 use crate::place::Place;
 use crate::{Land, Moves, Reflexes};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (reflexes, moves, diet): (Res<Reflexes>, Res<Moves>, Res<Diet>),
-    mut all: Query<(&Intent, &Hunt, &Needs, &mut Body)>,
+    (reflexes, moves, diet, biting): (Res<Reflexes>, Res<Moves>, Res<Diet>, Res<Biting>),
+    mut all: Query<(&Intent, &Hunt, &Needs, &Fighter, &mut Thirst, &mut Body)>,
 ) {
-    all.par_iter_mut().for_each(|(intent, hunt, fed, mut body)| {
+    all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, mut thirst, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
         let mut goal = intent.steer.goal(dragon, anatomy, &moves.0.feel);
-        dragon.hunt(&moves.0.feel, anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
+        dragon.hunt(anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
+        if thirst.drinks || thirst.drink.busy() {
+            let pool = thirst.spot.filter(|_| thirst.drinks);
+            dragon.drink(anatomy, &mut thirst.drink, pool, &mut goal);
+        }
+        dragon.fights(&biting, &moves.0.dodging, anatomy, &fighter.intent);
         let strength = dragon.reserve;
         match style {
             Style::Poses => dragon.soar(anatomy, &moves.0, &place, &goal),
@@ -41,12 +44,14 @@ pub(crate) fn run(
     });
 }
 
+/// How far from the middle of the world one can fly, in metres to the east and to the south.
+const EDGE: f64 = 8192.0; // fixed: twice as far as the island reaches
+
 /// Nobody leaves the world, not through its edge and not through its ground.
 // fixed: this only happens when something went wrong, and nobody flies as high as that
 fn keep(place: &Place, anatomy: &Anatomy, dragon: &mut Dragon) {
-    let edge = f64::from(HALF) * 2.0;
     let p = &mut dragon.position;
-    *p = DVec3::new(p.x.clamp(-edge, edge), p.y.min(4000.0), p.z.clamp(-edge, edge));
+    *p = DVec3::new(p.x.clamp(-EDGE, EDGE), p.y.min(4000.0), p.z.clamp(-EDGE, EDGE));
     let island = place.island;
     if place.caved && !island.in_cave(*p) && f64::from(island.height(p.x, p.z)) > p.y + 0.5 {
         // Its middle went into the wall of the cave.

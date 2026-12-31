@@ -15,3 +15,11 @@ pub const MEAT: &str =
 /// Water.
 pub const DROP: &str = "M50 2Q84 45 84 63C84 105 21 107 16 66 14 43 44 21 50 2ZM30 53Q22 72 47 84 26 72 30 53Z";
 pub const DIAMOND: &str = "M50 0L100 50 50 100 0 50Z";
+/// Frame for the heart.
+pub const SHIELD: &str = "M50 0L96 18 88 63 50 100 12 63 4 18Z";
+/// Health.
+pub const HEART: &str = "M50 94C36 80 0 56 0 31 0 4 32 -5 50 17 68 -5 100 4 100 31 100 56 64 80 50 94Z";
+/// Light on the heart.
+pub const GLINT: &str = "M12 35Q15 9 37 18 22 18 12 35Z";
+/// Points up.
+pub const ARROW: &str = "M50 5L83 83Q50 62 17 83Z";

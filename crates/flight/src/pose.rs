@@ -43,6 +43,8 @@ pub struct Pose {
     pub gape: f32,
     /// How far the last meal is down its throat, from 0 to 1. At both ends there is nothing.
     pub gulp: f32,
+    /// Gulps of water that it has taken, and how strong they are, from 0 to 1.
+    pub gulps: [f32; 2],
 }
 
 impl Dragon {
@@ -60,8 +62,9 @@ impl Dragon {
             effort: self.power.clamp(0.0, 1.0).max(0.35 * self.legs.gait),
             feet: self.legs.feet.map(|foot| Step { at: (foot.at - self.position).as_vec3(), up: foot.up, down: f32::from(foot.planted) }),
             grip: self.grasp.grip,
-            gape: self.grasp.gape,
+            gape: self.grasp.gape.max(self.fight.gape),
             gulp: self.grasp.gulp,
+            gulps: [0.0; 2],
         }
     }
 }
@@ -93,6 +96,7 @@ impl Pose {
             grip: mix(&self.grip, &later.grip),
             gape: lerp(self.gape, later.gape, s),
             gulp: if later.gulp < self.gulp { later.gulp } else { lerp(self.gulp, later.gulp, s) },
+            gulps: if later.gulps[0] < self.gulps[0] { later.gulps } else { mix(&self.gulps, &later.gulps) },
         }
     }
 

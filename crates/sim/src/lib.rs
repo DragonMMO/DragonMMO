@@ -10,23 +10,29 @@ mod body;
 pub mod breath;
 mod burn;
 mod carcass;
+mod combat;
 mod components;
 #[cfg(test)]
 mod contract;
 #[cfg(test)]
 mod contracts;
+mod drink;
 mod hunt;
+pub mod minds;
 mod needs;
 mod place;
 mod save;
 mod schedule;
 mod sheep;
 mod systems;
+mod trout;
 
 use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
-use defs::{Definitions, FireBreath};
+use bevy_ecs::schedule::SingleThreadedExecutor;
+use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
+use defs::{Biting, Definitions, Dodging, FireBreath};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::{Mind, Mode, Poses};
 use protocol::{Order, Snapshot};
@@ -36,7 +42,11 @@ use world::island::Island;
 use world::trunks::Trunks;
 
 use body::Body;
-use components::{BreathReserve, Burning, Clock, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity, SheepIs, Stand, Toasted};
+use components::{
+    BreathReserve, Burning, Clock, DragonEntity, Fighter, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity, SheepIs, Stand,
+    Swimmer, Thirst, Toasted,
+};
+use minds::Rival;
 pub use save::{Save, SaveError};
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
@@ -85,11 +95,22 @@ impl Simulation {
         world.insert_resource(Orders::default());
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
+        world.insert_resource(trout::Waters::default());
+        births::permit::<DragonEntity>(&mut world);
         births::permit::<SheepEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(defs);
         sheep::settle(&mut simulation.world);
+        trout::settle(&mut simulation.world);
         simulation
+    }
+
+    /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.
+    pub fn alone(mut self) -> Self {
+        self.schedule.set_executor(SingleThreadedExecutor::new());
+        // With a single thread in the pool, nothing goes there at all.
+        ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(1).build());
+        self
     }
 
     /// Takes changed numbers from the data files.
@@ -103,6 +124,14 @@ impl Simulation {
         self.world.resource_mut::<Orders>().sent.extend_from_slice(orders);
         self.schedule.run(&mut self.world);
     }
+
+    /// What the minds of opponents have in mind, for whoever tunes them.
+    pub fn plans(&mut self) -> Vec<(EntityId, minds::Plan)> {
+        let mut all: Vec<_> = self.world.query::<(&Id, &Rival)>().iter(&self.world).map(|(id, mind)| (id.0, mind.plan)).collect();
+        all.sort_by_key(|(id, _)| *id);
+        all
+    }
+
     /// Everything that has burned. Snapshots only say what caught fire just now.
     pub fn burns(&self) -> &Burns {
         &self.world.resource::<Burning>().burns
@@ -111,15 +140,23 @@ impl Simulation {
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
         let fire = *self.world.resource::<FireBreath>();
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, &Needs)>();
+        let (biting, dodging) = (*self.world.resource::<Biting>(), *self.world.resource::<Dodging>());
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, (&Needs, &Thirst), &Fighter)>();
+        let pose = |body: &Body, thirst: &Thirst| {
+            let mut pose = body.dragon.pose();
+            thirst.drink.show(&mut pose);
+            pose
+        };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, needs)| protocol::Dragon {
+            .map(|(id, pilot, body, breath, hunt, (needs, thirst), fighter)| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
-                pose: body.dragon.pose(),
+                pose: pose(body, thirst),
                 velocity: body.dragon.velocity,
                 hit: body.dragon.hit,
+                touch: body.dragon.touch,
+                tumbles: body.dragon.crash.tumbles(),
                 paddle: if body.dragon.mode == Mode::Water { body.dragon.legs.phase } else { 0.0 },
                 mass: body.anatomy.mass,
                 reserve: body.dragon.reserve,
@@ -128,8 +165,11 @@ impl Simulation {
                 recharging: breath.recharging(&fire),
                 prey: hunt.prey,
                 hunts: hunt.goes,
+                pool: thirst.spot,
+                drinks: thirst.drinks,
                 fed: needs.fed,
                 water: needs.water,
+                fight: fighter.shown((&biting, &dodging), &body.dragon, &body.anatomy),
                 style: body.style,
             })
             .collect();
@@ -139,7 +179,10 @@ impl Simulation {
             |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| sheep::shown(id, is, stand, mood, handling, toasted);
         let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(shown).collect();
         sheep.sort_by_key(|sheep| sheep.id);
+        let mut all = self.world.query::<(&Id, &Swimmer)>();
+        let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
+        trout.sort_by_key(|trout| trout.id);
         let lit = self.world.resource::<Burning>().lit.clone();
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, lit }
+        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, trout, lit }
     }
 }

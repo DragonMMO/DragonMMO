@@ -42,6 +42,9 @@ struct Globals {
     shadow_depth: vec4f,
     // The corner of the patch map, as x and z, its metres, and unused.
     patch_area: vec4f,
+    // Metres from the camera where each sheet of the land but the last begins to blend into the next, and where it ends.
+    land_begin: vec4f,
+    land_end: vec4f,
     // Where the grass is short: the middle as x and z, and the metres where that begins to end and ends.
     lawn: vec4f,
     shadow_size: f32,
@@ -55,6 +58,8 @@ struct Globals {
     focus: vec3f,
     // The time in beats as `burn_marks` count them, or less than 0 if nothing ever burned.
     burn_time: f32,
+    // Metres from the camera in which large trees and rocks are on the card.
+    trees: f32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -63,13 +68,15 @@ struct Globals {
 @group(0) @binding(3) var sharp_clamp: sampler;
 @group(0) @binding(4) var fine_repeat: sampler;
 @group(0) @binding(5) var compare: sampler_comparison;
-// Height of the land, 1 m apart, from 0 to 1 between the lowest and highest height of the format.
-@group(0) @binding(6) var land_height: texture_2d<f32>;
-// x and z of the normal of the land.
-@group(0) @binding(7) var land_normal: texture_2d<f32>;
+// The land around the camera on five sheets, see `mosaic.rs`. Only the functions about the land below read them.
+// Its height in metres.
+@group(0) @binding(6) var land_height: texture_2d_array<f32>;
+// x and z of its normal.
+@group(0) @binding(7) var land_normal: texture_2d_array<f32>;
+// What it is made of, on two layers for each sheet.
 @group(0) @binding(8) var land_ground: texture_2d_array<f32>;
 // How much leaves cover the sky, how high they are, how red the rock is, and whether it is a hollow.
-@group(0) @binding(9) var land_canopy: texture_2d<f32>;
+@group(0) @binding(9) var land_canopy: texture_2d_array<f32>;
 @group(0) @binding(10) var ground_color: texture_2d_array<f32>;
 @group(0) @binding(11) var ground_shape: texture_2d_array<f32>;
 // Tops of the rock blocks, which plants grow on as well.
@@ -112,9 +119,11 @@ struct Material {
 
 const NONE: u32 = 0xffffffffu;
 const PI: f32 = 3.14159265;
-const HALF_LAND: f32 = 4096.0;
-const LAND_LOW: f32 = -80.0;
-const LAND_SPAN: f32 = 1280.0;
+// The world reaches from minus this to this, in metres.
+const HALF_WORLD: f32 = 16384.0;
+// Points in a row of a sheet of the land.
+const SHEET: f32 = 2048.0;
+const LAST_SHEET: f32 = 4.0;
 
 fn square(x: f32) -> f32 { return x * x; }
 
@@ -128,6 +137,9 @@ fn detail_far(away: vec3f) -> f32 {
     return length(away - g.focus);
 }
 
+/// How much is left of things that thin out, so that nothing ends where `reach` does.
+fn thinned(far: f32, reach: f32) -> f32 { return saturate((reach - far) / (0.15 * reach)); }
+
 /// Where a pixel looks, not normalised. `uv` is 0 to 1 from the top left.
 fn away(uv: vec2f, depth: f32) -> vec3f {
     let p = g.unclip * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
@@ -137,10 +149,6 @@ fn away(uv: vec2f, depth: f32) -> vec3f {
 /// Pixels per screen that a point moved since the last frame, as a share of the screen.
 fn moved(now: vec4f, before: vec4f) -> vec2f {
     return (now.xy / now.w - before.xy / before.w) * vec2f(0.5, -0.5);
-}
-
-fn land_uv(p: vec2f) -> vec2f {
-    return (p + HALF_LAND + 0.5) / (2.0 * HALF_LAND + 1.0);
 }
 
 /// Farther than this, the map of the woods throws the shadows of trees, and not they themselves. Less
@@ -155,8 +163,104 @@ fn finer() -> f32 {
     return 0.7 * g.size.y / g.output.y;
 }
 
-fn land_at(p: vec2f) -> f32 {
-    return textureSampleLevel(land_height, smooth_clamp, land_uv(p), 0.0).r * LAND_SPAN + LAND_LOW;
+// The land. All that shaders know about it comes through these functions. A level says how fine it has to be: 0 is
+// one metre, and each more is twice that.
+
+/// Whether a place is in the world, and at least so many metres from its edge.
+fn land_has(p: vec2f, inside: f32) -> bool {
+    return all(abs(p) <= vec2f(HALF_WORLD - inside));
+}
+
+/// The sheet to read at a place. Between two whole numbers it is a part of both. It is the one that is wanted, or the
+/// finest one that reaches there.
+fn land_sheet(p: vec2f, wanted: f32) -> f32 {
+    let off = abs(p - g.eye.xz - g.focus.xz);
+    let past = saturate((max(off.x, off.y) - g.land_begin) / (g.land_end - g.land_begin));
+    return min(max(wanted, dot(past, vec4f(1.0))), LAST_SHEET);
+}
+
+/// Where a place is on a sheet. The same place is always at the same one, and the sheet repeats.
+fn on_sheet(p: vec2f, sheet: i32) -> vec2f {
+    return p / (SHEET * f32(1u << u32(sheet)));
+}
+
+fn height_on(p: vec2f, sheet: i32) -> f32 {
+    return textureSampleLevel(land_height, smooth_repeat, on_sheet(p, sheet) + 0.5 / SHEET, sheet, 0.0).r;
+}
+
+fn height_between(p: vec2f, sheet: f32) -> f32 {
+    let i = i32(sheet);
+    let height = height_on(p, i);
+    if fract(sheet) == 0.0 { return height; }
+    return mix(height, height_on(p, i + 1), fract(sheet));
+}
+
+/// The height of the bare ground.
+fn land_at(p: vec2f) -> f32 { return height_between(p, land_sheet(p, 0.0)); }
+
+/// The same for places that don't need the finest sheet.
+fn land_near(p: vec2f, level: f32) -> f32 { return height_between(p, land_sheet(p, floor(level))); }
+
+/// The mean height around a place, over about 2^level metres. Sheets have the height of single points, so this takes
+/// the mean of four.
+fn land_smooth(p: vec2f, level: f32) -> f32 {
+    let sheet = land_sheet(p, floor(level - 1.0));
+    let o = vec2f(0.45, -0.45) * exp2(level);
+    return 0.25 * (height_between(p + o.xx, sheet) + height_between(p + o.xy, sheet) + height_between(p + o.yx, sheet) + height_between(p + o.yy, sheet));
+}
+
+/// x and z of its normal.
+fn land_slope(p: vec2f, level: f32) -> vec2f {
+    let sheet = land_sheet(p, level);
+    let i = i32(sheet);
+    let slope = textureSampleLevel(land_normal, smooth_repeat, on_sheet(p, i), i, 0.0).xy;
+    if fract(sheet) == 0.0 { return slope; }
+    return mix(slope, textureSampleLevel(land_normal, smooth_repeat, on_sheet(p, i + 1), i + 1, 0.0).xy, fract(sheet));
+}
+
+/// The shares of what the ground is made of: the first four, or the last four.
+fn land_shares(p: vec2f, half: i32, level: f32) -> vec4f {
+    // Its squares are twice as large as the metres between heights.
+    let sheet = land_sheet(p, level - 1.0);
+    let i = i32(sheet);
+    let shares = textureSampleLevel(land_ground, smooth_repeat, on_sheet(p, i), i * 2 + half, 0.0);
+    if fract(sheet) == 0.0 { return shares; }
+    return mix(shares, textureSampleLevel(land_ground, smooth_repeat, on_sheet(p, i + 1), i * 2 + 2 + half, 0.0), fract(sheet));
+}
+
+/// A place in squares of half a metre from the corner of the map, as `world::burns` counts them.
+fn burn_square(p: vec2f) -> vec2f { return (p + HALF_WORLD) * 2.0; }
+
+struct Woods {
+    // How much leaves cover the sky, and up to how many metres above the ground.
+    cover: f32,
+    high: f32,
+    // How red the rock is, and whether it is a hollow, where 0.5 is even.
+    warm: f32,
+    hollow: f32,
+}
+
+fn land_woods(p: vec2f, level: f32) -> Woods {
+    // And these are four times as large.
+    let sheet = land_sheet(p, level - 2.0);
+    let i = i32(sheet);
+    var woods = textureSampleLevel(land_canopy, smooth_repeat, on_sheet(p, i), i, 0.0);
+    if fract(sheet) > 0.0 {
+        woods = mix(woods, textureSampleLevel(land_canopy, smooth_repeat, on_sheet(p, i + 1), i + 1, 0.0), fract(sheet));
+    }
+    return Woods(woods.r, woods.g * 64.0, woods.b, woods.a);
+}
+
+/// How much leaves there are above a point, which is so high above the ground.
+fn leaves_above(woods: Woods, above: f32) -> f32 {
+    return woods.cover * saturate(1.0 - above / max(woods.high, 1.0));
+}
+
+/// The turf on top of the rock blocks: -100 where there is none, and -1000 on their walls.
+fn turf_at(p: vec2f) -> f32 {
+    let on = (p - g.patch_area.xy) / g.patch_area.z;
+    if any(on <= vec2f(0.0)) || any(on >= vec2f(1.0)) { return -100.0; }
+    return textureSampleLevel(patch_height, sharp_clamp, on, 0.0).r;
 }
 
 fn pack_direction(n: vec3f) -> vec2f {
@@ -216,10 +320,6 @@ fn value_noise(p: vec2f) -> f32 {
 /// Four smooth noises from 0 to 1 that repeat after `metres`. A pixel covers `foot` metres.
 fn noises(p: vec2f, metres: f32, foot: f32) -> vec4f {
     return textureSampleLevel(noise_map, smooth_repeat, p / metres, log2(max(foot * 256.0 / metres, 1.0)));
-}
-
-fn land_part(p: vec2f) -> vec2f {
-    return (p + HALF_LAND) / (2.0 * HALF_LAND);
 }
 
 /// How the colour of grass and leaves changes over the land: from fresh to dry.

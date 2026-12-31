@@ -16,6 +16,8 @@ dragon:HintTimesShape a sh:NodeShape ;
     sh:property [ sh:path dragon:hintComes ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:hintGoes ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:hintAgain ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:wordStays ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:wordGoes ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:veryHungryBelow ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:FlockMarkShape a sh:NodeShape ;
@@ -35,32 +37,38 @@ dragon:FlockMarkShape a sh:NodeShape ;
     sh:property [ sh:path dragon:keySize ; sh:datatype xsd:double ; sh:minInclusive 4.0 ; sh:maxInclusive 300.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:keyLeast ; sh:datatype xsd:double ; sh:minInclusive 4.0 ; sh:maxInclusive 300.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
+dragon:AbilityShape a sh:NodeShape ;
+    sh:targetClass dragon:Ability ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:ability ; sh:datatype dragon:AbilityName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:caption ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:abilityHelp ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:painting ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 5 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:planned ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+
 dragon:HotbarSlotShape a sh:NodeShape ;
     sh:targetClass dragon:HotbarSlot ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
-    sh:property [ sh:path dragon:slotKey ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:caption ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:captionWhileCarrying ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:slotAction ; sh:datatype dragon:SlotAction ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:planned ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:slotKey ; sh:datatype dragon:Key ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:slotLabel ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:holds ; sh:datatype dragon:AbilityName ; sh:maxCount 1 ] .
+
+dragon:HotbarFeelShape a sh:NodeShape ;
+    sh:targetClass dragon:HotbarFeel ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:keyTapSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeWaits ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:biteCallsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeCallsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:MarkFadesRule a sh:NodeShape ;
     sh:targetClass dragon:FlockMark ;
     sh:message "A symbol fades before it is gone, and a flock may spread before it splits: markFades is less than markGone, and flockWithin less than flockUntil." ;
     sh:property [ sh:path dragon:markFades ; sh:lessThan dragon:markGone ] ;
     sh:property [ sh:path dragon:flockWithin ; sh:lessThan dragon:flockUntil ] .
-
-dragon:SlotRule a sh:NodeShape ;
-    sh:targetClass dragon:HotbarSlot ;
-    dragon:enforces dragon:Game10 ;
-    sh:message "A slot with a name and a key does something or says what is planned, and an empty slot has none of these." ;
-    sh:xone (
-        [ sh:property [ sh:path dragon:slotKey ; sh:minCount 1 ] ; sh:property [ sh:path dragon:caption ; sh:minCount 1 ] ;
-          sh:property [ sh:path dragon:slotAction ; sh:minCount 1 ] ; sh:property [ sh:path dragon:planned ; sh:maxCount 0 ] ]
-        [ sh:property [ sh:path dragon:slotKey ; sh:minCount 1 ] ; sh:property [ sh:path dragon:caption ; sh:minCount 1 ] ;
-          sh:property [ sh:path dragon:slotAction ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:planned ; sh:minCount 1 ] ]
-        [ sh:property [ sh:path dragon:slotKey ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:caption ; sh:maxCount 0 ] ;
-          sh:property [ sh:path dragon:slotAction ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:planned ; sh:maxCount 0 ] ]
-    ) .

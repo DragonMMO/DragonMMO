@@ -2,15 +2,17 @@
 
 ## The cheats
 
-With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change six things and keep everything else real:
+With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change seven things and keep everything else real:
 
 | Cheat | Real | Ours |
 |---|---|---|
 | Thicker air | 1.225 kg/m³ | 1.84 kg/m³ (1.5×) |
 | Stronger tissue: muscle, tendon and bone | about 47 J per kg of flight muscle per wingbeat | about 240 J (5.1×) |
-| Simple flight, on key poses | Lift, drag and strength decide where a flyer can go, and nothing this heavy can hover | It goes where the player wants at [set speeds](#flight-on-key-poses), and stands in the air without getting tired. Its path bends with up to 3.4 times its weight, and 6.5 times in a fast dive |
+| Simple flight, on key poses | Lift, drag and strength decide where a flyer can go, and nothing this heavy can hover | It goes where the player wants at [set speeds](#flight-on-key-poses), and stands in the air without getting tired, though it sinks slowly there. Its path bends with up to 3.4 times its weight, and 6.5 times in a fast dive |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
 | Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25. It [sets land on fire](3-rendering.md#burning-land) |
+| Snap | A wing pushes over its whole stroke | One hard beat throws an adult aside with 10 m/s in a quarter of a second. It costs a twentieth of its strength, and the next one takes over a second. For the first third of a second no jaws catch it |
+| Tough bodies | Nothing this heavy survives hitting the ground at 80 m/s | It tumbles, gets up after a second or two, and keeps at least 10 of its 100 health |
 | Quick meals | A large reptile lives for weeks on one big meal, and a roast takes hours | A full belly lasts an adult for 35 minutes, and one good breath toasts a sheep |
 
 Gravity is normal. Any new cheat must be added to this table.
@@ -70,14 +72,16 @@ It should be easy, so the keys say where to go and how fast. The dragon gets the
 
 | Key | What the dragon does |
 |---|---|
-| None | Slows down and stands in the air, after 3 s as a hatchling and 4 s as an adult |
+| None | Goes on with what it does. Whoever flies glides with still wings to where the player looks, at 20 m/s as a hatchling and 29 m/s as an adult. Looking up or down changes nothing. Whoever is slower than 10 and 14 m/s, because it has braked or climbed steeply, stands in the air. Both sink slowly, with 1.5 and 2 m/s, so a glide goes 14 m far for each metre. Space holds it up on the spot, and both need [room for two wings](#both-ways) |
 | W | Flies where the player looks: 25 m/s as a hatchling, 35 m/s as an adult. Steeply up it is slower, and down it is faster |
-| A, D | Goes to the side. Together with W it bends its way |
-| S | Brakes in about half that time, and then flies back |
-| Space, Ctrl | Rises and sinks straight up and down. Ctrl sinks with 11 m/s as a hatchling and 15 m/s as an adult, and lands |
+| A, D | Turns to that side of the view and glides there. Together with W it bends its way. It always flies nose first, never sideways |
+| S | Brakes, stops after about 1.6 s as a hatchling and 2.3 s as an adult, and then flies back. Whoever lets go after a second stands in the air, and after a short tap it glides on |
+| Space, Ctrl | Rises and sinks straight up and down. Out of a glide, Space climbs on the way ahead. Ctrl sinks with 11 m/s as a hatchling and 15 m/s as an adult, and lands |
 | Shift | 1.4 times as fast, and rises 1.55 times as fast. This costs strength |
 
-The wings show what that would take: deep beats when it hovers or rises, and stillness on the way down. What the keys mean is in `helm.rs` in `crates/flight/src`, and `soar.rs` moves the dragon.
+The wings show what that would take: deep beats when it hovers or rises, and stillness in a glide and on the way down. So a glide is the best rest, and strength comes back 2.5 times as fast as while it hovers. What the keys mean is in `helm.rs` in `crates/flight/src`, and `soar.rs` moves the dragon.
+
+While nobody steers, with the free camera, after Esc or in another window, the client brakes and lets it stand in the air.
 
 ### Flight on trained reflexes
 
@@ -97,9 +101,28 @@ Every tick, at 60 Hz:
 
 **A dive** on key poses is like that of a falcon. Whoever holds W and looks down steeply rolls over, throws itself down and closes its wings. A hatchling reaches 58 m/s and an adult 82 m/s, and with Shift 70 and 98 m/s. Looking up, letting go of W, Space or S opens the wings and ends the dive. From 60° and full speed that takes a hatchling 1.0 s and 28 m of height, and an adult 1.4 s and 55 m. It keeps the speed for a while.
 
-**It looks ahead**, on key poses. Every tick it compares the path of a pull-out with the ground, the water and the treetops in front of it. It pulls out by itself just before it would be too late, and turns away from what is too high. In 672 dives all over the island, 6 hit something. Close to the ground it trusts the player: whoever holds Ctrl or looks down gets as low as a wingbeat allows, and between trees too. So slow flight into hills and trees, and sinking into them, is up to the player.
+**Nobody holds it up.** The player steers, and the dragon goes there, into the ground too. It doesn't climb, turn away, stop or pull out by itself. Whoever flies without a player uses `Wary` in `wary.rs`, which looks at the land ahead and changes what they want before they send it. An opponent does that, as a careful player would.
+
+**A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike:
+
+| Into it | What happens |
+|---|---|
+| Ground that one can walk on, up to 5 units (21 m/s for an adult) | Its legs catch it, see the landing below |
+| Slowly, up to 1.2 units (5 m/s for an adult) | A jolt, and it slides along |
+| Harder, up to 5 units (21 m/s for an adult) | It bounces off, turns around the part that was hit, and obeys badly for a moment |
+| Faster | It loses hold of itself. A limp body with weight in all its parts tumbles, slides and falls for a second or two, drops what it carries, and finds its wings or its feet again |
+| A wing against a trunk or a rock | That wing snaps shut, and the dragon goes on |
+| Into water | It dives in a few lengths deep, and comes up again |
+
+Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and hard hits [take health](9-combat.md#what-is-built). The code is `crash.rs` in `crates/flight/src`, and in `crates/rig/src` for what flies up. `tools film` shows it with `skid`, `slam`, `crash`, `wall`, `graze`, `tree` and `plunge`.
+
+**The wings keep clear** of ground, water and cliffs, on key poses. That is only for the eye and never changes where the dragon flies, but for the case below. Every tick it looks at the land beside it, now and a moment later. Close to the ground it leans less and lifts its wings, and beside a cliff it folds the one that has no room. By itself it never leans more than 46° in a turn, or 55° out of a fast dive. Until it touches something, a wing is in the ground or a cliff in less than 1% of the time, and trees don't count. Whoever holds it against a cliff still sees wings in the rock, for 5 to 8% of the time in our test. The code is `room.rs` in `crates/flight/src`, and `cargo run --release -p rig --example wings` measures it all over the island.
+
+**One wing can't hold it up.** To stand in the air, a dragon needs room to beat both wings. Beside a cliff that is about 7 of its sizes, 6 m for a hatchling and 12 m for an adult. Closer than that it tips to the side of the cliff, beats hard with the free wing and drops, and Space doesn't help. Nothing pushes it away from the rock. It catches itself as soon as the player flies on or turns to face the cliff, or where both wings have room again. Who flies along a cliff or lands beside it notices nothing of this. `tools film` shows it with `slip`.
 
 **A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
+
+**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down or glides lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 
@@ -138,7 +161,11 @@ Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 
 ### Water
 
-Swimming in the lake or a river tops up water automatically in five seconds if the dragon is not breathing fire. The sea is salty. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values are in `ontology/data/dragon/needs.jsonld`.
+A dragon drinks from the lake and the rivers, at the shore, wading or while it swims. The sea is salty. The player holds the same key as for hunting, and whatever is closer comes first: the water or a sheep. The dragon walks the last steps by itself. A short press is one dip of the head, and whoever walks off, leaps, bites or breathes fire ends it at once. So does a hit.
+
+**It drinks in dips.** The neck comes down from its root, the head follows and the chest leans after it. The throat pumps three to six times with the lips in the water. Then the head comes up, the water runs down the neck, and it goes back to another spot. No two dips are alike. The code is `drink.rs` in `flight` for the motion and in `sim` for finding a place.
+
+Eight seconds with the lips in the water fill an empty dragon, and with the pauses that takes about twice as long. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values are in `ontology/data/dragon/needs.jsonld` and `drinking.jsonld`.
 
 ## Checking the model
 

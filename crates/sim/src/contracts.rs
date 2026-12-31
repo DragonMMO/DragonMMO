@@ -7,17 +7,32 @@ pub(crate) fn all() -> Vec<Contract> {
     vec![
         Contract::exclusive("obey", crate::systems::obey::run),
         Contract::of("pass_time", crate::systems::pass_time::run).writes::<crate::components::Clock>().uses::<defs::Weather>(),
+        Contract::of("scout", crate::systems::scout::run)
+            .reads::<crate::body::Body>()
+            .reads::<crate::components::Clock>()
+            .reads::<crate::Land>(),
         Contract::of("live", crate::systems::live::run)
-            .reads::<crate::components::Intent>()
             .reads::<crate::body::Body>()
             .reads::<crate::components::BreathReserve>()
-            .reads::<crate::Land>()
+            .reads::<crate::components::Thirst>()
             .writes::<crate::components::Needs>()
             .uses::<defs::Diet>(),
+        Contract::of("decide", crate::systems::decide::run)
+            .reads::<crate::Id>()
+            .reads::<crate::body::Body>()
+            .reads::<crate::Land>()
+            .writes::<crate::components::Intent>()
+            .writes::<crate::components::Fighter>()
+            .writes::<crate::minds::Rival>()
+            .uses::<defs::OpponentMind>()
+            .uses::<defs::Biting>()
+            .uses::<defs::FlightFeel>()
+            .removes::<crate::components::DragonEntity>(),
         Contract::of("choose", crate::systems::choose::run)
             .reads::<crate::Id>()
             .reads::<crate::components::Intent>()
             .reads::<crate::body::Body>()
+            .reads::<crate::components::Thirst>()
             .reads::<crate::components::SheepIs>()
             .reads::<crate::components::Stand>()
             .reads::<crate::components::Handling>()
@@ -26,18 +41,46 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Hunt>()
             .uses::<defs::Hunting>()
             .uses::<defs::Aiming>()
-            .uses::<defs::FlightFeel>()
             .uses::<defs::Every<defs::SheepKind>>(),
+        Contract::of("seek", crate::systems::seek::run)
+            .reads::<crate::components::Intent>()
+            .reads::<crate::body::Body>()
+            .reads::<crate::components::Needs>()
+            .reads::<crate::components::Fighter>()
+            .reads::<crate::Land>()
+            .writes::<crate::components::Hunt>()
+            .writes::<crate::components::Thirst>()
+            .uses::<defs::Drinking>(),
+        Contract::of("aim", crate::systems::aim::run)
+            .reads::<crate::Id>()
+            .reads::<crate::components::Intent>()
+            .reads::<crate::body::Body>()
+            .reads::<crate::components::BreathReserve>()
+            .writes::<crate::components::Fighter>()
+            .uses::<defs::Biting>()
+            .uses::<defs::Dodging>()
+            .uses::<defs::Healing>(),
         Contract::of("fly", crate::systems::fly::run)
             .reads::<crate::components::Intent>()
             .reads::<crate::components::Hunt>()
             .reads::<crate::components::Needs>()
+            .reads::<crate::components::Fighter>()
             .reads::<crate::Land>()
             .reads::<crate::components::Clock>()
             .reads::<crate::Reflexes>()
             .reads::<crate::Moves>()
             .writes::<crate::body::Body>()
-            .uses::<defs::Diet>(),
+            .writes::<crate::components::Thirst>()
+            .uses::<defs::Diet>()
+            .uses::<defs::Biting>(),
+        Contract::of("meet", crate::systems::meet::run)
+            .reads::<crate::Id>()
+            .writes::<crate::body::Body>()
+            .writes::<crate::components::Fighter>()
+            .uses::<defs::Biting>()
+            .uses::<defs::Dodging>()
+            .uses::<defs::CrashHarm>()
+            .uses::<defs::Healing>(),
         Contract::of("breathe", crate::systems::breathe::run)
             .reads::<crate::components::Intent>()
             .reads::<crate::body::Body>()
@@ -52,6 +95,14 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Land>()
             .writes::<crate::breath::Jet>()
             .uses::<defs::FireBreath>(),
+        Contract::of("scorch", crate::systems::scorch::run)
+            .reads::<crate::Id>()
+            .reads::<crate::body::Body>()
+            .reads::<crate::breath::Jet>()
+            .reads::<crate::components::Clock>()
+            .writes::<crate::components::Fighter>()
+            .uses::<defs::FireHarm>()
+            .uses::<defs::Healing>(),
         Contract::of("burn", crate::systems::burn::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
@@ -144,5 +195,14 @@ pub(crate) fn all() -> Vec<Contract> {
             .uses::<defs::SheepLife>()
             .uses::<defs::Every<defs::Flock>>()
             .spawns::<crate::components::SheepEntity>(),
+        Contract::of("swim", crate::systems::swim::run)
+            .reads::<crate::Id>()
+            .reads::<crate::body::Body>()
+            .reads::<crate::components::Clock>()
+            .reads::<crate::Land>()
+            .writes::<crate::components::Swimmer>()
+            .writes::<crate::trout::Waters>()
+            .uses::<defs::TroutLife>()
+            .uses::<defs::Every<defs::Shoal>>(),
     ]
 }

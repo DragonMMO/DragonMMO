@@ -69,6 +69,16 @@ pub struct Eye {
     rests: f32,
     /// How fast it turns by itself, in radians per second to the right and up.
     drift: [f32; 2],
+    /// The opponent, how far it backs off for that one, and how hard a blow shakes it.
+    foe: Option<DVec3>,
+    backs: f64,
+    shake: f32,
+    shaken: f32,
+    /// What is left of hits against the land: how that shakes it, how far it is off to the right, up and over, and how
+    /// far from its place, and how fast that changes.
+    jolted: f32,
+    turned: [Vec3; 2],
+    pushed: [Vec3; 2],
     /// How far it goes to the side to show what the dragon holds, in radians, and how fast that changes.
     glance: [f32; 2],
     /// What holds it and for how long, and whether the player looks somewhere else.
@@ -95,10 +105,45 @@ impl Eye {
             held: None,
             rests: 0.0,
             drift: [0.0; 2],
+            foe: None,
+            backs: 0.0,
+            shake: 0.0,
+            shaken: 0.0,
+            jolted: 0.0,
+            turned: [Vec3::ZERO; 2],
+            pushed: [Vec3::ZERO; 2],
             glance: [0.0; 2],
             held_by: None,
             side: 1.0,
         }
+    }
+
+    /// Someone it should keep in view, and how hard it shakes, from 0 to 1.
+    pub fn watch(&mut self, foe: Option<DVec3>, shake: f32) {
+        (self.foe, self.shake) = (foe, shake);
+    }
+
+    /// The dragon hits something, which pushes it that way, or slides over it if there is no way. `hard` goes from 0
+    /// to 1.
+    // fixed: how much of that a weak hit does, and how much of it comes from the front
+    pub fn hit(&mut self, way: Vec3, hard: f32) {
+        if way == Vec3::ZERO {
+            self.jolted = self.jolted.max(hard);
+            return;
+        }
+        self.jolted = self.jolted.max(0.35 + (self.feel.hit_shakes - 0.35) * hard);
+        // Everything that isn't the dragon still flies on for a moment.
+        let (right, ahead) = (Vec3::new(self.yaw.cos(), 0.0, self.yaw.sin()), Vec3::new(self.yaw.sin(), 0.0, -self.yaw.cos()));
+        let (side, front) = (way.dot(right), way.dot(ahead));
+        let start = self.feel.hit_swings * 1.6 * (0.15 + 0.85 * hard);
+        self.turned[1] +=
+            Vec3::new(-side * self.feel.hit_turns, (0.6 * front - way.y) * self.feel.hit_turns, side * self.feel.hit_tilts) * start;
+        self.pushed[1] -= way * (self.feel.hit_pushes * start);
+        self.wide += 0.07 * hard;
+    }
+
+    pub fn looks_around(&self) -> bool {
+        self.held.is_some()
     }
 
     /// Looks around without steering, or back to where the dragon goes.
@@ -180,14 +225,21 @@ impl Eye {
             wish = Some((to.x.atan2(-to.z), pitch, smoothstep(4.0, 12.0, flat / dragon.size)));
         }
         let much = smoothstep(0.35, 0.9, self.rests);
+        // Whoever looks around in a fight looks at the opponent, and still flies on as before. That one is
+        // above the own dragon in the picture, or it would be hidden.
+        let looks = self.foe.filter(|_| self.held.is_some() && self.free.is_none());
+        if let Some(foe) = looks {
+            let to = (foe - self.place).as_vec3() - Vec3::Y * (0.9 * dragon.size);
+            // On the ground the own belly would be in the way.
+            let highest = if dragon.flies { 1.2 } else { 0.35 };
+            wish = Some((to.x.atan2(-to.z), (to.y.atan2(to.with_y(0.0).length()) - 0.26).clamp(-1.3, highest), 1.0));
+        }
+        let most = if looks.is_some() { self.feel.foe_turns_most } else { self.feel.help_turns_most };
         let mut aims = [0.0; 2];
-        if let Some((yaw, pitch, share)) = wish.filter(|_| self.free.is_none() && self.held.is_none()) {
+        if let Some((yaw, pitch, share)) = wish.filter(|_| self.free.is_none() && (self.held.is_none() || looks.is_some())) {
             let turn = (yaw - self.yaw + PI).rem_euclid(TAU) - PI;
-            aims = [turn, pitch - self.pitch].map(|off| {
-                (self.feel.help_turns / slow * off).clamp(-self.feel.help_turns_most / slow, self.feel.help_turns_most / slow)
-                    * share
-                    * much
-            });
+            let quick = self.feel.help_turns;
+            aims = [turn, pitch - self.pitch].map(|off| (most * quick / slow * off).clamp(-most / slow, most / slow) * share * much);
         }
         // Its speed changes softly too, but the hand on the mouse stops it at once.
         let ease = 1.0 - (-if self.rests < 0.1 { 25.0 } else { 5.0 } * seconds).exp();
@@ -243,7 +295,8 @@ impl Eye {
     // fixed: how it eases, and what keeps it out of the ground
     pub fn look(&mut self, dragon: &Followed, island: &Island, seconds: f64) -> Camera {
         if let Some(at) = self.free {
-            (self.roll, self.wide) = (0.0, 0.0);
+            (self.roll, self.wide, self.jolted) = (0.0, 0.0, 0.0);
+            (self.turned, self.pushed) = Default::default();
             return self.camera(at);
         }
         let size = f64::from(dragon.size);
@@ -265,15 +318,30 @@ impl Eye {
         self.wide += (self.feel.rush_widens * rush - self.wide) * slow;
         self.roll += (if dragon.flies { self.feel.leans_along * dragon.lean } else { 0.0 } - self.roll) * ease(3.0) as f32;
         // A wider view and a closer dragon make a dive feel as fast as it is.
-        let aim = if dragon.flies {
+        // It backs off so both fit into the picture, but never turns by itself.
+        let near = self.foe.map_or(f32::MAX, |foe| (foe - dragon.at).length() as f32 / dragon.size);
+        self.backs += (f64::from(self.feel.foe_backs_off) * f64::from(smoothstep(40.0, 14.0, near)) - self.backs) * ease(0.9);
+        let far = if dragon.flies {
             f64::from(self.feel.distance_flying) - f64::from(self.feel.rush_closes) * f64::from(rush)
         } else {
             self.feel.distance_walking.into()
         };
+        let aim = far + self.backs;
         self.distance += (aim - self.distance) * f64::from(slow);
 
         let back = -self.ahead().as_dvec3();
-        let target = self.place + DVec3::Y * (0.9 * size);
+        let (quick, calm) = (self.feel.hit_swings, self.feel.hit_calms);
+        // In small steps, or a slow picture would let it swing higher and higher.
+        let steps = (seconds * 120.0).ceil().clamp(1.0, 30.0);
+        let step = (seconds.min(0.25) / steps) as f32;
+        for _ in 0..steps as usize {
+            for [at, speed] in [&mut self.turned, &mut self.pushed] {
+                *speed -= (*at * quick * quick + *speed * (2.0 * calm * quick)) * step;
+                *at += *speed * step;
+            }
+        }
+        self.jolted = (self.jolted - (2.0 * self.jolted + 0.12) * seconds as f32).max(0.0);
+        let target = self.place + DVec3::Y * (0.9 * size) + self.pushed[0].as_dvec3() * size;
         // Something solid behind the dragon pushes the camera closer.
         let caved = island.in_cave(target);
         let clear = 0.12 + 0.2 * size;
@@ -286,7 +354,16 @@ impl Eye {
         let free = (1..=40).map(|i| f64::from(i) / 40.0).take_while(|&share| !blocked(far * share)).last().unwrap_or(0.06);
         // Closer at once, and back slowly.
         self.room = if free < self.room { free } else { self.room + (free - self.room) * ease(3.0) };
-        self.camera(target + back * (far * self.room))
+        let mut camera = self.camera(target + back * (far * self.room));
+        // A few quick swings that die away.
+        self.shaken += seconds as f32;
+        let shake = self.shake.max(self.jolted);
+        let swings = |quick: f32| 0.022 * shake * shake * (self.shaken * quick).sin();
+        let Vec3 { x, y, z } = self.turned[0];
+        camera.yaw += swings(47.0) + x;
+        camera.pitch = (camera.pitch + swings(61.0) + y).clamp(-self.feel.steepest_look, self.feel.steepest_look);
+        camera.roll += swings(39.0) + z;
+        camera
     }
 }
 
@@ -363,6 +440,31 @@ mod tests {
         pass(&mut eye, Some((Limb::Left, false)), 1.5);
         eye.turn(0.0, 0.0);
         assert!(pass(&mut eye, Some((Limb::Left, false)), 2.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_crash_throws_the_camera_and_it_calms_down() {
+        let island = Island::load(std::path::Path::new("../../assets/island")).unwrap();
+        for (frames, hard) in [(144.0, 1.0f32), (60.0, 1.0), (60.0, 0.1), (12.0, 1.0)] {
+            let mut eye = eye(0.0);
+            let dragon = Followed { at: DVec3::new(0.0, 900.0, 0.0), velocity: Vec3::ZERO, size: 1.7, flies: true, lean: 0.0 };
+            let calm = eye.look(&dragon, &island, 1.0 / frames);
+            let aim = eye.aim(0.0);
+            eye.hit(Vec3::new(0.6, 0.8, 0.0), hard);
+            let (mut most, mut last) = (0.0f32, 0.0f32);
+            for i in 0..(3.0 * frames) as usize {
+                let camera = eye.look(&dragon, &island, 1.0 / frames);
+                let off = (camera.pitch - calm.pitch).abs().max((camera.yaw - calm.yaw).abs()).max(camera.roll.abs());
+                assert!(off < 0.25, "{off}");
+                most = most.max(off);
+                if i as f64 > 2.0 * frames {
+                    last = last.max(off);
+                }
+            }
+            println!("{hard} at {frames} frames: {most:.3}, and {last:.4} after 2 s");
+            assert!(last < 0.004 && (hard < 0.5 || most > 0.05) && (hard > 0.5 || most < 0.05), "{most} {last}");
+            assert_eq!(eye.aim(0.0), aim, "it never steers");
+        }
     }
 
     #[test]

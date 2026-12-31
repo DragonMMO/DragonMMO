@@ -63,7 +63,7 @@ fn burned(burns: &Burns) -> Vec<[f64; 2]> {
     let mut all = Vec::new();
     for (number, page) in burns.pages() {
         let side = world::burns::PAGE as u32;
-        let (px, pz) = (u32::from(number) % world::burns::PAGES as u32 * side, u32::from(number) / world::burns::PAGES as u32 * side);
+        let (px, pz) = (number % world::burns::PAGES as u32 * side, number / world::burns::PAGES as u32 * side);
         for (i, _) in page.marks.iter().enumerate().filter(|(_, mark)| mark.burned()) {
             let i = i as u32;
             all.push(Square((pz + i / side) * world::burns::ROW as u32 + px + i % side).middle());
@@ -124,7 +124,7 @@ fn water_and_sand_do_not_carry_fire() {
 fn a_tree_in_the_fire_burns() {
     let land = land();
     let near = land.island.place("beach").unwrap() + DVec3::new(60.0, 0.0, -60.0);
-    let mut crowns: Vec<_> = land.trunks.crowns(near).copied().collect();
+    let mut crowns: Vec<_> = land.trunks.crowns(near);
     for i in 0..400 {
         let turn = f64::from(i) * 2.4;
         crowns.extend(land.trunks.crowns(near + DVec3::new(turn.cos(), 0.0, turn.sin()) * f64::from(i) * 0.8));

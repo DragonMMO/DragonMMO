@@ -2,6 +2,7 @@
 //use heat
 //use air
 //use boxes
+//use jets
 // Flames on land and in trees that burn, the smoke above, and breath, at half the size of the picture. Each
 // box holds the flames of 4 m of land or of one tree, a column of smoke, or a piece of a jet, so only what
 // burns costs anything.
@@ -14,27 +15,6 @@
 @group(1) @binding(5) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(6) var<storage, read> exposure: vec4f;
 @group(1) @binding(7) var<storage, read> jets: array<End>;
-
-/// Where one piece of a jet ends and the next one begins.
-struct End {
-    at: vec3f,
-    // Metres from the middle to the edge.
-    wide: f32,
-    // Stands on the plane between both pieces.
-    along: vec3f,
-    // From 0 in the mouth to 1 when it has burned up.
-    age: f32,
-    velocity: vec3f,
-    much: f32,
-    // With `along` it says how the noise is turned.
-    side: vec3f,
-    // How large the dragon is. Less than 0 at the last end, which is round.
-    size: f32,
-    // Where old gas is left behind, next to how wide the jet is.
-    behind: vec3f,
-    // Metres along the noise.
-    flown: f32,
-}
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -141,37 +121,122 @@ fn in_smoke(box: Box, p: vec3f) -> Flame {
 
 /// How far flames reach out of a jet, next to how wide it is.
 const REACH: f32 = 1.5;
+/// Metres after which the noise of a jet repeats, see `jets.rs`.
+const REPEATS: f32 = 26.0;
 
-/// A piece of a jet: white in the middle, orange around it, and dark where it gets old.
+/// Metres per second that eddies are faster or slower than the jet, each size the other way, so that the fire churns.
+const CHURNS: f32 = 3.0;
+/// Metres that a pixel of the flames shows where the ray meets the box.
+var<private> pixel_shows: f32;
+/// How deep the last place in a jet was below its surface, next to how wide it is.
+var<private> deep: f32;
+
+/// Where eddies are looked for in a jet.
+struct Eddy {
+    // Metres along the jet of an adult, and next to how wide it is.
+    flown: f32,
+    across: vec2f,
+    // How wide it is there, for an adult, and the time as fast as the dragon lives.
+    wide: f32,
+    time: f32,
+}
+
+/// One size of eddies in a jet: `size` 0 is the largest, and each next one is half as large. `fine` says how many sizes
+/// it is from the ones that are as large as the jet is wide. All that depends on it has to be smooth, because each size
+/// starts as the finest one and ends as the largest. `larger` are the eddies that carry it along.
+fn eddies(size: f32, fine: f32, at: Eddy, larger: vec4f) -> vec4f {
+    let often = exp2(size) / REPEATS;
+    let ahead = fract(at.time * CHURNS * often) * (fract(size * 0.5) * 4.0 - 1.0);
+    let carried = saturate(fine) * exp2(-fine);
+    let across = (at.across + larger.yz * 0.28 * carried) * exp2(0.65 * fine);
+    let flown = at.flown + larger.w * at.wide * 1.6 * carried;
+    return textureSampleLevel(noise, smooth_repeat, vec3f(flown * often - ahead, across + size * 0.37), 0.0) - 0.5;
+}
+
+/// A piece of a jet. It rolls out into billows that grow with it: bright inside, orange outside, and dark in the
+/// creases and where it gets old.
 fn in_jet(a: End, b: End, p: vec3f) -> Flame {
     let past = dot(p - a.at, a.along);
     let t = saturate(past / max(past + dot(b.at - p, b.along), 1e-3));
     let wide = mix(a.wide, b.wide, t);
     let age = mix(a.age, b.age, t);
+    let old = smoothstep(0.05, 0.40, age);
     let off = p - mix(a.at, b.at, t);
     let out = length(off) / wide;
+    deep = -1.0;
     if out > REACH { return Flame(0.0, 0.0); }
-    // Streaks fly out with it, and turn into large curls as it gets wider.
-    let flown = vec3f(mix(a.flown, b.flown, t), 0.0, 0.0);
     let along = mix(a.along, b.along, t);
     let side = mix(a.side, b.side, t);
-    let turned = vec3f(dot(off, along), dot(off, side), dot(off, cross(along, side)));
-    let old = smoothstep(0.03, 0.30, age);
-    let n = textureSampleLevel(noise, smooth_repeat, flown / 26.0 + turned / (wide * 2.1), 0.0);
-    let m = textureSampleLevel(noise, smooth_repeat, flown / 13.0 + turned / (wide * 1.1) + (n.yzw - 0.5) * 0.7, 0.0);
-    let rough = smoothstep(0.0, 0.03, age);
-    let edge = out + ((n.x - 0.5) * 1.5 + (m.x - 0.5) * 1.0) * rough;
-    // Old gas hangs behind it and is dark.
-    let late = dot(off, a.behind) / wide * old * 0.7;
-    let core = smoothstep(1.05, 0.45, edge + late * 0.5);
-    let soot = smoothstep(1.45, 0.85, edge - late * 0.8) * old * 0.32;
+    let across = vec2f(dot(off, side), dot(off, cross(along, side))) / (wide * 3.6);
+    // In metres of an adult. The outside is slower than the middle and hangs back.
+    let own = wide / abs(a.size);
+    let flown = mix(a.flown, b.flown, t) + out * out * own * 0.3;
+    let at = Eddy(flown, across, own, g.time / sqrt(abs(a.size)));
+    // Eddies are as large as the jet is wide, and stretched where it is fast. So larger ones take over on the way.
+    let level = clamp(log2(REPEATS / (own * 3.6 * mix(5.0, 1.25, smoothstep(0.0, 0.35, age)))), 0.0, 6.0);
+    let first = floor(level);
+    let next = level - first;
+    let big = eddies(first, -next, at, vec4f(0.0));
+    let middle = eddies(first + 1.0, 1.0 - next, at, big);
+    // Nobody sees small ones from far away.
+    var small = vec4f(0.0);
+    var tiny = vec4f(0.0);
+    if pixel_shows < wide * 0.25 { small = eddies(first + 2.0, 2.0 - next, at, middle); }
+    if pixel_shows < wide * 0.12 { tiny = eddies(first + 3.0, 3.0 - next, at, small); }
+    let shares = vec4f(1.0 - next, mix(0.55, 1.0, next), mix(0.30, 0.55, next), 0.30 * next);
+    let lumps = dot(vec4f(big.x, middle.x, small.x, tiny.x), shares);
+    let fine = (middle * (1.0 - next) + small + tiny * next) * 0.6;
+    // Round hills with sharp creases between them.
+    let hills = dot(abs(vec4f(big.y, middle.y, small.y, tiny.y)), shares) * 2.0 - 0.36;
+    let rolls = mix(0.35, 1.0, smoothstep(0.0, 0.22, age));
+    // Old gas hangs behind the jet.
+    let late = dot(off, a.behind) / wide * old * 0.5;
+    var body = 0.86 - out + (lumps * 1.7 + hills * 0.8) * rolls + late;
+    // It burns up from the outside, and in shreds.
+    body -= smoothstep(0.55, 1.0, age) * (1.1 + lumps);
+    // The largest billows end before REACH, or it would cut them off round.
+    body -= smoothstep(0.85, REACH, out) * (1.0 + max(body, 0.0));
+    deep = body;
     // Where it ends, it is torn.
-    let there = smoothstep(n.x * 0.8, n.x * 0.8 + 0.2, mix(a.much, b.much, t));
-    let much = max(core, soot) * there * smoothstep(1.02, 0.74, age + (n.y - 0.5) * 0.5 + out * out * 0.10);
-    let heat = 1.26 - 0.86 * smoothstep(0.10, 1.25, edge + late) - (0.24 * (1.0 - n.w) + 0.30 * (1.0 - m.w)) * rough * mix(1.0, 0.75, old)
-        - 0.20 * age * age;
-    // Even its darkest gas glows a little from within.
-    return Flame(max(heat, 0.42), much * min(2.2 * abs(a.size) / wide, 10.0) * 1.5);
+    var there = smoothstep(lumps + 0.3, lumps + 0.5, mix(a.much, b.much, t));
+    // In the throat it begins softly, and round.
+    if a.age <= 0.0 { there *= smoothstep(0.0, 0.7 * a.size, past - out * out * a.wide); }
+    let flame = smoothstep(0.0, 0.20, body);
+    let soot = smoothstep(-0.50, 0.10, body + late * 0.8) * old * 0.20;
+    // Fresh fire comes along the middle, and it is hottest where it leaves the mouth.
+    let fresh = 1.0 - smoothstep(0.0, 0.30, age);
+    let core = smoothstep(0.85, 0.0, out - lumps * 0.8) * (1.0 - 0.75 * smoothstep(0.05, 0.75, age));
+    // Thin dark folds where eddies meet.
+    let folds = smoothstep(0.075, 0.0, abs(fine.x)) * (1.0 - core * 0.7);
+    let heat = 0.56 + 0.14 * fresh + 0.25 * smoothstep(0.0, 0.9, body) + 0.23 * core + hills * 0.42 * mix(0.5, 1.0, old) + fine.w * 0.26
+        - 0.085 * folds - 0.10 * age;
+    return Flame(mix(0.40, heat, flame), max(flame, soot) * there * min(2.2 * abs(a.size) / wide, 10.0) * 2.0);
+}
+
+/// How far smoke of a breath reaches, next to its radius, and metres per second that its curls rise.
+const PUFF: f32 = 1.2;
+const PUFF_RISES: f32 = 1.9;
+
+/// A puff of black smoke where fire has burned out in the air. All puffs share their curls, so they are one cloud.
+fn in_soot(box: Box, p: vec3f) -> Flame {
+    let off = p - box.a.xyz;
+    let out = length(off) / box.a.w;
+    let large = box.b.w;
+    let most = 0.80 - out * out * 0.95 - box.b.z * 0.50;
+    if out > PUFF { return Flame(0.0, 0.0); }
+    let q = p - vec3f(g.wind.x * 0.6, PUFF_RISES * sqrt(large), g.wind.y * 0.6) * g.time;
+    let a = textureSampleLevel(noise, smooth_repeat, q / (17.0 * large), 0.0);
+    let rough = most + (a.x - 0.5) * 2.4;
+    // Small curls can't fill this.
+    if rough < -0.55 { return Flame(0.0, 0.0); }
+    let b = textureSampleLevel(noise, smooth_repeat, (q.zyx + (a.yzw - 0.5) * 4.0 * large) / (6.1 * large), 0.0);
+    let body = rough + (b.x - 0.5) * 1.8;
+    let much = smoothstep(0.05, 0.60, body) * smoothstep(PUFF, 0.75, out);
+    if much <= 0.0 { return Flame(0.0, 0.0); }
+    // Where it gets thicker towards the light, it stands in its own shadow.
+    let c = textureSampleLevel(noise, smooth_repeat, (q + g.to_light * 1.7 * large) / (17.0 * large), 0.0);
+    let lit = clamp(0.55 + (a.x - c.x) * 4.5 + dot(off, g.to_light) / box.a.w * 0.30, 0.15, 1.2);
+    return Flame(lit, much * box.b.x * 3.6 / box.a.w);
 }
 
 struct Drawn {
@@ -201,8 +266,20 @@ fn fragment(seen: Seen) -> Drawn {
     let tree = box.page == TREE;
     let smoke = box.page == SMOKE;
     let jet = box.page == JET;
+    let soot = box.page == SOOT;
     var step = max(select(0.12, 0.28, tree), begin * 0.009);
     if smoke { step = max(1.0, begin * 0.025); }
+    if soot {
+        // Only the ball in the box.
+        let o = g.eye - box.a.xyz;
+        let half = dot(o, way);
+        let under = half * half - dot(o, o) + square(box.a.w * PUFF);
+        if under <= 0.0 { discard; }
+        begin = max(begin, -half - sqrt(under));
+        end = min(end, -half + sqrt(under));
+        if end <= begin { discard; }
+        step = max(box.a.w * 0.30, begin * 0.035);
+    }
     var one: End;
     var two: End;
     if jet {
@@ -227,7 +304,8 @@ fn fragment(seen: Seen) -> Drawn {
         begin = max(begin, (-half - sqrt(under)) / max(across, 1e-6));
         end = min(end, (-half + sqrt(under)) / max(across, 1e-6));
         if end <= begin { discard; }
-        step = max(wide * 0.15, begin * 0.005);
+        pixel_shows = begin * 2.0 / g.focal;
+        step = max(wide * 0.10, begin * 0.004);
     }
     // Whole steps between both ends, or the place of the last one would show as a pattern.
     step = (end - begin) / clamp(ceil((end - begin) / step), 1.0, select(f32(STEPS), 40.0, smoke));
@@ -236,6 +314,9 @@ fn fragment(seen: Seen) -> Drawn {
         // Only fire is too bright for eyes in the dark.
         / dazzled(exposure.x);
     let below = vec3f(1.0, 0.34, 0.09) * box.b.z;
+    // Smoke of a breath is black, and at first the fire still shines in it.
+    let on_puff = (ambient_on(vec3f(0.0, 1.0, 0.0)) / PI * 0.055 + g.light * 0.0065) / dazzled(exposure.x);
+    let in_puff = vec3f(1.0, 0.30, 0.07) * box.b.y * 1.2;
     // Soot in a jet takes a little of it, too.
     let on_soot = (ambient_on(vec3f(0.0, 1.0, 0.0)) / PI * 0.055 + g.light * 0.003) * f32(jet) / dazzled(exposure.x);
     var t = begin + step * grain(floor(seen.clip.xy));
@@ -245,24 +326,30 @@ fn fragment(seen: Seen) -> Drawn {
     for (var i = 0; i < STEPS && t < end && left > 0.02; i++) {
         let p = g.eye + way * t;
         var flame: Flame;
-        if tree { flame = in_tree(box, p); } else if smoke { flame = in_smoke(box, p); } else if jet { flame = in_jet(one, two, p); } else { flame = on_land(box, p); }
+        var stride = step;
+        if tree { flame = in_tree(box, p); } else if smoke { flame = in_smoke(box, p); } else if soot { flame = in_soot(box, p); } else if jet {
+            flame = in_jet(one, two, p);
+            // Its surface needs the closest look.
+            stride *= mix(0.45, 1.7, smoothstep(0.05, 0.60, abs(deep - 0.08)));
+        } else { flame = on_land(box, p); }
         if flame.thick > 0.001 {
-            let gone = 1.0 - exp(-flame.thick * step);
-            if smoke { light += left * gone * (day * flame.heat + below * exp(-(p.y - box.a.y) * 0.22)); } else { light += left * gone * (hot(flame.heat) + on_soot); }
-            let hides = gone * select(0.45, 1.0, smoke || jet);
+            let gone = 1.0 - exp(-flame.thick * stride);
+            if smoke { light += left * gone * (day * flame.heat + below * exp(-(p.y - box.a.y) * 0.22)); } else if soot { light += left * gone * (on_puff * flame.heat + in_puff); } else { light += left * gone * (hot(flame.heat) + on_soot); }
+            let hides = gone * select(0.45, 1.0, smoke || jet || soot);
             mean += left * hides * t;
             left *= 1.0 - hides;
         }
-        t += step;
+        t += stride;
     }
     let covers = 1.0 - left;
     if covers < 0.002 { discard; }
     let now = way * mean / covers;
     var pace = select(vec3f(0.0, RISES, 0.0), vec3f(g.wind.x * 0.6, SMOKE_RISES, g.wind.y * 0.6), smoke);
     if jet { pace = (one.velocity + two.velocity) * 0.5; }
+    if soot { pace = box.c.xyz; }
     let rose = pace * (g.time - g.last_time);
     let motion = moved(g.steady * vec4f(now, 1.0), g.before * vec4f(now - rose, 1.0));
     // What stands behind thin smoke would blur if it moved with it.
-    let moves = select(select(1.0, smoothstep(0.25, 0.85, covers), jet), 0.12, smoke);
+    let moves = select(select(1.0, smoothstep(0.25, 0.85, covers), jet || soot), 0.12, smoke);
     return Drawn(vec4f(light, covers), vec4f(motion * covers, mean, covers) * moves);
 }

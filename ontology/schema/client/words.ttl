@@ -12,7 +12,7 @@ dragon:HintTimes a owl:Class ;
     dragon:idPrefix "TheHintTimes" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:hintStays dragon:hintComes dragon:hintGoes dragon:hintAgain dragon:veryHungryBelow ) ;
+    dragon:fields ( dragon:hintStays dragon:hintComes dragon:hintGoes dragon:hintAgain dragon:wordStays dragon:wordGoes dragon:veryHungryBelow ) ;
     rdfs:comment "When hints come and go." .
 
 dragon:FlockMark a owl:Class ;
@@ -23,16 +23,33 @@ dragon:FlockMark a owl:Class ;
     dragon:fields ( dragon:markFades dragon:markGone dragon:flockWithin dragon:flockUntil dragon:aboveFlock dragon:aboveSheep dragon:keyStays dragon:symbolSize dragon:symbolLeast dragon:keySize dragon:keyLeast ) ;
     rdfs:comment "The symbol above a flock of sheep, which turns into the key when the dragon could grab one." .
 
-dragon:SlotAction a rdfs:Datatype ;
-    owl:oneOf ( "Breathe" "Grab" ) ;
-    rdfs:comment "What a slot of the hotbar does." .
+dragon:AbilityName a rdfs:Datatype ;
+    owl:oneOf ( "Bite" "Fire" "Fireball" "Dodge" "Roar" ) ;
+    rdfs:comment "What a dragon can do besides moving. Each of these can be in any slot of the hotbar." .
+
+dragon:Ability a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Ability" ;
+    dragon:onlyForTheClient true ;
+    dragon:listedAs "abilities" ;
+    dragon:oneForEach dragon:AbilityName ;
+    dragon:fields ( dragon:ability dragon:caption dragon:abilityHelp dragon:painting dragon:planned ) ;
+    rdfs:comment "How the screen shows an ability. There is one entry for each name, in the order of the names." .
 
 dragon:HotbarSlot a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "HotbarSlot" ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:slotKey dragon:caption dragon:captionWhileCarrying dragon:slotAction dragon:planned ) ;
-    rdfs:comment "A slot of the hotbar, from left to right. It does something, says what it will do, or is empty." .
+    dragon:fields ( dragon:slotKey dragon:slotLabel dragon:holds ) ;
+    rdfs:comment "A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet." .
+
+dragon:HotbarFeel a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheHotbarFeel" ;
+    dragon:single true ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:keyTapSeconds dragon:dodgeWaits dragon:biteCallsWithin dragon:dodgeCallsWithin ) ;
+    rdfs:comment "How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here." .
 
 dragon:hintStays a owl:DatatypeProperty ;
     rdfs:domain dragon:HintTimes ;
@@ -57,6 +74,18 @@ dragon:hintAgain a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "a hint comes back later" ;
     rdfs:comment "Whoever saw it so long ago sees it again." .
+
+dragon:wordStays a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "words about a fight stay for longer" ;
+    rdfs:comment "How long a word about a fight stays. Some stay for up to three times as long." .
+
+dragon:wordGoes a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "words about a fight fade more slowly" ;
+    rdfs:comment "How long it takes to fade." .
 
 dragon:veryHungryBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:HintTimes ;
@@ -134,28 +163,69 @@ dragon:keyLeast a owl:DatatypeProperty ;
     dragon:unit dragon:Pixels ; dragon:moreMeans "the key is larger on small screens" ;
     rdfs:comment "The least of that on a small screen." .
 
-dragon:slotKey a owl:DatatypeProperty ;
-    rdfs:domain dragon:HotbarSlot ;
-    rdfs:range xsd:string ;
-    rdfs:comment "What is written on it: the key." .
+dragon:ability a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
+    rdfs:domain dragon:Ability ;
+    rdfs:range dragon:AbilityName ;
+    rdfs:comment "Which one it is." .
 
 dragon:caption a owl:DatatypeProperty ;
-    rdfs:domain dragon:HotbarSlot ;
+    rdfs:domain dragon:Ability ;
     rdfs:range xsd:string ;
     rdfs:comment "Its name, which shows under the pointer." .
 
-dragon:captionWhileCarrying a owl:DatatypeProperty ;
-    rdfs:domain dragon:HotbarSlot ;
+dragon:abilityHelp a owl:DatatypeProperty ;
+    rdfs:domain dragon:Ability ;
     rdfs:range xsd:string ;
-    rdfs:comment "Its name while the dragon carries a sheep, if that is another one." .
+    rdfs:comment "What the help says about it, after the key." .
 
-dragon:slotAction a owl:DatatypeProperty ;
-    rdfs:domain dragon:HotbarSlot ;
-    rdfs:range dragon:SlotAction ;
-    rdfs:comment "What it does." .
+dragon:painting a owl:DatatypeProperty ;
+    rdfs:domain dragon:Ability ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it is a painting farther to the right" ;
+    rdfs:comment "Its painting on the sheet of abilities, counted from the left." .
 
 dragon:planned a owl:DatatypeProperty ;
     dragon:onlyForTheBuild true ;
-    rdfs:domain dragon:HotbarSlot ;
+    rdfs:domain dragon:Ability ;
     rdfs:range xsd:string ;
     rdfs:comment "What is still missing for it to do something." .
+
+dragon:slotKey a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range dragon:Key ;
+    rdfs:comment "Its key. Nothing else uses that." .
+
+dragon:slotLabel a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What is written on that key." .
+
+dragon:holds a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range dragon:AbilityName ;
+    rdfs:comment "The ability in it." .
+
+dragon:keyTapSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "one may hold E for longer and still drop the sheep" ;
+    rdfs:comment "How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key eats it." .
+
+dragon:dodgeWaits a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a direction still counts that is pressed later, and dodges without one begin later" ;
+    rdfs:comment "How long a dodge waits for its direction, because nobody presses two keys at the same moment." .
+
+dragon:biteCallsWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the bite lights up for opponents farther away" ;
+    rdfs:comment "How near an opponent in front has to be for the bite to light up." .
+
+dragon:dodgeCallsWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the dodge warns earlier, and more often for nothing" ;
+    rdfs:comment "How near someone who bites has to be for the dodge to light up. Until the jaws shut, two that fly at each other come much closer." .

@@ -16,6 +16,36 @@ pub(crate) struct BreathReserve {
     pub bends: dragon_core::glam::Vec3,
 }
 
+/// How a dragon is doing in a fight, and what it wants there.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Fighter {
+    /// Whether it wants to bite, again and again.
+    pub bite: bool,
+    /// Whether the key went down since the last tick. A press shorter than a tick counts too.
+    pub tapped: bool,
+    /// Where it wants to throw itself.
+    pub dodge: Option<dragon_core::glam::Vec3>,
+    /// How much of its health is left. With more of it, it can take more hits.
+    pub life: f32,
+    /// It gave up, and nobody hurts it any more until it is better.
+    pub beaten: bool,
+    /// Whom it fights.
+    pub foe: Option<dragon_core::EntityId>,
+    /// How long it is since something hurt it. With more of it, it is closer to getting better.
+    pub calm: f32,
+    /// How long it still burns. With more of it, fire goes on to hurt it for longer.
+    pub burns_for: f32,
+    /// How much of its health that takes in each second. With more of it, burning hurts it more.
+    pub scorches: f32,
+    /// How often it roared at somebody. With more of it, it roared more often.
+    pub calls: u32,
+    /// The last bite that it took.
+    pub blow: Option<protocol::combat::Blow>,
+    /// What its body needs to know about all this.
+    #[serde(skip)]
+    pub intent: flight::Intent,
+}
+
 /// What happens to a sheep that does not stand on its own feet.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Handling {
@@ -50,9 +80,12 @@ pub(crate) struct Hunt {
     /// Where the sheep that the player looks at is, and how fast it moves, until it is done. The breath needs that.
     #[serde(skip)]
     pub sees: Option<(dragon_core::glam::DVec3, dragon_core::glam::Vec3)>,
+    /// Metres to what it could go for, and less than that if the player looks straight at it.
+    #[serde(skip)]
+    pub away: Option<f32>,
 }
 
-/// What a dragon wants from now on, until its player says something else.
+/// What a dragon wants from now on, until its player or its own mind says something else.
 #[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Intent {
     /// Where it wants to go, and how hard.
@@ -132,6 +165,70 @@ pub(crate) struct Stand {
     pub pace: f32,
 }
 
+/// A trout: what it is, where it is, and what it has in mind.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Swimmer {
+    /// The place of its shoal in the list of shoals. With more of it, it belongs to a shoal farther down the list.
+    pub shoal: u32,
+    /// From its nose to the end of its tail. With more of it, it is larger and faster.
+    pub length: f32,
+    /// The middle of its body.
+    pub position: dragon_core::glam::DVec3,
+    /// Where it looks: north at zero. With more of it, it looks farther to the right.
+    pub yaw: f32,
+    /// How fast it turns. With more of it, it turns faster to the right.
+    pub spin: f32,
+    /// How far it looks up. With more of it, it looks up more.
+    pub pitch: f32,
+    /// How fast it goes through the water. In the air this is over the ground. With more of it, it is faster.
+    pub pace: f32,
+    /// How fast it goes up. With more of it, it rises faster.
+    pub climb: f32,
+    /// What it does.
+    pub doing: protocol::trout::Doing,
+    /// How long until it does something else. With more of it, it goes on for longer.
+    pub left: f32,
+    /// Where it swims to, or stays.
+    pub goal: dragon_core::glam::DVec2,
+    /// The heading that it chose when it last looked around. With more of it, its way is farther to the right.
+    pub way: f32,
+    /// How fast it wants to be on that way. With more of it, it wants to be faster.
+    pub wish: f32,
+    /// How high it wants to swim, above the sea. With more of it, it swims higher.
+    pub height: f64,
+    /// How far below the surface it likes to be. With more of it, it swims deeper.
+    pub likes: f32,
+    /// The level of the water where it is. With more of it, the water is higher there.
+    pub level: f32,
+    /// How high it jumps. With more of it, it jumps higher.
+    pub jump: f32,
+    /// Whether it is in the air.
+    pub air: bool,
+    /// What it flees from.
+    pub danger: dragon_core::glam::DVec2,
+    /// Whether it saw that itself.
+    pub saw: bool,
+    /// How used it is to the dragon that is near. With more of it, the dragon may come closer.
+    pub used: f32,
+    /// How far it is out of breath. With more of it, it darts more slowly.
+    pub tired: f32,
+    /// How often it was up to luck so far. With more of it, more was up to luck so far.
+    pub luck: u32,
+}
+
+/// What a dragon does about its thirst.
+#[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Thirst {
+    /// How its body moves for that.
+    pub drink: flight::Drink,
+    /// Where it drinks or could drink.
+    pub spot: Option<dragon_core::glam::DVec3>,
+    /// Whether it does.
+    pub drinks: bool,
+    /// How long until it looks for a place at the water again. With more of it, it takes longer to notice water.
+    pub wait: f32,
+}
+
 /// What fire did to a sheep.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Toasted {
@@ -193,7 +290,10 @@ pub(crate) struct DragonEntity {
     pub jet: crate::breath::Jet,
     pub hunt: crate::components::Hunt,
     pub needs: crate::components::Needs,
+    pub thirst: crate::components::Thirst,
+    pub fighter: crate::components::Fighter,
     pub pilot: Option<crate::Pilot>,
+    pub rival: Option<crate::minds::Rival>,
 }
 
 #[allow(clippy::clone_on_copy)] // Some components are only a number.
@@ -208,11 +308,14 @@ impl DragonEntity {
             &crate::breath::Jet,
             &crate::components::Hunt,
             &crate::components::Needs,
+            &crate::components::Thirst,
+            &crate::components::Fighter,
             Option<&crate::Pilot>,
+            Option<&crate::minds::Rival>,
         )>();
         let mut all: Vec<_> = all
             .iter(world)
-            .map(|(id, intent, body, breath_reserve, jet, hunt, needs, pilot)| Self {
+            .map(|(id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter, pilot, rival)| Self {
                 id: id.clone(),
                 intent: intent.clone(),
                 body: body.clone(),
@@ -220,7 +323,10 @@ impl DragonEntity {
                 jet: jet.clone(),
                 hunt: hunt.clone(),
                 needs: needs.clone(),
+                thirst: thirst.clone(),
+                fighter: fighter.clone(),
                 pilot: pilot.cloned(),
+                rival: rival.cloned(),
             })
             .collect();
         all.sort_by_key(|one| one.id.0);
@@ -228,10 +334,13 @@ impl DragonEntity {
     }
 
     pub fn spawn(self, world: &mut World) {
-        let Self { id, intent, body, breath_reserve, jet, hunt, needs, pilot } = self;
-        let mut new = world.spawn((id, intent, body, breath_reserve, jet, hunt, needs));
+        let Self { id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter, pilot, rival } = self;
+        let mut new = world.spawn((id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter));
         if let Some(pilot) = pilot {
             new.insert(pilot);
+        }
+        if let Some(rival) = rival {
+            new.insert(rival);
         }
     }
 }
@@ -286,6 +395,29 @@ impl SheepEntity {
     }
 }
 
+/// Everything that a save keeps of it. One trout.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct TroutEntity {
+    pub id: crate::Id,
+    pub swimmer: crate::components::Swimmer,
+}
+
+#[allow(clippy::clone_on_copy)] // Some components are only a number.
+impl TroutEntity {
+    /// All of them in a world, sorted by their ids.
+    pub fn all(world: &mut World) -> Vec<Self> {
+        let mut all = world.query::<(&crate::Id, &crate::components::Swimmer)>();
+        let mut all: Vec<_> = all.iter(world).map(|(id, swimmer)| Self { id: id.clone(), swimmer: swimmer.clone() }).collect();
+        all.sort_by_key(|one| one.id.0);
+        all
+    }
+
+    pub fn spawn(self, world: &mut World) {
+        let Self { id, swimmer } = self;
+        world.spawn((id, swimmer));
+    }
+}
+
 /// Everything that a save keeps of the world itself.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SavedWorld {
@@ -311,4 +443,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 14;
+pub(crate) const SAVE_VERSION: u32 = 19;

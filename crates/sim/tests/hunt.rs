@@ -161,9 +161,9 @@ fn one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight() {
             // Between trees and hills it sometimes has to land for it.
             let flies = limb != Limb::Jaws;
             assert!(flies || flock != 2);
-            // The player looks ahead again, and still holds the key.
+            // The player looks ahead again and over the trees, and still holds the key.
             play.watches = None;
-            play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.05).normalize();
+            play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.25).normalize();
             let fed = play.me().fed;
             let ate = play.until(12.0, "a meal", |play| play.sheep(sheep).is_none());
             let high = play.me().pose.position.y - f64::from(land().island.height(play.me().pose.position.x, play.me().pose.position.z));
@@ -203,6 +203,62 @@ fn whoever_lets_go_of_the_key_carries_it_and_eats_later() {
         play.step(Some(Command::Hunt(true)));
         play.step(Some(Command::Hunt(false)));
         play.until(12.0, "a meal", |play| play.sheep(id).is_none());
+    });
+}
+
+#[test]
+fn whoever_flies_onto_the_ground_with_its_catch_keeps_it() {
+    each(|mass| {
+        let mut play = Play::new(mass, 2, 170.0, 60.0);
+        play.steer.ahead = 1.0;
+        play.watch();
+        play.step(Some(Command::Hunt(true)));
+        play.until(60.0, "a catch", |play| play.held().is_some());
+        let id = play.held().unwrap().0.id;
+        play.watches = None;
+        // Up and away with it, and down again at full speed.
+        play.steer.aim = play.steer.aim.with_y(0.25).normalize();
+        play.step(Some(Command::Hunt(false)));
+        play.wait(2.0);
+        let paw = play.held().unwrap().1;
+        play.steer.aim = play.steer.aim.with_y(-0.2).normalize();
+        play.until(30.0, "a landing", |play| {
+            let me = play.me();
+            let how = (me.tumbles, me.hit, me.velocity, me.pose.position);
+            assert!(play.held().is_some_and(|(sheep, _)| sheep.id == id), "{mass:.0} kg: it loses its catch, {how:?}");
+            me.pose.mode == Mode::Ground
+        });
+        println!("{mass:.0} kg: from {paw:?} to {:?}", play.held().unwrap().1);
+        assert_eq!(play.held().unwrap().1, Limb::Jaws);
+        // It walks on with it.
+        play.wait(1.0);
+        assert_eq!(play.held().unwrap().1, Limb::Jaws);
+    });
+}
+
+#[test]
+fn a_crash_takes_its_prey_away() {
+    each(|mass| {
+        let mut play = Play::new(mass, 2, 170.0, 60.0);
+        play.steer.ahead = 1.0;
+        play.watch();
+        play.step(Some(Command::Hunt(true)));
+        play.until(60.0, "a catch", |play| play.held().is_some());
+        let id = play.held().unwrap().0.id;
+        play.watches = None;
+        // Up with it, and then steeply into the meadow.
+        play.steer = Steer { aim: Vec3::new(0.3, 0.8, -1.0).normalize(), ahead: 1.0, ..Default::default() };
+        play.step(Some(Command::Hunt(false)));
+        play.wait(4.0);
+        assert!(play.held().is_some(), "{mass}: it still has it");
+        play.steer.aim = Vec3::new(0.3, -1.6, -1.0).normalize();
+        play.until(20.0, "a crash", |play| play.me().tumbles);
+        play.wait(0.1);
+        assert!(play.held().is_none(), "{mass}: a limp dragon holds on to it");
+        let sheep = play.sheep(id).expect("it is still there");
+        assert!(sheep.loose.is_some_and(|loose| loose.held.is_none()));
+        play.wait(4.0);
+        assert!(!play.me().tumbles && play.sheep(id).is_some());
     });
 }
 
@@ -502,10 +558,12 @@ fn hunger_comes_slowly_and_flocks_grow_back() {
     play.watch();
     play.step(Some(Command::Hunt(true)));
     play.until(60.0, "a catch", |play| play.held().is_some());
+    play.watches = None;
+    // Up, before it gets to the forest.
+    play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.5).normalize();
     play.until(12.0, "a meal", |play| play.now.sheep.len() == 4);
     let fed = play.me().fed;
     let far = land().island.place("nest").unwrap() + DVec3::Y * 200.0;
-    play.watches = None;
     play.step(Some(Command::Move(far)));
     for _ in 0..200 * 60 {
         play.sim.step(&[]);

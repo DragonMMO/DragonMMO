@@ -7,12 +7,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use glam::{DVec3, Quat, Vec3};
 use rayon::prelude::*;
 use world::cave::Cave;
-use world::island::{HALF, SIDE};
 use world::model::Model;
 use world::nature::{Nature, Sort};
 use world::tile::Object;
 
-use super::grid::Grid;
+use super::grid::{Grid, HALF, SIDE};
 
 /// Metres from the ground to the top of the rock above it, for each height of the map.
 pub fn rocks(objects: &[Object], nature: &Nature, ground: &Grid, cave: &Cave) -> io::Result<Vec<f32>> {

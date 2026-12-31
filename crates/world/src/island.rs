@@ -1,32 +1,22 @@
-//! The whole island in memory, put together from its tiles.
+//! The land of the whole world: what is where, and how high it is.
 
 use std::io;
 use std::path::Path;
 
 use glam::{DVec3, Vec2, Vec3};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::cave::Cave;
 use crate::crag::Crag;
-use crate::tile::{DRY, GROUNDS, Ground, HEIGHTS, LEVELS, Object, TILE, Tile};
+use crate::tile::{At, DRY, GROUNDS, Ground, HEIGHTS, LEVELS, Object, ROCK_STEP, TILE, Tile};
+use crate::tiles::{self, Known, Look, TILES, Tiles};
 
-/// Tiles from west to east, and from north to south.
-pub const TILES: usize = 32;
-/// Metres from one edge of the map to the other.
-pub const SIZE: usize = TILES * TILE;
-/// The map reaches from minus this to this. The middle of the map is the origin.
-pub const HALF: f32 = SIZE as f32 / 2.0;
-/// Heights in a row of the whole map, 1 m apart.
-pub const SIDE: usize = SIZE + 1;
-/// Squares of ground in a row, 2 m wide.
-pub const GROUND_SIDE: usize = SIZE / 2;
-/// Water levels in a row, 2 m apart.
-pub const LEVEL_SIDE: usize = SIZE / 2 + 1;
-/// Metres between the heights that a rock can have above the ground.
-const ROCK_STEP: f32 = 1.0 / 500.0;
-/// The sea floor beyond the map.
+/// The world reaches from minus this to this. Its middle is the origin.
+pub const HALF: f32 = tiles::HALF as f32;
+/// The sea floor where there are no tiles.
 pub const SEABED: f32 = -60.0;
+/// Room for the numbers of the trees and rocks in a tile.
+pub const MOST_OBJECTS: u32 = 4096;
 
 /// What `island.ron` says about the island besides its tiles.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -94,80 +84,50 @@ pub struct Place {
     pub at: [f32; 3],
 }
 
+/// The parts of rivers that could be at a place, by tile: which river, and which part of its line.
+type Near = std::collections::HashMap<(i32, i32), Vec<(u32, u32)>>;
+
 pub struct Island {
     pub info: Info,
-    /// The bare ground.
-    pub heights: Vec<f32>,
-    /// How far cliffs and boulders stand above it, in steps of [`ROCK_STEP`].
-    rocks: Vec<u16>,
-    pub ground: Vec<Ground>,
-    pub water: Vec<f32>,
-    pub objects: Vec<Object>,
+    pub tiles: Tiles,
     /// The bounds of each crag and of all of them, and how far the cave reaches from its mouth, squared.
     crag_bounds: Vec<[DVec3; 2]>,
     all_crags: [DVec3; 2],
     cave_reach: f64,
+    pub(crate) river_parts: Near,
+}
+
+/// The tile that so many samples from the middle of the world are in, of which one has `side` in a row, and the
+/// place there.
+fn part(sample: i32, side: usize) -> (i32, usize) {
+    (sample.div_euclid(side as i32), sample.rem_euclid(side as i32) as usize)
 }
 
 impl Island {
     pub fn load(folder: &Path) -> io::Result<Self> {
-        let info = crate::read_text(folder.join("island.ron"))?;
-        let tiles: Vec<Tile> = (0..TILES * TILES)
-            .into_par_iter()
-            .map(|i| Tile::load(&Tile::path(&folder.join("tiles"), i % TILES, i / TILES)))
-            .collect::<io::Result<_>>()?;
-        Ok(Self::join(info, &tiles))
+        Ok(Self::with(crate::read_text(folder.join("island.ron"))?, Tiles::open(&folder.join("tiles"))?))
     }
 
-    /// Tiles in rows from west to east, starting in the north.
-    pub fn join(info: Info, tiles: &[Tile]) -> Self {
-        assert_eq!(tiles.len(), TILES * TILES);
-        let gather = |side: usize, step: usize, of: fn(&Tile) -> (&[f32], usize)| {
-            let mut all = vec![0.0; side * side];
-            all.par_chunks_mut(side).enumerate().for_each(|(z, row)| {
-                let line = (z / step).min(TILES - 1);
-                for (column, part) in row.chunks_mut(step).enumerate() {
-                    // The last sample of a row belongs to the edge of the last tile.
-                    let tile = &tiles[line * TILES + column.min(TILES - 1)];
-                    let (values, width) = of(tile);
-                    let from = (z - line * step) * width + if column == TILES { step } else { 0 };
-                    part.copy_from_slice(&values[from..from + part.len()]);
-                }
-            });
-            all
-        };
-        let heights = gather(SIDE, TILE, |tile| (&tile.heights, HEIGHTS));
-        let water = gather(LEVEL_SIDE, TILE / 2, |tile| (&tile.water, LEVELS));
-        let mut rocks = vec![0; SIDE * SIDE];
-        rocks.par_chunks_mut(SIDE).enumerate().for_each(|(z, row)| {
-            let line = (z / TILE).min(TILES - 1);
-            for (x, rock) in row.iter_mut().enumerate() {
-                let column = (x / TILE).min(TILES - 1);
-                let above = tiles[line * TILES + column].rocks[(z - line * TILE) * HEIGHTS + x - column * TILE];
-                *rock = (above / ROCK_STEP).round() as u16;
-            }
-        });
-        let mut ground = vec![[0; 8]; GROUND_SIDE * GROUND_SIDE];
-        ground.par_chunks_mut(GROUND_SIDE).enumerate().for_each(|(z, row)| {
-            for (column, part) in row.chunks_mut(GROUNDS).enumerate() {
-                let from = (z % GROUNDS) * GROUNDS;
-                let tile = &tiles[z / GROUNDS * TILES + column];
-                part.copy_from_slice(&tile.ground[from..from + GROUNDS]);
-            }
-        });
-        let objects = tiles.iter().flat_map(|tile| &tile.objects).copied().collect();
+    pub fn with(info: Info, tiles: Tiles) -> Self {
         let crag_bounds: Vec<_> = info.crags.iter().map(Crag::bounds).collect();
         let all_crags = [
             crag_bounds.iter().fold(DVec3::MAX, |low, one| low.min(one[0])),
             crag_bounds.iter().fold(DVec3::MIN, |high, one| high.max(one[1])),
         ];
         let cave_reach = info.cave.reach().powi(2);
-        Self { info, heights, rocks, ground, water, objects, crag_bounds, all_crags, cave_reach }
+        let river_parts = river_parts(&info.rivers);
+        Self { info, tiles, crag_bounds, all_crags, cave_reach, river_parts }
     }
 
-    /// Whether a position is on the map.
-    pub fn covers(x: f64, z: f64) -> bool {
-        x.abs() <= f64::from(HALF) && z.abs() <= f64::from(HALF)
+    /// Whether there is land at a position, or sea floor that is more than the usual one.
+    pub fn covers(&self, x: f64, z: f64) -> bool {
+        let at = |x: f64| (x / TILE as f64).floor() as i32;
+        self.tiles.about(At::new(0, at(x), at(z))).is_some()
+    }
+
+    #[inline]
+    fn tile(&self, column: i32, row: i32) -> Option<Look> {
+        self.tiles.look(At::new(0, column, row))
     }
 
     /// Height of what one can stand on: the ground, or the rock on it.
@@ -177,32 +137,43 @@ impl Island {
 
     /// Height of the ground without rocks, on the same triangles that are drawn close to the camera.
     pub fn bare_height(&self, x: f64, z: f64) -> f32 {
-        Self::between(x, z, |i| self.heights[i]).0
+        self.between(x, z, |tile, i| tile.heights.get(i)).0
     }
 
     /// Height, and the metres it rises per metre east and south.
     pub fn height_and_rise(&self, x: f64, z: f64) -> (f32, [f32; 2]) {
-        Self::between(x, z, |i| self.heights[i] + f32::from(self.rocks[i]) * ROCK_STEP)
+        self.between(x, z, |tile, i| {
+            let ground = tile.heights.get(i);
+            tile.rocks.get(i).map_or(ground, |rock| ground + f32::from(*rock) * ROCK_STEP)
+        })
     }
 
     /// The height between four points of the map, and how it rises there.
-    fn between(x: f64, z: f64, h: impl Fn(usize) -> f32) -> (f32, [f32; 2]) {
-        if !Self::covers(x, z) {
-            return (SEABED, [0.0; 2]);
-        }
-        let last = (SIDE - 2) as f64;
-        let (gx, gz) = (x + f64::from(HALF), z + f64::from(HALF));
-        let (cx, cz) = (gx.floor().clamp(0.0, last), gz.floor().clamp(0.0, last));
-        let (u, v) = ((gx - cx) as f32, (gz - cz) as f32);
-        let i = cz as usize * SIDE + cx as usize;
-        let (east, south) = (h(i + 1), h(i + SIDE));
+    fn between(&self, x: f64, z: f64, h: impl Fn(&Tile, usize) -> f32) -> (f32, [f32; 2]) {
+        let (cx, cz) = (x.floor(), z.floor());
+        let ((column, i), (row, j)) = (part(cx as i32, TILE), part(cz as i32, TILE));
+        let look = self.tile(column, row);
+        let Some(tile) = look.as_ref().and_then(|look| look.as_ref()) else { return (SEABED, [0.0; 2]) };
+        let at = |i: usize, j: usize| h(tile, j * HEIGHTS + i);
+        // Each tile rounds its heights in its own way, so those on an edge come from the tile that begins there.
+        let beside = |east: usize, south: usize| {
+            let (over, under) = ((i + east) / TILE, (j + south) / TILE);
+            if over + under == 0 {
+                return at(i + east, j + south);
+            }
+            let look = self.tile(column + over as i32, row + under as i32);
+            let next = look.as_ref().and_then(|look| look.as_ref());
+            next.map_or_else(|| at(i + east, j + south), |next| h(next, (j + south) % TILE * HEIGHTS + (i + east) % TILE))
+        };
+        let (u, v) = ((x - cx) as f32, (z - cz) as f32);
+        let (east, south) = (beside(1, 0), beside(0, 1));
         // Squares are cut from their south-west to their north-east corner.
         if u + v <= 1.0 {
-            let first = h(i);
+            let first = at(i, j);
             let rise = [east - first, south - first];
             (first + rise[0] * u + rise[1] * v, rise)
         } else {
-            let corner = h(i + SIDE + 1);
+            let corner = beside(1, 1);
             let rise = [corner - south, corner - east];
             (corner - rise[0] * (1.0 - u) - rise[1] * (1.0 - v), rise)
         }
@@ -213,13 +184,13 @@ impl Island {
         Vec3::new(-east, 1.0, -south).normalize()
     }
 
-    /// What the ground is made of. Off the map it is sand.
+    /// What the ground is made of. Where there are no tiles it is sand.
     pub fn ground(&self, x: f64, z: f64) -> Ground {
-        if !Self::covers(x, z) {
-            return [0, 0, 0, 0, 0, 255, 0, 0];
-        }
-        let at = |x: f64| (((x + f64::from(HALF)) / 2.0) as usize).min(GROUND_SIDE - 1);
-        self.ground[at(z) * GROUND_SIDE + at(x)]
+        let at = |x: f64| part((x / 2.0).floor() as i32, GROUNDS);
+        let ((column, i), (row, j)) = (at(x), at(z));
+        let look = self.tile(column, row);
+        let tile = look.as_ref().and_then(|look| look.as_ref());
+        tile.map_or([0, 0, 0, 0, 0, 255, 0, 0], |tile| tile.ground[j * GROUNDS + i])
     }
 
     /// The level of still water at a position, if there is water above the ground.
@@ -234,12 +205,53 @@ impl Island {
     }
 
     fn water_above(&self, x: f64, z: f64, height: impl FnOnce() -> f32) -> Option<f32> {
-        if !Self::covers(x, z) {
-            return Some(0.0);
-        }
-        let at = |x: f64| (((x + f64::from(HALF)) / 2.0).round() as usize).min(LEVEL_SIDE - 1);
-        let level = self.water[at(z) * LEVEL_SIDE + at(x)];
+        let level = self.level(x, z);
         (level > DRY && level > height()).then_some(level)
+    }
+
+    /// The level of the water at the nearest sample of the map, or [`DRY`].
+    pub fn level(&self, x: f64, z: f64) -> f32 {
+        let at = |x: f64| part((x / 2.0 + 0.5).floor() as i32, TILE / 2);
+        let ((column, i), (row, j)) = (at(x), at(z));
+        let look = self.tile(column, row);
+        let Some(tile) = look.as_ref().and_then(|look| look.as_ref()) else { return 0.0 };
+        tile.water.get(j * LEVELS + i).copied().unwrap_or(DRY)
+    }
+
+    /// The number of a tree or rock: its tile, and its place there.
+    pub fn number(at: At, place: usize) -> u32 {
+        let [column, row] = [at.column, at.row].map(|i| (i32::from(i) + TILES as i32 / 2) as u32);
+        (row * TILES as u32 + column) * MOST_OBJECTS + place as u32
+    }
+
+    /// The tile that has a tree or rock, and its place there.
+    pub fn holder(number: u32) -> (At, usize) {
+        let tile = number / MOST_OBJECTS;
+        let at = |i: u32| i as i32 - TILES as i32 / 2;
+        (At::new(0, at(tile % TILES as u32), at(tile / TILES as u32)), (number % MOST_OBJECTS) as usize)
+    }
+
+    /// A tree or rock by its number.
+    pub fn object(&self, number: u32) -> Option<Object> {
+        let (at, place) = Self::holder(number);
+        self.tiles.look(at)?.as_ref()?.objects.get(place).copied()
+    }
+
+    /// All trees and rocks of the world with their numbers. This reads every tile, so it is for tools and tests.
+    pub fn objects(&self) -> impl Iterator<Item = (u32, Object)> {
+        let tiles = self.tiles.known().iter().filter(|known| known.at.scale == 0 && known.objects > 0);
+        tiles.flat_map(|known| {
+            let objects = self.tiles.get(known.at).map_or(Vec::new(), |tile| tile.objects.clone());
+            objects.into_iter().enumerate().map(|(i, object)| (Self::number(known.at, i), object))
+        })
+    }
+
+    /// The lowest and the highest ground in a square of 64 m, counted from the middle of the world, if it has land.
+    pub fn range(&self, x: i32, z: i32) -> Option<[f32; 2]> {
+        let side = crate::tile::RANGES;
+        let ((column, i), (row, j)) = (part(x, side), part(z, side));
+        let known: &Known = self.tiles.about(At::new(0, column, row))?;
+        known.ranges.get(j * side + i).copied()
     }
 
     /// The crags whose bounds reach over or under a point, and those bounds.
@@ -280,5 +292,75 @@ impl Island {
     pub fn place(&self, name: &str) -> Option<DVec3> {
         let place = self.info.places.iter().find(|place| place.name == name)?;
         Some(Vec3::from(place.at).as_dvec3())
+    }
+}
+
+/// Sorts the parts of rivers by the tiles where somebody could be in their water.
+fn river_parts(rivers: &[River]) -> Near {
+    // As far as the widest one reaches, or a wide one farther away could be taken for the nearest.
+    let widest = rivers.iter().flat_map(|river| &river.line).map(|point| point[3]).fold(0.0, f32::max);
+    let room = widest / 2.0 + crate::fresh::BEYOND + 1.0;
+    let mut near = Near::new();
+    for (river, which) in rivers.iter().zip(0..) {
+        for (part, i) in river.line.windows(2).zip(0..) {
+            let around = |k: usize| {
+                let [a, b] = [part[0][k], part[1][k]];
+                let at = |x: f32| (x / TILE as f32).floor() as i32;
+                at(a.min(b) - room)..=at(a.max(b) + room)
+            };
+            for row in around(2) {
+                for column in around(0) {
+                    near.entry((column, row)).or_default().push((which, i));
+                }
+            }
+        }
+    }
+    near
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_lead_back_to_their_tile() {
+        for (column, row, place) in [(0, 0, 0), (-16, 15, 1856), (63, -64, 4095)] {
+            let at = At::new(0, column, row);
+            assert_eq!(Island::holder(Island::number(at, place)), (at, place));
+        }
+    }
+
+    /// Two tiles beside each other, whose heights on the edge are rounded differently, and nothing around them.
+    #[test]
+    fn there_are_no_steps_between_tiles() {
+        let land = |x: f64, z: f64| ((x * 0.07).sin() * 20.0 + (z * 0.05).cos() * 14.0) as f32 + if x > 0.0 { x as f32 * 3.0 } else { 0.0 };
+        let tile = |column: i32| {
+            let at = At::new(0, column, 0);
+            let height = |i: usize| land(f64::from(at.corner()[0]) + (i % HEIGHTS) as f64, (i / HEIGHTS) as f64);
+            let heights: Vec<f32> = (0..HEIGHTS * HEIGHTS).map(height).collect();
+            let known = Known { at, objects: 0, ranges: vec![[0.0; 2]; 16] };
+            (known, Tile { heights: crate::tile::Levels::new(&heights), ..Tile::default() })
+        };
+        let cave = Cave { mouth: DVec3::new(1e4, 0.0, 0.0), out: Vec3::X, seed: 0, rooms: Vec::new() };
+        let lookout = Lookout { eye: DVec3::ZERO, yaw: 0.0, pitch: 0.0, hour: 0.0 };
+        let info = Info {
+            name: String::new(),
+            seed: 0,
+            cave,
+            crags: Vec::new(),
+            lookout,
+            lake: Lake { middle: [0.0; 2], size: [0.0; 2], level: 0.0 },
+            rivers: Vec::new(),
+            places: Vec::new(),
+            warm: Vec::new(),
+        };
+        let island = Island::with(info, Tiles::held(vec![tile(-1), tile(0)]));
+        for i in 0..2000 {
+            let (x, z) = (f64::from(i % 40) * 0.05 - 1.0, 3.0 + f64::from(i) * 0.11);
+            let there = island.height(x, z);
+            assert!((there - land(x, z)).abs() < 0.6, "{there} at {x} {z}");
+            assert!((island.height(x + 1e-7, z) - there).abs() < 1e-3, "a step at {x} {z}");
+        }
+        assert_eq!((island.height(400.0, 10.0), island.water(400.0, 10.0)), (SEABED, Some(0.0)));
     }
 }

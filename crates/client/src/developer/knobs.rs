@@ -14,6 +14,59 @@ pub const GROUPS: &[Group] = &[
         }],
     },
     Group {
+        entry: "TheBiting",
+        knobs: &[
+            Knob {
+                field: "biteDamage",
+                about: &BITE_DAMAGE,
+                get: |game, _| f64::from(game.biting.bite_damage),
+                set: |game, _, x| game.biting.bite_damage = x as f32,
+            },
+            Knob {
+                field: "biteAgainSeconds",
+                about: &BITE_AGAIN_SECONDS,
+                get: |game, _| f64::from(game.biting.bite_again_seconds),
+                set: |game, _, x| game.biting.bite_again_seconds = x as f32,
+            },
+            Knob {
+                field: "biteHelpsWithin",
+                about: &BITE_HELPS_WITHIN,
+                get: |game, _| f64::from(game.biting.bite_helps_within),
+                set: |game, _, x| game.biting.bite_helps_within = x as f32,
+            },
+            Knob {
+                field: "biteFrontWithin",
+                about: &BITE_FRONT_WITHIN,
+                get: |game, _| f64::from(game.biting.bite_front_within),
+                set: |game, _, x| game.biting.bite_front_within = x as f32,
+            },
+            Knob {
+                field: "biteWide",
+                about: &BITE_WIDE,
+                get: |game, _| f64::from(game.biting.bite_wide),
+                set: |game, _, x| game.biting.bite_wide = x as f32,
+            },
+            Knob {
+                field: "windsUp",
+                about: &WINDS_UP,
+                get: |game, _| f64::from(game.biting.winds_up),
+                set: |game, _, x| game.biting.winds_up = x as f32,
+            },
+            Knob {
+                field: "lunges",
+                about: &LUNGES,
+                get: |game, _| f64::from(game.biting.lunges),
+                set: |game, _, x| game.biting.lunges = x as f32,
+            },
+            Knob {
+                field: "pressesEarly",
+                about: &PRESSES_EARLY,
+                get: |game, _| f64::from(game.biting.presses_early),
+                set: |game, _, x| game.biting.presses_early = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheCarcass",
         knobs: &[
             Knob {
@@ -81,6 +134,41 @@ pub const GROUPS: &[Group] = &[
                 about: &GETS_UP_SECONDS,
                 get: |game, _| f64::from(game.carcass.gets_up_seconds),
                 set: |game, _, x| game.carcass.gets_up_seconds = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheCrashHarm",
+        knobs: &[
+            Knob {
+                field: "crashBegins",
+                about: &CRASH_BEGINS,
+                get: |game, _| f64::from(game.crash_harm.crash_begins),
+                set: |game, _, x| game.crash_harm.crash_begins = x as f32,
+            },
+            Knob {
+                field: "crashFull",
+                about: &CRASH_FULL,
+                get: |game, _| f64::from(game.crash_harm.crash_full),
+                set: |game, _, x| game.crash_harm.crash_full = x as f32,
+            },
+            Knob {
+                field: "crashDamage",
+                about: &CRASH_DAMAGE,
+                get: |game, _| f64::from(game.crash_harm.crash_damage),
+                set: |game, _, x| game.crash_harm.crash_damage = x as f32,
+            },
+            Knob {
+                field: "waterSofter",
+                about: &WATER_SOFTER,
+                get: |game, _| f64::from(game.crash_harm.water_softer),
+                set: |game, _, x| game.crash_harm.water_softer = x as f32,
+            },
+            Knob {
+                field: "crashLeaves",
+                about: &CRASH_LEAVES,
+                get: |game, _| f64::from(game.crash_harm.crash_leaves),
+                set: |game, _, x| game.crash_harm.crash_leaves = x as f32,
             },
         ],
     },
@@ -164,6 +252,64 @@ pub const GROUPS: &[Group] = &[
                 about: &DRINK_SECONDS,
                 get: |game, _| f64::from(game.diet.drink_seconds),
                 set: |game, _, x| game.diet.drink_seconds = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheDodging",
+        knobs: &[
+            Knob {
+                field: "dodgeSpeed",
+                about: &DODGE_SPEED,
+                get: |game, _| f64::from(game.dodging.dodge_speed),
+                set: |game, _, x| game.dodging.dodge_speed = x as f32,
+            },
+            Knob {
+                field: "dodgeAgain",
+                about: &DODGE_AGAIN,
+                get: |game, _| f64::from(game.dodging.dodge_again),
+                set: |game, _, x| game.dodging.dodge_again = x as f32,
+            },
+            Knob {
+                field: "dodgeSafe",
+                about: &DODGE_SAFE,
+                get: |game, _| f64::from(game.dodging.dodge_safe),
+                set: |game, _, x| game.dodging.dodge_safe = x as f32,
+            },
+            Knob {
+                field: "dodgeCosts",
+                about: &DODGE_COSTS,
+                get: |game, _| f64::from(game.dodging.dodge_costs),
+                set: |game, _, x| game.dodging.dodge_costs = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheDrinking",
+        knobs: &[
+            Knob {
+                field: "thirstyBelow",
+                about: &THIRSTY_BELOW,
+                get: |game, _| f64::from(game.drinking.thirsty_below),
+                set: |game, _, x| game.drinking.thirsty_below = x as f32,
+            },
+            Knob {
+                field: "drinkSeesWithin",
+                about: &DRINK_SEES_WITHIN,
+                get: |game, _| f64::from(game.drinking.drink_sees_within),
+                set: |game, _, x| game.drinking.drink_sees_within = x as f32,
+            },
+            Knob {
+                field: "drinkGivesUp",
+                about: &DRINK_GIVES_UP,
+                get: |game, _| f64::from(game.drinking.drink_gives_up),
+                set: |game, _, x| game.drinking.drink_gives_up = x as f32,
+            },
+            Knob {
+                field: "drinkScared",
+                about: &DRINK_SCARED,
+                get: |game, _| f64::from(game.drinking.drink_scared),
+                set: |game, _, x| game.drinking.drink_scared = x as f32,
             },
         ],
     },
@@ -289,6 +435,29 @@ pub const GROUPS: &[Group] = &[
                 about: &HELPS_UNTIL,
                 get: |game, _| f64::from(game.fire_breath.helps_until),
                 set: |game, _, x| game.fire_breath.helps_until = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheFireHarm",
+        knobs: &[
+            Knob {
+                field: "fireDamage",
+                about: &FIRE_DAMAGE,
+                get: |game, _| f64::from(game.fire_harm.fire_damage),
+                set: |game, _, x| game.fire_harm.fire_damage = x as f32,
+            },
+            Knob {
+                field: "burningDamage",
+                about: &BURNING_DAMAGE,
+                get: |game, _| f64::from(game.fire_harm.burning_damage),
+                set: |game, _, x| game.fire_harm.burning_damage = x as f32,
+            },
+            Knob {
+                field: "burningSeconds",
+                about: &BURNING_SECONDS,
+                get: |game, _| f64::from(game.fire_harm.burning_seconds),
+                set: |game, _, x| game.fire_harm.burning_seconds = x as f32,
             },
         ],
     },
@@ -457,6 +626,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.sprint = x as f32,
             },
             Knob {
+                field: "strollSpeed",
+                about: &STROLL_SPEED,
+                get: |game, _| f64::from(game.flight_feel.stroll_speed),
+                set: |game, _, x| game.flight_feel.stroll_speed = x as f32,
+            },
+            Knob {
                 field: "diveSpeed",
                 about: &DIVE_SPEED,
                 get: |game, _| f64::from(game.flight_feel.dive_speed),
@@ -497,6 +672,36 @@ pub const GROUPS: &[Group] = &[
                 about: &SINK_SPEED,
                 get: |game, _| f64::from(game.flight_feel.sink_speed),
                 set: |game, _, x| game.flight_feel.sink_speed = x as f32,
+            },
+            Knob {
+                field: "glideSpeed",
+                about: &GLIDE_SPEED,
+                get: |game, _| f64::from(game.flight_feel.glide_speed),
+                set: |game, _, x| game.flight_feel.glide_speed = x as f32,
+            },
+            Knob {
+                field: "glidesAbove",
+                about: &GLIDES_ABOVE,
+                get: |game, _| f64::from(game.flight_feel.glides_above),
+                set: |game, _, x| game.flight_feel.glides_above = x as f32,
+            },
+            Knob {
+                field: "sags",
+                about: &SAGS,
+                get: |game, _| f64::from(game.flight_feel.sags),
+                set: |game, _, x| game.flight_feel.sags = x as f32,
+            },
+            Knob {
+                field: "sagsFrom",
+                about: &SAGS_FROM,
+                get: |game, _| f64::from(game.flight_feel.sags_from),
+                set: |game, _, x| game.flight_feel.sags_from = x as f32,
+            },
+            Knob {
+                field: "sagsFully",
+                about: &SAGS_FULLY,
+                get: |game, _| f64::from(game.flight_feel.sags_fully),
+                set: |game, _, x| game.flight_feel.sags_fully = x as f32,
             },
             Knob {
                 field: "coasts",
@@ -649,6 +854,36 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.spins = x as f32,
             },
             Knob {
+                field: "falters",
+                about: &FALTERS,
+                get: |game, _| f64::from(game.flight_feel.falters),
+                set: |game, _, x| game.flight_feel.falters = x as f32,
+            },
+            Knob {
+                field: "slipsHard",
+                about: &SLIPS_HARD,
+                get: |game, _| f64::from(game.flight_feel.slips_hard),
+                set: |game, _, x| game.flight_feel.slips_hard = x as f32,
+            },
+            Knob {
+                field: "slumpsSpeed",
+                about: &SLUMPS_SPEED,
+                get: |game, _| f64::from(game.flight_feel.slumps_speed),
+                set: |game, _, x| game.flight_feel.slumps_speed = x as f32,
+            },
+            Knob {
+                field: "topples",
+                about: &TOPPLES,
+                get: |game, _| f64::from(game.flight_feel.topples),
+                set: |game, _, x| game.flight_feel.topples = x as f32,
+            },
+            Knob {
+                field: "squeezed",
+                about: &SQUEEZED,
+                get: |game, _| f64::from(game.flight_feel.squeezed),
+                set: |game, _, x| game.flight_feel.squeezed = x as f32,
+            },
+            Knob {
                 field: "hangsBelow",
                 about: &HANGS_BELOW,
                 get: |game, _| f64::from(game.flight_feel.hangs_below),
@@ -679,6 +914,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.low_margin = x as f32,
             },
             Knob {
+                field: "wingRoom",
+                about: &WING_ROOM,
+                get: |game, _| f64::from(game.flight_feel.wing_room),
+                set: |game, _, x| game.flight_feel.wing_room = x as f32,
+            },
+            Knob {
                 field: "walkStarts",
                 about: &WALK_STARTS,
                 get: |game, _| f64::from(game.flight_feel.walk_starts),
@@ -701,6 +942,89 @@ pub const GROUPS: &[Group] = &[
                 about: &WALK_HALTS,
                 get: |game, _| f64::from(game.flight_feel.walk_halts),
                 set: |game, _, x| game.flight_feel.walk_halts = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheHealing",
+        knobs: &[
+            Knob {
+                field: "weightCounts",
+                about: &WEIGHT_COUNTS,
+                get: |game, _| f64::from(game.healing.weight_counts),
+                set: |game, _, x| game.healing.weight_counts = x as f32,
+            },
+            Knob {
+                field: "weightLeast",
+                about: &WEIGHT_LEAST,
+                get: |game, _| f64::from(game.healing.weight_least),
+                set: |game, _, x| game.healing.weight_least = x as f32,
+            },
+            Knob {
+                field: "weightMost",
+                about: &WEIGHT_MOST,
+                get: |game, _| f64::from(game.healing.weight_most),
+                set: |game, _, x| game.healing.weight_most = x as f32,
+            },
+            Knob {
+                field: "headSoft",
+                about: &HEAD_SOFT,
+                get: |game, _| f64::from(game.healing.head_soft),
+                set: |game, _, x| game.healing.head_soft = x as f32,
+            },
+            Knob {
+                field: "bodySoft",
+                about: &BODY_SOFT,
+                get: |game, _| f64::from(game.healing.body_soft),
+                set: |game, _, x| game.healing.body_soft = x as f32,
+            },
+            Knob {
+                field: "wingSoft",
+                about: &WING_SOFT,
+                get: |game, _| f64::from(game.healing.wing_soft),
+                set: |game, _, x| game.healing.wing_soft = x as f32,
+            },
+            Knob {
+                field: "tailSoft",
+                about: &TAIL_SOFT,
+                get: |game, _| f64::from(game.healing.tail_soft),
+                set: |game, _, x| game.healing.tail_soft = x as f32,
+            },
+            Knob {
+                field: "healsAfterSeconds",
+                about: &HEALS_AFTER_SECONDS,
+                get: |game, _| f64::from(game.healing.heals_after_seconds),
+                set: |game, _, x| game.healing.heals_after_seconds = x as f32,
+            },
+            Knob {
+                field: "healsSeconds",
+                about: &HEALS_SECONDS,
+                get: |game, _| f64::from(game.healing.heals_seconds),
+                set: |game, _, x| game.healing.heals_seconds = x as f32,
+            },
+            Knob {
+                field: "restsSeconds",
+                about: &RESTS_SECONDS,
+                get: |game, _| f64::from(game.healing.rests_seconds),
+                set: |game, _, x| game.healing.rests_seconds = x as f32,
+            },
+            Knob {
+                field: "risesWith",
+                about: &RISES_WITH,
+                get: |game, _| f64::from(game.healing.rises_with),
+                set: |game, _, x| game.healing.rises_with = x as f32,
+            },
+            Knob {
+                field: "foeForgottenBeyond",
+                about: &FOE_FORGOTTEN_BEYOND,
+                get: |game, _| f64::from(game.healing.foe_forgotten_beyond),
+                set: |game, _, x| game.healing.foe_forgotten_beyond = x as f32,
+            },
+            Knob {
+                field: "foeWatchedWithin",
+                about: &FOE_WATCHED_WITHIN,
+                get: |game, _| f64::from(game.healing.foe_watched_within),
+                set: |game, _, x| game.healing.foe_watched_within = x as f32,
             },
         ],
     },
@@ -3677,6 +4001,173 @@ pub const GROUPS: &[Group] = &[
         }],
     },
     Group {
+        entry: "TheOpponentMind",
+        knobs: &[
+            Knob {
+                field: "reactsSeconds",
+                about: &REACTS_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.reacts_seconds),
+                set: |game, _, x| game.opponent_mind.reacts_seconds = x as f32,
+            },
+            Knob {
+                field: "thinksSeconds",
+                about: &THINKS_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.thinks_seconds),
+                set: |game, _, x| game.opponent_mind.thinks_seconds = x as f32,
+            },
+            Knob {
+                field: "aimsWrong",
+                about: &AIMS_WRONG,
+                get: |game, _| f64::from(game.opponent_mind.aims_wrong),
+                set: |game, _, x| game.opponent_mind.aims_wrong = x as f32,
+            },
+            Knob {
+                field: "mindSees",
+                about: &MIND_SEES,
+                get: |game, _| game.opponent_mind.mind_sees,
+                set: |game, _, x| game.opponent_mind.mind_sees = x,
+            },
+            Knob {
+                field: "warnsSeconds",
+                about: &WARNS_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.warns_seconds),
+                set: |game, _, x| game.opponent_mind.warns_seconds = x as f32,
+            },
+            Knob {
+                field: "showsAhead",
+                about: &SHOWS_AHEAD,
+                get: |game, _| f64::from(game.opponent_mind.shows_ahead),
+                set: |game, _, x| game.opponent_mind.shows_ahead = x as f32,
+            },
+            Knob {
+                field: "likesClimb",
+                about: &LIKES_CLIMB,
+                get: |game, _| f64::from(game.opponent_mind.likes_climb),
+                set: |game, _, x| game.opponent_mind.likes_climb = x as f32,
+            },
+            Knob {
+                field: "likesDive",
+                about: &LIKES_DIVE,
+                get: |game, _| f64::from(game.opponent_mind.likes_dive),
+                set: |game, _, x| game.opponent_mind.likes_dive = x as f32,
+            },
+            Knob {
+                field: "likesPress",
+                about: &LIKES_PRESS,
+                get: |game, _| f64::from(game.opponent_mind.likes_press),
+                set: |game, _, x| game.opponent_mind.likes_press = x as f32,
+            },
+            Knob {
+                field: "likesRound",
+                about: &LIKES_ROUND,
+                get: |game, _| f64::from(game.opponent_mind.likes_round),
+                set: |game, _, x| game.opponent_mind.likes_round = x as f32,
+            },
+            Knob {
+                field: "likesBreak",
+                about: &LIKES_BREAK,
+                get: |game, _| f64::from(game.opponent_mind.likes_break),
+                set: |game, _, x| game.opponent_mind.likes_break = x as f32,
+            },
+            Knob {
+                field: "keepsPlan",
+                about: &KEEPS_PLAN,
+                get: |game, _| f64::from(game.opponent_mind.keeps_plan),
+                set: |game, _, x| game.opponent_mind.keeps_plan = x as f32,
+            },
+            Knob {
+                field: "wantsAbove",
+                about: &WANTS_ABOVE,
+                get: |game, _| f64::from(game.opponent_mind.wants_above),
+                set: |game, _, x| game.opponent_mind.wants_above = x as f32,
+            },
+            Knob {
+                field: "lowBelow",
+                about: &LOW_BELOW,
+                get: |game, _| f64::from(game.opponent_mind.low_below),
+                set: |game, _, x| game.opponent_mind.low_below = x as f32,
+            },
+            Knob {
+                field: "climbsInTurns",
+                about: &CLIMBS_IN_TURNS,
+                get: |game, _| f64::from(game.opponent_mind.climbs_in_turns),
+                set: |game, _, x| game.opponent_mind.climbs_in_turns = x as f32,
+            },
+            Knob {
+                field: "zoomsUp",
+                about: &ZOOMS_UP,
+                get: |game, _| f64::from(game.opponent_mind.zooms_up),
+                set: |game, _, x| game.opponent_mind.zooms_up = x as f32,
+            },
+            Knob {
+                field: "turnsSpeed",
+                about: &TURNS_SPEED,
+                get: |game, _| f64::from(game.opponent_mind.turns_speed),
+                set: |game, _, x| game.opponent_mind.turns_speed = x as f32,
+            },
+            Knob {
+                field: "tightWithin",
+                about: &TIGHT_WITHIN,
+                get: |game, _| f64::from(game.opponent_mind.tight_within),
+                set: |game, _, x| game.opponent_mind.tight_within = x as f32,
+            },
+            Knob {
+                field: "tightLater",
+                about: &TIGHT_LATER,
+                get: |game, _| f64::from(game.opponent_mind.tight_later),
+                set: |game, _, x| game.opponent_mind.tight_later = x as f32,
+            },
+            Knob {
+                field: "dartsFarther",
+                about: &DARTS_FARTHER,
+                get: |game, _| f64::from(game.opponent_mind.darts_farther),
+                set: |game, _, x| game.opponent_mind.darts_farther = x as f32,
+            },
+            Knob {
+                field: "tanglesSeconds",
+                about: &TANGLES_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.tangles_seconds),
+                set: |game, _, x| game.opponent_mind.tangles_seconds = x as f32,
+            },
+            Knob {
+                field: "hangsSeconds",
+                about: &HANGS_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.hangs_seconds),
+                set: |game, _, x| game.opponent_mind.hangs_seconds = x as f32,
+            },
+            Knob {
+                field: "hangsOften",
+                about: &HANGS_OFTEN,
+                get: |game, _| f64::from(game.opponent_mind.hangs_often),
+                set: |game, _, x| game.opponent_mind.hangs_often = x as f32,
+            },
+            Knob {
+                field: "takesBites",
+                about: &TAKES_BITES,
+                get: |game, _| f64::from(game.opponent_mind.takes_bites),
+                set: |game, _, x| game.opponent_mind.takes_bites = x as f32,
+            },
+            Knob {
+                field: "dodgesBites",
+                about: &DODGES_BITES,
+                get: |game, _| f64::from(game.opponent_mind.dodges_bites),
+                set: |game, _, x| game.opponent_mind.dodges_bites = x as f32,
+            },
+            Knob {
+                field: "fleesBelow",
+                about: &FLEES_BELOW,
+                get: |game, _| f64::from(game.opponent_mind.flees_below),
+                set: |game, _, x| game.opponent_mind.flees_below = x as f32,
+            },
+            Knob {
+                field: "goneBeyond",
+                about: &GONE_BEYOND,
+                get: |game, _| game.opponent_mind.gone_beyond,
+                set: |game, _, x| game.opponent_mind.gone_beyond = x,
+            },
+        ],
+    },
+    Group {
         entry: "TheRoasting",
         knobs: &[
             Knob {
@@ -4040,6 +4531,95 @@ pub const GROUPS: &[Group] = &[
                 about: &RETURN_SECONDS,
                 get: |game, _| f64::from(game.sheep_life.return_seconds),
                 set: |game, _, x| game.sheep_life.return_seconds = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheTroutLife",
+        knobs: &[
+            Knob {
+                field: "cruiseSpeed",
+                about: &CRUISE_SPEED,
+                get: |game, _| f64::from(game.trout_life.cruise_speed),
+                set: |game, _, x| game.trout_life.cruise_speed = x as f32,
+            },
+            Knob {
+                field: "dartSpeed",
+                about: &DART_SPEED,
+                get: |game, _| f64::from(game.trout_life.dart_speed),
+                set: |game, _, x| game.trout_life.dart_speed = x as f32,
+            },
+            Knob {
+                field: "dartsSeconds",
+                about: &DARTS_SECONDS,
+                get: |game, _| f64::from(game.trout_life.darts_seconds),
+                set: |game, _, x| game.trout_life.darts_seconds = x as f32,
+            },
+            Knob {
+                field: "fishRoom",
+                about: &FISH_ROOM,
+                get: |game, _| game.trout_life.fish_room,
+                set: |game, _, x| game.trout_life.fish_room = x,
+            },
+            Knob {
+                field: "fishFlee",
+                about: &FISH_FLEE,
+                get: |game, _| f64::from(game.trout_life.fish_flee),
+                set: |game, _, x| game.trout_life.fish_flee = x as f32,
+            },
+            Knob {
+                field: "fishStill",
+                about: &FISH_STILL,
+                get: |game, _| f64::from(game.trout_life.fish_still),
+                set: |game, _, x| game.trout_life.fish_still = x as f32,
+            },
+            Knob {
+                field: "fishUsedSeconds",
+                about: &FISH_USED_SECONDS,
+                get: |game, _| f64::from(game.trout_life.fish_used_seconds),
+                set: |game, _, x| game.trout_life.fish_used_seconds = x as f32,
+            },
+            Knob {
+                field: "fishExpect",
+                about: &FISH_EXPECT,
+                get: |game, _| f64::from(game.trout_life.fish_expect),
+                set: |game, _, x| game.trout_life.fish_expect = x as f32,
+            },
+            Knob {
+                field: "hidesSeconds",
+                about: &HIDES_SECONDS,
+                get: |game, _| f64::from(game.trout_life.hides_seconds),
+                set: |game, _, x| game.trout_life.hides_seconds = x as f32,
+            },
+            Knob {
+                field: "risesEvery",
+                about: &RISES_EVERY,
+                get: |game, _| f64::from(game.trout_life.rises_every),
+                set: |game, _, x| game.trout_life.rises_every = x as f32,
+            },
+            Knob {
+                field: "leapsEvery",
+                about: &LEAPS_EVERY,
+                get: |game, _| f64::from(game.trout_life.leaps_every),
+                set: |game, _, x| game.trout_life.leaps_every = x as f32,
+            },
+            Knob {
+                field: "quietLonger",
+                about: &QUIET_LONGER,
+                get: |game, _| f64::from(game.trout_life.quiet_longer),
+                set: |game, _, x| game.trout_life.quiet_longer = x as f32,
+            },
+            Knob {
+                field: "livelyMorning",
+                about: &LIVELY_MORNING,
+                get: |game, _| f64::from(game.trout_life.lively_morning),
+                set: |game, _, x| game.trout_life.lively_morning = x as f32,
+            },
+            Knob {
+                field: "livelyEvening",
+                about: &LIVELY_EVENING,
+                get: |game, _| f64::from(game.trout_life.lively_evening),
+                set: |game, _, x| game.trout_life.lively_evening = x as f32,
             },
         ],
     },
@@ -4581,66 +5161,111 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "Ability_Bite",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[0].painting),
+            set: |_, client, x| client.abilities[0].painting = x as u32,
+        }],
+    },
+    Group {
+        entry: "Ability_Fire",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[1].painting),
+            set: |_, client, x| client.abilities[1].painting = x as u32,
+        }],
+    },
+    Group {
+        entry: "Ability_Fireball",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[2].painting),
+            set: |_, client, x| client.abilities[2].painting = x as u32,
+        }],
+    },
+    Group {
+        entry: "Ability_Dodge",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[3].painting),
+            set: |_, client, x| client.abilities[3].painting = x as u32,
+        }],
+    },
+    Group {
+        entry: "Ability_Roar",
+        knobs: &[Knob {
+            field: "painting",
+            about: &PAINTING,
+            get: |_, client| f64::from(client.abilities[4].painting),
+            set: |_, client, x| client.abilities[4].painting = x as u32,
+        }],
+    },
+    Group {
         entry: "Age_Hatchling",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[0].share_of_adult),
-            set: |_, client, x| client.ages[0].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[0].age_mass),
+            set: |_, client, x| client.ages[0].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_Child",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[1].share_of_adult),
-            set: |_, client, x| client.ages[1].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[1].age_mass),
+            set: |_, client, x| client.ages[1].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_Juvenile",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[2].share_of_adult),
-            set: |_, client, x| client.ages[2].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[2].age_mass),
+            set: |_, client, x| client.ages[2].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_Youth",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[3].share_of_adult),
-            set: |_, client, x| client.ages[3].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[3].age_mass),
+            set: |_, client, x| client.ages[3].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_Subadult",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[4].share_of_adult),
-            set: |_, client, x| client.ages[4].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[4].age_mass),
+            set: |_, client, x| client.ages[4].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_YoungAdult",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[5].share_of_adult),
-            set: |_, client, x| client.ages[5].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[5].age_mass),
+            set: |_, client, x| client.ages[5].age_mass = x as f32,
         }],
     },
     Group {
         entry: "Age_Adult",
         knobs: &[Knob {
-            field: "shareOfAdult",
-            about: &SHARE_OF_ADULT,
-            get: |_, client| f64::from(client.ages[6].share_of_adult),
-            set: |_, client, x| client.ages[6].share_of_adult = x as f32,
+            field: "ageMass",
+            about: &AGE_MASS,
+            get: |_, client| f64::from(client.ages[6].age_mass),
+            set: |_, client, x| client.ages[6].age_mass = x as f32,
         }],
     },
     Group {
@@ -4675,6 +5300,12 @@ pub const GROUPS: &[Group] = &[
                 about: &DISTANCE_AT_FIRST,
                 get: |_, client| f64::from(client.camera_feel.distance_at_first),
                 set: |_, client, x| client.camera_feel.distance_at_first = x as f32,
+            },
+            Knob {
+                field: "foeBacksOff",
+                about: &FOE_BACKS_OFF,
+                get: |_, client| f64::from(client.camera_feel.foe_backs_off),
+                set: |_, client, x| client.camera_feel.foe_backs_off = x as f32,
             },
             Knob {
                 field: "rushCloses",
@@ -4737,6 +5368,12 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.camera_feel.help_turns_most = x as f32,
             },
             Knob {
+                field: "foeTurnsMost",
+                about: &FOE_TURNS_MOST,
+                get: |_, client| f64::from(client.camera_feel.foe_turns_most),
+                set: |_, client, x| client.camera_feel.foe_turns_most = x as f32,
+            },
+            Knob {
                 field: "glancePaw",
                 about: &GLANCE_PAW,
                 get: |_, client| f64::from(client.camera_feel.glance_paw),
@@ -4753,6 +5390,42 @@ pub const GROUPS: &[Group] = &[
                 about: &CATCH_SECONDS,
                 get: |_, client| f64::from(client.camera_feel.catch_seconds),
                 set: |_, client, x| client.camera_feel.catch_seconds = x as f32,
+            },
+            Knob {
+                field: "hitTurns",
+                about: &HIT_TURNS,
+                get: |_, client| f64::from(client.camera_feel.hit_turns),
+                set: |_, client, x| client.camera_feel.hit_turns = x as f32,
+            },
+            Knob {
+                field: "hitTilts",
+                about: &HIT_TILTS,
+                get: |_, client| f64::from(client.camera_feel.hit_tilts),
+                set: |_, client, x| client.camera_feel.hit_tilts = x as f32,
+            },
+            Knob {
+                field: "hitPushes",
+                about: &HIT_PUSHES,
+                get: |_, client| f64::from(client.camera_feel.hit_pushes),
+                set: |_, client, x| client.camera_feel.hit_pushes = x as f32,
+            },
+            Knob {
+                field: "hitSwings",
+                about: &HIT_SWINGS,
+                get: |_, client| f64::from(client.camera_feel.hit_swings),
+                set: |_, client, x| client.camera_feel.hit_swings = x as f32,
+            },
+            Knob {
+                field: "hitCalms",
+                about: &HIT_CALMS,
+                get: |_, client| f64::from(client.camera_feel.hit_calms),
+                set: |_, client, x| client.camera_feel.hit_calms = x as f32,
+            },
+            Knob {
+                field: "hitShakes",
+                about: &HIT_SHAKES,
+                get: |_, client| f64::from(client.camera_feel.hit_shakes),
+                set: |_, client, x| client.camera_feel.hit_shakes = x as f32,
             },
             Knob {
                 field: "freeSpeed",
@@ -4873,10 +5546,51 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.hint_times.hint_again = x as f32,
             },
             Knob {
+                field: "wordStays",
+                about: &WORD_STAYS,
+                get: |_, client| f64::from(client.hint_times.word_stays),
+                set: |_, client, x| client.hint_times.word_stays = x as f32,
+            },
+            Knob {
+                field: "wordGoes",
+                about: &WORD_GOES,
+                get: |_, client| f64::from(client.hint_times.word_goes),
+                set: |_, client, x| client.hint_times.word_goes = x as f32,
+            },
+            Knob {
                 field: "veryHungryBelow",
                 about: &VERY_HUNGRY_BELOW,
                 get: |_, client| f64::from(client.hint_times.very_hungry_below),
                 set: |_, client, x| client.hint_times.very_hungry_below = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheHotbarFeel",
+        knobs: &[
+            Knob {
+                field: "keyTapSeconds",
+                about: &KEY_TAP_SECONDS,
+                get: |_, client| f64::from(client.hotbar_feel.key_tap_seconds),
+                set: |_, client, x| client.hotbar_feel.key_tap_seconds = x as f32,
+            },
+            Knob {
+                field: "dodgeWaits",
+                about: &DODGE_WAITS,
+                get: |_, client| f64::from(client.hotbar_feel.dodge_waits),
+                set: |_, client, x| client.hotbar_feel.dodge_waits = x as f32,
+            },
+            Knob {
+                field: "biteCallsWithin",
+                about: &BITE_CALLS_WITHIN,
+                get: |_, client| f64::from(client.hotbar_feel.bite_calls_within),
+                set: |_, client, x| client.hotbar_feel.bite_calls_within = x as f32,
+            },
+            Knob {
+                field: "dodgeCallsWithin",
+                about: &DODGE_CALLS_WITHIN,
+                get: |_, client| f64::from(client.hotbar_feel.dodge_calls_within),
+                set: |_, client, x| client.hotbar_feel.dodge_calls_within = x as f32,
             },
         ],
     },
@@ -4937,6 +5651,78 @@ const LOOKS_BELOW_FLIGHT: About = About {
     short: true,
     help: "How far the middle of the picture is below the way that the dragon flies.",
     more: "the camera looks down on the dragon more, and what is in the middle of the picture is farther below its flight",
+};
+const BITE_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What a bite does. How heavy both are and where it hits come on top of that.",
+    more: "bites hurt more",
+};
+const BITE_AGAIN_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long after a bite began the next one can begin.",
+    more: "dragons bite less often",
+};
+const BITE_HELPS_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "The jaws go to whoever is no farther than this beside where the player looks.",
+    more: "the jaws also go for someone who is farther beside where the player looks",
+};
+const BITE_FRONT_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "Without anyone there, they go to whoever is no farther than this beside the way that the dragon points.",
+    more: "the jaws find someone in front of the dragon more easily, wherever the player looks",
+};
+const BITE_WIDE: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "Whoever is this close to the jaws when they shut is hurt.",
+    more: "bites hit more easily",
+};
+const WINDS_UP: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long it draws back its head before it darts out. Others can see that.",
+    more: "others have more time to get away from a bite",
+};
+const LUNGES: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long the jaws are on their way.",
+    more: "bites arrive later, so others are more often somewhere else by then",
+};
+const PRESSES_EARLY: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "A press counts from this long before the jaws are ready.",
+    more: "pressing the key too early counts more often",
 };
 const STRUGGLE_SECONDS: About = About {
     unit: "Seconds",
@@ -5036,6 +5822,51 @@ const GETS_UP_SECONDS: About = About {
     short: true,
     help: "How long one lies there that lived through its fall, before it runs.",
     more: "a sheep that was dropped lies there for longer",
+};
+const CRASH_BEGINS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "Nothing happens to whoever flies into something more slowly than this.",
+    more: "only harder crashes hurt",
+};
+const CRASH_FULL: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "So fast, a crash does its full damage.",
+    more: "fast crashes hurt less",
+};
+const CRASH_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What a crash at that speed does.",
+    more: "crashes hurt more",
+};
+const WATER_SOFTER: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of that water does.",
+    more: "flying into water hurts more",
+};
+const CRASH_LEAVES: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "The share of its health that no crash can take.",
+    more: "a dragon that has crashed often is still better off",
 };
 const FULL_BELLY_MINUTES: About = About {
     unit: "Minutes",
@@ -5151,8 +5982,80 @@ const DRINK_SECONDS: About = About {
     most: 600.0,
     whole: false,
     short: true,
-    help: "How long it takes to drink from empty to full while it swims in fresh water.",
-    more: "a dragon has to stay in the water for longer",
+    help: "How long an empty dragon has to have its lips in fresh water until it has drunk enough.",
+    more: "drinking takes longer",
+};
+const DODGE_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast it throws itself aside.",
+    more: "dragons throw themselves farther",
+};
+const DODGE_AGAIN: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long until it can do that again.",
+    more: "dragons can dodge less often",
+};
+const DODGE_SAFE: About = About {
+    unit: "Paces",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long no jaws catch it after that.",
+    more: "dodging at about the right moment is enough",
+};
+const DODGE_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "What it costs of its strength.",
+    more: "dodging tires more",
+};
+const THIRSTY_BELOW: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "A dragon with more water than this doesn't want any.",
+    more: "a dragon that is nearly full still drinks",
+};
+const DRINK_SEES_WITHIN: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 3.1,
+    whole: false,
+    short: true,
+    help: "How far from the middle of the picture the water may be.",
+    more: "a dragon also goes to water that is farther beside the picture",
+};
+const DRINK_GIVES_UP: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "It gives up when it is on its way to the water for longer than this.",
+    more: "a dragon tries for longer to get to the water",
+};
+const DRINK_SCARED: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long nobody drinks after something hurt them.",
+    more: "a dragon that was hurt waits longer until it drinks",
 };
 const DROP_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -5334,6 +6237,33 @@ const HELPS_UNTIL: About = About {
     help: "How much of their time drops may need to a sheep before the help with aiming fades.",
     more: "the jet also bends to sheep farther away",
 };
+const FIRE_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What each second in the middle of a jet does.",
+    more: "fire hurts more",
+};
+const BURNING_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What each second does while somebody burns after that.",
+    more: "whoever burns loses more",
+};
+const BURNING_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long somebody burns after the last fire that touched them. Water puts it out.",
+    more: "dragons burn for longer",
+};
 const GROUND_BURNS: About = About {
     unit: "Share",
     least: 0.0,
@@ -5505,6 +6435,15 @@ const SPRINT: About = About {
     help: "How many times as fast with all its strength.",
     more: "strength makes dragons faster in level flight",
 };
+const STROLL_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How fast it flies to a side if the player doesn't also hold ahead.",
+    more: "dragons fly faster to a side",
+};
 const DIVE_SPEED: About =
     About { unit: "Speeds", least: 1.0, most: 80.0, whole: false, short: true, help: "The fastest dive.", more: "dives are faster" };
 const STOOP_SPEED: About = About {
@@ -5522,7 +6461,7 @@ const DRIFT_SPEED: About = About {
     most: 20.0,
     whole: false,
     short: true,
-    help: "How fast it goes to the side while it stands in the air.",
+    help: "How fast it moves at most while it stands in the air, without turning there.",
     more: "dragons slip to the side faster while they stand in the air",
 };
 const BACK_SPEED: About = About {
@@ -5560,6 +6499,51 @@ const SINK_SPEED: About = About {
     short: true,
     help: "How fast it sinks straight down.",
     more: "dragons go down faster",
+};
+const GLIDE_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How fast it glides without a key.",
+    more: "dragons glide faster while the player holds no key",
+};
+const GLIDES_ABOVE: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Without a key, whoever flies faster than this glides on, and whoever is slower stands in the air.",
+    more: "a dragon stops in the air earlier when the player lets go of the keys",
+};
+const SAGS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast it sinks while the player holds neither up nor down.",
+    more: "a dragon sinks faster while it glides or stands in the air",
+};
+const SAGS_FROM: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Slower than this it begins to sink when it slows down to stand in the air. Faster, it still flies, and that keeps it up.",
+    more: "it already begins to sink while it is still faster",
+};
+const SAGS_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Slower than this it sinks as fast as it does while it stands in the air.",
+    more: "it sinks at full speed while it is still faster",
 };
 const COASTS: About = About {
     unit: "Speeds",
@@ -5607,8 +6591,8 @@ const BEAT_ROOM: About = About {
     most: 30.0,
     whole: false,
     short: true,
-    help: "How far above the ground its wings need to be to beat.",
-    more: "dragons stay higher above the ground",
+    help: "Opponents keep this much room below them for their wings.",
+    more: "opponents stay higher above the ground",
 };
 const LANDS_BELOW: About = About {
     unit: "Sizes",
@@ -5772,6 +6756,51 @@ const SPINS: About = About {
     help: "How fast it turns around while it stands in the air, in its own time.",
     more: "dragons turn around faster while they stand in the air",
 };
+const FALTERS: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How hard it drops while a blow has taken its wings away.",
+    more: "a hard hit makes dragons drop faster",
+};
+const SLIPS_HARD: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How hard it drops while it stands in the air on one wing.",
+    more: "a dragon drops sooner when a cliff is in the way of a wing",
+};
+const SLUMPS_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast it drops at most while it stands in the air on one wing.",
+    more: "a dragon drops faster beside a cliff. Above about 5 it loses hold of itself on the ground",
+};
+const TOPPLES: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "How far the wing that still beats tips it over.",
+    more: "a dragon tips over more when one of its wings has no room",
+};
+const SQUEEZED: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of its speed it keeps while it presses against the land.",
+    more: "a dragon that presses against the land keeps more of its speed",
+};
 const HANGS_BELOW: About = About {
     unit: "Speeds",
     least: 0.0,
@@ -5796,8 +6825,8 @@ const DIVE_MARGIN: About = About {
     most: 50.0,
     whole: false,
     short: true,
-    help: "How far below its shoulders nothing should be when it pulls out of a dive.",
-    more: "dragons pull out of dives higher above the ground",
+    help: "How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
 };
 const NEAR_MARGIN: About = About {
     unit: "Sizes",
@@ -5805,8 +6834,8 @@ const NEAR_MARGIN: About = About {
     most: 50.0,
     whole: false,
     short: true,
-    help: "The same when it isn't in a dive.",
-    more: "dragons keep higher above ground and trees",
+    help: "How far below their shoulders opponents want nothing to be when they fly on level. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
 };
 const LOW_MARGIN: About = About {
     unit: "Sizes",
@@ -5814,8 +6843,17 @@ const LOW_MARGIN: About = About {
     most: 50.0,
     whole: false,
     short: true,
-    help: "The same when the player wants to go down.",
-    more: "dragons stay higher although the player goes down",
+    help: "How far below their shoulders opponents want nothing to be when they want to be low. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
+};
+const WING_ROOM: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How much room below its shoulders a wing takes for granted when it looks for something in its way.",
+    more: "a dragon takes more room below its wings for granted",
 };
 const WALK_STARTS: About = About {
     unit: "Weights",
@@ -5852,6 +6890,123 @@ const WALK_HALTS: About = About {
     short: true,
     help: "How hard it can stop in front of a rock.",
     more: "dragons stop shorter in front of rocks",
+};
+const WEIGHT_COUNTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 3.0,
+    whole: false,
+    short: true,
+    help: "To this power, the weight of the attacker against that of the other one counts.",
+    more: "a heavy dragon hurts a light one more, and a light one a heavy one less",
+};
+const WEIGHT_LEAST: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "The least that it counts.",
+    more: "small dragons hurt large ones more",
+};
+const WEIGHT_MOST: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "The most that it counts.",
+    more: "large dragons hurt small ones more",
+};
+const HEAD_SOFT: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much a hit on the head counts.",
+    more: "hits on the head hurt more",
+};
+const BODY_SOFT: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much a hit on the body or the neck counts.",
+    more: "hits on neck, chest and hips hurt more",
+};
+const WING_SOFT: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much a hit on a wing counts.",
+    more: "hits on a wing hurt more",
+};
+const TAIL_SOFT: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much a hit on the tail counts.",
+    more: "hits on the tail hurt more",
+};
+const HEALS_AFTER_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long after the last hit health begins to come back.",
+    more: "health comes back later",
+};
+const HEALS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long it takes from nothing until all of it is back.",
+    more: "health comes back more slowly",
+};
+const RESTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long someone who gave up needs until they can fight again.",
+    more: "whoever lost a fight stays out of the next one for longer",
+};
+const RISES_WITH: About = About {
+    unit: "Share",
+    least: 0.01,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "The share of its health that it has then.",
+    more: "whoever comes back into a fight is stronger",
+};
+const FOE_FORGOTTEN_BEYOND: About = About {
+    unit: "Sizes",
+    least: 1.0,
+    most: 10000.0,
+    whole: false,
+    short: true,
+    help: "Farther away than this, somebody no longer counts as whom it fights.",
+    more: "a dragon remembers whom it fights over a longer way",
+};
+const FOE_WATCHED_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 10000.0,
+    whole: false,
+    short: true,
+    help: "Nearer than this, its eyes stay on whom it fights.",
+    more: "a dragon looks at whom it fights from farther away",
 };
 const SEES_WITHIN: About = About {
     unit: "Radians",
@@ -6187,6 +7342,249 @@ const NEW_MASS: About = About {
     short: true,
     help: "How heavy it is, which also says how old it is. A hatchling has 625, and an adult 4913.",
     more: "a new dragon is older, larger and stronger",
+};
+const REACTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How late an opponent sees everything. People see something simple after 0.2 to 0.35 s.",
+    more: "opponents are easier to surprise",
+};
+const THINKS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.02,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How often it thinks again about what to do.",
+    more: "opponents change their minds less often",
+};
+const AIMS_WRONG: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far it aims wrong.",
+    more: "opponents miss more often",
+};
+const MIND_SEES: About = About {
+    unit: "Metres",
+    least: 1.0,
+    most: 10000.0,
+    whole: false,
+    short: false,
+    help: "Farther away than this it forgets the other one.",
+    more: "opponents go for someone who is farther away",
+};
+const WARNS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it shows itself and roars before it attacks.",
+    more: "players have more time before the first attack",
+};
+const SHOWS_AHEAD: About = About {
+    unit: "Sizes",
+    least: 1.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "How far in front of the other one it shows itself, in sizes of that one.",
+    more: "an opponent shows itself farther away",
+};
+const LIKES_CLIMB: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to be above the other one.",
+    more: "opponents gain height more often",
+};
+const LIKES_DIVE: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to come down on the other one.",
+    more: "opponents attack out of the height more often",
+};
+const LIKES_PRESS: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to stay behind the other one.",
+    more: "opponents stay behind the other one for longer",
+};
+const LIKES_ROUND: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to give up speed and come round.",
+    more: "opponents turn around sooner",
+};
+const LIKES_BREAK: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to get out of a tangle.",
+    more: "opponents break off sooner",
+};
+const KEEPS_PLAN: About = About {
+    unit: "Points",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much it likes to go on with what it does.",
+    more: "opponents change what they do less often",
+};
+const WANTS_ABOVE: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "How high above the other one it wants to be.",
+    more: "opponents climb higher before they dive",
+};
+const LOW_BELOW: About = About {
+    unit: "Sizes",
+    least: 0.1,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "Closer to the ground than this it tries to get higher.",
+    more: "opponents already try to get higher when they are farther from the ground",
+};
+const CLIMBS_IN_TURNS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How low it is, from 0 to 1, when it begins to climb in its turns.",
+    more: "opponents only climb in their turns when they are very low",
+};
+const ZOOMS_UP: About = About {
+    unit: "Slope",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How steeply it pulls up into a turn when it is fast.",
+    more: "opponents pull up more when they are too fast for a turn",
+};
+const TURNS_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.5,
+    most: 12.0,
+    whole: false,
+    short: true,
+    help: "How fast it flies in a tight turn. Slower is tighter.",
+    more: "opponents turn in wider bows",
+};
+const TIGHT_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "How close the other one must be for that.",
+    more: "opponents slow down for a turn when the other one is still far away",
+};
+const TIGHT_LATER: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "So many seconds later the other one must still be that close.",
+    more: "opponents look farther ahead before they slow down",
+};
+const DARTS_FARTHER: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How much farther away it dares to bite when it can throw itself there.",
+    more: "opponents bite from farther away with the help of a leap",
+};
+const TANGLES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it stays close to the other one until it has had enough.",
+    more: "opponents stay close for longer",
+};
+const HANGS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it hangs in front of someone on the ground and snaps.",
+    more: "opponents hang in front of someone on the ground for longer",
+};
+const HANGS_OFTEN: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How often it does that.",
+    more: "opponents more often hang in front of someone on the ground instead of only diving past",
+};
+const TAKES_BITES: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How many of the chances to bite that it sees it takes.",
+    more: "opponents bite more often",
+};
+const DODGES_BITES: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How many of the bites that it sees coming it dodges.",
+    more: "opponents are harder to hit",
+};
+const FLEES_BELOW: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "With less health than this it wants to live, and flees.",
+    more: "opponents give up earlier",
+};
+const GONE_BEYOND: About = About {
+    unit: "Metres",
+    least: 1.0,
+    most: 10000.0,
+    whole: false,
+    short: false,
+    help: "This far away from the other one, an opponent that fled is gone for good.",
+    more: "one can see an opponent that fled for longer",
 };
 const ROAST_SECONDS: About = About {
     unit: "Seconds",
@@ -6647,6 +8045,132 @@ const RETURN_SECONDS: About = About {
     help: "How long until another sheep joins a flock that lost some, if no dragon is near.",
     more: "flocks grow back more slowly",
 };
+const CRUISE_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.01,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How fast they swim about.",
+    more: "trout swim about faster",
+};
+const DART_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.01,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they dart away.",
+    more: "trout get away faster",
+};
+const DARTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long they can dart until they are out of breath.",
+    more: "trout dart farther",
+};
+const FISH_ROOM: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: false,
+    help: "How much room they like to keep between each other.",
+    more: "trout keep farther apart",
+};
+const FISH_FLEE: About = About {
+    unit: "Metres",
+    least: 0.1,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "How near a dragon may come until they flee.",
+    more: "trout flee earlier",
+};
+const FISH_STILL: About = About {
+    unit: "Metres",
+    least: 0.1,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "The same for a dragon that has been still for a while.",
+    more: "trout never quite get used to a dragon",
+};
+const FISH_USED_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long until they are used to a dragon that is still.",
+    more: "trout need longer to get used to a dragon",
+};
+const FISH_EXPECT: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How far ahead they expect a dragon to go on its way.",
+    more: "a dragon that flies towards them frightens trout earlier",
+};
+const HIDES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long they lie still near the ground after a fright.",
+    more: "trout stay near the ground for longer after a fright",
+};
+const RISES_EVERY: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long it is between two times that one of them takes something from the surface, when they are lively.",
+    more: "trout take less from the surface",
+};
+const LEAPS_EVERY: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long it is between two times that one of them jumps, when they are lively.",
+    more: "trout jump less often",
+};
+const QUIET_LONGER: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How many times as long that is around noon and at night.",
+    more: "around noon and at night trout feed and jump less often",
+};
+const LIVELY_MORNING: About = About {
+    unit: "HourOfDay",
+    least: 0.0,
+    most: 24.0,
+    whole: false,
+    short: true,
+    help: "When they are most lively in the morning.",
+    more: "trout are lively later in the morning",
+};
+const LIVELY_EVENING: About = About {
+    unit: "HourOfDay",
+    least: 0.0,
+    most: 24.0,
+    whole: false,
+    short: true,
+    help: "When they are most lively in the evening.",
+    more: "trout are lively later in the evening",
+};
 const WIND_SPEED: About = About {
     unit: "MetresPerSecond",
     least: 0.0,
@@ -6845,13 +8369,22 @@ const ROLLS_FASTER: About = About {
     help: "How quickly they lean into a turn.",
     more: "the young lean into turns quicker",
 };
-const SHARE_OF_ADULT: About = About {
-    unit: "Share",
-    least: 0.001,
-    most: 1.0,
+const PAINTING: About = About {
+    unit: "Count",
+    least: 0.0,
+    most: 5.0,
+    whole: true,
+    short: true,
+    help: "Its painting on the sheet of abilities, counted from the left.",
+    more: "it is a painting farther to the right",
+};
+const AGE_MASS: About = About {
+    unit: "Kilograms",
+    least: 100.0,
+    most: 4913.0,
     whole: false,
     short: true,
-    help: "How heavy it is, as a share of the weight of an adult.",
+    help: "How heavy it is. An adult has 4913 kg.",
     more: "it is older, larger and stronger",
 };
 const MOUSE_TURNS: About = About {
@@ -6898,6 +8431,15 @@ const DISTANCE_AT_FIRST: About = About {
     short: true,
     help: "How far away the camera is in the first picture.",
     more: "the first picture is taken from farther away",
+};
+const FOE_BACKS_OFF: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much farther behind the dragon the camera is while an opponent is close, so that both fit into the picture.",
+    more: "the camera is farther away in a fight",
 };
 const RUSH_CLOSES: About = About {
     unit: "Sizes",
@@ -6977,8 +8519,8 @@ const HELP_TURNS: About = About {
     most: 30.0,
     whole: false,
     short: true,
-    help: "How quickly the view turns to what the dragon hunts on foot.",
-    more: "the camera turns to the prey faster on foot",
+    help: "How much of its fastest turn it uses for each radian that is still missing.",
+    more: "the camera turns to the prey or the opponent more eagerly",
 };
 const HELP_TURNS_MOST: About = About {
     unit: "RadiansPerSecond",
@@ -6988,6 +8530,15 @@ const HELP_TURNS_MOST: About = About {
     short: true,
     help: "The fastest that it turns by itself.",
     more: "the camera may turn faster on its own",
+};
+const FOE_TURNS_MOST: About = About {
+    unit: "RadiansPerSecond",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "The fastest that it turns to the opponent while the player looks around.",
+    more: "the camera finds the opponent faster",
 };
 const GLANCE_PAW: About = About {
     unit: "Radians",
@@ -7015,6 +8566,60 @@ const CATCH_SECONDS: About = About {
     short: true,
     help: "How long it stays there after a catch, for one of the size of the model.",
     more: "the camera stays at the side for longer after a catch",
+};
+const HIT_TURNS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far the hardest hit turns the view to the side and down.",
+    more: "crashes throw the view farther to the side",
+};
+const HIT_TILTS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far the hardest hit tilts the picture.",
+    more: "crashes tilt the picture more",
+};
+const HIT_PUSHES: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How far the hardest hit pushes the camera from its place.",
+    more: "crashes push the camera farther",
+};
+const HIT_SWINGS: About = About {
+    unit: "PerSecond",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly it swings back after a hit.",
+    more: "the view swings back faster after a hit",
+};
+const HIT_CALMS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of each swing is lost. At 1 it doesn't swing at all.",
+    more: "the view stops swinging sooner after a hit",
+};
+const HIT_SHAKES: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much the hardest hit shakes the picture, next to a bite that takes a life.",
+    more: "crashes shake the picture more",
 };
 const FREE_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -7171,6 +8776,24 @@ const HINT_AGAIN: About = About {
     help: "Whoever saw it so long ago sees it again.",
     more: "a hint comes back later",
 };
+const WORD_STAYS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long a word about a fight stays. Some stay for up to three times as long.",
+    more: "words about a fight stay for longer",
+};
+const WORD_GOES: About = About {
+    unit: "Seconds",
+    least: 0.01,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long it takes to fade.",
+    more: "words about a fight fade more slowly",
+};
 const VERY_HUNGRY_BELOW: About = About {
     unit: "Share",
     least: 0.0,
@@ -7179,6 +8802,42 @@ const VERY_HUNGRY_BELOW: About = About {
     short: true,
     help: "How full a dragon is when it says again that it is hungry. The first time is when hunger begins to count.",
     more: "the second warning about hunger comes earlier",
+};
+const KEY_TAP_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.05,
+    most: 2.0,
+    whole: false,
+    short: true,
+    help: "How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key eats it.",
+    more: "one may hold E for longer and still drop the sheep",
+};
+const DODGE_WAITS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How long a dodge waits for its direction, because nobody presses two keys at the same moment.",
+    more: "a direction still counts that is pressed later, and dodges without one begin later",
+};
+const BITE_CALLS_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How near an opponent in front has to be for the bite to light up.",
+    more: "the bite lights up for opponents farther away",
+};
+const DODGE_CALLS_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "How near someone who bites has to be for the dodge to light up. Until the jaws shut, two that fly at each other come much closer.",
+    more: "the dodge warns earlier, and more often for nothing",
 };
 const MASTER: About = About {
     unit: "Gain",

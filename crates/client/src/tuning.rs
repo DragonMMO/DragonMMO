@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientDefinitions {
+    /// How the screen shows an ability. There is one entry for each name, in the order of the names.
+    pub abilities: Vec<Ability>,
     /// An age that a developer can try, from the youngest to the oldest.
     pub ages: Vec<Age>,
     /// How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age.
@@ -16,7 +18,9 @@ pub struct ClientDefinitions {
     pub help_lines: Vec<HelpLine>,
     /// When hints come and go.
     pub hint_times: HintTimes,
-    /// A slot of the hotbar, from left to right. It does something, says what it will do, or is empty.
+    /// How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here.
+    pub hotbar_feel: HotbarFeel,
+    /// A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet.
     pub hotbar_slots: Vec<HotbarSlot>,
     /// What a key does.
     pub key_bindings: Vec<KeyBinding>,
@@ -25,9 +29,24 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "bd317e00947f6936";
+pub const FINGERPRINT: &str = "b20d4b9d78b594f1";
 
-/// Everything that a key can do.
+/// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum AbilityName {
+    Bite,
+    Fire,
+    Fireball,
+    Dodge,
+    Roar,
+}
+
+#[allow(dead_code)]
+impl AbilityName {
+    pub const ALL: [Self; 5] = [Self::Bite, Self::Fire, Self::Fireball, Self::Dodge, Self::Roar];
+}
+
+/// Everything that a key can do, but for the abilities. Those are in the slots of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Action {
     Ahead,
@@ -38,11 +57,8 @@ pub enum Action {
     Sink,
     Fast,
     Slow,
-    Breathe,
     LookAround,
-    Hunt,
-    Drop,
-    Call,
+    Use,
     FreeCamera,
     Release,
     Mute,
@@ -54,7 +70,8 @@ pub enum Action {
     Load,
     FullScreen,
     WaitForScreen,
-    Go,
+    Opponent,
+    Part,
     Later,
     Earlier,
     Younger,
@@ -76,7 +93,7 @@ pub enum Action {
 
 #[allow(dead_code)]
 impl Action {
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 40] = [
         Self::Ahead,
         Self::Back,
         Self::ToTheLeft,
@@ -85,11 +102,8 @@ impl Action {
         Self::Sink,
         Self::Fast,
         Self::Slow,
-        Self::Breathe,
         Self::LookAround,
-        Self::Hunt,
-        Self::Drop,
-        Self::Call,
+        Self::Use,
         Self::FreeCamera,
         Self::Release,
         Self::Mute,
@@ -101,7 +115,8 @@ impl Action {
         Self::Load,
         Self::FullScreen,
         Self::WaitForScreen,
-        Self::Go,
+        Self::Opponent,
+        Self::Part,
         Self::Later,
         Self::Earlier,
         Self::Younger,
@@ -131,7 +146,10 @@ pub enum Key {
     KeyE,
     KeyF,
     KeyG,
+    KeyL,
     KeyM,
+    KeyO,
+    KeyP,
     KeyQ,
     KeyR,
     KeyS,
@@ -159,6 +177,7 @@ pub enum Key {
     Space,
     ControlLeft,
     ShiftLeft,
+    AltLeft,
     Escape,
     Minus,
     Equal,
@@ -180,14 +199,17 @@ pub enum Key {
 
 #[allow(dead_code)]
 impl Key {
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 55] = [
         Self::KeyA,
         Self::KeyC,
         Self::KeyD,
         Self::KeyE,
         Self::KeyF,
         Self::KeyG,
+        Self::KeyL,
         Self::KeyM,
+        Self::KeyO,
+        Self::KeyP,
         Self::KeyQ,
         Self::KeyR,
         Self::KeyS,
@@ -215,6 +237,7 @@ impl Key {
         Self::Space,
         Self::ControlLeft,
         Self::ShiftLeft,
+        Self::AltLeft,
         Self::Escape,
         Self::Minus,
         Self::Equal,
@@ -248,24 +271,25 @@ impl Situation {
     pub const ALL: [Self; 3] = [Self::Anywhere, Self::OnTheGround, Self::InTheAir];
 }
 
-/// What a slot of the hotbar does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum SlotAction {
-    Breathe,
-    Grab,
-}
-
-#[allow(dead_code)]
-impl SlotAction {
-    pub const ALL: [Self; 2] = [Self::Breathe, Self::Grab];
+/// How the screen shows an ability. There is one entry for each name, in the order of the names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ability {
+    /// Its name, which shows under the pointer.
+    pub caption: String,
+    /// What the help says about it, after the key.
+    pub ability_help: String,
+    /// Its painting on the sheet of abilities, counted from the left. With more of it, it is a painting farther to the
+    /// right.
+    pub painting: u32,
 }
 
 /// An age that a developer can try, from the youngest to the oldest.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Age {
-    /// How heavy it is, as a share of the weight of an adult. With more of it, it is older, larger and stronger.
-    pub share_of_adult: f32,
+    /// How heavy it is. An adult has 4913 kg. With more of it, it is older, larger and stronger.
+    pub age_mass: f32,
 }
 
 /// How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age.
@@ -285,6 +309,10 @@ pub struct CameraFeel {
     /// How far away the camera is in the first picture. In Sizes: lengths of the dragon's trunk, so the same number
     /// fits every age. An adult's is 1.7 m. With more of it, the first picture is taken from farther away.
     pub distance_at_first: f32,
+    /// How much farther behind the dragon the camera is while an opponent is close, so that both fit into the picture.
+    /// In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of
+    /// it, the camera is farther away in a fight.
+    pub foe_backs_off: f32,
     /// How much closer it comes in a dive, which makes that feel fast. In Sizes: lengths of the dragon's trunk, so the
     /// same number fits every age. An adult's is 1.7 m. With more of it, a dive brings the camera closer.
     pub rush_closes: f32,
@@ -303,11 +331,14 @@ pub struct CameraFeel {
     /// How quickly the camera learns how fast the dragon is. With more of it, the camera follows changes of speed
     /// sooner.
     pub speed_follows: f32,
-    /// How quickly the view turns to what the dragon hunts on foot. With more of it, the camera turns to the prey
-    /// faster on foot.
+    /// How much of its fastest turn it uses for each radian that is still missing. With more of it, the camera turns to
+    /// the prey or the opponent more eagerly.
     pub help_turns: f32,
     /// The fastest that it turns by itself. With more of it, the camera may turn faster on its own.
     pub help_turns_most: f32,
+    /// The fastest that it turns to the opponent while the player looks around. With more of it, the camera finds the
+    /// opponent faster.
+    pub foe_turns_most: f32,
     /// How far it goes to the side to show what a paw holds. With more of it, the camera shows a sheep in a paw more
     /// from the side.
     pub glance_paw: f32,
@@ -317,6 +348,22 @@ pub struct CameraFeel {
     /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
     /// the side for longer after a catch.
     pub catch_seconds: f32,
+    /// How far the hardest hit turns the view to the side and down. With more of it, crashes throw the view farther to
+    /// the side.
+    pub hit_turns: f32,
+    /// How far the hardest hit tilts the picture. With more of it, crashes tilt the picture more.
+    pub hit_tilts: f32,
+    /// How far the hardest hit pushes the camera from its place. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, crashes push the camera farther.
+    pub hit_pushes: f32,
+    /// How quickly it swings back after a hit. With more of it, the view swings back faster after a hit.
+    pub hit_swings: f32,
+    /// How much of each swing is lost. At 1 it doesn't swing at all. With more of it, the view stops swinging sooner
+    /// after a hit.
+    pub hit_calms: f32,
+    /// How much the hardest hit shakes the picture, next to a bite that takes a life. With more of it, crashes shake
+    /// the picture more.
+    pub hit_shakes: f32,
     /// How fast the free camera flies at first. With more of it, the free camera begins faster.
     pub free_speed: f64,
     /// How that changes with each step of the wheel. With more of it, the wheel changes the speed of the free camera
@@ -366,6 +413,8 @@ pub struct HelpLine {
     pub says: Option<String>,
     /// Whether it belongs to the heading above.
     pub indented: bool,
+    /// Whether the keys of the hotbar come after it, with what is in their slots.
+    pub lists_abilities: bool,
     /// Whether only builds for development show it.
     pub helps_developers: bool,
 }
@@ -382,23 +431,46 @@ pub struct HintTimes {
     pub hint_goes: f32,
     /// Whoever saw it so long ago sees it again. With more of it, a hint comes back later.
     pub hint_again: f32,
+    /// How long a word about a fight stays. Some stay for up to three times as long. With more of it, words about a
+    /// fight stay for longer.
+    pub word_stays: f32,
+    /// How long it takes to fade. With more of it, words about a fight fade more slowly.
+    pub word_goes: f32,
     /// How full a dragon is when it says again that it is hungry. The first time is when hunger begins to count. With
     /// more of it, the second warning about hunger comes earlier.
     pub very_hungry_below: f32,
 }
 
-/// A slot of the hotbar, from left to right. It does something, says what it will do, or is empty.
+/// How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HotbarFeel {
+    /// How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key
+    /// eats it. With more of it, one may hold E for longer and still drop the sheep.
+    pub key_tap_seconds: f32,
+    /// How long a dodge waits for its direction, because nobody presses two keys at the same moment. With more of it, a
+    /// direction still counts that is pressed later, and dodges without one begin later.
+    pub dodge_waits: f32,
+    /// How near an opponent in front has to be for the bite to light up. In Sizes: lengths of the dragon's trunk, so
+    /// the same number fits every age. An adult's is 1.7 m. With more of it, the bite lights up for opponents farther
+    /// away.
+    pub bite_calls_within: f32,
+    /// How near someone who bites has to be for the dodge to light up. Until the jaws shut, two that fly at each other
+    /// come much closer. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
+    /// m. With more of it, the dodge warns earlier, and more often for nothing.
+    pub dodge_calls_within: f32,
+}
+
+/// A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HotbarSlot {
-    /// What is written on it: the key.
-    pub slot_key: Option<String>,
-    /// Its name, which shows under the pointer.
-    pub caption: Option<String>,
-    /// Its name while the dragon carries a sheep, if that is another one.
-    pub caption_while_carrying: Option<String>,
-    /// What it does.
-    pub slot_action: Option<SlotAction>,
+    /// Its key. Nothing else uses that.
+    pub slot_key: Key,
+    /// What is written on that key.
+    pub slot_label: String,
+    /// The ability in it.
+    pub holds: Option<AbilityName>,
 }
 
 /// What a key does.
@@ -409,8 +481,6 @@ pub struct KeyBinding {
     pub does: Action,
     /// The keys that do it, each on its own.
     pub keys: Vec<Key>,
-    /// The place that Go leads to.
-    pub goes_to: Option<String>,
     /// Whether only builds for development have it.
     pub for_developers: bool,
 }

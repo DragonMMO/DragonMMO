@@ -1,4 +1,4 @@
-//! The land as textures, and which of its patches to draw how finely.
+//! What the ground looks like, and which patches of the land to draw how finely.
 
 use std::io;
 use std::path::Path;
@@ -6,33 +6,29 @@ use std::path::Path;
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4, Vec4Swizzles};
 use rayon::prelude::*;
-use world::island::{GROUND_SIDE, HALF, Island, SIDE, SIZE};
-use world::nature::{Nature, Sort, crown};
+use world::island::{HALF, Island};
+use world::tile::{RANGES, TILE};
+use world::tiles::TILES;
 
 use crate::gpu::{Gpu, Texture};
+use crate::mosaic::Mosaic;
+use crate::smaller::{mean_bytes, smaller};
 
-/// Heights in the texture run from this to `LOW + SPAN`, as in `shared.wgsl`.
-const LOW: f32 = -80.0;
-const SPAN: f32 = 1280.0;
 /// Squares in a row of a patch.
 const GRID: u32 = 64;
-/// Patches of the coarsest kind in a row, and how often they can be cut into four.
-const ROOTS: usize = 8;
+/// How often a patch of the coarsest kind can be cut into four.
 const LEVELS: usize = 5;
-/// Metres of the finest patch.
-const LEAF: usize = SIZE / (ROOTS << (LEVELS - 1));
-const LEAVES: usize = ROOTS << (LEVELS - 1);
-/// Side of the maps for woods.
-const CANOPY: usize = SIZE / 4;
+/// Metres of the finest patch, and how many there are in a row of the world. Those of the coarsest kind.
+const LEAF: usize = TILE / RANGES;
+const LEAVES: usize = TILES * RANGES;
+const ROOTS: usize = LEAVES >> (LEVELS - 1);
+/// Side of the map of turf on the rock blocks.
 const PATCH: usize = 512;
 /// Side of the texture with noise.
 const NOISE: usize = 256;
 
 pub struct Land {
-    pub heights: Texture,
-    pub normals: Texture,
-    pub ground: Texture,
-    pub canopy: Texture,
+    pub mosaic: Mosaic,
     pub patch: Texture,
     /// Its corner as x and z, and its side.
     pub patch_area: [f32; 4],
@@ -77,36 +73,6 @@ pub const SQUARE: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
     attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32, 2 => Float32x2],
 };
 
-fn half(of: usize) -> usize {
-    (of / 2).max(1)
-}
-
-/// Averages squares of 2 × 2 until one is left. The first one is the full size.
-fn smaller<T: Copy + Send + Sync>(first: Vec<T>, side: usize, count: usize, mean: fn([T; 4]) -> T) -> Vec<(usize, Vec<T>)> {
-    let mut all = vec![(side, first)];
-    while all.len() < count {
-        let (side, last) = &all[all.len() - 1];
-        let next = half(*side);
-        let mut values = vec![last[0]; next * next];
-        values.par_chunks_mut(next).enumerate().for_each(|(z, row)| {
-            for (x, value) in row.iter_mut().enumerate() {
-                let at = |i: usize, j: usize| last[(z * 2 + j).min(side - 1) * side + (x * 2 + i).min(side - 1)];
-                *value = mean([at(0, 0), at(1, 0), at(0, 1), at(1, 1)]);
-            }
-        });
-        all.push((next, values));
-    }
-    all
-}
-
-fn mean_bytes<const N: usize>(of: [[u8; N]; 4]) -> [u8; N] {
-    std::array::from_fn(|i| ((of.iter().map(|v| u32::from(v[i])).sum::<u32>() + 2) / 4) as u8)
-}
-
-fn mean_signed(of: [[i8; 2]; 4]) -> [i8; 2] {
-    std::array::from_fn(|i| (of.iter().map(|v| i32::from(v[i])).sum::<i32>() / 4) as i8)
-}
-
 fn put<T: Pod>(gpu: &Gpu, to: &Texture, layer: u32, levels: &[(usize, Vec<T>)]) {
     for (mip, (side, values)) in levels.iter().enumerate() {
         gpu.upload(&to.texture, mip as u32, layer, [*side as u32; 2], bytemuck::cast_slice(values));
@@ -132,36 +98,7 @@ fn as_layers(texture: &mut Texture) {
 }
 
 impl Land {
-    pub fn load(gpu: &Gpu, assets: &Path, island: &Island, nature: &Nature) -> io::Result<Self> {
-        let raw: Vec<u16> = (island.heights.par_iter()).map(|h| ((h - LOW) / SPAN * 65535.0).round().clamp(0.0, 65535.0) as u16).collect();
-        let levels = smaller(raw, SIDE, 7, |of| (of.iter().map(|&h| u32::from(h)).sum::<u32>() / 4) as u16);
-        let heights = square_texture(gpu, "heights", SIDE, 1, levels.len(), wgpu::TextureFormat::R16Unorm);
-        put(gpu, &heights, 0, &levels);
-
-        let mut raw = vec![[0i8; 2]; SIZE * SIZE];
-        raw.par_chunks_mut(SIZE).enumerate().for_each(|(z, row)| {
-            for (x, value) in row.iter_mut().enumerate() {
-                let i = z * SIDE + x;
-                let h = &island.heights;
-                let (a, b, c, d) = (h[i], h[i + 1], h[i + SIDE], h[i + SIDE + 1]);
-                let n = Vec3::new((a + c - b - d) / 2.0, 1.0, (a + b - c - d) / 2.0).normalize();
-                *value = [(n.x * 127.0).round() as i8, (n.z * 127.0).round() as i8];
-            }
-        });
-        let levels = smaller(raw, SIZE, 12, mean_signed);
-        let normals = square_texture(gpu, "normals", SIZE, 1, levels.len(), wgpu::TextureFormat::Rg8Snorm);
-        put(gpu, &normals, 0, &levels);
-
-        let mut ground = square_texture(gpu, "ground", GROUND_SIDE, 2, 11, wgpu::TextureFormat::Rgba8Unorm);
-        for layer in 0..2 {
-            let raw: Vec<[u8; 4]> = (island.ground.par_iter()).map(|shares| std::array::from_fn(|i| shares[layer * 4 + i])).collect();
-            put(gpu, &ground, layer as u32, &smaller(raw, GROUND_SIDE, 11, mean_bytes));
-        }
-        as_layers(&mut ground);
-
-        let canopy = square_texture(gpu, "canopy", CANOPY, 1, 1, wgpu::TextureFormat::Rgba8Unorm);
-        put(gpu, &canopy, 0, &[(CANOPY, cover(island, nature))]);
-
+    pub fn load(gpu: &Gpu, assets: &Path, island: &Island) -> io::Result<Self> {
         let (patch_area, tops) = tops(island);
         let patch = square_texture(gpu, "patch", PATCH, 1, 1, wgpu::TextureFormat::R32Float);
         put(gpu, &patch, 0, &[(PATCH, tops)]);
@@ -183,10 +120,7 @@ impl Land {
             })
             .collect();
         Ok(Self {
-            heights,
-            normals,
-            ground,
-            canopy,
+            mosaic: Mosaic::new(gpu),
             patch,
             patch_area,
             colors,
@@ -223,6 +157,9 @@ impl Land {
         to: &mut Vec<Square>,
     ) {
         let [bottom, top] = self.ranges[level][z * (LEAVES >> level) + x];
+        if bottom > top {
+            return;
+        }
         let side = (LEAF << level) as f32;
         let low = Vec3::new(x as f32 * side - HALF, bottom, z as f32 * side - HALF) - eye;
         let high = low + Vec3::new(side, top - bottom, side);
@@ -248,26 +185,29 @@ impl Land {
             return false;
         }
         let at = |v: f32| ((v + HALF) / LEAF as f32).max(0.0) as usize;
-        self.ranges[0][at(corner.y) * LEAVES + at(corner.x)][0] > 2.0
+        let [low, high] = self.ranges[0][at(corner.y) * LEAVES + at(corner.x)];
+        low <= high && low > 2.0
     }
 }
 
+/// Where there is no land, the lowest point is above the highest one.
+const NOTHING: [f32; 2] = [f32::MAX, f32::MIN];
+
 fn ranges(island: &Island) -> Vec<Vec<[f32; 2]>> {
-    let finest = (0..LEAVES * LEAVES)
-        .into_par_iter()
-        .map(|i| {
-            let (x, z) = (i % LEAVES * LEAF, i / LEAVES * LEAF);
-            let rows = (z..=z + LEAF).flat_map(|z| &island.heights[z * SIDE + x..=z * SIDE + x + LEAF]);
-            rows.fold([f32::MAX, f32::MIN], |[low, high], &h| [low.min(h), high.max(h)])
-        })
-        .collect();
+    let mut finest = vec![NOTHING; LEAVES * LEAVES];
+    for tile in island.tiles.known().iter().filter(|tile| tile.at.scale == 0) {
+        let [x, z] = [tile.at.column, tile.at.row].map(|i| (i32::from(i) + TILES as i32 / 2) as usize * RANGES);
+        for (i, range) in tile.ranges.iter().enumerate() {
+            finest[(z + i / RANGES) * LEAVES + x + i % RANGES] = *range;
+        }
+    }
     let mut all: Vec<Vec<[f32; 2]>> = vec![finest];
     for level in 1..LEVELS {
         let (side, below) = (LEAVES >> level, &all[level - 1]);
         let next = (0..side * side).map(|i| {
             let (x, z) = (i % side * 2, i / side * 2);
             let four = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| below[(z + j) * side * 2 + x + i]);
-            four.iter().fold([f32::MAX, f32::MIN], |[low, high], of| [low.min(of[0]), high.max(of[1])])
+            four.iter().fold(NOTHING, |[low, high], of| [low.min(of[0]), high.max(of[1])])
         });
         all.push(next.collect());
     }
@@ -305,83 +245,6 @@ fn noises() -> Vec<[u8; 4]> {
         }
     }
     all
-}
-
-/// How much leaves cover the sky, their height in steps of 64 m / 255, how warm the rock is, and
-/// how much a place is a hollow, where 128 is even.
-fn cover(island: &Island, nature: &Nature) -> Vec<[u8; 4]> {
-    let mut open = vec![1.0f32; CANOPY * CANOPY];
-    let mut high = vec![0.0f32; CANOPY * CANOPY];
-    let cell = SIZE as f32 / CANOPY as f32;
-    for object in &island.objects {
-        let kind = &nature.objects[usize::from(object.kind)];
-        let Some(wide) = crown(kind.sort) else { continue };
-        let share = match kind.sort {
-            Sort::Grand => 0.75,
-            Sort::Pine => 0.62,
-            Sort::Young => 0.35,
-            _ => 0.72,
-        };
-        let height = kind.height * object.scale;
-        let radius = height * wide + cell * 0.6;
-        let at = [0, 2].map(|i| (object.position[i] + HALF) / cell - 0.5);
-        let around = |c: f32| {
-            let low = (c - radius / cell).ceil().max(0.0) as usize;
-            low..=((c + radius / cell).floor().max(0.0) as usize).min(CANOPY - 1)
-        };
-        for z in around(at[1]) {
-            for x in around(at[0]) {
-                let far = (x as f32 - at[0]).hypot(z as f32 - at[1]) * cell / radius;
-                if far < 1.0 {
-                    let i = z * CANOPY + x;
-                    open[i] *= 1.0 - share * (1.0 - far * far);
-                    high[i] = high[i].max(height * 0.8);
-                }
-            }
-        }
-    }
-    let hollow = hollows(island);
-    (0..CANOPY * CANOPY)
-        .into_par_iter()
-        .map(|i| {
-            let p = Vec2::new((i % CANOPY) as f32 + 0.5, (i / CANOPY) as f32 + 0.5) * cell - HALF;
-            // The rock around the lookout is grey.
-            let eye = island.info.lookout.eye;
-            let grey = 1.0 - ((p.distance(Vec2::new(eye.x as f32, eye.z as f32)) - 120.0) / 120.0).clamp(0.0, 1.0);
-            let warm = island.info.warm.iter().map(|warm| warm.at(p)).fold(0.0, f32::max) * (1.0 - grey);
-            let hollow = (hollow[i] / 24.0 * 127.0 + 128.0).clamp(0.0, 255.0);
-            [((1.0 - open[i]) * 255.0) as u8, (high[i] * 4.0).min(255.0) as u8, (warm * 255.0) as u8, hollow as u8]
-        })
-        .collect()
-}
-
-/// Metres that the land around stands above each place, at two distances.
-fn hollows(island: &Island) -> Vec<f32> {
-    let step = SIZE / CANOPY;
-    let mut land: Vec<f32> = (0..CANOPY * CANOPY)
-        .into_par_iter()
-        .map(|i| island.heights[(i / CANOPY * step + step / 2) * SIDE + i % CANOPY * step + step / 2])
-        .collect();
-    let blur = |from: &[f32], reach: isize| {
-        let pass = |from: &[f32]| {
-            let mut to = vec![0.0; from.len()];
-            to.par_chunks_mut(CANOPY).enumerate().for_each(|(x, column)| {
-                let get = |z: isize| from[z.clamp(0, CANOPY as isize - 1) as usize * CANOPY + x];
-                let mut sum: f32 = (-reach..=reach).map(get).sum();
-                for (z, value) in column.iter_mut().enumerate() {
-                    *value = sum / (2 * reach + 1) as f32;
-                    sum += get(z as isize + reach + 1) - get(z as isize - reach);
-                }
-            });
-            to
-        };
-        pass(&pass(from))
-    };
-    let (near, wide) = (blur(&land, 4), blur(&blur(&land, 16), 16));
-    for (i, h) in land.iter_mut().enumerate() {
-        *h = (near[i] - *h) + (wide[i] - near[i]) * 0.35;
-    }
-    land
 }
 
 /// Heights of the turf on the rock blocks: -100 beside them, and -1000 on their walls.
@@ -470,12 +333,6 @@ fn mean_shape(of: [[u8; 4]; 4]) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn smaller_versions_keep_the_mean() {
-        let levels = smaller(vec![[0u8, 100], [100, 100], [200, 100], [100, 100]], 2, 2, mean_bytes);
-        assert_eq!(levels[1], (1, vec![[100, 100]]));
-    }
 
     #[test]
     fn lost_bumps_make_ground_rougher() {

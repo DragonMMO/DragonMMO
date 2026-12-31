@@ -8,13 +8,23 @@ use serde::{Deserialize, Serialize};
 pub struct Definitions {
     /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
     pub aiming: Aiming,
+    /// How dragons bite, and what their jaws find.
+    pub biting: Biting,
     /// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
     pub carcass: Carcass,
+    /// What it costs to fly into something.
+    pub crash_harm: CrashHarm,
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
     pub diet: Diet,
+    /// How a dragon throws itself aside with one hard beat of its wings.
+    pub dodging: Dodging,
+    /// When a dragon goes to the water, and which water it goes to.
+    pub drinking: Drinking,
     /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
     /// Smaller dragons breathe less far and for a shorter time.
     pub fire_breath: FireBreath,
+    /// What fire does to other dragons.
+    pub fire_harm: FireHarm,
     /// How fire goes on by itself, through grass and trees.
     pub fire_spread: FireSpread,
     /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
@@ -22,6 +32,8 @@ pub struct Definitions {
     pub flight_feel: FlightFeel,
     /// A flock and its pasture.
     pub flocks: Vec<Flock>,
+    /// Who gets how much of a hit, and how a dragon recovers.
+    pub healing: Healing,
     /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
     pub hunting: Hunting,
     /// One key pose. There is one for each name, in the order of the names.
@@ -30,6 +42,8 @@ pub struct Definitions {
     pub lookout_dragons: Vec<LookoutDragon>,
     /// The dragon that a new player gets.
     pub new_dragon: NewDragon,
+    /// How a dragon without a player fights. All that makes an opponent good or bad is here.
+    pub opponent_mind: OpponentMind,
     /// A small plant that the renderer scatters around the camera.
     pub plants: Vec<Plant>,
     /// How fire turns a sheep into a better meal, and into a worse one.
@@ -41,6 +55,11 @@ pub struct Definitions {
     /// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
     /// may come closer, and faster ones seem nearer.
     pub sheep_life: SheepLife,
+    /// A shoal and its water.
+    pub shoals: Vec<Shoal>,
+    /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower.
+    /// Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
+    pub trout_life: TroutLife,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
     pub weather: Weather,
     /// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.
@@ -50,7 +69,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "d5926f8a0ae179e9";
+pub const FINGERPRINT: &str = "c9d3906fb5da09ad";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -149,6 +168,39 @@ pub struct Aiming {
     pub looks_below_flight: f32,
 }
 
+/// How dragons bite, and what their jaws find.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Biting {
+    /// What a bite does. How heavy both are and where it hits come on top of that. With more of it, bites hurt more.
+    pub bite_damage: f32,
+    /// How long after a bite began the next one can begin. With more of it, dragons bite less often.
+    pub bite_again_seconds: f32,
+    /// The jaws go to whoever is no farther than this beside where the player looks. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the jaws also go for someone who
+    /// is farther beside where the player looks.
+    pub bite_helps_within: f32,
+    /// Without anyone there, they go to whoever is no farther than this beside the way that the dragon points. In
+    /// Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it,
+    /// the jaws find someone in front of the dragon more easily, wherever the player looks.
+    pub bite_front_within: f32,
+    /// Whoever is this close to the jaws when they shut is hurt. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, bites hit more easily.
+    pub bite_wide: f32,
+    /// How long it draws back its head before it darts out. Others can see that. In Paces: the dragon's own time, so
+    /// the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, others have
+    /// more time to get away from a bite.
+    pub winds_up: f32,
+    /// How long the jaws are on their way. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, bites arrive later, so others are more often
+    /// somewhere else by then.
+    pub lunges: f32,
+    /// A press counts from this long before the jaws are ready. With more of it, pressing the key too early counts more
+    /// often.
+    pub presses_early: f32,
+}
+
 /// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -179,6 +231,26 @@ pub struct Carcass {
     /// How long one lies there that lived through its fall, before it runs. With more of it, a sheep that was dropped
     /// lies there for longer.
     pub gets_up_seconds: f32,
+}
+
+/// What it costs to fly into something.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct CrashHarm {
+    /// Nothing happens to whoever flies into something more slowly than this. In Speeds: the dragon's own speed, so the
+    /// same number fits every age. An adult's is 4.1 m/s. With more of it, only harder crashes hurt.
+    pub crash_begins: f32,
+    /// So fast, a crash does its full damage. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, fast crashes hurt less.
+    pub crash_full: f32,
+    /// What a crash at that speed does. With more of it, crashes hurt more.
+    pub crash_damage: f32,
+    /// How much of that water does. With more of it, flying into water hurts more.
+    pub water_softer: f32,
+    /// The share of its health that no crash can take. With more of it, a dragon that has crashed often is still better
+    /// off.
+    pub crash_leaves: f32,
 }
 
 /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
@@ -216,9 +288,46 @@ pub struct Diet {
     /// The share of its water that a dragon uses in a second at full flame, besides the usual. With more of it,
     /// breathing fire makes thirsty faster.
     pub fire_dries: f32,
-    /// How long it takes to drink from empty to full while it swims in fresh water. With more of it, a dragon has to
-    /// stay in the water for longer.
+    /// How long an empty dragon has to have its lips in fresh water until it has drunk enough. With more of it,
+    /// drinking takes longer.
     pub drink_seconds: f32,
+}
+
+/// How a dragon throws itself aside with one hard beat of its wings.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Dodging {
+    /// How fast it throws itself aside. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dragons throw themselves farther.
+    pub dodge_speed: f32,
+    /// How long until it can do that again. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, dragons can dodge less often.
+    pub dodge_again: f32,
+    /// How long no jaws catch it after that. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, dodging at about the right moment is enough.
+    pub dodge_safe: f32,
+    /// What it costs of its strength. With more of it, dodging tires more.
+    pub dodge_costs: f32,
+}
+
+/// When a dragon goes to the water, and which water it goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Drinking {
+    /// A dragon with more water than this doesn't want any. With more of it, a dragon that is nearly full still drinks.
+    pub thirsty_below: f32,
+    /// How far from the middle of the picture the water may be. With more of it, a dragon also goes to water that is
+    /// farther beside the picture.
+    pub drink_sees_within: f32,
+    /// It gives up when it is on its way to the water for longer than this. In Paces: the dragon's own time, so the
+    /// same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a dragon tries
+    /// for longer to get to the water.
+    pub drink_gives_up: f32,
+    /// How long nobody drinks after something hurt them. With more of it, a dragon that was hurt waits longer until it
+    /// drinks.
+    pub drink_scared: f32,
 }
 
 /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
@@ -281,6 +390,20 @@ pub struct FireBreath {
     pub helps_until: f32,
 }
 
+/// What fire does to other dragons.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct FireHarm {
+    /// What each second in the middle of a jet does. With more of it, fire hurts more.
+    pub fire_damage: f32,
+    /// What each second does while somebody burns after that. With more of it, whoever burns loses more.
+    pub burning_damage: f32,
+    /// How long somebody burns after the last fire that touched them. Water puts it out. With more of it, dragons burn
+    /// for longer.
+    pub burning_seconds: f32,
+}
+
 /// How fire goes on by itself, through grass and trees.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -338,15 +461,18 @@ pub struct FlightFeel {
     pub level_speed: f32,
     /// How many times as fast with all its strength. With more of it, strength makes dragons faster in level flight.
     pub sprint: f32,
+    /// How fast it flies to a side if the player doesn't also hold ahead. In Speeds: the dragon's own speed, so the
+    /// same number fits every age. An adult's is 4.1 m/s. With more of it, dragons fly faster to a side.
+    pub stroll_speed: f32,
     /// The fastest dive. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s.
     /// With more of it, dives are faster.
     pub dive_speed: f32,
     /// The fastest dive with all its strength. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dives with strength are faster.
     pub stoop_speed: f32,
-    /// How fast it goes to the side while it stands in the air. In Speeds: the dragon's own speed, so the same number
-    /// fits every age. An adult's is 4.1 m/s. With more of it, dragons slip to the side faster while they stand in the
-    /// air.
+    /// How fast it moves at most while it stands in the air, without turning there. In Speeds: the dragon's own speed,
+    /// so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons slip to the side faster while
+    /// they stand in the air.
     pub drift_speed: f32,
     /// How fast it goes back. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1
     /// m/s. With more of it, dragons fly backwards faster.
@@ -360,6 +486,25 @@ pub struct FlightFeel {
     /// How fast it sinks straight down. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dragons go down faster.
     pub sink_speed: f32,
+    /// How fast it glides without a key. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dragons glide faster while the player holds no key.
+    pub glide_speed: f32,
+    /// Without a key, whoever flies faster than this glides on, and whoever is slower stands in the air. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, a dragon stops in
+    /// the air earlier when the player lets go of the keys.
+    pub glides_above: f32,
+    /// How fast it sinks while the player holds neither up nor down. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon sinks faster while it glides or stands
+    /// in the air.
+    pub sags: f32,
+    /// Slower than this it begins to sink when it slows down to stand in the air. Faster, it still flies, and that
+    /// keeps it up. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With
+    /// more of it, it already begins to sink while it is still faster.
+    pub sags_from: f32,
+    /// Slower than this it sinks as fast as it does while it stands in the air. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, it sinks at full speed while it is still
+    /// faster.
+    pub sags_fully: f32,
     /// How much slower it wants to be at any moment without a key. In Speeds: the dragon's own speed, so the same
     /// number fits every age. An adult's is 4.1 m/s. With more of it, dragons stop sooner without a key.
     pub coasts: f32,
@@ -377,8 +522,8 @@ pub struct FlightFeel {
     pub steepest_dive: f32,
     /// The steepest way up. With more of it, climbs are steeper.
     pub steepest_climb: f32,
-    /// How far above the ground its wings need to be to beat. In Sizes: lengths of the dragon's trunk, so the same
-    /// number fits every age. An adult's is 1.7 m. With more of it, dragons stay higher above the ground.
+    /// Opponents keep this much room below them for their wings. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, opponents stay higher above the ground.
     pub beat_room: f32,
     /// From how far above the ground on it gets ready to land. In Sizes: lengths of the dragon's trunk, so the same
     /// number fits every age. An adult's is 1.7 m. With more of it, landings begin higher up.
@@ -426,22 +571,43 @@ pub struct FlightFeel {
     /// How fast it turns around while it stands in the air, in its own time. With more of it, dragons turn around
     /// faster while they stand in the air.
     pub spins: f32,
+    /// How hard it drops while a blow has taken its wings away. With more of it, a hard hit makes dragons drop faster.
+    pub falters: f32,
+    /// How hard it drops while it stands in the air on one wing. With more of it, a dragon drops sooner when a cliff is
+    /// in the way of a wing.
+    pub slips_hard: f32,
+    /// How fast it drops at most while it stands in the air on one wing. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon drops faster beside a cliff. Above about
+    /// 5 it loses hold of itself on the ground.
+    pub slumps_speed: f32,
+    /// How far the wing that still beats tips it over. With more of it, a dragon tips over more when one of its wings
+    /// has no room.
+    pub topples: f32,
+    /// How much of its speed it keeps while it presses against the land. With more of it, a dragon that presses against
+    /// the land keeps more of its speed.
+    pub squeezed: f32,
     /// Below this speed it stands in the air. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dragons hang below their wings up to a higher speed.
     pub hangs_below: f32,
     /// Above this speed it flies. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is
     /// 4.1 m/s. With more of it, dragons need more speed to fly with their body level.
     pub flies_above: f32,
-    /// How far below its shoulders nothing should be when it pulls out of a dive. In Sizes: lengths of the dragon's
-    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons pull out of dives higher
-    /// above the ground.
+    /// How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after
+    /// that themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
+    /// m. With more of it, opponents stay farther away from the ground.
     pub dive_margin: f32,
-    /// The same when it isn't in a dive. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
-    /// adult's is 1.7 m. With more of it, dragons keep higher above ground and trees.
+    /// How far below their shoulders opponents want nothing to be when they fly on level. Players look after that
+    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, opponents stay farther away from the ground.
     pub near_margin: f32,
-    /// The same when the player wants to go down. In Sizes: lengths of the dragon's trunk, so the same number fits
-    /// every age. An adult's is 1.7 m. With more of it, dragons stay higher although the player goes down.
+    /// How far below their shoulders opponents want nothing to be when they want to be low. Players look after that
+    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, opponents stay farther away from the ground.
     pub low_margin: f32,
+    /// How much room below its shoulders a wing takes for granted when it looks for something in its way. In Sizes:
+    /// lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, a dragon
+    /// takes more room below its wings for granted.
+    pub wing_room: f32,
     /// The most that it speeds up on the ground. With more of it, dragons start to run faster.
     pub walk_starts: f32,
     /// The most that it slows down on the ground. With more of it, dragons stop sooner on the ground.
@@ -471,6 +637,44 @@ pub struct Flock {
     pub ewes: u32,
     /// How many lambs the flock has when it is complete. With more of it, there are more lambs.
     pub lambs: u32,
+}
+
+/// Who gets how much of a hit, and how a dragon recovers.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Healing {
+    /// To this power, the weight of the attacker against that of the other one counts. With more of it, a heavy dragon
+    /// hurts a light one more, and a light one a heavy one less.
+    pub weight_counts: f32,
+    /// The least that it counts. With more of it, small dragons hurt large ones more.
+    pub weight_least: f32,
+    /// The most that it counts. With more of it, large dragons hurt small ones more.
+    pub weight_most: f32,
+    /// How much a hit on the head counts. With more of it, hits on the head hurt more.
+    pub head_soft: f32,
+    /// How much a hit on the body or the neck counts. With more of it, hits on neck, chest and hips hurt more.
+    pub body_soft: f32,
+    /// How much a hit on a wing counts. With more of it, hits on a wing hurt more.
+    pub wing_soft: f32,
+    /// How much a hit on the tail counts. With more of it, hits on the tail hurt more.
+    pub tail_soft: f32,
+    /// How long after the last hit health begins to come back. With more of it, health comes back later.
+    pub heals_after_seconds: f32,
+    /// How long it takes from nothing until all of it is back. With more of it, health comes back more slowly.
+    pub heals_seconds: f32,
+    /// How long someone who gave up needs until they can fight again. With more of it, whoever lost a fight stays out
+    /// of the next one for longer.
+    pub rests_seconds: f32,
+    /// The share of its health that it has then. With more of it, whoever comes back into a fight is stronger.
+    pub rises_with: f32,
+    /// Farther away than this, somebody no longer counts as whom it fights. In Sizes: lengths of the dragon's trunk, so
+    /// the same number fits every age. An adult's is 1.7 m. With more of it, a dragon remembers whom it fights over a
+    /// longer way.
+    pub foe_forgotten_beyond: f32,
+    /// Nearer than this, its eyes stay on whom it fights. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, a dragon looks at whom it fights from farther away.
+    pub foe_watched_within: f32,
 }
 
 /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
@@ -577,6 +781,85 @@ pub struct NewDragon {
     pub new_mass: f32,
     /// Where on the island it appears. An adult doesn't fit into the nest.
     pub appears_at: String,
+}
+
+/// How a dragon without a player fights. All that makes an opponent good or bad is here.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct OpponentMind {
+    /// How late an opponent sees everything. People see something simple after 0.2 to 0.35 s. With more of it,
+    /// opponents are easier to surprise.
+    pub reacts_seconds: f32,
+    /// How often it thinks again about what to do. With more of it, opponents change their minds less often.
+    pub thinks_seconds: f32,
+    /// How far it aims wrong. With more of it, opponents miss more often.
+    pub aims_wrong: f32,
+    /// Farther away than this it forgets the other one. With more of it, opponents go for someone who is farther away.
+    pub mind_sees: f64,
+    /// How long it shows itself and roars before it attacks. With more of it, players have more time before the first
+    /// attack.
+    pub warns_seconds: f32,
+    /// How far in front of the other one it shows itself, in sizes of that one. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, an opponent shows itself farther
+    /// away.
+    pub shows_ahead: f32,
+    /// How much it likes to be above the other one. With more of it, opponents gain height more often.
+    pub likes_climb: f32,
+    /// How much it likes to come down on the other one. With more of it, opponents attack out of the height more often.
+    pub likes_dive: f32,
+    /// How much it likes to stay behind the other one. With more of it, opponents stay behind the other one for longer.
+    pub likes_press: f32,
+    /// How much it likes to give up speed and come round. With more of it, opponents turn around sooner.
+    pub likes_round: f32,
+    /// How much it likes to get out of a tangle. With more of it, opponents break off sooner.
+    pub likes_break: f32,
+    /// How much it likes to go on with what it does. With more of it, opponents change what they do less often.
+    pub keeps_plan: f32,
+    /// How high above the other one it wants to be. In Sizes: lengths of the dragon's trunk, so the same number fits
+    /// every age. An adult's is 1.7 m. With more of it, opponents climb higher before they dive.
+    pub wants_above: f32,
+    /// Closer to the ground than this it tries to get higher. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, opponents already try to get higher when they are
+    /// farther from the ground.
+    pub low_below: f32,
+    /// How low it is, from 0 to 1, when it begins to climb in its turns. With more of it, opponents only climb in their
+    /// turns when they are very low.
+    pub climbs_in_turns: f32,
+    /// How steeply it pulls up into a turn when it is fast. With more of it, opponents pull up more when they are too
+    /// fast for a turn.
+    pub zooms_up: f32,
+    /// How fast it flies in a tight turn. Slower is tighter. In Speeds: the dragon's own speed, so the same number fits
+    /// every age. An adult's is 4.1 m/s. With more of it, opponents turn in wider bows.
+    pub turns_speed: f32,
+    /// How close the other one must be for that. In Sizes: lengths of the dragon's trunk, so the same number fits every
+    /// age. An adult's is 1.7 m. With more of it, opponents slow down for a turn when the other one is still far away.
+    pub tight_within: f32,
+    /// So many seconds later the other one must still be that close. With more of it, opponents look farther ahead
+    /// before they slow down.
+    pub tight_later: f32,
+    /// How much farther away it dares to bite when it can throw itself there. In Sizes: lengths of the dragon's trunk,
+    /// so the same number fits every age. An adult's is 1.7 m. With more of it, opponents bite from farther away with
+    /// the help of a leap.
+    pub darts_farther: f32,
+    /// How long it stays close to the other one until it has had enough. With more of it, opponents stay close for
+    /// longer.
+    pub tangles_seconds: f32,
+    /// How long it hangs in front of someone on the ground and snaps. With more of it, opponents hang in front of
+    /// someone on the ground for longer.
+    pub hangs_seconds: f32,
+    /// How often it does that. With more of it, opponents more often hang in front of someone on the ground instead of
+    /// only diving past.
+    pub hangs_often: f32,
+    /// How many of the chances to bite that it sees it takes. With more of it, opponents bite more often.
+    pub takes_bites: f32,
+    /// How many of the bites that it sees coming it dodges. With more of it, opponents are harder to hit.
+    pub dodges_bites: f32,
+    /// With less health than this it wants to live, and flees. With more of it, opponents give up earlier.
+    pub flees_below: f32,
+    /// This far away from the other one, an opponent that fled is gone for good. With more of it, one can see an
+    /// opponent that fled for longer.
+    pub gone_beyond: f64,
 }
 
 /// A small plant that the renderer scatters around the camera.
@@ -754,6 +1037,68 @@ pub struct SheepLife {
     pub return_seconds: f32,
 }
 
+/// A shoal and its water.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Shoal {
+    /// Where the middle of its water is, to the east of the middle of the island. With more of it, its water is farther
+    /// to the east.
+    pub shoal_east: f64,
+    /// The same to the south. With more of it, its water is farther to the south.
+    pub shoal_south: f64,
+    /// How far from there they swim. With more of it, its trout swim about in more water.
+    pub shoal_roam: f64,
+    /// How many trout there are. With more of it, there are more trout. More than fit are left out.
+    pub fish_count: u32,
+    /// The length of the smallest one. With more of it, its small trout are longer.
+    pub shortest: f32,
+    /// The length of the largest one. With more of it, its large trout are longer.
+    pub longest: f32,
+}
+
+/// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances
+/// to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct TroutLife {
+    /// How fast they swim about. With more of it, trout swim about faster.
+    pub cruise_speed: f32,
+    /// How fast they dart away. With more of it, trout get away faster.
+    pub dart_speed: f32,
+    /// How long they can dart until they are out of breath. With more of it, trout dart farther.
+    pub darts_seconds: f32,
+    /// How much room they like to keep between each other. With more of it, trout keep farther apart.
+    pub fish_room: f64,
+    /// How near a dragon may come until they flee. With more of it, trout flee earlier.
+    pub fish_flee: f32,
+    /// The same for a dragon that has been still for a while. With more of it, trout never quite get used to a dragon.
+    pub fish_still: f32,
+    /// How long until they are used to a dragon that is still. With more of it, trout need longer to get used to a
+    /// dragon.
+    pub fish_used_seconds: f32,
+    /// How far ahead they expect a dragon to go on its way. With more of it, a dragon that flies towards them frightens
+    /// trout earlier.
+    pub fish_expect: f32,
+    /// How long they lie still near the ground after a fright. With more of it, trout stay near the ground for longer
+    /// after a fright.
+    pub hides_seconds: f32,
+    /// How long it is between two times that one of them takes something from the surface, when they are lively. With
+    /// more of it, trout take less from the surface.
+    pub rises_every: f32,
+    /// How long it is between two times that one of them jumps, when they are lively. With more of it, trout jump less
+    /// often.
+    pub leaps_every: f32,
+    /// How many times as long that is around noon and at night. With more of it, around noon and at night trout feed
+    /// and jump less often.
+    pub quiet_longer: f32,
+    /// When they are most lively in the morning. With more of it, trout are lively later in the morning.
+    pub lively_morning: f32,
+    /// When they are most lively in the evening. With more of it, trout are lively later in the evening.
+    pub lively_evening: f32,
+}
+
 /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -888,21 +1233,30 @@ impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
     pub fn insert_into(&self, world: &mut bevy_ecs::prelude::World) {
         world.insert_resource(self.aiming);
+        world.insert_resource(self.biting);
         world.insert_resource(self.carcass);
+        world.insert_resource(self.crash_harm);
         world.insert_resource(self.diet);
+        world.insert_resource(self.dodging);
+        world.insert_resource(self.drinking);
         world.insert_resource(self.fire_breath);
+        world.insert_resource(self.fire_harm);
         world.insert_resource(self.fire_spread);
         world.insert_resource(self.flight_feel);
         world.insert_resource(crate::Every(self.flocks.clone()));
+        world.insert_resource(self.healing);
         world.insert_resource(self.hunting);
         world.insert_resource(crate::Every(self.key_poses.clone()));
         world.insert_resource(crate::Every(self.lookout_dragons.clone()));
         world.insert_resource(self.new_dragon.clone());
+        world.insert_resource(self.opponent_mind);
         world.insert_resource(crate::Every(self.plants.clone()));
         world.insert_resource(self.roasting);
         world.insert_resource(crate::Every(self.scenery.clone()));
         world.insert_resource(crate::Every(self.sheep_kinds.clone()));
         world.insert_resource(self.sheep_life);
+        world.insert_resource(crate::Every(self.shoals.clone()));
+        world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
         world.insert_resource(self.wingbeat.clone());
         world.insert_resource(self.youth);

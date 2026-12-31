@@ -66,9 +66,15 @@ clips!(Cue {
     Splash: "water/splash", 3;
     Release: "water/release", 2;
     Paddle: "water/paddle", 4;
+    TroutSwish: "trout/swish", 3;
+    TroutRise: "trout/rise", 2;
+    TroutLaunch: "trout/launch", 3;
+    TroutPlunge: "trout/plunge", 3;
     Inhale: "dragon/inhale", 3;
     Breathe: "dragon/breathe", 3;
     Pant: "dragon/pant", 3;
+    Chomp: "dragon/chomp", 3;
+    Swallow: "dragon/swallow", 2;
     Effort: "dragon/effort", 3;
     Adjust: "dragon/adjust", 4;
     Roar: "dragon/roar", 2;

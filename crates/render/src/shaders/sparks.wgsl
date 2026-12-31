@@ -1,20 +1,26 @@
 //use burnt
 //use heat
 //use boxes
-// Sparks and burning leaves above what burns. Nothing keeps them: where each one is follows from its number
+//use jets
+// Sparks and burning leaves above what burns, and sparks that fly with the breath of a dragon. Nothing keeps them: where each one is follows from its number
 // and the time.
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
 @group(1) @binding(1) var flame_map: texture_2d<f32>;
-// The boxes with sparks: first trees, and then land.
+// The boxes with sparks: first trees, and then land. Then for each jet, where its ends begin, and its own number.
 @group(1) @binding(2) var<storage, read> sparkling: array<u32>;
 @group(1) @binding(3) var depth_map: texture_depth_2d;
 
-// How many of them are trees.
-var<immediate> trees: u32;
+@group(1) @binding(4) var<storage, read> jets: array<End>;
 
-// Sparks of a tree and of a box of land.
-const EACH: vec2u = vec2u(40u, 9u);
+// How many of them are trees, and how many are land.
+var<immediate> many: vec2u;
+
+// Sparks of a tree, of a box of land, and of a jet.
+const EACH: vec3u = vec3u(40u, 9u, 130u);
+// Ends of a jet, and seconds that a drop of an adult burns, see `jets.rs`.
+const ENDS: u32 = 11u;
+const BURNS: f32 = 1.5;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -43,9 +49,65 @@ fn flown(s: Spark, t: f32) -> vec3f {
     return s.start + curl + wind + vec3f((s.more.y - 0.5) * t * 1.6, up, (s.more.z - 0.5) * t * 1.6);
 }
 
+/// Where a spark of a jet is at some age, and how hot. It flies with the drops, and leaves them to the side.
+fn in_jet(first: u32, luck: vec3f, more: vec3f, age: f32) -> vec4f {
+    var i = first;
+    while i < first + ENDS - 2u && jets[i + 1u].age < age { i++; }
+    let a = jets[i];
+    let b = jets[i + 1u];
+    let t = saturate((age - a.age) / max(b.age - a.age, 1e-3));
+    let along = normalize(mix(a.along, b.along, t));
+    let side = normalize(mix(a.side, b.side, t));
+    let turn = luck.x * 2.0 * PI + sin(age * 9.0 + more.x * 40.0) * 0.5;
+    let out = mix(a.wide, b.wide, t) * (0.40 + 1.70 * luck.y * smoothstep(0.0, 0.5, age));
+    let own = abs(a.size);
+    let flutter = vec3f(sin(age * 21.0 + more.y * 50.0), cos(age * 17.0 + more.x * 50.0), sin(age * 19.0 + more.z * 50.0)) * 0.35 * age * own;
+    // Some are heavy and fall, and others rise with the hot gas.
+    let sinks = vec3f(0.0, (more.y - 0.55) * 5.0 * age * age * own, 0.0);
+    let there = mix(a.much, b.much, t) * smoothstep(a.age - 0.001, a.age, age) * step(age, jets[first + ENDS - 1u].age);
+    return vec4f(mix(a.at, b.at, t) + (side * cos(turn) + cross(along, side) * sin(turn)) * out + flutter + sinks, there);
+}
+
+/// A thin quad from one place to another, and never thinner than a pixel, but darker instead.
+fn streak(corner: u32, now: vec3f, then: vec3f, size: f32, light: vec3f) -> Seen {
+    let wide = max(size, 0.7 * length(now) / g.focal);
+    let along = now - then + vec3f(0.0, 1e-4, 0.0);
+    let side = normalize(cross(along, now)) * wide;
+    let ahead = normalize(cross(side, now)) * wide;
+    let turned = ahead * sign(dot(ahead, along) + 1e-9);
+    let i = vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
+    let p = select(then - turned, now + turned, i.y > 0.0) + side * i.x;
+    return Seen(g.clip * vec4f(p, 1.0), i, light * square(size / wide));
+}
+
+fn of_jet(corner: u32, which: u32) -> Seen {
+    let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
+    let place = many.x + many.y + which / EACH.z * 2u;
+    let first = sparkling[place];
+    let number = which % EACH.z;
+    let key = vec3u(sparkling[place + 1u] * 7919u + 5u, number, number * 31u);
+    let lasts = BURNS * sqrt(abs(jets[first].size));
+    // Each flies once through the jet, and is another one after that.
+    let turns = g.time / lasts + random3(key).x * 7.0;
+    let age = fract(turns);
+    let luck = random3(key + vec3u(u32(turns), 71u, 3u));
+    let more = random3(key + vec3u(u32(turns), 17u, 9u));
+    let now = in_jet(first, luck, more, age);
+    // As long as the way that it flies while an eye keeps a picture.
+    let then = in_jet(first, luck, more, max(age - 0.013 / lasts, 0.0));
+    // Many burn up before the end.
+    let left = saturate((0.45 + 0.55 * luck.z - age) * 4.0);
+    if now.w * left < 0.01 { return nothing; }
+    let light = hot(mix(0.62, 0.95, luck.z * left)) * now.w * left * smoothstep(0.02, 0.12, age) * 2.6;
+    return streak(corner, from_eye(now.xyz), from_eye(then.xyz), (0.014 + 0.022 * more.z) * sqrt(abs(jets[first].size)), light);
+}
+
 @vertex
 fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u32) -> Seen {
     let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
+    let trees = many.x;
+    let boxed = trees * EACH.x + many.y * EACH.y;
+    if which >= boxed { return of_jet(corner, which - boxed); }
     let tree = which < trees * EACH.x;
     let own = select(which - trees * EACH.x, which, tree);
     let each = select(EACH.y, EACH.x, tree);
@@ -84,18 +146,9 @@ fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u3
     let far = length(now);
     if strong < 0.01 || far > 220.0 { return nothing; }
     let size = select(0.012 + 0.014 * more.y, 0.035 + 0.03 * more.y, falls);
-    // Never smaller than a pixel, but darker instead.
-    let least = 0.7 * far / g.focal;
-    let wide = max(size, least);
-    let along = now - then + vec3f(0.0, 1e-4, 0.0);
-    let side = normalize(cross(along, now)) * wide;
-    let ahead = normalize(cross(side, now)) * wide;
-    let turned = ahead * sign(dot(ahead, along) + 1e-9);
-    let i = vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
-    let p = select(then - turned, now + turned, i.y > 0.0) + side * i.x;
     let glows = select(mix(0.35, 0.92, sqrt(left)), 0.62 + 0.10 * sin(t * 17.0 + more.x * 30.0), falls);
-    let light = hot(glows) * strong * smoothstep(0.0, 0.12, left) * smoothstep(0.0, 0.08, t) * square(size / wide) * select(1.6, 1.0, falls);
-    return Seen(g.clip * vec4f(p, 1.0), i, light);
+    let light = hot(glows) * strong * smoothstep(0.0, 0.12, left) * smoothstep(0.0, 0.08, t) * select(1.6, 1.0, falls);
+    return streak(corner, now, then, size, light);
 }
 
 @fragment

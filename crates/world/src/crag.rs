@@ -86,6 +86,22 @@ impl Crag {
         wall.max(cap) + h * h * soft * 0.25
     }
 
+    /// About the height of its top below a point, or above it for a point in the rock. Much faster than
+    /// [`Self::floor`], and with some room around its faces.
+    pub fn nearly(&self, p: DVec3) -> Option<f64> {
+        let flat = Vec2::new(p.x as f32, p.z as f32);
+        let edge = self.outline(flat) - 0.5;
+        let inwards = (-edge / 5.0).clamp(0.0, 1.0);
+        let top = self.top + self.tilt.dot(flat - self.outline[0]) + self.dome * inwards * (2.0 - inwards);
+        let deep = (top - p.y as f32).max(0.0);
+        if edge <= deep * self.lean {
+            return Some(f64::from(top));
+        }
+        // Beside it, only a wall that leans back is below.
+        let y = if edge <= 0.0 { top } else { top - edge / self.lean.max(1e-3) };
+        (y > self.foot && y < p.y as f32).then_some(f64::from(y))
+    }
+
     /// The height of its top below a point, if there is any.
     pub fn floor(&self, p: DVec3) -> Option<f64> {
         let [low, high] = self.bounds();
@@ -140,6 +156,13 @@ mod tests {
             let floor = crag.floor(DVec3::new(6.0, 20.0, 5.0)).unwrap();
             assert!((floor - 6.5).abs() < 0.2, "{floor}");
             assert!(crag.floor(DVec3::new(-6.0, 20.0, 5.0)).is_none());
+            // The fast way gives about the same height, and nothing away from it.
+            for i in 0..121 {
+                let p = DVec3::new(0.6 + f64::from(i % 11) * 1.08, 20.0, 0.5 + f64::from(i / 11) * 0.9);
+                let (nearly, floor) = (crag.nearly(p).unwrap(), crag.floor(p).unwrap());
+                assert!(nearly > floor - 0.6 && (lean != 0.0 || nearly < floor + 1.0), "{lean} {p}: {nearly}, not {floor}");
+            }
+            assert!(crag.nearly(DVec3::new(-6.0, 20.0, 5.0)).is_none());
             // The surface stays inside the bounds, or the mesh would have holes.
             let [low, high] = crag.bounds();
             for i in 0..400 {

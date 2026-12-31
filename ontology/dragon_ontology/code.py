@@ -161,7 +161,8 @@ def check_loose_numbers(o: Ontology) -> list[str]:
                     break
         for first, last in functions(source.game):
             above = first - 1
-            while above >= 0 and not lines[above].strip() and said[above].strip():
+            # Between a reason and its function there may be more comments, and attributes.
+            while above >= 0 and (said[above].strip() if not lines[above].strip() else lines[above].lstrip().startswith("#[")):
                 if above in fixed:
                     covered |= set(range(first, last + 1))
                 above -= 1

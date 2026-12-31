@@ -1,0 +1,146 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Trout in the lake and in the river.
+
+dragon:Shoal a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Shoal" ;
+    dragon:needsRestart "How many trout there are and how long they are only counts when a world begins." ;
+    dragon:fields ( dragon:shoalEast dragon:shoalSouth dragon:shoalRoam dragon:fishCount dragon:shortest dragon:longest ) ;
+    rdfs:comment "A shoal and its water." .
+
+dragon:TroutLife a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheTroutLife" ;
+    dragon:single true ;
+    dragon:fields ( dragon:cruiseSpeed dragon:dartSpeed dragon:dartsSeconds dragon:fishRoom dragon:fishFlee dragon:fishStill dragon:fishUsedSeconds dragon:fishExpect dragon:hidesSeconds dragon:risesEvery dragon:leapsEvery dragon:quietLonger dragon:livelyMorning dragon:livelyEvening ) ;
+    rdfs:comment "How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer." .
+
+dragon:shoalEast a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its water is farther to the east" ;
+    dragon:precise true ;
+    rdfs:comment "Where the middle of its water is, to the east of the middle of the island." .
+
+dragon:shoalSouth a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its water is farther to the south" ;
+    dragon:precise true ;
+    rdfs:comment "The same to the south." .
+
+dragon:shoalRoam a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its trout swim about in more water" ;
+    dragon:precise true ;
+    rdfs:comment "How far from there they swim." .
+
+dragon:fishCount a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "there are more trout. More than fit are left out" ;
+    rdfs:comment "How many trout there are." .
+
+dragon:shortest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its small trout are longer" ;
+    rdfs:comment "The length of the smallest one." .
+
+dragon:longest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Shoal ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its large trout are longer" ;
+    rdfs:comment "The length of the largest one." .
+
+dragon:cruiseSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "trout swim about faster" ;
+    rdfs:comment "How fast they swim about." .
+
+dragon:dartSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "trout get away faster" ;
+    rdfs:comment "How fast they dart away." .
+
+dragon:dartsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "trout dart farther" ;
+    rdfs:comment "How long they can dart until they are out of breath." .
+
+dragon:fishRoom a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "trout keep farther apart" ;
+    dragon:precise true ;
+    rdfs:comment "How much room they like to keep between each other." .
+
+dragon:fishFlee a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "trout flee earlier" ;
+    rdfs:comment "How near a dragon may come until they flee." .
+
+dragon:fishStill a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "trout never quite get used to a dragon" ;
+    rdfs:comment "The same for a dragon that has been still for a while." .
+
+dragon:fishUsedSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "trout need longer to get used to a dragon" ;
+    rdfs:comment "How long until they are used to a dragon that is still." .
+
+dragon:fishExpect a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon that flies towards them frightens trout earlier" ;
+    rdfs:comment "How far ahead they expect a dragon to go on its way." .
+
+dragon:hidesSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "trout stay near the ground for longer after a fright" ;
+    rdfs:comment "How long they lie still near the ground after a fright." .
+
+dragon:risesEvery a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "trout take less from the surface" ;
+    rdfs:comment "How long it is between two times that one of them takes something from the surface, when they are lively." .
+
+dragon:leapsEvery a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "trout jump less often" ;
+    rdfs:comment "How long it is between two times that one of them jumps, when they are lively." .
+
+dragon:quietLonger a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "around noon and at night trout feed and jump less often" ;
+    rdfs:comment "How many times as long that is around noon and at night." .
+
+dragon:livelyMorning a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "trout are lively later in the morning" ;
+    rdfs:comment "When they are most lively in the morning." .
+
+dragon:livelyEvening a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "trout are lively later in the evening" ;
+    rdfs:comment "When they are most lively in the evening." .

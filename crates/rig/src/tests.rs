@@ -260,3 +260,27 @@ fn the_open_mouth_points_along_the_breath() {
         }
     }
 }
+
+/// The lips that the flight code brings to the water are those that one sees, whatever the neck does.
+#[test]
+fn the_lips_are_where_the_flight_code_thinks() {
+    let (_, rig) = model();
+    for share in [HATCHLING / ADULT, 0.2, 0.5, 1.0] {
+        let anatomy = Anatomy::new(share * ADULT);
+        let mut dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+        // The tongue ends a little behind them, always at the same place.
+        let far: Vec<_> = (0..40)
+            .map(|i| {
+                for (k, angle) in dragon.angles[flight::anatomy::NECK..=flight::anatomy::SKULL].iter_mut().enumerate() {
+                    *angle = 0.7 * (1.3 * i as f32 + 2.1 * k as f32).sin();
+                }
+                let pose = dragon.pose();
+                let bones = rig.bones(&anatomy, false, &pose, &mut Motion::default(), TICK as f32);
+                pose.lips(&anatomy).distance(rig.lips(&anatomy, &bones)) / anatomy.size
+            })
+            .collect();
+        let [least, most] = [far.iter().copied().fold(1.0, f32::min), far.iter().copied().fold(0.0, f32::max)];
+        println!("{share:.2}: {least:.3} to {most:.3} sizes");
+        assert!(least > 0.18 && most < 0.31 && most - least < 0.03);
+    }
+}

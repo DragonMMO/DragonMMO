@@ -92,7 +92,7 @@ ALWAYS = "Anywhere"
 
 @enforces("Game 11")
 def check_keys(o: Ontology) -> list[str]:
-    """No key does two things in one situation, and every action has a key."""
+    """No key does two things in one situation, every action has a key, and the keys of the hotbar do nothing else."""
     problems = []
     seen: list[tuple[str, str, str]] = []
     for binding in o.all("KeyBinding"):
@@ -101,18 +101,43 @@ def check_keys(o: Ontology) -> list[str]:
                 if key == other and (ALWAYS in (situation, binding["situation"]) or situation == binding["situation"]):
                     problems.append(f"{o.at(binding.name)} and {name} both use {key}, in the same situation")
             seen.append((key, binding["situation"], binding.name))
-        if (binding["does"] == "Go") != bool(binding["goesTo"]):
-            problems.append(f"{o.at(binding.name)} must have goesTo exactly if it does Go")
+    slots: dict[str, str] = {}
+    for slot in o.all("HotbarSlot"):
+        others = [name for key, _, name in seen if key == slot["slotKey"]] + [slots[key] for key in slots if key == slot["slotKey"]]
+        if others:
+            problems.append(f"{o.at(slot.name)} and {others[0]} both use {slot['slotKey']}, and the key of a slot does nothing else")
+        slots[slot["slotKey"]] = slot.name
     done = {binding["does"] for binding in o.all("KeyBinding")}
     actions = o.classes["KeyBinding"].fields["does"].choices if "KeyBinding" in o.classes else ()
     return problems + [f"nothing in the data has a key for {action}" for action in actions if action not in done]
 
 
+@enforces("Game 10")
+def check_abilities(o: Ontology) -> list[str]:
+    """No ability is in two slots, each one has a slot, and the client does something for it exactly if nothing is planned."""
+    problems = []
+    slots: dict[str, str] = {}
+    for slot in o.all("HotbarSlot"):
+        if slot["holds"] and (other := slots.setdefault(slot["holds"], slot.name)) != slot.name:
+            problems.append(f"{o.at(slot.name)} and {other} both hold {slot['holds']}")
+    main = next((source.game for source in sources(o.root, "crates/client/src") if source.path.endswith("/main.rs")), "")
+    for ability in o.all("Ability"):
+        name = ability["ability"]
+        if name not in slots:
+            problems.append(f"{o.at(ability.name)} is in no slot, so nobody can use it")
+        does = bool(re.search(rf"\bAbilityName::{name}\b", main))
+        if does and ability["planned"]:
+            problems.append(f"{o.at(ability.name)} is planned, but crates/client/src/main.rs already does something for it")
+        if not does and not ability["planned"]:
+            problems.append(f"{o.at(ability.name)} does nothing in the client's main.rs: add it there, or say in planned what is missing")
+    return problems
+
+
 # Actions that change the world at once or look under the hood. Whoever plays could cheat with them, or be confused.
-FOR_DEVELOPERS = ("Go", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style")
+FOR_DEVELOPERS = ("Opponent", "Part", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style")
 FOR_DEVELOPERS += ("Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
 DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
-TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle")
+TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle", "Duel", "Auto")
 ON_A_KEYBOARD = {"BracketLeft": "[", "BracketRight": "]"}
 
 
@@ -160,6 +185,7 @@ CHECKS = [
             check_scenery_numbers,
             check_wingbeat,
             check_keys,
+            check_abilities,
             check_testing_stays_out,
         ],
     )

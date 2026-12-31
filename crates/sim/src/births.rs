@@ -9,7 +9,8 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 
 use crate::Id;
-use crate::components::{SheepEntity, SheepIs};
+use crate::body::{Body, NewDragonBundle};
+use crate::components::{DragonEntity, SheepEntity, SheepIs};
 use crate::sheep::NewSheep;
 
 /// A kind of entity that systems may bring in or take away.
@@ -23,6 +24,11 @@ pub(crate) trait Kind: Send + Sync + 'static {
 impl Kind for SheepEntity {
     type New = (Id, NewSheep);
     type Mark = SheepIs;
+}
+
+impl Kind for DragonEntity {
+    type New = NewDragonBundle;
+    type Mark = Body;
 }
 
 /// Only there so that a system that asks for a [`Spawner`] or a [`Remover`] shows it.

@@ -29,13 +29,18 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight`.
 9. **The number of a tree or a rock never changes, and new ones go to the end.** *Why:* The files of the island name them by it. With other numbers, pines would turn into boulders.
    - A check: The numbers of trees and rocks go from nothing on without a gap, and those of the last build stay as they were. (`check_scenery_numbers`)
-10. **The hotbar promises nothing: a slot does something, says in the data what is missing, or is empty.**
-   - A shape: A slot with a name and a key does something or says what is planned, and an empty slot has none of these. (`SlotRule`)
+10. **The hotbar promises nothing: what is in a slot does something, or says in the data what is missing.**
+   - A check: No ability is in two slots, each one has a slot, and the client does something for it exactly if nothing is planned. (`check_abilities`)
 11. **One key has one meaning in each situation, and whatever a key can do has a key.**
-   - A check: No key does two things in one situation, and every action has a key. (`check_keys`)
+   - A check: No key does two things in one situation, every action has a key, and the keys of the hotbar do nothing else. (`check_keys`)
 12. **Balance is judged by playing, not by guessing. Whoever changes a number of the game runs `cargo run --release -p sim --example balance -- assets`.** *Why:* Numbers work together, so only a hunt shows how hard hunting is. A target says what is right, and why.
    - Only a person can judge this, or a part of it.
    - A shape: The least that is right is at most the most, or nothing could meet the target. (`TargetRangeRule`)
+13. **One can see a bite coming and get out of its way, but nobody can dodge all the time.** *Why:* That makes a fight a matter of the right moment, and not of who presses faster.
+   - A shape: Nobody is safe all the time: dodgeSafe is less than dodgeAgain. (`DodgePauseRule`)
+   - A test: `crates/flight/tests/strike.rs::a_snap_slips_away_for_a_moment`.
+14. **Nobody dies. Whoever loses a fight gives up and gets better, and a crash never takes the last of anyone's health.**
+   - A shape: A crash alone never takes the last of its health, so crashLeaves is more than 0. (`CrashLeavesRule`)
 
 ## The ontology
 

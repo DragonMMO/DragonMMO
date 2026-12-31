@@ -51,18 +51,20 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 ### Measurements
 
-`tools speed` at 1080p on an RTX 5090, 30 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
+`tools speed` at 1080p on an RTX 5090, 31 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
 | High | 2.0 ms | 2.9 ms |
-| Medium | 1.7 ms | 2.4 ms |
-| Low | 1.4 ms | 1.9 ms |
+| Medium | 1.6 ms | 2.3 ms |
+| Low | 1.3 ms | 1.9 ms |
 | Processor, held to 6 cores | 1.1 ms | 1.7 ms |
 
 Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
 
-On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 2.1 GB of video memory at 1080p.
+On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 1.8 GB of video memory at 1080p, and 0.8 GB of RAM.
+
+`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
 
 Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.5 and 3.2 ms at every hour, and worst at 17:00, when shadows are long.
 
@@ -89,9 +91,9 @@ This load leaves nothing to spare, so nothing else may use the computer meanwhil
 
 Without the drawing scale, seven copies on High only reach 40 to 53 frames per second. So a card like the RTX 4060 holds 60 on High by drawing fewer pixels in dense places. Cards of other makers and older processors can still behave differently.
 
-**Fire** costs nothing until a dragon breathes it. Then it adds 0.36 to 0.52 ms at 1080p on High and about 0.3 ms on Low, measured on the RTX 5090: half of that for the gas, and the rest for drawing it and for its light. By the factors above, that is 1.8 to 4 ms on an RTX 4060, so there it uses up the spare time, and the drawing scale has to help in dense places.
+**Fire** costs nothing until a dragon breathes it. A whole breath at 1080p on High, with its sparks and smoke, takes 0.08 to 0.25 ms to draw on the RTX 5090, depending on how close it is, without its light on the land. By the factors above, that is about 0.6 to 1.8 ms on an RTX 4060.
 
-**Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
+**Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath, which was still made of the dearer gas. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
 
 ### A crowd of 128
 
@@ -105,9 +107,9 @@ A server will hold up to 128 dragons. `cargo run --release -p client --example c
 | Preparing the picture | 4.7 and 6.7 | 2.2 and 2.9 |
 | **Card, whole frame** | 6.7 and 8.6 | **4.8 and 6.4** |
 
-So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 7.4 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
+So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 8 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
 
-- **All 128 breaths are drawn.** [One of them](#fire) is gas that moves, and the others are simpler jets.
+- **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
 - **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
@@ -125,20 +127,33 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 
 Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Still missing: spray, dust and DLSS.
 
+## A world larger than the memory
+
+What the card holds of the world has a fixed size, however large the world is.
+
+- **Land lies on five sheets around the camera**, one for each scale of the tiles. Each has 8 × 8 tiles and covers twice as many metres as the one before, up to the whole world. They blend into each other. When the camera moves on, new tiles take the places of old ones. `mosaic.rs` does that, and the functions about land in `shared.wgsl` choose the sheet, so other shaders never have to.
+- **Trees and rocks have 768,000 places**, see `crowds.rs`. Large ones are there up to 8 km away and small ones up to 3 km. If that is too many, those that are farthest have to wait. They thin out before their edge, and from there on the ground of woods has the colour of crowns.
+- **Shadows of mountains** come from two maps: 4 m around the camera, and 16 m for the whole world.
+- **Nothing on the card may depend on the place of a tree in the list**, because that place changes whenever its tile comes back.
+
 ## Fire
 
-`fire.rs` keeps a block of 160 × 64 × 64 cells around the breath of a dragon (128 and 96 along the jet on Medium and Low). In each step the card moves hot gas through it, burns its fuel, and lets it rise, whirl and cool. So flames flow around trunks, bodies and rocks and spread over the ground, and no two breaths look the same.
+`jets.rs` draws each breath as a chain of round, tapered pieces along its drops, with flames made from noise. So the flame bends with every turn of the head, and all dragons have the same fire. `fumes.rs` leaves black smoke where it burns out.
 
-- **The simulation decides where the fire goes.** Its drops of burning liquid feed the gas. Whatever fire does to the world has to follow from the drops, not from the picture.
-- **The jet has a shape of its own for the first 12 m**, because it is thinner there than a cell.
-- **Sixteen lamps along the fire** light land, water and animals. They cast no shadows.
-- **It is drawn at half the size.** Curls that are smaller than a cell come from noise that rides on the gas.
+- **The simulation decides where the fire goes.** The pieces follow its drops of burning liquid. Whatever fire does to the world has to follow from the drops, not from the picture.
+- **The flame is always where the drops are.** Until 31 December 2026, the nearest breath was gas that the card moved through a block of cells. It curled around trunks and rocks, but when a dragon swept its head from side to side, more than half of the drops were outside the block and burned unseen. A new kind of fire has to pass the scene `sweep` below.
+- **Flames roll and churn.** Eddies of four sizes grow with the jet, each with bright hills and dark folds. The two smallest are left out where nobody can see them. Every change between sizes is gradual, or a seam would show.
+- **It burns up from the outside, in shreds, and turns into black smoke.** Some of the burning gas becomes a puff that slows down, rises, spreads and thins out within 4 s. All puffs share their curls, so they look like one cloud.
+- **Smoke has a budget.** When many dragons breathe, or far away, each one makes fewer and larger puffs, and there are never more than 512. Otherwise the smoke of 128 dragons would cost more than their fire.
+- **Nobody flies blind.** A puff that is close to the eye fades.
+- **Sparks fly along** with jets that are nearer than 220 m.
+- **It begins in the throat**, softly and round. Otherwise its end would float in front of the teeth.
+- **It is drawn at half the size**, together with the flames on the land.
 - **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
-- **Only the nearest breath gets the block.** `jets.rs` draws all others as a chain of round, tapered pieces along the drops, with flames made from noise. That is far cheaper and looks much the same from some distance, but such a jet doesn't flow around things. When the block moves to a nearer dragon in the middle of its breath, that jet fades into gas within half a second.
 - **A jet must not flicker.** Its flames move along it at half the speed of the drops, and the noise turns with the jet. Its pieces slide along it and none comes or goes. Never multiply a direction by a distance that keeps growing: the slightest tremble of the head then throws all flames about.
-- **Three lamps fly with each of the other jets.** Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. A lamp that has to make room fades first.
+- **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. They cast no shadows, and a lamp that has to make room fades first.
 
-`tools film <folder> 4913 fire` shows it as a strip of pictures.
+`tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by.
 
 ## Burning land
 
@@ -148,7 +163,7 @@ The land has a map with a square for each half metre. A square only stores when 
 - **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
 - **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
-- **Sixteen more lamps** stand where it burns most. They cast no shadows either.
+- **Its lamps** stand where it burns most, and share the sixteen places with those of the breath.
 
 ## The landscape from every distance
 
@@ -164,6 +179,7 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 | Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |
 | Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
 | Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
+| Rings on calm water | Where lips touch it, or a trout breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
 | Streams | Water lies on the ground, falls freely where the ground drops away, and tears into strands with spray at the foot | The same |
 
 - **Nothing swaps at once.** While a model changes to one with less detail or to its picture, both are drawn and share the pixels between them. Anti-aliasing turns that into a soft change. It takes at least 10 m of flight, so near things don't change within two frames, and trees only become pictures 45 m away or farther.

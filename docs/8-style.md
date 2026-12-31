@@ -63,9 +63,11 @@ Numbers to tune go into the [ontology](1-architecture.md#the-ontology), and F8 c
 
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
-- **Ember & Sky** stays at the bottom while the player controls the dragon. Six frames hold three paintings for fire breath, fireball and grab, followed by three empty slots. Only occupied slots show key labels. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
+- **Ember & Sky** stays at the bottom while the player controls the dragon. It has eight slots, four on each half. Dodge, fire breath, bite, roar and fireball each have a painting. Three slots are still empty. A slot is 60 pixels wide. Each slot always shows its key at full brightness, even when empty. A slot is dim if its ability can't work now, fills up while it rests, and has an amber edge if it is worth it right here. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
 - **Keep the middle free.** Contextual hints appear above the hotbar for a few seconds. A place name may be large, for a few seconds.
-- **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera.
+- **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera. The same key stands on the water where a thirsty dragon could drink, and goes away while it does.
+- **Nobody has to search for an opponent.** An amber arrow at the edge points to one outside of the picture, and a small one hangs above it while it is far away.
+- **Health appears in a fight or while hurt.** A heart on a shield marks ten red scales above the hotbar. Each holds 10 health and can fill partway. Below 30 health the red brightens. What a hit took stays amber for a moment. The opponent has a thin line above them.
 - **Keep panels small.** Behind a key or a short name, a dark plate helps it stand out. Other text has a soft shadow.
 - **Menus leave the game in view.** They are on the left, over a shade that fades out to the right. Only pages full of pictures or text darken the whole screen.
 - **Outside the hotbar**, use flat areas, thin lines and symbols in one colour.
@@ -79,8 +81,8 @@ These sizes are for a screen 1080 pixels high, and scale with the height.
 | | |
 |---|---|
 | Font | Rubik, weight 450 for text, 600 to 700 for titles |
-| Text sizes | Place names 76, titles 64, menu entries 34, lists 25, keys 20 to 24. Nothing under 17 |
-| Distance from the edge | At least 40, and 120 on the left for menus |
+| Text sizes | Place names 76, titles 64, menu entries 34, lists 25, keys 20 to 24. Nothing under 17, except the keys on the hotbar with 13 |
+| Distance from the edge | At least 40, with 120 on the left for menus. The hotbar slots sit 32 pixels above the bottom (3% of screen height). |
 | Text | Warm white `#F7F4EB`. 66% opacity if it isn't selected, 24% for the empty part of a bar |
 | Accent | Amber `#FFB52E`, which stands out from sea, sky and forest |
 | Danger | Red `#ED3321` |
@@ -98,7 +100,7 @@ The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not e
 | Objects up to the size of a boulder | 25,000 | 5 | | One set of 1024, or the shared rock |
 
 - The limits for dragons, sheep and boulders follow from the ones we have. Those for small animals are a first proposal.
-- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model.
+- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model. The trout came with its own.
 - Each level has about a quarter of the triangles of the one before, and the same outline and colours.
 - At most 4 bones for each vertex. As few materials as possible, one for most animals.
 

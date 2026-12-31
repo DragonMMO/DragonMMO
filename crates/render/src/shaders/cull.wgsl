@@ -1,5 +1,6 @@
 //use plants
 //use burnt
+//use mountains
 // Finds what each view sees, picks a level of detail, and writes the list of draws.
 
 @group(1) @binding(0) var<uniform> views: array<View, 5>;
@@ -14,9 +15,10 @@
 @group(1) @binding(9) var<storage, read_write> draws: array<Draw>;
 @group(1) @binding(10) var<storage, read_write> visible: array<vec2u>;
 @group(1) @binding(11) var pyramid: texture_2d<f32>;
-// Groups of up to 64 trees and rocks: the first one, and how many, with a bit for each view from bit 8.
+// Groups of up to 64 trees and rocks: the first one, and how many, with a bit for each view from bit 8 and one for
+// small things after that.
 @group(1) @binding(12) var<storage, read> crowds: array<vec2u>;
-@group(1) @binding(13) var shade_map: texture_2d<f32>;
+@group(1) @binding(13) var shade_map: texture_2d_array<f32>;
 
 struct Total {
     // Arguments for the dispatch of `place`.
@@ -45,6 +47,9 @@ struct Range {
     room: u32,
     // From this batch on they are pictures of trees.
     pictures: u32,
+    // Metres from the camera in which large and small trees and rocks are on the card.
+    large: f32,
+    small: f32,
 }
 var<immediate> range: Range;
 
@@ -70,9 +75,9 @@ fn is_hidden(p: vec3f, radius: f32) -> bool {
 /// map will be in use, in which the camera may turn.
 fn is_needed(p: vec3f, radius: f32, later: f32) -> bool {
     let top = p + vec3f(0.0, radius, 0.0) + g.eye;
-    if all(abs(top.xz) < vec2f(HALF_LAND)) {
+    if land_has(top.xz, 0.0) {
         // What stands in the shadow of a mountain throws none.
-        let shade = textureSampleLevel(shade_map, smooth_clamp, (top.xz + HALF_LAND) / (2.0 * HALF_LAND), 0.0).rg;
+        let shade = mountains(top.xz);
         if top.y < shade.r - shade.g { return false; }
     }
     let end = p - g.to_light * min(shadow_reach() / max(length(g.to_light.xz), 0.05), max(top.y, 0.0) / max(g.to_light.y, 0.02));
@@ -88,11 +93,13 @@ fn is_needed(p: vec3f, radius: f32, later: f32) -> bool {
 fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i: u32) {
     var index = range.start + group.x * 64u + i;
     var views_near = 255u;
+    var reach = 0.0;
     if range.plants == 0u {
         let crowd = crowds[group.x];
         if i >= (crowd.y & 255u) { return; }
         index = crowd.x + i;
-        views_near = crowd.y >> 8u;
+        views_near = (crowd.y >> 8u) & 255u;
+        reach = select(range.large, range.small, (crowd.y >> 16u) == 1u);
     } else if group.x * 64u + i >= plants.w { return; }
     let object = objects[index];
     let kind = kinds[object.what & 0xffffu];
@@ -100,6 +107,10 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     let radius = kind.radius * object.scale;
     let p = from_eye(object.position + vec3f(object.lean_x, 1.0, object.lean_z) * kind.middle * object.scale);
     let far = detail_far(p);
+    // They thin out where there are none on the card any more.
+    var there = 1.0;
+    if range.plants == 0u { there = thinned(far, reach); }
+    if there == 0.0 { return; }
     var variant = variants[kind.first];
     for (var i = 1u; i < kind.variants && luck >= variant.limit; i++) {
         variant = variants[kind.first + i];
@@ -162,7 +173,7 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
         let begin = min(max(min(select(BEGIN, BEGIN_SMALL, range.plants == 1u), long), start), 0.95);
         let next = saturate((much - begin) / (1.0 - begin));
         // The smallest things thin out before they are gone.
-        let all = saturate((size / view.smallest - 1.0) * 2.0);
+        let all = saturate((size / view.smallest - 1.0) * 2.0) * there;
         if picture == 1.0 && all == 1.0 { add(0u, entry(index, variant.far, 0.0, 1.0)); }
         else if picture == 0.0 && next == 0.0 && all == 1.0 {
             // Leaves get their outlines there.

@@ -1,28 +1,28 @@
 //! Every dragon looks for something to catch.
 
 use bevy_ecs::prelude::*;
-use defs::{Aiming, Every, FlightFeel, Hunting, SheepKind};
+use defs::{Aiming, Every, Hunting, SheepKind};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, TICK, smoothstep};
 use flight::{Limb, Mode, Style};
 
 use crate::body::Body;
-use crate::components::{Handling, Hunt, Intent, SheepIs, Stand, Toasted};
+use crate::components::{Handling, Hunt, Intent, SheepIs, Stand, Thirst, Toasted};
 use crate::hunt::Seen;
 use crate::place::Place;
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (rules, aiming, feel, kinds, land): (Res<Hunting>, Res<Aiming>, Res<FlightFeel>, Res<Every<SheepKind>>, Res<Land>),
+    (rules, aiming, kinds, land): (Res<Hunting>, Res<Aiming>, Res<Every<SheepKind>>, Res<Land>),
     sheep: Query<(&Id, &SheepIs, &Stand, &Handling, &Toasted)>,
-    mut dragons: Query<(&Id, &Intent, &Body, &mut Hunt)>,
+    mut dragons: Query<(&Id, &Intent, &Body, &Thirst, &mut Hunt)>,
 ) {
     let all = || sheep.iter().map(|(id, is, stand, handling, toasted)| (id.0, Seen { is, stand, handling }, toasted.toasted));
-    for (id, intent, body, mut hunt) in &mut dragons {
+    for (id, intent, body, thirst, mut hunt) in &mut dragons {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.still = (hunt.still - TICK as f32).max(0.0);
-        (hunt.aim, hunt.sees, hunt.goes) = (None, None, false);
+        (hunt.aim, hunt.sees, hunt.away, hunt.goes) = (None, None, None, false);
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb));
         if holds || dragon.mode == Mode::Water || *style != Style::Poses {
             hunt.prey = None;
@@ -54,7 +54,8 @@ pub(crate) fn run(
         };
 
         let reaches = dragon.grasp.reaches();
-        let wants = (intent.hunts || hunt.still > 0.0) && !hunt.spent || reaches && !flies;
+        // The key is for the water if that is closer.
+        let wants = hunt.wants(intent) && thirst.spot.is_none() || reaches && !flies;
         let old = hunt.prey.and_then(|prey| all().find(|(id, ..)| *id == prey)).map(|(_, sheep, _)| sheep);
         let old = old.filter(|sheep| sheep.handling.held().is_none());
         // Something in the air doesn't wait.
@@ -77,6 +78,13 @@ pub(crate) fn run(
             hunt.prey = costs.min_by(better).map(|(_, id)| id);
             hunt.look = aim;
         }
+
+        let chosen = all().find(|(id, ..)| Some(*id) == hunt.prey);
+        hunt.away = chosen.map(|(_, sheep, _)| {
+            let to = (sheep.middle() - from).as_vec3();
+            // fixed: whoever looks straight at a sheep means that
+            to.length() * smoothstep(0.08, 0.22, to.angle_between(aim))
+        });
 
         // Fire goes for it too, until it is done.
         let raw = all().find(|(id, _, toasted)| Some(*id) == hunt.prey && *toasted < rules.done_at);
@@ -102,7 +110,7 @@ pub(crate) fn run(
                 }
                 let prey = sheep.prey(&land, &kinds);
                 let again = if reaches && hunt.prey == Some(id) { 1.0 } else { 0.0 };
-                dragon.meets(&feel, anatomy, &place, &prey).map(|cost| (cost - again, id, prey))
+                dragon.meets(anatomy, &place, &prey).map(|cost| (cost - again, id, prey))
             });
             if let Some((_, id, prey)) = meets.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) {
                 (hunt.prey, hunt.aim) = (Some(id), Some(prey));

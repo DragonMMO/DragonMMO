@@ -91,6 +91,13 @@ impl Play {
         self.ticks += 1;
     }
 
+    /// Lets time pass and does nothing.
+    pub fn watch(&mut self) {
+        self.sim.step(&[]);
+        self.now = self.sim.snapshot();
+        self.ticks += 1;
+    }
+
     pub fn go(&mut self, seconds: f32, steer: Steer) {
         self.steer = steer;
         for _ in 0..(seconds * TICK_RATE as f32) as u32 {

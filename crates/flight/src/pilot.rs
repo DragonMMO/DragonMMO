@@ -182,6 +182,7 @@ impl Steer {
                 slow,
                 low: 0.0,
                 back: 0.0,
+                sip: None,
             },
             far,
         )

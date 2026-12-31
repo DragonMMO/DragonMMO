@@ -8,6 +8,8 @@ mod lookout;
 mod needles;
 mod solid;
 mod water;
+mod woods;
+mod write;
 
 use std::io;
 use std::path::Path;
@@ -17,15 +19,15 @@ use dragon_core::{lerp, smoothstep};
 use glam::{DVec2, DVec3, Vec3};
 use rayon::prelude::*;
 use world::cave::{Cave, Room};
-use world::island::{GROUND_SIDE, HALF, Info, Island, LEVEL_SIDE, Lake, Place, SIDE, TILES, Warm};
+use world::island::{Info, Island, Lake, Place, Warm};
 use world::nature::Nature;
 use world::noise::{layered, noise, ridged};
-use world::tile::{DRY, GROUNDS, HEIGHTS, LEVELS, TILE, Tile};
+use world::tile::DRY;
 
 use cover::Land;
 use design::SEED;
 use erosion::Rivers;
-use grid::Grid;
+use grid::{Grid, HALF, LEVEL_SIDE, SIDE};
 use needles::Needles;
 
 /// Writes the island to `out`, and pictures of it to `pictures`.
@@ -129,39 +131,11 @@ pub fn make(out: &Path, pictures: Option<&Path>) -> io::Result<()> {
         println!("         {:8} {:.0?}", place.name, place.at);
     }
 
-    let mut held: Vec<Vec<_>> = vec![Vec::new(); TILES * TILES];
-    for object in objects {
-        let at = |x: f32| (((x + HALF) as usize) / TILE).min(TILES - 1);
-        held[at(object.position[2]) * TILES + at(object.position[0])].push(object);
-    }
-    let tiles: Vec<Tile> = (held.into_par_iter().enumerate())
-        .map(|(i, objects)| {
-            let (x, z) = (i % TILES, i / TILES);
-            let piece = |v: &[f32], row: usize, side: usize| -> Vec<f32> {
-                let from = |j: usize| (z * (side - 1) + j) * row + x * (side - 1);
-                (0..side).flat_map(|j| v[from(j)..from(j) + side].to_vec()).collect()
-            };
-            Tile {
-                heights: piece(&ground.v, SIDE, HEIGHTS),
-                rocks: piece(&rocks, SIDE, HEIGHTS),
-                ground: (0..GROUNDS)
-                    .flat_map(|j| {
-                        let from = (z * GROUNDS + j) * GROUND_SIDE + x * GROUNDS;
-                        materials[from..from + GROUNDS].to_vec()
-                    })
-                    .collect(),
-                water: piece(&water.v, LEVEL_SIDE, LEVELS),
-                objects,
-            }
-        })
-        .collect();
-    std::fs::create_dir_all(out.join("tiles"))?;
-    (tiles.par_iter().enumerate()).try_for_each(|(i, tile)| tile.save(&Tile::path(&out.join("tiles"), i % TILES, i / TILES)))?;
-    let text = ron::ser::to_string_pretty(&info, ron::ser::PrettyConfig::new().depth_limit(3));
-    std::fs::write(out.join("island.ron"), text.map_err(io::Error::other)?)?;
+    let maps = write::Maps { heights: &ground.v, rocks: &rocks, ground: materials, water: &water.v, objects };
+    write::write(out, &info, maps, &nature)?;
     said("tiles written");
     if let Some(folder) = pictures {
-        let island = Island::join(info, &tiles);
+        let island = Island::load(out)?;
         picture(&island, DVec2::ZERO, f64::from(2.0 * HALF) / 1280.0, &folder.join("island.png"))?;
         let eye = view.lookout().eye;
         picture(&island, DVec2::new(eye.x, eye.z), 0.5, &folder.join("lookout.png"))?;
@@ -327,7 +301,7 @@ fn picture(island: &Island, middle: DVec2, step: f64, path: &Path) -> io::Result
             line[x * 3..x * 3 + 3].copy_from_slice(&(c.clamp(Vec3::ZERO, Vec3::ONE) * 255.0).to_array().map(|v| v as u8));
         }
     });
-    for object in &island.objects {
+    for (_, object) in island.objects() {
         let at = (DVec2::new(object.position[0].into(), object.position[2].into()) - middle) / step + SIDE as f64 / 2.0;
         if at.min_element() < 1.0 || at.max_element() > SIDE as f64 - 2.0 {
             continue;

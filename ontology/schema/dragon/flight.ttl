@@ -11,7 +11,7 @@ dragon:FlightFeel a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheFlightFeel" ;
     dragon:single true ;
-    dragon:fields ( dragon:levelSpeed dragon:sprint dragon:diveSpeed dragon:stoopSpeed dragon:driftSpeed dragon:backSpeed dragon:riseSpeed dragon:riseSprint dragon:sinkSpeed dragon:coasts dragon:brakesTo dragon:bleeds dragon:threadsSpeed dragon:steepestDive dragon:steepestClimb dragon:beatRoom dragon:landsBelow dragon:touchesAhead dragon:touchesDown dragon:catchesFall dragon:standsHigh dragon:catchesEarly dragon:pushes dragon:brakesHard dragon:turnsHard dragon:pullsOut dragon:bendsBySpeed dragon:dropsDown dragon:throwsDown dragon:fallsHard dragon:risesHard dragon:leansMost dragon:banksMost dragon:spins dragon:hangsBelow dragon:fliesAbove dragon:diveMargin dragon:nearMargin dragon:lowMargin dragon:walkStarts dragon:walkStops dragon:walkCorners dragon:walkHalts ) ;
+    dragon:fields ( dragon:levelSpeed dragon:sprint dragon:strollSpeed dragon:diveSpeed dragon:stoopSpeed dragon:driftSpeed dragon:backSpeed dragon:riseSpeed dragon:riseSprint dragon:sinkSpeed dragon:glideSpeed dragon:glidesAbove dragon:sags dragon:sagsFrom dragon:sagsFully dragon:coasts dragon:brakesTo dragon:bleeds dragon:threadsSpeed dragon:steepestDive dragon:steepestClimb dragon:beatRoom dragon:landsBelow dragon:touchesAhead dragon:touchesDown dragon:catchesFall dragon:standsHigh dragon:catchesEarly dragon:pushes dragon:brakesHard dragon:turnsHard dragon:pullsOut dragon:bendsBySpeed dragon:dropsDown dragon:throwsDown dragon:fallsHard dragon:risesHard dragon:leansMost dragon:banksMost dragon:spins dragon:falters dragon:slipsHard dragon:slumpsSpeed dragon:topples dragon:squeezed dragon:hangsBelow dragon:fliesAbove dragon:diveMargin dragon:nearMargin dragon:lowMargin dragon:wingRoom dragon:walkStarts dragon:walkStops dragon:walkCorners dragon:walkHalts ) ;
     rdfs:comment "What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it takes." .
 
 dragon:levelSpeed a owl:DatatypeProperty ;
@@ -25,6 +25,12 @@ dragon:sprint a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "strength makes dragons faster in level flight" ;
     rdfs:comment "How many times as fast with all its strength." .
+
+dragon:strollSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons fly faster to a side" ;
+    rdfs:comment "How fast it flies to a side if the player doesn't also hold ahead." .
 
 dragon:diveSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
@@ -42,7 +48,7 @@ dragon:driftSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Speeds ; dragon:moreMeans "dragons slip to the side faster while they stand in the air" ;
-    rdfs:comment "How fast it goes to the side while it stands in the air." .
+    rdfs:comment "How fast it moves at most while it stands in the air, without turning there." .
 
 dragon:backSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
@@ -67,6 +73,36 @@ dragon:sinkSpeed a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Speeds ; dragon:moreMeans "dragons go down faster" ;
     rdfs:comment "How fast it sinks straight down." .
+
+dragon:glideSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons glide faster while the player holds no key" ;
+    rdfs:comment "How fast it glides without a key." .
+
+dragon:glidesAbove a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon stops in the air earlier when the player lets go of the keys" ;
+    rdfs:comment "Without a key, whoever flies faster than this glides on, and whoever is slower stands in the air." .
+
+dragon:sags a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon sinks faster while it glides or stands in the air" ;
+    rdfs:comment "How fast it sinks while the player holds neither up nor down." .
+
+dragon:sagsFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "it already begins to sink while it is still faster" ;
+    rdfs:comment "Slower than this it begins to sink when it slows down to stand in the air. Faster, it still flies, and that keeps it up." .
+
+dragon:sagsFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "it sinks at full speed while it is still faster" ;
+    rdfs:comment "Slower than this it sinks as fast as it does while it stands in the air." .
 
 dragon:coasts a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
@@ -107,8 +143,8 @@ dragon:steepestClimb a owl:DatatypeProperty ;
 dragon:beatRoom a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "dragons stay higher above the ground" ;
-    rdfs:comment "How far above the ground its wings need to be to beat." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents stay higher above the ground" ;
+    rdfs:comment "Opponents keep this much room below them for their wings." .
 
 dragon:landsBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
@@ -218,6 +254,36 @@ dragon:spins a owl:DatatypeProperty ;
     dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "dragons turn around faster while they stand in the air" ;
     rdfs:comment "How fast it turns around while it stands in the air, in its own time." .
 
+dragon:falters a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "a hard hit makes dragons drop faster" ;
+    rdfs:comment "How hard it drops while a blow has taken its wings away." .
+
+dragon:slipsHard a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "a dragon drops sooner when a cliff is in the way of a wing" ;
+    rdfs:comment "How hard it drops while it stands in the air on one wing." .
+
+dragon:slumpsSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon drops faster beside a cliff. Above about 5 it loses hold of itself on the ground" ;
+    rdfs:comment "How fast it drops at most while it stands in the air on one wing." .
+
+dragon:topples a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "a dragon tips over more when one of its wings has no room" ;
+    rdfs:comment "How far the wing that still beats tips it over." .
+
+dragon:squeezed a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a dragon that presses against the land keeps more of its speed" ;
+    rdfs:comment "How much of its speed it keeps while it presses against the land." .
+
 dragon:hangsBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
@@ -233,20 +299,26 @@ dragon:fliesAbove a owl:DatatypeProperty ;
 dragon:diveMargin a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "dragons pull out of dives higher above the ground" ;
-    rdfs:comment "How far below its shoulders nothing should be when it pulls out of a dive." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents stay farther away from the ground" ;
+    rdfs:comment "How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after that themselves." .
 
 dragon:nearMargin a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "dragons keep higher above ground and trees" ;
-    rdfs:comment "The same when it isn't in a dive." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents stay farther away from the ground" ;
+    rdfs:comment "How far below their shoulders opponents want nothing to be when they fly on level. Players look after that themselves." .
 
 dragon:lowMargin a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "dragons stay higher although the player goes down" ;
-    rdfs:comment "The same when the player wants to go down." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents stay farther away from the ground" ;
+    rdfs:comment "How far below their shoulders opponents want nothing to be when they want to be low. Players look after that themselves." .
+
+dragon:wingRoom a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlightFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon takes more room below its wings for granted" ;
+    rdfs:comment "How much room below its shoulders a wing takes for granted when it looks for something in its way." .
 
 dragon:walkStarts a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;

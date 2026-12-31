@@ -64,6 +64,15 @@ impl Around for Place<'_> {
         if self.caved { None } else { self.island.water(p.x, p.z).map(f64::from) }
     }
 
+    fn surface(&self, p: DVec3) -> f64 {
+        if self.caved || self.island.in_cave(p) {
+            return self.island.floor(self.inside(p));
+        }
+        let (height, water) = self.island.height_and_water(p.x, p.z);
+        let land = f64::from(water.map_or(height, |level| level.max(height)));
+        self.island.crags_at(p.x, p.z).filter_map(|(crag, _)| crag.nearly(p)).fold(land, f64::max)
+    }
+
     fn tree(&self, p: DVec3, reach: f32) -> Option<f64> {
         if self.island.in_cave(p) { None } else { self.trunks.top(p, reach) }
     }

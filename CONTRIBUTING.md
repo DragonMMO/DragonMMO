@@ -12,7 +12,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 
 1. Install [Rust](https://rustup.rs). The right version comes by itself (`rust-toolchain.toml`). On Linux, also install `pkg-config` and the ALSA development files.
 2. Keep the repository out of synced folders such as OneDrive: the build output in `target` grows to many gigabytes. The variable `CARGO_TARGET_DIR` puts it somewhere else.
-3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 780 MB.
+3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 880 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
 To change numbers, keys, systems or rules, also install [uv](https://docs.astral.sh/uv/). It gets the right Python and all else by itself. [AGENTS.md](AGENTS.md) says where each kind of change goes, for people and for coding agents.
@@ -79,7 +79,7 @@ Whoever merges it tries the packs with `tools fetch from <folder>`, and adds the
 
 ## Keys for testing
 
-F1 shows all keys. These help most while you work. All but F, F1 and F2 are only in builds with the feature `developer`, which is on by default:
+F1 shows all keys. These help most while you work. All but P, F1 and F2 are only in builds with the feature `developer`, which is on by default:
 
 | Key | What it does |
 |---|---|
@@ -89,7 +89,7 @@ F1 shows all keys. These help most while you work. All but F, F1 and F2 are only
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
 | F2 | Low, Medium, High |
-| F, and 1 to 8 | Free camera, and places on the island |
+| P | Free camera, to get to any place on the island |
 | [ and ], T and G | Age, and hour of the day |
 
 ## Tools
@@ -104,11 +104,12 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `flowers` | Makes the models of flowers and tall grass, and their textures |
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
-| `dragon`, `sheep` | Turn `art/dragon` and `art/sheep` into the files that the game reads |
+| `dragon`, `sheep`, `trout` | Turn `art/dragon`, `art/sheep` and `art/trout` into the files that the game reads |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |
-| `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower |
+| `compare <old folder> <new folder>` | Compares pictures of the same name, and says how much changed. Good for work that should change nothing |
+| `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower. With `across`, flies over all land and shows how much memory it takes |
 | `pops [folder]` | Looks for things that pop in on that flight, and takes pictures of the worst places |
 
 `cargo run --release -p sim --example balance -- assets` plays the game without a window and says if hunting, food, fire and flight are where the ontology wants them. The tools of the ontology itself are in [AGENTS.md](AGENTS.md#commands).
@@ -126,4 +127,4 @@ cargo run --release -p trainer -- exam
 
 The first line takes 20 minutes on a fast processor and writes `assets/data/flight.mind`. It goes on from `crates/trainer/progress.bin`, so keep that file: without it they start as beginners. The second one prints how well they fly.
 
-The key poses need no training. They are in `ontology/data/dragon/poses.jsonld`, and the five posed dragons at the lookout (key 7) in `ontology/data/lookout.jsonld`. F8 changes them while the game runs.
+The key poses need no training. They are in `ontology/data/dragon/poses.jsonld`, and the five posed dragons at the lookout in `ontology/data/lookout.jsonld`. F8 changes them while the game runs, and `tools shots <folder> lookout` takes a picture of those five.

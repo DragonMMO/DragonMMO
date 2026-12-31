@@ -1,4 +1,4 @@
-//use shared
+//use mountains
 // How much of the sun gets to a point. The file that uses this has the maps.
 
 struct Lit {
@@ -13,12 +13,6 @@ fn cloud_shadow(p: vec3f) -> f32 {
     let uv = q / 16000.0 + 0.5;
     let edge = smoothstep(0.5, 0.42, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
     return mix(1.0, textureSampleLevel(cloud_shade, smooth_clamp, uv, 0.0).r, edge);
-}
-
-fn mountain_shadow(p: vec3f) -> f32 {
-    if any(abs(p.xz) > vec2f(HALF_LAND)) { return 1.0; }
-    let shade = textureSampleLevel(shade_map, smooth_clamp, (p.xz + HALF_LAND) / (2.0 * HALF_LAND), 0.0).rg;
-    return smoothstep(-shade.g, shade.g, p.y - shade.r);
 }
 
 /// `p` is relative to the eye and `n` is the way the surface faces. Leaves shade each other, so in the
@@ -78,9 +72,8 @@ fn sun_on(p: vec3f, n: vec3f, leaf: bool, pixel: vec2f, taps: i32) -> f32 {
 
 /// Beyond the shadow maps, the map of the woods stands in for the shadows of trees.
 fn leaves_far(p: vec3f) -> f32 {
-    if any(abs(p.xz) > vec2f(HALF_LAND)) { return 1.0; }
+    if !land_has(p.xz, 0.0) { return 1.0; }
     let above = max(p.y - land_at(p.xz), 0.0);
     let q = p.xz + g.to_light.xz / max(g.to_light.y, 0.2) * 6.0;
-    let canopy = textureSampleLevel(land_canopy, smooth_clamp, (q + HALF_LAND) / (2.0 * HALF_LAND), 0.0).rg;
-    return 1.0 - canopy.r * 0.75 * saturate(1.0 - above / max(canopy.g * 64.0, 1.0));
+    return 1.0 - 0.75 * leaves_above(land_woods(q, 0.0), above);
 }

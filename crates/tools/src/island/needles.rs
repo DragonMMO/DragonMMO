@@ -3,11 +3,10 @@
 use std::collections::HashMap;
 
 use glam::DVec2;
-use world::island::HALF;
 
 use super::design::{self, NEEDLE_GAP, Needle, SEED, STACKS};
 use super::erosion::Flow;
-use super::grid::Grid;
+use super::grid::{Grid, HALF};
 
 /// Metres of the squares that say which needles are near.
 const SQUARE: f64 = 64.0;

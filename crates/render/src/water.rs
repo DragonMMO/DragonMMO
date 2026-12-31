@@ -2,7 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4, Vec4Swizzles};
-use world::island::{HALF, Island, LEVEL_SIDE};
+use world::island::Island;
 use world::noise::{hash, unit};
 
 use crate::land::{Land, Square};
@@ -116,36 +116,36 @@ pub fn fresh(island: &Island) -> (Vec<Ripple>, Vec<u32>, Vec<Puff>) {
 }
 
 fn lake(island: &Island, points: &mut Vec<Ripple>, indices: &mut Vec<u32>) {
-    const STEP: usize = 2;
+    // Counted in samples of the map, which are 2 m apart.
+    const STEP: i32 = 2;
+    const MARGIN: i32 = STEP * 5;
     let lake = &island.info.lake;
-    let index = |metres: f32| (((metres + HALF) / 2.0).max(0.0) as usize).min(LEVEL_SIDE - 1);
+    let index = |metres: f32| (metres / 2.0).floor() as i32;
     let range = |axis: usize| {
         let (low, high) = (lake.middle[axis] - lake.size[axis], lake.middle[axis] + lake.size[axis]);
-        (index(low - 20.0) / STEP * STEP..index(high + 20.0).min(LEVEL_SIDE - 1 - MARGIN - STEP)).step_by(STEP)
+        (index(low - 20.0).div_euclid(STEP) * STEP..index(high + 20.0)).step_by(STEP as usize)
     };
-    const MARGIN: usize = STEP * 5;
-    let is_lake = |x: usize, z: usize| (island.water[z * LEVEL_SIDE + x] - lake.level).abs() < 0.02;
+    let level = |x: i32, z: i32| island.level(f64::from(x * 2), f64::from(z * 2));
+    let is_lake = |x: i32, z: i32| (level(x, z) - lake.level).abs() < 0.02;
     for z in range(1) {
         for x in range(0) {
             // Some more squares all around, so the shore cuts the water and not its last square.
-            let mut around = (z.saturating_sub(MARGIN)..=z + STEP + MARGIN)
-                .step_by(STEP)
-                .flat_map(|z| (x.saturating_sub(MARGIN)..=x + STEP + MARGIN).step_by(STEP).map(move |x| (x, z)));
+            let mut around = (z - MARGIN..=z + STEP + MARGIN)
+                .step_by(STEP as usize)
+                .flat_map(|z| (x - MARGIN..=x + STEP + MARGIN).step_by(STEP as usize).map(move |x| (x, z)));
             if !around.any(|(x, z)| is_lake(x, z)) {
                 continue;
             }
             // But not where the land falls away behind the shore: water would hang in the air there.
-            let holds = |x: usize, z: usize| {
-                let level = island.water[z * LEVEL_SIDE + x];
-                let at = |k: usize| f64::from(k as f32 * 2.0 - HALF);
-                (level - lake.level).abs() < 0.3 || island.bare_height(at(x), at(z)) > lake.level
+            let holds = |x: i32, z: i32| {
+                (level(x, z) - lake.level).abs() < 0.3 || island.bare_height(f64::from(x * 2), f64::from(z * 2)) > lake.level
             };
             if ![(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|(i, j)| holds(x + i * STEP, z + j * STEP)) {
                 continue;
             }
             let base = points.len() as u32;
             for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                let at = |k: usize| k as f32 * 2.0 - HALF;
+                let at = |k: i32| k as f32 * 2.0;
                 points.push(Ripple {
                     position: [at(x + i * STEP), lake.level, at(z + j * STEP)],
                     flow: [0.12, 0.03],

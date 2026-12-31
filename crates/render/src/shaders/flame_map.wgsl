@@ -12,10 +12,8 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: 
     let page = pages[group.z];
     let slot = u32(page.z);
     let one = fired(textureLoad(burn_marks, vec2u(slot % 32u, slot / 32u) * 66u + id.xy, 0).r);
-    let p = (page.xy + vec2f(id.xy) - 0.5) * 0.5 - HALF_LAND;
-    var ground = land_at(p);
-    let on = (p - g.patch_area.xy) / g.patch_area.z;
-    if all(on > vec2f(0.0)) && all(on < vec2f(1.0)) { ground = max(ground, textureSampleLevel(patch_height, sharp_clamp, on, 0.0).r); }
+    let p = (page.xy + vec2f(id.xy) - 0.5) * 0.5 - HALF_WORLD;
+    let ground = max(land_at(p), turf_at(p));
     var tall = 0.0;
     if one.burned {
         let lasts = flame_seconds(one.heat);

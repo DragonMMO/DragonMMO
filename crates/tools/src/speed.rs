@@ -1,6 +1,7 @@
 //! A flight around the island that is always the same, to measure what each pass costs.
 
 use std::error::Error;
+use std::f32::consts::FRAC_PI_2;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -79,6 +80,7 @@ pub fn pace(slower: f32) -> Result<(), Box<dyn Error>> {
     for quality in [Quality::High, Quality::Medium, Quality::Low] {
         let settings = Settings::from(quality);
         let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, settings.clone())?;
+        renderer.wait_for_land(false);
         renderer.change(Settings { budget: settings.budget / slower, ..settings });
         let (mut times, mut scales) = (Vec::new(), Vec::new());
         for i in 0..FRAMES + 200 {
@@ -91,6 +93,7 @@ pub fn pace(slower: f32) -> Result<(), Box<dyn Error>> {
                 weather: &weather,
                 dragons: &[],
                 sheep: &[],
+                trout: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],
@@ -155,6 +158,7 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
     let scene = crate::shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, quality.into())?;
+    renderer.wait_for_land(false);
     // Pictures always have the full scale, and the game does not.
     renderer.change(quality.into());
     let mut show = |t: f64| {
@@ -166,6 +170,7 @@ pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<
             weather: &weather,
             dragons: &[],
             sheep: &[],
+            trout: &[],
             fires: &[],
             burns: None,
             signs: &[],
@@ -228,6 +233,7 @@ pub fn hours() -> Result<(), Box<dyn Error>> {
     let scene = crate::shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, Quality::High.into())?;
+    renderer.wait_for_land(false);
     println!("High at 1920x1080 on {}, in milliseconds", renderer.card());
     println!("{:6} {:>7} {:>18} {:>7}           what costs most in the slowest twentieth", "hour", "usual", "slowest twentieth", "worst");
     for hour in [5.5, 6.0, 6.5, 7.0, 8.0, 10.0, 12.0, 15.0, 17.0, 18.0, 18.5, 19.0, 20.0, 0.0] {
@@ -243,6 +249,7 @@ pub fn hours() -> Result<(), Box<dyn Error>> {
                 weather: &weather,
                 dragons: &[],
                 sheep: &[],
+                trout: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],
@@ -281,6 +288,7 @@ pub fn measure() -> Result<(), Box<dyn Error>> {
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     for quality in [Quality::High, Quality::Medium, Quality::Low] {
         let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, quality.into())?;
+        renderer.wait_for_land(false);
         let mut passes: Vec<(&str, Vec<f32>)> = Vec::new();
         let (mut wholes, mut works) = (Vec::new(), Vec::new());
         let mut worst = (0.0, 0.0);
@@ -296,6 +304,7 @@ pub fn measure() -> Result<(), Box<dyn Error>> {
                 weather: &weather,
                 dragons: &[],
                 sheep: &[],
+                trout: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],
@@ -338,6 +347,87 @@ pub fn measure() -> Result<(), Box<dyn Error>> {
             worst.1 * 100.0
         );
         println!("{:16} {:7.2} {:7.2}", "processor", share(&mut works, 0.5), share(&mut works, 0.95));
+        let (names, held) = renderer.memory();
+        let mb = |bytes: u64| bytes as f64 / 1e6;
+        let largest: Vec<String> = names.iter().take(12).map(|(name, bytes)| format!("{name} {:.0}", mb(*bytes))).collect();
+        println!("On the card {:.0} MB, held by the driver {:.0} MB", mb(names.iter().map(|one| one.1).sum()), mb(held));
+        println!("  most of it: {}", largest.join(", "));
+        println!("In memory {:.0} MB", ram().map_or(0.0, mb));
     }
     Ok(())
+}
+
+/// Flies over all land from west to east, faster than any dragon, and tells what is in memory on the way. The land
+/// has to come in time, so this runs at 60 frames per second.
+pub fn across() -> Result<(), Box<dyn Error>> {
+    const PARTS: usize = 12;
+    const FAST: f64 = 250.0;
+    let scene = crate::shots::scene()?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
+    let ends = |at: world::tile::At| [f64::from(at.corner()[0]), f64::from(at.corner()[0] + at.side())];
+    let all = scene.island.tiles.known().iter().filter(|known| known.at.scale == 0).map(|known| ends(known.at));
+    let [west, east] = all.fold([f64::MAX, f64::MIN], |[west, east], [from, to]| [west.min(from), east.max(to)]);
+    let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, Quality::High.into())?;
+    renderer.wait_for_land(false);
+    println!("High at 1920x1080 on {}, {:.0} km at {FAST} m/s", renderer.card(), (east - west) / 1000.0);
+    println!("{:>8} {:>8} {:>8} {:>16} {:>14} {:>14}", "metres", "card MB", "RAM MB", "trees and rocks", "picture ms", "processor ms");
+    let frames = ((east - west) / FAST * 60.0) as usize;
+    let begin = Instant::now();
+    let mut up = 200.0;
+    for part in 0..PARTS {
+        let (mut pictures, mut works) = (0.0f32, 0.0f32);
+        let mut x = west;
+        for i in part * frames / PARTS..(part + 1) * frames / PARTS {
+            x = west + i as f64 / 60.0 * FAST;
+            // Softly over hills, and looking a little down.
+            let ground = [0.0, 200.0, 400.0].map(|ahead| scene.island.height(x + ahead, 600.0));
+            up += (f64::from(ground.into_iter().fold(0.0, f32::max)) + 120.0 - up) * 0.02;
+            let start = Instant::now();
+            renderer.draw(&Frame {
+                camera: Camera { eye: DVec3::new(x, up, 600.0), yaw: FRAC_PI_2, pitch: -0.15, roll: 0.0, view: Camera::VIEW },
+                hour: 10.0,
+                time: 100.0 + i as f64 / 60.0,
+                weather: &weather,
+                dragons: &[],
+                sheep: &[],
+                trout: &[],
+                fires: &[],
+                burns: None,
+                signs: &[],
+                text: &[],
+            });
+            if i > 30 {
+                works = works.max(start.elapsed().as_secs_f32() * 1000.0);
+                pictures = pictures.max(renderer.last_times().iter().map(|time| time.1).sum());
+            }
+            std::thread::sleep(Duration::from_secs_f64(i as f64 / 60.0).saturating_sub(begin.elapsed()));
+        }
+        renderer.wait();
+        let [(_, [wanted, there]), ..] = renderer.room();
+        let (names, _) = renderer.memory();
+        let mb = |bytes: u64| bytes as f64 / 1e6;
+        println!(
+            "{x:8.0} {:8.0} {:8.0} {:>16} {pictures:14.1} {works:14.1}",
+            mb(names.iter().map(|one| one.1).sum()),
+            ram().map_or(0.0, mb),
+            format!("{there} of {wanted}"),
+        );
+    }
+    let largest: Vec<String> =
+        renderer.memory().0.iter().take(14).map(|(name, bytes)| format!("{name} {:.0}", *bytes as f64 / 1e6)).collect();
+    println!("  most of it: {}", largest.join(", "));
+    let (tiles, bytes, loaded) = scene.island.tiles.count();
+    println!("  {tiles} tiles with {:.0} MB in memory, {loaded} loaded on the way", bytes as f64 / 1e6);
+    Ok(())
+}
+
+/// Bytes of memory that this program uses now, if the system says so.
+fn ram() -> Option<u64> {
+    let digits = |text: &str| text.chars().filter(char::is_ascii_digit).collect::<String>().parse::<u64>().ok();
+    if let Ok(text) = std::fs::read_to_string("/proc/self/status") {
+        return digits(text.lines().find(|line| line.starts_with("VmRSS"))?).map(|kb| kb * 1024);
+    }
+    let filter = format!("pid eq {}", std::process::id());
+    let out = Command::new("tasklist").args(["/fo", "csv", "/nh", "/fi", &filter]).output().ok()?;
+    digits(String::from_utf8_lossy(&out.stdout).trim().rsplit("\",\"").next()?).map(|kb| kb * 1024)
 }

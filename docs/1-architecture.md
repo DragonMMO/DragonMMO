@@ -11,17 +11,17 @@ The game is two halves that only talk through messages, even in singleplayer.
  rendering               <-- snapshots --    (runs with no window or GPU)
 ```
 
-- **Commands** say what the player wants: "fly there, climb, with all my strength, catch that sheep". Later also "bite" or "drink".
-- **Snapshots** say what is true: the hour, and for each dragon its place, pose, mass, strength and how full it is. Later also health.
+- **Commands** say what the player wants: "fly there, climb, with all my strength, catch that sheep, drink, bite, or dodge to the left".
+- **Snapshots** say what is true: the hour, and for each dragon its place, pose, mass, strength, health and how full it is.
 
 In the demo both halves run in one program and messages pass through memory. Going online later means putting a network in between. That is a lot of work, but it isn't a rewrite.
 
 ## From a key to a picture
 
 1. The client turns mouse and keys into a wish (`Steer`) and sends it as a command.
-2. 60 times a second, the simulation follows the commands, moves every dragon and sheep and publishes a snapshot.
+2. 60 times a second, the simulation follows the commands, moves every dragon, sheep and trout and publishes a snapshot.
 3. For each picture, the client blends the last two snapshots. `rig` turns poses into bones, the camera follows, and sound listens.
-4. `render` gets a `Frame` with camera, hour, weather, dragons, sheep and text, and draws it.
+4. `render` gets a `Frame` with camera, hour, weather, dragons, sheep, trout and text, and draws it.
 
 ## Crates
 
@@ -30,7 +30,7 @@ In the demo both halves run in one program and messages pass through memory. Goi
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
 | `defs` | The types of all definitions, generated from the [ontology](#the-ontology), and the reader of their numbers | nothing of ours |
 | `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core`, `defs` |
-| `rig` | Turns the pose of that body into the bones of the model, and moves the legs, neck and ears of the sheep | `core`, `defs`, `flight`, `protocol`, `world` |
+| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep, and lets trout swim | `core`, `defs`, `flight`, `protocol`, `world` |
 | `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `world` |
 | `world` | Terrain tiles, weather, content file formats | `core`, `defs` |
 | `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `defs`, `flight`, `protocol`, `world` |
@@ -88,7 +88,14 @@ The simulation stores positions as 64-bit floats. The renderer subtracts the cam
 
 ## World data
 
-Terrain is cut into 256 m tiles from day one. The demo loads all of them at startup. Streaming tiles in and out can come later without changing the format.
+The world has room for 32 km, with the first island in its middle. Only land that exists costs anything. Everything else is open sea.
+
+Land is cut into tiles. Those of scale 0 are 256 m wide with a height every metre, and four coarser scales show the same land from farther away. `assets/island/tiles/list` names all of them.
+
+- **Tiles load when somebody needs them**, and go after 30 s in which nobody did. See `tiles.rs` in `world`.
+- **Whoever needs a tile that isn't there waits for it.** So the simulation gives the same result on every disk. It asks for the land around each dragon 2 s ahead, so it hardly ever waits.
+- **The renderer never waits**, except after a jump. It shows coarser land until the fine one is there.
+- **A tree or rock has a number** made of its tile and its place there. New land doesn't change the numbers of the old.
 
 A tile holds a height map, ground materials, water and placed objects. The nest cave, cliffs and boulders are meshes placed on top of the height map. A second layer of the tile says how far cliffs and boulders stand above the ground, so dragons walk on the rock that they see. `Island::height` includes it, and `Island::bare_height` leaves it out.
 

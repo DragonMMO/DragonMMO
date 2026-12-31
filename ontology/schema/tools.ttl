@@ -16,8 +16,9 @@ dragon:BalanceMeasure a rdfs:Datatype ;
         "RegrowMinutes" "MeadowFeedsMinutes" "MeadowFeedsAdults"
         "BurntSquareMetres" "CreptShare"
         "LevelSpeed" "SprintSpeed" "DiveSpeed" "PullOutSeconds" "PullOutMetres"
+        "DrinkSeconds" "DuelSeconds" "BitesThatLand" "HatchlingWins"
     ) ;
-    rdfs:comment "What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0 to 1. Speeds are in metres per second. MealsToFill counts sheep, ToastedFillsMore is how many times as much, and MeadowFeedsAdults counts dragons." .
+    rdfs:comment "What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0 to 1. Speeds are in metres per second. MealsToFill counts sheep as heavy as an ewe, ToastedFillsMore is how many times as much, and MeadowFeedsAdults counts dragons. BitesThatLand is a share of all bites between two of the same size, and HatchlingWins a share of all fights against an adult." .
 
 dragon:TargetAge a rdfs:Datatype ;
     owl:oneOf ( "Hatchling" "Juvenile" "Subadult" "Adult" ) ;

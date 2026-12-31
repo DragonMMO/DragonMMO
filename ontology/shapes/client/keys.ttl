@@ -15,7 +15,6 @@ dragon:KeyBindingShape a sh:NodeShape ;
     sh:property [ sh:path dragon:does ; sh:datatype dragon:Action ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:keys ; sh:datatype dragon:Key ; sh:minCount 1 ] ;
     sh:property [ sh:path dragon:situation ; sh:datatype dragon:Situation ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:goesTo ; sh:class dragon:Place ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:forDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
 
 dragon:HelpLineShape a sh:NodeShape ;
@@ -26,4 +25,5 @@ dragon:HelpLineShape a sh:NodeShape ;
     sh:property [ sh:path dragon:aboutKeys ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:says ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:indented ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:listsAbilities ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:helpsDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .

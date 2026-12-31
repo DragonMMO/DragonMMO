@@ -26,6 +26,7 @@ dragon:Place a owl:Class ;
     dragon:idPrefix "Place" ;
     dragon:onlyForTheBuild true ;
     dragon:calledBy dragon:placeName ;
+    dragon:readBy "the build, which takes only these names for where a new dragon appears" ;
     dragon:fields ( dragon:placeName ) ;
     rdfs:comment "A place of the island that has a name. The tools that make the island say where it is." .
 
@@ -33,7 +34,7 @@ dragon:Age a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Age" ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:shareOfAdult ) ;
+    dragon:fields ( dragon:ageMass ) ;
     rdfs:comment "An age that a developer can try, from the youngest to the oldest." .
 
 dragon:SaveFormat a owl:Class ;
@@ -103,11 +104,11 @@ dragon:placeName a owl:DatatypeProperty ;
     rdfs:range xsd:string ;
     rdfs:comment "Its name in the files of the island." .
 
-dragon:shareOfAdult a owl:DatatypeProperty ;
+dragon:ageMass a owl:DatatypeProperty ;
     rdfs:domain dragon:Age ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Share ; dragon:moreMeans "it is older, larger and stronger" ;
-    rdfs:comment "How heavy it is, as a share of the weight of an adult." .
+    dragon:unit dragon:Kilograms ; dragon:moreMeans "it is older, larger and stronger" ;
+    rdfs:comment "How heavy it is. An adult has 4913 kg." .
 
 dragon:saveVersion a owl:DatatypeProperty ;
     rdfs:domain dragon:SaveFormat ;

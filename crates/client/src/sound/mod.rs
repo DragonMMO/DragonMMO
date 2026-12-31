@@ -8,6 +8,7 @@ mod mixer;
 mod motion;
 mod output;
 mod sheep;
+mod trout;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -47,7 +48,9 @@ pub fn written(game: &mut crate::game::Game, shown: &Snapshot, camera: render::C
 fn gain(levels: &SoundMix, cue: Cue) -> f32 {
     match cue {
         Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => levels.voice,
+        Cue::Chomp | Cue::Swallow => levels.voice,
         Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => levels.island,
+        Cue::TroutSwish | Cue::TroutRise | Cue::TroutLaunch | Cue::TroutPlunge => levels.island,
         Cue::Pass => levels.flight,
         Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => levels.interface,
         _ => levels.movement,
@@ -63,6 +66,7 @@ enum Source {
     Dragon { id: EntityId, at: DVec3, offset: Vec3, size: f32 },
     Place(DVec3),
     Sheep { at: DVec3, call: bool },
+    Trout(DVec3),
     Interface,
 }
 
@@ -142,6 +146,7 @@ impl Listener {
             Source::Place(at) => (at, 30.0, 210.0),
             Source::Sheep { at, call: true } => (at, 17.0, 150.0),
             Source::Sheep { at, call: false } => (at, 4.0, 38.0),
+            Source::Trout(at) => (at, 4.0, trout::FAR),
             Source::Dragon { id, at, offset, size } => {
                 let body = self.player.filter(|(own, _)| *own == id).map_or(at, |(_, p)| p);
                 (body + offset.as_dvec3(), size * 14.0, 185.0 * size)
@@ -193,13 +198,15 @@ pub struct Sounds {
     tracks: HashMap<EntityId, Track>,
     events: Events,
     flock: sheep::Flock,
+    shoal: trout::Shoal,
     bird: f64,
     cut: u32,
 }
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>, opens_at: f32) -> Self {
-        Self { trunks, opens_at, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
+        let (flock, shoal) = (sheep::Flock::default(), trout::Shoal::default());
+        Self { trunks, opens_at, tracks: HashMap::new(), events: Events::new(), flock, shoal, bird: 7.5, cut: 0 }
     }
 
     /// Goes on with another number.
@@ -227,6 +234,7 @@ impl Sounds {
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
         self.flock = sheep::Flock::default();
+        self.shoal = trout::Shoal::default();
     }
 
     pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {
@@ -247,6 +255,7 @@ impl Sounds {
                 continue;
             }
             let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(old));
+            track.meal(&mut self.events, old, dragon, now);
             track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, now.time);
         }
     }
@@ -254,6 +263,11 @@ impl Sounds {
     pub fn call(&mut self, dragon: &Dragon, time: f64) {
         let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(dragon));
         track.call(&mut self.events, dragon, time);
+    }
+
+    /// How ready a dragon is to call again, from 0 to 1.
+    pub fn voice(&self, id: EntityId, time: f64) -> f32 {
+        self.tracks.get(&id).map_or(1.0, |track| track.voice(time))
     }
 
     pub fn mouth(&self, id: EntityId, time: f64) -> f32 {

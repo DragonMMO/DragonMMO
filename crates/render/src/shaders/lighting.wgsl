@@ -11,12 +11,12 @@
 @group(1) @binding(2) var shape_map: texture_2d<f32>;
 @group(1) @binding(3) var corners: texture_2d<f32>;
 @group(1) @binding(4) var shadow_maps: texture_depth_2d_array;
-@group(1) @binding(5) var shade_map: texture_2d<f32>;
+@group(1) @binding(5) var shade_map: texture_2d_array<f32>;
 @group(1) @binding(6) var cloud_shade: texture_2d<f32>;
 @group(1) @binding(7) var sky: texture_2d<f32>;
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
-@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 68>;
+@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
 
 const TAPS: i32 = 8;
 // How bright embers are, next to things in the sun.
@@ -139,8 +139,11 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
 
     // How open the place is: small dents, corners in the picture, and leaves above.
     let above = max(world.y - land_at(world.xz), 0.0);
-    let canopy = textureSampleLevel(land_canopy, smooth_clamp, (world.xz + HALF_LAND) / (2.0 * HALF_LAND), 0.0).rg;
-    let under = canopy.r * saturate(1.0 - above / max(canopy.g * 64.0, 1.0));
+    let woods = land_woods(world.xz, 0.0);
+    // Where trees have thinned out, the ground stands for their crowns.
+    let left = thinned(detail_far(p), g.trees);
+    let under = leaves_above(woods, above) * left;
+    let top = p + vec3f(0.0, max(woods.high - above, 0.0) * (1.0 - left), 0.0);
     let shade = corner_shade(corner.uv, depth);
     // Leaves know themselves how deep in the crown they are.
     let open = min(c.a, shade) * (1.0 - select(0.62, 0.30, s.w > 0.1 && s.w <= 0.9) * under);
@@ -148,7 +151,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let clouds = cloud_shadow(world);
     let skin = s.w > 0.9;
     let leaf = s.w > 0.1 && !skin;
-    let direct = sun_on(p, n, leaf, corner.position.xy, TAPS) * clouds;
+    let direct = sun_on(top, n, leaf, corner.position.xy, TAPS) * clouds;
     let nl = dot(n, g.to_light);
     var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
     var result = c.rgb * light;
@@ -180,7 +183,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     }
     result += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
     // What still glows where it burned.
-    if lamps[34].w > 0.0 && above < 0.8 && distance(world, lamps[34].xyz) < lamps[34].w {
+    if lamps[0].w > 0.0 && above < 0.8 && distance(world, lamps[0].xyz) < lamps[0].w {
         let glows = burnt_at(world.xz, 0.0).glow;
         if glows > 0.01 {
             // In thin cracks and few places, and stronger where the wind blows on it.

@@ -21,11 +21,9 @@ macro_rules! files {
 }
 files! {
     "air", "bare", "bare_halve", "blades", "bloom_down", "bloom_up", "boxes", "burnt", "cloud_body", "cloud_map", "cloud_noise", "cloud_shade", "clouds",
-    "clouds_over", "corners", "corners_blur", "cull", "dragon", "expose", "faces", "far_trees", "fire", "fire_curl", "fire_fill",
-    "fire_gather", "fire_lamps", "fire_march", "fire_move", "fire_noise", "fire_over", "fire_press", "fire_push", "fire_solid",
-    "fire_split", "flame_map", "flames", "fullscreen", "grass", "grass_blades",
-    "grass_cells", "ground", "halve", "heat", "lamps", "land",
-    "lighting", "meadow", "mist", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "scatter", "settle", "shade",
+    "clouds_over", "corners", "corners_blur", "cull", "dragon", "dust", "expose", "faces", "far_trees", "fire_noise", "fire_over", "flame_map", "flames", "fullscreen", "grass", "grass_blades",
+    "grass_cells", "ground", "halve", "heat", "jets", "lamps", "land",
+    "lighting", "meadow", "mist", "mountains", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "rings", "scatter", "settle", "shade",
     "shadows", "shared", "show", "sky", "sky_air", "sky_ambient", "sky_light", "sky_scatter",
     "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "water", "waves",
 }
@@ -372,13 +370,6 @@ impl<'a> Steps<'a> {
     /// The number of groups is in a buffer, so many bytes after its beginning.
     pub fn run_counted(&mut self, program: &Compute, own: &[&dyn Bound], immediates: &[u8], (groups, at): (&wgpu::Buffer, u64)) {
         self.begin(program, own, immediates).dispatch_workgroups_indirect(groups, at);
-    }
-
-    /// Runs the last program again with other immediates.
-    pub fn again(&mut self, immediates: &[u8], [x, y, z]: [u32; 3]) {
-        let pass = self.pass.as_mut().expect("a program that ran before");
-        pass.set_immediates(0, immediates);
-        pass.dispatch_workgroups(x, y, z);
     }
 }
 

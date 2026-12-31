@@ -1,0 +1,71 @@
+//! What others can see of a fight: who is about to bite, how well someone is, and the last bite that it took.
+
+use dragon_core::EntityId;
+use dragon_core::glam::Vec3;
+pub use flight::Part;
+use serde::{Deserialize, Serialize};
+
+/// What the jaws are doing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Bite {
+    #[default]
+    Rest,
+    /// The head is drawn back.
+    Winds,
+    /// The jaws are on their way.
+    Lunges,
+}
+
+/// The state of a dragon in a fight.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fight {
+    /// The share of its health that is left, from 0 to 1.
+    pub life: f32,
+    /// It gave up, and nobody hurts it any more until it is better.
+    pub beaten: bool,
+    /// Fire hit it a moment ago, and goes on hurting it.
+    pub burns: bool,
+    pub bite: Bite,
+    /// How far it is with getting ready for the next bite, from 0 to 1.
+    pub ready: f32,
+    /// Whether it could throw itself aside now.
+    pub snaps: bool,
+    /// How far it is with getting ready for that, from 0 to 1.
+    pub rested: f32,
+    /// Whom it fights.
+    pub foe: Option<EntityId>,
+    /// How many times it roared at somebody.
+    pub calls: u32,
+    /// The last bite that it took.
+    pub blow: Option<Blow>,
+}
+
+impl Default for Fight {
+    fn default() -> Self {
+        Self {
+            life: 1.0,
+            beaten: false,
+            burns: false,
+            bite: Bite::Rest,
+            ready: 1.0,
+            snaps: true,
+            rested: 1.0,
+            foe: None,
+            calls: 0,
+            blow: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Blow {
+    /// How many that dragon took so far.
+    pub count: u32,
+    /// Whoever did it.
+    pub by: EntityId,
+    pub part: Part,
+    /// From the position of the dragon.
+    pub at: Vec3,
+    /// The share of its health that it took.
+    pub harm: f32,
+}

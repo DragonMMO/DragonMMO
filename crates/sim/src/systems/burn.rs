@@ -9,7 +9,6 @@ use world::trunks::Crown;
 
 use crate::body::Body;
 use crate::breath::{Drop, Jet};
-use crate::burn::crowns;
 use crate::components::{Burning, Clock};
 use crate::{Id, Land};
 
@@ -36,11 +35,11 @@ pub(crate) fn run(
     let look = |(i, drop): (usize, &Drop)| {
         // Most of a jet on a meadow has no tree around it.
         // fixed: a drop is so near the mouth until then that only the dragon is in its way
-        let around = (drop.age > 0.05).then(|| crowns(&land, drop.at)).into_iter().flatten().collect();
+        let around = if drop.age > 0.05 { land.trunks.over(drop.at) } else { Vec::new() };
         (i, *drop, around)
     };
     let turns = u64::from(spread.drop_turns);
-    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<&Crown>)> {
+    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<Crown>)> {
         let turn = drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(turns));
         turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).map(look).collect()
     };
@@ -48,7 +47,7 @@ pub(crate) fn run(
     for ((id, size, _), touches) in dragons.into_iter().zip(touches) {
         for (i, drop, around) in touches {
             burning.touch(&land, &spread, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
-            burning.warm(&land, &spread, around.into_iter(), drop.at, turns as f32 / TICK_RATE as f32, tick);
+            burning.warm(&land, &spread, &around, drop.at, turns as f32 / TICK_RATE as f32, tick);
         }
     }
     burning.burns.cool(tick);

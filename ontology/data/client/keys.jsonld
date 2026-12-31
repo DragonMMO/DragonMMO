@@ -52,40 +52,22 @@
       "keys": ["ShiftLeft"]
     },
     {
-      "@id": "dragon:KeyBinding_Breathe", "@type": "dragon:KeyBinding",
-      "summary": "Breathes fire. The first click only takes the pointer.",
-      "does": "Breathe",
-      "keys": ["MouseLeft"]
-    },
-    {
       "@id": "dragon:KeyBinding_LookAround", "@type": "dragon:KeyBinding",
-      "summary": "Looks around without steering.",
+      "summary": "Looks around, or at the opponent, without steering.",
       "does": "LookAround",
-      "keys": ["MouseRight"]
+      "keys": ["AltLeft"]
     },
     {
-      "@id": "dragon:KeyBinding_Hunt", "@type": "dragon:KeyBinding",
-      "summary": "Opens the claws, or eats.",
-      "does": "Hunt",
+      "@id": "dragon:KeyBinding_Use", "@type": "dragon:KeyBinding",
+      "summary": "For whatever is in the world: a sheep to grab, eat or drop, or water to drink. No slot takes this key.",
+      "does": "Use",
       "keys": ["KeyE"]
-    },
-    {
-      "@id": "dragon:KeyBinding_Drop", "@type": "dragon:KeyBinding",
-      "summary": "Drops what it holds, or tosses it up.",
-      "does": "Drop",
-      "keys": ["KeyQ"]
-    },
-    {
-      "@id": "dragon:KeyBinding_Call", "@type": "dragon:KeyBinding",
-      "summary": "Calls out.",
-      "does": "Call",
-      "keys": ["KeyR"]
     },
     {
       "@id": "dragon:KeyBinding_FreeCamera", "@type": "dragon:KeyBinding",
       "summary": "Leaves the dragon alone and flies through the world.",
       "does": "FreeCamera",
-      "keys": ["KeyF"]
+      "keys": ["KeyP"]
     },
     {
       "@id": "dragon:KeyBinding_Release", "@type": "dragon:KeyBinding",
@@ -148,67 +130,17 @@
       "keys": ["KeyV"]
     },
     {
-      "@id": "dragon:KeyBinding_GoNest", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit1"],
-      "goesTo": "dragon:Place_Nest",
+      "@id": "dragon:KeyBinding_Opponent", "@type": "dragon:KeyBinding",
+      "summary": "Calls an opponent as large as the dragon, for testing.",
+      "does": "Opponent",
+      "keys": ["KeyO"],
       "forDevelopers": true
     },
     {
-      "@id": "dragon:KeyBinding_GoCliffs", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit2"],
-      "goesTo": "dragon:Place_Cliffs",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoSummit", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit3"],
-      "goesTo": "dragon:Place_Summit",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoBeach", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit4"],
-      "goesTo": "dragon:Place_Beach",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoLake", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit5"],
-      "goesTo": "dragon:Place_Lake",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoMeadow", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit6"],
-      "goesTo": "dragon:Place_Meadow",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoLookout", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit7"],
-      "goesTo": "dragon:Place_Lookout",
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_GoPlateau", "@type": "dragon:KeyBinding",
-      "summary": "Goes to a place of the island at once, for testing.",
-      "does": "Go",
-      "keys": ["Digit8"],
-      "goesTo": "dragon:Place_Plateau",
+      "@id": "dragon:KeyBinding_Part", "@type": "dragon:KeyBinding",
+      "summary": "Sends the opponent away, for testing.",
+      "does": "Part",
+      "keys": ["KeyL"],
       "forDevelopers": true
     },
     {
@@ -337,40 +269,40 @@
       "says": "where to go (click to start, Esc to stop)"
     },
     {
-      "@id": "dragon:HelpLine_LeftButton", "@type": "dragon:HelpLine",
-      "summary": "What the help says about left button.",
-      "aboutKeys": "Left button",
-      "says": "breathe fire"
+      "@id": "dragon:HelpLine_LookAround", "@type": "dragon:HelpLine",
+      "summary": "What the help says about left Alt.",
+      "aboutKeys": "Left Alt",
+      "says": "look around, or at your opponent, and fly on as before"
     },
     {
-      "@id": "dragon:HelpLine_Hunt", "@type": "dragon:HelpLine",
-      "summary": "What the help says about e.",
-      "aboutKeys": "E",
+      "@id": "dragon:HelpLine_Grab", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e in the air.",
+      "aboutKeys": "E in the air",
       "says": "hold and fly low over a sheep to grab it, keep holding to eat it, release to carry it"
     },
     {
-      "@id": "dragon:HelpLine_Drop", "@type": "dragon:HelpLine",
-      "summary": "What the help says about q.",
-      "aboutKeys": "Q",
-      "says": "drop it, or toss it up"
+      "@id": "dragon:HelpLine_Carry", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e with a sheep.",
+      "aboutKeys": "E with a sheep",
+      "says": "hold to eat it, tap to drop it or to toss it up"
+    },
+    {
+      "@id": "dragon:HelpLine_Drink", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e at a lake or river.",
+      "aboutKeys": "E at a lake or river",
+      "says": "hold to drink"
+    },
+    {
+      "@id": "dragon:HelpLine_Abilities", "@type": "dragon:HelpLine",
+      "summary": "What the help says about moves, in the slots of the bar.",
+      "aboutKeys": "Moves, in the slots of the bar",
+      "listsAbilities": true
     },
     {
       "@id": "dragon:HelpLine_Meters", "@type": "dragon:HelpLine",
       "summary": "What the help says about meters.",
       "aboutKeys": "Meters",
-      "says": "fire and stamina above, food left, water right"
-    },
-    {
-      "@id": "dragon:HelpLine_Drink", "@type": "dragon:HelpLine",
-      "summary": "What the help says about drink.",
-      "aboutKeys": "Drink",
-      "says": "swim in fresh water without breathing fire"
-    },
-    {
-      "@id": "dragon:HelpLine_RightButton", "@type": "dragon:HelpLine",
-      "summary": "What the help says about right button.",
-      "aboutKeys": "Right button",
-      "says": "look around"
+      "says": "fire and stamina above the bar, food left, water right"
     },
     {
       "@id": "dragon:HelpLine_Ground", "@type": "dragon:HelpLine",
@@ -393,8 +325,8 @@
     },
     {
       "@id": "dragon:HelpLine_Air", "@type": "dragon:HelpLine",
-      "summary": "What the help says about in the air, without a key it stays in place.",
-      "aboutKeys": "In the air, without a key it stays in place"
+      "summary": "What the help says about in the air, without a key it glides, or stays in place once you have braked.",
+      "aboutKeys": "In the air, without a key it glides, or stays in place once you have braked"
     },
     {
       "@id": "dragon:HelpLine_Fly", "@type": "dragon:HelpLine",
@@ -414,14 +346,14 @@
       "@id": "dragon:HelpLine_Sides", "@type": "dragon:HelpLine",
       "summary": "What the help says about a, D.",
       "aboutKeys": "A, D",
-      "says": "to the sides",
+      "says": "turn and fly to the sides",
       "indented": true
     },
     {
       "@id": "dragon:HelpLine_Brake", "@type": "dragon:HelpLine",
       "summary": "What the help says about s.",
       "aboutKeys": "S",
-      "says": "brake, then back",
+      "says": "brake until it stays in place, then back",
       "indented": true
     },
     {
@@ -432,10 +364,11 @@
       "indented": true
     },
     {
-      "@id": "dragon:HelpLine_Call", "@type": "dragon:HelpLine",
-      "summary": "What the help says about r.",
-      "aboutKeys": "R",
-      "says": "call"
+      "@id": "dragon:HelpLine_Opponent", "@type": "dragon:HelpLine",
+      "summary": "What the help says about o, L.",
+      "aboutKeys": "O, L",
+      "says": "call an opponent as large as you to where you look, send it away",
+      "helpsDevelopers": true
     },
     {
       "@id": "dragon:HelpLine_Volume", "@type": "dragon:HelpLine",
@@ -458,16 +391,9 @@
     },
     {
       "@id": "dragon:HelpLine_FreeCamera", "@type": "dragon:HelpLine",
-      "summary": "What the help says about f.",
-      "aboutKeys": "F",
+      "summary": "What the help says about p.",
+      "aboutKeys": "P",
       "says": "free camera"
-    },
-    {
-      "@id": "dragon:HelpLine_Places", "@type": "dragon:HelpLine",
-      "summary": "What the help says about 1 to 8.",
-      "aboutKeys": "1 to 8",
-      "says": "nest, cliffs, summit, beach, lake, meadow, lookout, plateau",
-      "helpsDevelopers": true
     },
     {
       "@id": "dragon:HelpLine_Hour", "@type": "dragon:HelpLine",

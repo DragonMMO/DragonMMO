@@ -65,9 +65,9 @@ pub struct Letter {
     /// Left, top, width and height in pixels.
     place: [f32; 4],
     color: [f32; 4],
-    /// Sheet position, or the thickness and fraction of a ring.
+    /// Sheet position, ring thickness and fraction, or the two fill levels of a scale.
     from: [f32; 2],
-    /// Mask, shadow, plate, picture or ring.
+    /// Mask, shadow, plate, picture, ring or scale.
     kind: u32,
     radius: f32,
 }
@@ -90,6 +90,12 @@ impl Tile {
     pub fn ring([x, y]: [f32; 2], radius: f32, thickness: f32, share: f32, color: [f32; 4]) -> Self {
         let place = [x - radius, y - radius, radius * 2.0, radius * 2.0];
         Self(Letter { place, color, from: [thickness, share.clamp(0.0, 1.0)], kind: 4, radius })
+    }
+
+    /// A gold-edged chevron. The part between the two fractions shows recent loss in amber.
+    /// Neighbouring scales interlock by half their height.
+    pub fn scale(place: [f32; 4], fill: f32, before: f32, color: [f32; 4]) -> Self {
+        Self(Letter { place, color, from: [fill, before], kind: 5, radius: 0.0 })
     }
 }
 
@@ -386,8 +392,8 @@ impl Letters {
         let file = std::fs::File::open(assets.join("ui/abilities.png"))?;
         let mut reader = png::Decoder::new(io::BufReader::new(file)).read_info().map_err(io::Error::other)?;
         let info = reader.info();
-        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight || info.size() != (576, 192) {
-            return Err(io::Error::other("ui/abilities.png must be a 576 by 192 RGBA8 sheet"));
+        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight || info.size() != (1152, 192) {
+            return Err(io::Error::other("ui/abilities.png must be a 1152 by 192 RGBA8 sheet"));
         }
         let size = [info.width, info.height];
         let mut bytes = vec![0; (size[0] * size[1] * 4) as usize];

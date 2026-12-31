@@ -215,11 +215,16 @@ impl Gpu {
         );
     }
 
-    /// Fills a part of a texture without mips, from a corner on.
-    pub fn upload_part(&self, texture: &wgpu::Texture, [x, y]: [u32; 2], [width, height]: [u32; 2], bytes: &[u8]) {
+    /// Fills a part of a layer of a texture without mips, from a corner on.
+    pub fn upload_part(&self, texture: &wgpu::Texture, layer: u32, [x, y]: [u32; 2], [width, height]: [u32; 2], bytes: &[u8]) {
         let pixel = texture.format().block_copy_size(None).expect("a plain format");
         self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d { x, y, z: 0 }, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x, y, z: layer },
+                aspect: wgpu::TextureAspect::All,
+            },
             bytes,
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * pixel), rows_per_image: None },
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },

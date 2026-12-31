@@ -25,12 +25,13 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 
 | Works | Doesn't exist yet |
 |---|---|
-| Walking, running, leaping, flying, diving, landing and swimming at any age | Health and growing up by eating |
-| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Fish, and other dragons with a mind of their own |
-| Flocks of sheep that graze, look up and run from dragons | Fighting and abilities other than breath |
+| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Health and growing up by eating |
+| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
+| Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail, fireballs and what losing a fight costs |
+| A first try at fighting: call an opponent, bite, dodge and burn | |
 | Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
 | Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
-| Fire breath that flows around things and lights them. It burns grass and the leaves of trees | |
+| Fire breath that bends with the head, lights what is around it and leaves black smoke. It burns grass and the leaves of trees | |
 | Sound for movement, voice and places | |
 | Save and load, and a simulation that takes several players | |
 
@@ -68,9 +69,9 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Ontology and its build | `ontology`, `crates/defs` | Works |
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/systems/live.rs` and `digest.rs` | Food and water work, growth is open |
-| Abilities and combat | `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`, only the breath and what it burns so far | Open |
-| Animals and hunting | `art/sheep`, `crates/sim/src/systems`, `crates/sim/src/sheep.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them |
-| Rival dragons | none yet | Open |
+| Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, the systems `aim`, `meet` and `scorch`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
+| Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/systems`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
+| Rival dragons | `crates/sim/src/minds.rs` and the system `decide`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
 ## Run it
@@ -84,7 +85,7 @@ git clone https://github.com/DragonMMO/DragonMMO.git
 cd DragonMMO
 ```
 
-**2. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
+**2. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 880 MB, and puts them in place:
 
 ```
 cargo run --release -p tools -- fetch
@@ -96,9 +97,9 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes, A and D go to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon stays in place, and Shift makes it faster. Near a flock of sheep a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep to grab it. Keep holding to eat it, or let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes until it stays in place, A and D turn and fly to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon glides on, or stays in place once you have braked, and Shift makes it faster. Near a flock of sheep a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. O calls an opponent. Press Q to bite, or left-click while holding A or D to dodge sideways. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
 
-**Ember & Sky.** Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Swim in a lake or river without breathing fire to fill the second. Press Esc and point at a symbol to see its name. The free camera (F) hides the hotbar.
+**Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty, and the fireball on 1 does nothing yet. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 
 The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Set `CARGO_TARGET_DIR` to have it somewhere else, and keep it out of synced folders such as OneDrive. After each `git pull`, do step 2 again: it gets only what has changed.
 
@@ -123,6 +124,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |
 | [Sheep model](art/sheep/README.md) | Files, poses and how to rebuild it |
+| [Trout model](art/trout/README.md) | Files, where it comes from and how it moves |
 | [Credits](CREDITS.md) | Where every asset comes from, and libraries |
 
 ## Licence

@@ -45,27 +45,23 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let more = random3(vec3u(bitcast<vec2u>(cell), 23u + range.tall));
     let p = (vec2f(cell) + 0.5 + (luck.xy - 0.5) * 0.9) * range.square;
     let far = distance(p, g.eye.xz + g.focus.xz);
-    if far > range.reach || any(abs(p) > vec2f(HALF_LAND - 2.0)) { return; }
+    if far > range.reach || !land_has(p, 2.0) { return; }
 
     var y = land_at(p);
-    let uv = (p + HALF_LAND) / (2.0 * HALF_LAND);
-    var first = textureSampleLevel(land_ground, smooth_clamp, uv, 0, 0.0);
-    var second = textureSampleLevel(land_ground, smooth_clamp, uv, 1, 0.0);
-    let slope = textureSampleLevel(land_normal, smooth_clamp, uv, 0.0).xy;
+    var first = land_shares(p, 0, 0.0);
+    var second = land_shares(p, 1, 0.0);
+    let slope = land_slope(p, 0.0);
     // Nothing grows on walls, or where the sea comes.
     if dot(slope, slope) > 0.42 || y < 1.1 + luck.z * 6.0 { return; }
     // The tops of the rock blocks are turf.
-    let on = (p - g.patch_area.xy) / g.patch_area.z;
-    if all(on > vec2f(0.0)) && all(on < vec2f(1.0)) {
-        let top = textureSampleLevel(patch_height, sharp_clamp, on, 0.0).r;
-        if top > y {
-            y = top;
-            first = vec4f(1.0, 0.0, 0.0, 0.0);
-            second = vec4f(0.0);
-        } else if top < -500.0 {
-            // On the walls nothing grows.
-            return;
-        }
+    let top = turf_at(p);
+    if top > y {
+        y = top;
+        first = vec4f(1.0, 0.0, 0.0, 0.0);
+        second = vec4f(0.0);
+    } else if top < -500.0 {
+        // On the walls nothing grows.
+        return;
     }
     let at = vec3f(p.x, y, p.y);
     if !is_seen(views[0], from_eye(at), 2.0) { return; }

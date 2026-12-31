@@ -66,6 +66,7 @@ dragon:PerMetre a dragon:Unit ; rdfs:comment "How much of it for each metre." .
 dragon:Pixels a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Pixels on a screen that is 1080 of them high." .
 dragon:RadiansPerPixel a dragon:Unit ; rdfs:comment "How far something turns for each pixel that the mouse moves." .
 dragon:Gain a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 2.0 ; rdfs:comment "How loud: silent at 0, as recorded at 1, and twice that at 2." .
+dragon:Health a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Points of health. Everybody has 100 of them." .
 dragon:Points a dragon:Unit ; rdfs:comment "What a sheep or a dragon adds up to choose. Only compared with other points." .
 
 # =============================================================================

@@ -205,7 +205,9 @@ ENTRIES = {
 }
 
 WORLD = {
-    "a component that nobody has": Case(lambda c: c.edit(STATE, " dragon:Needs ) ;", " ) ;"), "no entity has the component Needs"),
+    "a component that nobody has": Case(
+        lambda c: c.edit(STATE, " dragon:Needs dragon:Thirst", " dragon:Thirst"), "no entity has the component Needs"
+    ),
     "written by hand without a reason": Case(
         lambda c: c.edit(STATE, '    dragon:because "It is only an id." ;\n', ""), "Id is written by hand, so it needs dragon:because"
     ),
@@ -270,8 +272,8 @@ GAME = {
         lambda c: c.set("HelpLine_Hour", helpsDevelopers=None), "HelpLine_Hour tells everyone about G", "check_testing_stays_out"
     ),
     "help for keys in another form": Case(
-        lambda c: c.set("HelpLine_Places", aboutKeys="1-8", helpsDevelopers=None),
-        "HelpLine_Places tells everyone about 1",
+        lambda c: c.set("HelpLine_Opponent", aboutKeys="O/L", helpsDevelopers=None),
+        "HelpLine_Opponent tells everyone about L",
         "check_testing_stays_out",
     ),
     "orders without their name": Case(
@@ -284,16 +286,41 @@ GAME = {
         lambda c: c.set("TheWingbeat", moments=[{"at": 0.0, "wings": {}}, {"at": 0.5, "wings": {}}]), "TheWingbeat.moments"
     ),
     "plants that are larger than the largest": Case(lambda c: c.set("Plant_Fern", leastScale=3.0), "leastScale is at most mostScale"),
-    "a slot that promises something": Case(
-        lambda c: c.set("HotbarSlot_Fireball", planned=None), "does something or says what is planned", "SlotRule"
+    "an ability that promises something": Case(
+        lambda c: c.set("Ability_Fireball", planned=None), "Ability_Fireball does nothing in the client's main.rs", "check_abilities"
+    ),
+    "an ability that works and is still planned": Case(
+        lambda c: c.set("Ability_Bite", planned="Teeth."), "main.rs already does something for it", "check_abilities"
+    ),
+    "one ability in two slots": Case(
+        lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_Third both hold Bite", "check_abilities"
+    ),
+    "an ability that nobody can use": Case(
+        lambda c: c.set("HotbarSlot_Third", holds=None), "Ability_Bite is in no slot, so nobody can use it", "check_abilities"
+    ),
+    "a slot on a key that does something": Case(
+        lambda c: c.set("HotbarSlot_Third", slotKey="KeyE"), "HotbarSlot_Third and KeyBinding_Use both use KeyE", "check_keys"
+    ),
+    "two slots on one key": Case(
+        lambda c: c.set("HotbarSlot_Third", slotKey="KeyR"), "HotbarSlot_Fourth and HotbarSlot_Third both use KeyR", "check_keys"
+    ),
+    "someone who can always dodge": Case(lambda c: c.set("TheDodging", dodgeAgain=0.7), "Nobody is safe all the time", "DodgePauseRule"),
+    "a crash that kills": Case(lambda c: c.set("TheCrashHarm", crashLeaves=0.0), "never takes the last of its health", "CrashLeavesRule"),
+    "a crash that hurts before it begins": Case(
+        lambda c: c.set("TheCrashHarm", crashBegins=21.0), "A crash begins to hurt before it does its full damage", "CrashRangeRule"
+    ),
+    "trout that fear whoever is still": Case(
+        lambda c: c.set("TheTroutLife", fishStill=30.0), "come closer than one that moves", "TroutStillRule"
+    ),
+    "a shoal upside down": Case(
+        lambda c: c.edit("ontology/data/trout.jsonld", '"shortest": 0.34', '"shortest": 0.9'),
+        "no longer than the largest",
+        "ShoalLengthRule",
     ),
     "a key that does two things": Case(
-        lambda c: c.set("KeyBinding_Call", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
+        lambda c: c.set("KeyBinding_Use", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
     ),
-    "an action without a key": Case(lambda c: c.remove("KeyBinding_Call"), "nothing in the data has a key for Call", "check_keys"),
-    "a place without a reason": Case(
-        lambda c: c.set("KeyBinding_Call", goesTo="dragon:Place_Nest"), "must have goesTo exactly if it does Go", "check_keys"
-    ),
+    "an action without a key": Case(lambda c: c.remove("KeyBinding_Mute"), "nothing in the data has a key for Mute", "check_keys"),
     "a key for testing that everyone gets": Case(
         lambda c: c.set("KeyBinding_Older", forDevelopers=None),
         "KeyBinding_Older does Older, so it needs forDevelopers",

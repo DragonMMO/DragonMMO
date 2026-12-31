@@ -1,4 +1,4 @@
-//! Animals: models with bones, one for all dragons and one for all sheep. The card moves its corners with
+//! Animals: models with bones, one for all dragons, one for all sheep and one for all trout. The card moves its corners with
 //! their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
 //! sex by age.
 //!
@@ -37,10 +37,11 @@ const MOST: usize = 160;
 /// How far most of the surface of each simpler shape of a model is off, in metres.
 pub const DRAGON_OFF: [f32; 4] = [0.018, 0.048, 0.10, 0.18];
 pub const SHEEP_OFF: [f32; 3] = [0.010, 0.025, 0.069];
+pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
 /// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
 const PIXELS: [f32; 2] = [0.62, 0.68];
 
-/// A dragon or a sheep to draw.
+/// A dragon, a sheep or a trout to draw.
 #[derive(Clone, Debug)]
 pub struct Animal {
     /// Stays the same from frame to frame.

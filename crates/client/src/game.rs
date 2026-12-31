@@ -7,11 +7,12 @@ use std::sync::Arc;
 use defs::{Definitions, FireBreath, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
-use glam::DVec3;
+use glam::{DVec3, Vec3};
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
-use render::Scene;
+use render::{Rings, Scene};
 use rig::cast::{Cast, Shown};
+use rig::crash::{Crashes, Felt};
 use rig::{Motion, Rig};
 use sim::breath::Jets;
 use sim::{Land, Reflexes, Save, Simulation};
@@ -25,7 +26,7 @@ use crate::link::Link;
 use crate::sound::Sounds;
 use crate::tuning::ClientDefinitions;
 
-const ME: PlayerId = PlayerId(1);
+pub const ME: PlayerId = PlayerId(1);
 
 pub struct Game {
     /// What only the client knows, and what everything shares.
@@ -37,7 +38,7 @@ pub struct Game {
     clock: FixedClock,
     /// The last two snapshots that arrived.
     old: Snapshot,
-    new: Snapshot,
+    pub new: Snapshot,
     pub weather: Weather,
     pub scene: Scene,
     pub sounds: Sounds,
@@ -48,14 +49,24 @@ pub struct Game {
     jets: Jets,
     /// Everything that has burned.
     pub burns: Burns,
+    /// Rings on the water around whoever drinks, and where trout touch the surface.
+    pub rings: Rings,
+    /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
+    crashes: Crashes,
+    pub dust: render::Dust,
+    pub felt: Vec<Felt>,
     breathes: bool,
     hunts: bool,
+    bites: bool,
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
     sheep: rig::sheep::Rig,
     /// What is left of the last picture of each sheep.
     flocks: HashMap<EntityId, rig::sheep::Motion>,
+    trout: rig::trout::Rig,
+    /// The same for each trout.
+    shoals: HashMap<EntityId, rig::trout::Motion>,
     /// The family at the lookout.
     family: Cast,
     /// Milliseconds that the last ticks took.
@@ -66,6 +77,20 @@ pub struct Game {
 fn drawn(shown: Shown) -> render::Animal {
     let Shown { id, at, young, female, toasted, bones } = shown;
     render::Animal { id, at, young, female, toasted, bones }
+}
+
+/// The same for what flies up from a hit.
+fn flung(puff: rig::crash::Puff) -> render::Burst {
+    use rig::crash::Stuff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let stuff = match stuff {
+        Stuff::Earth => render::Stuff::Earth,
+        Stuff::Sand => render::Stuff::Sand,
+        Stuff::Stone => render::Stuff::Stone,
+        Stuff::Leaves => render::Stuff::Leaves,
+        Stuff::Water => render::Stuff::Water,
+    };
+    render::Burst { at, out, along, wide, strong, stuff }
 }
 
 fn family(defs: &Definitions, island: &Island) -> Cast {
@@ -84,6 +109,7 @@ impl Game {
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
+        let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
         let new = simulation.snapshot();
@@ -104,12 +130,19 @@ impl Game {
             land,
             jets: Jets::default(),
             burns: Burns::default(),
+            rings: Rings::default(),
+            crashes: Crashes::default(),
+            dust: render::Dust::default(),
+            felt: Vec::new(),
             breathes: false,
             hunts: false,
+            bites: false,
             rig,
             shown: HashMap::new(),
             sheep,
             flocks: HashMap::new(),
+            trout,
+            shoals: HashMap::new(),
             family,
             tick_time: 0.0,
         };
@@ -127,6 +160,12 @@ impl Game {
             self.sent = Some(steer);
             self.send(Command::Steer(steer));
         }
+    }
+
+    /// Nobody steers for now, so the own dragon stays in the air where it is.
+    pub fn wait(&mut self, aim: Vec3) {
+        let steer = self.new.of(ME).map_or(Steer { aim, ..Default::default() }, |me| me.waits(&self.numbers.flight_feel, aim));
+        self.steer(steer);
     }
 
     /// Breathes fire from now on, or stops.
@@ -149,6 +188,14 @@ impl Game {
         self.hunts
     }
 
+    /// Bites again and again while this is on.
+    pub fn bite(&mut self, on: bool) {
+        if self.bites != on {
+            self.bites = on;
+            self.send(Command::Bite(on));
+        }
+    }
+
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
@@ -162,6 +209,7 @@ impl Game {
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
                 self.jets.follow(&self.fire, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
+                self.crash();
             }
         }
         if ticks > 0 {
@@ -169,6 +217,30 @@ impl Game {
             self.tick_time += (took - self.tick_time) * 0.05;
         }
         self.old.blend(&self.new, self.clock.blend())
+    }
+
+    /// Throws up dust where dragons hit something, and remembers what the own one feels of that.
+    fn crash(&mut self) {
+        let (now, time) = (&self.new, self.new.time);
+        let mut puffs = Vec::new();
+        self.crashes.keep(&now.dragons);
+        for dragon in &now.dragons {
+            let felt = self.crashes.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
+            self.felt.extend(felt.filter(|_| dragon.player == Some(ME)));
+        }
+        self.dust.pass(time);
+        for puff in puffs {
+            if puff.stuff == rig::crash::Stuff::Water && puff.strong > 0.25 {
+                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, 1.5 * puff.strong, time);
+            }
+            self.dust.burst(flung(puff), time);
+        }
+    }
+
+    /// Whether the own dragon is in the cave.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn caved(&self) -> bool {
+        self.new.of(ME).is_some_and(|me| self.scene.island.in_cave(me.pose.position))
     }
 
     pub fn me<'a>(&self, shown: &'a Snapshot) -> Option<&'a protocol::Dragon> {
@@ -203,6 +275,13 @@ impl Game {
         for ((dragon, own), before) in shown.dragons.iter().zip(&all).zip(before) {
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
         }
+        self.rings.pass(shown.time);
+        for (dragon, own) in shown.dragons.iter().zip(&all).filter(|(dragon, _)| dragon.drinks) {
+            if let Some(at) = dragon.wet(&own.0) {
+                // The throat pumps, and the water moves with that.
+                self.rings.touch(dragon.id.0, at, 0.32 * own.0.size, 0.6 + 0.4 * dragon.pose.gulps[1], shown.time);
+            }
+        }
         self.shown = shown.dragons.iter().map(|dragon| dragon.id).zip(all).collect();
         animals
     }
@@ -233,6 +312,21 @@ impl Game {
         herd
     }
 
+    /// The trout that are near enough to see. Where one touches the surface, that moves.
+    pub fn trout(&mut self, seconds: f32, shown: &Snapshot, eye: DVec3) -> Vec<render::Animal> {
+        let near: Vec<_> = shown.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN).collect();
+        self.shoals.retain(|id, _| near.iter().any(|trout| trout.id == *id));
+        for trout in &near {
+            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
+                self.rings.splash(trout.id.0, at, wide, strong, shown.time);
+            }
+        }
+        let animals = near.iter().map(|trout| drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), seconds))).collect();
+        let under = self.scene.island.water(eye.x, eye.z).is_some_and(|level| eye.y < f64::from(level));
+        self.sounds.trout(&near, eye, under, shown.time, &self.shoals);
+        animals
+    }
+
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
     pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
@@ -240,20 +334,13 @@ impl Game {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
             let drops = self.jets.shown(&self.fire, dragon, before, mouth);
-            let end = drops.first()?;
-            // Its own head would be in the way.
-            let trunk = self.rig.trunk(anatomy, &own.bones);
-            let body = trunk[1..].iter().map(|(ends, radii)| (ends.map(|end| own.at + end.as_dvec3()), *radii));
-            let trees = self.land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
-            let solids = body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect();
-            Some(render::Fire {
+            (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
                 on: dragon.breath.length() >= self.fire.opens_at,
                 drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
-                solids,
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
@@ -303,9 +390,10 @@ impl Game {
         self.burns = self.simulation.burns().clone();
         self.sounds.cut(self.new.time);
         self.sent = None;
-        (self.breathes, self.hunts) = (false, false);
+        (self.breathes, self.hunts, self.bites) = (false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));
+        self.send(Command::Bite(false));
         Ok(())
     }
 }
@@ -318,4 +406,35 @@ pub fn data_folder() -> Result<PathBuf, &'static str> {
     let folder = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME"));
     let folder = folder.map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")));
     Ok(folder.ok_or("there is no folder for saves")?.join("DragonMMO"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_glides_on_without_a_key_and_waits_if_nobody_steers() {
+        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let place = game.scene.island.place("cliffs").unwrap();
+        game.send(Command::SetMass(flight::anatomy::HATCHLING));
+        game.send(Command::Move(place + DVec3::Y * 400.0));
+        game.pass(0.1);
+        let out = game.scene.island.info.cave.out;
+        // How far it gets in so many seconds, level and down.
+        let mut goes = |seconds: usize, steer: &dyn Fn(&mut Game)| {
+            let from = game.pass(0.0).of(ME).unwrap().pose.position;
+            for _ in 0..seconds * 60 {
+                steer(&mut game);
+                game.pass(TICK);
+            }
+            let moved = (game.pass(0.0).of(ME).unwrap().pose.position - from).as_vec3();
+            (moved.with_y(0.0).length(), -moved.y)
+        };
+        goes(4, &|game| game.steer(Steer { aim: out, ahead: 1.0, ..Default::default() }));
+        let (far, down) = goes(10, &|game| game.steer(Steer { aim: out, ..Default::default() }));
+        assert!((180.0..240.0).contains(&far) && (8.0..20.0).contains(&down), "it glides {far:.0} m, and sinks {down:.0} m");
+        let (stops, _) = goes(4, &|game| game.wait(out));
+        let (far, down) = goes(8, &|game| game.wait(out));
+        assert!(stops < 40.0 && far < 4.0 && (6.0..18.0).contains(&down), "{stops:.0} m, then {far:.1} m, and {down:.0} m down");
+    }
 }

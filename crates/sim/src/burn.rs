@@ -61,20 +61,12 @@ impl Burning {
         // Low branches catch fire from the grass.
         if heat >= 4 && cell::<1>(square.0 as i32, 9, 4711)[0] < spread.low_branch_chance {
             let above = DVec3::new(x, f64::from(land.island.height(x, z)) + 2.0, z);
-            self.warm(land, spread, crowns(land, above), above, spread.tree_kindle_seconds * 0.5, tick);
+            self.warm(land, spread, &land.trunks.over(above), above, spread.tree_kindle_seconds * 0.5, tick);
         }
     }
 
     /// Trees whose crown a point is in get so many seconds nearer to burning, or burn on from there.
-    pub fn warm<'a>(
-        &mut self,
-        land: &Land,
-        spread: &FireSpread,
-        crowns: impl Iterator<Item = &'a Crown>,
-        p: DVec3,
-        seconds: f32,
-        tick: u64,
-    ) {
+    pub fn warm(&mut self, land: &Land, spread: &FireSpread, crowns: &[Crown], p: DVec3, seconds: f32, tick: u64) {
         for crown in crowns {
             if self.burns.tree(crown.tree).is_none() {
                 let warm = self.warm.entry(crown.tree).or_default();
@@ -125,9 +117,4 @@ impl Burning {
             }
         }
     }
-}
-
-/// The crowns that a point is in.
-pub(crate) fn crowns(land: &Land, p: DVec3) -> impl Iterator<Item = &Crown> {
-    land.trunks.crowns(p).filter(move |crown| crown.holds(p.as_vec3()))
 }

@@ -39,33 +39,30 @@ fn is_hidden(p: vec3f, radius: f32) -> bool {
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
-    let cell = vec2i(floor((g.eye.xz + g.focus.xz) / CELL)) + vec2i(id.xy) - i32(range.side / 2u);
+    let cell = eye_square() + vec2i(id.xy) - i32(range.side / 2u);
     let p = (vec2f(cell) + 0.5) * CELL;
-    if any(abs(p) > vec2f(HALF_LAND - 8.0)) { return; }
+    if !land_has(p, 8.0) { return; }
     var y = land_at(p);
     var grown = 0.0;
     for (var i = 0; i < 5; i++) {
         let o = select(vec2f(f32(i & 1), f32(i >> 1)) * 2.4 - 1.2, vec2f(0.0), i == 4);
-        let here = textureSampleLevel(land_ground, smooth_clamp, land_part(p + o), 0, 0.0);
+        let here = land_shares(p + o, 0, 0.0);
         grown = max(grown, here.x + here.y * 0.4);
     }
     // Rocks can end inside a square, so it reaches from the lowest ground in it to the highest.
     var low = y;
     for (var i = 0; i < 9; i++) {
         let o = vec2f(f32(i % 3), f32(i / 3)) * 1.95 - 1.95;
-        let on = (p + o - g.patch_area.xy) / g.patch_area.z;
-        if all(on > vec2f(0.0)) && all(on < vec2f(1.0)) {
-            let top = textureSampleLevel(patch_height, sharp_clamp, on, 0.0).r;
-            if top > y {
-                y = top;
-                grown = 1.0;
-            }
+        let top = turf_at(p + o);
+        if top > y {
+            y = top;
+            grown = 1.0;
         }
     }
     let tall = 0.5 * (y - low);
     y -= tall;
     if grown < 0.06 { return; }
-    let slope = textureSampleLevel(land_normal, smooth_clamp, land_part(p), 0.0).xy;
+    let slope = land_slope(p, 0.0);
     if dot(slope, slope) > 0.55 { return; }
     let radius = 3.2 + length(slope) * 4.0 + tall;
     let at = from_eye(vec3f(p.x, y + 0.3, p.y));
@@ -73,7 +70,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if far > g.grass_reach || !is_seen(views[0], at, radius) || is_hidden(at, radius) { return; }
     let groups = u32(ceil(CELL_BLADES * kept(far) * crowd(p) * range.thick / f32(GROUP)));
     let first = atomicAdd(&count.groups, groups);
-    let place = vec2u(cell + 1024);
+    let place = vec2u(cell - eye_square() + 1024);
     for (var i = 0u; i < groups && first + i < MOST_GROUPS; i++) {
         cells[first + i] = place.x | (place.y << 11u) | (i << 22u);
     }

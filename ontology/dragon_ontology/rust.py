@@ -389,13 +389,18 @@ def system_name(system: Entry) -> str:
     return snake(system.name.removeprefix("System_"))
 
 
+IN_A_GROUP = 12
+
+
 def schedule(o: Ontology) -> str:
-    chained = "".join(f"{module_of(system)}::run,\n" for system in o.systems())
+    # The ECS takes at most 20 at once, so they come in groups. All groups are in one chain too.
+    runs = [f"{module_of(system)}::run" for system in o.systems()]
+    groups = [f"({', '.join(runs[at : at + IN_A_GROUP])},).chain()" for at in range(0, len(runs), IN_A_GROUP)]
     listed = "".join(f"{system['order']}. {system_name(system)}: {system['summary']}\n" for system in o.systems())
     docs = "".join(f"/// {line}\n" for line in listed.splitlines())
     return formatted(
         f"{BY}\nuse bevy_ecs::prelude::*;\n\n/// One tick. Each system finishes for all entities before the next begins:\n///\n{docs}"
-        f"pub(crate) fn tick() -> Schedule {{\nlet mut schedule = Schedule::default();\nschedule.add_systems(({chained}).chain());\nschedule\n}}\n"
+        f"pub(crate) fn tick() -> Schedule {{\nlet mut schedule = Schedule::default();\nschedule.add_systems(({', '.join(groups)},).chain());\nschedule\n}}\n"
     )
 
 

@@ -111,8 +111,8 @@ dragon:Game9 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 9 ;
     dragon:enforcedBy "Check" .
 
 dragon:Game10 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 10 ;
-    dragon:statement "The hotbar promises nothing: a slot does something, says in the data what is missing, or is empty." ;
-    dragon:enforcedBy "Shape" .
+    dragon:statement "The hotbar promises nothing: what is in a slot does something, or says in the data what is missing." ;
+    dragon:enforcedBy "Check" .
 dragon:Game11 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 11 ;
     dragon:statement "One key has one meaning in each situation, and whatever a key can do has a key." ;
     dragon:enforcedBy "Check" .
@@ -128,3 +128,11 @@ dragon:Game12 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 12 ;
     dragon:statement "Balance is judged by playing, not by guessing. Whoever changes a number of the game runs `cargo run --release -p sim --example balance -- assets`." ;
     dragon:why "Numbers work together, so only a hunt shows how hard hunting is. A target says what is right, and why." ;
     dragon:enforcedBy "Shape" , "Review" .
+dragon:Game13 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 13 ;
+    dragon:statement "One can see a bite coming and get out of its way, but nobody can dodge all the time." ;
+    dragon:why "That makes a fight a matter of the right moment, and not of who presses faster." ;
+    dragon:enforcedBy "Shape" , "Test" ;
+    dragon:heldIn "crates/flight/tests/strike.rs::a_snap_slips_away_for_a_moment" .
+dragon:Game14 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 14 ;
+    dragon:statement "Nobody dies. Whoever loses a fight gives up and gets better, and a crash never takes the last of anyone's health." ;
+    dragon:enforcedBy "Shape" .

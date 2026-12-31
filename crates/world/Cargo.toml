@@ -12,6 +12,7 @@ defs.workspace = true
 dragon_core.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
+arc-swap = "1.9.1"
 postcard.workspace = true
 rayon.workspace = true
 serde.workspace = true

@@ -89,5 +89,5 @@ dragon:fireDries a owl:DatatypeProperty ;
 dragon:drinkSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Diet ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon has to stay in the water for longer" ;
-    rdfs:comment "How long it takes to drink from empty to full while it swims in fresh water." .
+    dragon:unit dragon:Seconds ; dragon:moreMeans "drinking takes longer" ;
+    rdfs:comment "How long an empty dragon has to have its lips in fresh water until it has drunk enough." .

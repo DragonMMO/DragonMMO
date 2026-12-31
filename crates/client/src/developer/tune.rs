@@ -275,12 +275,17 @@ mod tests {
         play(&cases);
     }
 
-    /// A dragon that climbs, breathes fire, hovers, dives at a flock and goes for a sheep, with other numbers in each case.
-    /// They may ruin the game, but they must never stop it, or leave something in a save that is no number.
+    /// A dragon that climbs, breathes fire, hovers, dives at a flock and goes for a sheep, two others that fight each other
+    /// over a shoal, and one that drinks at the shore beside that, with other numbers in each case. They may ruin the game, but they must never stop it, or leave something in a save that is no number.
     fn play(cases: &[(String, Knobs)]) {
+        use crate::abilities::{Rules, states};
+        use crate::arrow::{Arrow, Target};
+        use crate::duel::Duel;
         use crate::eye::{Eye, Followed};
         use crate::hints::Hints;
+        use crate::hotbar::Hotbar;
         use crate::marks::Marks;
+        use crate::pools::Pools;
         use dragon_core::PlayerId;
         use flight::Limb;
         use glam::{DVec3, Vec3};
@@ -296,28 +301,51 @@ mod tests {
         let land = Land { island: island.clone(), trunks: std::sync::Arc::new(trunks) };
         let send = |command| Order { player: PlayerId(1), command };
         let aim = |x: f32, y: f32| Command::Steer(Steer { aim: Vec3::new(x, y, -1.0).normalize(), ahead: 1.0, ..Default::default() });
+        let new = || Simulation::new(land.clone(), mind.clone(), game.clone());
         let begin = || {
-            let mut simulation = Simulation::new(land.clone(), mind.clone(), game.clone());
+            let mut simulation = new();
             let flock = &game.flocks[2];
             let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south + 45.0);
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
+            // The fight has gone on for a while by then, so both do all that one does in a fight.
+            let other = |player, command| Order { player: PlayerId(player), command };
+            let shoal = &game.shoals[0];
+            let over = |x: f64, z: f64, high: f64| DVec3::new(x, f64::from(island.height(x, z)) + high, z);
+            let dry = |x: &f64| island.water(*x, shoal.shoal_south).is_none();
+            let shore = (0..400).map(|i| shoal.shoal_east - 0.5 * f64::from(i)).find(dry).unwrap();
+            simulation.step(&[
+                other(2, Command::Join),
+                other(2, Command::Move(over(shoal.shoal_east, shoal.shoal_south, 60.0))),
+                other(2, Command::Auto(true)),
+                other(3, Command::Join),
+                other(3, Command::SetMass(flight::anatomy::HATCHLING)),
+                other(3, Command::Move(over(shore - 1.5, shoal.shoal_south, 0.5))),
+                other(3, Command::Steer(Steer { aim: Vec3::X, ..Default::default() })),
+            ]);
+            simulation.step(&[other(2, Command::Duel(Some(0.5 * flight::anatomy::ADULT)))]);
+            (0..720).for_each(|_| simulation.step(&[]));
+            simulation.step(&[other(3, Command::Hunt(true))]);
+            (0..90).for_each(|_| simulation.step(&[]));
             simulation.step(&[send(Command::Join), send(Command::Move(at.with_y(high))), send(aim(0.0, 0.0))]);
             (0..30).for_each(|_| simulation.step(&[]));
-            let save = simulation.save();
-            (simulation, save)
+            simulation.save()
         };
+        let save = begin();
         let wrong: Vec<String> = cases
             .par_iter()
-            .map_init(begin, |(simulation, save), (name, knobs)| {
+            .map_init(new, |simulation, (name, knobs)| {
                 let (mut game, mut client) = (game.clone(), client.clone());
                 knobs.iter().for_each(|(knob, end)| (knob.set)(&mut game, &mut client, *end));
                 let (feel, aiming) = (client.camera_feel, game.aiming);
                 let play = std::panic::AssertUnwindSafe(|| {
-                    simulation.load(save);
+                    simulation.load(&save);
                     let numbers = game.clone();
                     simulation.tune(game);
                     let mut eye = Eye::new(feel, aiming, 0.0);
                     let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.flock_mark));
+                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.flock_mark), Arrow::default());
+                    let (mut duel, rules) = (Duel::new(client.hint_times), Rules::of(&client, &numbers));
+                    duel.call(true, false);
                     eye.wheel(3.0);
                     eye.wheel(-1.0);
                     let mut said = String::new();
@@ -339,11 +367,34 @@ mod tests {
                         hints.follow(now.of(PlayerId(1)), &now, tick > 60, 1.0 / 60.0);
                         marks.follow(now.of(PlayerId(1)), &now, &camera, 16.0 / 9.0, |_| false, 1.0 / 60.0);
                         let size = [1600.0, 900.0];
+                        // What is no number stays that way, so not every tick has to look.
+                        let looks = tick % 5 == 4;
                         let (signs, words) = marks.draw(&camera, size);
                         let signs: Vec<_> = signs.iter().map(|sign| (sign.at, sign.size, sign.color, sign.share)).collect();
                         let levels = client.sound_mix;
+                        // What the one sees who fights, and the one who drinks.
+                        let [fights, drinks] = [2, 3].map(|player| now.of(PlayerId(player)));
+                        let foe = Duel::foe(fights, &now);
+                        duel.follow(fights, foe, 1.0 / 60.0);
+                        eye.watch(foe.map(|foe| foe.pose.position), duel.shake);
+                        if tick == 40 {
+                            eye.look_around(true);
+                            eye.hit(Vec3::new(0.6, 0.8, 0.0), 1.0);
+                        }
+                        arrow.follow(&camera, 16.0 / 9.0, Target::new(fights, foe), 1.0 / 60.0);
+                        pools.follow(drinks, |_| false, 1.0 / 60.0);
+                        let (mut there, mut told) = (Vec::new(), duel.lines(size, 700.0));
+                        pools.draw(&camera, size, &mut there, &mut told);
+                        let slots = fights.map(|me| (me, states(&rules, &client.hotbar_slots, me, &now, None, 1.0)));
+                        bar.follow(slots.as_ref(), 1.0 / 60.0);
+                        bar.draw(size, slots.as_ref(), Some([800.0, 850.0]));
+                        let there: Vec<_> = there.iter().chain(&bar.signs).map(|sign| (sign.at, sign.size, sign.color)).collect();
+                        if !looks {
+                            continue;
+                        }
                         said = format!("{now:?} {} {} {} {}", camera.eye, camera.yaw, camera.pitch, camera.view);
                         said += &format!("{signs:?} {words:?} {:?} {levels:?}", hints.lines(size, 700.0));
+                        said += &format!("{there:?} {told:?} {:?} {:?}", bar.tiles, bar.lines);
                         if said.contains("NaN") || said.contains("inf") {
                             return said;
                         }
@@ -354,7 +405,7 @@ mod tests {
                     Ok(said) if said.contains("NaN") || said.contains("inf") => Some(format!("{name} gives what is no number")),
                     Ok(_) => None,
                     Err(_) => {
-                        (*simulation, *save) = begin();
+                        *simulation = new();
                         Some(format!("{name} stops the game"))
                     }
                 }
@@ -425,6 +476,7 @@ mod tests {
                 weather,
                 dragons: &dragons,
                 sheep: &[],
+                trout: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],

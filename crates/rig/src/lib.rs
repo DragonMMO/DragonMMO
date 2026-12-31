@@ -5,9 +5,11 @@
 //! of the air, toes stay on the ground while the heel lifts, and the chest breathes.
 
 pub mod cast;
+pub mod crash;
 mod legs;
 mod limp;
 pub mod sheep;
+pub mod trout;
 mod wings;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
@@ -47,6 +49,8 @@ const HEAD: [&str; 3] = ["head", "eye.L", "eye.R"];
 const MOUTH: [&str; 4] = ["jaw", "tongue_01", "tongue_02", "tongue_03"];
 /// Radians from the open mouth of the model at rest to a closed one.
 const SHUT: f32 = 0.20;
+/// How much thicker a gulp of water makes the throat.
+const GULP: f32 = 0.13;
 /// Radians that the middle of the wide open mouth points below the way of the head.
 const SNOUT: f32 = 0.47;
 /// Bones that raise the head for breath: their places in `BACK`, and their share of the turn.
@@ -229,21 +233,24 @@ impl Rig {
             let turn = bones[bone].matrix3 * wide;
             bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at - turn * rest[bone] };
         }
-        self.gulp(anatomy, pose.gulp, &placed, &rest, &mut bones);
+        self.gulp(anatomy, pose, &placed, &rest, &mut bones);
         bones
     }
 
-    /// What it swallows travels down its neck, and one sees that.
-    fn gulp(&self, anatomy: &Anatomy, gulp: f32, placed: &[Placed], rest: &[Vec3A], bones: &mut [Affine3A]) {
-        if gulp <= 0.0 {
+    /// What it swallows travels down its neck, and one sees that. Water comes in many small gulps.
+    fn gulp(&self, anatomy: &Anatomy, pose: &Pose, placed: &[Placed], rest: &[Vec3A], bones: &mut [Affine3A]) {
+        let [gulps, strong] = pose.gulps;
+        if pose.gulp <= 0.0 && strong < 1e-3 {
             return;
         }
         // The same meal is large for a small neck.
-        let wide = (0.30 / anatomy.size).min(0.40);
+        let wide = if pose.gulp > 0.0 { (0.30 / anatomy.size).min(0.40) } else { 0.0 };
         for i in 5..=10 {
             let down = (10 - i) as f32 / 5.0;
-            let near = (down - lerp(-0.5, 1.5, gulp)) / 0.24;
-            let much = wide * (-near * near).exp();
+            let near = (down - lerp(-0.5, 1.5, pose.gulp)) / 0.24;
+            let wave = (0.5 + 0.5 * (std::f32::consts::TAU * (gulps - 0.85 * down)).cos()).powi(2);
+            let water = GULP * strong * lerp(1.0, 0.45, down) * wave;
+            let much = wide * (-near * near).exp() + water;
             let [bone, next] = [self.back[i], if i == 10 { self.head[0] } else { self.back[i + 1] }];
             let along = (rest[next] - rest[bone]).normalize();
             // Thicker all around, and as long as before.
@@ -301,25 +308,6 @@ impl Rig {
         let tip = self.mouth[3];
         let rest = self.rest[tip] + self.young[tip] * anatomy.young() + Vec3A::new(0.0, 0.025, -0.245);
         ((bones[self.head[0]].transform_point3a(rest) + bones[self.mouth[0]].transform_point3a(rest)) * 0.5).into()
-    }
-
-    /// The body without its limbs, from the neck to the tail: the ends of each part, and how thick they
-    /// are there. The head comes first.
-    pub fn trunk(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> [([Vec3; 2], [f32; 2]); 5] {
-        // Metres of the model.
-        let joints = [
-            (self.head[0], 0.24),
-            (self.back[10], 0.24),
-            (self.back[7], 0.36),
-            (self.back[4], 0.72),
-            (self.back[1], 0.60),
-            (self.back[14], 0.20),
-        ];
-        let at = joints.map(|(bone, thick)| {
-            let rest = self.rest[bone] + self.young[bone] * anatomy.young();
-            (Vec3::from(bones[bone].transform_point3a(rest)), thick * anatomy.size)
-        });
-        std::array::from_fn(|i| ([at[i].0, at[i + 1].0], [at[i].1, at[i + 1].1]))
     }
 
     /// The bodies of the simulation have the shape of an adult male at every size. The young have a

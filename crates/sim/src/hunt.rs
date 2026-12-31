@@ -14,13 +14,18 @@ use flight::{Limb, Prey};
 use protocol::sheep::{Kind, MIDDLE, THICK, size};
 
 use crate::Land;
-use crate::components::{Handling, Hunt, SheepIs, Stand};
+use crate::components::{Handling, Hunt, Intent, SheepIs, Stand};
 use crate::sheep::of_kind;
 
 impl Hunt {
     /// The key goes down.
     pub fn press(&mut self, rules: &Hunting) {
         (self.pressed, self.spent, self.still) = (true, false, rules.tap_seconds);
+    }
+
+    /// Whether it should do something because of a press that has done nothing yet.
+    pub fn wants(&self, intent: &Intent) -> bool {
+        (intent.hunts || self.still > 0.0) && !self.spent
     }
 }
 

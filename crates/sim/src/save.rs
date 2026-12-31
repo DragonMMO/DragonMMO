@@ -4,7 +4,7 @@
 use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::components::{DragonEntity, SAVE_VERSION, SavedWorld, SheepEntity};
+use crate::components::{DragonEntity, SAVE_VERSION, SavedWorld, SheepEntity, TroutEntity};
 use crate::{Id, Simulation};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,6 +13,7 @@ pub struct Save {
     world: SavedWorld,
     dragons: Vec<DragonEntity>,
     sheep: Vec<SheepEntity>,
+    trout: Vec<TroutEntity>,
 }
 
 #[derive(Debug)]
@@ -41,6 +42,22 @@ impl Save {
         postcard::to_stdvec(self).expect("a save has nothing that can't be written")
     }
 
+    /// For tests: the first dragon is behind the second one, which has no mind and glides on. It is faster by so
+    /// many metres per second.
+    // fixed: about as far apart as in a chase
+    #[doc(hidden)]
+    pub fn place_behind(&mut self, faster: f32) {
+        let [first, second, ..] = &mut self.dragons[..] else { return };
+        let (anatomy, ahead, turn) = (&second.body.anatomy, second.body.dragon.ahead(), second.body.dragon.turn);
+        // However it came, it has the speed of a long glide now.
+        let velocity = ahead * flight::pilot::CRUISE * flight::pilot::unit(anatomy);
+        let behind = ahead * (6.0 * anatomy.size + 1.2 * faster);
+        second.body.dragon = flight::Dragon::flying(second.body.dragon.position, velocity, turn);
+        first.body.dragon = flight::Dragon::flying(second.body.dragon.position - behind.as_dvec3(), velocity + ahead * faster, turn);
+        second.intent.steer = flight::Steer { aim: ahead, ahead: 1.0, ..Default::default() };
+        second.rival = None;
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SaveError> {
         let (version, _) = postcard::take_from_bytes::<u32>(bytes).map_err(|_| SaveError::Damaged)?;
         if version != SAVE_VERSION {
@@ -53,7 +70,8 @@ impl Save {
 impl Simulation {
     pub fn save(&mut self) -> Save {
         let world = &mut self.world;
-        Save { version: SAVE_VERSION, world: SavedWorld::of(world), dragons: DragonEntity::all(world), sheep: SheepEntity::all(world) }
+        let (dragons, sheep, trout) = (DragonEntity::all(world), SheepEntity::all(world), TroutEntity::all(world));
+        Save { version: SAVE_VERSION, world: SavedWorld::of(world), dragons, sheep, trout }
     }
 
     /// Puts everything back as it was.
@@ -62,10 +80,11 @@ impl Simulation {
         for entity in old {
             self.world.despawn(entity);
         }
-        let Save { world, dragons, sheep, .. } = save.clone();
+        let Save { world, dragons, sheep, trout, .. } = save.clone();
         world.insert_into(&mut self.world);
         dragons.into_iter().for_each(|dragon| dragon.spawn(&mut self.world));
         sheep.into_iter().for_each(|sheep| sheep.spawn(&mut self.world));
+        trout.into_iter().for_each(|trout| trout.spawn(&mut self.world));
     }
 }
 
@@ -97,7 +116,7 @@ mod tests {
         let now = (crate::Save::VERSION, [length(&drop), length(&loose), length(&burns), length(&lit)]);
         assert_eq!(
             now,
-            (14, [40, 70, 37, 27]),
+            (19, [40, 70, 37, 27]),
             "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
         );
     }

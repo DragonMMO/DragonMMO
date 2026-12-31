@@ -8,24 +8,27 @@ pub mod tune;
 use std::sync::Arc;
 
 use flight::Style;
-use flight::anatomy::{ADULT, SCALE};
-use glam::DVec3;
 use protocol::Command;
 
 use crate::Playing;
-use crate::hotbar::Hotbar;
+use crate::game::{Game, ME};
 use crate::keys::Keys;
 use crate::sound::Cue;
 use crate::tuning::Action;
 
 impl Playing {
     /// Does what a key for developers means, if it is one.
-    pub fn develop(&mut self, action: Action, place: Option<&str>) {
+    pub fn develop(&mut self, action: Action) {
         match action {
-            Action::Go => {
-                if let Some(place) = place {
-                    self.go(place);
-                    self.game.sounds.ui(Cue::On);
+            Action::Opponent => {
+                self.game.duel();
+                self.game.sounds.toggle(true);
+                self.duel.call(true, self.game.caved());
+            }
+            Action::Part => {
+                if self.game.part() {
+                    self.game.sounds.toggle(false);
+                    self.duel.call(false, false);
                 }
             }
             Action::Later | Action::Earlier => {
@@ -37,7 +40,7 @@ impl Playing {
             Action::Younger | Action::Older => {
                 let shown = self.game.pass(0.0);
                 let Some(mass) = self.game.me(&shown).map(|dragon| dragon.mass) else { return };
-                let mut ages = self.game.defs.ages.iter().map(|age| age.share_of_adult * ADULT);
+                let mut ages = self.game.defs.ages.iter().map(|age| age.age_mass);
                 let next = if action == Action::Older { ages.find(|&age| age > mass * 1.01) } else { ages.rfind(|&age| age < mass * 0.99) };
                 if let Some(mass) = next {
                     self.game.send(Command::SetMass(mass));
@@ -115,7 +118,9 @@ impl Playing {
         self.eye.aiming = numbers.aiming;
         self.hints.tune(client, numbers);
         self.marks.tune(client.flock_mark);
-        self.hotbar = Hotbar::new(client);
+        self.pools.tune(client.flock_mark);
+        self.duel.tune(client.hint_times);
+        self.hotbar.tune(client);
     }
 
     /// Reads all numbers again, and says what happened.
@@ -131,33 +136,31 @@ impl Playing {
             "Reloaded shaders, data and sound levels"
         })
     }
+}
 
-    /// Goes to a place of the island at once.
-    fn go(&mut self, name: &str) {
-        let island = self.game.scene.island.clone();
-        let Some(place) = island.place(name) else { return };
-        self.renderer.cut();
-        if name == "lookout" {
-            // One exact view at one hour. The dragon waits behind the camera.
-            let view = &island.info.lookout;
-            (self.eye.yaw, self.eye.pitch, self.eye.free) = (view.yaw, view.pitch, Some(view.eye));
-            self.eye.pace = 4.0;
-            self.game.send(Command::SetHour(view.hour));
-            let back = -self.eye.ahead().with_y(0.0).normalize().as_dvec3();
-            self.game.send(Command::Move(view.eye + back * f64::from(4.0 * SCALE)));
-            return;
-        }
-        self.eye.free = None;
-        // The nest and the air in front of the cliffs look at each other.
-        let other = match name {
-            "nest" => island.place("cliffs"),
-            "cliffs" => island.place("nest"),
-            _ => None,
-        };
-        if let Some(way) = other.map(|other| other - place) {
-            (self.eye.yaw, self.eye.pitch) = (way.x.atan2(-way.z) as f32, -0.12);
-        }
-        let floor = island.floor(place + DVec3::Y) + 1.0;
-        self.game.send(Command::Move(place.with_y(place.y.max(floor))));
+impl Game {
+    /// Calls an opponent as large as the own dragon to where the player looks. Whichever was there before goes.
+    pub fn duel(&mut self) {
+        self.part();
+        self.send(Command::Duel(self.new.of(ME).map(|me| me.mass)));
+    }
+
+    /// Sends all opponents away. Says whether there was one.
+    pub fn part(&mut self) -> bool {
+        self.send(Command::Duel(None));
+        self.new.dragons.iter().any(|dragon| dragon.player.is_none())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use flight::anatomy::{ADULT, HATCHLING};
+
+    #[test]
+    fn ages_go_from_a_hatchling_to_an_adult() {
+        let data = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
+        let ages: Vec<_> = crate::tuning::ClientDefinitions::read(data).unwrap().ages.iter().map(|age| age.age_mass).collect();
+        assert_eq!((ages[0], ages[6]), (HATCHLING, ADULT));
+        assert!(ages.is_sorted(), "{ages:?}");
     }
 }

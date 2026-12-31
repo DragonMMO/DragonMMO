@@ -127,5 +127,6 @@ pub fn pose(actor: &LookoutDragon, anatomy: &Anatomy, size: f32, floor: impl Fn(
         grip: [0.0; 2],
         gape: 0.0,
         gulp: 0.0,
+        gulps: [0.0; 2],
     }
 }

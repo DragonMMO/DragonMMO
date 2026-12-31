@@ -75,7 +75,7 @@ impl Places {
     }
 }
 
-fn turned(axis: Vec3A, angle: f32) -> Mat3A {
+pub(crate) fn turned(axis: Vec3A, angle: f32) -> Mat3A {
     let (s, c) = angle.sin_cos();
     let t = axis * (1.0 - c);
     let k = axis * s;

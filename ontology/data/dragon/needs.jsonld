@@ -16,7 +16,7 @@
       "beginsWatered": 0.8,
       "fullDrinkMinutes": 30.0,
       "fireDries": 0.003,
-      "drinkSeconds": 5.0
+      "drinkSeconds": 8.0
     }
   ]
 }

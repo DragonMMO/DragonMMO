@@ -119,7 +119,7 @@ const WALL_LIGHT: f32 = 0.23;
 /// Bare rock.
 fn rock(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Surface {
     let foot = max(length(dx), length(dy));
-    let warm = textureSampleLevel(land_canopy, smooth_clamp, land_part(p.xz), 0.0).b;
+    let warm = land_woods(p.xz, 0.0).warm;
     let bed = beds(p, foot);
     let steep = 1.0 - smoothstep(0.35, 0.80, n.y);
 
@@ -286,7 +286,7 @@ fn flat_ground(material: i32, p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Layer
             let slope = smoothstep(20.0, 45.0, p.y);
             if slope > 0.5 {
                 l = read_layer(T_SCREE, 5.0, p.xz, dx.xz, dy.xz);
-                let warm = textureSampleLevel(land_canopy, smooth_clamp, land_part(p.xz), 0.0).b;
+                let warm = land_woods(p.xz, 0.0).warm;
                 l.color = vec4f(l.color.rgb * mix(vec3f(1.05, 1.02, 0.97), vec3f(1.45, 0.86, 0.58), warm), l.color.a);
             } else {
                 l = read_layer(T_PEBBLES, 2.4, p.xz, dx.xz, dy.xz);
@@ -294,7 +294,7 @@ fn flat_ground(material: i32, p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Layer
         }
         default: {
             l = read_layer(T_TRAIL, 3.0, p.xz, dx.xz, dy.xz);
-            let warm = textureSampleLevel(land_canopy, smooth_clamp, land_part(p.xz), 0.0).b;
+            let warm = land_woods(p.xz, 0.0).warm;
             let grain = brightness(l.color.rgb) / 0.13;
             var color = l.color.rgb * mix(vec3f(0.90, 0.92, 0.88), vec3f(1.30, 0.84, 0.62), warm);
             // High up and on slopes it is gravel in the colour of the rock, and thin turf where it can hold on.

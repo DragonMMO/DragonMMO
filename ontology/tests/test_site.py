@@ -93,7 +93,7 @@ def test_what_is_unused_or_planned_is_told(copy: Copy) -> None:
     copy.set("TheSoundMix", keptFor="A later mixer.")
     copy.edit("crates/sim/src/systems/live.rs", "diet.fire_dries", "diet.water_dries")
     said = site.facts(load(copy.root))
-    assert said["planned"] == ["HotbarSlot_Fireball"]
+    assert said["planned"] == ["Ability_Fireball"]
     assert [entry["name"] for entry in said["entries"] if entry.get("keptFor")] == ["TheSoundMix"]
     assert any("Diet.fireDries" in problem for problem in said["unused"])
     assert site.facts(real())["unused"] == []

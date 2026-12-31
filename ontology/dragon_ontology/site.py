@@ -188,7 +188,7 @@ def facts(o: Ontology) -> dict[str, list[Any]]:
             for r in o.rules.values()
         ],
         "files": files(o, schema),
-        "planned": [slot.name for slot in o.all("HotbarSlot") if slot["planned"]],
+        "planned": [ability.name for ability in o.all("Ability") if ability["planned"]],
         "unused": code.check_nothing_is_unused(o),
     }
 

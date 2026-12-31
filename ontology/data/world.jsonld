@@ -61,42 +61,42 @@
     {
       "@id": "dragon:Age_Hatchling", "@type": "dragon:Age",
       "summary": "Fresh out of the egg, and already 10 m long.",
-      "shareOfAdult": 0.12721351
+      "ageMass": 625.0
     },
     {
       "@id": "dragon:Age_Child", "@type": "dragon:Age",
       "summary": "It still fits into the nest.",
-      "shareOfAdult": 0.18
+      "ageMass": 884.34
     },
     {
       "@id": "dragon:Age_Juvenile", "@type": "dragon:Age",
       "summary": "Quick, and still slim.",
-      "shareOfAdult": 0.25
+      "ageMass": 1228.25
     },
     {
       "@id": "dragon:Age_Youth", "@type": "dragon:Age",
       "summary": "Too large for the nest.",
-      "shareOfAdult": 0.36
+      "ageMass": 1768.68
     },
     {
       "@id": "dragon:Age_Subadult", "@type": "dragon:Age",
       "summary": "Half of what it will weigh.",
-      "shareOfAdult": 0.5
+      "ageMass": 2456.5
     },
     {
       "@id": "dragon:Age_YoungAdult", "@type": "dragon:Age",
       "summary": "Nearly grown up.",
-      "shareOfAdult": 0.71
+      "ageMass": 3488.23
     },
     {
       "@id": "dragon:Age_Adult", "@type": "dragon:Age",
       "summary": "20 m long and heavy.",
-      "shareOfAdult": 1.0
+      "ageMass": 4913.0
     },
     {
       "@id": "dragon:TheSaveFormat", "@type": "dragon:SaveFormat",
       "summary": "Versions up to 13 are those from before there was an ontology.",
-      "saveVersion": 14
+      "saveVersion": 19
     }
   ]
 }

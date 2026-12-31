@@ -1,4 +1,5 @@
-//! What happens in each recording.
+//! What a scenario is, and those with sheep, fire, and nothing but moving. Others are in [crate::fights],
+//! [crate::waters] and [crate::crashes].
 
 use std::f32::consts::TAU;
 
@@ -8,7 +9,9 @@ use flight::anatomy::{ADULT, HATCHLING};
 use protocol::{Command, Limb, Steer};
 
 use crate::play::Play;
+use crate::setup::Tuned;
 
+#[derive(Clone, Copy)]
 pub struct Scenario {
     pub name: &'static str,
     pub ticks: u32,
@@ -23,12 +26,12 @@ impl Scenario {
     }
 }
 
-const AGES: [f32; 4] = [HATCHLING, 0.25 * ADULT, 0.5 * ADULT, ADULT];
+pub const AGES: [f32; 4] = [HATCHLING, 0.25 * ADULT, 0.5 * ADULT, ADULT];
 /// The middles of three pastures: beside the plateau, the meadow, and north of the nest.
-const PASTURES: [(f64, f64); 3] = [(-1000.0, 1520.0), (1000.0, 840.0), (-3280.0, 40.0)];
-const SEA: DVec3 = DVec3::new(-2900.0, 0.0, -2900.0);
+pub const PASTURES: [(f64, f64); 3] = [(-1000.0, 1520.0), (1000.0, 840.0), (-3280.0, 40.0)];
+pub const SEA: DVec3 = DVec3::new(-2900.0, 0.0, -2900.0);
 
-const fn new(name: &'static str, seconds: u32, players: fn(&mut Play, u32)) -> Scenario {
+pub const fn new(name: &'static str, seconds: u32, players: fn(&mut Play, u32)) -> Scenario {
     Scenario { name, ticks: seconds * 60, players }
 }
 
@@ -72,11 +75,11 @@ pub const SCENARIOS: &[Scenario] = &[
     new("around-the-island", 180, around_the_island),
 ];
 
-fn seconds(tick: u32) -> f32 {
+pub fn seconds(tick: u32) -> f32 {
     tick as f32 / 60.0
 }
 
-fn circle(turn: f32, up: f32) -> Vec3 {
+pub fn circle(turn: f32, up: f32) -> Vec3 {
     Vec3::new(turn.sin(), up, -turn.cos())
 }
 
@@ -143,7 +146,7 @@ fn swim(play: &mut Play, tick: u32, age: usize) {
         play.join(1, AGES[age], SEA);
     }
     if tick == 600 {
-        let lake = &play.world.land.island.info.lake;
+        let lake = &play.world.island.info.lake;
         let at = DVec3::new(lake.middle[0].into(), lake.level.into(), lake.middle[1].into());
         play.send(1, Command::Move(at));
         play.send(1, Command::Breathe(true));
@@ -155,7 +158,7 @@ fn swim(play: &mut Play, tick: u32, age: usize) {
     play.steer(1, circle(0.2 * t, 0.1), if t > 26.0 { 0.0 } else { 1.0 }, if t > 26.0 { 1.0 } else { 0.0 }, t > 5.0 && t < 8.0);
 }
 
-fn near_a_flock(play: &mut Play, pasture: usize, mass: f32, away: f64, high: f64) {
+pub fn near_a_flock(play: &mut Play, pasture: usize, mass: f32, away: f64, high: f64) {
     let (x, z) = PASTURES[pasture];
     play.join(1, mass, play.above(x, z + away, high));
 }
@@ -188,7 +191,7 @@ fn hunt_in_the_air(play: &mut Play, tick: u32, age: usize) {
 }
 
 /// Chases until it has a sheep, and says for how long it has had one. `tick` counts from the start.
-fn catch(play: &mut Play, tick: u32) -> bool {
+pub fn catch(play: &mut Play, tick: u32) -> bool {
     if tick == 30 {
         play.send(1, Command::Hunt(true));
     }
@@ -240,7 +243,7 @@ fn drop_into_water(play: &mut Play, tick: u32) {
         near_a_flock(play, 1, ADULT, 170.0, 60.0);
     }
     if tick < 3600 && catch(play, tick) {
-        let lake = &play.world.land.island.info.lake;
+        let lake = &play.world.island.info.lake;
         let at = DVec3::new(lake.middle[0].into(), f64::from(lake.level) + 45.0, lake.middle[1].into());
         let to = at - play.me(1).unwrap().pose.position;
         play.steer(1, to.as_vec3(), 1.0, 0.0, true);
@@ -361,7 +364,7 @@ fn nest(play: &mut Play, tick: u32) {
     if tick == 0 {
         play.join(1, HATCHLING, play.place("nest") + DVec3::Y);
     }
-    let out = play.world.land.island.info.cave.out;
+    let out = play.world.island.info.cave.out;
     let t = seconds(tick);
     play.steer(1, out, if t < 2.0 { 0.0 } else { 1.0 }, if t > 6.0 && t < 8.0 { 1.0 } else { 0.0 }, t > 4.0);
 }
@@ -451,13 +454,7 @@ fn nonsense(play: &mut Play, tick: u32) {
 /// The numbers change while it runs.
 fn retuned(play: &mut Play, tick: u32) {
     if tick == 1500 {
-        let numbers = play.world.retuned();
-        play.sim.tune(numbers);
-    }
-    // A save has no numbers, so the new simulation needs them again.
-    if tick > 1500 {
-        let numbers = play.world.retuned();
-        play.sim.tune(numbers);
+        play.tune(Tuned::Changed);
     }
     hunt_in_the_air(play, tick, 3);
     play.send(1, Command::Breathe(tick % 500 > 300));
