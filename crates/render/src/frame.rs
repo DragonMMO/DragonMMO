@@ -17,8 +17,8 @@ use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
 use crate::dust::{self, Dust};
-use crate::fire::{self, Fire, Fires};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
+use crate::jets::Fire;
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
 use crate::pace::Pace;
@@ -245,7 +245,6 @@ struct Programs {
     cloud_shade: Compute,
     clouds: Compute,
     clouds_over: Draw,
-    fire: fire::Programs,
     burn: burn::Programs,
     show: Draw,
     text: Draw,
@@ -351,8 +350,7 @@ impl Programs {
             cloud_shade: build.compute("cloud_shade", "main"),
             clouds: build.compute_with("clouds", "main", &[("STEPS", settings.cloud_steps.to_string())]),
             clouds_over: build.draw("clouds_over", Look { targets: &[HDR], blend: Some(OVER), ..Default::default() }),
-            fire: fire::Programs::new(build, OVER),
-            burn: burn::Programs::new(build, UNDER),
+            burn: burn::Programs::new(build, UNDER, OVER),
             bare: bare::Programs::new(build),
             show: build.draw("show", Look { targets: &[screen], ..Default::default() }),
             text: build.draw(
@@ -498,7 +496,6 @@ pub struct Renderer {
     dragons: Animals,
     sheep: Animals,
     trout: Animals,
-    fires: Fires,
     burning: Burning,
     bare: Bare,
     /// In the place of the picture of a fire while there is none.
@@ -781,7 +778,6 @@ impl Renderer {
             cloud_map: lut("cloud map", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             cloud_shade: lut("cloud shade", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             island: scene.island.clone(),
-            fires: Fires::new(&gpu, settings.fire),
             burning,
             bare: Bare::new(&gpu),
             empty: gpu.texture("empty", [1; 2], HDR, U::COPY_DST),
@@ -861,7 +857,6 @@ impl Renderer {
             (self.shadow_maps, self.shadow_layers) = shadow_maps(&self.gpu, settings.shadows);
             self.maps = [None; CASCADES];
         }
-        self.fires.resize(&self.gpu, settings.fire);
         self.targets = Targets::new(&self.gpu, self.targets.output, settings.scale);
         self.pace = Pace::new(settings.budget, settings.scale);
         self.settings = settings;
@@ -1057,7 +1052,7 @@ impl Renderer {
             ("dragons", self.dragons.room()),
             ("sheep", self.sheep.room()),
             ("trout", self.trout.room()),
-            ("breaths", [self.fires.wanted, self.fires.wanted.min(self.burning.jets.count + usize::from(self.fires.burns))]),
+            ("breaths", [self.burning.jets.wanted, self.burning.jets.count]),
             ("burning land", pages),
             ("flames, smoke", boxes),
         ]
@@ -1304,8 +1299,7 @@ impl Renderer {
         if !bursts.is_empty() {
             self.gpu.write(&self.dusty, &bursts);
         }
-        self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
-        self.burning.show(&self.gpu, frame, &self.island, &views[0], self.fires.owner(), &self.fires.lamps);
+        self.burning.show(&self.gpu, frame, &self.island, &views[0]);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1339,7 +1333,6 @@ impl Renderer {
             steps.run(&programs.cloud_shade, &[&self.cloud_map, &self.cloud_lumps, &self.cloud_shade], &[], tiles([512; 2]));
         }
         self.timers.mark(steps.encoder(), "sky");
-        self.fires.burn(steps, &programs.fire);
         self.burning.burn(steps, &programs.burn);
         if self.burning.has_trees() {
             let lists: [&dyn Bound; 2] = [&self.objects, &self.visible];
@@ -1568,7 +1561,7 @@ impl Renderer {
             &self.sky,
             &self.air,
             &self.ambient,
-            &self.fires.lamps,
+            &self.burning.lamps,
         ];
         fill(steps.encoder(), &programs.lighting, &bound, &targets.light.view);
         self.timers.mark(steps.encoder(), "lighting");
@@ -1590,7 +1583,7 @@ impl Renderer {
                 &self.air,
                 &self.ambient,
                 &self.cloud_map,
-                &self.fires.lamps,
+                &self.burning.lamps,
                 &self.ringed,
             ];
             let group = group(gpu, &programs.sea.layout, &bound);
@@ -1654,16 +1647,12 @@ impl Renderer {
         }
         self.timers.mark(steps.encoder(), "clouds");
 
-        // Fire.
-        if self.fires.burns {
-            let around: [&dyn Bound; 6] = [&targets.depth, &self.shade, &self.cloud_shade, &self.shadow_maps, &self.air, &self.ambient];
-            self.fires.draw(steps, &programs.fire, &around, &targets.fire);
-        }
-        // What it set on fire, behind it.
-        if self.burning.burns() {
-            let load = if self.fires.burns { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) };
-            let (program, [boxes, jets, map], [corners, count]) = self.burning.flames(&programs.burn);
-            let bound: [&dyn Bound; 8] = [boxes, map, &self.fires.noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
+        // Fire, and what it set on fire.
+        let burns = self.burning.burns();
+        if burns {
+            let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
+            let (program, [boxes, jets, map, noise], [corners, count]) = self.burning.flames(&programs.burn);
+            let bound: [&dyn Bound; 8] = [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
             let group = group(gpu, &program.layout, &bound);
             let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
             pass.set_pipeline(&program.pipeline);
@@ -1671,9 +1660,8 @@ impl Renderer {
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..corners, 0..count);
         }
-        let burns = self.fires.burns || self.burning.burns();
         if burns {
-            let program = &programs.fire.over;
+            let program = &programs.burn.over;
             let bound: [&dyn Bound; 8] = [
                 &targets.fire[0],
                 &targets.fire[1],
@@ -1690,14 +1678,12 @@ impl Renderer {
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
-            if self.burning.burns() {
-                let (program, [boxes, map, places], [corners, count]) = self.burning.sparks(&programs.burn);
-                let group = crate::shader::group(gpu, &program.layout, &[boxes, map, places, &targets.depth]);
-                pass.set_pipeline(&program.pipeline);
-                pass.set_bind_group(1, &group, &[]);
-                pass.set_immediates(0, bytemuck::bytes_of(&self.burning.sparkling_trees()));
-                pass.draw(0..corners, 0..count);
-            }
+            let (program, [boxes, map, places, jets], [corners, count]) = self.burning.sparks(&programs.burn);
+            let group = crate::shader::group(gpu, &program.layout, &[boxes, map, places, &targets.depth, jets]);
+            pass.set_pipeline(&program.pipeline);
+            pass.set_bind_group(1, &group, &[]);
+            pass.set_immediates(0, bytemuck::bytes_of(&self.burning.sparkling()));
+            pass.draw(0..corners, 0..count);
         }
         self.timers.mark(steps.encoder(), "flames");
 
@@ -1724,7 +1710,7 @@ impl Renderer {
             steps.run(&programs.bloom_up, &[small, &targets.glow[i], &targets.glow_up[i]], &[], tiles(targets.glow_up[i].size()));
         }
         let small = &targets.glow[2];
-        let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.fires.lamps];
+        let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.burning.lamps];
         steps.run(&programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
         steps.run(&programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
         fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);

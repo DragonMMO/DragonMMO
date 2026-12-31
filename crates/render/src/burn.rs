@@ -4,7 +4,7 @@
 //! whether it burns, glows or is black. Marks lie in pages of 32 by 32 m, and only those exist in which
 //! something burned. So the work only grows with what catches fire and with the flames in the picture.
 //!
-//! Flames, smoke and the breath of other dragons are boxes that the card looks through. Only those in the
+//! Flames, smoke and the breath of dragons are boxes that the card looks through. Only those in the
 //! picture are drawn, and far away one box holds what several do nearby.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -38,8 +38,10 @@ const TREE: u32 = u32::MAX;
 const SMOKE: u32 = u32::MAX - 1;
 /// A piece of the breath of a dragon, see `jets.rs`.
 pub(crate) const JET: u32 = u32::MAX - 2;
-/// Sparks of each tree and of each box of land, and the metres from which nobody sees them.
-const SPARKS: [u32; 2] = [40, 9];
+/// A puff of smoke that such a breath leaves behind, see `fumes.rs`.
+pub(crate) const SOOT: u32 = u32::MAX - 3;
+/// Sparks of each tree, of each box of land and of each jet, and the metres from which nobody sees them.
+const SPARKS: [u32; 3] = [40, 9, 130];
 const SPARKLE: f32 = 220.0;
 /// Metres that flames can stand above what burns: on land, and on trees.
 const TALL: f32 = 3.4;
@@ -47,6 +49,8 @@ const ABOVE: f32 = 4.0;
 /// Seconds that a leaf has flames.
 const LEAF: f32 = 2.8;
 const LAMPS: usize = 16;
+/// Cells along each side of the noise.
+const NOISE: u32 = 64;
 /// Metres of the squares whose flames are one lamp, and whose smoke is one column.
 const CLUSTER: f32 = 10.0;
 /// Metres from which on four columns become one, and then four of those. For a while both are there.
@@ -123,17 +127,26 @@ struct Slot {
 }
 
 pub(crate) struct Programs {
+    noise: Compute,
     map: Compute,
     flames: Draw,
     sparks: Draw,
+    /// Lays all flames over the picture.
+    pub over: Draw,
 }
 
 impl Programs {
-    pub fn new(build: &Builder, under: wgpu::BlendState) -> Self {
+    pub fn new(build: &Builder, under: wgpu::BlendState, over: wgpu::BlendState) -> Self {
         let look = Look { targets: &[HDR, HDR], blend: Some(under), cull: Some(wgpu::Face::Back), ..Default::default() };
         let add = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, ..under.color };
         let bright = Look { targets: &[HDR], blend: Some(wgpu::BlendState { color: add, alpha: add }), strip: true, ..Default::default() };
-        Self { map: build.compute("flame_map", "main"), flames: build.draw("flames", look), sparks: build.draw("sparks", bright) }
+        Self {
+            noise: build.compute("fire_noise", "main"),
+            map: build.compute("flame_map", "main"),
+            flames: build.draw("flames", look),
+            sparks: build.draw("sparks", bright),
+            over: build.draw("fire_over", Look { targets: &[HDR], blend: Some(over), ..Default::default() }),
+        }
     }
 }
 
@@ -155,13 +168,17 @@ pub(crate) struct Burning {
     page_list: wgpu::Buffer,
     page_count: u32,
     map: Texture,
+    noise: Texture,
+    noisy: bool,
+    /// See `lamps.wgsl`.
+    pub lamps: wgpu::Buffer,
     /// Breath, which lies between the flames.
     pub jets: Jets,
     boxes: wgpu::Buffer,
     box_count: u32,
-    /// The places of boxes with sparks: first trees, and then land.
+    /// The places of boxes with sparks: first trees, and then land. After them come jets, each with two numbers.
     sparks: wgpu::Buffer,
-    spark_boxes: [u32; 2],
+    spark_boxes: [u32; 3],
     /// How many pages with flames and how many boxes are in the picture, also those without room.
     wanted: [usize; 2],
     /// How tall and wide trees of each kind are, and how pointed.
@@ -193,9 +210,12 @@ impl Burning {
             map: gpu.texture("flame map", [(MAP_ROW * WITH_EDGE) as u32; 2], HDR, U::STORAGE_BINDING),
             boxes: gpu.buffer("flames", (MOST_BOXES * size_of::<Flames>()) as u64, B::STORAGE),
             box_count: 0,
+            noise: gpu.texture_with("fire noise", [NOISE; 3], 1, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
+            noisy: false,
+            lamps: gpu.buffer("lamps", size_of::<[Vec4; 2 + 2 * LAMPS]>() as u64, B::STORAGE),
             jets: Jets::new(gpu),
             sparks: gpu.buffer("sparks", MOST_BOXES as u64 * 4, B::STORAGE),
-            spark_boxes: [0; 2],
+            spark_boxes: [0; 3],
             wanted: [0; 2],
             kinds: kinds.collect(),
         }
@@ -228,11 +248,10 @@ impl Burning {
         self.keep_trees(gpu, burns, island);
     }
 
-    /// Finds out which flames and which smoke the picture shows. The lamps go behind those of the breath, see
-    /// `lamps.wgsl`.
-    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, view: &View, block: Option<(u64, f32)>, lamps: &wgpu::Buffer) {
+    /// Finds out which flames and which smoke the picture shows.
+    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, view: &View) {
         let (time, eye) = (frame.time, frame.camera.eye.as_vec3());
-        let (jets, breath) = self.jets.show(gpu, frame.fires, block, time, eye);
+        let (jets, breath) = self.jets.show(gpu, frame.fires, time, eye, frame.weather.blowing());
         let (mut lights, mut smoke) = (Lights::default(), Lights::default());
         let mut boxes: Vec<(f32, Flames)> = jets.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
         let mut pages: Vec<Vec4> = Vec::new();
@@ -344,10 +363,14 @@ impl Burning {
         self.spark_boxes[0] = sparks.len() as u32;
         sparks.extend(near().filter(|(one, _)| one.1.page < MOST_PAGES as u32).map(|(_, place)| place));
         self.spark_boxes[1] = sparks.len() as u32 - self.spark_boxes[0];
+        let close = self.jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
+        let close: Vec<u32> = close.flat_map(|(_, jet)| *jet).take(MOST_BOXES - sparks.len()).collect();
+        self.spark_boxes[2] = close.len() as u32 / 2;
+        sparks.extend(close);
         gpu.write(&self.sparks, &sparks);
         gpu.write(&self.page_list, &pages);
         gpu.write(&self.boxes, &boxes.iter().map(|one| one.1).collect::<Vec<_>>());
-        gpu.write_at(lamps, 34 * 16, &lights.lamps(eye, time));
+        gpu.write(&self.lamps, &lights.lamps(eye, time));
     }
 
     /// Hands the pages that changed to the card.
@@ -454,7 +477,11 @@ impl Burning {
     }
 
     /// Works out how high the flames stand.
-    pub fn burn(&self, steps: &mut Steps, programs: &Programs) {
+    pub fn burn(&mut self, steps: &mut Steps, programs: &Programs) {
+        if !self.noisy {
+            steps.run(&programs.noise, &[&self.noise], &[], [NOISE / 4; 3]);
+            self.noisy = true;
+        }
         if self.page_count > 0 {
             let groups = WITH_EDGE.div_ceil(8) as u32;
             steps.run(&programs.map, &[&self.page_list, &self.map], &[], [groups, groups, self.page_count]);
@@ -462,19 +489,20 @@ impl Burning {
     }
 
     /// The program that draws the flames, what it needs, and how many corners and boxes there are.
-    pub fn flames<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 3], [u32; 2]) {
-        (&programs.flames, [&self.boxes, self.jets.ends(), &self.map], [36, self.box_count])
+    pub fn flames<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
+        (&programs.flames, [&self.boxes, self.jets.ends(), &self.map, &self.noise], [36, self.box_count])
     }
 
     /// The same for sparks.
-    pub fn sparks<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 3], [u32; 2]) {
-        let [trees, land] = self.spark_boxes;
-        (&programs.sparks, [&self.boxes, &self.map, &self.sparks], [4, trees * SPARKS[0] + land * SPARKS[1]])
+    pub fn sparks<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
+        let [trees, land, jets] = self.spark_boxes;
+        let count = trees * SPARKS[0] + land * SPARKS[1] + jets * SPARKS[2];
+        (&programs.sparks, [&self.boxes, &self.map, &self.sparks, self.jets.ends()], [4, count])
     }
 
-    /// How many of the boxes with sparks are trees.
-    pub fn sparkling_trees(&self) -> u32 {
-        self.spark_boxes[0]
+    /// How many of the boxes with sparks are trees, and how many are land.
+    pub fn sparkling(&self) -> [u32; 2] {
+        [self.spark_boxes[0], self.spark_boxes[1]]
     }
 }
 

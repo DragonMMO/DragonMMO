@@ -150,27 +150,6 @@ impl Trunks {
         self.around(p, reach).filter(near).map(|tree| tree.at.y + tree.height).max_by(f32::total_cmp).map(f64::from)
     }
 
-    /// Trunks within some metres of a line, the nearest first: both ends, and the radius there.
-    pub fn along(&self, from: DVec3, to: DVec3, reach: f32) -> Vec<([DVec3; 2], [f32; 2])> {
-        let (from, to) = (from.as_vec3(), to.as_vec3());
-        let flat = |p: Vec3| Vec2::new(p.x, p.z);
-        let (start, way) = (flat(from), flat(to - from));
-        let far = |trunk: &Trunk| {
-            let off = flat(trunk.at) - start;
-            let t = (off.dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
-            off.distance(way * t)
-        };
-        let around = self.around(from.midpoint(to), way.abs().max_element() / 2.0 + reach);
-        let mut near: Vec<(f32, &Trunk)> = around.map(|trunk| (far(trunk), trunk)).filter(|(far, _)| *far < reach).collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let ends = |(_, trunk): (f32, &Trunk)| {
-            let up = trunk.height * 0.9;
-            let top = trunk.at + Vec3::new(trunk.lean.x, 1.0, trunk.lean.y) * up;
-            ([trunk.at.as_dvec3(), top.as_dvec3()], [trunk.radius, trunk.radius * 0.1])
-        };
-        near.into_iter().map(ends).collect()
-    }
-
     /// Metres to the bark of the nearest trunk, less than 0 inside it, and the way out.
     pub fn near(&self, p: DVec3) -> Option<(f32, Vec3)> {
         let p = p.as_vec3();
@@ -193,27 +172,5 @@ impl Trunks {
             }
         }
         nearest
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::*;
-
-    #[test]
-    fn trunks_along_a_line_are_the_ones_that_it_meets() {
-        let assets = Path::new("../../assets");
-        let island = Island::load(&assets.join("island")).unwrap();
-        let trunks = Trunks::new(&island, &crate::read_text(assets.join("data/nature.ron")).unwrap());
-        let trunk = trunks.around(island.place("beach").unwrap().as_vec3(), 60.0).next().unwrap();
-        let middle = trunk.at.as_dvec3() + DVec3::Y * 1.5;
-        let found = trunks.along(middle - DVec3::X * 20.0, middle + DVec3::X * 20.0, 3.0);
-        assert!(found.iter().any(|(ends, _)| ends[0] == trunk.at.as_dvec3()));
-        for ([foot, top], [thick, thin]) in found {
-            assert!((foot.z - middle.z).abs() < 3.0 && (foot.x - middle.x).abs() < 23.0);
-            assert!(top.y > foot.y && thick > thin);
-        }
     }
 }

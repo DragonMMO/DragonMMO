@@ -16,7 +16,7 @@
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(10) var cloud_map: texture_2d<f32>;
-@group(1) @binding(11) var<storage, read> lamps: array<vec4f, 68>;
+@group(1) @binding(11) var<storage, read> lamps: array<vec4f, 34>;
 
 // The layer of the ground textures with foam.
 const T_FOAM = 13;

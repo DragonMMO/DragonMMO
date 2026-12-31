@@ -16,7 +16,7 @@
 @group(1) @binding(7) var sky: texture_2d<f32>;
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
-@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 68>;
+@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
 
 const TAPS: i32 = 8;
 // How bright embers are, next to things in the sun.
@@ -180,7 +180,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     }
     result += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
     // What still glows where it burned.
-    if lamps[34].w > 0.0 && above < 0.8 && distance(world, lamps[34].xyz) < lamps[34].w {
+    if lamps[0].w > 0.0 && above < 0.8 && distance(world, lamps[0].xyz) < lamps[0].w {
         let glows = burnt_at(world.xz, 0.0).glow;
         if glows > 0.01 {
             // In thin cracks and few places, and stronger where the wind blows on it.

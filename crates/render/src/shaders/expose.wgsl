@@ -4,7 +4,7 @@
 @group(1) @binding(0) var given: texture_2d<f32>;
 @group(1) @binding(1) var<storage, read_write> bins: array<atomic<u32>, 64>;
 @group(1) @binding(2) var<storage, read_write> eye: Eye;
-@group(1) @binding(3) var<storage, read> lamps: array<vec4f, 68>;
+@group(1) @binding(3) var<storage, read> lamps: array<vec4f, 34>;
 
 struct Eye {
     exposure: f32,
@@ -61,15 +61,9 @@ fn settle() {
     wanted *= pow(min(GLARE / glare, 1.0), 0.8);
     // A fire next to the eye dazzles it, however dark the rest is.
     var dazzles = 0.0;
-    if lamps[0].w > 0.0 {
-        var fire = 0.0;
-        for (var i = 1; i <= 16; i++) { fire += brightness(lamps[i * 2 + 1].rgb); }
-        let away = lamps[0].xyz - g.eye;
-        dazzles = fire / (dot(away, away) + square(lamps[0].w * 0.06));
-    }
-    for (var i = 1; i <= i32(lamps[35].x); i++) {
-        let away = lamps[34 + i * 2].xyz - g.eye;
-        dazzles += brightness(lamps[35 + i * 2].rgb) / (dot(away, away) + 150.0);
+    for (var i = 1; i <= i32(lamps[1].x); i++) {
+        let away = lamps[i * 2].xyz - g.eye;
+        dazzles += brightness(lamps[i * 2 + 1].rgb) / (dot(away, away) + 150.0);
     }
     wanted = min(wanted, DAZZLE / max(dazzles, 1e-5));
     let aim = clamp(wanted, 0.02, 30.0);

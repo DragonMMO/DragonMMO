@@ -36,7 +36,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         let end = m.z / max(m.a, 0.01) * 1.5 + 4.0;
         let apart = abs(min(own, end) - min(other, end)) / (0.02 * min(own, end) + 0.25);
         let off = to - at;
-        let w = exp(-1.4 * dot(off, off) - min(apart, 30.0)) + 1e-5;
+        let w = exp(-2.0 * dot(off, off) - min(apart, 30.0)) + 1e-5;
         sum += textureLoad(flames, q, 0) * w;
         weight += w;
         mean += m.z * w;

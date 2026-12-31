@@ -31,7 +31,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 | A first try at fighting: call an opponent, bite, dodge and burn | |
 | Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
 | Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
-| Fire breath that flows around things and lights them. It burns grass and the leaves of trees | |
+| Fire breath that bends with the head, lights what is around it and leaves black smoke. It burns grass and the leaves of trees | |
 | Sound for movement, voice and places | |
 | Save and load, and a simulation that takes several players | |
 
@@ -68,7 +68,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/needs.rs` | Food and water work, growth is open |
-| Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`. [How fights work](docs/9-combat.md) | A first try, open |
+| Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
 | Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
 | Rival dragons | `crates/sim/src/minds.rs`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |

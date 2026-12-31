@@ -38,7 +38,7 @@ These need design as much as code. The homes are proposals.
 | **Rival dragons** | [minds.rs](../crates/sim/src/minds.rs) has opponents for a duel | Only a mind that sends commands, as a player does | What they want when nobody calls them, when they attack |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
 | **HUD, menus and guidance** | `client/src/hotbar.rs`, `hints.rs`, `marks.rs`, `arrow.rs` and `health.rs` | `render/src/text.rs` draws pictures, symbols and text | Menus and guidance. [Style](8-style.md#ui) says how it looks |
-| **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs) and [jets.rs](../crates/render/src/jets.rs), what it burns in [burn.rs](../crates/render/src/burn.rs), and what flies up in a collision in [dust.rs](../crates/render/src/dust.rs) | Events in snapshots | Steam, dust of landings and wingbeats, blood or none |
+| **Particles and effects** | `render/src/effects.rs`. Fire is in [jets.rs](../crates/render/src/jets.rs), its smoke in [fumes.rs](../crates/render/src/fumes.rs), what it burns in [burn.rs](../crates/render/src/burn.rs), and what flies up in a collision in [dust.rs](../crates/render/src/dust.rs) | Events in snapshots | Steam, dust of landings and wingbeats, blood or none |
 | **Online play** | a new crate `server` | Everything above keeps to the message rule | After the demo |
 
 ## Contracts

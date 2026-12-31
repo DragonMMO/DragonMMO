@@ -101,6 +101,12 @@ fn air(aim: Vec3, ahead: f32, up: f32, burst: bool) -> Steer {
     Steer { aim, walk: Vec3::ZERO, ahead, up, burst }
 }
 
+/// Looks from one side to the other and back in 2.6 s.
+fn swings(t: f32) -> Vec3 {
+    let turn = 0.8 * ((t - 2.0).max(0.0) * std::f32::consts::TAU / 2.6).sin();
+    Quat::from_rotation_y(-turn) * NORTH - 0.05 * Vec3::Y
+}
+
 const SCENES: &[Scene] = &[
     Scene {
         name: "stand",
@@ -570,6 +576,27 @@ const SCENES: &[Scene] = &[
         fire: Some([2.0, 5.5]),
         ..PLAIN
     },
+    // The mouth from close by while it breathes.
+    Scene {
+        name: "jaws",
+        before: 1.0,
+        long: 2.6,
+        camera: [62.0, 8.0, 5.0],
+        steer: |_| Steer { aim: Vec3::new(0.0, -0.12, -1.0), ..ground(Vec3::ZERO, false, 0.0) },
+        fire: Some([1.0, 2.8]),
+        ..PLAIN
+    },
+    // Breath from side to side in flight, as the player sees it. The flame has to bend and stay whole.
+    Scene {
+        name: "sweep",
+        high: 20.0,
+        before: 3.0,
+        long: 2.2,
+        camera: [180.0, 16.0, 10.0],
+        steer: |t| air(swings(t), 1.0, 0.0, false),
+        fire: Some([1.0, 6.0]),
+        ..PLAIN
+    },
 ];
 
 /// The nearest place that is deeper than so many metres.
@@ -675,22 +702,12 @@ fn shore(land: &Land) -> Option<DVec3> {
 }
 
 /// The fire that a dragon breathes, as the game draws it.
-fn fire(
-    rig: &Rig,
-    anatomy: &Anatomy,
-    dragon: &protocol::Dragon,
-    bones: &[Affine3A],
-    jets: &Jets,
-    spray: &Spray,
-    land: &Land,
-) -> Vec<render::Fire> {
-    let at = dragon.pose.position;
-    let mouth = at + rig.lips(anatomy, bones).as_dvec3();
+fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &Spray) -> Vec<render::Fire> {
+    let mouth = dragon.pose.position + rig.lips(anatomy, bones).as_dvec3();
     let drops = jets.shown(spray, dragon, 0.0, mouth);
-    let Some(end) = drops.first() else { return Vec::new() };
-    let body = rig.trunk(anatomy, bones);
-    let body = body[1..].iter().map(|(ends, radii)| (ends.map(|end| at + end.as_dvec3()), *radii));
-    let trees = land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
+    if drops.is_empty() {
+        return Vec::new();
+    }
     vec![render::Fire {
         id: dragon.id.0,
         size: anatomy.growth,
@@ -698,7 +715,6 @@ fn fire(
         velocity: dragon.velocity,
         on: dragon.breath.length() >= OPEN,
         drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
-        solids: body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect(),
     }]
 }
 
@@ -926,7 +942,9 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let [right, up, far] = scene_now.camera;
             faces = faces.lerp(ahead(snapshot), 0.04);
             let way = Quat::from_rotation_y(-faces.x.atan2(-faces.z) - right.to_radians()) * Quat::from_rotation_x(up.to_radians()) * NORTH;
-            let seen = if scene_now.name == "face" || scene_now.hunt.is_some_and(|hunt| hunt.head) || scene_now.drink.is_some() && far < 8.0
+            let seen = if matches!(scene_now.name, "face" | "jaws")
+                || scene_now.hunt.is_some_and(|hunt| hunt.head)
+                || scene_now.drink.is_some() && far < 8.0
             {
                 let (skull, moved) = skin.bones.iter().zip(&bones).find(|(bone, _)| bone.name == "head").ok_or("no head")?;
                 pose.position + moved.transform_point3(skull.at.lerp(skull.young, anatomy.young())).as_dvec3()
@@ -935,9 +953,14 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             };
             let mut eye = seen + (way * far * anatomy.size).as_dvec3();
             eye.y = eye.y.max(scene.island.floor(eye + DVec3::Y * 5.0) + 0.4 * f64::from(anatomy.size));
+            if scene_now.name == "sweep" {
+                // It turns with the mouse of the player.
+                let aim = swings(tick as f32 / 60.0 / slow).with_y(0.0).normalize();
+                eye = seen + ((up.to_radians().tan() * Vec3::Y - aim) * far * anatomy.size).as_dvec3();
+            }
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
-            let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray, &land);
+            let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray);
             let sheep = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
             let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
             let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);

@@ -310,25 +310,6 @@ impl Rig {
         ((bones[self.head[0]].transform_point3a(rest) + bones[self.mouth[0]].transform_point3a(rest)) * 0.5).into()
     }
 
-    /// The body without its limbs, from the neck to the tail: the ends of each part, and how thick they
-    /// are there. The head comes first.
-    pub fn trunk(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> [([Vec3; 2], [f32; 2]); 5] {
-        // Metres of the model.
-        let joints = [
-            (self.head[0], 0.24),
-            (self.back[10], 0.24),
-            (self.back[7], 0.36),
-            (self.back[4], 0.72),
-            (self.back[1], 0.60),
-            (self.back[14], 0.20),
-        ];
-        let at = joints.map(|(bone, thick)| {
-            let rest = self.rest[bone] + self.young[bone] * anatomy.young();
-            (Vec3::from(bones[bone].transform_point3a(rest)), thick * anatomy.size)
-        });
-        std::array::from_fn(|i| ([at[i].0, at[i + 1].0], [at[i].1, at[i + 1].1]))
-    }
-
     /// The bodies of the simulation have the shape of an adult male at every size. The young have a
     /// shorter neck and tail and a larger head, and females longer ones, so their bones move along the
     /// same bends. Gives where their bones start while the model is at rest.

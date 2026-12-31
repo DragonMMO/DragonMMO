@@ -337,20 +337,13 @@ impl Game {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
             let drops = self.jets.shown(&self.spray, dragon, before, mouth);
-            let end = drops.first()?;
-            // Its own head would be in the way.
-            let trunk = self.rig.trunk(anatomy, &own.bones);
-            let body = trunk[1..].iter().map(|(ends, radii)| (ends.map(|end| own.at + end.as_dvec3()), *radii));
-            let trees = self.land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
-            let solids = body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect();
-            Some(render::Fire {
+            (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
                 on: dragon.breath.length() >= OPEN,
                 drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
-                solids,
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
