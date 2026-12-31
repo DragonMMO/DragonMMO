@@ -88,8 +88,10 @@ const GAP: f32 = 0.127;
 const HALF: f32 = 3.0 + 2.0 * GAP + 0.5 * (GAP + 0.21);
 const DIAL: f32 = HALF + 0.76;
 const TOP: f32 = -0.5 - 0.18 - 0.21;
-/// The line of the health above that. Its room stays free while nobody fights, so nothing else moves.
-const HEALTH: f32 = 0.06;
+/// Centre of the scales, above the two meters. Keep their space free when they fade.
+const HEALTH: f32 = TOP - 0.66;
+/// Fraction of screen height below the slots.
+const BOTTOM: f32 = 0.03;
 
 #[derive(Default)]
 pub struct Hotbar {
@@ -216,6 +218,31 @@ impl Hotbar {
         self.symbol([x, y], side * 0.33, icon, color);
     }
 
+    fn scales(&mut self, [x, y]: [f32; 2], side: f32) {
+        let alpha = self.health.opacity();
+        if alpha <= 0.0 {
+            return;
+        }
+        let red = if self.health.low() { LOW } else { [0.92, 0.034, 0.047, 1.0] };
+        let tint = |[r, g, b, _]: Color| [r, g, b, alpha];
+        let shield = [(x - (HALF - 0.21) * side).round(), y];
+        // Tuck the first notch under the shield and end above the stamina bolt.
+        let left = shield[0] + 0.10 * side;
+        let right = 2.0 * x - shield[0];
+        let h = 2.0 * (side / 6.0).round().max(5.0);
+        let scales = self.health.scales();
+        let step = (right - left - h * 0.5) / scales.len() as f32;
+        for (i, [fill, before]) in scales.into_iter().enumerate() {
+            let place = [left + step * i as f32, y - 0.5 * h, step + 0.5 * h, h];
+            self.tiles.push(Tile::scale(place, fill, before, tint(red)));
+        }
+        for (size, color) in [(0.70, DARK), (0.63, IVORY), (0.55, DARK)] {
+            self.symbol(shield, side * size, symbols::SHIELD, tint(color));
+        }
+        self.symbol(shield, side * 0.37, symbols::HEART, tint(red));
+        self.symbol(shield, side * 0.37, symbols::GLINT, tint(IVORY));
+    }
+
     /// Lets time pass.
     pub fn follow(&mut self, dragon: Option<&(&Dragon, States)>, seconds: f32) {
         // Only in a fight, or while something hurts.
@@ -240,13 +267,11 @@ impl Hotbar {
             return;
         }
         let x = (width * 0.5).round();
-        let y = (height - 0.05 * height - s * 0.5).round();
-        let line = (s * HEALTH).max(3.0).round();
-        let above = y + s * (TOP - 0.21) - 3.0 - 0.08 * s - line;
-        self.tiles.extend(self.health.draw([x, above], [2.0 * (HALF - 0.2) * s, line]));
-        self.top = above - 3.0;
+        let y = (height - (BOTTOM * height).max(6.0) - s * 0.5).round();
         let at = |dx: f32, dy: f32| [(x + dx * s).round(), (y + dy * s).round()];
         let over = |[a, b]: [f32; 2], w: f32, h: f32| cursor.is_some_and(|[px, py]| (px - a).abs() < w * s && (py - b).abs() < h * s);
+        self.scales(at(0.0, HEALTH), s);
+        self.top = at(0.0, HEALTH - 0.35)[1] - 3.0;
         let mut hover = None;
         for i in 0..SLOTS {
             let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
@@ -316,7 +341,7 @@ mod tests {
             let flame = bar.signs.iter().find(|s| s.path == symbols::FLAME).unwrap();
             let centre = flame.at[1] + 0.5 * flame.size;
             let side = (size[1] / 10.8_f32).max(44.0).min(size[0] / 9.7).floor();
-            let slot_top = 0.95 * size[1] - side;
+            let slot_top = (1.0 - BOTTOM) * size[1] - side;
             assert!((slot_top - centre - 0.39 * side).abs() < 2.0);
             for sign in &bar.signs {
                 assert!((0..2).all(|i| sign.at[i] > 0.0 && sign.at[i] + sign.size < size[i]));
@@ -335,6 +360,32 @@ mod tests {
             assert_eq!(bar.lines.last().unwrap().text, "Water");
             bar.draw(size, None, &keys, None, false);
             assert!(bar.tiles.is_empty() && bar.lines.is_empty() && bar.signs.is_empty());
+        }
+    }
+
+    #[test]
+    fn scales_fade_without_moving_the_slots_or_hints() {
+        let mut game = game();
+        let shown = game.pass(0.1);
+        let mut me = game.me(&shown).unwrap().clone();
+        let moves = crate::abilities::states(&me, &shown, None, 1.0);
+        for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
+            let mut bar = Hotbar::default();
+            let mut draw = |life, dt| {
+                me.fight.life = life;
+                let player = (&me, moves);
+                bar.follow(Some(&player), dt);
+                bar.draw(size, Some(&player), &Held::default(), None, false);
+                let heart = bar.signs.iter().find(|sign| sign.path == symbols::HEART);
+                if let Some(heart) = heart {
+                    assert!(heart.at[1] > bar.top && heart.at[1] + heart.size < bar.lines[0].at[1]);
+                }
+                (bar.tiles.len(), heart.is_some(), bar.top, bar.lines[0].at)
+            };
+            let hidden = draw(1.0, 0.2);
+            assert!(!hidden.1);
+            assert_eq!(draw(0.65, 0.2), (hidden.0 + 10, true, hidden.2, hidden.3));
+            assert_eq!(draw(1.0, 0.7), hidden);
         }
     }
 
@@ -368,6 +419,8 @@ mod tests {
                 continue;
             }
             let me = me.map(|me| (me, crate::abilities::states(me, &shown, None, 1.0)));
+            // Show a fresh bite and a partly filled scale in the preview.
+            bar.health.follow(Some(if i < 190 { 0.8 } else { 0.65 }), 1.0 / 60.0);
             bar.draw(size.map(|n| n as f32), me.as_ref(), &Held::default(), None, false);
             let frame = Frame {
                 camera,

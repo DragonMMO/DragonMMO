@@ -37,7 +37,7 @@ So the physics would have fit. The first three reasons count more.
 - **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
 - **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
-- **On the screen:** a thin line above the [hotbar](8-style.md#ui) shows your health, and one above the opponent shows theirs. Yours is only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
+- **On the screen** ten red scales above the [hotbar](8-style.md#ui) show your health, and a thin line above the opponent shows theirs. Each scale holds 10 health, so a 15-point bite takes one and a half scales. Yours are only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
 
 All numbers are in `assets/data/combat.ron`, and F5 reads them again.
 
@@ -97,6 +97,6 @@ Suggestions, in this order. None of them is decided.
 | Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
 | Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
 | What others see of a fight | `protocol/src/combat.rs` |
-| Lines of health, the arrow, words | `health.rs`, `arrow.rs` and `duel.rs` in `client/src` |
+| Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
 | What works right now, and the slots that show it | `abilities.rs` and `hotbar.rs` in `client/src` |
 | Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `flight/tests/strike.rs` |

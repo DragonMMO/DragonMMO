@@ -32,6 +32,26 @@ fn vertex(
 
 @fragment
 fn fragment(seen: Seen) -> @location(0) vec4f {
+    if seen.kind == 5u {
+        // Unfold the two 45-degree ends. Each row then has the same width.
+        let half_h = seen.shape.y * 0.5;
+        let width = seen.shape.x - half_h;
+        let inset = half_h - abs(seen.local.y * seen.shape.y - half_h);
+        let x = seen.local.x * seen.shape.x - inset;
+        let edge = min(inset, min(x, width - x) * 0.7071);
+        let rim = max(1.0, half_h * 0.12);
+        // A vertical cut across a partial scale, tapering with the ends near empty and full.
+        let cut = seen.at * width + (half_h * 0.5 - inset) * (1.0 - abs(2.0 * seen.at - 1.0));
+        let fill = saturate(cut - x + 0.5);
+        let light = 1.2 - seen.local.y;
+        let shine = 0.42 * (1.0 - smoothstep(0.2, 0.46, seen.local.y));
+        let tint = mix(vec3f(1.0, 0.462, 0.027), seen.color.rgb, fill.x);
+        let face = mix(vec3f(0.025, 0.018, 0.018), tint * light + shine, fill.y);
+        let gold = select(vec3f(0.46, 0.28, 0.12), vec3f(1.0, 0.67, 0.32), seen.at.y > 0.0);
+        let border = mix(vec3f(0.006), gold, saturate(edge - rim + 0.5));
+        let color = mix(border, face, saturate(edge - 2.0 * rim + 0.5));
+        return vec4f(color, seen.color.a * saturate(edge + 0.5));
+    }
     if seen.kind == 4u {
         // The full ring and the part still filled use exactly the same pixels.
         let v = (seen.local - 0.5) * seen.shape.xy;

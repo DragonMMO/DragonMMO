@@ -180,6 +180,10 @@ SYMBOLS = [
         solid(path("M 50 2 C 44 21 14 43 16 66 C 21 107 84 105 84 63 Q 84 45 50 2")),
         solid(path("M 30 53 Q 26 72 47 84 Q 22 72 30 53"), hole=True)]),
     ("DIAMOND", "", [solid(path("M 50 0 L 100 50 50 100 0 50"))]),
+    ("SHIELD", "Frame for the heart.", [solid(path("M 50 0 L 96 18 88 63 50 100 12 63 4 18"))]),
+    ("HEART", "Health.", [solid(path(
+        "M 50 94 C 36 80 0 56 0 31 C 0 4 32 -5 50 17 C 68 -5 100 4 100 31 C 100 56 64 80 50 94"))]),
+    ("GLINT", "Light on the heart.", [solid(path("M 12 35 Q 15 9 37 18 Q 22 18 12 35"))]),
     ("BITE", "", jaws()),
     ("DODGE", "", dodge()),
     ("ARROW", "Points up.", [solid([("M", 50, 5), ("L", 83, 83), ("Q", 50, 62, 17, 83)])]),
