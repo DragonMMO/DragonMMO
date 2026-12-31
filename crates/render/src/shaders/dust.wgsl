@@ -5,7 +5,7 @@
 
 @group(1) @binding(0) var depth_map: texture_depth_2d;
 @group(1) @binding(1) var shadow_maps: texture_depth_2d_array;
-@group(1) @binding(2) var shade_map: texture_2d<f32>;
+@group(1) @binding(2) var shade_map: texture_2d_array<f32>;
 @group(1) @binding(3) var cloud_shade: texture_2d<f32>;
 @group(1) @binding(4) var air: texture_3d<f32>;
 @group(1) @binding(5) var<storage, read> ambient: array<vec4f, 9>;

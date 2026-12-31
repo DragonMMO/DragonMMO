@@ -2,12 +2,12 @@
 
 use dragon_core::{lerp, smoothstep};
 use glam::{DVec2, Vec2};
-use world::island::{HALF, River};
+use world::island::River;
 use world::noise::layered;
 
 use super::design::{self, LAKE_LEVEL, SEED};
 use super::erosion::Flow;
-use super::grid::Grid;
+use super::grid::{Grid, HALF};
 
 /// Square metres of land that make a stream.
 const STREAM: f32 = 70_000.0;

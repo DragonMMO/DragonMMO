@@ -1,8 +1,14 @@
-//! Square grids of numbers over the whole map.
+//! Square grids of numbers over the whole island and the sea around it.
 
 use glam::{DVec2, Vec2};
 use rayon::prelude::*;
-use world::island::HALF;
+
+/// The part of the world that belongs to this island reaches from minus this to this.
+pub const HALF: f32 = 4096.0;
+/// Samples in a row that are 1 m apart, squares of ground in a row, and levels of water.
+pub const SIDE: usize = 2 * HALF as usize + 1;
+pub const GROUND_SIDE: usize = HALF as usize;
+pub const LEVEL_SIDE: usize = GROUND_SIDE + 1;
 
 #[derive(Clone)]
 pub struct Grid {

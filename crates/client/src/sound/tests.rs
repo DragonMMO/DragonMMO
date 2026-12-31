@@ -366,9 +366,8 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
     let island = &game.scene.island;
     let trees = &game.sounds.trunks;
     let tree = island
-        .objects
-        .iter()
-        .map(|object| Vec3::from(object.position).as_dvec3() + DVec3::Y)
+        .objects()
+        .map(|(_, object)| Vec3::from(object.position).as_dvec3() + DVec3::Y)
         .find(|&p| trees.near(p).is_some_and(|(gap, _)| gap < 0.2))
         .unwrap();
     let summit = island.place("summit").unwrap();
@@ -502,10 +501,9 @@ fn habitats() {
         })
         .unwrap();
     let forest = island
-        .objects
-        .iter()
+        .objects()
         .step_by(60)
-        .map(|object| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0)
+        .map(|(_, object)| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0)
         .find(|&p| game.sounds.trunks.canopy(p) > 0.8)
         .unwrap();
     let mut listen = |eye: DVec3, hour: f32| {

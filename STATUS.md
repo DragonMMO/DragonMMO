@@ -1,6 +1,6 @@
 # Status
 
-*Updated on 30 December 2026*
+*Updated on 31 December 2026*
 
 **You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges and fire. Growing is not built, and most of its design is open.
 
@@ -30,6 +30,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Build growth and the other needs | 5 and 8 |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | 5 |
 | Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, fireballs, what losing costs | 5, but only for the building |
+| **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
 ## Milestones

@@ -11,15 +11,15 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::island::{HALF, SIZE};
+use crate::island::HALF;
 
 /// Metres from side to side of a square.
 pub const SQUARE: f32 = 0.5;
-/// Squares in a row of the whole map.
-pub const ROW: usize = SIZE * 2;
+/// Squares in a row of the whole world. Numbers of 32 bits just have room for all.
+pub const ROW: usize = (HALF * 2.0 / SQUARE) as usize;
 /// Squares in a row of a page. Only pages in which something burned exist.
 pub const PAGE: usize = 64;
-/// Pages in a row of the whole map.
+/// Pages in a row of the whole world.
 pub const PAGES: usize = ROW / PAGE;
 /// Ticks in which the time of a square goes one on.
 pub const BEAT: u64 = 8;
@@ -51,15 +51,15 @@ impl Square {
 
     /// The one so many squares to the east and to the south.
     pub fn beside(self, east: i32, south: i32) -> Option<Self> {
-        let row = ROW as i32;
-        let (x, z) = (self.0 as i32 % row + east, self.0 as i32 / row + south);
+        let row = ROW as i64;
+        let (x, z) = (i64::from(self.0) % row + i64::from(east), i64::from(self.0) / row + i64::from(south));
         ((0..row).contains(&x) && (0..row).contains(&z)).then(|| Self((z * row + x) as u32))
     }
 
     /// The page that it is on, and its place there.
-    fn page(self) -> (u16, usize) {
+    fn page(self) -> (u32, usize) {
         let (x, z) = (self.0 as usize % ROW, self.0 as usize / ROW);
-        ((z / PAGE * PAGES + x / PAGE) as u16, z % PAGE * PAGE + x % PAGE)
+        ((z / PAGE * PAGES + x / PAGE) as u32, z % PAGE * PAGE + x % PAGE)
     }
 }
 
@@ -113,7 +113,7 @@ impl PartialEq for Stamp {
     }
 }
 
-/// A part of the map with [`PAGE`] by [`PAGE`] squares.
+/// A part of the land with [`PAGE`] by [`PAGE`] squares.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
     pub marks: Vec<Mark>,
@@ -166,7 +166,7 @@ impl Tree {
 pub struct Lit {
     /// Squares of land, and how hot they burn, from 1 to [`HOTTEST`].
     pub land: Vec<(Square, u8)>,
-    /// Trees by their place in the list of [`crate::island::Island::objects`].
+    /// Trees by their number, see [`crate::island::Island::object`].
     pub trees: Vec<(u32, Tree)>,
 }
 
@@ -174,7 +174,7 @@ pub struct Lit {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(from = "Written", into = "Written")]
 pub struct Burns {
-    pages: BTreeMap<u16, Page>,
+    pages: BTreeMap<u32, Page>,
     trees: BTreeMap<u32, Tree>,
     trees_changed: Option<Stamp>,
 }
@@ -214,7 +214,7 @@ impl Burns {
         }
         let cold = |last: &Option<u64>| last.is_some_and(|last| tick.saturating_sub(last) > COLD);
         // Each page once in a minute, also if it still burns elsewhere. Its beats must not begin again.
-        let turn = |number: &u16| (tick / 60 + u64::from(*number)).is_multiple_of(60);
+        let turn = |number: &u32| (tick / 60 + u64::from(*number)).is_multiple_of(60);
         for (_, page) in self.pages.iter_mut().filter(|(number, page)| page.last.is_some() && turn(number)) {
             for mark in page.marks.iter_mut().filter(|mark| mark.age(tick).is_some_and(|age| age > COLD as f32 / 60.0)) {
                 mark.0 |= LONG_AGO;
@@ -238,11 +238,11 @@ impl Burns {
     }
 
     /// All pages by their number: rows from west to east, and those from north to south.
-    pub fn pages(&self) -> impl Iterator<Item = (u16, &Page)> {
+    pub fn pages(&self) -> impl Iterator<Item = (u32, &Page)> {
         self.pages.iter().map(|(number, page)| (*number, page))
     }
 
-    pub fn page(&self, number: u16) -> Option<&Page> {
+    pub fn page(&self, number: u32) -> Option<&Page> {
         self.pages.get(&number)
     }
 
@@ -250,7 +250,7 @@ impl Burns {
         self.trees.get(&number)
     }
 
-    /// Trees by their place in the list of the island, and when one of them changed for the last time.
+    /// Trees by their number, and when one of them changed for the last time.
     pub fn trees(&self) -> (&BTreeMap<u32, Tree>, Option<Stamp>) {
         (&self.trees, self.trees_changed)
     }
@@ -271,7 +271,7 @@ type Runs = Vec<(u16, u16)>;
 /// How [`Burns`] are written down: equal squares in a row are counted, and pages that are cold need little.
 #[derive(Serialize, Deserialize)]
 struct Written {
-    pages: Vec<(u16, Option<u64>, Runs)>,
+    pages: Vec<(u32, Option<u64>, Runs)>,
     trees: BTreeMap<u32, Tree>,
 }
 
@@ -285,7 +285,7 @@ impl From<Burns> for Written {
 
 impl From<Written> for Burns {
     fn from(written: Written) -> Self {
-        let page = |(number, last, runs): (u16, Option<u64>, Vec<(u16, u16)>)| {
+        let page = |(number, last, runs): (u32, Option<u64>, Vec<(u16, u16)>)| {
             let mut marks: Vec<Mark> = runs.into_iter().flat_map(|(count, mark)| std::iter::repeat_n(Mark(mark), count.into())).collect();
             marks.resize(PAGE * PAGE, Mark::default());
             (number, Page { marks, last, changed: Stamp::new() })
@@ -301,15 +301,16 @@ mod tests {
 
     #[test]
     fn a_square_is_where_it_says() {
-        for (x, z) in [(0.0, 0.0), (980.3, -860.7), (-4095.9, 4095.9)] {
+        for (x, z) in [(0.0, 0.0), (980.3, -860.7), (-4095.9, 4095.9), (-16_383.9, 16_383.9)] {
             let square = Square::at(x, z).unwrap();
             let [i, j] = square.middle();
             assert!((i - x).abs() <= 0.25 && (j - z).abs() <= 0.25, "{x} {z} is not {i} {j}");
             assert_eq!(Square::at(i, j), Some(square));
         }
-        assert_eq!(Square::at(4096.5, 0.0), None);
-        let first = Square::at(-4095.9, -4095.9).unwrap();
-        assert_eq!((first.beside(-1, 0), first.beside(1, 1)), (None, Square::at(-4095.4, -4095.4)));
+        assert_eq!(Square::at(16_384.5, 0.0), None);
+        let [first, last] = [-16_383.9, 16_383.9].map(|x| Square::at(x, x).unwrap());
+        assert_eq!((first.beside(-1, 0), first.beside(1, 1)), (None, Square::at(-16_383.4, -16_383.4)));
+        assert_eq!((last.beside(0, 1), last.beside(-1, -1)), (None, Square::at(16_383.4, 16_383.4)));
     }
 
     #[test]

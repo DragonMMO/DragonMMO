@@ -673,7 +673,7 @@ fn bluff(land: &Land, around: DVec3, metres: f64, aside: f64) -> Option<(DVec3, 
 fn tree(land: &Land, around: DVec3, metres: f64) -> Option<DVec3> {
     // Any lower, it would start on its feet.
     const HIGH: f64 = 11.0;
-    let trees = land.island.objects.iter().map(|object| Vec3::from(object.position).as_dvec3());
+    let trees = land.island.objects().map(|(_, object)| Vec3::from(object.position).as_dvec3());
     let free = |at: &DVec3| {
         let high = at.with_y(at.y + HIGH);
         let clear = |far: f64| {

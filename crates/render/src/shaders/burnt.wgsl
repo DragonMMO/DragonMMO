@@ -37,7 +37,7 @@ fn flame_seconds(heat: f32) -> f32 { return 1.0 + 3.85 * heat; }
 /// Where the mark of a square lies, or -1 if nothing burned around it.
 fn mark_place(square: vec2i) -> vec2i {
     let page = square >> vec2u(6u);
-    if any(page < vec2i(0)) || any(page > vec2i(255)) { return vec2i(-1); }
+    if any(page < vec2i(0)) || any(page > vec2i(1023)) { return vec2i(-1); }
     let slot = i32(textureLoad(burn_pages, page, 0).r) - 1;
     if slot < 0 { return vec2i(-1); }
     return vec2i(slot % 32, slot / 32) * 66 + 1 + (square & vec2i(63));
@@ -54,7 +54,7 @@ fn blackened(one: Fired) -> f32 { return smoothstep(0.0, 0.6, one.heat); }
 /// The square that a place belongs to.
 fn fired_at(p: vec2f) -> Fired {
     if g.burn_time < 0.0 { return Fired(false, false, 0.0, 0.0); }
-    let at = mark_place(vec2i(floor((ragged(p) + HALF_LAND) * 2.0)));
+    let at = mark_place(vec2i(floor(burn_square(ragged(p)))));
     if at.x < 0 { return Fired(false, false, 0.0, 0.0); }
     return fired(textureLoad(burn_marks, at, 0).r);
 }
@@ -69,7 +69,7 @@ struct Burnt {
 fn burnt_at(p: vec2f, foot: f32) -> Burnt {
     var burnt = Burnt(0.0, 0.0);
     if g.burn_time < 0.0 { return burnt; }
-    let q = (ragged(p) + HALF_LAND) * 2.0 - 0.5;
+    let q = burn_square(ragged(p)) - 0.5;
     let low = floor(q);
     let at = mark_place(vec2i(low));
     if at.x < 0 { return burnt; }

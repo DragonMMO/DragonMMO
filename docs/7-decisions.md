@@ -14,6 +14,7 @@ To move something, open an issue or change this page in a pull request, and say 
 |---|---|
 | Who you play | A dragon. No humans and no riders |
 | First goal | A singleplayer demo with one island and one species |
+| World | [Several islands](1-architecture.md#world-data) with open sea between them, on 16 km at first. The first island stays as it is |
 | Science | Plausible biology and real physics. Every exception is in the [list of cheats](2-flight-and-biology.md#the-cheats) |
 | Flight | Easy before exact. A dragon goes where the player looks, glides without a key, and hovers once it has braked. It sinks slowly in both. [Its rules](2-flight-and-biology.md#flight-on-key-poses) know no lift or drag |
 | Air | It stands still for dragons. No wind, gusts or thermals push the player around |
@@ -41,6 +42,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
 | Other life | Flocks of sheep as food for dragons, and trout, which both exist. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
+| Biomes | Each is an island of its own. The desert comes first, and volcanoes later. They grow beside the demo and don't hold it up | [Architecture](1-architecture.md#world-data) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
 | Music | None, only a natural soundscape | [Sound](5-sound.md) |

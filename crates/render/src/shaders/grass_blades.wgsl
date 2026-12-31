@@ -25,7 +25,7 @@ var<immediate> range: Range;
 @compute @workgroup_size(64)
 fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i: u32) {
     let packed = cells[group.x];
-    let cell = vec2i(vec2u(packed & 2047u, (packed >> 11u) & 2047u)) - 1024;
+    let cell = eye_square() + vec2i(vec2u(packed & 2047u, (packed >> 11u) & 2047u)) - 1024;
     let n = (packed >> 22u) * GROUP + i;
     let luck = random3(vec3u(bitcast<vec2u>(cell), n * 2u + 91u));
     let more = random3(vec3u(bitcast<vec2u>(cell), n * 2u + 92u));
@@ -43,19 +43,15 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     let rank = (f32(n) + 0.5) / CELL_BLADES;
     if rank > limit { return; }
 
-    let uv = land_part(p);
-    let first = textureSampleLevel(land_ground, smooth_clamp, uv, 0, 0.0);
+    let first = land_shares(p, 0, 0.0);
     var grown = first.x + first.y * 0.30;
-    var slope = textureSampleLevel(land_normal, smooth_clamp, uv, 0.0).xy;
-    let on = (p - g.patch_area.xy) / g.patch_area.z;
-    if all(on > vec2f(0.0)) && all(on < vec2f(1.0)) {
-        let top = textureSampleLevel(patch_height, sharp_clamp, on, 0.0).r;
-        if top > y {
-            y = top;
-            grown = 1.0;
-            slope = vec2f(0.0);
-        } else if top < -500.0 { return; }
-    }
+    var slope = land_slope(p, 0.0);
+    let top = turf_at(p);
+    if top > y {
+        y = top;
+        grown = 1.0;
+        slope = vec2f(0.0);
+    } else if top < -500.0 { return; }
     let up = sqrt(max(1.0 - dot(slope, slope), 0.01));
     grown *= smoothstep(0.70, 0.82, up);
     if luck.z > smoothstep(0.08, 0.75, grown) { return; }

@@ -140,8 +140,8 @@ mod tests {
 
     use super::*;
 
-    fn land() -> (Island, Trunks) {
-        let island = Island::load("../../assets/island".as_ref()).unwrap();
+    fn land() -> (std::sync::Arc<Island>, Trunks) {
+        let island = std::sync::Arc::new(Island::load("../../assets/island".as_ref()).unwrap());
         let trunks = Trunks::new(&island, &world::read_text("../../assets/data/nature.ron").unwrap());
         (island, trunks)
     }
@@ -229,8 +229,8 @@ mod tests {
         assert_eq!(what(on("summit"), Vec3::Y), Stuff::Stone);
         let level = f64::from(island.water(0.0, 3900.0).unwrap());
         assert_eq!(what(DVec3::new(0.0, level, 3900.0), Vec3::Y), Stuff::Water);
-        let bark = island.objects.iter().map(|object| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0);
-        let bark = bark.into_iter().find(|&p| trunks.near(p).is_some_and(|(far, _)| far < 0.0)).unwrap();
+        let bark = island.objects().map(|(_, object)| Vec3::from(object.position).as_dvec3() + DVec3::Y * 2.0);
+        let bark = { bark }.find(|&p| trunks.near(p).is_some_and(|(far, _)| far < 0.0)).unwrap();
         assert_eq!(what(bark, Vec3::X), Stuff::Leaves);
     }
 }

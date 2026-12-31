@@ -51,18 +51,20 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 ### Measurements
 
-`tools speed` at 1080p on an RTX 5090, 30 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
+`tools speed` at 1080p on an RTX 5090, 31 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
 | High | 2.0 ms | 2.9 ms |
-| Medium | 1.7 ms | 2.4 ms |
-| Low | 1.4 ms | 1.9 ms |
+| Medium | 1.6 ms | 2.3 ms |
+| Low | 1.3 ms | 1.9 ms |
 | Processor, held to 6 cores | 1.1 ms | 1.7 ms |
 
 Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
 
-On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 2.1 GB of video memory at 1080p.
+On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 1.8 GB of video memory at 1080p, and 0.8 GB of RAM.
+
+`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
 
 Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.5 and 3.2 ms at every hour, and worst at 17:00, when shadows are long.
 
@@ -124,6 +126,15 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
 Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Still missing: spray, dust and DLSS.
+
+## A world larger than the memory
+
+What the card holds of the world has a fixed size, however large the world is.
+
+- **Land lies on five sheets around the camera**, one for each scale of the tiles. Each has 8 × 8 tiles and covers twice as many metres as the one before, up to the whole world. They blend into each other. When the camera moves on, new tiles take the places of old ones. `mosaic.rs` does that, and the functions about land in `shared.wgsl` choose the sheet, so other shaders never have to.
+- **Trees and rocks have 768,000 places**, see `crowds.rs`. Large ones are there up to 8 km away and small ones up to 3 km. If that is too many, those that are farthest have to wait. They thin out before their edge, and from there on the ground of woods has the colour of crowns.
+- **Shadows of mountains** come from two maps: 4 m around the camera, and 16 m for the whole world.
+- **Nothing on the card may depend on the place of a tree in the list**, because that place changes whenever its tile comes back.
 
 ## Fire
 

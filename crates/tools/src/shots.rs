@@ -157,7 +157,13 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
         picture::write(&path, width as usize, height as usize, 4, &pixels)?;
         let sum: f32 = renderer.last_times().iter().map(|time| time.1).sum();
         let passes: Vec<String> = renderer.last_times().iter().map(|(name, time)| format!("{name} {time:.2}")).collect();
-        println!("{} {sum:.2} ms: {}. Triangles {:?}", path.display(), passes.join(", "), renderer.triangles());
+        let [(_, [_, there]), (_, [seen, _]), ..] = renderer.room();
+        println!(
+            "{} {sum:.2} ms: {}. Triangles {:?}. Trees and rocks: {there}, {seen} in one view",
+            path.display(),
+            passes.join(", "),
+            renderer.triangles()
+        );
     }
     Ok(())
 }

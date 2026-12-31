@@ -61,7 +61,14 @@ The simulation stores positions as 64-bit floats. The renderer subtracts the cam
 
 ## World data
 
-Terrain is cut into 256 m tiles from day one. The demo loads all of them at startup. Streaming tiles in and out can come later without changing the format.
+The world has room for 32 km, with the first island in its middle. Only land that exists costs anything. Everything else is open sea.
+
+Land is cut into tiles. Those of scale 0 are 256 m wide with a height every metre, and four coarser scales show the same land from farther away. `assets/island/tiles/list` names all of them.
+
+- **Tiles load when somebody needs them**, and go after 30 s in which nobody did. See `tiles.rs` in `world`.
+- **Whoever needs a tile that isn't there waits for it.** So the simulation gives the same result on every disk. It asks for the land around each dragon 2 s ahead, so it hardly ever waits.
+- **The renderer never waits**, except after a jump. It shows coarser land until the fine one is there.
+- **A tree or rock has a number** made of its tile and its place there. New land doesn't change the numbers of the old.
 
 A tile holds a height map, ground materials, water and placed objects. The nest cave, cliffs and boulders are meshes placed on top of the height map. A second layer of the tile says how far cliffs and boulders stand above the ground, so dragons walk on the rock that they see. `Island::height` includes it, and `Island::bare_height` leaves it out.
 

@@ -2,6 +2,7 @@
 
 mod animals;
 mod blocks;
+mod compare;
 mod duels;
 mod film;
 mod flowers;
@@ -39,6 +40,7 @@ cargo run --release -p tools -- <what>
   shots <folder> <spot>...  takes pictures. A spot is lookout, the name of a place, or
                     name=east,up,south,yaw,pitch,hour with angles in degrees. A height with a
                     plus is above the ground. name=flight,0.35 is a place on the flight of speed
+  compare <old folder> <new folder> [folder]   compares pictures of the same name, and marks what changed
   film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
                     reflexes among the scenes lets it fly on those, and not on key poses
   duels             lets the minds of opponents fight each other many times, and counts what happens.
@@ -49,6 +51,8 @@ cargo run --release -p tools -- <what>
   speed [slower]    flies around the island and measures what each pass costs. With a number, it
                     shows how the drawing scale holds 60 frames on a card so many times slower
   speed hours       flies once for each hour of the day
+  speed across      flies in a minute from the western end of the world to the eastern one, and
+                    shows how much memory that takes on the way
   speed together [copies] [quality] [hour]   runs that many copies of the game at once at 60 frames
   pops [folder]     looks for things that pop in on the same flight, with pictures of the worst";
 
@@ -77,6 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 speed::together(copies, &quality, words.next().map_or(Ok(10.0), |word| word.parse())?)
             }
             Some("hours") => speed::hours(),
+            Some("across") => speed::across(),
             Some("one") => {
                 let mut word = || words.next().ok_or("speed together starts these");
                 speed::one(&word()?, word()?.parse()?, word()?.parse()?, word()?.parse()?)
@@ -86,6 +91,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         Some("duels") => duels::run(&words.collect::<Vec<_>>()),
         Some("pops") => pops::find(words.next().map(PathBuf::from).as_deref()),
+        Some("compare") => {
+            let mut folder = || words.next().map(PathBuf::from);
+            let (old, new) = (folder().ok_or("which pictures?")?, folder().ok_or("compare them with which?")?);
+            compare::folders(&old, &new, folder().as_deref())
+        }
         Some("film") => {
             let folder = PathBuf::from(words.next().unwrap_or("target/film".into()));
             let mass = words.next().map_or(Ok(flight::anatomy::ADULT), |word| word.parse())?;

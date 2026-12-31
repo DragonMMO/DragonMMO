@@ -4,11 +4,11 @@
 use std::error::Error;
 use std::path::Path;
 
-use rayon::prelude::*;
 use render::{Frame, Quality, Renderer, Scene, Settings};
 use world::wind::Weather;
 
-use crate::{picture, speed};
+use crate::compare::{self, compare};
+use crate::speed;
 
 const SIZE: [u32; 2] = [1280, 720];
 /// Places along the way, and steps at each of them.
@@ -16,39 +16,14 @@ const PLACES: usize = 60;
 const STEPS: usize = 5;
 /// Metres of a step: one frame of a fast glide.
 const STEP: f64 = 0.7;
-/// Side of the squares that are compared, in pixels.
-const BLOCK: usize = 8;
-/// Change of a square, from 0 to 255, that the eye notices.
-const SEEN: f32 = 5.0;
 
 /// The mean colour of each square.
 fn squares(pixels: &[u8]) -> Vec<[f32; 3]> {
-    let [width, height] = SIZE.map(|x| x as usize);
-    let across = width / BLOCK;
-    (0..across * (height / BLOCK))
-        .into_par_iter()
-        .map(|i| {
-            let mut sum = [0.0; 3];
-            for y in 0..BLOCK {
-                let from = ((i / across * BLOCK + y) * width + i % across * BLOCK) * 4;
-                for pixel in pixels[from..from + BLOCK * 4].chunks(4) {
-                    (0..3).for_each(|k| sum[k] += f32::from(pixel[k]));
-                }
-            }
-            sum.map(|v| v / (BLOCK * BLOCK) as f32)
-        })
-        .collect()
+    compare::squares(SIZE.map(|x| x as usize), pixels)
 }
 
 /// Metres above the ground up to which a place belongs to a range. The last one has no end.
 const HEIGHTS: [f64; 3] = [10.0, 50.0, 200.0];
-
-/// Which share of the squares changed by more than the eye notices, how much at most, and all changes.
-fn compare(old: &[[f32; 3]], new: &[[f32; 3]]) -> (f32, f32, Vec<f32>) {
-    let changes: Vec<f32> = old.iter().zip(new).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).abs()).fold(0.0, f32::max)).collect();
-    let seen = changes.iter().filter(|&&change| change > SEEN).count();
-    (seen as f32 / changes.len() as f32, changes.iter().copied().fold(0.0, f32::max), changes)
-}
 
 /// Flies on High, Medium and Low. `folder` gets the worst places of each: before, after, and what changed.
 pub fn find(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
@@ -156,16 +131,9 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
         println!("  place {place:2} step {step}: {:.3} % of the picture, at most {most:.0} of 255", seen * 100.0);
         let Some(folder) = folder else { continue };
         let [width, height] = SIZE.map(|x| x as usize);
-        let marked: Vec<u8> = (0..width * height * 4)
-            .map(|k| {
-                let (x, y) = (k / 4 % width, k / 4 / width);
-                let change = changes[y / BLOCK * (width / BLOCK) + x / BLOCK];
-                if change > SEEN && k % 4 == 0 { 255 } else { after[k] / if change > SEEN { 1 } else { 3 } }
-            })
-            .collect();
+        let marked = compare::marked([width, height], after, changes);
         for (name, pixels) in [("a", before), ("b", after), ("c", &marked)] {
-            let opaque: Vec<u8> = pixels.chunks(4).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-            picture::write(&folder.join(format!("{i:02}{name}.png")), width, height, 4, &opaque)?;
+            compare::write(&folder.join(format!("{i:02}{name}.png")), [width, height], pixels)?;
         }
     }
     Ok(())

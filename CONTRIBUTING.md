@@ -96,7 +96,8 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |
-| `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower |
+| `compare <old folder> <new folder>` | Compares pictures of the same name, and says how much changed. Good for work that should change nothing |
+| `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower. With `across`, flies over all land and shows how much memory it takes |
 | `pops [folder]` | Looks for things that pop in on that flight, and takes pictures of the worst places |
 
 ## Training the reflexes

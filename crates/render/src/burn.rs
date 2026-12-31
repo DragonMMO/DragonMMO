@@ -16,6 +16,7 @@ use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, S
 use world::island::{HALF, Island};
 use world::nature::{Nature, Sort};
 
+use crate::crowds::{Crowds, ROOM};
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
 use crate::jets::Jets;
@@ -157,9 +158,7 @@ pub(crate) struct Burning {
     /// The same for each tree and rock and its place in `trees`.
     pub tree_places: wgpu::Buffer,
     pub trees: wgpu::Buffer,
-    /// Where the things of the island are in the list of the card.
-    order: Vec<u32>,
-    slots: BTreeMap<u16, Slot>,
+    slots: BTreeMap<u32, Slot>,
     turn: u32,
     free: Vec<usize>,
     /// What is known about trees, and the place of each one.
@@ -186,8 +185,7 @@ pub(crate) struct Burning {
 }
 
 impl Burning {
-    /// `order` says where the things of the island are in the list of the card.
-    pub fn new(gpu: &Gpu, nature: &Nature, order: Vec<u32>) -> Self {
+    pub fn new(gpu: &Gpu, nature: &Nature) -> Self {
         use wgpu::{BufferUsages as B, TextureFormat as F, TextureUsages as U};
         let side = (SHELF * WITH_EDGE) as u32;
         let kinds = nature.objects.iter().map(|kind| {
@@ -197,9 +195,8 @@ impl Burning {
         Self {
             pages: gpu.texture("burned pages", [PAGES as u32; 2], F::R16Uint, U::COPY_DST),
             marks: gpu.texture("burned squares", [side; 2], F::R16Uint, U::COPY_DST),
-            tree_places: gpu.buffer("burned trees", order.len() as u64 * 4, B::STORAGE),
+            tree_places: gpu.buffer("burned trees", u64::from(ROOM) * 4, B::STORAGE),
             trees: gpu.buffer("burned trees", (MOST_TREES * size_of::<Burnt>()) as u64, B::STORAGE),
-            order,
             slots: BTreeMap::new(),
             turn: 0,
             free: (0..SHELF * SHELF).rev().collect(),
@@ -241,11 +238,11 @@ impl Burning {
     }
 
     /// Hands what burned until this frame to the card.
-    pub fn keep(&mut self, gpu: &Gpu, frame: &Frame, island: &Island) {
+    pub fn keep(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, crowds: &Crowds) {
         let nothing = Burns::default();
         let burns = frame.burns.unwrap_or(&nothing);
         self.keep_pages(gpu, burns, frame, island);
-        self.keep_trees(gpu, burns, island);
+        self.keep_trees(gpu, burns, island, crowds);
     }
 
     /// Finds out which flames and which smoke the picture shows.
@@ -272,7 +269,7 @@ impl Burning {
             if slot.until <= time {
                 continue;
             }
-            let corner = [usize::from(*number) % PAGES * PAGE, usize::from(*number) / PAGES * PAGE];
+            let corner = [*number as usize % PAGES * PAGE, *number as usize / PAGES * PAGE];
             let at = corner.map(|i| i as f32 * SQUARE - HALF);
             let base = slot.base();
             let far = Vec3::new(at[0], base, at[1]).distance(eye) - PAGE as f32 * SQUARE;
@@ -312,7 +309,7 @@ impl Burning {
             if age >= ends + 8.0 {
                 continue;
             }
-            let object = &island.objects[*number as usize];
+            let Some(object) = island.object(*number) else { continue };
             let Some([height, radius, pointed]) = self.kinds[usize::from(object.kind)] else { continue };
             let [height, radius] = [height, radius].map(|x| x * object.scale);
             let foot = Vec3::from(object.position);
@@ -381,7 +378,7 @@ impl Burning {
         for (number, page) in burns.pages() {
             count += 1;
             let slot = self.slots.get_mut(&number);
-            let waits = |slot: &&mut Slot| !(self.turn + u32::from(number)).is_multiple_of(TURNS) || slot.changed == page.changed.0;
+            let waits = |slot: &&mut Slot| !self.turn.wrapping_add(number).is_multiple_of(TURNS) || slot.changed == page.changed.0;
             if slot.as_ref().is_some_and(waits) {
                 continue;
             }
@@ -393,9 +390,9 @@ impl Burning {
                 if x < 0 && !west || x > 0 && !east || z < 0 && !north || z > 0 && !south {
                     continue;
                 }
-                let (x, z) = (i32::from(number) % PAGES as i32 + x, i32::from(number) / PAGES as i32 + z);
+                let (x, z) = (number as i32 % PAGES as i32 + x, number as i32 / PAGES as i32 + z);
                 if (0..PAGES as i32).contains(&x) && (0..PAGES as i32).contains(&z) {
-                    fresh.insert((z * PAGES as i32 + x) as u16);
+                    fresh.insert((z * PAGES as i32 + x) as u32);
                 }
             }
         }
@@ -403,13 +400,13 @@ impl Burning {
             return;
         }
         // Another world has begun.
-        let lost: Vec<u16> = self.slots.keys().copied().filter(|number| burns.page(*number).is_none()).collect();
+        let lost: Vec<u32> = self.slots.keys().copied().filter(|number| burns.page(*number).is_none()).collect();
         lost.into_iter().for_each(|number| self.drop_page(gpu, number));
         for number in fresh {
             let Some(page) = burns.page(number) else { continue };
             if !self.slots.contains_key(&number) {
                 if self.free.is_empty() {
-                    let far = |number: &u16| (middle(*number) - frame.camera.eye.with_y(0.0)).length();
+                    let far = |number: &u32| (middle(*number) - frame.camera.eye.with_y(0.0)).length();
                     let farthest = self.slots.keys().copied().max_by(|a, b| far(a).total_cmp(&far(b)));
                     farthest.into_iter().for_each(|number| self.drop_page(gpu, number));
                 }
@@ -421,6 +418,7 @@ impl Burning {
             let slot = self.slots.get_mut(&number).expect("it was just made");
             gpu.upload_part(
                 &self.marks.texture,
+                0,
                 [slot.place % SHELF * WITH_EDGE, slot.place / SHELF * WITH_EDGE].map(|x| x as u32),
                 [WITH_EDGE as u32; 2],
                 bytemuck::cast_slice(&with_edge(burns, number, page)),
@@ -433,20 +431,26 @@ impl Burning {
         }
     }
 
-    fn drop_page(&mut self, gpu: &Gpu, number: u16) {
+    fn drop_page(&mut self, gpu: &Gpu, number: u32) {
         if let Some(slot) = self.slots.remove(&number) {
             self.free.push(slot.place);
             self.point(gpu, number, 0);
         }
     }
 
-    fn point(&self, gpu: &Gpu, number: u16, place: u16) {
-        let at = [u32::from(number) % PAGES as u32, u32::from(number) / PAGES as u32];
-        gpu.upload_part(&self.pages.texture, at, [1; 2], bytemuck::bytes_of(&place));
+    fn point(&self, gpu: &Gpu, number: u32, place: u16) {
+        let at = [number % PAGES as u32, number / PAGES as u32];
+        gpu.upload_part(&self.pages.texture, 0, at, [1; 2], bytemuck::bytes_of(&place));
+    }
+
+    /// Trees and rocks have come to the card, from this place in its list on.
+    pub fn stand(&self, gpu: &Gpu, first: u32, numbers: &[u32]) {
+        let place = |number: &u32| self.known.get(number).map_or(0, |(place, _)| *place as u32 + 1);
+        gpu.write_at(&self.tree_places, u64::from(first) * 4, &numbers.iter().map(place).collect::<Vec<_>>());
     }
 
     /// Hands the trees that changed to the card.
-    fn keep_trees(&mut self, gpu: &Gpu, burns: &Burns, island: &Island) {
+    fn keep_trees(&mut self, gpu: &Gpu, burns: &Burns, island: &Island, crowds: &Crowds) {
         let (trees, changed) = burns.trees();
         if changed.map(|stamp| stamp.0) == self.trees_changed.map(|stamp| stamp.0) {
             return;
@@ -454,7 +458,7 @@ impl Burning {
         self.trees_changed = changed;
         if self.known.keys().any(|number| !trees.contains_key(number)) {
             // Another world has begun.
-            gpu.write(&self.tree_places, &vec![0u32; self.order.len()]);
+            gpu.write(&self.tree_places, &vec![0u32; ROOM as usize]);
             self.known.clear();
         }
         for (number, tree) in trees {
@@ -463,15 +467,20 @@ impl Burning {
             if old.is_some_and(|old| old.1 == *tree) || place >= MOST_TREES {
                 continue;
             }
+            let Some(object) = island.object(*number) else { continue };
             let burnt = Burnt {
-                at: Vec3::from(island.objects[*number as usize].position) + tree.at,
+                at: Vec3::from(object.position) + tree.at,
                 lit: tree.lit.map_or(-1.0, |tick| beat(tick as f64 / 60.0)),
                 reach: tree.reach,
                 gone: tree.gone,
                 unused: [0.0; 2],
             };
             gpu.write_at(&self.trees, (place * size_of::<Burnt>()) as u64, &[burnt]);
-            gpu.write_at(&self.tree_places, u64::from(self.order[*number as usize]) * 4, &[place as u32 + 1]);
+            if old.is_none()
+                && let Some(at) = crowds.place(*number)
+            {
+                gpu.write_at(&self.tree_places, u64::from(at) * 4, &[place as u32 + 1]);
+            }
             self.known.insert(*number, (place, tree.clone()));
         }
     }
@@ -513,7 +522,7 @@ impl Slot {
     }
 
     /// Finds out where on a page flames are, and until when.
-    fn look(&mut self, number: u16, page: &Page, time: f64, island: &Island) {
+    fn look(&mut self, number: u32, page: &Page, time: f64, island: &Island) {
         let tick = (time * 60.0).round() as u64;
         self.until = 0.0;
         for (i, block) in self.blocks.iter_mut().enumerate() {
@@ -535,7 +544,7 @@ impl Slot {
                 block.ground = ground(number, i, island);
                 let [low, high] = block.ground;
                 let at = |i: usize, all: usize| all as f32 * PAGE as f32 * SQUARE - HALF + (i as f32 + 0.5) * BLOCK;
-                let (x, z) = (at(i % BLOCKS, usize::from(number) % PAGES), at(i / BLOCKS, usize::from(number) / PAGES));
+                let (x, z) = (at(i % BLOCKS, number as usize % PAGES), at(i / BLOCKS, number as usize / PAGES));
                 block.middle = Vec3::new(x, (low + high) / 2.0 + 0.9, z);
             }
             block.until = if until > 0.0 { until } else { f64::MIN };
@@ -549,7 +558,7 @@ impl Slot {
 }
 
 /// The lowest and the highest ground of a block.
-fn ground(number: u16, block: usize, island: &Island) -> [f32; 2] {
+fn ground(number: u32, block: usize, island: &Island) -> [f32; 2] {
     let wide = f64::from(SQUARE) * (PAGE / BLOCKS) as f64;
     let corner = middle(number) - DVec3::new(1.0, 0.0, 1.0) * f64::from(SQUARE) * PAGE as f64 / 2.0;
     let (x, z) = (corner.x + (block % BLOCKS) as f64 * wide, corner.z + (block / BLOCKS) as f64 * wide);
@@ -558,9 +567,9 @@ fn ground(number: u16, block: usize, island: &Island) -> [f32; 2] {
 }
 
 /// The middle of a page.
-fn middle(number: u16) -> DVec3 {
+fn middle(number: u32) -> DVec3 {
     let at = |i: usize| (i as f64 + 0.5) * PAGE as f64 * f64::from(SQUARE) - f64::from(HALF);
-    DVec3::new(at(usize::from(number) % PAGES), 0.0, at(usize::from(number) / PAGES))
+    DVec3::new(at(number as usize % PAGES), 0.0, at(number as usize / PAGES))
 }
 
 /// Numbers that change with the first and the last row and with the first and the last column of a page.
@@ -573,19 +582,19 @@ fn rim(page: &Page) -> [u64; 4] {
 }
 
 /// The squares of a page and one more on each side.
-fn with_edge(burns: &Burns, number: u16, page: &Page) -> Vec<Mark> {
+fn with_edge(burns: &Burns, number: u32, page: &Page) -> Vec<Mark> {
     let mut all = vec![Mark::default(); WITH_EDGE * WITH_EDGE];
     for (row, own) in all.chunks_mut(WITH_EDGE).skip(1).zip(page.marks.chunks(PAGE)) {
         row[1..=PAGE].copy_from_slice(own);
     }
-    let (x, z) = (usize::from(number) % PAGES, usize::from(number) / PAGES);
+    let (x, z) = (number as usize % PAGES, number as usize / PAGES);
     for (east, south) in (0..3).flat_map(|south| (0..3).map(move |east| (east, south))).filter(|side| *side != (1, 1)) {
         // Counted from the page to the north-west.
         let (x, z) = (x + east, z + south);
         if x == 0 || z == 0 || x > PAGES || z > PAGES {
             continue;
         }
-        let Some(page) = burns.page(((z - 1) * PAGES + x - 1) as u16) else { continue };
+        let Some(page) = burns.page(((z - 1) * PAGES + x - 1) as u32) else { continue };
         // The squares of the edge that lie on it, and where they are there.
         let side = |i: usize| [(0..1, PAGE - 1), (1..PAGE + 1, 0), (PAGE + 1..PAGE + 2, 0)][i].clone();
         let ((columns, first_x), (rows, first_z)) = (side(east), side(south));

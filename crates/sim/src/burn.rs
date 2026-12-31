@@ -79,12 +79,12 @@ impl Fire {
         // Low branches catch fire from the grass.
         if heat >= 4 && cell::<1>(square.0 as i32, 9, 4711)[0] < 0.08 {
             let above = DVec3::new(x, f64::from(land.island.height(x, z)) + 2.0, z);
-            self.warm(land, spray, crowns(land, above), above, spray.kindles * 0.5, tick);
+            self.warm(land, spray, &land.trunks.over(above), above, spray.kindles * 0.5, tick);
         }
     }
 
     /// Trees whose crown a point is in get so many seconds nearer to burning, or burn on from there.
-    fn warm<'a>(&mut self, land: &Land, spray: &Spray, crowns: impl Iterator<Item = &'a Crown>, p: DVec3, seconds: f32, tick: u64) {
+    fn warm(&mut self, land: &Land, spray: &Spray, crowns: &[Crown], p: DVec3, seconds: f32, tick: u64) {
         for crown in crowns {
             if self.burns.tree(crown.tree).is_none() {
                 let warm = self.warm.entry(crown.tree).or_default();
@@ -133,11 +133,6 @@ impl Fire {
     }
 }
 
-/// The crowns that a point is in.
-fn crowns(land: &Land, p: DVec3) -> impl Iterator<Item = &Crown> {
-    land.trunks.crowns(p).filter(move |crown| crown.holds(p.as_vec3()))
-}
-
 /// Fire creeps on, and drops light what they touch.
 pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fire: ResMut<Fire>, all: Query<(&Id, &Body, &Breath)>) {
     let tick = clock.tick;
@@ -160,10 +155,10 @@ pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fi
     // Where trees are never changes, so all dragons can look at once.
     let look = |(i, drop): (usize, &Drop)| {
         // Most of a jet on a meadow has no tree around it.
-        let around = (drop.age > 0.05).then(|| crowns(&land, drop.at)).into_iter().flatten().collect();
+        let around = if drop.age > 0.05 { land.trunks.over(drop.at) } else { Vec::new() };
         (i, *drop, around)
     };
-    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<&Crown>)> {
+    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<Crown>)> {
         let turn = drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(TURNS));
         turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).map(look).collect()
     };
@@ -171,7 +166,7 @@ pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fi
     for ((id, size, _), touches) in dragons.into_iter().zip(touches) {
         for (i, drop, around) in touches {
             fire.touch(&land, &spray, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
-            fire.warm(&land, &spray, around.into_iter(), drop.at, TURNS as f32 / 60.0, tick);
+            fire.warm(&land, &spray, &around, drop.at, TURNS as f32 / 60.0, tick);
         }
     }
     fire.burns.cool(tick);

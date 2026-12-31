@@ -29,7 +29,7 @@ const MAP_SIDE: f32 = 1056.0;
 
 /// Where a place on a page lies in `flame_map`, from 0 to 1.
 fn on_map(page: u32, first: vec2f, p: vec2f) -> vec2f {
-    return ((p + HALF_LAND) * 2.0 - first + 1.0 + vec2f(vec2u(page % MAP_ROW, page / MAP_ROW) * 66u)) / MAP_SIDE;
+    return (burn_square(p) - first + 1.0 + vec2f(vec2u(page % MAP_ROW, page / MAP_ROW) * 66u)) / MAP_SIDE;
 }
 
 const TREE: u32 = 0xffffffffu;

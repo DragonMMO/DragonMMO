@@ -28,11 +28,13 @@ fn assets() -> &'static Path {
 
 fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
-    let land = LAND.get_or_init(|| {
-        let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        Land { trunks: Arc::new(Trunks::new(&island, &nature())), island }
-    });
-    land.clone()
+    LAND.get_or_init(fresh_land).clone()
+}
+
+/// The land with nothing of it in memory yet.
+fn fresh_land() -> Land {
+    let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
+    Land { trunks: Arc::new(Trunks::new(&island, &nature())), island }
 }
 
 fn nature() -> Nature {
@@ -45,10 +47,14 @@ fn simulation() -> Simulation {
 }
 
 fn begin(start: Start) -> Simulation {
+    begin_on(land(), start)
+}
+
+fn begin_on(land: Land, start: Start) -> Simulation {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    Simulation::new(land(), reflexes, Numbers { start, ..Numbers::read(&assets().join("data")).unwrap() })
+    Simulation::new(land, reflexes, Numbers { start, ..Numbers::read(&assets().join("data")).unwrap() })
 }
 
 fn order(player: u32, command: Command) -> Order {
@@ -92,6 +98,30 @@ fn the_same_commands_give_the_same_world() {
         sim.snapshot()
     };
     assert_eq!(run(), run());
+}
+
+#[test]
+fn a_jump_across_the_world_waits_for_its_land() {
+    let run = |land: Land, ahead: bool| {
+        let mut sim = begin_on(land.clone(), Start { mass: YOUNG, place: "nest".into() });
+        sim.step(&[order(1, Command::Join)]);
+        // From the west to woods in the east, right above the ground, and then into it.
+        let (x, z) = (1300.0, 700.0);
+        if ahead {
+            land.island.tiles.expect(x, z, 600.0);
+        }
+        let loaded = land.island.tiles.count().2;
+        sim.step(&[order(1, Command::Move(DVec3::new(x, f64::from(land.island.height(x, z)) + 12.0, z)))]);
+        for _ in 0..240 {
+            sim.step(&[steer(1, Vec3::new(0.8, -0.5, 0.3))]);
+        }
+        (sim.snapshot(), land.island.tiles.count().2 - loaded)
+    };
+    let ((late, loaded), (early, _)) = (run(fresh_land(), false), run(fresh_land(), true));
+    assert!(loaded > 0, "that land was there already");
+    let place = late.of(PlayerId(1)).unwrap().pose.position;
+    assert!(place.y > land().island.floor(place + DVec3::Y * 3.0) - 1.0, "it fell through the ground: {place}");
+    assert_eq!(late, early);
 }
 
 #[test]
@@ -228,7 +258,7 @@ fn nobody_flies_through_a_trunk() {
     let (island, nature) = (land().island, nature());
     // Straight at the thickest giants.
     let kind = |i: u16| &nature.objects[usize::from(i)];
-    let mut giants: Vec<_> = island.objects.iter().filter(|object| kind(object.kind).sort == Sort::Grand).collect();
+    let mut giants: Vec<_> = island.objects().map(|(_, object)| object).filter(|object| kind(object.kind).sort == Sort::Grand).collect();
     giants.sort_by(|a, b| b.scale.total_cmp(&a.scale));
     assert!(giants.len() >= 9);
     let mut touched = Vec::new();

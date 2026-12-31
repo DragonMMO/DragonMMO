@@ -214,7 +214,7 @@ fn trial(island: &Island, anatomy: &Anatomy, kind: &str, i: usize) -> Option<Tri
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let only = std::env::args().nth(1);
-    let island = Island::load(Path::new("assets/island"))?;
+    let island = std::sync::Arc::new(Island::load(Path::new("assets/island"))?);
     let trunks = Trunks::new(&island, &world::read_text("assets/data/nature.ron")?);
     let poses: Poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
     let skin = Skin::load("assets/models/dragon.skin")?;

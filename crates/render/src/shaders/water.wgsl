@@ -10,7 +10,7 @@
 @group(1) @binding(2) var shift: texture_2d_array<f32>;
 @group(1) @binding(3) var slope: texture_2d_array<f32>;
 @group(1) @binding(4) var shadow_maps: texture_depth_2d_array;
-@group(1) @binding(5) var shade_map: texture_2d<f32>;
+@group(1) @binding(5) var shade_map: texture_2d_array<f32>;
 @group(1) @binding(6) var cloud_shade: texture_2d<f32>;
 @group(1) @binding(7) var sky: texture_2d<f32>;
 @group(1) @binding(8) var air: texture_3d<f32>;
@@ -46,7 +46,7 @@ struct Square {
 
 /// Waves get smaller where it is shallow, and there are none on land.
 fn deep(p: vec2f) -> f32 {
-    if any(abs(p) > vec2f(HALF_LAND)) { return 60.0; }
+    if !land_has(p, 0.0) { return 60.0; }
     return max(-land_at(p), 0.0);
 }
 
@@ -68,12 +68,12 @@ struct Surf {
 fn surf(p: vec2f) -> Surf {
     var s = Surf(0.0, vec2f(0.0), 0.0, vec2f(0.0), 1.0);
     let ground = land_at(p);
-    if ground < -4.5 || ground > 1.2 || any(abs(p) > vec2f(HALF_LAND)) { return s; }
-    let down = textureSampleLevel(land_normal, smooth_clamp, land_uv(p), 3.0).xy;
+    if ground < -4.5 || ground > 1.2 || !land_has(p, 0.0) { return s; }
+    let down = land_slope(p, 3.0);
     let flat = smoothstep(0.17, 0.07, length(down));
     if flat <= 0.0 { return s; }
-    // The map has steps of 2 cm, which would show in the waves.
-    let d = max(-textureSampleLevel(land_height, smooth_clamp, land_uv(p), 2.6).r * LAND_SPAN - LAND_LOW, 0.0);
+    // Small bumps would show in the waves.
+    let d = max(-land_smooth(p, 2.6), 0.0);
     let phase = 3.6 * sqrt(d + 0.02) + g.time / 8.0 + value_noise(p / 75.0) * 1.1;
     let f = fract(phase);
     // No wave is as high everywhere. Its front already belongs to it.
@@ -204,17 +204,16 @@ fn land_mirrored(world: vec3f, way: vec3f, noise: f32) -> vec4f {
     var t = 8.0;
     for (var i = 0; i < 13; i++) {
         let q = world + way * t;
-        if q.y > 1100.0 || any(abs(q.xz) > vec2f(HALF_LAND)) { break; }
+        if q.y > 1100.0 || !land_has(q.xz, 0.0) { break; }
         let level = clamp(log2(t * 0.02), 0.0, 6.0);
-        let part = land_uv(q.xz);
-        let trees = textureSampleLevel(land_canopy, smooth_clamp, part, level).rg;
-        let land = textureSampleLevel(land_height, smooth_clamp, part, level).r * LAND_SPAN + LAND_LOW;
-        let high = land + trees.r * trees.g * 48.0;
+        let trees = land_woods(q.xz, level);
+        let land = land_near(q.xz, level);
+        let high = land + trees.cover * trees.high * 0.75;
         if land > 0.5 && q.y < high {
-            let slope = textureSampleLevel(land_normal, smooth_clamp, part, level).xy;
+            let slope = land_slope(q.xz, level);
             let n = vec3f(slope.x, sqrt(max(1.0 - dot(slope, slope), 0.0)), slope.y);
             let bare = mix(vec3f(0.10, 0.12, 0.04), vec3f(0.24, 0.22, 0.18), smoothstep(0.80, 0.62, n.y));
-            let color = mix(bare, vec3f(0.035, 0.055, 0.016), saturate(trees.r * 1.4));
+            let color = mix(bare, vec3f(0.035, 0.055, 0.016), saturate(trees.cover * 1.4));
             let light = g.light * saturate(dot(n, g.to_light)) * cloud_shadow(q) + ambient_on(n);
             // Ridges end softly.
             return vec4f(color * light / PI, smoothstep(0.0, 6.0 + t * 0.03, high - q.y + 0.02 * t));
@@ -355,7 +354,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
                 rock += smoothstep(-6.0, 2.0, land_at(world.xz + vec2f(cos(a), sin(a)) * reach)) / 6.0;
             }
             // Beaches have their own waves.
-            let slope = textureSampleLevel(land_normal, smooth_clamp, land_uv(world.xz), 3.0).xy;
+            let slope = land_slope(world.xz, 3.0);
             let surge = 0.55 + 0.45 * sin(g.time * 0.7 + noises(world.xz, 160.0, 1.0).g * 14.0);
             let lace = noises(seen.rest + g.time * 0.35, 26.0, 0.2);
             white = max(white, smoothstep(0.08, 0.75, rock * (0.7 + 0.6 * surge)) * smoothstep(0.30, 0.62, lace.r * 0.6 + lace.b * 0.4 + rock * 0.35) * smoothstep(0.07, 0.17, length(slope)));

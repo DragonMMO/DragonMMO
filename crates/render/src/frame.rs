@@ -5,17 +5,17 @@ use std::path::Path;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DVec3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
+use glam::{DVec2, DVec3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
 use world::burns::Burns;
 use world::island::Island;
 use world::nature::Nature;
-use world::tile::Object;
 use world::wind::{Weather, sun};
 
 use crate::Settings;
 use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
+use crate::crowds::{CROWDS, Crowds, ROOM};
 use crate::dust::{self, Dust};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::jets::Fire;
@@ -40,13 +40,21 @@ const CHANGING: usize = 5;
 const CASCADES: usize = 4;
 /// Room for small plants around the camera.
 const PLANTS: u32 = 60_000;
+/// Room for what one view sees. From high above the first island, with 4K, that is nearly half a million.
+const SEEN: u32 = 512_000;
 /// Room for squares of land with grass, and for blades of four kinds with their corners. The same as
 /// in `blades.wgsl`.
 const GRASS_GROUPS: u64 = 16_384;
 const BLADES: [(u32, u32); 4] = [(32_768, 15), (65_536, 7), (98_304, 5), (163_840, 3)];
-/// Side of the map of mountain shadows, and the rows done in a frame.
+/// Points in a row of the two maps with the shadows of mountains, and metres between them: one around the camera, and
+/// one for the whole world.
 const SHADE: u32 = 2048;
+const SHADE_STEPS: [f64; 2] = [4.0, 16.0];
+/// Rows of one of them that are done in a frame, and how many frames both take.
 const SHADE_ROWS: u32 = 64;
+const SHADE_TURNS: usize = (2 * SHADE / SHADE_ROWS) as usize;
+/// Metres that the camera may go until all of the first one is done again. It covers 4096 m, and is used up to 3700.
+const SHADE_ROOM: f64 = 350.0;
 const GBUFFER: [wgpu::TextureFormat; 3] =
     [wgpu::TextureFormat::Rgba8UnormSrgb, wgpu::TextureFormat::Rgb10a2Unorm, wgpu::TextureFormat::Rg16Float];
 /// Light on top, and alpha says how much of what is behind it is left.
@@ -157,6 +165,7 @@ struct Globals {
     shadow_texel: Vec4,
     shadow_depth: Vec4,
     patch_area: [f32; 4],
+    land_blends: [Vec4; 2],
     lawn: Vec4,
     shadow_size: f32,
     grass_reach: f32,
@@ -164,6 +173,8 @@ struct Globals {
     ahead: f32,
     focus: Vec3,
     burn_time: f32,
+    trees: f32,
+    unused: [f32; 3],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -472,10 +483,8 @@ pub struct Renderer {
     library: Library,
     globals: wgpu::Buffer,
     views: wgpu::Buffer,
-    objects: wgpu::Buffer,
-    crowds: Vec<Crowd>,
+    crowds: Crowds,
     crowd_list: wgpu::Buffer,
-    object_count: u32,
     strewn: wgpu::Buffer,
     counts: wgpu::Buffer,
     found: wgpu::Buffer,
@@ -545,7 +554,10 @@ pub struct Renderer {
     /// What the last frame showed, for motion.
     last: Option<Last>,
     frame: u32,
-    shade_row: u32,
+    /// Whose turn it is in the maps with the shadows of mountains, and where the camera was at each turn.
+    shade_turn: usize,
+    shaded_from: [DVec2; SHADE_TURNS],
+    waits: bool,
     shaded_hour: f32,
     air_haze: f32,
     /// Where detail is chosen from, if that is not the eye.
@@ -554,55 +566,6 @@ pub struct Renderer {
 
 /// The matrix of a shadow map, the metres of a texel, and its depth.
 type Cascade = (Mat4, f32, f32);
-
-/// Up to 64 trees and rocks that stand near each other.
-struct Crowd {
-    start: u32,
-    count: u32,
-    /// A ball around all, and the radius of the largest one.
-    middle: Vec3,
-    radius: f32,
-    largest: f32,
-}
-
-/// Sorts everything into groups. `ball` gives the height of the middle and the radius of a kind.
-fn crowds(objects: &[Object], ball: impl Fn(u16) -> [f32; 2]) -> (Vec<u32>, Vec<Crowd>) {
-    // Along a curve that visits near places one after the other.
-    let spread = |x: u32| (0..16).fold(0u64, |all, bit| all | u64::from(x >> bit & 1) << (2 * bit));
-    let place = |object: &Object| {
-        let [x, _, z] = object.position.map(|x| ((x + 8192.0) / 4.0) as u32);
-        // Large and small ones apart, because small ones are only seen nearby.
-        let small = ball(object.kind)[1] * object.scale < 3.5;
-        (small, spread(x) | spread(z) << 1)
-    };
-    let mut order: Vec<u32> = (0..objects.len() as u32).collect();
-    order.sort_by_cached_key(|i| place(&objects[*i as usize]));
-    let sorted: Vec<&Object> = order.iter().map(|i| &objects[*i as usize]).collect();
-    let mut all = Vec::new();
-    let mut start = 0;
-    while start < sorted.len() {
-        let first = place(sorted[start]);
-        // Never across a square of 64 m.
-        let same = |object: &&&Object| {
-            let (small, at) = place(object);
-            small == first.0 && at >> 8 == first.1 >> 8
-        };
-        let count = sorted[start..].iter().take(64).take_while(same).count();
-        let balls: Vec<(Vec3, f32)> = (sorted[start..start + count].iter())
-            .map(|object| {
-                let [high, radius] = ball(object.kind).map(|x| x * object.scale);
-                let [x, z] = object.lean;
-                (Vec3::from(object.position) + Vec3::new(x, 1.0, z) * high, radius)
-            })
-            .collect();
-        let middle = balls.iter().map(|ball| ball.0).sum::<Vec3>() / count as f32;
-        let radius = balls.iter().map(|ball| ball.0.distance(middle) + ball.1).fold(0.0, f32::max);
-        let largest = balls.iter().map(|ball| ball.1).fold(0.0, f32::max);
-        all.push(Crowd { start: start as u32, count: count as u32, middle, radius, largest });
-        start += count;
-    }
-    (order, all)
-}
 
 struct Last {
     steady: Mat4,
@@ -638,6 +601,18 @@ impl Renderer {
         Ok(Self::new(gpu, Some(Window { surface, about }), size, format, assets, scene, settings)?)
     }
 
+    /// Bytes on the card by name, the largest first, and all that the driver holds for the game.
+    pub fn memory(&self) -> (Vec<(String, u64)>, u64) {
+        let Some(report) = self.gpu.device.generate_allocator_report() else { return Default::default() };
+        let mut names = std::collections::BTreeMap::new();
+        for one in &report.allocations {
+            *names.entry(one.name.clone()).or_insert(0) += one.size;
+        }
+        let mut names: Vec<_> = names.into_iter().collect();
+        names.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+        (names, report.total_reserved_bytes)
+    }
+
     /// Draws into a picture that can be read back. Its scale stays, however long that takes.
     pub fn for_pictures(size: [u32; 2], assets: &Path, scene: &Scene, settings: Settings) -> Result<Self, Box<dyn std::error::Error>> {
         let (gpu, _) = Gpu::new(None)?;
@@ -656,23 +631,15 @@ impl Renderer {
     ) -> io::Result<Self> {
         use wgpu::{BufferUsages as B, TextureUsages as U};
         let island = &*scene.island;
-        let land = Land::load(&gpu, assets, island, &scene.nature)?;
+        let land = Land::load(&gpu, assets, island)?;
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
         let dragons = Animals::load(&gpu, assets, "dragon", &DRAGON_OFF)?;
         let sheep = Animals::load(&gpu, assets, "sheep", &SHEEP_OFF)?;
         let trout = Animals::load(&gpu, assets, "trout", &TROUT_OFF)?;
 
-        let object_count = island.objects.len() as u32;
-        let room = u64::from(object_count + PLANTS);
-        let objects = gpu.buffer("objects", room * 32, B::STORAGE);
-        let (order, crowds) = crowds(&island.objects, |kind| library.balls[usize::from(kind)]);
-        gpu.write(&objects, &order.iter().map(|i| island.objects[*i as usize]).collect::<Vec<_>>());
-        let mut places = vec![0; order.len()];
-        for (place, i) in (0..).zip(&order) {
-            places[*i as usize] = place;
-        }
-        let burning = Burning::new(&gpu, &scene.nature, places);
-        let crowd_list = gpu.buffer("crowds", crowds.len() as u64 * 8, B::STORAGE);
+        let crowds = Crowds::new(&gpu, island, &library.balls, PLANTS);
+        let burning = Burning::new(&gpu, &scene.nature);
+        let crowd_list = gpu.buffer("crowds", CROWDS as u64 * 8, B::STORAGE);
         let lists = LISTS as u64;
         let most = MOST_BATCHES as u64;
 
@@ -720,7 +687,8 @@ impl Renderer {
         let builder = Builder { gpu: &gpu, shared: &shared_layout, pictures: &pictures_layout };
         let programs = Programs::new(&builder, &settings, screen);
         gpu.keep_cache();
-        let canvas = window.is_none().then(|| canvas(&gpu, size, screen));
+        let waits = window.is_none();
+        let canvas = waits.then(|| canvas(&gpu, size, screen));
         Ok(Self {
             targets: Targets::new(&gpu, size, settings.scale),
             pace: Pace::new(settings.budget, settings.scale),
@@ -730,10 +698,10 @@ impl Renderer {
             views: gpu.buffer("views", VIEWS as u64 * size_of::<View>() as u64, B::UNIFORM),
             strewn: gpu.buffer("strewn", 16, B::STORAGE | B::INDIRECT),
             counts: gpu.buffer("counts", lists * most * 4, B::STORAGE),
-            found: gpu.buffer("found", lists * room * 8, B::STORAGE),
+            found: gpu.buffer("found", lists * u64::from(SEEN) * 8, B::STORAGE),
             totals: gpu.buffer("totals", lists * 32, B::STORAGE | B::INDIRECT | B::COPY_SRC),
             draws: gpu.buffer("draws", lists * most * 20, B::STORAGE | B::INDIRECT),
-            visible: gpu.buffer("visible", lists * room * 8, B::STORAGE),
+            visible: gpu.buffer("visible", lists * u64::from(SEEN) * 8, B::STORAGE),
             squares: gpu.buffer("squares", (MOST_SQUARES * size_of::<Square>()) as u64, B::VERTEX),
             solid_points: gpu.filled("solids", &points, B::VERTEX),
             solid_indices: gpu.filled("solids", &indices, B::INDEX),
@@ -751,7 +719,14 @@ impl Renderer {
             sky: lut("sky", [256, 128], HDR),
             air: gpu.texture_with("air", AIR, 1, wgpu::TextureDimension::D3, HDR, U::STORAGE_BINDING),
             ambient: gpu.buffer("ambient", 9 * 16, B::STORAGE),
-            shade: lut("shade", [SHADE; 2], wgpu::TextureFormat::Rg16Float),
+            shade: gpu.texture_with(
+                "shade",
+                [SHADE, SHADE, 2],
+                1,
+                wgpu::TextureDimension::D2,
+                wgpu::TextureFormat::Rg16Float,
+                U::STORAGE_BINDING,
+            ),
             spectrum: gpu.buffer("spectrum", u64::from(WAVES * WAVES * water::CASCADES) * 16, B::STORAGE),
             spectrum_wind: Vec2::ZERO,
             rings: Rings::default(),
@@ -798,10 +773,8 @@ impl Renderer {
             land,
             library,
             globals,
-            objects,
             crowds,
             crowd_list,
-            object_count,
             fixed,
             dragons,
             sheep,
@@ -813,7 +786,9 @@ impl Renderer {
             map_light: Vec3::ZERO,
             last: None,
             frame: 0,
-            shade_row: 0,
+            waits,
+            shade_turn: 0,
+            shaded_from: [DVec2::MAX; SHADE_TURNS],
             shaded_hour: -1.0,
             air_haze: -1.0,
             focus: None,
@@ -902,6 +877,11 @@ impl Renderer {
         }
     }
 
+    /// Whether each frame waits until all of its land is there, as pictures do. In a window it comes bit by bit.
+    pub fn wait_for_land(&mut self, wait: bool) {
+        self.waits = wait;
+    }
+
     /// Forgets the last frames, after the camera jumped.
     pub fn cut(&mut self) {
         self.last = None;
@@ -913,6 +893,7 @@ impl Renderer {
         self.focus = place;
         self.frame = 0;
         self.maps = Default::default();
+        (self.shade_turn, self.shaded_hour) = (0, -1.0);
         self.cut();
     }
 
@@ -938,7 +919,7 @@ impl Renderer {
         let depth = self.gpu.texture("portraits", size, DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT);
         let bytes = u64::from(size[0] * size[1]) * 8;
         let copies = [0, 1].map(|_| self.gpu.buffer("portraits", bytes, wgpu::BufferUsages::COPY_SRC));
-        let bound = group(&self.gpu, &program.layout, &[&self.objects, &self.library.batches, &self.visible]);
+        let bound = group(&self.gpu, &program.layout, &[&self.crowds.objects, &self.library.batches, &self.visible]);
         for portrait in &self.library.portraits {
             let mut all = Vec::with_capacity((size[0] * size[0]) as usize);
             for row in 0..FACES {
@@ -1046,9 +1027,13 @@ impl Renderer {
     }
 
     /// What the last frame was asked to show, and how much of that there was room for. Only for measurements.
-    pub fn room(&self) -> [(&'static str, [usize; 2]); 6] {
+    pub fn room(&self) -> [(&'static str, [usize; 2]); 8] {
         let [pages, boxes] = self.burning.room();
+        let totals: Vec<u32> = self.gpu.read(&self.totals, LISTS * 8);
+        let seen = (0..LISTS).map(|i| totals[i * 8 + 3] as usize).max().unwrap_or(0);
         [
+            ("trees, rocks", self.crowds.count()),
+            ("in one view", [seen, seen.min(SEEN as usize)]),
             ("dragons", self.dragons.room()),
             ("sheep", self.sheep.room()),
             ("trout", self.trout.room()),
@@ -1125,6 +1110,13 @@ impl Renderer {
         let camera = &frame.camera;
         let chooser = self.focus.unwrap_or(camera.eye);
         let focus = (chooser - camera.eye).as_vec3();
+        // After a jump nobody should see the land come.
+        let wait = self.waits || self.last.is_none();
+        self.land.mosaic.follow(&self.gpu, &self.island, chooser, wait);
+        for (first, numbers) in self.crowds.follow(&self.gpu, &self.island, chooser, wait) {
+            self.burning.stand(&self.gpu, first, numbers);
+        }
+        self.island.tiles.rest();
         let weather = frame.weather;
         let [now, old] = if self.frame.is_multiple_of(2) { [0, 1] } else { [1, 0] };
         self.targets.fit_clouds(&self.gpu, now);
@@ -1179,7 +1171,7 @@ impl Renderer {
         // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
         let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
         self.detail_scale = self.pace.scale() + behind * 0.9;
-        self.burning.keep(&self.gpu, frame, &self.island);
+        self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
         let blowing = weather.blowing();
@@ -1215,6 +1207,7 @@ impl Renderer {
                 shadow_texel: Vec4::from(cascades.map(|cascade| cascade.1)),
                 shadow_depth: Vec4::from(cascades.map(|cascade| cascade.2)),
                 patch_area: self.land.patch_area,
+                land_blends: self.land.mosaic.blends(chooser),
                 lawn: self.lawn,
                 shadow_size: self.settings.shadows as f32,
                 grass_reach: self.settings.grass,
@@ -1222,6 +1215,8 @@ impl Renderer {
                 ahead: self.pace.scale() / self.detail_scale,
                 focus,
                 burn_time: self.burning.beat(frame.time),
+                trees: self.crowds.reach()[0],
+                unused: [0.0; 3],
             }],
         );
 
@@ -1243,19 +1238,16 @@ impl Renderer {
             view.smallest = f32::MAX;
         }
         self.gpu.write(&self.views, &views);
-        let near: Vec<[u32; 2]> = (self.crowds.iter())
-            .filter_map(|crowd| {
-                let p = (crowd.middle - camera.eye.as_vec3()).extend(1.0);
-                let far = p.xyz().length() - crowd.radius;
-                let mut seen = 0;
-                for (i, view) in views.iter().enumerate() {
-                    let size = 2.0 * crowd.largest * view.pixels / if i == 0 { far.max(0.5) } else { 1.0 };
-                    let inside = view.sides.iter().all(|side| side.dot(p) > -crowd.radius);
-                    seen |= u32::from(size >= view.smallest && inside) << i;
-                }
-                (seen != 0).then_some([crowd.start, crowd.count | seen << 8])
-            })
-            .collect();
+        let near = self.crowds.near(|crowd| {
+            let p = (crowd.middle - camera.eye.as_vec3()).extend(1.0);
+            let far = p.xyz().length() - crowd.radius;
+            let seen = views.iter().enumerate().map(|(i, view)| {
+                let size = 2.0 * crowd.largest * view.pixels / if i == 0 { far.max(0.5) } else { 1.0 };
+                let inside = view.sides.iter().all(|side| side.dot(p) > -crowd.radius);
+                u32::from(size >= view.smallest && inside) << i
+            });
+            seen.sum()
+        });
         self.gpu.write(&self.crowd_list, &near);
         let mut squares = Vec::new();
         let mut ranges = Vec::new();
@@ -1316,16 +1308,28 @@ impl Renderer {
             self.air_haze = weather.haze;
         }
         let jumped = (frame.hour - self.shaded_hour).abs() > 0.15;
-        let rows = if jumped { SHADE } else { SHADE_ROWS };
         self.shaded_hour = frame.hour;
-        let from = if jumped { 0 } else { self.shade_row };
-        steps.run(&programs.shade, &[&self.shade], bytemuck::bytes_of(&from), tiles([SHADE, rows]));
-        self.shade_row = (from + rows) % SHADE;
+        let here = DVec2::new(chooser.x, chooser.z);
+        let mut shade = |map: usize, row: u32, rows: u32| {
+            let corner = (here / SHADE_STEPS[map]).round().as_ivec2() - SHADE as i32 / 2;
+            let part = [corner.x as u32, corner.y as u32, row, map as u32];
+            steps.run(&programs.shade, &[&self.shade], bytemuck::bytes_of(&part), tiles([SHADE, rows]));
+        };
+        if jumped {
+            shade(1, 0, SHADE);
+        }
+        if jumped || self.shaded_from.iter().any(|from| from.distance(here) > SHADE_ROOM) {
+            shade(0, 0, SHADE);
+            self.shaded_from = [here; SHADE_TURNS];
+        }
+        shade(self.shade_turn % 2, self.shade_turn as u32 / 2 * SHADE_ROWS, SHADE_ROWS);
+        self.shaded_from[self.shade_turn] = here;
+        self.shade_turn = (self.shade_turn + 1) % SHADE_TURNS;
         steps.run(&programs.view, &[&self.transmittance, &self.scatter, &self.sky], &[], tiles([256, 128]));
         steps.run(&programs.air, &[&self.transmittance, &self.scatter, &self.shade, &self.air], &[], tiles([AIR[0], AIR[1]]));
         steps.run(&programs.ambient, &[&self.sky, &self.ambient], &[], [1, 1, 1]);
         // Clouds drift slowly, so their map and their shadows take turns.
-        let turn = self.shade_row / SHADE_ROWS % 4;
+        let turn = self.shade_turn % 4;
         if jumped || turn == 0 {
             steps.run(&programs.cloud_map, &[&self.cloud_map], &[], tiles([512; 2]));
         }
@@ -1335,7 +1339,7 @@ impl Renderer {
         self.timers.mark(steps.encoder(), "sky");
         self.burning.burn(steps, &programs.burn);
         if self.burning.has_trees() {
-            let lists: [&dyn Bound; 2] = [&self.objects, &self.visible];
+            let lists: [&dyn Bound; 2] = [&self.crowds.objects, &self.visible];
             self.bare.take(gpu, steps.encoder(), &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
         }
         self.timers.mark(steps.encoder(), "fire");
@@ -1382,12 +1386,12 @@ impl Renderer {
         steps.encoder().clear_buffer(&self.strewn, 0, None);
         for (tall, square, reach) in [(0u32, 0.95f32, self.settings.plants), (1, 1.7, self.settings.plants * 2.4)] {
             let side = ((2.0 * reach / square) as u32 + 2).next_multiple_of(8);
-            let range = [self.object_count, PLANTS, side, tall, square.to_bits(), reach.to_bits()];
-            let bound: [&dyn Bound; 4] = [&self.views, &self.objects, &self.strewn, &self.library.plants];
+            let range = [ROOM, PLANTS, side, tall, square.to_bits(), reach.to_bits()];
+            let bound: [&dyn Bound; 4] = [&self.views, &self.crowds.objects, &self.strewn, &self.library.plants];
             steps.run(&programs.strew, &bound, bytemuck::bytes_of(&range), [side / 8, side / 8, 1]);
         }
-        let bound: [&dyn Bound; 4] = [&self.views, &self.objects, &self.strewn, &self.library.plants];
-        steps.run(&programs.strewn, &bound, bytemuck::bytes_of(&[self.object_count, PLANTS, 0, 0, 0, 0]), [1, 1, 1]);
+        let bound: [&dyn Bound; 4] = [&self.views, &self.crowds.objects, &self.strewn, &self.library.plants];
+        steps.run(&programs.strewn, &bound, bytemuck::bytes_of(&[ROOM, PLANTS, 0, 0, 0, 0]), [1, 1, 1]);
         // Blades of grass: squares of land first, and then each blade in them.
         steps.encoder().clear_buffer(&self.grass_groups, 0, None);
         steps.encoder().clear_buffer(&self.grass_draws, 0, None);
@@ -1403,11 +1407,10 @@ impl Renderer {
 
         steps.encoder().clear_buffer(&self.counts, 0, None);
         steps.encoder().clear_buffer(&self.totals, 0, None);
-        let room = self.object_count + PLANTS;
         let library = &self.library;
         let bound: [&dyn Bound; 14] = [
             &self.views,
-            &self.objects,
+            &self.crowds.objects,
             &self.strewn,
             &library.kinds,
             &library.variants,
@@ -1422,19 +1425,20 @@ impl Renderer {
             &self.shade,
         ];
         let pictures = library.batch_count as u32;
-        let range = [0, 0, room, pictures];
+        let [large, small] = self.crowds.reach().map(f32::to_bits);
+        let range = [0, 0, SEEN, pictures, large, small];
         steps.run(&programs.find, &bound, bytemuck::bytes_of(&range), [near.len() as u32, 1, 1]);
         // The number of plants is only known to the card.
-        steps.run_counted(&programs.find, &bound, bytemuck::bytes_of(&[self.object_count, 1, room, pictures]), (&self.strewn, 0));
+        steps.run_counted(&programs.find, &bound, bytemuck::bytes_of(&[ROOM, 1, SEEN, pictures, large, small]), (&self.strewn, 0));
         steps.run(&programs.order, &bound, bytemuck::bytes_of(&range), [LISTS as u32, 1, 1]);
         let bound: [&dyn Bound; 4] = [&self.found, &self.totals, &self.counts, &self.visible];
         for view in 0..LISTS as u32 {
             let counted = (&self.totals, u64::from(view) * 32);
-            steps.run_counted(&programs.settle, &bound, bytemuck::bytes_of(&[view, room]), counted);
+            steps.run_counted(&programs.settle, &bound, bytemuck::bytes_of(&[view, SEEN]), counted);
         }
         self.timers.mark(steps.encoder(), "cull");
 
-        let nature_group = group(gpu, &programs.nature.layout, &[&self.objects, &library.batches, &self.visible]);
+        let nature_group = group(gpu, &programs.nature.layout, &[&self.crowds.objects, &library.batches, &self.visible]);
         let draw_nature = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
@@ -1449,7 +1453,7 @@ impl Renderer {
             pass.multi_draw_indexed_indirect_count(&self.draws, draws, &self.totals, totals, pictures);
         };
         let faces = &library.faces;
-        let around: [&dyn Bound; 6] = [&self.objects, &library.batches, &self.visible, &faces[0], &faces[1], &self.bare.pictures];
+        let around: [&dyn Bound; 6] = [&self.crowds.objects, &library.batches, &self.visible, &faces[0], &faces[1], &self.bare.pictures];
         let far_group = group(gpu, &programs.far_trees.layout, &around);
         let draw_far = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
@@ -1850,10 +1854,10 @@ fn shared_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         T::Sampler(S::Filtering),
         T::Sampler(S::Filtering),
         T::Sampler(S::Comparison),
-        picture(V::D2),
-        picture(V::D2),
         picture(V::D2Array),
-        picture(V::D2),
+        picture(V::D2Array),
+        picture(V::D2Array),
+        picture(V::D2Array),
         picture(V::D2Array),
         picture(V::D2Array),
         picture(V::D2),
@@ -1898,7 +1902,8 @@ fn shared_group(
     ];
     let mut resources = vec![globals.as_entire_binding()];
     resources.extend(samplers.iter().map(wgpu::BindingResource::Sampler));
-    for texture in [&land.heights, &land.normals, &land.ground, &land.canopy, &land.colors, &land.shapes, &land.patch] {
+    let mosaic = &land.mosaic;
+    for texture in [&mosaic.heights, &mosaic.normals, &mosaic.ground, &mosaic.woods, &land.colors, &land.shapes, &land.patch] {
         resources.push(texture.resource());
     }
     resources.push(library.materials.as_entire_binding());

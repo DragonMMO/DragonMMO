@@ -7,6 +7,7 @@
 use glam::Vec2;
 
 use crate::island::Island;
+use crate::tile::TILE;
 
 /// A river never looks higher than this above its bed, in metres.
 pub const DEEPEST: f32 = 0.55;
@@ -37,7 +38,7 @@ pub struct Fresh {
 }
 
 impl Island {
-    /// The level of calm fresh water at a position, as one sees it. For rivers this takes a while.
+    /// The level of calm fresh water at a position, as one sees it.
     pub fn fresh(&self, x: f64, z: f64) -> Option<f32> {
         self.fresh_flow(x, z).map(|fresh| fresh.level)
     }
@@ -53,8 +54,10 @@ impl Island {
         let p = Vec2::new(x as f32, z as f32);
         let point = |p: [f32; 4]| Vec2::new(p[0], p[2]);
         // The part of a river that is closest, and where on it that is.
-        let parts = self.info.rivers.iter().flat_map(|river| river.line.windows(2));
-        let near = parts.map(|part| {
+        let tile = [p.x, p.y].map(|x| (x / TILE as f32).floor() as i32);
+        let parts = self.river_parts.get(&(tile[0], tile[1]))?.iter();
+        let near = parts.map(|(river, i)| {
+            let part = &self.info.rivers[*river as usize].line[*i as usize..][..2];
             let (a, b) = (point(part[0]), point(part[1]));
             let along = ((p - a).dot(b - a) / (b - a).length_squared().max(1e-6)).clamp(0.0, 1.0);
             (p.distance_squared(a.lerp(b, along)), part, along)

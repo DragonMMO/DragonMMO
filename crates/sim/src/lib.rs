@@ -28,7 +28,7 @@ use flight::{Anatomy, Dragon, Mind, Mode, Poses, Steer, Style};
 use protocol::{Command, Order, Snapshot};
 use serde::{Deserialize, Serialize};
 use world::burns::Burns;
-use world::island::{HALF, Island};
+use world::island::Island;
 use world::trunks::Trunks;
 use world::wind::Weather;
 
@@ -117,7 +117,7 @@ impl Simulation {
         world.insert_resource(burn::Fire::default());
         world.insert_resource(Waters::default());
         let mut schedule = Schedule::default();
-        let lives = (pass_time, needs::live, minds::think, hunt::choose, drink::choose, combat::aim);
+        let lives = (pass_time, scout, needs::live, minds::think, hunt::choose, drink::choose, combat::aim);
         let moves = (fly, combat::meet, breath::breathe, combat::scorch, burn::burn, hunt::roast);
         schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock, trout::swim).chain());
         let mut simulation = Self { world, schedule };
@@ -391,6 +391,18 @@ fn pass_time(mut clock: ResMut<Clock>, sky: Res<Sky>) {
     clock.hour = (clock.hour + 24.0 * TICK / day).rem_euclid(24.0);
 }
 
+/// Lets the land ahead of dragons load, and lets go of what nobody needs any more. What happens doesn't depend on it.
+fn scout(land: Res<Land>, clock: Res<Clock>, all: Query<&Body>) {
+    if !clock.tick.is_multiple_of(15) {
+        return;
+    }
+    for body in &all {
+        let ahead = body.dragon.position + body.dragon.velocity.as_dvec3() * 2.0;
+        land.island.tiles.expect(ahead.x, ahead.z, 220.0);
+    }
+    land.island.tiles.rest();
+}
+
 /// Every dragon does what its muscles, the air and the ground make of its wish.
 fn fly(
     (land, clock): (Res<Land>, Res<Clock>),
@@ -424,11 +436,13 @@ fn fly(
     });
 }
 
+/// How far from the middle of the world one can fly, in metres to the east and to the south.
+const EDGE: f64 = 8192.0;
+
 /// Nobody leaves the world, not through its edge and not through its ground.
 fn keep(place: &Place, anatomy: &Anatomy, dragon: &mut Dragon) {
-    let edge = f64::from(HALF) * 2.0;
     let p = &mut dragon.position;
-    *p = DVec3::new(p.x.clamp(-edge, edge), p.y.min(4000.0), p.z.clamp(-edge, edge));
+    *p = DVec3::new(p.x.clamp(-EDGE, EDGE), p.y.min(4000.0), p.z.clamp(-EDGE, EDGE));
     let island = place.island;
     if place.caved && !island.in_cave(*p) && f64::from(island.height(p.x, p.z)) > p.y + 0.5 {
         // Its middle went into the wall of the cave.

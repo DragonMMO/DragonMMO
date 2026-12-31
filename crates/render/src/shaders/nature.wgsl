@@ -144,7 +144,7 @@ fn vertex(point: Point, @builtin(instance_index) i: u32, @builtin(vertex_index) 
     seen.now = g.steady * vec4f(away, 1.0);
     seen.before = g.before * vec4f(old, 1.0);
     seen.share = one.y;
-    seen.leaf = vec4f(length(away), f32(((corner + one.x) * 2654435769u) >> 16u) / 65536.0, batch.leaf);
+    seen.leaf = vec4f(length(away), f32(((corner + (one.x & (MOST_BATCHES - 1u)) + (object.what & 0xffff0000u)) * 2654435769u) >> 16u) / 65536.0, batch.leaf);
     seen.kite = batch.kite;
     seen.burnt = burnt_tree(one.x >> BATCH_BITS);
     if all_burned(seen.burnt, point.at.w, still + g.eye) { seen.clip = vec4f(0.0); }
