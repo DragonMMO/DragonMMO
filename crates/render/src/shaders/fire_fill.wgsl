@@ -1,7 +1,7 @@
 //use fire
 // Light of the lamps on the smoke.
 
-@group(1) @binding(3) var<storage, read> lamps: array<vec4f, 34>;
+@group(1) @binding(3) var<storage, read> lamps: array<vec4f, 68>;
 @group(1) @binding(4) var to: texture_storage_3d<rgba16float, write>;
 
 @compute @workgroup_size(4, 4, 4)

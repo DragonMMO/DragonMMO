@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
+use world::burns::Burns;
 use world::island::Island;
 use world::nature::Nature;
 use world::tile::Object;
@@ -13,6 +14,8 @@ use world::wind::{Weather, sun};
 
 use crate::Settings;
 use crate::animals::{Animal, Animals, SKIN};
+use crate::bare::{self, Bare};
+use crate::burn::{self, Burning};
 use crate::fire::{self, Fire, Fires};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
@@ -56,6 +59,15 @@ const OVER: wgpu::BlendState = {
         alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::Zero, dst_factor: wgpu::BlendFactor::One, ..add },
     }
 };
+/// The same for what lies behind all that is there, with how much it covers instead of what is left.
+const UNDER: wgpu::BlendState = {
+    let add = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    wgpu::BlendState { color: add, alpha: add }
+};
 const WAVE_MIPS: u32 = 7;
 const MOST_SQUARES: usize = 8192;
 const GLOW_STEPS: u32 = 6;
@@ -96,6 +108,8 @@ pub struct Frame<'a> {
     pub dragons: &'a [Animal],
     pub sheep: &'a [Animal],
     pub fires: &'a [Fire],
+    /// What burned so far, if anything did.
+    pub burns: Option<&'a Burns>,
     pub text: &'a [Line],
 }
 
@@ -144,7 +158,7 @@ struct Globals {
     under: f32,
     ahead: f32,
     focus: Vec3,
-    unused_too: f32,
+    burn_time: f32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -208,6 +222,7 @@ struct Programs {
     nature_changing: Draw,
     grass: Draw,
     nature_shadow: Draw,
+    bare: bare::Programs,
     far_trees: Draw,
     far_trees_shadow: Draw,
     lighting: Draw,
@@ -223,6 +238,7 @@ struct Programs {
     clouds: Compute,
     clouds_over: Draw,
     fire: fire::Programs,
+    burn: burn::Programs,
     show: Draw,
     text: Draw,
 }
@@ -324,6 +340,8 @@ impl Programs {
             clouds: build.compute_with("clouds", "main", &[("STEPS", settings.cloud_steps.to_string())]),
             clouds_over: build.draw("clouds_over", Look { targets: &[HDR], blend: Some(OVER), ..Default::default() }),
             fire: fire::Programs::new(build, OVER),
+            burn: burn::Programs::new(build, UNDER),
+            bare: bare::Programs::new(build),
             show: build.draw("show", Look { targets: &[screen], ..Default::default() }),
             text: build.draw(
                 "text",
@@ -377,7 +395,7 @@ impl Targets {
             behind: gpu.texture("behind", size, HDR, U::COPY_DST),
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
-            fire: [0, 1].map(|_| gpu.texture("flames", half, HDR, U::STORAGE_BINDING)),
+            fire: [0, 1].map(|_| gpu.texture("flames", half, HDR, U::STORAGE_BINDING | U::RENDER_ATTACHMENT)),
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
             pyramid,
@@ -468,6 +486,8 @@ pub struct Renderer {
     dragons: Animals,
     sheep: Animals,
     fires: Fires,
+    burning: Burning,
+    bare: Bare,
     /// In the place of the picture of a fire while there is none.
     empty: Texture,
     hole: Texture,
@@ -531,7 +551,7 @@ struct Crowd {
 }
 
 /// Sorts everything into groups. `ball` gives the height of the middle and the radius of a kind.
-fn crowds(objects: &[Object], ball: impl Fn(u16) -> [f32; 2]) -> (Vec<Object>, Vec<Crowd>) {
+fn crowds(objects: &[Object], ball: impl Fn(u16) -> [f32; 2]) -> (Vec<u32>, Vec<Crowd>) {
     // Along a curve that visits near places one after the other.
     let spread = |x: u32| (0..16).fold(0u64, |all, bit| all | u64::from(x >> bit & 1) << (2 * bit));
     let place = |object: &Object| {
@@ -540,14 +560,15 @@ fn crowds(objects: &[Object], ball: impl Fn(u16) -> [f32; 2]) -> (Vec<Object>, V
         let small = ball(object.kind)[1] * object.scale < 3.5;
         (small, spread(x) | spread(z) << 1)
     };
-    let mut sorted = objects.to_vec();
-    sorted.sort_by_cached_key(place);
+    let mut order: Vec<u32> = (0..objects.len() as u32).collect();
+    order.sort_by_cached_key(|i| place(&objects[*i as usize]));
+    let sorted: Vec<&Object> = order.iter().map(|i| &objects[*i as usize]).collect();
     let mut all = Vec::new();
     let mut start = 0;
     while start < sorted.len() {
-        let first = place(&sorted[start]);
+        let first = place(sorted[start]);
         // Never across a square of 64 m.
-        let same = |object: &&Object| {
+        let same = |object: &&&Object| {
             let (small, at) = place(object);
             small == first.0 && at >> 8 == first.1 >> 8
         };
@@ -565,7 +586,7 @@ fn crowds(objects: &[Object], ball: impl Fn(u16) -> [f32; 2]) -> (Vec<Object>, V
         all.push(Crowd { start: start as u32, count: count as u32, middle, radius, largest });
         start += count;
     }
-    (sorted, all)
+    (order, all)
 }
 
 struct Last {
@@ -628,8 +649,13 @@ impl Renderer {
         let object_count = island.objects.len() as u32;
         let room = u64::from(object_count + PLANTS);
         let objects = gpu.buffer("objects", room * 32, B::STORAGE);
-        let (sorted, crowds) = crowds(&island.objects, |kind| library.balls[usize::from(kind)]);
-        gpu.write(&objects, &sorted);
+        let (order, crowds) = crowds(&island.objects, |kind| library.balls[usize::from(kind)]);
+        gpu.write(&objects, &order.iter().map(|i| island.objects[*i as usize]).collect::<Vec<_>>());
+        let mut places = vec![0; order.len()];
+        for (place, i) in (0..).zip(&order) {
+            places[*i as usize] = place;
+        }
+        let burning = Burning::new(&gpu, &scene.nature, places);
         let crowd_list = gpu.buffer("crowds", crowds.len() as u64 * 8, B::STORAGE);
         let lists = LISTS as u64;
         let most = MOST_BATCHES as u64;
@@ -672,7 +698,7 @@ impl Renderer {
 
         let globals = gpu.buffer("globals", size_of::<Globals>() as u64, B::UNIFORM);
         let shared_layout = shared_layout(&gpu);
-        let shared = shared_group(&gpu, &shared_layout, &globals, &land, &library);
+        let shared = shared_group(&gpu, &shared_layout, &globals, &land, &library, &burning);
         let pictures_layout = pictures_layout(&gpu);
         let pictures = pictures_group(&gpu, &pictures_layout, &library);
         let builder = Builder { gpu: &gpu, shared: &shared_layout, pictures: &pictures_layout };
@@ -733,6 +759,8 @@ impl Renderer {
             cloud_shade: lut("cloud shade", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             island: scene.island.clone(),
             fires: Fires::new(&gpu, settings.fire),
+            burning,
+            bare: Bare::new(&gpu),
             empty: gpu.texture("empty", [1; 2], HDR, U::COPY_DST),
             bins: gpu.buffer("bins", 64 * 4, B::STORAGE),
             exposure: gpu.buffer("exposure", 32, B::STORAGE | B::COPY_SRC),
@@ -1104,6 +1132,7 @@ impl Renderer {
         // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
         let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
         self.detail_scale = self.pace.scale() + behind * 0.9;
+        self.burning.show(&self.gpu, frame, &self.island, &self.fires.lamps);
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
         let blowing = weather.blowing();
@@ -1145,7 +1174,7 @@ impl Renderer {
                 under: self.island.water(camera.eye.x, camera.eye.z).map_or(0.0, |level| (f64::from(level) - camera.eye.y).max(0.0) as f32),
                 ahead: self.pace.scale() / self.detail_scale,
                 focus,
-                unused_too: 0.0,
+                burn_time: self.burning.beat(frame.time),
             }],
         );
 
@@ -1217,7 +1246,7 @@ impl Renderer {
         self.gpu.write(&self.bodies, &instances);
         self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some());
         self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some());
-        self.fires.show(&self.gpu, frame, &self.island, self.frame, (frame.time - last_time) as f32);
+        self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1262,6 +1291,11 @@ impl Renderer {
         }
         self.timers.mark(encoder, "sky");
         self.fires.burn(encoder, &programs.fire, &run);
+        self.burning.burn(encoder, &programs.burn, &run);
+        if self.burning.has_trees() {
+            let lists: [&dyn Bound; 2] = [&self.objects, &self.visible];
+            self.bare.take(gpu, encoder, &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
+        }
         self.timers.mark(encoder, "fire");
 
         // Waves.
@@ -1396,7 +1430,8 @@ impl Renderer {
             pass.multi_draw_indexed_indirect_count(&self.draws, draws, &self.totals, totals, pictures);
         };
         let faces = &library.faces;
-        let far_group = group(gpu, &programs.far_trees.layout, &[&self.objects, &library.batches, &self.visible, &faces[0], &faces[1]]);
+        let around: [&dyn Bound; 6] = [&self.objects, &library.batches, &self.visible, &faces[0], &faces[1], &self.bare.pictures];
+        let far_group = group(gpu, &programs.far_trees.layout, &around);
         let draw_far = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
@@ -1585,9 +1620,23 @@ impl Renderer {
         if self.fires.burns {
             let around: [&dyn Bound; 6] = [&targets.depth, &self.shade, &self.cloud_shade, &self.shadow_maps, &self.air, &self.ambient];
             self.fires.draw(encoder, &programs.fire, &around, &targets.fire, &run);
-            let (program, bound) = self.fires.over(&programs.fire);
-            let mut bound = bound.to_vec();
-            let more: [&dyn Bound; 8] = [
+        }
+        // What it set on fire, behind it.
+        if self.burning.burns() {
+            let load = if self.fires.burns { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) };
+            let (program, [boxes, map], [corners, count]) = self.burning.flames(&programs.burn);
+            let group =
+                group(gpu, &program.layout, &[boxes, map, &self.fires.noise, &targets.depth, &self.air, &self.ambient, &self.exposure]);
+            let mut pass = begin_with(encoder, "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
+            pass.set_pipeline(&program.pipeline);
+            pass.set_bind_group(0, shared, &[]);
+            pass.set_bind_group(1, &group, &[]);
+            pass.draw(0..corners, 0..count);
+        }
+        let burns = self.fires.burns || self.burning.burns();
+        if burns {
+            let program = &programs.fire.over;
+            let bound: [&dyn Bound; 8] = [
                 &targets.fire[0],
                 &targets.fire[1],
                 &targets.depth,
@@ -1597,18 +1646,24 @@ impl Renderer {
                 &self.ambient,
                 &self.exposure,
             ];
-            bound.extend(more);
             let group = group(gpu, &program.layout, &bound);
             let mut pass = begin_with(encoder, "flames", &[&targets.light.view], wgpu::LoadOp::Load, None);
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
+            if self.burning.burns() {
+                let (program, [boxes, map], [corners, count]) = self.burning.sparks(&programs.burn);
+                let group = crate::shader::group(gpu, &program.layout, &[boxes, map, &targets.depth]);
+                pass.set_pipeline(&program.pipeline);
+                pass.set_bind_group(1, &group, &[]);
+                pass.draw(0..corners, 0..count);
+            }
         }
         self.timers.mark(encoder, "flames");
 
         // Many frames become one.
-        let flames = if self.fires.burns { &targets.fire[1] } else { &self.empty };
+        let flames = if burns { &targets.fire[1] } else { &self.empty };
         let bound: [&dyn Bound; 6] =
             [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now], flames];
         run(encoder, &programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
@@ -1762,6 +1817,7 @@ fn shared_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         view_dimension,
         multisampled: false,
     };
+    let numbers = T::Texture { sample_type: wgpu::TextureSampleType::Uint, view_dimension: V::D2, multisampled: false };
     let buffer = |ty| T::Buffer { ty, has_dynamic_offset: false, min_binding_size: None };
     let kinds = [
         buffer(wgpu::BufferBindingType::Uniform),
@@ -1779,6 +1835,10 @@ fn shared_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         picture(V::D2),
         buffer(wgpu::BufferBindingType::Storage { read_only: true }),
         picture(V::D2),
+        numbers,
+        numbers,
+        buffer(wgpu::BufferBindingType::Storage { read_only: true }),
+        buffer(wgpu::BufferBindingType::Storage { read_only: true }),
     ];
     let entries: Vec<_> = (kinds.into_iter().enumerate())
         .map(|(i, ty)| wgpu::BindGroupLayoutEntry {
@@ -1791,7 +1851,14 @@ fn shared_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
     gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("shared"), entries: &entries })
 }
 
-fn shared_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, land: &Land, library: &Library) -> wgpu::BindGroup {
+fn shared_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    globals: &wgpu::Buffer,
+    land: &Land,
+    library: &Library,
+    burning: &Burning,
+) -> wgpu::BindGroup {
     use wgpu::{AddressMode as A, FilterMode as F};
     let samplers = [
         gpu.sampler(A::Repeat, F::Linear, 1),
@@ -1812,6 +1879,8 @@ fn shared_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffe
     }
     resources.push(library.materials.as_entire_binding());
     resources.push(land.noise.resource());
+    let burned: [&dyn Bound; 4] = [&burning.pages, &burning.marks, &burning.tree_places, &burning.trees];
+    resources.extend(burned.map(|bound| bound.resource()));
     let entries: Vec<_> =
         (resources.into_iter().enumerate()).map(|(i, resource)| wgpu::BindGroupEntry { binding: i as u32, resource }).collect();
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("shared"), layout, entries: &entries })

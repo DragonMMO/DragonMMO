@@ -1,5 +1,6 @@
 //! The island as data: terrain tiles, weather, and the formats of models and textures.
 
+pub mod burns;
 pub mod cave;
 pub mod crag;
 pub mod island;

@@ -35,6 +35,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
 | Needs | Health, burst, energy and water. Only burst exists | [Biology](2-flight-and-biology.md#body) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
+| Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
 | Other life | Flocks of sheep as food for dragons, which exist, and fish and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
@@ -50,6 +51,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | What does eating, drinking and growing feel like, and how long does growing up take? | Needs and growth |
 | How do dragons fight in the air, and what ends a fight? | Abilities, rival |
 | What does dying cost, and where do you come back? | Nest, saves |
+| Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |
 | Does it matter whether a dragon is male or female? Both models exist | Growth, later genetics |
 | Will there be more species, and must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |

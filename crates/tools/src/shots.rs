@@ -110,7 +110,17 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             let hour = hour.unwrap_or(weather.hour);
             let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
             let sheep = flocks.show(&scene.island, camera.eye);
-            renderer.draw(&Frame { camera, hour, time, weather: &weather, dragons: &dragons, sheep: &sheep, fires: &[], text: &[] });
+            renderer.draw(&Frame {
+                camera,
+                hour,
+                time,
+                weather: &weather,
+                dragons: &dragons,
+                sheep: &sheep,
+                fires: &[],
+                burns: None,
+                text: &[],
+            });
         }
         let ([width, height], pixels) = renderer.picture();
         let path = folder.join(format!("{name}.png"));

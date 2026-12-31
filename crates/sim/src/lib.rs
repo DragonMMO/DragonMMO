@@ -4,6 +4,7 @@
 //! How dragons move is the business of the `flight` crate. This one gives them a place and wishes.
 
 pub mod breath;
+mod burn;
 mod place;
 mod save;
 pub mod sheep;
@@ -17,6 +18,7 @@ use flight::pilot::{CRUISE, unit};
 use flight::{Anatomy, Dragon, Mind, Mode, Poses, Steer, Style};
 use protocol::{Command, Order, Snapshot};
 use serde::{Deserialize, Serialize};
+use world::burns::Burns;
 use world::island::{HALF, Island};
 use world::trunks::Trunks;
 use world::wind::Weather;
@@ -100,9 +102,10 @@ impl Simulation {
         world.insert_resource(spray);
         world.insert_resource(flocks);
         world.insert_resource(NextId(1));
+        world.insert_resource(burn::Fire::default());
         sheep::settle(&mut world);
         let mut schedule = Schedule::default();
-        schedule.add_systems((pass_time, fly, breath::breathe, sheep::graze).chain());
+        schedule.add_systems((pass_time, fly, breath::breathe, burn::burn, sheep::graze).chain());
         Self { world, schedule }
     }
 
@@ -181,6 +184,11 @@ impl Simulation {
         }
     }
 
+    /// Everything that has burned. Snapshots only say what caught fire just now.
+    pub fn burns(&self) -> &Burns {
+        &self.world.resource::<burn::Fire>().burns
+    }
+
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
         let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath)>();
@@ -204,7 +212,8 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Sheep)>();
         let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(|(id, sheep)| sheep.shown(id.0)).collect();
         sheep.sort_by_key(|sheep| sheep.id);
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep }
+        let lit = self.world.resource::<burn::Fire>().lit.clone();
+        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, lit }
     }
 }
 

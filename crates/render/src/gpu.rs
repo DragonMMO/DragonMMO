@@ -134,6 +134,11 @@ impl Gpu {
         }
     }
 
+    /// Writes from so many bytes on.
+    pub fn write_at<T: NoUninit>(&self, buffer: &wgpu::Buffer, start: u64, data: &[T]) {
+        self.queue.write_buffer(buffer, start, bytemuck::cast_slice(data));
+    }
+
     pub fn texture(&self, label: &str, size: [u32; 2], format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> Texture {
         self.texture_with(label, [size[0], size[1], 1], 1, wgpu::TextureDimension::D2, format, usage)
     }
@@ -147,11 +152,37 @@ impl Gpu {
         format: wgpu::TextureFormat,
         usage: wgpu::TextureUsages,
     ) -> Texture {
+        self.texture_from(label, size, mips, dimension, format, usage, 1)
+    }
+
+    /// One picture with several samples for each pixel.
+    pub fn texture_of(
+        &self,
+        label: &str,
+        size: [u32; 2],
+        format: wgpu::TextureFormat,
+        usage: wgpu::TextureUsages,
+        samples: u32,
+    ) -> Texture {
+        self.texture_from(label, [size[0], size[1], 1], 1, wgpu::TextureDimension::D2, format, usage, samples)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn texture_from(
+        &self,
+        label: &str,
+        size: [u32; 3],
+        mips: u32,
+        dimension: wgpu::TextureDimension,
+        format: wgpu::TextureFormat,
+        usage: wgpu::TextureUsages,
+        samples: u32,
+    ) -> Texture {
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d { width: size[0].max(1), height: size[1].max(1), depth_or_array_layers: size[2].max(1) },
             mip_level_count: mips,
-            sample_count: 1,
+            sample_count: samples,
             dimension,
             format,
             usage: usage | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -181,6 +212,17 @@ impl Gpu {
                 rows_per_image: Some(size[1].div_ceil(high)),
             },
             wgpu::Extent3d { width: size[0].next_multiple_of(wide), height: size[1].next_multiple_of(high), depth_or_array_layers: 1 },
+        );
+    }
+
+    /// Fills a part of a texture without mips, from a corner on.
+    pub fn upload_part(&self, texture: &wgpu::Texture, [x, y]: [u32; 2], [width, height]: [u32; 2], bytes: &[u8]) {
+        let pixel = texture.format().block_copy_size(None).expect("a plain format");
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d { x, y, z: 0 }, aspect: wgpu::TextureAspect::All },
+            bytes,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * pixel), rows_per_image: None },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
     }
 

@@ -91,6 +91,8 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 **Fire** costs nothing until a dragon breathes it. Then it adds 0.36 to 0.52 ms at 1080p on High and about 0.3 ms on Low, measured on the RTX 5090: half of that for the gas, and the rest for drawing it and for its light. By the factors above, that is 1.8 to 4 ms on an RTX 4060, so there it uses up the spare time, and the drawing scale has to help in dense places.
 
+**Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
+
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
@@ -101,7 +103,7 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
-Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire and the dragon with its glowing wing skin. Still missing: other particles and DLSS.
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Still missing: spray, dust and DLSS.
 
 ## Fire
 
@@ -115,6 +117,16 @@ Working today: land, forest and grass, sun shadows, ambient occlusion, atmospher
 - **Only the nearest dragon that breathes has a fire.** More of them need more blocks, or smaller ones.
 
 `tools film <folder> 4913 fire` shows it as a strip of pictures.
+
+## Burning land
+
+The land has a map with a square for each half metre. A square only stores when it caught fire and how hot it burned, and a tree stores when, where and how far it burned. `burnt.wgsl` turns that age into flames, embers, char and ash, and into leaves that are gone. So nothing has to be sent or stored while it burns, everybody sees the same, and black land costs as little as green land.
+
+- **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `burn.rs` in `sim` and `breath.ron` have the numbers.
+- **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
+- **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 2048 boxes, the nearest first.
+- **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
+- **Sixteen more lamps** stand where it burns most. They cast no shadows either.
 
 ## The landscape from every distance
 

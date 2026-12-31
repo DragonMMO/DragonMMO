@@ -1,6 +1,7 @@
 //use shared
 //use surface
 //use meadow
+//use burnt
 // How ground and rock look at a point. Land, cliffs, rock blocks and the cave share it. Everything
 // follows from the place in the world, so where a cliff meets the land no seam shows.
 
@@ -369,6 +370,32 @@ fn ground(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, first: vec4f, second: vec4f)
     return s;
 }
 
+/// A surface after fire. `soft` is 1 for what burns itself, and 0 for stone, which only gets soot.
+fn charred(s: Surface, p: vec3f, foot: f32, soft: f32) -> Surface {
+    let burnt = burnt_at(p.xz, foot);
+    if burnt.black <= 0.0 { return s; }
+    let at = p.xz + p.y * vec2f(0.4, 0.3);
+    // Sizes that don't fit into each other, so nothing repeats.
+    let wide = noises(at, 17.3, foot);
+    let near = mix(noises(at.yx, 4.7, foot), wide, 0.4);
+    let fine = noises(at, 0.97, foot);
+    let edge = burnt.black + (near.r - 0.5) * 0.7 + (fine.r - 0.5) * 0.45;
+    let much = smoothstep(0.30, 0.95, edge);
+    // Around it the heat has dried everything.
+    let singed = smoothstep(0.0, 0.45, edge) * soft;
+    let light = brightness(s.albedo);
+    let stubble = mix(vec3f(0.0165, 0.0145, 0.0125), vec3f(0.0052, 0.0050, 0.0048), smoothstep(0.35, 0.60, near.g)) * (0.25 + 7.0 * light) * (0.55 + 0.9 * fine.r);
+    let ash = vec3f(0.128, 0.124, 0.118) * (0.3 + 0.9 * fine.g + 2.5 * light);
+    let black = mix(stubble, ash, smoothstep(0.54, 0.76, near.b * 0.55 + fine.b * 0.45) * 0.50);
+    let soot = s.albedo * mix(0.42, 0.14, smoothstep(0.3, 0.7, near.g * 0.6 + fine.g * 0.4));
+    var r = s;
+    r.albedo = mix(s.albedo, light * vec3f(1.45, 0.98, 0.48), singed * 0.85);
+    r.albedo = mix(r.albedo, mix(soot, black, soft), much * mix(0.85, 1.0, soft));
+    r.roughness = mix(s.roughness, 0.95, much);
+    r.transmission = select(s.transmission, 0.0, much > 0.4);
+    return r;
+}
+
 /// Rock that lies on the land or stands in it, with turf where it is flat. `open` is how much light
 /// gets there, and `edge` is less than 1 on worn edges.
 fn boulder(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, open: f32, edge: f32) -> Surface {
@@ -398,7 +425,11 @@ fn boulder(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, open: f32, edge: f32) -> Su
         s.occlusion = mix(s.occlusion, l.shape.w, t);
     }
     s.occlusion *= mix(0.30, 1.0, open);
-    return s;
+    if g.burn_time < 0.0 { return s; }
+    // Flames on the ground reach a few metres up.
+    let above = p.y - land_at(p.xz);
+    if above > 5.0 { return s; }
+    return charred(s, p, foot, green * 0.8);
 }
 
 /// The free-standing blocks: old grey stone with pits, pale and dark in turns, under a thick mat of turf.
@@ -448,7 +479,7 @@ fn block(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, open: f32) -> Surface {
         s.transmission = select(0.0, 0.34, t > 0.6);
     }
     s.occlusion *= mix(0.30, 1.0, open);
-    return s;
+    return charred(s, p, foot, green);
 }
 
 /// Rock around the nest, whose floor many feet have covered with earth and sand.

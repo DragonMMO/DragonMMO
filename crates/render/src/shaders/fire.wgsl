@@ -1,4 +1,5 @@
 //use shared
+//use heat
 // Fire: a block of cells around the breath of a dragon, in which gas moves and burns. The numbers here
 // belong to an adult. For smaller dragons, metres and seconds inside the block shrink with them.
 
@@ -33,8 +34,7 @@ struct Fire {
     solid_count: u32,
     // 1 if the dragon stands, and less the faster it is.
     still: f32,
-    // The pixel of each four that is drawn in this frame.
-    corner: vec2u,
+    unused3: vec2f,
     // Where the jet goes when it leaves the mouth, and from where to where it is, in metres from there.
     ahead: vec3f,
     unused: f32,
@@ -68,16 +68,5 @@ fn part(p: vec3f) -> vec3f { return p / (fire.cells * fire.cell); }
 
 fn in_world(p: vec3f) -> vec3f { return (fire.to_world * vec4f(p, 1.0)).xyz; }
 
-/// Light of hot soot. 0 to 1 is about 650 to 2000 K. Only three waves of it, as red, green and blue.
-fn hot(heat: f32) -> vec3f {
-    let kelvin = 650.0 + 1350.0 * clamp(heat, 0.0, 1.2);
-    let wave = vec3f(0.612, 0.549, 0.465);
-    let light = FLAME * vec3f(1.0, 0.62, 0.46) * pow(wave, vec3f(-5.0)) / (exp(vec3f(14388.0) / (wave * kelvin)) - 1.0);
-    // The hottest parts look almost white, as on film.
-    return mix(light, light.r * vec3f(0.95, 0.66, 0.40), 0.15 * smoothstep(0.75, 1.15, heat));
-}
-
-// How bright flames are, next to things in the sun.
-const FLAME: f32 = 2.6e5;
 // How much light soot stops per metre.
 const THICK: f32 = 1.5;

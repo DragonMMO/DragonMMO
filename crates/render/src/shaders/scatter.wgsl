@@ -1,4 +1,5 @@
 //use plants
+//use burnt
 // Strews small plants around the camera. The same place always gets the same plant.
 
 @group(1) @binding(0) var<uniform> views: array<View, 5>;
@@ -86,6 +87,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         }
     }
     if chosen == 0xffffffffu || more.x < lawn_at(p) { return; }
+    let fire = fired_at(p);
+    var burnt = 0.0;
+    if fire.burned { burnt = select(smoothstep(0.3, 1.6, fire.age - luck.y), 1.0, fire.again) * step(luck.x, blackened(fire) * 1.2); }
+    if burnt >= 1.0 { return; }
     let plant = plants[chosen];
     // They sink into the ground at the edge, instead of popping up.
     let fade = 1.0 - smoothstep(0.72, 1.0, far / range.reach);
@@ -94,7 +99,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     var object: Object;
     object.position = at;
     object.yaw = more.x * 2.0 * PI;
-    object.scale = mix(plant.smallest, plant.largest, more.y) * fade;
+    object.scale = mix(plant.smallest, plant.largest, more.y) * fade * (1.0 - burnt);
     object.lean_x = slope.x * 0.8;
     object.lean_z = slope.y * 0.8;
     object.what = plant.kind | (u32(more.z * 65535.0) << 16u);

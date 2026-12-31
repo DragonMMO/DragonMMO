@@ -13,6 +13,7 @@ use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
 use sim::{Flocks, Land, Reflexes, Save, Simulation, Spray, Start};
+use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -39,6 +40,8 @@ pub struct Game {
     spray: Spray,
     land: Land,
     jets: Jets,
+    /// Everything that has burned.
+    pub burns: Burns,
     breathes: bool,
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
@@ -97,6 +100,7 @@ impl Game {
             spray,
             land,
             jets: Jets::default(),
+            burns: Burns::default(),
             breathes: false,
             rig,
             shown: HashMap::new(),
@@ -141,6 +145,7 @@ impl Game {
                 self.old = std::mem::replace(&mut self.new, snapshot);
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
                 self.jets.follow(&self.spray, &self.land, &self.new);
+                self.burns.follow(&self.new.lit, self.new.tick);
             }
         }
         if ticks > 0 {
@@ -250,6 +255,8 @@ impl Game {
     pub fn load(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let save = Save::from_bytes(&std::fs::read(save_path()?)?)?;
         self.simulation.load(&save);
+        // Snapshots only bring what is new.
+        self.burns = self.simulation.burns().clone();
         self.sounds.cut(self.new.time);
         self.sent = None;
         self.breathes = false;

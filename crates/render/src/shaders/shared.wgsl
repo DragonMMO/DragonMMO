@@ -53,7 +53,8 @@ struct Globals {
     ahead: f32,
     // Metres from the eye to where detail is chosen from. Always 0 but in the test for pop-in.
     focus: vec3f,
-    unused_too: f32,
+    // The time in beats as `burn_marks` count them, or less than 0 if nothing ever burned.
+    burn_time: f32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -76,6 +77,23 @@ struct Globals {
 @group(0) @binding(13) var<storage, read> materials: array<Material>;
 // Four different smooth noises that repeat.
 @group(0) @binding(14) var noise_map: texture_2d<f32>;
+// What burned, see `burnt.wgsl`. The place of each page of the map in `burn_marks`, counted from 1.
+@group(0) @binding(15) var burn_pages: texture_2d<u32>;
+// When each square of a page caught fire, with one more square on each side.
+@group(0) @binding(16) var burn_marks: texture_2d<u32>;
+// For each tree and rock its place in `burnt_trees`, counted from 1.
+@group(0) @binding(17) var<storage, read> tree_places: array<u32>;
+@group(0) @binding(18) var<storage, read> burnt_trees: array<BurntTree>;
+
+struct BurntTree {
+    // Where in the world it caught fire, and when in beats, or less than 0 if it is cold.
+    at: vec3f,
+    lit: f32,
+    // Metres from there that burn, and that had burned before.
+    reach: f32,
+    gone: f32,
+    unused: vec2f,
+}
 
 struct Material {
     tint: vec3f,
@@ -174,6 +192,12 @@ fn grain(pixel: vec2f) -> f32 {
     let still = fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))));
     // Steps of the golden ratio fill the range evenly after any number of frames.
     return fract(still + 0.61803399 * f32(g.frame % 1024u));
+}
+
+/// The pixel of each four that is drawn in this frame, where a picture has half the size.
+fn drawn_corner() -> vec2u {
+    let i = g.frame & 3u;
+    return vec2u((i & 1u) ^ (i >> 1u), i & 1u);
 }
 
 /// Smooth noise from 0 to 1.

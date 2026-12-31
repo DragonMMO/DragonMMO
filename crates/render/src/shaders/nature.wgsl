@@ -32,6 +32,8 @@ struct Seen {
     @location(8) @interpolate(flat) leaf: vec4f,
     // Where a leaf is widest.
     @location(9) @interpolate(flat) kite: vec2f,
+    // Its place in `burnt_trees`, or 0.
+    @location(10) @interpolate(flat) burnt: u32,
 }
 
 struct Placed {
@@ -85,6 +87,15 @@ fn crown_at(local: vec3f, normal: vec3f, batch: Batch, leaf: bool) -> vec4f {
     return vec4f(normalize(mix(normal * sign(dot(normal, round) + 0.001), round, 0.55)), inside);
 }
 
+// Seconds in which leaves next to each other burn away, one after the other.
+const TOGETHER: f32 = 1.6;
+
+/// Whether all leaves around a place have burned. Then the corners that say so go to the eye itself, and
+/// a triangle with one of them has no area.
+fn all_burned(burnt: u32, material: u32, p: vec3f) -> bool {
+    return burnt > 0u && materials[material].transmission > 0.0 && tree_age(burnt, p) > TOGETHER + 0.7;
+}
+
 @vertex
 fn vertex(point: Point, @builtin(instance_index) i: u32, @builtin(vertex_index) corner: u32) -> Seen {
     let one = visible[i];
@@ -135,6 +146,8 @@ fn vertex(point: Point, @builtin(instance_index) i: u32, @builtin(vertex_index) 
     seen.share = one.y;
     seen.leaf = vec4f(length(away), f32(((corner + one.x) * 2654435769u) >> 16u) / 65536.0, batch.leaf);
     seen.kite = batch.kite;
+    seen.burnt = burnt_tree(one.x >> BATCH_BITS);
+    if all_burned(seen.burnt, point.at.w, still + g.eye) { seen.clip = vec4f(0.0); }
     return seen;
 }
 
@@ -146,6 +159,7 @@ fn shadow(point: Point, @builtin(instance_index) i: u32) -> @builtin(position) v
     let local = batch.low + vec3f(point.at.xyz) / 65535.0 * batch.span;
     let still = from_eye(object.position) + turned(local, object) * object.scale;
     let away = still + swing(object, batch, saturate(local.y / batch.height), g.time);
+    if all_burned(burnt_tree(one.x >> BATCH_BITS), point.at.w, still + g.eye) { return vec4f(0.0); }
     return g.shadow_clip[view] * vec4f(away, 1.0);
 }
 
@@ -160,7 +174,15 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
 fn changing(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let leaflet = leaflet_at(seen);
     if !has_pixel(seen.clip.xy, seen.share) || !leaflet.there { discard; }
+    if seen.burnt > 0u && materials[seen.material].transmission > 0.0 && burnt_leaf(seen, leaflet) > 0.35 { discard; }
     return look(seen, front, leaflet);
+}
+
+/// Seconds since a leaf caught fire, or the bark there. Less than 0 before.
+fn burnt_leaf(seen: Seen, leaflet: Leaflet) -> f32 {
+    if materials[seen.material].transmission <= 0.0 { return min(tree_age(seen.burnt, seen.away + g.eye), LONG_AGO * 0.5); }
+    let luck = fract(leaflet.luck.x + seen.leaf.y);
+    return tree_age(seen.burnt, seen.away + g.eye) - luck * TOGETHER;
 }
 
 // Leaves of broad trees let more light through than needles.
@@ -374,6 +396,18 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
         if dot(n, seen.away) > 0.0 && !front { n = normalize(n - seen.away / length(seen.away) * dot(n, seen.away) / length(seen.away) * 0.6); }
     } else if !front {
         n = -n;
+    }
+    if seen.burnt > 0u {
+        let age = burnt_leaf(seen, leaflet);
+        if m.transmission > 0.0 {
+            // It dries and curls up before it burns.
+            s.albedo = mix(s.albedo, brightness(s.albedo) * vec3f(1.9, 1.05, 0.40), smoothstep(-1.6, -0.3, age));
+            s.albedo *= 1.0 - 0.93 * smoothstep(-0.1, 0.25, age);
+            if age > 0.0 { s.transmission = 0.0; }
+        } else {
+            let old = noises(vec2f(seen.away.x + g.eye.x + seen.away.z + g.eye.z, seen.away.y + g.eye.y), 3.1, 0.02);
+            s.albedo *= mix(1.0, mix(0.10, 0.26, old.r), smoothstep(0.0, 2.0, age));
+        }
     }
     let far = length(seen.away);
     if far < 90.0 && m.normal != NONE {

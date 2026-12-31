@@ -81,7 +81,17 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
             renderer.choose_detail_from(Some(camera.eye + camera.ahead().as_dvec3() * ahead));
             for _ in 0..frames {
                 time += if moving { 1.0 / 60.0 } else { 0.0 };
-                renderer.draw(&Frame { camera, hour: 10.0, time, weather: &weather, dragons: &[], sheep: &[], fires: &[], text: &[] });
+                renderer.draw(&Frame {
+                    camera,
+                    hour: 10.0,
+                    time,
+                    weather: &weather,
+                    dragons: &[],
+                    sheep: &[],
+                    fires: &[],
+                    burns: None,
+                    text: &[],
+                });
             }
             renderer.picture().1
         };
@@ -101,7 +111,17 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
         // Here the picture must not start anew, because it does not in the game.
         renderer.choose_scale(full * 0.92);
         for _ in 0..6 {
-            renderer.draw(&Frame { camera, hour: 10.0, time, weather: &weather, dragons: &[], sheep: &[], fires: &[], text: &[] });
+            renderer.draw(&Frame {
+                camera,
+                hour: 10.0,
+                time,
+                weather: &weather,
+                dragons: &[],
+                sheep: &[],
+                fires: &[],
+                burns: None,
+                text: &[],
+            });
         }
         let less = renderer.picture().1;
         let (seen, most, changes) = compare(&old, &squares(&less));

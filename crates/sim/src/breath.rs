@@ -37,6 +37,8 @@ pub struct Spray {
     pub lasts: f32,
     pub refills: f32,
     pub least: f32,
+    pub creeps: f32,
+    pub kindles: f32,
 }
 
 /// A drop of burning liquid.

@@ -5,10 +5,11 @@ use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
+use super::burn::Fire;
 use super::{Body, Breath, Clock, Id, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -17,6 +18,7 @@ pub struct Save {
     next: u64,
     dragons: Vec<Dragon>,
     sheep: Vec<(EntityId, Sheep)>,
+    fire: Fire,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -82,7 +84,8 @@ impl Simulation {
         let mut sheep: Vec<_> = all.iter(&self.world).map(|(id, sheep)| (id.0, sheep.clone())).collect();
         sheep.sort_by_key(|(id, _)| *id);
         let next = self.world.resource::<NextId>().0;
-        Save { version: VERSION, clock: self.world.resource::<Clock>().clone(), next, dragons, sheep }
+        let (clock, fire) = (self.world.resource::<Clock>().clone(), self.world.resource::<Fire>().clone());
+        Save { version: VERSION, clock, next, dragons, sheep, fire }
     }
 
     /// Puts everything back as it was.
@@ -93,6 +96,7 @@ impl Simulation {
         }
         self.world.insert_resource(save.clock.clone());
         self.world.insert_resource(NextId(save.next));
+        self.world.insert_resource(save.fire.clone());
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
             let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, dragon.breath.clone()));

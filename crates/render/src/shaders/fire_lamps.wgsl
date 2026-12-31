@@ -2,7 +2,7 @@
 // Sixteen lamps along the fire, which light everything around it. See `lamps.wgsl`.
 
 @group(1) @binding(3) var coarse: texture_3d<f32>;
-@group(1) @binding(4) var<storage, read_write> lamps: array<vec4f, 34>;
+@group(1) @binding(4) var<storage, read_write> lamps: array<vec4f, 68>;
 
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3u) {

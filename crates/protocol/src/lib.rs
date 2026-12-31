@@ -9,6 +9,7 @@ use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 pub use flight::{Mode, Pose, Steer, Style};
 use serde::{Deserialize, Serialize};
+use world::burns::Lit;
 
 pub use sheep::Sheep;
 
@@ -48,6 +49,9 @@ pub struct Snapshot {
     pub time: f64,
     pub dragons: Vec<Dragon>,
     pub sheep: Vec<Sheep>,
+    /// What caught fire in this tick. Whoever follows all snapshots with [`world::burns::Burns`] knows
+    /// what burned.
+    pub lit: Lit,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -104,7 +108,14 @@ impl Snapshot {
         // Midnight lies between 24 and 0.
         let ahead = (later.hour - self.hour + 36.0).rem_euclid(24.0) - 12.0;
         let hour = if ahead.abs() < 0.5 { (self.hour + ahead * t as f32).rem_euclid(24.0) } else { later.hour };
-        Self { tick: later.tick, hour, time: self.time + (later.time - self.time) * t, dragons: dragons.collect(), sheep: sheep.collect() }
+        Self {
+            tick: later.tick,
+            hour,
+            time: self.time + (later.time - self.time) * t,
+            dragons: dragons.collect(),
+            sheep: sheep.collect(),
+            lit: Lit::default(),
+        }
     }
 }
 
@@ -146,6 +157,7 @@ mod tests {
                 doing: sheep::Doing::Walk,
                 gaze: Vec3::ZERO,
             }],
+            lit: Lit { land: vec![(world::burns::Square(99), 5)], trees: Vec::new() },
         }
     }
 

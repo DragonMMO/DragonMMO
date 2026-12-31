@@ -35,6 +35,20 @@ pub enum Sort {
     Cliff,
 }
 
+impl Sort {
+    /// How wide the crown is, from its middle to its edge as a share of the height. Nothing for what has
+    /// no leaves.
+    pub fn crown(self) -> Option<f32> {
+        match self {
+            Self::Grand => Some(0.13),
+            Self::Pine => Some(0.15),
+            Self::Broadleaf => Some(0.27),
+            Self::Young => Some(0.3),
+            Self::Dead | Self::Rock | Self::Cliff => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Plant {
     pub model: String,

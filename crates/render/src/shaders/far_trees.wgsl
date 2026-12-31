@@ -1,5 +1,6 @@
 //use faces
 //use surface
+//use burnt
 // Draws far trees as pictures. Three of them mix, and their depth moves each pixel to where it
 // belongs, so they turn like the real thing.
 
@@ -8,6 +9,8 @@
 @group(1) @binding(2) var<storage, read> visible: array<vec2u>;
 @group(1) @binding(3) var face_color: texture_2d_array<f32>;
 @group(1) @binding(4) var face_shape: texture_2d_array<f32>;
+// How much wood covers, and that times its depth, see `bare.rs`.
+@group(1) @binding(5) var bare_faces: texture_2d_array<f32>;
 
 var<immediate> view: vec2u;
 
@@ -30,6 +33,8 @@ struct Seen {
     // Sine and cosine of the yaw, lean of the depth, and scale.
     @location(10) @interpolate(flat) turn: vec4f,
     @location(11) @interpolate(flat) share: u32,
+    // The place in the world, and that in `burnt_trees`, or 0.
+    @location(12) world: vec4f,
 }
 
 const CORNERS = array<vec2f, 6>(
@@ -92,6 +97,7 @@ fn place(i: u32, to_camera: vec3f) -> Placed {
     let dry = dryness(object.position.xz) * 0.55 + f32(luck) / 65535.0 * 0.45;
     seen.look = vec3f(f32(batch.indices), log2(max(texels, 0.5)) - 0.4, dry);
     seen.share = one.y;
+    seen.world = vec4f(away + g.eye, f32(burnt_tree(one.x >> BATCH_BITS)));
     seen.turn = vec4f(s, c, dot(vec4f(g.steady[0].w, g.steady[1].w, g.steady[2].w, 0.0).xyz, out), object.scale);
     return Placed(away, seen);
 }
@@ -112,6 +118,14 @@ struct Cast {
     // Layer, level of detail, and metres to the light for the whole depth in the picture.
     @location(1) @interpolate(flat) look: vec4f,
     @location(2) lift: f32,
+    // As in `Seen`.
+    @location(3) world: vec4f,
+}
+
+/// Whether the leaves around a place in a picture have burned, so that the picture without them counts.
+fn is_bare(world: vec4f, at: vec2f) -> bool {
+    if world.w < 0.5 { return false; }
+    return tree_age(u32(world.w + 0.5), world.xyz) > 0.4 + 1.7 * noises(at, 0.37, 0.0).b;
 }
 
 @vertex
@@ -135,7 +149,7 @@ fn shadow(@builtin(vertex_index) i: u32) -> Cast {
     let size = box_of(batches[one.x & (MOST_BATCHES - 1u)]);
     let texels = FACE_SIDE * g.shadow_texel[view.x] / (2.0 * size.half.y * seen.turn.w);
     let at = (vec2f(f32(face & 255u), f32(face >> 8u)) + uv) / FACES;
-    return Cast(g.shadow_clip[view.x] * vec4f(placed.away, 1.0), at, vec4f(seen.look.x, log2(max(texels, 1.0)), lift.y, 0.0), lift.x);
+    return Cast(g.shadow_clip[view.x] * vec4f(placed.away, 1.0), at, vec4f(seen.look.x, log2(max(texels, 1.0)), lift.y, 0.0), lift.x, seen.world);
 }
 
 /// With its depth, so crowns have shade within them.
@@ -143,8 +157,15 @@ fn shadow(@builtin(vertex_index) i: u32) -> Cast {
 fn silhouette(seen: Cast) -> @builtin(frag_depth) f32 {
     let layer = u32(seen.look.x);
     let level = min(seen.look.y, 5.0);
-    if textureSampleLevel(face_color, smooth_clamp, seen.uv, layer, level).a < 0.42 { discard; }
-    let deep = textureSampleLevel(face_shape, smooth_clamp, seen.uv, layer, level).z * 2.0 - 1.0;
+    var deep = 0.0;
+    if is_bare(seen.world, seen.uv) {
+        let wood = textureSampleLevel(bare_faces, smooth_clamp, seen.uv, layer, max(level - 0.6, 0.0)).rg;
+        if wood.r < 0.05 + 0.6 * grain(seen.clip.xy) { discard; }
+        deep = wood.g / wood.r * 2.0 - 1.0;
+    } else {
+        if textureSampleLevel(face_color, smooth_clamp, seen.uv, layer, level).a < 0.42 { discard; }
+        deep = textureSampleLevel(face_shape, smooth_clamp, seen.uv, layer, level).z * 2.0 - 1.0;
+    }
     return saturate(seen.clip.z + (seen.lift + deep * seen.look.z - g.shadow_texel[view.x]) / g.shadow_depth[view.x]);
 }
 
@@ -153,6 +174,34 @@ struct Deep {
     @location(1) shape: vec4f,
     @location(2) motion: vec2f,
     @builtin(frag_depth) depth: f32,
+}
+
+/// Black branches without leaves. Their pictures have fewer pixels than the others.
+fn bare(seen: Seen, layer: u32) -> Deep {
+    let level = max(seen.look.y - 0.58, 0.0);
+    var places = array<vec4f, 3>(seen.a, seen.b, seen.c);
+    var cover = 0.0;
+    var lift = 0.0;
+    for (var k = 0; k < 3; k++) {
+        let face = vec2f(f32(seen.faces[k] & 255u), f32(seen.faces[k] >> 8u));
+        let edge = 0.6 / 128.0 * exp2(min(level, 3.0));
+        var uv = clamp(places[k].xy, vec2f(edge), vec2f(1.0 - edge));
+        let first = textureSampleLevel(bare_faces, smooth_clamp, (face + uv) / FACES, layer, level + 2.0).rg;
+        uv = clamp(places[k].xy + places[k].zw * (first.g / max(first.r, 0.001) * 2.0 - 1.0) * step(0.001, first.r), vec2f(edge), vec2f(1.0 - edge));
+        let wood = textureSampleLevel(bare_faces, smooth_clamp, (face + uv) / FACES, layer, level).rg;
+        cover += wood.r * seen.shares[k];
+        lift += (seen.lift[k] * wood.r + (wood.g * 2.0 - wood.r) * seen.deep[k]) * seen.shares[k];
+    }
+    if cover < 0.04 + 0.75 * grain(seen.clip.xy) { discard; }
+    if !has_pixel(seen.clip.xy, seen.share) { discard; }
+    lift /= cover;
+    var s: Surface;
+    s.albedo = vec3f(0.030, 0.026, 0.023);
+    s.normal = normalize(normalize(g.eye - seen.world.xyz) + vec3f(0.0, 0.5, 0.0));
+    s.roughness = 0.9;
+    s.occlusion = 0.8;
+    let written = write(s, moved(seen.now, seen.before));
+    return Deep(written.color, written.shape, written.motion, g.near / max(seen.now.w + seen.turn.z * lift, 0.5));
 }
 
 @fragment
@@ -165,6 +214,7 @@ fn fragment(seen: Seen) -> Deep {
     var sum = 0.0;
     var local = vec3f(0.0);
     var places = array<vec4f, 3>(seen.a, seen.b, seen.c);
+    if is_bare(seen.world, seen.a.xy * 0.125) { return bare(seen, layer); }
     for (var k = 0; k < 3; k++) {
         let share = seen.shares[k];
         // Small ones need only the best picture.
@@ -201,6 +251,12 @@ fn fragment(seen: Seen) -> Deep {
     s.roughness = 0.7;
     s.occlusion = saturate(select(shape.w, shape.w - 0.5, leaf > 0.5) * 2.0);
     s.transmission = 0.34 * leaf;
+    if seen.world.w > 0.5 {
+        let age = tree_age(u32(seen.world.w + 0.5), seen.world.xyz);
+        s.albedo = mix(s.albedo, brightness(s.albedo) * vec3f(1.9, 1.05, 0.40), smoothstep(-1.6, 0.0, age) * leaf);
+        s.albedo *= mix(1.0, 0.14, smoothstep(0.0, 1.0, age));
+        if age > 0.2 { s.transmission = 0.0; }
+    }
     let motion = moved(seen.now, seen.before);
     let written = write(s, motion);
     return Deep(written.color, written.shape, written.motion, g.near / max(seen.now.w + seen.turn.z * lift, 0.5));

@@ -3,6 +3,7 @@
 //use shadows
 //use air
 //use lamps
+//use burnt
 // Light on everything solid, the haze in front of it, and the sky behind it.
 
 @group(1) @binding(0) var depth_map: texture_depth_2d;
@@ -15,9 +16,11 @@
 @group(1) @binding(7) var sky: texture_2d<f32>;
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
-@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
+@group(1) @binding(10) var<storage, read> lamps: array<vec4f, 68>;
 
 const TAPS: i32 = 8;
+// How bright embers are, next to things in the sun.
+const EMBER: f32 = 1.3;
 
 /// Stars of one size: at most one in each cell of a grid around the eye.
 fn stars_of(way: vec3f, cells: f32, share: f32, radius: f32, seed: u32) -> vec3f {
@@ -176,6 +179,22 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         result += c.rgb * tint * glow.behind * s.w / PI * c.a;
     }
     result += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
+    // What still glows where it burned.
+    if lamps[34].w > 0.0 && above < 0.8 && distance(world, lamps[34].xyz) < lamps[34].w {
+        let glows = burnt_at(world.xz, 0.0).glow;
+        if glows > 0.01 {
+            // In thin cracks and few places, and stronger where the wind blows on it.
+            let at = world.xz + world.y * vec2f(0.5, 0.3);
+            let places = noises(at.yx, 9.1, far / g.focal);
+            let near = noises(at.yx, 2.3, far / g.focal);
+            let bits = noises(at + (near.rg - 0.5) * 1.7, 0.83, far / g.focal);
+            let breath = noises(world.xz - g.wind * g.time * 0.5, 7.7, 0.0).g;
+            let crack = 1.0 - smoothstep(0.004, 0.030, abs(bits.r - 0.5) + abs(bits.g - 0.5) * 0.22);
+            // The last ones are small and dim.
+            let much = glows * glows * smoothstep(0.38, 0.56, near.b) * saturate(crack + smoothstep(0.80 - 0.14 * glows, 0.90 - 0.08 * glows, bits.b)) * smoothstep(0.42, 0.70, places.r * 0.65 + breath * 0.35 + glows * 0.12);
+            result += mix(vec3f(0.9, 0.09, 0.008), vec3f(1.6, 0.46, 0.06), much) * much * EMBER;
+        }
+    }
     let edge = pow(1.0 - saturate(dot(n, -way)), 5.0);
     let mirror = reflect(way, n);
     result += ambient_on(normalize(mirror + n)) / PI * (0.04 + 0.96 * edge * square(1.0 - s.z)) * open * open * 0.45;

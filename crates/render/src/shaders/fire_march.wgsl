@@ -14,9 +14,9 @@
 @group(1) @binding(11) var shadow_maps: texture_depth_2d_array;
 @group(1) @binding(12) var air: texture_3d<f32>;
 @group(1) @binding(13) var<storage, read> ambient: array<vec4f, 9>;
-// Light, and how much of what is behind it is left.
+// Light, and how much of what is behind it is covered.
 @group(1) @binding(14) var to: texture_storage_2d<rgba16float, write>;
-// How it moved on the screen, how far away it is in metres, and how much it covers.
+// How it moved on the screen and how far away it is in metres, both times how much it covers, and that.
 @group(1) @binding(15) var to_motion: texture_storage_2d<rgba16float, write>;
 
 const STEPS: i32 = 190;
@@ -62,7 +62,7 @@ fn stream(q: vec3f, s: f32, off: f32) -> vec2f {
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let size = textureDimensions(to);
     if any(id.xy >= size) { return; }
-    let pixel = min(id.xy * 2u + fire.corner, vec2u(g.size) - 1u);
+    let pixel = min(id.xy * 2u + drawn_corner(), vec2u(g.size) - 1u);
     let uv = (vec2f(pixel) + 0.5) / g.size;
     let depth = textureLoad(depth_map, pixel, 0);
     let seen = away(uv, max(depth, 1e-7));
@@ -77,7 +77,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let begin = max(max(low.x, max(low.y, low.z)), 0.15);
     let end = min(min(high.x, min(high.y, high.z)), select(length(seen) / fire.scale, 1e6, depth == 0.0));
     if end <= begin {
-        textureStore(to, id.xy, vec4f(0.0, 0.0, 0.0, 1.0));
+        textureStore(to, id.xy, vec4f(0.0));
         textureStore(to_motion, id.xy, vec4f(0.0));
         return;
     }
@@ -148,8 +148,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         }
         t += step;
     }
-    textureStore(to, id.xy, vec4f(light, left));
     let covers = 1.0 - left;
+    textureStore(to, id.xy, vec4f(light, covers));
     if covers < 0.002 {
         textureStore(to_motion, id.xy, vec4f(0.0));
         return;
@@ -159,5 +159,5 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let moving = pace / covers * fire.passed * fire.scale;
     let now = way * far;
     let motion = moved(g.steady * vec4f(now, 1.0), g.before * vec4f(now - moving, 1.0));
-    textureStore(to_motion, id.xy, vec4f(motion, far, covers));
+    textureStore(to_motion, id.xy, vec4f(vec3f(motion, far) * covers, covers));
 }

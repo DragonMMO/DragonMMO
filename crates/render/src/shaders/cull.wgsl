@@ -1,4 +1,5 @@
 //use plants
+//use burnt
 // Finds what each view sees, picks a level of detail, and writes the list of draws.
 
 @group(1) @binding(0) var<uniform> views: array<View, 5>;
@@ -128,7 +129,9 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
         if tree && v == 0u {
             // Right in front of the camera a picture looks flat, so small trees wait longer.
             let own = 0.9 + 0.2 * fract(f32(luck) * 0.618034);
-            past = own * min(view.pictures / size, far / (PICTURE_NEAR * clamp(view.pixels / 940.0, 0.8, 1.0)));
+            // Pictures show few branches, and those of a bare tree are all there is to see.
+            let bare = select(1.0, 0.5, burnt_tree(index) > 0u);
+            past = bare * own * min(view.pictures / size, far / (PICTURE_NEAR * clamp(view.pixels / 940.0, 0.8, 1.0)));
             begin_picture = min(BEGIN_PICTURE, max(1.0 - FADE * past / far, 0.4));
             // From where the picture begins to show, the mesh stays as it is.
             wanted *= square(max(past / begin_picture, 1.0));

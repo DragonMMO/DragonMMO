@@ -315,12 +315,12 @@ fn cover(island: &Island, nature: &Nature) -> Vec<[u8; 4]> {
     let cell = SIZE as f32 / CANOPY as f32;
     for object in &island.objects {
         let kind = &nature.objects[usize::from(object.kind)];
-        let (share, wide) = match kind.sort {
-            Sort::Rock | Sort::Cliff | Sort::Dead => continue,
-            Sort::Grand => (0.75, 0.13),
-            Sort::Pine => (0.62, 0.15),
-            Sort::Broadleaf => (0.72, 0.27),
-            Sort::Young => (0.35, 0.3),
+        let Some(wide) = kind.sort.crown() else { continue };
+        let share = match kind.sort {
+            Sort::Grand => 0.75,
+            Sort::Pine => 0.62,
+            Sort::Young => 0.35,
+            _ => 0.72,
         };
         let height = kind.height * object.scale;
         let radius = height * wide + cell * 0.6;

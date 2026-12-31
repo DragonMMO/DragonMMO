@@ -29,7 +29,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Fish, and other dragons with a mind of their own |
 | Flocks of sheep that graze, look up and run from dragons | Catching and eating them |
 | Sky, clouds, sea, day and night, three quality levels | Fighting and abilities other than breath |
-| Fire breath that flows around things and lights them | |
+| Fire breath that flows around things and lights them. It burns grass and the leaves of trees | |
 | Sound for movement, voice and places | Menus, a real HUD, guidance for new players |
 | Save and load, and a simulation that takes several players | A server, and playing together |
 
@@ -66,7 +66,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
 | Controls, camera and UI | `crates/client` | Controls work, UI is only text |
 | Needs and growth | none yet | Open |
-| Abilities and combat | `crates/sim/src/breath.rs`, `crates/render/src/fire.rs`, only the breath so far | Open |
+| Abilities and combat | `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`, only the breath and what it burns so far | Open |
 | Animals | `art/sheep`, `crates/sim/src/sheep.rs`, `crates/rig/src/sheep.rs` | Flocks of sheep live on the island |
 | Rival dragons | none yet | Open |
 | Online play | none yet | After the demo |

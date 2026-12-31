@@ -10,4 +10,6 @@
     lasts: 7.0,      // seconds that a full reserve is enough for
     refills: 25.0,   // seconds until an empty reserve is full again
     least: 0.12,     // share of the reserve that is needed to begin again after it was empty
+    creeps: 0.45,    // chance that fire in dry grass goes on to the next half metre. Above 0.5 it seldom stops early
+    kindles: 1.5,    // seconds until a tree burns, counted for each drop in its crown
 )

@@ -378,6 +378,7 @@ impl Playing {
             dragons: &dragons,
             sheep: &sheep,
             fires: &fires,
+            burns: Some(&self.game.burns),
             text: &text,
         });
     }

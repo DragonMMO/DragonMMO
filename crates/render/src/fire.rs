@@ -82,7 +82,7 @@ struct About {
     fresh: f32,
     solid_count: u32,
     still: f32,
-    corner: [u32; 2],
+    unused3: [f32; 2],
     ahead: Vec3,
     unused: f32,
     stream: [f32; 2],
@@ -139,7 +139,8 @@ pub(crate) struct Programs {
     lamps: Compute,
     fill: Compute,
     march: Compute,
-    over: Draw,
+    /// Lays all flames over the picture.
+    pub over: Draw,
 }
 
 impl Programs {
@@ -207,7 +208,7 @@ impl Cells {
 
 pub(crate) struct Fires {
     cells: Cells,
-    noise: Texture,
+    pub noise: Texture,
     noisy: bool,
     about: wgpu::Buffer,
     drops: wgpu::Buffer,
@@ -242,7 +243,7 @@ pub(crate) struct Fires {
 }
 
 /// Runs a program: what it is bound to, its immediates, and its groups.
-type Run<'a> = dyn Fn(&mut wgpu::CommandEncoder, &Compute, &[&dyn Bound], &[u8], [u32; 3]) + 'a;
+pub(crate) type Run<'a> = dyn Fn(&mut wgpu::CommandEncoder, &Compute, &[&dyn Bound], &[u8], [u32; 3]) + 'a;
 
 impl Fires {
     pub fn new(gpu: &Gpu, long: u32) -> Self {
@@ -261,7 +262,7 @@ impl Fires {
             about: gpu.buffer("fire", size_of::<About>() as u64, B::UNIFORM),
             drops: gpu.buffer("fire drops", (MOST_DROPS * size_of::<Fuel>()) as u64, B::STORAGE),
             slices: gpu.buffer("fire slices", 512 * 8, B::STORAGE),
-            lamps: gpu.buffer("lamps", 16 * u64::from(2 + 2 * LAMPS), B::STORAGE),
+            lamps: gpu.buffer("lamps", 2 * 16 * u64::from(2 + 2 * LAMPS), B::STORAGE),
             relief: gpu.texture("fire ground", [RELIEF as u32; 2], wgpu::TextureFormat::R32Float, U::COPY_DST),
             relief_at: None,
             id: None,
@@ -291,7 +292,7 @@ impl Fires {
     }
 
     /// Takes the fires of this frame, which is some seconds after the last one.
-    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, number: u32, seconds: f32) {
+    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, island: &Island, seconds: f32) {
         self.steps = false;
         let alive = |fire: &&Fire| !fire.drops.is_empty();
         let far = |fire: &&Fire| fire.mouth.distance_squared(frame.camera.eye);
@@ -382,7 +383,7 @@ impl Fires {
             fresh: f32::from(u8::from(self.fresh)),
             solid_count,
             still: self.still,
-            corner: [[0, 0], [1, 1], [1, 0], [0, 1]][number as usize % 4],
+            unused3: [0.0; 2],
             ahead: block.turn.transpose() * self.jet,
             unused: 0.0,
             stream: self.stream,
@@ -539,11 +540,6 @@ impl Fires {
         bound.extend([&to[0] as &dyn Bound, &to[1]]);
         let [width, height] = to[0].size();
         run(encoder, &programs.march, &bound, &[], [width.div_ceil(8), height.div_ceil(8), 1]);
-    }
-
-    /// The program that lays it over the picture, and the first things that it needs.
-    pub fn over<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 3]) {
-        (&programs.over, [&self.about, &self.drops, &self.slices])
     }
 }
 

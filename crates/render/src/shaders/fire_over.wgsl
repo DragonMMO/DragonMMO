@@ -1,19 +1,17 @@
 //use fullscreen
-//use fire
+//use shared
 //use air
+//use heat
 // Lays the fire over the picture.
 
-@group(1) @binding(3) var flames: texture_2d<f32>;
-@group(1) @binding(4) var motion_map: texture_2d<f32>;
-@group(1) @binding(5) var depth_map: texture_depth_2d;
-@group(1) @binding(6) var clouds: texture_2d<f32>;
-@group(1) @binding(7) var cloud_far: texture_2d<f32>;
-@group(1) @binding(8) var air: texture_3d<f32>;
-@group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
-@group(1) @binding(10) var<storage, read> exposure: vec4f;
-
-// How bright flames may get for eyes that are used to the dark. More would be a spot without a shape.
-const DAZZLE: f32 = 0.25;
+@group(1) @binding(0) var flames: texture_2d<f32>;
+@group(1) @binding(1) var motion_map: texture_2d<f32>;
+@group(1) @binding(2) var depth_map: texture_depth_2d;
+@group(1) @binding(3) var clouds: texture_2d<f32>;
+@group(1) @binding(4) var cloud_far: texture_2d<f32>;
+@group(1) @binding(5) var air: texture_3d<f32>;
+@group(1) @binding(6) var<storage, read> ambient: array<vec4f, 9>;
+@group(1) @binding(7) var<storage, read> exposure: vec4f;
 
 fn far_at(pixel: vec2u) -> f32 { return g.near / max(textureLoad(depth_map, pixel, 0), 1e-7); }
 
@@ -22,7 +20,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let pixel = vec2u(corner.position.xy);
     let size = vec2i(textureDimensions(flames));
     // Nine pixels around it, because each one saw other places in the fire.
-    let at = (vec2f(pixel) - vec2f(fire.corner)) * 0.5;
+    let at = (vec2f(pixel) - vec2f(drawn_corner())) * 0.5;
     let middle = round(at);
     let own = far_at(pixel);
     var sum = vec4f(0.0);
@@ -34,18 +32,18 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         let q = vec2u(clamp(vec2i(to), vec2i(0), size - 1));
         let m = textureLoad(motion_map, q, 0);
         // Pixels that see something at another distance don't belong to this one, if that is where the fire is.
-        let other = far_at(min(q * 2u + fire.corner, vec2u(g.size) - 1u));
-        let end = m.z * 1.5 + 4.0;
+        let other = far_at(min(q * 2u + drawn_corner(), vec2u(g.size) - 1u));
+        let end = m.z / max(m.a, 0.01) * 1.5 + 4.0;
         let apart = abs(min(own, end) - min(other, end)) / (0.02 * min(own, end) + 0.25);
         let off = to - at;
         let w = exp(-1.4 * dot(off, off) - min(apart, 30.0)) + 1e-5;
         sum += textureLoad(flames, q, 0) * w;
         weight += w;
-        mean += m.z * m.a * w;
+        mean += m.z * w;
         covers += m.a * w;
     }
     let c = sum / weight;
-    if c.a > 0.999 { discard; }
+    if c.a < 0.001 { discard; }
     let far = mean / covers;
     var light = c.rgb;
     if g.under > 0.0 {
@@ -53,13 +51,13 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     } else {
         // Haze in front of it covers no more than the fire does.
         let clear = through_air(vec3f(0.0), corner.uv, far);
-        light = through_air(light, corner.uv, far) - clear * c.a;
+        light = through_air(light, corner.uv, far) - clear * (1.0 - c.a);
     }
-    var left = c.a;
+    var left = 1.0 - c.a;
     if textureSampleLevel(cloud_far, sharp_clamp, corner.uv, 0.0).r < far {
         let through = textureSampleLevel(clouds, smooth_clamp, corner.uv, 0.0).a;
         light *= through;
         left = mix(1.0, left, through);
     }
-    return vec4f(light * min(DAZZLE / max(exposure.x, 1e-4), 1.0), left);
+    return vec4f(light * dazzled(exposure.x), left);
 }

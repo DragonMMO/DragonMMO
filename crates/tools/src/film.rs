@@ -12,6 +12,7 @@ use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
 use sim::{Land, Reflexes, Simulation, Spray};
+use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -332,6 +333,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let mut simulation =
             Simulation::new(land.clone(), weather.clone(), mind.clone(), poses.clone(), start, spray.clone(), flocks.clone());
         let mut jets = Jets::default();
+        let mut burns = Burns::default();
         let order = |command| Order { player: ME, command };
         let place = scene.island.place(scene_now.place).ok_or("no such place")?;
         let place = if scene_now.name == "swim" { deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")? } else { place };
@@ -354,6 +356,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             simulation.step(&[order(Command::Steer(steer)), order(Command::Breathe(breathes)), order(Command::SetHour(scene_now.hour))]);
             let snapshot = simulation.snapshot();
             jets.follow(&spray, &land, &snapshot);
+            burns.follow(&snapshot.lit, snapshot.tick);
             let dragon = snapshot.of(ME).ok_or("the dragon is gone")?;
             let pose = &dragon.pose;
             motion.call(dragon.breath.length());
@@ -386,6 +389,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 dragons: &dragons,
                 sheep: &[],
                 fires: &fires,
+                burns: Some(&burns),
                 text: &[],
             });
             if tick >= first && shown < count && tick - first >= shown * (ticks - first) / (count - 1) {

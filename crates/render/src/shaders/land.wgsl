@@ -84,6 +84,9 @@ fn fragment(seen: Seen) -> Written {
     let wobble = (vec2f(value_noise(p.xz * 0.9), value_noise(p.zx * 0.9 + 9.0)) - 0.5) * (1.1 / HALF_LAND);
     let first = textureSample(land_ground, smooth_clamp, at + wobble, 0);
     let second = textureSample(land_ground, smooth_clamp, at + wobble, 1);
-    let s = ground(p, n, dx * finer(), dy * finer(), first, second);
+    var s = ground(p, n, dx * finer(), dy * finer(), first, second);
+    // Grass, moss and what lies in woods burn. Bare earth, sand and stones only get black.
+    let soft = saturate(first.x + first.y + first.z + second.w * 0.6) * smoothstep(0.62, 0.78, n.y);
+    s = charred(s, p, max(length(dx), length(dy)), soft);
     return write(s, moved(g.steady * vec4f(seen.away, 1.0), g.before * vec4f(seen.away, 1.0)));
 }

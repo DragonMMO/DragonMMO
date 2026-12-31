@@ -27,9 +27,9 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let high = max(c, max(max(a, b), max(d, e)));
     c = clamp(c + (c - (a + b + d + e) * 0.25) * 0.35, low, high);
     c = mix(c, textureSampleLevel(glow, smooth_clamp, corner.uv, 0.0).rgb, 0.055);
+    // In the dark, eyes see hardly any colour but blue. Only fire has light with so much red.
+    let used = smoothstep(4.0, 9.0, exposure.x) * smoothstep(2.8, 1.0, log(c.r / max(c.b, 1e-6) + 1e-3));
     c *= exposure.x;
-    // In the dark, eyes see hardly any colour but blue, until a fire dazzles them.
-    let used = smoothstep(4.0, 9.0, exposure.x);
     let night = smoothstep(-0.12, -0.26, g.to_sun.y) * (1.0 - smoothstep(0.25, 1.5, brightness(c))) * used;
     c = mix(c, brightness(c) * vec3f(0.60, 0.93, 1.75), 0.50 * night);
     // Very bright colours turn white, as on film.

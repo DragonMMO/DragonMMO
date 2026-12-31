@@ -485,8 +485,17 @@ fn main() -> Result<()> {
             if scout && take {
                 renderer.cut();
             }
-            let frame =
-                Frame { camera, hour, time: 100. + f64::from(t), weather: &weather, dragons: &dragons, sheep: &[], fires: &[], text: &[] };
+            let frame = Frame {
+                camera,
+                hour,
+                time: 100. + f64::from(t),
+                weather: &weather,
+                dragons: &dragons,
+                sheep: &[],
+                fires: &[],
+                burns: None,
+                text: &[],
+            };
             for _ in 0..if scout && take {
                 20
             } else if tick == -before {

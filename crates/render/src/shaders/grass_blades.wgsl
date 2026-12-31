@@ -1,5 +1,6 @@
 //use plants
 //use blades
+//use burnt
 // Works out each blade once, and drops those that nobody sees.
 
 @group(1) @binding(0) var<uniform> views: array<View, 5>;
@@ -71,6 +72,16 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     // Blades grow out of the ground as they come closer, so slowly that nobody sees a single one do it.
     let way = saturate((limit - rank) / limit);
     height *= way;
+    // Where it burned, short black stalks are left.
+    let fire = fired_at(p);
+    var black = 0.0;
+    if fire.burned {
+        black = select(smoothstep(0.3, 1.4, fire.age - 0.9 * luck.y), 1.0, fire.again);
+        // Some blades live where the fire was weak.
+        black *= smoothstep(-0.25, 0.10, blackened(fire) - luck.x);
+    }
+    if black > 0.6 && more.y > 0.80 { return; }
+    height *= mix(1.0, 0.16 + 0.70 * more.z * more.z, black);
     // They bow down in front of the camera, or a single one would fill the picture.
     let aside = length(vec2f(distance(p, g.eye.xz), max(g.eye.y - y - height, 0.0)));
     height *= mix(0.2, 1.0, smoothstep(0.15, 0.85, aside));
@@ -79,7 +90,7 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
 
     let far = max(rough_far, 0.1);
     let bloom = flowers(p, 0.1);
-    let is_flower = more.y < bloom.a * 0.28;
+    let is_flower = more.y < bloom.a * 0.28 && black < 0.3;
     let is_straw = !is_flower && more.y > 0.965 && short < 0.5;
     var color = meadow_color(vec3f(p.x, y, p.y), 0.2) * (0.72 + 0.56 * more.z) * (0.80 + 0.40 * clumps.a);
     // Some blades are yellow.
@@ -97,6 +108,18 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     // Short grass is a thick mat of broad blades, and none of them stands out.
     width *= mix(1.0, 1.8, short);
     color *= mix(1.0, 1.35, short);
+
+    // Around the fire everything has dried.
+    if fire.burned {
+        let dry = (1.0 - black) * smoothstep(0.0, 2.0, fire.age) * step(luck.y, 0.75);
+        color = mix(color, brightness(color) * vec3f(1.75, 1.12, 0.46), max(dry * 0.85, smoothstep(0.0, 0.4, black)));
+    }
+    // Most stalks are coal, some are only scorched, and a few turned to ash as they stand.
+    var stalk = vec3f(0.009, 0.0085, 0.008);
+    if more.x > 0.62 { stalk = mix(vec3f(0.050, 0.034, 0.019), vec3f(0.190, 0.128, 0.060), fract(more.x * 17.0) * smoothstep(0.62, 0.9, more.x)); }
+    if more.x < 0.10 { stalk = vec3f(0.170, 0.165, 0.158); }
+    color = mix(color, stalk, smoothstep(0.3, 0.8, black));
+    width *= mix(1.0, 0.7, black);
 
     var level = 3u;
     if share > 3.0 { level = 0u; } else if share > 0.62 { level = 1u; } else if share > 0.10 { level = 2u; }

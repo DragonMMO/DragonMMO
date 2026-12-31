@@ -1,6 +1,8 @@
 //! Everything that touches the graphics card. Nothing else in the project knows about wgpu.
 
 mod animals;
+mod bare;
+mod burn;
 mod fire;
 mod frame;
 mod gpu;
