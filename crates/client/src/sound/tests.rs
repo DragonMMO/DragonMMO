@@ -100,7 +100,7 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_MEAL_CAPTURE");
     let muted = Mix { levels: Levels { voice: 0.0, ..Default::default() }, ..Default::default() };
-    let meals = [(HATCHLING, 5), (ADULT, 1)];
+    let meals = [(HATCHLING, 5), (ADULT, 2)];
     let repeats = if recording.is_some() { 5 } else { 1 };
     for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
         let anatomy = Anatomy::new(mass);
@@ -203,6 +203,13 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     assert!(hear(&shown, eye).is_empty());
     shown.time = 45.0;
     assert!(hear(&shown, eye + DVec3::Z * 160.0).is_empty());
+    // Deer have no voice yet, but one hears them eat.
+    for s in &mut shown.sheep {
+        s.kind = Kind::Deer;
+        s.doing = Doing::Graze;
+    }
+    shown.time = 60.0;
+    assert_eq!(hear(&shown, eye), [Cue::Graze]);
 }
 
 #[test]

@@ -11,6 +11,7 @@
     ram: 90.0,
     ewe: 70.0,
     lamb: 18.0,
+    deer: 110.0,
     struggles: 1.3,     // seconds that a caught one still kicks
     deadly: 9.0,        // metres per second at which it hits the ground
     roasts: 0.7,        // seconds in the middle of the fire until it is well done. After twice that it is burnt

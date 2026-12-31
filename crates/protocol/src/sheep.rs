@@ -1,4 +1,4 @@
-//! What clients get to see of a sheep.
+//! What clients get to see of a sheep, or of a deer. Deer live just like sheep, so they are one of their kinds.
 
 use std::f32::consts::{PI, TAU};
 
@@ -12,18 +12,34 @@ pub enum Kind {
     Ram,
     Ewe,
     Lamb,
+    Deer,
 }
 
-/// How long a lamb is, compared with an adult.
+/// How long a lamb and a deer are, compared with an adult sheep.
 pub const LAMB: f32 = 0.56;
-/// Metres from the hooves of an adult to the middle of its trunk, and from there to its skin.
-pub const MIDDLE: f32 = 0.57;
-pub const THICK: f32 = 0.25;
+pub const DEER: f32 = 1.25;
+/// Metres from the hooves to the middle of the trunk, and from there to its skin, for an adult sheep and for a deer.
+const MIDDLE: [f32; 2] = [0.57, 0.78];
+const THICK: [f32; 2] = [0.25, 0.23];
 
 impl Kind {
-    /// Compared with an adult.
+    /// Compared with an adult sheep.
     pub fn size(self) -> f32 {
-        if self == Self::Lamb { LAMB } else { 1.0 }
+        match self {
+            Self::Ram | Self::Ewe => 1.0,
+            Self::Lamb => LAMB,
+            Self::Deer => DEER,
+        }
+    }
+
+    /// Metres from its hooves to the middle of its trunk.
+    pub fn middle(self) -> f32 {
+        if self == Self::Deer { MIDDLE[1] } else { MIDDLE[0] * self.size() }
+    }
+
+    /// Metres from there to its skin.
+    pub fn thick(self) -> f32 {
+        if self == Self::Deer { THICK[1] } else { THICK[0] * self.size() }
     }
 }
 
@@ -49,6 +65,9 @@ pub struct Loose {
     /// How much of it has slid into a throat, from 0 to 1. Its head goes first.
     pub gone: f32,
 }
+
+/// Where its nose and its tail are, from the middle of its trunk to its back, when it slides down a throat.
+pub const ENDS: [f32; 2] = [-1.05, 0.90];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sheep {
@@ -87,7 +106,7 @@ impl Sheep {
 
     /// The middle of its trunk.
     pub fn middle(&self) -> DVec3 {
-        self.position + (self.turned() * Vec3::Y * (MIDDLE * self.kind.size())).as_dvec3()
+        self.position + (self.turned() * Vec3::Y * self.kind.middle()).as_dvec3()
     }
 
     pub fn blend(&self, now: &Self, t: f64) -> Self {

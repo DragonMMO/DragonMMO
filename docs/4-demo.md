@@ -2,7 +2,7 @@
 
 **One dragon, one island, from first glide to ruling the peak.**
 
-This is the current plan, not a contract. Flying and the island exist. Almost everything about needs, fighting and life besides the sheep is [assumed or open](7-decisions.md).
+This is the current plan, not a contract. Flying and the island exist. Almost everything about needs, fighting and life besides the sheep and deer is [assumed or open](7-decisions.md).
 
 ## The experience
 
@@ -35,8 +35,9 @@ Works today:
 - One dragon species with every age from hatchling to adult. For now a key changes the age
 - Flying, gliding, diving, landing, walking and swimming
 - Flocks of sheep on the meadows. They graze, look up when a dragon comes near, run from it, and go home when it is gone
+- Herds of four to six deer in clearings and open woods. They live like the sheep, are a little bigger, and fill a dragon more
 - Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
-- Hunger, and hunting sheep: snatch them from the ground or out of the air, toast them, eat them in flight
+- Hunger, and hunting sheep and deer: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
 - A fireball that you charge, and that bursts, burns the land and hurts whoever is near
 - Day and night, clouds, and a wind that moves plants and waves but no dragon

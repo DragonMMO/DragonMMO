@@ -132,6 +132,53 @@ pub(crate) fn decode(bytes: &[u8], side: usize, format: Format) -> Result<Pictur
     Ok(picture)
 }
 
+/// Adds a simpler shape that came with a model. It must have the same bones.
+pub(crate) fn stack(whole: &mut Skin, level: Skin) -> Result<(), Box<dyn Error>> {
+    if whole.bones.is_empty() {
+        (whole.bones, whole.materials) = (level.bones, level.materials);
+    } else if !whole.bones.iter().zip(&level.bones).all(|(a, b)| a.name == b.name && a.at.distance(b.at) < 1e-4) {
+        return Err("it has other bones".into());
+    }
+    let (corner, first) = (whole.corners.len() as u32, whole.indices.len() as u32);
+    whole.parts.push(Part { material: 0, first, count: level.indices.len() as u32 });
+    whole.indices.extend(level.indices.iter().map(|i| corner + i));
+    whole.corners.extend(level.corners);
+    Ok(())
+}
+
+/// Takes the pictures out of a model that has them inside.
+pub(crate) fn pictures(bytes: &[u8], assets: &Path, name: &str, side: usize) -> Result<(), Box<dyn Error>> {
+    for (what, format) in [("color", Format::Color), ("normal", Format::Normal), ("surface", Format::Data)] {
+        let mut picture = decode(image(bytes, what)?, side, format)?;
+        if what == "surface" {
+            // Red holds nothing in these files, and nothing on an animal is metal.
+            picture.pixels.iter_mut().for_each(|pixel| (pixel[0], pixel[2]) = (255.0, 0.0));
+        }
+        let packed = picture.pack(format);
+        let path = assets.join("textures").join(format!("{name}_{what}.tex"));
+        fs::write(&path, packed.to_bytes())?;
+        println!("{}: {}x{}", path.display(), packed.width, packed.height);
+    }
+    Ok(())
+}
+
+/// One of the pictures inside a model.
+fn image<'a>(bytes: &'a [u8], what: &str) -> Result<&'a [u8], Box<dyn Error>> {
+    let length = u32::from_le_bytes(bytes.get(12..16).ok_or("too short")?.try_into()?) as usize;
+    let json: Value = serde_json::from_slice(bytes.get(20..20 + length).ok_or("too short")?)?;
+    let material = &json["materials"][0];
+    let texture = match what {
+        "color" => &material["pbrMetallicRoughness"]["baseColorTexture"],
+        "normal" => &material["normalTexture"],
+        _ => &material["pbrMetallicRoughness"]["metallicRoughnessTexture"],
+    };
+    let number = |value: &Value| value.as_u64().map(|x| x as usize).ok_or_else(|| format!("the picture {what} is missing"));
+    let source = number(&json["textures"][number(&texture["index"])?]["source"])?;
+    let view = &json["bufferViews"][number(&json["images"][source]["bufferView"])?];
+    let start = 28 + length + view["byteOffset"].as_u64().unwrap_or(0) as usize;
+    Ok(bytes.get(start..start + number(&view["byteLength"])?).ok_or("too short")?)
+}
+
 /// The numbers of an accessor, as many for each entry as it has.
 struct Reader<'a> {
     json: &'a Value,

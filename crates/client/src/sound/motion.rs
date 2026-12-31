@@ -404,8 +404,9 @@ impl Track {
             if change == 0.0 {
                 return;
             }
-            // By the last close the food is already sliding down the throat.
-            let chewing = snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
+            // From the first gulp on, the jaws only close behind the food. And after each bite they press once more, softly.
+            let chewing = now.pose.gulp == 0.0
+                && snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
             if !chewing {
                 self.jaw_rise = 0.0;
                 return;
@@ -414,7 +415,7 @@ impl Track {
                 self.jaw_rise += change;
                 return;
             }
-            if std::mem::take(&mut self.jaw_rise) < 0.07 {
+            if std::mem::take(&mut self.jaw_rise) < 0.12 {
                 return;
             }
             (Cue::Chomp, 0.52, 0.35)

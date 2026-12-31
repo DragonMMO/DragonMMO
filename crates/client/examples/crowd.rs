@@ -284,7 +284,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         let fires = game.fires(&shown, &dragons);
         game.throws(&shown, &dragons);
         next = table.took(tick, "fires", next);
-        let sheep = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
+        let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
         let trout = game.trout(TICK as f32, &shown, camera.eye);
         next = table.took(tick, "trout", next);
@@ -301,6 +301,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
             weather: &game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            deer: &deer,
             trout: &trout,
             fires: &fires,
             burns: Some(&game.burns),

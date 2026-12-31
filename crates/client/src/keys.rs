@@ -13,8 +13,8 @@ const HELP: [&[&str]; 2] = [
     &[
         "Mouse\twhere to go (click to start, Esc to stop)",
         "Left Alt\tlook around, or at your opponent, and fly on as before",
-        "E in the air\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
-        "E with a sheep\thold to eat it, tap to drop it or to toss it up",
+        "E in the air\thold and fly low over a sheep or a deer to grab it, keep holding to eat it, release to carry it",
+        "E with a catch\thold to eat it, tap to drop it or to toss it up",
         "E close to a dragon\thold to grab it, in the air or on the ground, and let go to get away",
         "    from behind\tyou hang on its back: that costs stamina, but bites need no rest",
         "    from the front\tyou hold each other, and fall together in the air",

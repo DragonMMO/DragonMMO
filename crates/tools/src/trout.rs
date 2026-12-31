@@ -8,12 +8,10 @@ use std::path::Path;
 
 use glam::Vec3;
 use rig::trout::{FINS, LENGTH, MIDDLE};
-use serde_json::Value;
 use world::model::{pack_normal, unpack_normal};
-use world::skin::{Corner, Part, Shape, Skin};
-use world::texture::Format;
+use world::skin::{Corner, Shape, Skin};
 
-use crate::animals::{Animal, decode, skin};
+use crate::animals::{Animal, pictures, skin, stack};
 
 /// The full model, and what stands in for it farther away.
 const LEVELS: [&str; 3] = ["copperfin_trout_lod0", "copperfin_trout_lod1", "copperfin_trout_lod2"];
@@ -41,16 +39,8 @@ pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
         // Simpler shapes are a little shorter, but their bones are the same.
         let scale = *scale.get_or_insert_with(|| LENGTH / long(&level));
         fit(&mut level, scale)?;
-        if whole.bones.is_empty() {
-            (whole.bones, whole.materials) = (level.bones, level.materials);
-        } else if !whole.bones.iter().zip(&level.bones).all(|(a, b)| a.name == b.name && a.at.distance(b.at) < 1e-4) {
-            return Err(format!("{name} has other bones").into());
-        }
-        let (corner, first) = (whole.corners.len() as u32, whole.indices.len() as u32);
-        whole.parts.push(Part { material: 0, first, count: level.indices.len() as u32 });
-        whole.indices.extend(level.indices.iter().map(|i| corner + i));
-        whole.corners.extend(level.corners);
         println!("{name}: {} triangles", level.indices.len() / 3);
+        stack(&mut whole, level).map_err(|why| format!("{name}: {why}"))?;
     }
     whole.female = whole.corners.iter().map(|corner| Shape { position: corner.position, normal: corner.normal }).collect();
     whole.young = whole.female.clone();
@@ -58,36 +48,7 @@ pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
     fs::write(&path, whole.to_bytes())?;
     println!("{}: {} bones, {} corners", path.display(), whole.bones.len(), whole.corners.len());
 
-    let bytes = read(LEVELS[0])?;
-    for (what, format) in [("color", Format::Color), ("normal", Format::Normal), ("surface", Format::Data)] {
-        let mut picture = decode(image(&bytes, what)?, SIDE, format)?;
-        if what == "surface" {
-            // Red holds nothing in this file, and nothing on an animal is metal.
-            picture.pixels.iter_mut().for_each(|pixel| (pixel[0], pixel[2]) = (255.0, 0.0));
-        }
-        let packed = picture.pack(format);
-        let path = assets.join("textures").join(format!("trout_{what}.tex"));
-        fs::write(&path, packed.to_bytes())?;
-        println!("{}: {}x{}", path.display(), packed.width, packed.height);
-    }
-    Ok(())
-}
-
-/// One of the pictures inside a model.
-fn image<'a>(bytes: &'a [u8], what: &str) -> Result<&'a [u8], Box<dyn Error>> {
-    let length = u32::from_le_bytes(bytes.get(12..16).ok_or("too short")?.try_into()?) as usize;
-    let json: Value = serde_json::from_slice(bytes.get(20..20 + length).ok_or("too short")?)?;
-    let material = &json["materials"][0];
-    let texture = match what {
-        "color" => &material["pbrMetallicRoughness"]["baseColorTexture"],
-        "normal" => &material["normalTexture"],
-        _ => &material["pbrMetallicRoughness"]["metallicRoughnessTexture"],
-    };
-    let number = |value: &Value| value.as_u64().map(|x| x as usize).ok_or_else(|| format!("the picture {what} is missing"));
-    let source = number(&json["textures"][number(&texture["index"])?]["source"])?;
-    let view = &json["bufferViews"][number(&json["images"][source]["bufferView"])?];
-    let start = 28 + length + view["byteOffset"].as_u64().unwrap_or(0) as usize;
-    Ok(bytes.get(start..start + number(&view["byteLength"])?).ok_or("too short")?)
+    pictures(&read(LEVELS[0])?, assets, "trout", SIDE)
 }
 
 /// Degrees between two triangles that still look like one round surface. The edges of fins are sharper.

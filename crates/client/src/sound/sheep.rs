@@ -1,4 +1,5 @@
 //! The flock shares pauses between calls and bites. Only the nearest runners need individual steps.
+//! Deer eat and run like sheep, but they have no voice until there are recordings of their own.
 
 use std::collections::HashMap;
 
@@ -30,6 +31,7 @@ fn pitch(kind: Kind) -> f32 {
         Kind::Ram => 0.78,
         Kind::Ewe => 1.0,
         Kind::Lamb => 1.18,
+        Kind::Deer => 0.88,
     }
 }
 
@@ -40,13 +42,13 @@ impl Flock {
         // One that a dragon carries off still calls for a moment.
         let lives = |s: &&Sheep| s.loose.is_none_or(|loose| loose.alive);
         let nearby = shown.sheep.iter().filter(lives).filter(|s| distance(s) < 150.0 * 150.0);
-        let running = nearby.clone().filter(|s| s.doing == Doing::Flee).min_by(|a, b| distance(a).total_cmp(&distance(b)));
+        let voices = nearby.clone().filter(|s| s.kind != Kind::Deer);
+        let running = voices.clone().filter(|s| s.doing == Doing::Flee).min_by(|a, b| distance(a).total_cmp(&distance(b)));
         let alarm = running.is_some() && !self.fleeing && time >= self.next_alarm;
         self.fleeing = running.is_some();
         if alarm || time >= self.next_call {
             // Pick among the closer voices so that a distant flock can't mask a neighbour.
-            let caller =
-                running.or_else(|| nearby.clone().min_by_key(|s| ((distance(s) + 100.0) * f64::from(0.25 + events.random())) as u64));
+            let caller = running.or_else(|| voices.min_by_key(|s| ((distance(s) + 100.0) * f64::from(0.25 + events.random())) as u64));
             if let Some(s) = caller {
                 let (cue, rate) = if s.kind == Kind::Lamb { (Cue::Lamb, 1.0) } else { (Cue::Bleat, pitch(s.kind)) };
                 let source = Source::Sheep { at: s.position + DVec3::Y * 0.8, call: true };

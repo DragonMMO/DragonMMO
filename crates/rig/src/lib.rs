@@ -9,7 +9,7 @@ pub mod cast;
 pub mod clash;
 pub mod crash;
 mod legs;
-mod limp;
+pub mod limp;
 pub mod sheep;
 pub mod trout;
 mod wings;
@@ -17,9 +17,10 @@ mod wings;
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::lerp;
 use flight::anatomy::{Anatomy, CHEST, LEGS, MODEL, PELVIS, ROOT, SKULL};
-use flight::grasp::bitten;
+use flight::grasp::{SNOUT, bitten};
 use flight::tree::Places;
 use flight::{Dragon, Limb, Mode, Pose};
+use limp::{Held, Jaws};
 use world::skin::Bone;
 
 /// Bones along the back, the two bodies that they are between, and how near they are to the second.
@@ -53,8 +54,6 @@ const MOUTH: [&str; 4] = ["jaw", "tongue_01", "tongue_02", "tongue_03"];
 const SHUT: f32 = 0.20;
 /// How much thicker a gulp of water makes the throat.
 const GULP: f32 = 0.13;
-/// Radians that the middle of the wide open mouth points below the way of the head.
-const SNOUT: f32 = 0.47;
 /// Bones that raise the head for breath: their places in `BACK`, and their share of the turn.
 const RAISE: [(usize, f32); 3] = [(8, 0.15), (9, 0.38), (10, 0.68)];
 
@@ -245,21 +244,26 @@ impl Rig {
         if pose.gulp <= 0.0 && strong < 1e-3 {
             return;
         }
-        // The same meal is large for a small neck.
-        let wide = if pose.gulp > 0.0 { (0.30 / anatomy.size).min(0.40) } else { 0.0 };
+        // The same meal is large for a small neck, and fills more of it.
+        let wide = if pose.gulp > 0.0 { (0.62 / anatomy.size).clamp(0.40, 0.48) } else { 0.0 };
+        let long = lerp(0.17, 0.25, anatomy.young());
         for i in 5..=10 {
             let down = (10 - i) as f32 / 5.0;
-            let near = (down - lerp(-0.5, 1.5, pose.gulp)) / 0.24;
+            let near = (down - lerp(-0.40, 1.45, pose.gulp)) / long;
+            // Behind the lump the neck draws together and pushes it on.
+            let lump = wide * lerp(1.12, 0.78, down) * ((-near * near).exp() - 0.22 * (-(near + 1.8) * (near + 1.8)).exp());
             let wave = (0.5 + 0.5 * (std::f32::consts::TAU * (gulps - 0.85 * down)).cos()).powi(2);
             let water = GULP * strong * lerp(1.0, 0.45, down) * wave;
-            let much = wide * (-near * near).exp() + water;
+            let much = lump + water;
             let [bone, next] = [self.back[i], if i == 10 { self.head[0] } else { self.back[i + 1] }];
             let along = (rest[next] - rest[bone]).normalize();
             // Thicker all around, and as long as before.
             let thicker =
                 Mat3A::from_diagonal(Vec3::splat(1.0 + much)) - Mat3A::from_cols(along * along.x, along * along.y, along * along.z) * much;
             let turn = bones[bone].matrix3 * thicker;
-            bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at - turn * rest[bone] };
+            // The spine doesn't give way, so a lump comes out at the throat.
+            let throat = along.cross(Vec3A::X) * (if i == 10 { 0.5 } else { 1.0 } * lump * lerp(0.21, 0.33, down));
+            bones[bone] = Affine3A { matrix3: turn, translation: placed[bone].at + bones[bone].matrix3 * throat - turn * rest[bone] };
         }
     }
 
@@ -303,6 +307,28 @@ impl Rig {
                 at(paw, sole).into()
             }
         }
+    }
+
+    /// The same for what hangs there, from where the simulation has it.
+    pub fn held(&self, anatomy: &Anatomy, bones: &[Affine3A], pose: &Pose, limb: Limb) -> Held {
+        let at = self.hold(anatomy, bones, limb);
+        let jaws = (limb == Limb::Jaws).then(|| {
+            let [head, jaw] = [self.head[0], self.mouth[0]].map(|bone| Quat::from_mat3a(&(bones[bone].matrix3 / anatomy.size)).normalize());
+            let turned = head.inverse() * jaw;
+            let middle = head * Quat::from_rotation_x(-SNOUT);
+            let bone = self.mouth[0];
+            let joint = bones[bone].transform_point3a(self.rest[bone] + self.young[bone] * anatomy.young());
+            Jaws {
+                at: pose.position + at.as_dvec3(),
+                joint: pose.position + joint.as_dvec3(),
+                out: middle * Vec3::NEG_Z,
+                up: middle * Vec3::Y,
+                shut: 2.0 * turned.x.atan2(turned.w),
+                size: anatomy.size,
+                young: anatomy.young(),
+            }
+        });
+        Held { shift: at - pose.hold(anatomy, limb).0, jaws }
     }
 
     /// Between the jaws at the tip of the tongue, where breath comes out. From the position of the dragon.

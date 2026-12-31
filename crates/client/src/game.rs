@@ -8,6 +8,7 @@ use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
 use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
 use protocol::fireball::Struck;
+use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Rings, Scene};
@@ -68,7 +69,7 @@ pub struct Game {
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
-    sheep: rig::sheep::Rig,
+    sheep: rig::sheep::Rigs,
     /// What is left of the last picture of each sheep.
     flocks: HashMap<EntityId, rig::sheep::Motion>,
     trout: rig::trout::Rig,
@@ -114,7 +115,7 @@ impl Game {
         let family = family(assets, &island)?;
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
-        let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
+        let sheep = rig::sheep::Rigs::load(&assets.join("models"))?;
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, numbers);
@@ -352,25 +353,26 @@ impl Game {
         self.family.show(&self.rig, eye, seconds).into_iter().map(drawn)
     }
 
-    /// The sheep that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
+    /// The sheep and the deer that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
     /// simulation come first.
-    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, drawn_dragons: &[render::Animal], eye: DVec3) -> Vec<render::Animal> {
+    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, drawn_dragons: &[render::Animal], eye: DVec3) -> [Vec<render::Animal>; 2] {
         let near: Vec<_> = shown.sheep.iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN).collect();
         self.flocks.retain(|id, _| near.iter().any(|sheep| sheep.id == *id));
         let island = &self.scene.island;
-        let show = |sheep: &protocol::Sheep| {
+        let mut show = |sheep: &protocol::Sheep| {
             let motion = self.flocks.entry(sheep.id).or_default();
             // The young have other necks and paws than their bodies in the simulation.
             let held = sheep.loose.and_then(|loose| loose.held).and_then(|(by, limb)| {
                 let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
                 let anatomy = &self.shown.get(&by)?.0;
-                Some(self.rig.hold(anatomy, &own.bones, limb) - dragon.pose.hold(anatomy, limb).0)
+                Some(self.rig.held(anatomy, &own.bones, &dragon.pose, limb))
             });
-            drawn(self.sheep.show(sheep, motion, seconds, held, |p| island.floor(p)))
+            drawn(self.sheep.of(sheep.kind).show(sheep, motion, seconds, held, |p| island.floor(p)))
         };
-        let herd = near.into_iter().map(show).collect();
+        let (deer, sheep): (Vec<_>, Vec<_>) = near.into_iter().partition(|sheep| sheep.kind == Kind::Deer);
+        let herds = [sheep, deer].map(|all| all.into_iter().map(&mut show).collect());
         self.sounds.sheep(shown, eye, &self.flocks);
-        herd
+        herds
     }
 
     /// The trout that are near enough to see. Where one touches the surface, that moves.
