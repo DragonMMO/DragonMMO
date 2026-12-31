@@ -259,7 +259,7 @@ def body(S, p, n, sd, form=""):
     streak = gauss(B.h[:, 2] - np.interp(f, [0, .2, .39, .6, .85], [.02, .075, .118, .100, .078]), .020 + .02 * np.abs(n2)) * (B.part == 4) * ss(.95, .75, f)
     c = mix(c, SPINE * .9, (streak * (.45 if young else .85 if fem else .70))[:, None])
     c = mix(c, OCHRE, (.50 * gauss(np.linalg.norm((B.h - V(.17, .17, .02)) * [1, .8, 1.2], axis=1), .085) * ss(-.2, .5, n3 + .2) * (B.part >= 4))[:, None])
-    if young: c = mix(c, mix(MOSS, BELLY, .5), (.70 * gauss(B.eye - 1.62, .30) * (B.part >= 4) * ss(1.35, .85, (B.h[:, 2] - shape.EYE_C[2]) / shape.EYE_R))[:, None]); c = mix(c, SPINE * .55, (.90 * gauss(np.maximum(B.eye - 1.08, 0), .16) * (B.part >= 4))[:, None])   # pale ring, dark lid line
+    if young: c = mix(c, mix(MOSS, BELLY, .5), (.30 * gauss(B.eye - 2.1, .40) * (B.part >= 4) * ss(-.2, -1.2, (B.h[:, 2] - shape.EYE_C[2]) / shape.EYE_R))[:, None]); c = mix(c, SPINE * .75, (.72 * gauss(np.maximum(B.eye - 1.08, 0), .42) * (B.part >= 4))[:, None])   # a little pale below the eye, dark lids
     else: c = mix(c, SPINE * .8, (.80 * gauss(np.maximum(B.eye - 1.05, 0), .55) * (B.part >= 4))[:, None])
     # scale by scale: value and hue shift, worn pale rims, dark skin between
     k = (1 + (.22 if young else .34) * (rnd - .5) + .10 * n3)[:, None]
@@ -280,7 +280,7 @@ def body(S, p, n, sd, form=""):
     cm = mix(mix(col(.60, .30, .27), col(.44, .15, .15), ss(-.3, .5, mid)[:, None]) if not young else mix(col(.80, .47, .43), col(.68, .32, .31), ss(-.3, .5, mid)[:, None]), col(.13, .035, .04), (dep * .9)[:, None])
     c = mix(c, cm, M[:, None])
     lid = gauss(B.eye - 1.0, .10) * (B.part >= 4); c = mix(c, col(.03, .035, .025), (lid * .85)[:, None])
-    c = mix(c, col(.02, .02, .018), (ss(1.10, .98, B.eye) * (B.part >= 4))[:, None])
+    c = mix(c, col(.085, .075, .050) if young else col(.02, .02, .018), (ss(1.10, .98, B.eye) * (B.part >= 4))[:, None])
     nos = ss(.024, .012, np.linalg.norm((B.h - V(.066, .902, .063)) * [1, .85, 1.25], axis=1)); c = mix(c, col(.03, .025, .02), (nos * .9)[:, None])
     # ---- roughness
     ro = mix(.53 + .16 * gap - .08 * rim + .07 * fine, .50 + .10 * (1 - ss(0, .15, fr)), m) + .05 * n3
@@ -396,16 +396,26 @@ def tongue(p, uv, form=""):
     return .0010 * n1 + .0011 * n3, np.clip(c, 0, 1), np.clip(.27 + .08 * n1, .1, .6)
 
 
+PUPIL = {"Baby": .090}                                           # half width of the pupil, .036 on the adults. grow.py and the game squeeze the pictures by it
+
+
 def eye(res=1024, form=""):
-    """Polar map around the pupil: slit pupil, fibrous amber iris, dark rim. The hatchling's pupil is wide and its iris fills the eye. Hers is gold and green."""
+    """Polar map around the pupil: slit pupil, fibrous amber iris, dark rim. The hatchling's pupil is wider and its iris darker, with a net of brown. Hers is gold and green."""
     young, fem = form == "Baby", form == "Female"
     y, x = np.mgrid[0:res, 0:res]; x = (x + .5) / res * 2 - 1; y = (y + .5) / res * 2 - 1
     r = np.hypot(x, y); a = np.arctan2(y, x); q = np.c_[np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * 5].astype(np.float32)
     f1, f2, f3 = (fbm(q * [k, k, z], 2.2, 4, .6, s, True).reshape(res, res) for k, z, s in ((3.0, .8, 161), (7.0, 1.2, 163), (1.0, 3.0, 165)))
-    I = .385 if young else .285; t = r / I
-    sl = np.sqrt((x / ((.150 if young else .036) * (1 + (.03 if young else .1) * f3))) ** 2 + (y / .215) ** 2)
-    pup = ss(1.06, .96, sl) if young else ss(1.12, .92, sl); halo = ss(1.5 if young else 3.4, 1.0, sl)
-    iris = mix(col(.98, .74, .16), col(.90, .44, .05), ss(.5, 1.0, t)[..., None]) if young else mix(col(.92, .74, .20), col(.42, .58, .16), ss(.40, 1.0, t)[..., None]) if fem else mix(col(.93, .62, .10), col(.80, .27, .03), ss(.35, 1.0, t)[..., None]); iris = mix(iris, col(.98, .83, .28), (halo * .75)[..., None])
-    iris = iris * (.74 + .30 * f1 + .16 * f2)[..., None]; iris = iris * (1 - .80 * ss(.80, 1.0, t))[..., None]
+    I = .345 if young else .285; t = r / I
+    sl = np.sqrt((x / (PUPIL.get(form, .036) * (1 + (.02 if young else .1) * f3))) ** 2 + (y / .215) ** 2)
+    pup = ss(1.05, .97, sl) if young else ss(1.12, .92, sl); halo = ss(1.45 if young else 3.4, 1.0, sl)
+    if young:                                                   # gold near the pupil, brown outside, threads that run outwards and a dark net between them
+        f4, f5 = (fbm(q * [k, k, z], 2.2, 3, .55, s, True).reshape(res, res) for k, z, s in ((13.0, 1.6, 167), (4.0, 5.0, 169))); g1, g2, g4, g5 = ((f - .63) / .16 for f in (f1, f2, f4, f5))
+        iris = mix(col(.70, .49, .16), col(.52, .33, .10), ss(.35, .95, t + .06 * g1)[..., None])
+        iris = mix(iris, col(.20, .12, .05), (.75 * ss(.1, 1.5, .7 * g5 + .5 * g2 + .3 * g1) * ss(.30, .60, t))[..., None])
+        iris = iris * np.clip(1 + .13 * g1 + .17 * g2 + .17 * g4, .45, 1.6)[..., None]; iris = mix(iris, col(.72, .56, .26), (halo ** 2 * .45)[..., None])
+        iris = mix(iris, col(.09, .06, .03), ss(.78, 1.0, t + .025 * g1 + .015 * g2)[..., None])
+    else:
+        iris = mix(col(.92, .74, .20), col(.42, .58, .16), ss(.40, 1.0, t)[..., None]) if fem else mix(col(.93, .62, .10), col(.80, .27, .03), ss(.35, 1.0, t)[..., None]); iris = mix(iris, col(.98, .83, .28), (halo * .75)[..., None])
+        iris = iris * (.74 + .30 * f1 + .16 * f2)[..., None]; iris = iris * (1 - .80 * ss(.80, 1.0, t))[..., None]
     c = mix(iris, mix(col(.17, .15, .07), col(.32, .12, .08), ss(.35, .9, r)[..., None]) * (1 + .3 * f3)[..., None], ss(.97, 1.03, t)[..., None])
     return np.clip(c * (1 - pup)[..., None] + .004, 0, 1)

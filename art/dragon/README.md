@@ -32,7 +32,7 @@ To grow a female, use `DragonFemale.glb` and its textures as the adult in the sa
 
 An engine that cannot move rest joints can use `DragonGrowth.glb` instead. In a bent neck or tail the skin is then up to 6 mm off at hatchling size.
 
-Eyes: the pupil is 0.036 of the texture wide (half width) on both adults and 0.150 on the hatchling. A plain blend gives a soft-edged pupil in between; `Dragon.blend` shows how to keep it sharp.
+Eyes: the pupil is 0.036 of the texture wide (half width) on both adults and 0.090 on the hatchling. A plain blend gives a soft-edged pupil in between; `Dragon.blend` shows how to keep it sharp.
 
 ## Notes
 

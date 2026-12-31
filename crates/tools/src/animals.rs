@@ -33,7 +33,7 @@ pub const DRAGON: Animal = Animal {
     name: "dragon",
     kinds: [("Dragon", "dragon"), ("DragonFemale", "dragon_female"), ("DragonBaby", "dragon_young")],
     materials: &[("Body", "body", 2048), ("Head", "head", 2048), ("Wing", "wing", 2048), ("Hard", "hard", 1024), ("Eye", "eye", 512)],
-    pupils: [0.036, 0.150],
+    pupils: [0.036, 0.090],
     // It weighs 5 of 1000 kg.
     small: 0.170_998,
     levels: &[],

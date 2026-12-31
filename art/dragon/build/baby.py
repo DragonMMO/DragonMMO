@@ -38,7 +38,7 @@ def anatomy(g):
             out.append((n, *q, w))
         return out
     g.update(FORM="Baby", LID=(-4, .93, .78, .70), TRUNK=T, _TS=spline(T, g["_TN"]), HEAD_S=1.30 * HEAD_K, HEAD_ORG=o + V(0, .04, .02), JAW_HINGE=V(0, .060, -.040),
-             EYE_C=V(.166, .310, .082), EYE_R=.0830, EYE_DIR=unit(V(.78, .62, .07)), toe_specs=toe_specs, lip_curve=lambda: spline(LIPS, 12), jaw_curve=lambda: spline(JAWS, 12), build=lambda S=None: build(g))
+             EYE_C=V(.166, .310, .082), EYE_R=.0800, EYE_DIR=unit(V(.78, .62, .07)), toe_specs=toe_specs, lip_curve=lambda: spline(LIPS, 12), jaw_curve=lambda: spline(JAWS, 12), build=lambda S=None: build(g))
 
 
 def build(g):
@@ -103,7 +103,7 @@ def head(S, g):
     S.ell(H(.052, .580, .024), (.024, .032, .020), fwd=(.35, 1, -.45), k=.022)
     S.ell(H(.068, .590, .026), (.018, .020, .0115), fwd=(.40, 1, .45), k=.012, op=1)
     S.sweep([(0, .24, -.082, .124, .060, .06), (0, .35, -.074, .112, .052, .06), (0, .45, -.068, .094, .042, .06), (0, .53, -.074, .074, .036, .06), (0, .575, -.068, .038, .024, .05)], k=.012, op=1)
-    # eyes: large, round, open
+    # eyes: large and round. assemble.py lets the lids down over them
     c, r, d = g["EYE_C"], g["EYE_R"], g["EYE_DIR"]
     side = unit(np.cross(d, V(0, 0, 1))); up = np.cross(side, d); side = -side if side[1] < 0 else side
     S.ell(c - d * .004, (r * 1.13, r * 1.15, r * 1.12), fwd=side, up=d, k=.050)
@@ -111,7 +111,7 @@ def head(S, g):
     S.almond(c + d * r * 1.1, u, v, d, r * .93, r * .78, r * .70, r * 1.0, k=.007)
     S.ell(c, (r * 1.01,) * 3, k=.001, op=1)
     arc = [c + d * r * .62 + (u * np.cos(t) * 1.04 + v * np.sin(t) * .96) * r * 1.30 for t in np.linspace(np.radians(25), np.radians(155), 6)]
-    S.chain([(*q, .001) for q in arc], k=0, n=3, op=3, amp=-.0045, w=.0075)
+    S.chain([(*q, .001) for q in arc], k=0, n=3, op=3, amp=-.0075, w=.0080)
     S.g = 6
     S.chain([(*open_(V(x * .93, f, z - .030 - .012 * np.sin(np.pi * min(1, max(0, (f - .1) / .50))))), .034 + .012 * (1 - f)) for x, f, z in J[::4]], k=.035, n=2)
     S.chain([(*open_(V(x * .965, f, z - .011)), .0155) for x, f, z in J[::4]], k=.022, n=2)

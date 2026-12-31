@@ -183,6 +183,8 @@ def main():
     avg = (blur(H) / np.maximum(blur(cnt), 1e-3)).reshape(-1)[M.at]; sc = np.percentile(np.abs(h - avg), 95) + 1e-9
     cav = np.clip(1 + .30 * np.clip((h - avg) / sc, -1.4, .3), .4, 1)
     ao = np.clip(ao, 0, 1)
+    if form == "Baby" and name == "head":                       # its lids touch the ball, and what they hide there comes to light as it grows
+        far = lambda sh, q: np.linalg.norm(sh.head_inv(q) - sh.EYE_C, axis=1) / sh.EYE_R; b = forms.load("baby").shape; ao = np.maximum(ao, .62 * np.maximum(detail.ss(2.3, 1.7, far(shape, P)), detail.ss(1.6, 1.3, far(b, p))))
     c = c * (.45 + .55 * ao)[:, None] ** .8
     save(path("BaseColor"), M.finish(np.clip(c, 0, 1), pad))
     save(path("ORM"), M.finish(np.stack([np.clip(ao * cav, 0, 1), ro, np.zeros(len(ro))], 1), pad))

@@ -2,12 +2,13 @@
 import os
 import bpy
 import numpy as np
-import stage, parts, shape
+import stage, parts, shape, baby
 from field import unit
 from retopo_util import mirrored
 
 MX = np.array([-1, 1, 1], np.float32)
 SETS = ("Body", "Head", "Wing", "Hard", "Eye")
+UPPER, LOWER = 12, 5                                             # degrees that the hatchling's lids close
 
 
 def material(name, tex, trans=False, simple=None, form=None):
@@ -70,6 +71,16 @@ def eyelid(v):
     n = np.linalg.norm(q, axis=1); k = np.where((w > .08) & (n < 1.07 * R), 1.07 * R / n, 1); return e + q * k[:, None]
 
 
+def soft_lids(v):
+    """The hatchling's lids: both turn over the ball about the line from corner to corner, so they never cut into it. The upper one comes down over the top of the pupil. Left half only."""
+    e = shape.head_pt(shape.EYE_C); R = shape.EYE_R * shape.HEAD_S; M = shape.head_matrix()[0] / shape.HEAD_S; d = M @ shape.EYE_DIR; f, u = (M @ x for x in baby.eye_axes(shape.EYE_DIR, shape.LID[0]))
+    r = (v - e) / R; a, b, c = r @ f, r @ u, r @ d; s = lambda x0, x1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - x0) / (x1 - x0), 0, 1)); n = np.linalg.norm(r, axis=1)
+    t = np.degrees(np.arctan2(b, c)); near = s(1.55, 1.1, n) * s(-.5, 0, c + .5 * (b > 0)); up, lo = near * s(0, 52, t) * s(105, 54, t), near * s(0, -46, t) * s(-105, -50, t)
+    t = np.radians(t - up * (UPPER + 1.5 * np.clip(a, -1, 1)) + lo * LOWER)
+    hug = np.where((n > 1.02) & (n < 1.55), (1.02 + (n - 1.02) * (.35 + .65 * s(1.1, 1.55, n))) / np.maximum(n, .1), 1); hug = 1 + (hug - 1) * s(-.4, .1, c); k = np.hypot(b, c) * hug * (1 + .05 * up)   # and lie close to it, also in the corners
+    q = e + R * (np.outer(a * hug, f) + np.outer(k * np.sin(t), u) + np.outer(k * np.cos(t), d)); return np.where((up + lo + np.abs(hug - 1) > 0)[:, None], q, v)   # the rest stays exactly where it is, or the halves would not join
+
+
 def sink_horns(v, F, fid, t, names, depth=.045):
     """Push the open base ring of every horn into the skull so no rim shows."""
     v = v.copy(); C = F.ravel(); t = t[:, 1]; part = np.repeat(fid, F.shape[1])
@@ -88,7 +99,7 @@ def build(W, tex):
     d = np.load(os.path.join(W, "model.npz"))
     M = {n: material(n, tex, n == "Wing") for n in SETS}
     # skin: one closed surface, two texture sets
-    v = d["v"].astype(float) if shape.FORM == "Baby" else eyelid(d["v"].astype(float)); F = np.vstack([d["body_f"], d["head_f"]]); uv = np.vstack([d["body_uv"], d["head_uv"]])
+    v = (soft_lids if shape.FORM == "Baby" else eyelid)(d["v"].astype(float)); F = np.vstack([d["body_f"], d["head_f"]]); uv = np.vstack([d["body_uv"], d["head_uv"]])
     mi = np.r_[np.zeros(len(d["body_f"]), int), np.ones(len(d["head_f"]), int)]
     vf, Ff, mir = mirrored(v, F); uvr = flip(F, uv)[1]
     skin = obj("Dragon_Skin", vf, Ff, np.vstack([uv, uvr]), [M["Body"], M["Head"]], np.r_[mi, mi])

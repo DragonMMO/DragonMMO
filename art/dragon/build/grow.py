@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
-import stage, assemble, rig, shape, baby
+import stage, assemble, rig, shape, baby, detail
 OBS = ("Dragon_Skin", "Dragon_Tongue", "Dragon_Wings", "Dragon_Hard", "Dragon_Eye_L", "Dragon_Eye_R"); RIG = "Dragon_Rig"
 t0 = time.time(); log = lambda *a: print(f"[{time.time() - t0:5.1f}s]", *a, flush=True)
 
@@ -126,8 +126,8 @@ def blend_materials(TD, arm):
                         if isinstance(x, (int, float)): n.inputs[i].default_value = x
                         else: L(x, n.inputs[i])
                     return n.outputs[0]
-                x = math("SUBTRACT", sp.outputs[0], .5); ax = math("ABSOLUTE", x); R = .27; w = math("ADD", .036, math("MULTIPLY", val.outputs[0], .150 - .036))
-                for node, w0 in ((t, .036), (more[0], .036), (more[1], .150)):
+                x = math("SUBTRACT", sp.outputs[0], .5); ax = math("ABSOLUTE", x); R = .27; young = detail.PUPIL["Baby"]; w = math("ADD", .036, math("MULTIPLY", val.outputs[0], young - .036))
+                for node, w0 in ((t, .036), (more[0], .036), (more[1], young)):
                     k = math("DIVIDE", R - w0, math("SUBTRACT", R, w)); far = math("ADD", w0, math("MULTIPLY", math("SUBTRACT", ax, w), k)); inside = math("MULTIPLY", ax, math("DIVIDE", w0, w)); near = math("LESS_THAN", ax, w); beyond = math("GREATER_THAN", ax, R)
                     y = math("ADD", math("MULTIPLY", near, inside), math("MULTIPLY", math("SUBTRACT", 1, near), far)); y = math("ADD", math("MULTIPLY", beyond, ax), math("MULTIPLY", math("SUBTRACT", 1, beyond), y)); u = math("ADD", .5, math("MULTIPLY", y, math("SIGN", x)))
                     c = N.new("ShaderNodeCombineXYZ"); L(u, c.inputs[0]); L(sp.outputs[1], c.inputs[1]); L(c.outputs[0], node.inputs[0])
