@@ -35,6 +35,7 @@ Works today:
 - One dragon species with every age from hatchling to adult. For now a key changes the age
 - Flying, gliding, diving, landing, walking and swimming
 - Flocks of sheep on the meadows. They graze, look up when a dragon comes near, run from it, and go home when it is gone
+- Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
 - Hunger, and hunting sheep: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
 - Day and night, clouds, and a wind that moves plants and waves but no dragon
@@ -46,7 +47,7 @@ Proposed:
 - Growth by eating
 - Four ability slots: bite, claws, tail and breath
 - A nest where you rest, save and respawn
-- Two more kinds of AI: fish and one rival dragon
+- Fish as food, and one more kind of AI: a rival dragon
 
 ## Not in the demo
 

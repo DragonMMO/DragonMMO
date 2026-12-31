@@ -1,4 +1,5 @@
-//! Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks.
+//! Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks or the
+//! nose of a trout.
 //!
 //! Whoever draws a picture says in each one what touches the water. The rest follows from the time since then:
 //! the first ring runs away from there, more follow as long as it goes on, and after that the middle gets calm.
@@ -14,6 +15,11 @@ const GONE: f64 = 3.5;
 /// Metres from which nobody sees them.
 const FAR: f64 = 180.0;
 
+/// Metres per second. Longer waves are faster.
+fn speed(wide: f32) -> f32 {
+    1.25 * wide.sqrt()
+}
+
 /// The rings around one place.
 #[derive(Clone, Copy, Debug)]
 struct Ring {
@@ -22,7 +28,8 @@ struct Ring {
     /// Metres from one wave to the next, and how steep they are.
     wide: f32,
     steep: f32,
-    /// When it began, and when something last touched the water there.
+    /// When it began, and when something last touched the water there. After a splash the water goes on by itself,
+    /// so that is a little later.
     from: f64,
     last: f64,
 }
@@ -44,9 +51,20 @@ impl Rings {
         }
     }
 
+    /// Something breaks the surface for a moment. That is enough for a few waves, however short it is.
+    pub fn splash(&mut self, who: u64, at: DVec3, size: f32, strong: f32, time: f64) {
+        let (wide, steep) = (0.9 * size, 0.42 * strong);
+        let last = time + f64::from(2.4 * wide / speed(wide));
+        let same = |ring: &&mut Ring| ring.who == who && time < ring.last && ring.at.distance(at) < f64::from(2.0 * size);
+        match self.0.iter_mut().find(same) {
+            Some(ring) => (ring.last, ring.steep) = (last, ring.steep.max(steep)),
+            None => self.0.push(Ring { who, at, wide, steep, from: time, last }),
+        }
+    }
+
     /// Forgets what is long over. Time can also go back, when someone loads a save.
     pub fn pass(&mut self, time: f64) {
-        self.0.retain(|ring| (0.0..GONE).contains(&(time - ring.last)));
+        self.0.retain(|ring| time >= ring.from && time - ring.last < GONE);
     }
 
     /// As `rings.wgsl` reads them.
@@ -58,10 +76,8 @@ impl Rings {
         for ring in near {
             let [since, over] = [time - ring.from, (time - ring.last - OVER).max(0.0)].map(|t| t as f32);
             let left = smoothstep((GONE - OVER) as f32, 0.6, over) * smoothstep(FAR as f32, 0.6 * FAR as f32, ring.at.distance(eye) as f32);
-            // Longer waves are faster.
-            let speed = 1.25 * ring.wide.sqrt();
             all.push(Vec4::new(ring.at.x as f32, ring.at.z as f32, ring.wide, ring.steep * left));
-            all.push(Vec4::new(since, over, speed, 0.0));
+            all.push(Vec4::new(since, over, speed(ring.wide), 0.0));
         }
         all
     }
@@ -73,6 +89,23 @@ pub(crate) const BYTES: u64 = 16 * (1 + 2 * MOST as u64);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_short_splash_makes_a_few_waves() {
+        let mut rings = Rings::default();
+        rings.splash(7, DVec3::ZERO, 0.2, 1.0, 1.0);
+        rings.splash(7, DVec3::X * 0.1, 0.2, 1.0, 1.05);
+        assert_eq!(rings.0.len(), 1, "it is still the same one");
+        // It falls back into the water somewhere else.
+        rings.splash(7, DVec3::X, 0.2, 1.0, 1.5);
+        assert_eq!(rings.0.len(), 2);
+        rings.pass(2.0);
+        let now = rings.packed(DVec3::ZERO, 2.0);
+        let (wide, since, over, speed) = (now[1].z, now[2].x, now[2].y, now[2].z);
+        assert!((since - over) * speed > 2.0 * wide, "its waves are too short to see");
+        rings.pass(0.9);
+        assert!(rings.0.is_empty(), "nothing is left after an older save");
+    }
 
     #[test]
     fn a_touch_goes_on_and_ends_and_the_nearest_count() {

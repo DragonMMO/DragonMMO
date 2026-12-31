@@ -13,7 +13,7 @@ use world::tile::Object;
 use world::wind::{Weather, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN};
+use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
 use crate::fire::{self, Fire, Fires};
@@ -108,6 +108,7 @@ pub struct Frame<'a> {
     pub weather: &'a Weather,
     pub dragons: &'a [Animal],
     pub sheep: &'a [Animal],
+    pub trout: &'a [Animal],
     pub fires: &'a [Fire],
     /// What burned so far, if anything did.
     pub burns: Option<&'a Burns>,
@@ -490,6 +491,7 @@ pub struct Renderer {
     bodies: wgpu::Buffer,
     dragons: Animals,
     sheep: Animals,
+    trout: Animals,
     fires: Fires,
     burning: Burning,
     bare: Bare,
@@ -653,6 +655,7 @@ impl Renderer {
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
         let dragons = Animals::load(&gpu, assets, "dragon", &DRAGON_OFF)?;
         let sheep = Animals::load(&gpu, assets, "sheep", &SHEEP_OFF)?;
+        let trout = Animals::load(&gpu, assets, "trout", &TROUT_OFF)?;
 
         let object_count = island.objects.len() as u32;
         let room = u64::from(object_count + PLANTS);
@@ -796,6 +799,7 @@ impl Renderer {
             fixed,
             dragons,
             sheep,
+            trout,
             hole,
             shadow_maps,
             shadow_layers,
@@ -1032,11 +1036,12 @@ impl Renderer {
     }
 
     /// What the last frame was asked to show, and how much of that there was room for. Only for measurements.
-    pub fn room(&self) -> [(&'static str, [usize; 2]); 5] {
+    pub fn room(&self) -> [(&'static str, [usize; 2]); 6] {
         let [pages, boxes] = self.burning.room();
         [
             ("dragons", self.dragons.room()),
             ("sheep", self.sheep.room()),
+            ("trout", self.trout.room()),
             ("breaths", [self.fires.wanted, self.fires.wanted.min(self.burning.jets.count + usize::from(self.fires.burns))]),
             ("burning land", pages),
             ("flames, smoke", boxes),
@@ -1278,6 +1283,7 @@ impl Renderer {
         self.gpu.write(&self.bodies, &instances);
         self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some(), &views);
         self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
+        self.trout.show(&self.gpu, frame.trout, camera.eye, self.last.is_some(), &views);
         self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
         self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
         self.burning.show(&self.gpu, frame, &self.island, &views[0], self.fires.owner(), &self.fires.lamps);
@@ -1457,12 +1463,14 @@ impl Renderer {
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
         let sheep_groups = self.sheep.groups(gpu, &programs.dragon);
+        let trout_groups = self.trout.groups(gpu, &programs.dragon);
         let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_immediates(0, bytemuck::bytes_of(&(view as u32).saturating_sub(1)));
             self.dragons.draw(pass, &dragon_groups, view);
             self.sheep.draw(pass, &sheep_groups, view);
+            self.trout.draw(pass, &trout_groups, view);
         };
 
         // Shadows.

@@ -12,20 +12,24 @@
             bytes: 123669732,
         ),
         "models": (
-            sha256: "599d3abf2841daa41040c4dfd107b64d73d26ea3a2fef4ef05d5b2c0b4633ac1",
-            bytes: 283883379,
+            sha256: "e613f89b386b79ababa961106e86557a13ce27d5c078fa212fb05c6584c18f5b",
+            bytes: 284050229,
         ),
         "sheep": (
             sha256: "3d66ab62c9eebe0aa82a3a2aba1531b08cd6d31bf4971c17e05e8e729326638a",
             bytes: 71627675,
         ),
         "sounds": (
-            sha256: "bdfb735e756f067c26e0035ff11f34ebf9e740417dd292c2b8a92566fed60556",
-            bytes: 27940511,
+            sha256: "1618a5578ec38508d348f3627fbc9af7f226dc3c3b5bacf1d7e6f67d0640f0cc",
+            bytes: 28213548,
         ),
         "textures": (
-            sha256: "20f348b87d377389e5846710207d894ac2014bd0ec0d51a440b9ae347ee7509a",
-            bytes: 355199204,
+            sha256: "8d20b4190061fb11f180c34055a5e23762399eddc23d849d18e90a304eab3f3c",
+            bytes: 355885898,
+        ),
+        "trout": (
+            sha256: "411f933d704ee85957c948e9b56e150a5e9e87077fdbcba09e59c7968646a9b0",
+            bytes: 3228665,
         ),
     },
 )

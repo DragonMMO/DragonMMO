@@ -25,15 +25,16 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 - **Voice.** Breathing follows the same phase that moves the chest. Exertion and the remaining burst reserve change the breathing. A call leaves a pause before the next breath.
 - **Fire.** Ignition follows the first burning drops. A tap too short to light stays silent. The jet follows the mouth and changes with pressure and body size. As the last drops burn away, the crackle travels with them.
 - **Sheep.** The client listens to nearby sheep in the snapshot. Rams call lower than ewes, and lambs have their own calls. Fleeing brings louder, more frequent calls. Up close you hear bites of grass and the hooves of up to three moving sheep.
+- **Trout.** Within four metres underwater you hear the flick of a swimming trout's tail. A shoal shares a short pause between strokes. At the surface a feeding trout makes a small plip. A jump starts with a sharp spray and ends with a deeper splash. Smaller fish sound lighter and higher.
 - **Place.** The camera hears direction and distance. In chase view, the ground and water sounds stay near the body. Wind exposure, tree cover, sunlight and nearby shorelines shape the ambience. The nest and steep walls reflect sound. The underwater mix muffles the world while leaving interface cues clear.
 
 ## Adjust the mix
 
 The six gains in `audio.ron` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. F5 keeps the previous mix if a gain is invalid. Restart to hear changes to the FLAC files themselves.
 
-The `island` gain includes sheep. The `voice` gain includes the whole fire breath, from ignition to the last crackle.
+The `island` gain includes sheep and trout. The `voice` gain includes the whole fire breath, from ignition to the last crackle.
 
-[The sound bank](../crates/client/src/sound/bank.rs) lists 18 looping layers and 125 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 27 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
+[The sound bank](../crates/client/src/sound/bank.rs) lists 18 looping layers and 136 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 27 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
 
 [The client](../crates/client/src/sound) decodes the files once at startup. It reads contacts and wing motion on each received simulation tick, including ticks between pictures. Snapshots carry the impact speed and paddle phase. The simulation and save file contain no audio state. A bounded queue feeds the stereo mixer, which plays up to 32 individual sounds over the loops. The device callback needs no file access, lock or allocation.
 
@@ -48,12 +49,13 @@ $env:DRAGON_SOUND_CAPTURE = Join-Path $env:TEMP "Dragon-flight.wav"
 $env:DRAGON_AMBIENCE_CAPTURE = Join-Path $env:TEMP "Dragon-island.wav"
 $env:DRAGON_FIRE_CAPTURE = Join-Path $env:TEMP "Dragon-fire.wav"
 $env:DRAGON_PASTURE_CAPTURE = Join-Path $env:TEMP "Dragon-pasture.wav"
+$env:DRAGON_TROUT_CAPTURE = Join-Path $env:TEMP "Dragon-trout.wav"
 cargo test --release --locked -p client sound::tests:: -- --nocapture
-Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE
+Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE, Env:DRAGON_TROUT_CAPTURE
 ```
 
 The flight includes a call, run, launch, climb, dive, landing, swim and a visit to the nest. The island recording spends eight seconds each at the beach, in trees, by a river, at the lake, in the meadow, underwater, in the cave and on the summit. The tests refuse to overwrite an existing recording.
 
-The fire recording includes a short tap and a sustained jet until the fuel runs out. The pasture recording starts beside a lamb. The dragon arrives five seconds in and breathes fire for three seconds. [Prompts and edits](../art/sounds/README.md) describe how the recordings were made.
+The fire recording includes a short tap and a sustained jet until the fuel runs out. The pasture recording starts beside a lamb. The dragon arrives five seconds in and breathes fire for three seconds. The trout recording plays ten strokes, rises, launches and plunges in turn through the game mixer. [Prompts and edits](../art/sounds/README.md) describe how the recordings were made.
 
 Run `cargo test --release --locked -p client output_device_consumes_silent_frames -- --ignored` to check that the default device consumes buffers without playing sound.

@@ -14,6 +14,7 @@ mod numbers;
 mod place;
 mod save;
 pub mod sheep;
+pub mod trout;
 
 use std::sync::Arc;
 
@@ -43,6 +44,8 @@ use place::Place;
 pub use save::{Save, SaveError};
 pub use sheep::Flocks;
 use sheep::Sheep;
+pub use trout::Shoals;
+use trout::{Trout, Waters};
 
 /// The numbers in `assets/data/dragon.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
@@ -112,13 +115,15 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
+        world.insert_resource(Waters::default());
         let mut schedule = Schedule::default();
         let lives = (pass_time, needs::live, minds::think, hunt::choose, drink::choose, combat::aim);
         let moves = (fly, combat::meet, breath::breathe, combat::scorch, burn::burn, hunt::roast);
-        schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
+        schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock, trout::swim).chain());
         let mut simulation = Self { world, schedule };
         simulation.tune(numbers);
         sheep::settle(&mut simulation.world);
+        trout::settle(&mut simulation.world);
         simulation
     }
 
@@ -132,12 +137,13 @@ impl Simulation {
 
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { weather, poses, start, spray, flocks, hunting, diet, rules, minds } = numbers;
+        let Numbers { weather, poses, start, spray, flocks, shoals, hunting, diet, rules, minds } = numbers;
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
         self.world.insert_resource(spray);
         self.world.insert_resource(flocks);
+        self.world.insert_resource(shoals);
         self.world.insert_resource(hunting);
         self.world.insert_resource(diet);
         self.world.insert_resource::<Rules>(rules);
@@ -342,8 +348,11 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Sheep)>();
         let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(|(id, sheep)| sheep.shown(id.0)).collect();
         sheep.sort_by_key(|sheep| sheep.id);
+        let mut all = self.world.query::<(&Id, &Trout)>();
+        let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
+        trout.sort_by_key(|trout| trout.id);
         let lit = self.world.resource::<burn::Fire>().lit.clone();
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, lit }
+        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, trout, lit }
     }
 }
 

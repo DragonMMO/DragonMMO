@@ -282,6 +282,7 @@ impl Open {
         dragons.extend(game.family(seconds as f32, camera.eye));
         let fires = game.fires(&shown, &dragons);
         let sheep = game.sheep(seconds as f32, &shown, &dragons, camera.eye);
+        let trout = game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(wish);
         self.window.pre_present_notify();
@@ -292,6 +293,7 @@ impl Open {
             weather: &self.crowd.game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            trout: &trout,
             fires: &fires,
             burns: Some(&self.crowd.game.burns),
             signs: &[],

@@ -2,7 +2,7 @@
 
 *Updated on 30 December 2026*
 
-**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, flocks of sheep and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges and fire. Growing is not built, and most of its design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges and fire. Growing is not built, and most of its design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -28,7 +28,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them. Run the crowd test on a card like the RTX 4060 | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 5 and 8 |
-| Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
+| Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | 5 |
 | Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, fireballs, what losing costs | 5, but only for the building |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
@@ -42,7 +42,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about two minutes (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Begun** | Growth, other needs, abilities, fish, rival, nest. Saves, all ages, flocks of sheep, hunger and hunting exist |
+| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, flocks of sheep, trout, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps

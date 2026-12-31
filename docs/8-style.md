@@ -100,7 +100,7 @@ The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not e
 | Objects up to the size of a boulder | 25,000 | 5 | | One set of 1024, or the shared rock |
 
 - The limits for dragons, sheep and boulders follow from the ones we have. Those for small animals are a first proposal.
-- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model.
+- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model. The trout came with its own.
 - Each level has about a quarter of the triangles of the one before, and the same outline and colours.
 - At most 4 bones for each vertex. As few materials as possible, one for most animals.
 

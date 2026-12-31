@@ -8,6 +8,7 @@ mod mixer;
 mod motion;
 mod output;
 mod sheep;
+mod trout;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -67,6 +68,7 @@ impl Levels {
         match cue {
             Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => self.voice,
             Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => self.island,
+            Cue::TroutSwish | Cue::TroutRise | Cue::TroutLaunch | Cue::TroutPlunge => self.island,
             Cue::Pass => self.flight,
             Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => self.interface,
             _ => self.movement,
@@ -79,6 +81,7 @@ enum Source {
     Dragon { id: EntityId, at: DVec3, offset: Vec3, size: f32 },
     Place(DVec3),
     Sheep { at: DVec3, call: bool },
+    Trout(DVec3),
     Interface,
 }
 
@@ -158,6 +161,7 @@ impl Listener {
             Source::Place(at) => (at, 30.0, 210.0),
             Source::Sheep { at, call: true } => (at, 17.0, 150.0),
             Source::Sheep { at, call: false } => (at, 4.0, 38.0),
+            Source::Trout(at) => (at, 4.0, trout::FAR),
             Source::Dragon { id, at, offset, size } => {
                 let body = self.player.filter(|(own, _)| *own == id).map_or(at, |(_, p)| p);
                 (body + offset.as_dvec3(), size * 14.0, 185.0 * size)
@@ -200,13 +204,15 @@ pub struct Sounds {
     tracks: HashMap<EntityId, Track>,
     events: Events,
     flock: sheep::Flock,
+    shoal: trout::Shoal,
     bird: f64,
     cut: u32,
 }
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>) -> Self {
-        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
+        let (flock, shoal) = (sheep::Flock::default(), trout::Shoal::default());
+        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock, shoal, bird: 7.5, cut: 0 }
     }
 
     pub fn ui(&mut self, cue: Cue) {
@@ -228,6 +234,7 @@ impl Sounds {
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
         self.flock = sheep::Flock::default();
+        self.shoal = trout::Shoal::default();
     }
 
     pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {

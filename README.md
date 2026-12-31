@@ -26,8 +26,8 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 | Works | Doesn't exist yet |
 |---|---|
 | Walking, running, leaping, flying, diving, landing and swimming at any age | Health and growing up by eating |
-| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Fish, and other dragons with a mind of their own |
-| Flocks of sheep that graze, look up and run from dragons | Claws, tail, fireballs and what losing a fight costs |
+| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
+| Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail, fireballs and what losing a fight costs |
 | A first try at fighting: call an opponent, bite, dodge and burn | |
 | Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
 | Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
@@ -69,7 +69,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/needs.rs` | Food and water work, growth is open |
 | Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/fire.rs`. [How fights work](docs/9-combat.md) | A first try, open |
-| Animals and hunting | `art/sheep`, `crates/sim/src/sheep.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them |
+| Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
 | Rival dragons | `crates/sim/src/minds.rs`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
@@ -130,6 +130,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |
 | [Sheep model](art/sheep/README.md) | Files, poses and how to rebuild it |
+| [Trout model](art/trout/README.md) | Files, where it comes from and how it moves |
 | [Credits](CREDITS.md) | Where every asset comes from, and libraries |
 
 ## Licence

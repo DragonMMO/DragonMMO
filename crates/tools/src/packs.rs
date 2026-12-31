@@ -17,7 +17,7 @@ use world::packs::{Files, Here, Pack, Packs};
 
 /// What each pack holds. `.gitignore` names the same places. A file anywhere else shows up in Git as new, so none is
 /// forgotten.
-const PACKS: [(&str, &[&str]); 6] = [
+const PACKS: [(&str, &[&str]); 7] = [
     ("textures", &["assets/textures"]),
     ("models", &["assets/models"]),
     ("island", &["assets/island"]),
@@ -46,10 +46,19 @@ const PACKS: [(&str, &[&str]); 6] = [
             "art/sheep/textures",
         ],
     ),
+    (
+        "trout",
+        &[
+            "art/trout/copperfin_trout_lod0.glb",
+            "art/trout/copperfin_trout_lod1.glb",
+            "art/trout/copperfin_trout_lod2.glb",
+            "art/trout/copperfin_trout_source.blend",
+        ],
+    ),
 ];
 
 /// The game runs without these. They are for work on the models.
-const ART: [&str; 2] = ["dragon", "sheep"];
+const ART: [&str; 3] = ["dragon", "sheep", "trout"];
 
 /// The README shows it, so it stays in Git.
 const PICTURE: &str = "art/dragon/renders/dragon_family.png";

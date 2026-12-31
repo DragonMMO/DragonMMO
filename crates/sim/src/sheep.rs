@@ -110,11 +110,11 @@ struct Threat {
 }
 
 /// North is 0, and east a quarter turn.
-fn heading(way: Vec2) -> f32 {
+pub(crate) fn heading(way: Vec2) -> f32 {
     way.x.atan2(-way.y)
 }
 
-fn ahead(yaw: f32) -> DVec2 {
+pub(crate) fn ahead(yaw: f32) -> DVec2 {
     Vec2::new(yaw.sin(), -yaw.cos()).as_dvec2()
 }
 

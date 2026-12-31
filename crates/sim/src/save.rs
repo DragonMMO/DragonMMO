@@ -6,10 +6,10 @@ use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
 use super::burn::Fire;
-use super::{Body, Breath, Clock, Fighter, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Wish};
+use super::{Body, Breath, Clock, Fighter, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Trout, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 15;
+const VERSION: u32 = 16;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -18,6 +18,7 @@ pub struct Save {
     next: u64,
     dragons: Vec<Dragon>,
     sheep: Vec<(EntityId, Sheep)>,
+    trout: Vec<(EntityId, Trout)>,
     fire: Fire,
 }
 
@@ -109,9 +110,12 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Sheep)>();
         let mut sheep: Vec<_> = all.iter(&self.world).map(|(id, sheep)| (id.0, sheep.clone())).collect();
         sheep.sort_by_key(|(id, _)| *id);
+        let mut all = self.world.query::<(&Id, &Trout)>();
+        let mut trout: Vec<_> = all.iter(&self.world).map(|(id, trout)| (id.0, trout.clone())).collect();
+        trout.sort_by_key(|(id, _)| *id);
         let next = self.world.resource::<NextId>().0;
         let (clock, fire) = (self.world.resource::<Clock>().clone(), self.world.resource::<Fire>().clone());
-        Save { version: VERSION, clock, next, dragons, sheep, fire }
+        Save { version: VERSION, clock, next, dragons, sheep, trout, fire }
     }
 
     /// Puts everything back as it was.
@@ -136,6 +140,9 @@ impl Simulation {
         }
         for (id, sheep) in &save.sheep {
             self.world.spawn((Id(*id), sheep.clone()));
+        }
+        for (id, trout) in &save.trout {
+            self.world.spawn((Id(*id), trout.clone()));
         }
     }
 }

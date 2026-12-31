@@ -16,18 +16,18 @@ use crate::simpler;
 /// Which files in `art` belong to an animal, and what they become.
 pub struct Animal {
     /// Its folder in the art, and its name in the game.
-    name: &'static str,
+    pub(crate) name: &'static str,
     /// Names of a male, a female and a young one, in the art and in the game.
-    kinds: [(&'static str, &'static str); 3],
+    pub(crate) kinds: [(&'static str, &'static str); 3],
     /// Name in the art, name in the game, and the side of the textures. Without names, there is only one.
-    materials: &'static [(&'static str, &'static str, usize)],
+    pub(crate) materials: &'static [(&'static str, &'static str, usize)],
     /// Half the width of the pupils of an adult and of a hatchling, in widths of the picture.
-    pupils: [f32; 2],
+    pub(crate) pupils: [f32; 2],
     /// How long the young one in the art is, compared with an adult.
-    small: f32,
+    pub(crate) small: f32,
     /// How many triangles to keep for each greater distance, and how much more to keep where it bends.
-    levels: &'static [usize],
-    bends: f64,
+    pub(crate) levels: &'static [usize],
+    pub(crate) bends: f64,
 }
 
 pub const DRAGON: Animal = Animal {
@@ -108,7 +108,12 @@ pub fn make(animal: &Animal, art: &Path, assets: &Path) -> Result<(), Box<dyn Er
 }
 
 fn open(path: &Path, side: usize, format: Format) -> Result<Picture, Box<dyn Error>> {
-    let mut decoder = png::Decoder::new(std::io::BufReader::new(fs::File::open(path)?));
+    decode(&fs::read(path)?, side, format)
+}
+
+/// A picture from the bytes of a PNG file, no larger than `side`.
+pub(crate) fn decode(bytes: &[u8], side: usize, format: Format) -> Result<Picture, Box<dyn Error>> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info()?;
     let mut bytes = vec![0; reader.output_buffer_size().ok_or("too large")?];
@@ -189,7 +194,7 @@ fn shape(skin: &Skin, other: &Skin, size: f32) -> Result<Vec<Shape>, Box<dyn Err
     Ok(other.corners.iter().map(|corner| Shape { position: corner.position.map(|x| x / size), normal: corner.normal }).collect())
 }
 
-fn skin(animal: &Animal, bytes: &[u8]) -> Result<Skin, Box<dyn Error>> {
+pub(crate) fn skin(animal: &Animal, bytes: &[u8]) -> Result<Skin, Box<dyn Error>> {
     let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize);
     let (Some(0x4654_6C67), Some(length)) = (word(0), word(12)) else { return Err("not a GLB file".into()) };
     let json: Value = serde_json::from_slice(bytes.get(20..20 + length).ok_or("too short")?)?;

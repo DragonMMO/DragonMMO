@@ -594,6 +594,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
     let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
+    let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
     let numbers = Numbers::read(Path::new("assets/data"))?;
     let spray = numbers.spray.clone();
@@ -647,6 +648,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let from = if scene_now.hunt.is_some() { snapshots.iter().position(holds).ok_or("it catches nothing")? as i32 } else { 0 };
         let mut motion = Motion::default();
         let mut flock = HashMap::new();
+        let mut shoals: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
         let count = ACROSS * DOWN;
         let [width, height] = SIZE.map(|x| x as usize);
         let mut sheet = vec![0u8; width * ACROSS * height * DOWN * 4];
@@ -691,6 +693,15 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray, &land);
             let sheep = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
             let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
+            let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
+            let trout: Vec<_> = near
+                .map(|trout| {
+                    if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
+                        rings.splash(trout.id.0, at, wide, strong, snapshot.time);
+                    }
+                    shots::drawn(trout_rig.show(trout, shoals.entry(trout.id).or_default(), 1.0 / 60.0))
+                })
+                .collect();
             renderer.rings(&rings);
             renderer.draw(&Frame {
                 camera,
@@ -699,6 +710,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 weather: &weather,
                 dragons: &dragons,
                 sheep: &sheep,
+                trout: &trout,
                 fires: &fires,
                 burns: Some(&burns),
                 signs: &[],

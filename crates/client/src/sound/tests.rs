@@ -131,6 +131,92 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
 }
 
 #[test]
+fn a_trout_is_heard_once_when_it_breaks_the_surface_and_only_near_by() {
+    use protocol::trout::Doing;
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    shown.trout.truncate(1);
+    let eye = shown.trout[0].position + DVec3::Y * 3.0;
+    let mut hear = |shown: &mut Snapshot, doing: Doing, deep: f32, pitch: f32, eye: DVec3| {
+        game.sounds.events.list.clear();
+        (shown.trout[0].doing, shown.trout[0].deep, shown.trout[0].pitch) = (doing, deep, pitch);
+        assert_eq!(game.trout(TICK as f32, shown, eye).len(), 1);
+        game.sounds.events.list.iter().map(|p| p.cue).collect::<Vec<_>>()
+    };
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    assert_eq!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye), [Cue::TroutRise]);
+    assert!(hear(&mut shown, Doing::Rise, 0.05, 0.4, eye).is_empty(), "it is still the same rise");
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    // It leaves the water, flies, and falls back.
+    assert_eq!(hear(&mut shown, Doing::Leap, 0.05, 0.9, eye), [Cue::TroutLaunch]);
+    assert!(hear(&mut shown, Doing::Leap, -0.6, 0.0, eye).is_empty());
+    assert_eq!(hear(&mut shown, Doing::Leap, -0.05, -0.9, eye), [Cue::TroutPlunge]);
+    assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
+    assert!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye + DVec3::X * 90.0).is_empty(), "too far away");
+}
+
+#[test]
+fn swishes_follow_the_tail_only_underwater_and_close_up() {
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    shown.trout.truncate(1);
+    let fish = &mut shown.trout[0];
+    fish.doing = protocol::trout::Doing::Cruise;
+    fish.pace = 0.6;
+    fish.length = 0.5;
+    fish.deep = 1.0;
+    fish.position = DVec3::new(296.0, 14.0, 332.0);
+    let at = fish.position;
+    let mut listen = |eye, pace| {
+        let mut heard = Vec::new();
+        shown.trout[0].pace = pace;
+        for tick in 0..180 {
+            shown.time += TICK;
+            game.sounds.events.list.clear();
+            game.trout(TICK as f32, &shown, eye);
+            for play in &game.sounds.events.list {
+                assert_eq!(play.cue, Cue::TroutSwish);
+                heard.push(tick);
+            }
+        }
+        heard
+    };
+    assert!(listen(at + DVec3::Y * 2.0, 0.6).is_empty());
+    assert!(listen(at + DVec3::X * 5.0, 0.6).is_empty());
+    assert!(listen(at, 0.0).is_empty());
+    let cruise = listen(at, 0.6);
+    assert!((4..=7).contains(&cruise.len()), "{cruise:?}");
+    let dart = listen(at, 3.4);
+    assert!(dart.len() > cruise.len() && dart.windows(2).all(|pair| pair[1] - pair[0] >= 16));
+}
+
+#[test]
+fn trout_plays_through_the_wildlife_mix() {
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut events = Events::new();
+    let mut recording = capture("DRAGON_TROUT_CAPTURE");
+    let source = Source::Trout(DVec3::new(0.6, 0.0, -1.0));
+    let listener = Listener { right: Vec3::X, ..Default::default() };
+    let muted = Mix { listener, levels: Levels { island: 0.0, ..Default::default() }, ..Default::default() };
+    for (cue, gain, frames) in
+        [(Cue::TroutSwish, 0.08, 30), (Cue::TroutRise, 0.10, 42), (Cue::TroutLaunch, 0.23, 43), (Cue::TroutPlunge, 0.38, 86)]
+    {
+        mixer.set(Mix { listener, under: f32::from(cue == Cue::TroutSwish), ..Default::default() });
+        for _ in 0..10 {
+            let play = events.play(source, cue, gain, 1.0);
+            assert_eq!(muted.volume(play), Vec2::ZERO);
+            mixer.play(play);
+            let peak = (0..frames).map(|_| frame(&mut mixer, &mut recording)).fold(0.0, f32::max);
+            assert!((0.005..0.99).contains(&peak), "{cue:?} {peak}");
+        }
+    }
+    if let Some(writer) = recording {
+        writer.finalize().unwrap();
+    }
+}
+
+#[test]
 fn fire_catches_once_and_crackles_after_the_jet_stops() {
     let mut game = Game::new(assets()).unwrap();
     game.send(Command::SetMass(ADULT));

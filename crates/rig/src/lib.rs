@@ -8,6 +8,7 @@ pub mod cast;
 mod legs;
 mod limp;
 pub mod sheep;
+pub mod trout;
 mod wings;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};

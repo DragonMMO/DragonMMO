@@ -43,7 +43,7 @@ pub struct Game {
     jets: Jets,
     /// Everything that has burned.
     pub burns: Burns,
-    /// Rings on the water around whoever drinks.
+    /// Rings on the water around whoever drinks, and where trout touch the surface.
     pub rings: Rings,
     breathes: bool,
     hunts: bool,
@@ -54,6 +54,9 @@ pub struct Game {
     sheep: rig::sheep::Rig,
     /// What is left of the last picture of each sheep.
     flocks: HashMap<EntityId, rig::sheep::Motion>,
+    trout: rig::trout::Rig,
+    /// The same for each trout.
+    shoals: HashMap<EntityId, rig::trout::Motion>,
     /// The family at the lookout.
     family: Cast,
     /// Milliseconds that the last ticks took.
@@ -81,6 +84,7 @@ impl Game {
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
+        let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, numbers);
         let new = simulation.snapshot();
@@ -107,6 +111,8 @@ impl Game {
             shown: HashMap::new(),
             sheep,
             flocks: HashMap::new(),
+            trout,
+            shoals: HashMap::new(),
             family,
             tick_time: 0.0,
         };
@@ -260,6 +266,21 @@ impl Game {
         let herd = near.into_iter().map(show).collect();
         self.sounds.sheep(shown, eye, &self.flocks);
         herd
+    }
+
+    /// The trout that are near enough to see. Where one touches the surface, that moves.
+    pub fn trout(&mut self, seconds: f32, shown: &Snapshot, eye: DVec3) -> Vec<render::Animal> {
+        let near: Vec<_> = shown.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN).collect();
+        self.shoals.retain(|id, _| near.iter().any(|trout| trout.id == *id));
+        for trout in &near {
+            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
+                self.rings.splash(trout.id.0, at, wide, strong, shown.time);
+            }
+        }
+        let animals = near.iter().map(|trout| drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), seconds))).collect();
+        let under = self.scene.island.water(eye.x, eye.z).is_some_and(|level| eye.y < f64::from(level));
+        self.sounds.trout(&near, eye, under, shown.time, &self.shoals);
+        animals
     }
 
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.

@@ -465,6 +465,7 @@ impl Playing {
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
+        let trout = self.game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         // The free camera is for looking at the island.
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
@@ -490,6 +491,7 @@ impl Playing {
             weather: &self.game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            trout: &trout,
             fires: &fires,
             burns: Some(&self.game.burns),
             signs: &signs,

@@ -229,7 +229,19 @@ fn film(folder: &Path, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2],
             renderer.cut();
         }
         let (weather, dragons, time) = (&weather, &animals[..], now.time);
-        renderer.draw(&Frame { camera, hour: 10.0, time, weather, dragons, sheep: &[], fires: &[], burns: None, signs: &[], text: &[] });
+        renderer.draw(&Frame {
+            camera,
+            hour: 10.0,
+            time,
+            weather,
+            dragons,
+            sheep: &[],
+            trout: &[],
+            fires: &[],
+            burns: None,
+            signs: &[],
+            text: &[],
+        });
         let Some(since) = (now.tick + first).checked_sub(*tick).filter(|since| since % step == 0) else { continue };
         let shown = (since / step) as usize;
         if shown >= ACROSS * DOWN {

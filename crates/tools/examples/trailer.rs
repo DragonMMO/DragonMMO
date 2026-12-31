@@ -509,6 +509,7 @@ fn main() -> Result<()> {
                 weather: &weather,
                 dragons: &dragons,
                 sheep: &[],
+                trout: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],

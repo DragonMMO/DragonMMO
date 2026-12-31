@@ -164,7 +164,7 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 | Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |
 | Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
 | Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
-| Rings on calm water | Where lips touch it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
+| Rings on calm water | Where lips touch it, or a trout breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
 | Streams | Water lies on the ground, falls freely where the ground drops away, and tears into strands with spray at the foot | The same |
 
 - **Nothing swaps at once.** While a model changes to one with less detail or to its picture, both are drawn and share the pixels between them. Anti-aliasing turns that into a soft change. It takes at least 10 m of flight, so near things don't change within two frames, and trees only become pictures 45 m away or farther.

@@ -18,6 +18,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 |---|---|---|
 | Dragon: models, skeleton, textures | Scripts in `art/dragon/build` | [Dragon model](art/dragon/README.md) |
 | Sheep: models, skeleton, textures | Scripts in `art/sheep/build` | [Sheep model](art/sheep/README.md) |
+| Trout: model, skeleton, textures | Made for this project by a contributor with AI tools: a concept picture from ChatGPT, mesh and first skeleton from Meshy (paid plan), made lighter with ChatGPT and Blender. Not made by scripts like the other models | [Trout model](art/trout/README.md) |
 | Symbols on the screen | Outlines from a script, `art/symbols/make.py` | `python art/symbols/make.py` |
 | Island: land, water, places of trees and rocks | Code in `crates/tools/src/island` | `tools island` |
 | Cliffs, boulders, rubble | Code in `crates/tools/src/rocks.rs` | `tools rocks` |
@@ -26,7 +27,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 | Trees, bark, granite, ferns, grass, reeds and other small plants | Our own code. It draws every shape and texture and reads no outside files | The generator isn't in this repository yet |
 | Pictures of far trees | Taken from the tree models | `tools portraits` |
 | Sounds | Generated with OpenAI Sound, then edited. No recordings by others | [Sound](docs/5-sound.md) |
-| Sheep and fire breath | OpenAI Sound, edited with Python and FFmpeg | [Prompts and edits](art/sounds/README.md) |
+| Sheep, trout and fire breath | OpenAI Sound, edited with Python and FFmpeg | [Prompts and edits](art/sounds/README.md) |
 | Ember & Sky hotbar | Original paintings made for DragonMMO with OpenAI image generation | [Ability sheet and prompt](art/symbols/abilities.md) |
 | Trained reflexes (`flight.mind`) | Trained here | [Contributing](CONTRIBUTING.md#training-the-reflexes) |
 

@@ -1,4 +1,5 @@
-//! Lakes and rivers for whoever wants to drink: how high one sees the water, and where it is calm.
+//! Lakes and rivers for whoever drinks there or lives in them: how high one sees the water, where it is calm, and
+//! where it flows.
 //!
 //! The map gives rivers the level of their line. Where the ground falls away below that, the picture draws
 //! them lower, and a mouth has to get down to what one sees.
@@ -26,14 +27,28 @@ pub fn surface(level: f32, bare: [f32; ACROSS]) -> ([f32; ACROSS], f32) {
     (beds, middle.max(beds[1].max(beds[3]).min(middle + 0.6)))
 }
 
+/// Calm fresh water at a place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fresh {
+    /// How high one sees it.
+    pub level: f32,
+    /// Metres per second to the east and to the south at its surface. A lake has none.
+    pub flow: Vec2,
+}
+
 impl Island {
     /// The level of calm fresh water at a position, as one sees it. For rivers this takes a while.
     pub fn fresh(&self, x: f64, z: f64) -> Option<f32> {
+        self.fresh_flow(x, z).map(|fresh| fresh.level)
+    }
+
+    /// The same, and where it flows.
+    pub fn fresh_flow(&self, x: f64, z: f64) -> Option<Fresh> {
         let level = self.water(x, z).filter(|level| *level > SALTY)?;
         let lake = &self.info.lake;
         let off = (Vec2::new(x as f32, z as f32) - Vec2::from(lake.middle)).abs();
         if (level - lake.level).abs() < 0.02 && off.cmple(Vec2::from(lake.size) + 20.0).all() {
-            return Some(level);
+            return Some(Fresh { level, flow: Vec2::ZERO });
         }
         let p = Vec2::new(x as f32, z as f32);
         let point = |p: [f32; 4]| Vec2::new(p[0], p[2]);
@@ -48,7 +63,8 @@ impl Island {
         let (a, b) = (part[0], part[1]);
         let long = point(a).distance(point(b)).max(0.5);
         let half = (a[3] + (b[3] - a[3]) * along) / 2.0 + BEYOND;
-        if (a[1] - b[1]) / long > CALM || away > half * half {
+        let fall = (a[1] - b[1]) / long;
+        if fall > CALM || away > half * half {
             return None;
         }
         let middle = point(a).lerp(point(b), along);
@@ -67,6 +83,8 @@ impl Island {
         let k = (across.max(0.0) as usize).min(ACROSS - 2);
         let [low, high] = [beds[k].min(top), beds[k + 1].min(top)];
         let seen = low + (high - low) * (across - k as f32).clamp(0.0, 1.0) + 0.02;
-        (seen > self.height(x, z)).then_some(seen)
+        // As fast as the ripples in the picture.
+        let flow = way * (0.5 + 5.0 * fall.max(0.0).sqrt());
+        (seen > self.height(x, z)).then_some(Fresh { level: seen, flow })
     }
 }

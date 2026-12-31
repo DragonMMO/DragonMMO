@@ -1,6 +1,6 @@
 //use shared
 //use surface
-// Dragons and sheep: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
+// Dragons, sheep and trout: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
 
 struct Body {
     // From the eye to the animal, and its first bone. Then the same in the last frame.

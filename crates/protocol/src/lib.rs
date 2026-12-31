@@ -5,6 +5,7 @@
 
 pub mod combat;
 pub mod sheep;
+pub mod trout;
 
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
@@ -14,6 +15,7 @@ use world::burns::Lit;
 
 pub use combat::Fight;
 pub use sheep::Sheep;
+pub use trout::Trout;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Command {
@@ -63,6 +65,7 @@ pub struct Snapshot {
     pub time: f64,
     pub dragons: Vec<Dragon>,
     pub sheep: Vec<Sheep>,
+    pub trout: Vec<Trout>,
     /// What caught fire in this tick. Whoever follows all snapshots with [`world::burns::Burns`] knows
     /// what burned.
     pub lit: Lit,
@@ -140,6 +143,10 @@ impl Snapshot {
             let old = self.sheep.iter().find(|old| old.id == now.id);
             old.map_or_else(|| now.clone(), |old| old.blend(now, t))
         });
+        let trout = later.trout.iter().map(|now| {
+            let old = self.trout.iter().find(|old| old.id == now.id);
+            old.map_or_else(|| now.clone(), |old| old.blend(now, t))
+        });
         // Midnight lies between 24 and 0.
         let ahead = (later.hour - self.hour + 36.0).rem_euclid(24.0) - 12.0;
         let hour = if ahead.abs() < 0.5 { (self.hour + ahead * t as f32).rem_euclid(24.0) } else { later.hour };
@@ -149,6 +156,7 @@ impl Snapshot {
             time: self.time + (later.time - self.time) * t,
             dragons: dragons.collect(),
             sheep: sheep.collect(),
+            trout: trout.collect(),
             lit: Lit::default(),
         }
     }
@@ -202,6 +210,16 @@ mod tests {
                 loose: None,
                 toasted: 0.0,
             }],
+            trout: vec![Trout {
+                id: EntityId(9),
+                length: 0.4,
+                position: DVec3::new(x, 1.0, 4.0),
+                yaw: if tick == 1 { 0.1 } else { 6.2 },
+                pitch: 0.0,
+                pace: 0.5,
+                doing: trout::Doing::Cruise,
+                deep: 1.0,
+            }],
             lit: Lit { land: vec![(world::burns::Square(99), 5)], trees: Vec::new() },
         }
     }
@@ -219,11 +237,12 @@ mod tests {
         let between = snapshot(1, 0.0, 23.9).blend(&snapshot(2, 1.0, 0.1), 0.5);
         assert_eq!(between.dragons[0].pose.position.x, 0.5);
         assert_eq!(between.sheep[0].position.x, 0.5);
-        let yaw = between.sheep[0].yaw;
-        assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
+        for yaw in [between.sheep[0].yaw, between.trout[0].yaw] {
+            assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
+        }
         assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
         // A jump is not shown as a flight.
         let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
-        assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x), (900.0, 900.0));
+        assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));
     }
 }

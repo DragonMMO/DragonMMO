@@ -11,7 +11,7 @@ use crate::combat::Rules;
 use crate::hunt::Hunting;
 use crate::minds::Minds;
 use crate::needs::Diet;
-use crate::{Flocks, Spray, Start};
+use crate::{Flocks, Shoals, Spray, Start};
 
 #[derive(Clone)]
 pub struct Numbers {
@@ -20,6 +20,7 @@ pub struct Numbers {
     pub start: Start,
     pub spray: Spray,
     pub flocks: Flocks,
+    pub shoals: Shoals,
     pub hunting: Hunting,
     pub diet: Diet,
     pub rules: Rules,
@@ -36,6 +37,7 @@ impl Numbers {
             start: read_text(data.join("dragon.ron"))?,
             spray: read_text(data.join("breath.ron"))?,
             flocks: read_text(data.join("sheep.ron"))?,
+            shoals: read_text(data.join("trout.ron"))?,
             hunting: read_text(data.join("hunt.ron"))?,
             diet: read_text(data.join("needs.ron"))?,
             rules: read_text(data.join("combat.ron"))?,

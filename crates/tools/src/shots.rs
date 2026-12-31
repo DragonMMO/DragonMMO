@@ -57,11 +57,14 @@ pub fn drawn(shown: Shown) -> render::Animal {
     render::Animal { id, at, young, female, toasted, bones }
 }
 
-/// The sheep of the island, without a dragon that frightens them.
+/// The sheep and trout of the island, without a dragon that frightens them.
 struct Flocks {
     simulation: Simulation,
     rig: rig::sheep::Rig,
     motions: HashMap<EntityId, rig::sheep::Motion>,
+    trout: rig::trout::Rig,
+    shoals: HashMap<EntityId, rig::trout::Motion>,
+    rings: render::Rings,
 }
 
 impl Flocks {
@@ -73,18 +76,31 @@ impl Flocks {
             simulation: Simulation::new(land, mind, Numbers::read(data)?),
             rig: rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?,
             motions: HashMap::new(),
+            trout: rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?,
+            shoals: HashMap::new(),
+            rings: render::Rings::default(),
         })
     }
 
-    /// One tick later.
-    fn show(&mut self, island: &Island, eye: DVec3) -> Vec<render::Animal> {
+    /// One tick later: the sheep, and then the trout.
+    fn show(&mut self, island: &Island, eye: DVec3, time: f64) -> [Vec<render::Animal>; 2] {
         self.simulation.step(&[]);
-        let near = self.simulation.snapshot().sheep.into_iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN);
+        let now = self.simulation.snapshot();
+        self.rings.pass(time);
+        let near = now.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
+        let show = |trout: &protocol::Trout| {
+            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
+                self.rings.splash(trout.id.0, at, wide, strong, time);
+            }
+            drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), TICK as f32))
+        };
+        let trout = near.map(show).collect();
+        let near = now.sheep.into_iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN);
         let show = |sheep: Sheep| {
             let motion = self.motions.entry(sheep.id).or_default();
             drawn(self.rig.show(&sheep, motion, TICK as f32, None, |p| island.floor(p)))
         };
-        near.map(show).collect()
+        [near.map(show).collect(), trout]
     }
 }
 
@@ -106,7 +122,8 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             time += 1.0 / 60.0;
             let hour = hour.unwrap_or(weather.hour);
             let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
-            let sheep = flocks.show(&scene.island, camera.eye);
+            let [sheep, trout] = flocks.show(&scene.island, camera.eye, time);
+            renderer.rings(&flocks.rings);
             renderer.draw(&Frame {
                 camera,
                 hour,
@@ -114,6 +131,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
                 weather: &weather,
                 dragons: &dragons,
                 sheep: &sheep,
+                trout: &trout,
                 fires: &[],
                 burns: None,
                 signs: &[],
