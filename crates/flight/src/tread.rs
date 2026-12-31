@@ -134,6 +134,9 @@ impl Tread {
             // It slows down for tight turns, and up a hill.
             fast = wanted.length() * lerp(0.12, 1.0, smoothstep(-0.1, 0.9, off.cos())) * (1.0 - 0.9 * under.ahead).clamp(0.2, 1.05);
         }
+        if goal.back > 0.0 {
+            (turn, fast) = (0.0, -goal.back);
+        }
         self.turns += (turn - self.turns) * ease(3.0 * manner.turns);
         self.heading = (self.heading + self.turns * dt).rem_euclid(TAU);
 
@@ -340,6 +343,7 @@ impl Tread {
         let holds = manner.holds.to_radians() * (1.0 - 0.5 * gallop);
         aim[NECK] += holds;
         aim[HEAD] -= holds;
+        dragon.grasp.nods(&mut aim);
         let deep = [4, 5].map(|i| {
             let bump = &anatomy.bumps[i];
             moment.bumps[i].0 + 1.6 * bump.radius - places.point(bump.body, bump.at).y
@@ -359,6 +363,7 @@ impl Tread {
             dragon.rates[i] += self.swaying[i];
         }
         self.sways = sways;
+        dragon.bite(anatomy, dt);
     }
 }
 

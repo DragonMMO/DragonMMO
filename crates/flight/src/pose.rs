@@ -37,6 +37,12 @@ pub struct Pose {
     /// How hard it works, from 0 to 1. It breathes accordingly.
     pub effort: f32,
     pub feet: [Step; LEGS],
+    /// How far the toes of the front paws are closed around something: -1 is spread and 1 a fist.
+    pub grip: [f32; 2],
+    /// How far the mouth is open for a bite, from 0 to 1.
+    pub gape: f32,
+    /// How far the last meal is down its throat, from 0 to 1. At both ends there is nothing.
+    pub gulp: f32,
 }
 
 impl Dragon {
@@ -53,6 +59,9 @@ impl Dragon {
             load: self.load * self.spread,
             effort: self.power.clamp(0.0, 1.0).max(0.35 * self.legs.gait),
             feet: self.legs.feet.map(|foot| Step { at: (foot.at - self.position).as_vec3(), up: foot.up, down: f32::from(foot.planted) }),
+            grip: self.grasp.grip,
+            gape: self.grasp.gape,
+            gulp: self.grasp.gulp,
         }
     }
 }
@@ -81,6 +90,9 @@ impl Pose {
                 let (a, b) = (&self.feet[leg], &later.feet[leg]);
                 Step { at: a.at.lerp(b.at, s), up: a.up.lerp(b.up, s).normalize_or(Vec3::Y), down: lerp(a.down, b.down, s) }
             }),
+            grip: mix(&self.grip, &later.grip),
+            gape: lerp(self.gape, later.gape, s),
+            gulp: if later.gulp < self.gulp { later.gulp } else { lerp(self.gulp, later.gulp, s) },
         }
     }
 

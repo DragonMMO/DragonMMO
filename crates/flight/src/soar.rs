@@ -48,6 +48,8 @@ pub(crate) const NADIR: f32 = 1.4;
 const ZENITH: f32 = 1.1;
 /// How far below its shoulders nothing should be when it pulls out, in sizes.
 const MARGIN: f32 = 3.8;
+/// The same for one that takes something from the ground.
+const SKIMS: f32 = 1.9;
 
 /// How much of the strength for fast dives its wings have at a speed in units.
 fn swift(speed: f32) -> f32 {
@@ -341,7 +343,8 @@ impl Soar {
         // Into a dive it throws itself, and out of a fast one it pulls at once.
         let now = sin.clamp(-1.0, 1.0).asin();
         let dives = if goal.land { 0.0 } else { smoothstep(-0.25, -0.6, slope) * smoothstep(5.0, 6.5, speed) * (1.0 - stops) };
-        let urgent = swift.max(dives);
+        // Whoever is about to take something from the ground pays attention.
+        let urgent = swift.max(dives).max(dragon.grasp.dares);
         let least = lerp(LEAST, THROWS, dives);
         self.climb.follow(rises.clamp(-0.99, 0.99).asin(), lerp(1.8, 3.6, urgent) / pace, 1.0, dt);
         // It plans no bend that its wings can't give.
@@ -550,8 +553,10 @@ impl Soar {
             aim[i] = lerp(aim[i], straight, 0.8 * falls);
         }
         aim[HEAD] += 0.25 * self.dive.at.clamp(0.0, 1.0) * (1.0 - falls);
+        dragon.grasp.nods(&mut aim);
         let faster = path.faster * (1.0 - 0.9 * self.dive.at.max(falls).clamp(0.0, 1.0));
         trail(dragon, anatomy, &places, &aim, faster, whirl, dt);
+        dragon.bite(anatomy, dt);
     }
 }
 
@@ -618,19 +623,28 @@ impl Sight {
         let round = size * speed * speed / (pulls - 0.75).max(0.4);
         let straight = 0.8 * anatomy.pace * speed * unit;
         let reach = 4.0 + 1.5 * size;
-        // Whoever is deep between the trees already can't stay above them.
-        let over = around.tree(chest, reach).is_none_or(|top| top < chest.y + f64::from(4.0 * size));
+        // Whoever is deep between the trees already can't stay above them. A hunter still climbs out if it can.
+        let deep = if dragon.grasp.course.is_some() { 9.0 } else { 4.0 };
+        let over = around.tree(chest, reach).is_none_or(|top| top < chest.y + f64::from(deep * size));
         let mut this = Self {
             chest,
             way: flat.normalize_or(dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z)),
-            turns: dragon.soar.as_ref().map_or(0.0, |soar| -soar.bank.at),
+            turns: dragon.leans(),
             straight,
             round,
             far: (straight + 2.2 * round).min(260.0 * size),
             lift: 0.4 * (speed * speed - 36.0).max(0.0) * size,
-            trees: if over { smoothstep(6.5, 8.5, speed) } else { 0.0 },
+            // Whoever is after prey is slow, but still wants to stay above them.
+            trees: if !over {
+                0.0
+            } else if dragon.grasp.course.is_some() {
+                1.0
+            } else {
+                smoothstep(6.5, 8.5, speed)
+            },
             reach,
-            margin: MARGIN * size,
+            // Whoever wants something from the ground has to get closer to it.
+            margin: lerp(MARGIN, SKIMS, dragon.grasp.dares) * size,
             here: 0.0,
         };
         this.here = this.below(around, chest)[0];
@@ -691,16 +705,23 @@ impl Sight {
 }
 
 impl Dragon {
+    /// Radians that it leans into a turn, to the left.
+    pub(crate) fn leans(&self) -> f32 {
+        self.soar.as_ref().map_or(0.0, |soar| -soar.bank.at)
+    }
+
     /// Looks for a way past all that is ahead: over it, or around it if it is fast and that is too high.
     fn sees(&mut self, anatomy: &Anatomy, around: &impl Around, look: Vec3) {
         let chest = self.position + self.places(anatomy).at[NECK].as_dvec3();
-        let sight = Sight::new(self, anatomy, around, chest);
+        let mut sight = Sight::new(self, anatomy, around, chest);
+        sight.far = sight.far.min(self.grasp.ends.unwrap_or(f32::MAX));
         let to = look.with_y(0.0).normalize_or(sight.way);
         let sees = sight.escape(around, sight.way.cross(to).y.atan2(sight.way.dot(to)));
         // A thin rock slips between the points that it looks at, so it remembers one for a moment.
         self.escape = sees.max(self.escape - 0.45 * TICK as f32 / anatomy.pace);
         let speed = self.velocity.length() / unit(anatomy);
-        if speed < 8.5 || self.escape < VEERS[usize::from(self.veer != 0.0)] {
+        let slow = speed < if self.grasp.course.is_some() { 5.5 } else { 8.5 };
+        if slow || self.escape < VEERS[usize::from(self.veer != 0.0)] {
             self.veer = 0.0;
             return;
         }
@@ -724,7 +745,8 @@ impl Dragon {
         self.since += dt;
         self.hit = 0.0;
         let moment = self.look_around(anatomy, around);
-        self.sees(anatomy, around, goal.look);
+        // Whoever hunts looks at its prey, and still minds where it flies.
+        self.sees(anatomy, around, self.grasp.course.unwrap_or(goal.look));
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
         let path = soar.fly(self, anatomy, poses, goal, dt);
         soar.show(self, anatomy, poses, goal, &path, dt);

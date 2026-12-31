@@ -8,6 +8,7 @@ use crate::air::{blow, blunt, drag, wash};
 use crate::anatomy::{
     ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, LEGS, NECK, PANELS, PELVIS, SCALE, SPINE, TAIL, WING, Weight, WingShape,
 };
+use crate::grasp::Grasp;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
 use crate::soar::{NADIR, Soar};
 use crate::tread::Tread;
@@ -46,6 +47,8 @@ pub struct Goal {
     pub land: bool,
     /// Hold the wings across the path to get slower, from 0 to 1. Only flight on key poses asks for this.
     pub slow: f32,
+    /// Metres per second to step back with, on key poses.
+    pub back: f32,
 }
 
 /// The share of their full power that muscles can give for hours.
@@ -166,6 +169,8 @@ pub struct Dragon {
     pub under: Vec3,
     /// The hardest hit against something in the last tick, in metres per second.
     pub hit: f32,
+    /// What it catches, holds and eats.
+    pub grasp: Grasp,
     /// What it remembers while it flies on key poses.
     pub(crate) soar: Option<Box<Soar>>,
     /// The same on the ground.
@@ -254,6 +259,7 @@ impl Dragon {
             veer: 0.0,
             under: Vec3::Y,
             hit: 0.0,
+            grasp: Grasp::default(),
             soar: None,
             tread: None,
         }
@@ -432,8 +438,10 @@ impl Dragon {
                 } else {
                     0.0
                 });
+                let before = [0, 1].map(|leg| self.legs.feet[leg]);
                 self.legs.hang(anatomy, places, self.position, out, dt);
-                let low = moment.above * anatomy.span < 4.0 * size;
+                self.paws(anatomy, places, &before, dt);
+                let low = moment.above * anatomy.span < 4.0 * size && !(self.grasp.skims() && !goal.land);
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {
                     let floors = std::array::from_fn(|leg| floor(self.legs.feet[leg].at + DVec3::Y * f64::from(size)));
                     let touches = self.legs.touch(&floors);

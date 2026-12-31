@@ -164,6 +164,9 @@ impl Stance {
             load: 0.0,
             effort: 0.0,
             feet,
+            grip: [0.0; 2],
+            gape: 0.0,
+            gulp: 0.0,
         }
     }
 }

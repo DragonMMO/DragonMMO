@@ -26,7 +26,7 @@ pub struct Foot {
     /// The same, seen from the body that the leg hangs on.
     pub local: Vec3,
     /// How fast `local` changes.
-    drift: Vec3,
+    pub(crate) drift: Vec3,
     /// Out of the ground below it.
     pub up: Vec3,
     pub planted: bool,

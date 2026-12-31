@@ -206,9 +206,14 @@ impl Steer {
         let [near, sinks, far] = next(dragon.velocity / unit, level, rise);
         let [level, rise] = if poses { [level, rise] } else { [near, sinks] };
         // Whoever glides this low is about to land. Whoever beats the wings wants to stay up.
-        let low = height < 3.0 && dragon.velocity.y < 0.0 && dragon.since > 4.0 * anatomy.pace && up <= 0.0 && ahead <= 0.0;
+        let low = height < 3.0
+            && dragon.velocity.y < 0.0
+            && !dragon.grasp.skims()
+            && dragon.since > 4.0 * anatomy.pace
+            && up <= 0.0
+            && ahead <= 0.0;
         let effort = if lands || brakes > 0.5 { effort.max(0.8) } else { effort };
         let slow = if lands || low || high { 1.0 } else { brakes };
-        (Goal { go: (heading * level + Vec3::Y * rise) * unit, look: aim, effort, leap: false, land: lands || low, slow }, far)
+        (Goal { go: (heading * level + Vec3::Y * rise) * unit, look: aim, effort, leap: false, land: lands || low, slow, back: 0.0 }, far)
     }
 }
