@@ -4,6 +4,7 @@
 //! bones. The ones between follow from anatomy: legs reach for their feet, fingers bend under the push
 //! of the air, toes stay on the ground while the heel lifts, and the chest breathes.
 
+pub mod blast;
 pub mod cast;
 pub mod crash;
 mod legs;

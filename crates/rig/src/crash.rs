@@ -64,7 +64,7 @@ struct Track {
 pub struct Crashes(HashMap<EntityId, Track>);
 
 /// What there is to fly up at a place on the surface.
-fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
+pub fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
     if island.in_cave(at + (0.4 * out).as_dvec3()) {
         return Stuff::Stone;
     }

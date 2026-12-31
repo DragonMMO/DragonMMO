@@ -2,6 +2,7 @@
 //! [`crate::hotbar`] shows it.
 
 use flight::strike::{AGAIN, COSTS, SLIPS};
+use glam::Vec3;
 use protocol::combat::Bite;
 use protocol::{Dragon, Limb, Mode, Snapshot};
 
@@ -45,7 +46,13 @@ fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bo
         Ability::Fire => {
             State { can: !me.recharging && me.pose.mode != Mode::Water, on: me.breath.length() > 0.05, calls: false, full: me.fuel }
         }
-        Ability::Fireball => State { can: !me.recharging, on: false, calls: false, full: 1.0 },
+        Ability::Fireball => State {
+            can: !me.recharging && !fight.beaten && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
+            // It grows between the jaws.
+            on: fight.hurls != Vec3::ZERO,
+            calls: false,
+            full: fight.loads,
+        },
         Ability::Dodge => State {
             can: me.pose.mode == Mode::Air && me.reserve >= COSTS,
             // It shows for as long as no jaws catch the dragon.

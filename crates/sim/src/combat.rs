@@ -13,18 +13,19 @@ use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::strike::{Piece, REACHES, closest};
-use flight::{Anatomy, Dragon, Intent, Mark, Mode, Part};
+use flight::{Anatomy, Dragon, Intent, Mark, Mode, Part, Throw};
 use protocol::combat::{self, Bite, Blow};
 use serde::{Deserialize, Serialize};
 
-use crate::breath::{Breath, Jet};
+use crate::breath::{Breath, Jet, Spray};
+use crate::fireball::Hurling;
 use crate::{Body, Clock, Id, Wish};
 
 const HEALTH: f32 = 100.0;
-/// Seconds before the jaws are ready from which on a press counts.
+/// Seconds before the jaws are ready, or the next ball of fire, from which on a press counts.
 const EARLY: f32 = 0.4;
 /// How far a dragon reaches around its position with all it has, in sizes.
-const LONG: f32 = 8.5;
+pub(crate) const LONG: f32 = 8.5;
 /// How far away someone still counts as whom it fights, in sizes, and from where on its eyes go there.
 const LEAVES: f32 = 400.0;
 const WATCHES: f32 = 45.0;
@@ -50,6 +51,7 @@ const HOT: f32 = 4.0;
 pub struct Rules {
     pub bite: Biting,
     pub fire: Burning,
+    pub fireball: Hurling,
     pub crash: Crashing,
     pub weight: f32,
     pub limits: (f32, f32),
@@ -111,7 +113,7 @@ impl Rules {
     }
 
     /// The share of its health that so much damage takes from somebody. Both weights are in kilograms.
-    fn harm(&self, damage: f32, from: f32, to: f32) -> f32 {
+    pub(crate) fn harm(&self, damage: f32, from: f32, to: f32) -> f32 {
         damage / HEALTH * (from / to).powf(self.weight).clamp(self.limits.0, self.limits.1)
     }
 }
@@ -123,6 +125,8 @@ pub(crate) struct Fighter {
     bite: bool,
     tapped: bool,
     snap: Option<Vec3>,
+    /// Where it should throw a ball of fire, and for how many more seconds that counts.
+    hurl: Option<(DVec3, f32)>,
     /// The share of its health that is left.
     pub life: f32,
     pub beaten: bool,
@@ -145,6 +149,7 @@ impl Default for Fighter {
             bite: false,
             tapped: false,
             snap: None,
+            hurl: None,
             life: 1.0,
             beaten: false,
             foe: None,
@@ -168,12 +173,21 @@ impl Fighter {
         self.snap = way.is_finite().then_some(way);
     }
 
+    pub fn hurl(&mut self, at: DVec3) {
+        self.hurl = at.is_finite().then_some((at, EARLY));
+    }
+
+    /// The place that its ball of fire is for.
+    pub fn throws_at(&self) -> Option<DVec3> {
+        self.hurl.map(|(at, _)| at)
+    }
+
     /// Seconds since something hurt it.
     pub fn calm(&self) -> f32 {
         self.calm
     }
 
-    pub fn shown(&self, rules: &Rules, dragon: &Dragon, anatomy: &Anatomy) -> combat::Fight {
+    pub fn shown(&self, rules: &Rules, dragon: &Dragon, anatomy: &Anatomy, breath: &Breath, least: f32) -> combat::Fight {
         let fight = &dragon.fight;
         let bite = match (fight.winds(), fight.lunges()) {
             (true, _) => Bite::Winds,
@@ -182,7 +196,27 @@ impl Fighter {
         };
         let Self { life, beaten, foe, calls, blow, .. } = *self;
         let (ready, rested) = (fight.ready(rules.bite.again), fight.rested(anatomy));
-        combat::Fight { life, beaten, burns: self.burns > 0.0, bite, ready, snaps: fight.snaps(), rested, foe, calls, blow }
+        let hurls = fight.hurl.way() * fight.hurl.grown(anatomy);
+        // It also needs enough fire, and a little more than that after it had none left.
+        let costs = if breath.recharging(least) { rules.fireball.costs.max(least) } else { rules.fireball.costs };
+        let loads = fight.hurl.ready(rules.fireball.again).min(breath.reserve / costs.max(1e-3));
+        let (burns, snaps) = (self.burns > 0.0, fight.snaps());
+        combat::Fight { life, beaten, burns, bite, ready, snaps, rested, hurls, loads, foe, calls, blow }
+    }
+
+    /// Something hits a part of it at a place, from the position of the dragon.
+    pub(crate) fn struck(&mut self, by: EntityId, part: Part, at: Vec3, harm: f32) {
+        self.hurt(harm);
+        self.foe = Some(by);
+        let count = self.blow.map_or(0, |old| old.count) + 1;
+        self.blow = Some(Blow { count, by, part, at, harm });
+    }
+
+    /// Fire catches it, and it burns for a while.
+    pub(crate) fn kindled(&mut self, rules: &Rules, by: EntityId, from: f32, to: f32) {
+        self.scorches = rules.harm(rules.fire.after, from, to);
+        self.burns = if self.beaten { 0.0 } else { rules.fire.lasts };
+        self.foe = Some(by);
     }
 
     fn hurt(&mut self, harm: f32) {
@@ -215,10 +249,10 @@ impl Fighter {
 }
 
 /// A dragon that others can touch.
-struct Shape<'a> {
+pub(crate) struct Shape<'a> {
     entity: Entity,
-    id: EntityId,
-    body: &'a Body,
+    pub id: EntityId,
+    pub body: &'a Body,
     beaten: bool,
     /// It throws itself aside, so nobody can bite it now.
     slips: bool,
@@ -227,11 +261,11 @@ struct Shape<'a> {
 }
 
 impl<'a> Shape<'a> {
-    fn new(entity: Entity, id: EntityId, body: &'a Body, beaten: bool) -> Self {
+    pub fn new(entity: Entity, id: EntityId, body: &'a Body, beaten: bool) -> Self {
         Self { entity, id, body, beaten, slips: body.dragon.fight.slips(&body.anatomy), pieces: OnceCell::new() }
     }
 
-    fn pieces(&self) -> &[Piece] {
+    pub fn pieces(&self) -> &[Piece] {
         let Body { anatomy, dragon, .. } = self.body;
         self.pieces.get_or_init(|| dragon.pieces(anatomy, &dragon.places(anatomy)))
     }
@@ -298,7 +332,7 @@ fn look(wish: &Wish, dragon: &Dragon) -> Vec3 {
 }
 
 /// Turns wishes into what the flight code needs to know: where the jaws go, and whom to look at.
-pub(crate) fn aim(rules: Res<Rules>, mut all: Query<(Entity, &Id, &Wish, &Body, &Breath, &mut Fighter)>) {
+pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, &Id, &Wish, &Body, &Breath, &mut Fighter)>) {
     let mut shapes: Vec<_> = all.iter().map(|(entity, id, _, body, _, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
     shapes.sort_by_key(|shape| shape.id);
     let mut intents = Vec::with_capacity(shapes.len());
@@ -312,15 +346,22 @@ pub(crate) fn aim(rules: Res<Rules>, mut all: Query<(Entity, &Id, &Wish, &Body, 
         let off = foe.map(|foe| (foe.body.dragon.position - dragon.position).as_vec3());
         let off = off.filter(|off| off.length() < LEAVES * anatomy.size);
         // Whoever breathes fire looks where that goes.
-        let watched = foe.is_some_and(|foe| !foe.beaten) && breath.now == Vec3::ZERO;
+        let throwing = dragon.fight.hurl.holds();
+        let watched = foe.is_some_and(|foe| !foe.beaten) && breath.now == Vec3::ZERO && !throwing;
         let watches = off.filter(|off| watched && off.length() < WATCHES * anatomy.size);
-        let intent = Intent { bite, again: rules.bite.again, snap: fighter.snap, aim: look, mark, watches };
+        // It needs enough fire for that. A press that comes a little too early still counts.
+        let loaded = breath.reserve >= rules.fireball.costs && !breath.recharging(spray.least);
+        let hurl = fighter.hurl.filter(|(_, left)| !fighter.beaten && (throwing || *left > 0.0 && loaded));
+        let again = rules.fireball.again;
+        let throw = hurl.map(|(at, _)| Throw { way: (at - dragon.throat(anatomy)).as_vec3(), again });
+        let intent = Intent { bite, again: rules.bite.again, snap: fighter.snap, aim: look, mark, watches, hurl: throw };
         let early = (0.01..EARLY).contains(&dragon.fight.waits());
-        intents.push((own.entity, intent, off.is_some(), early));
+        let hurl = hurl.map(|(at, left)| (at, left - TICK as f32));
+        intents.push((own.entity, intent, off.is_some(), early, hurl));
     }
-    for (entity, intent, near, early) in intents {
+    for (entity, intent, near, early, hurl) in intents {
         let Ok((.., mut fighter)) = all.get_mut(entity) else { continue };
-        fighter.intent = intent;
+        (fighter.intent, fighter.hurl) = (intent, hurl);
         fighter.snap = None;
         // A press that comes a little too early still counts.
         fighter.tapped &= early;
@@ -359,10 +400,7 @@ pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &m
         let places = dragon.places(anatomy);
         let way = (places.at[target.piece] - Vec3A::from(at)).normalize_or(Vec3A::Y);
         dragon.flinch(anatomy, &places, target.piece, at.into(), way);
-        fighter.hurt(harm);
-        fighter.foe = Some(id);
-        let count = fighter.blow.map_or(0, |old| old.count) + 1;
-        fighter.blow = Some(Blow { count, by: id, part: target.part, at, harm });
+        fighter.struck(id, target.part, at, harm);
     }
     keep_apart(&mut all);
 }
@@ -471,9 +509,7 @@ pub(crate) fn scorch(
             let heat = heat(fire.jet, body);
             if heat > 0.0 {
                 fighter.hurt(rules.harm(rules.fire.damage, fire.mass, body.anatomy.mass) * heat * LOOKS as f32 * TICK as f32);
-                fighter.scorches = rules.harm(rules.fire.after, fire.mass, body.anatomy.mass);
-                fighter.burns = if fighter.beaten { 0.0 } else { rules.fire.lasts };
-                fighter.foe = Some(fire.id);
+                fighter.kindled(&rules, fire.id, fire.mass, body.anatomy.mass);
             }
         }
     });

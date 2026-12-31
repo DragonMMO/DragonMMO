@@ -15,6 +15,10 @@ const STEEP: f32 = 1.5;
 /// The camera looks down a little on a dragon that flies level.
 const ABOVE: f32 = 0.10;
 
+/// What it is about is so far above the middle of the picture, in radians, or the back of the own dragon would hide it:
+/// where that one throws a ball of fire, and the opponent that the player looks at.
+const OVER: [f32; 2] = [0.15, 0.26];
+
 /// How far it goes to the side to show what a paw holds and what the jaws eat, in radians.
 const GLANCES: [f32; 2] = [0.62, 0.98];
 
@@ -169,6 +173,11 @@ impl Eye {
         Camera { eye: DVec3::ZERO, yaw: yaw + turn, pitch: (pitch + ABOVE).min(STEEP), roll: 0.0, view: 0.0 }.ahead()
     }
 
+    /// How far above the middle of the picture a ball of fire goes, in radians. It is what the player looks at.
+    pub fn over(&self) -> f32 {
+        OVER[usize::from(self.foe.is_some() && self.held.is_some())]
+    }
+
     /// A wish of right and ahead on the ground.
     pub fn walk(&self, wish: Vec3) -> Vec3 {
         let yaw = self.held.map_or(self.yaw, |held| held.0);
@@ -227,7 +236,7 @@ impl Eye {
             let to = (foe - self.place).as_vec3() - Vec3::Y * (0.9 * dragon.size);
             // On the ground the own belly would be in the way.
             let highest = if dragon.flies { 1.2 } else { 0.35 };
-            wish = Some((to.x.atan2(-to.z), (to.y.atan2(to.with_y(0.0).length()) - 0.26).clamp(-1.3, highest), 1.0));
+            wish = Some((to.x.atan2(-to.z), (to.y.atan2(to.with_y(0.0).length()) - OVER[1]).clamp(-1.3, highest), 1.0));
         }
         let most = if looks.is_some() { 6.0 } else { 1.7 };
         let mut aims = [0.0; 2];

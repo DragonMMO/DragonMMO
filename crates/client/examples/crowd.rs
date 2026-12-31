@@ -6,7 +6,8 @@
 //! A number is how many dragons there are, `low`, `medium` and `high` are how to draw them, and there can be
 //! several of each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes
 //! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
-//! back, and `behind` shows all dragons instead. Without words, 1, 64 and 128 dragons fly on High. Each run takes
+//! back, and `behind` shows all dragons instead. With `fireballs`, all of them throw those as fast as they can and don't
+//! breathe. Without words, 1, 64 and 128 dragons fly on High. Each run takes
 //! half a minute. Let nothing else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
@@ -107,8 +108,8 @@ fn top(land: &Land, x: f64, z: f64) -> f64 {
     land.trunks.top(p, 12.0).map_or(ground, |tree| tree.max(ground))
 }
 
-/// What all players send in a tick.
-fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize) -> Vec<Order> {
+/// What all players send in a tick. `balls` says whether they throw balls of fire, and don't breathe.
+fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, balls: bool) -> Vec<Order> {
     let mut all = Vec::new();
     for player in 1..=count {
         let [right, ahead] = slot(player, count);
@@ -125,11 +126,14 @@ fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize) -> Vec
         if tick == ROWS {
             say(Command::Move(place.with_y(top(land, place.x, place.z) + above(tick))));
         }
-        if tick == FIRE {
+        if tick == FIRE && !balls {
             say(Command::Breathe(true));
         }
         let Some(me) = now.and_then(|now| now.of(PlayerId(player as _))) else { continue };
         let (at, speed) = (me.pose.position, me.velocity.as_dvec3());
+        if tick >= FIRE && balls {
+            say(Command::Fireball(at + NORTH * 90.0 - DVec3::Y * 14.0));
+        }
         let trees = [0.0, 25.0, 50.0].map(|far| top(land, at.x, at.z - far)).into_iter().fold(f64::MIN, f64::max);
         let (off, low) = (place - at, trees + above(tick) - at.y);
         // While they breathe they look down into the forest, until they are close above it.
@@ -187,7 +191,7 @@ impl Table {
 }
 
 /// Runs only the simulation, as a server would, and gives all that the players sent.
-fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
+fn serve(land: &Land, count: usize, balls: bool) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
     let data = Path::new("assets/data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     let numbers = Numbers::read(data)?;
@@ -199,7 +203,7 @@ fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
     let mut now: Option<Snapshot> = None;
     let (mut fly, mut breathe, mut close) = (usize::MAX, usize::MAX, usize::MAX);
     for tick in 0..TICKS {
-        let all = orders(land, now.as_ref(), tick, count);
+        let all = orders(land, now.as_ref(), tick, count, balls);
         let start = Instant::now();
         simulation.step(&all);
         let next = table.took(tick, "tick, ms", start);
@@ -213,6 +217,7 @@ fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
         table.took(tick, "drops in a client, ms", start);
         burns.follow(&snapshot.lit, snapshot.tick);
         table.add(tick, "drops of fire", snapshot.dragons.iter().map(|dragon| jets.of(dragon.id).len()).sum::<usize>() as f64);
+        table.add(tick, "balls of fire in the air", snapshot.balls.len() as f64);
         table.add(tick, "trees that burned", burns.trees().0.len() as f64);
         if tick >= PHASES[0].1.start {
             fly = fly.min(snapshot.dragons.iter().filter(|dragon| dragon.pose.mode == Mode::Air).count());
@@ -275,6 +280,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         dragons.extend(game.family(TICK as f32, camera.eye));
         next = table.took(tick, "camera", next);
         let fires = game.fires(&shown, &dragons);
+        game.throws(&shown, &dragons);
         next = table.took(tick, "fires", next);
         let sheep = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
@@ -283,6 +289,9 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         if tick < DRAWN {
             continue;
         }
+        renderer.rings(&game.rings);
+        renderer.dust(&game.dust);
+        renderer.balls(&game.balls);
         renderer.draw(&Frame {
             camera,
             hour: shown.hour,
@@ -334,7 +343,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
-    let mut view = View::Player;
+    let (mut view, mut balls) = (View::Player, false);
     for word in std::env::args().skip(1) {
         match word.as_str() {
             "low" => qualities.push(Quality::Low),
@@ -343,6 +352,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "server" => draws = false,
             "window" => shows = true,
             "behind" => view = View::All,
+            "fireballs" => balls = true,
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("threads", threads)) => {
@@ -369,7 +379,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     println!("Each phase has the usual number, and the one of the slowest twentieth.");
     for count in counts {
-        let sent = serve(&land, count)?;
+        let sent = serve(&land, count, balls)?;
         for &quality in qualities.iter().filter(|_| draws) {
             play(&Show { assets: Path::new("assets"), count, quality, view, folder: folder.as_deref() }, &sent)?;
         }

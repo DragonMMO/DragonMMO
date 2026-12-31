@@ -14,6 +14,7 @@ mod marks;
 mod pools;
 mod sound;
 mod symbols;
+mod throw;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -22,7 +23,7 @@ use std::time::Instant;
 
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Steer, Style};
-use render::{Frame, Line, Quality, Renderer};
+use render::{Camera, Frame, Line, Quality, Renderer};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -82,6 +83,10 @@ struct Playing {
     moves: Moves,
     tap: Tap,
     dodge: Dodge,
+    /// Whether the key for a ball of fire is down, and whether it was pressed since the last picture.
+    throws: [bool; 2],
+    /// How the last picture was seen.
+    view: Option<Camera>,
     hints: Hints,
     hotbar: Hotbar,
     cursor: Option<[f32; 2]>,
@@ -204,6 +209,8 @@ impl Playing {
             moves: keys::MOVES,
             tap: Tap::default(),
             dodge: Dodge::default(),
+            throws: [false; 2],
+            view: None,
             hints: Hints::default(),
             hotbar: Hotbar::default(),
             cursor: None,
@@ -259,6 +266,7 @@ impl Playing {
         match ability {
             Ability::Bite => self.game.bite(down),
             Ability::Fire => self.game.breathe(down),
+            Ability::Fireball => self.throws = [down, down || self.throws[1]],
             Ability::Dodge if down && self.flies => self.dodge.press(),
             Ability::Roar if down => self.game.call(),
             _ => {}
@@ -285,6 +293,7 @@ impl Playing {
             self.does(ability, false);
         }
         self.tap.clear();
+        self.throws = [false; 2];
         self.game.hunt(false);
     }
 
@@ -440,6 +449,7 @@ impl Playing {
         }
         let held_on = self.tap.follow(self.carries, seconds as f32);
         self.wishes(held_on);
+        self.throw();
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
@@ -458,6 +468,7 @@ impl Playing {
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
         let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
         let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
+        self.view = Some(camera);
         let target = Target::new(me, foe);
         let size = self.window.inner_size();
         let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
@@ -467,6 +478,7 @@ impl Playing {
         self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
+        self.game.throws(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         let trout = self.game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
@@ -487,6 +499,7 @@ impl Playing {
         text.extend(self.text(&shown));
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
+        self.renderer.balls(&self.game.balls);
         self.window.pre_present_notify();
         let frame = Frame {
             camera,
@@ -502,6 +515,18 @@ impl Playing {
             text: &text,
         };
         self.renderer.draw_with_tiles(&frame, &tiles);
+    }
+
+    /// Throws a ball of fire at what is above the dragon in the picture. Until it leaves the jaws, it goes where the player
+    /// looks by then. Whoever holds the key throws one after the other.
+    fn throw(&mut self) {
+        let shown = self.game.pass(0.0);
+        let Some((me, view)) = self.game.me(&shown).zip(self.view) else { return };
+        if self.throws.contains(&true) || me.fight.hurls != Vec3::ZERO {
+            let target = throw::target(&view, self.eye.over(), self.eye.free.is_some(), me, &shown, &self.game.land);
+            self.game.hurl(target);
+        }
+        self.throws[1] = false;
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {

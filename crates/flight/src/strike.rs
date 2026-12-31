@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::anatomy::{ARM, Anatomy, BODIES, CHEST, HAND, HEAD, MOUTH, NECK, PELVIS, ROOT, SKULL, TAIL, WING};
 use crate::dragon::{Dragon, Mode};
 use crate::grasp::{Limb, arrive, mouth};
+use crate::hurl::{Hurl, Throw};
 use crate::pilot::unit;
 use crate::pose::Pose;
 use crate::tree::Places;
@@ -52,6 +53,8 @@ pub struct Intent {
     pub mark: Option<Mark>,
     /// Whoever threatens it. Its eyes go there.
     pub watches: Option<Vec3>,
+    /// Throws a ball of fire as soon as it can. While its head is drawn back, this only says where to.
+    pub hurl: Option<Throw>,
 }
 
 /// A place on somebody else.
@@ -91,6 +94,8 @@ pub struct Fight {
     /// What is left to give of a snap, as speed and as spin.
     snaps: Vec3,
     whirl: Vec3,
+    /// What it does with a ball of fire.
+    pub hurl: Hurl,
 }
 
 impl Fight {
@@ -145,7 +150,8 @@ impl Fight {
         let pace = anatomy.pace;
         let follow = |to: Vec3, quick: f32, calm: f32| (to - at) * (quick / pace).powi(2) - speed * (2.0 * calm * quick / pace);
         match self.bite {
-            Bite::Rests => None,
+            Bite::Rests | Bite::Returns(_) if self.hurl.busy() => self.hurl.jaws(anatomy, at, speed, rest),
+            Bite::Rests => self.hurl.jaws(anatomy, at, speed, rest),
             Bite::Winds(_) => Some(follow(self.coil, 8.0, 0.9)),
             Bite::Lunges { left, to, with, .. } => Some(arrive(at, speed, to, with, left)),
             // It gives way, and then goes back to where it was.
@@ -242,7 +248,7 @@ impl Dragon {
         };
         self.fight.bite = match self.fight.bite {
             _ if !free => Bite::Rests,
-            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 => {
+            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 && !self.fight.hurl.busy() => {
                 self.fight.waits = intent.again;
                 Bite::Winds(0.0)
             }
@@ -273,11 +279,13 @@ impl Dragon {
             }
             _ => {}
         }
+        let bites = matches!(self.fight.bite, Bite::Winds(_) | Bite::Lunges { .. });
+        self.hurls(anatomy, &places, intent.hurl, free && !bites);
         // It opens its mouth while it waits, and snaps it shut.
         let (gape, quick) = match self.fight.bite {
             Bite::Winds(_) => (0.70, 6.0),
             Bite::Lunges { left, .. } if left > 0.0 => (1.0, 12.0),
-            _ => (0.0, 24.0),
+            _ => self.fight.hurl.gape(anatomy).unwrap_or((0.0, 24.0)),
         };
         self.fight.gape += (gape - self.fight.gape) * (1.0 - (-quick * dt / pace).exp());
     }

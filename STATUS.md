@@ -29,7 +29,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 5 and 8 |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | 5 |
-| Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, fireballs, what losing costs | 5, but only for the building |
+| Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, what losing costs | 5, but only for the building |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
@@ -51,6 +51,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
+- Fireballs borrow the sounds of the breath, of landings and of hits, only deeper. They need their own. Opponents don't throw any yet.
 - Catching, biting and swallowing have no sound yet. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.

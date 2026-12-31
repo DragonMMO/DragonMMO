@@ -1,6 +1,7 @@
 //! Everything that touches the graphics card. Nothing else in the project knows about wgpu.
 
 mod animals;
+mod balls;
 mod bare;
 mod burn;
 mod crowds;
@@ -23,6 +24,7 @@ mod text;
 mod water;
 
 pub use animals::Animal;
+pub use balls::{Ball, Balls, Blast};
 pub use dust::{Burst, Dust, Stuff};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;

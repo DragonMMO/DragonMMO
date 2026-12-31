@@ -71,7 +71,7 @@ impl Crowd {
     }
 
     fn say(&mut self, wish: &Wish, now: Option<&Snapshot>) {
-        orders(wish.land, now, self.tick, wish.count).into_iter().for_each(|order| self.game.link.send(order));
+        orders(wish.land, now, self.tick, wish.count, false).into_iter().for_each(|order| self.game.link.send(order));
     }
 
     /// Lets time pass, one tick after the other, because everybody says something new for each.

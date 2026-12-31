@@ -2,24 +2,30 @@
 
 struct Box {
     low: vec3f,
-    // The page in `flame_map`, or TREE, SMOKE, JET or SOOT.
+    // The page in `flame_map`, or TREE, SMOKE, JET, SOOT, BALL, TRAIL or BLAST.
     page: u32,
     high: vec3f,
-    unused: f32,
+    // Where a ball burst: how fast that grows, next to how large it is, per second.
+    grows: f32,
     // Land: the first square of the page as x and z, unused, and the height that others count from.
     // Trees: the foot, and the height.
     // Smoke: the middle of its foot, and the height.
     // Breath: the place of its first end in `jets`.
     // Smoke of breath: its middle, and its radius.
+    // Balls of fire: the same. Their trails are like breath.
     a: vec4f,
     // Trees: where it caught fire, and the seconds since then.
     // Smoke: how thick it is, how wide at its foot, how much light the fire throws on it, and how white it is.
     // Smoke of breath: how thick it is, how much it glows, how much of its life is over, and how large the dragon is.
+    // Balls of fire: the way that they fly, and metres of flames behind them. Where one burst: that place, and seconds since then.
     b: vec4f,
     // How far it burns, how far it had burned before, the radius of the crown, and how pointed it is.
     // Smoke of breath: metres per second.
+    // Balls of fire: the same, and seconds since they left the jaws, also for one that burst.
     c: vec4f,
     // How far it leans.
+    // Balls of fire: a number of their own from 0 to 1, how bright they are, how large the dragon is, and whether they are
+    // still between its jaws. Where one burst: the same number, how thick it is, how large, and how white its smoke is.
     d: vec4f,
 }
 
@@ -36,3 +42,6 @@ const TREE: u32 = 0xffffffffu;
 const SMOKE: u32 = 0xfffffffeu;
 const JET: u32 = 0xfffffffdu;
 const SOOT: u32 = 0xfffffffcu;
+const BALL: u32 = 0xfffffffbu;
+const TRAIL: u32 = 0xfffffffau;
+const BLAST: u32 = 0xfffffff9u;

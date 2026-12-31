@@ -4,7 +4,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, CHEST, HATCHLING, SKULL, TAIL};
 use flight::pilot::unit;
 use flight::strike::{LUNGES, REACHES, SLIPS, SNAPS, WINDS};
-use flight::{Anatomy, Around, Dragon, Floor, Intent, Mark, Mode, Poses, Steer};
+use flight::{Anatomy, Around, Dragon, Floor, Intent, Mark, Mode, Poses, Steer, Throw};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
 const DT: f32 = 1.0 / 60.0;
@@ -199,4 +199,71 @@ fn jaws_need_time_between_two_bites() {
     trial.paces(6.0, &Intent::default());
     assert!(trial.dragon.fight.ready(AGAIN) == 1.0 && !trial.dragon.fight.winds());
     const { assert!(REACHES < 3.25) };
+}
+
+/// One short press throws one ball. The head draws back first, and the ball leaves while it darts to where that goes.
+#[test]
+fn a_ball_of_fire_leaves_jaws_that_dart_forward() {
+    for share in SHARES {
+        for (high, way) in [
+            (Some(200.0), NORTH),
+            (Some(200.0), Vec3::new(0.7, -0.3, -0.7)),
+            (Some(200.0), Vec3::new(-1.0, 0.4, 0.3)),
+            (None, Vec3::new(0.2, 0.1, -1.0)),
+            (None, Vec3::new(0.0, -0.5, -1.0)),
+        ] {
+            let mut trial = Trial::new(share, high);
+            let (size, pace) = (trial.anatomy.size, trial.anatomy.pace);
+            let out = |trial: &Trial| (trial.dragon.jaws(&trial.anatomy) - trial.dragon.throat(&trial.anatomy)).as_vec3();
+            let hurl = Some(Throw { way, again: AGAIN });
+            let (mut left, mut grown, mut before, mut coiled) = (Vec::new(), 0.0, out(&trial), f32::MAX);
+            let mut fast = 0.0f32;
+            for tick in 0..(2.5 * pace / DT) as usize {
+                trial.tick(&Intent { hurl: hurl.filter(|_| tick < 3), ..Default::default() });
+                let (now, hurl) = (out(&trial), &trial.dragon.fight.hurl);
+                let along = now.dot(hurl.way()) / size;
+                if hurl.holds() {
+                    assert!(hurl.grown(&trial.anatomy) >= grown, "it only grows");
+                    grown = hurl.grown(&trial.anatomy);
+                    coiled = coiled.min(along);
+                    fast = fast.max((now - before).dot(hurl.way()) / DT / (size / pace));
+                } else {
+                    assert_eq!(hurl.grown(&trial.anatomy), 0.0);
+                }
+                if hurl.looses() {
+                    left.push((tick as f32 * DT / pace, along, fast, trial.dragon.pose().gape));
+                }
+                before = now;
+            }
+            println!("{share:.2} to {way}: back at {coiled:.2}, then {left:.2?}, joints {:.1}", trial.quick);
+            let [(when, along, fast, gape)] = left[..] else { panic!("{} balls", left.len()) };
+            assert!((0.6..1.0).contains(&when) && grown > 0.9, "after {when:.2} of its pace, and {grown:.2} grown");
+            assert!(along > coiled + 0.3 && fast > 3.0 && gape > 0.7, "{along:.2} {fast:.2} {gape:.2}");
+            assert!(trial.dragon.fight.hurl.way().angle_between(trial.dragon.ahead()) < 1.9);
+            assert!(trial.quick < 9.0, "{}", trial.quick);
+            trial.paces(4.0, &Intent::default());
+            assert!(trial.dragon.pose().gape < 0.05 && trial.dragon.fight.hurl.ready(AGAIN) == 1.0);
+        }
+    }
+}
+
+/// Bites and balls of fire take turns, and neither works under water.
+#[test]
+fn jaws_do_one_thing_at_a_time() {
+    let mut trial = Trial::new(1.0, Some(200.0));
+    let both = Intent { bite: true, again: AGAIN, aim: NORTH, hurl: Some(Throw { way: NORTH, again: AGAIN }), ..Default::default() };
+    let (mut bites, mut balls) = (0, 0);
+    for _ in 0..60 * 8 {
+        let before = trial.dragon.fight.lunges();
+        trial.tick(&both);
+        let fight = &trial.dragon.fight;
+        assert!(!(fight.hurl.holds() && (fight.winds() || fight.lunges())));
+        bites += u32::from(fight.lunges() && !before);
+        balls += u32::from(fight.hurl.looses());
+    }
+    println!("{bites} bites and {balls} balls");
+    assert!(bites >= 2 && balls >= 2);
+    trial.dragon.mode = Mode::Water;
+    trial.dragon.fights(&trial.anatomy, &both);
+    assert!(!trial.dragon.fight.hurl.holds());
 }

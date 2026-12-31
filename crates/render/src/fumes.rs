@@ -105,7 +105,7 @@ impl Fumes {
                     low: at - out,
                     page: SOOT,
                     high: at + out,
-                    unused: 0.0,
+                    grows: 0.0,
                     a: at.extend(wide),
                     // It still glows from within at first.
                     b: Vec4::new(much, (-3.2 * t / slow).exp(), part, puff.size),

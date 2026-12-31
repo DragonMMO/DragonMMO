@@ -7,6 +7,7 @@ pub mod breath;
 mod burn;
 pub mod combat;
 mod drink;
+pub mod fireball;
 pub mod hunt;
 pub mod minds;
 pub mod needs;
@@ -36,6 +37,7 @@ use breath::Breath;
 pub use breath::Spray;
 use combat::{Fighter, Rules};
 use drink::Thirst;
+use fireball::Fireballs;
 use hunt::Hunt;
 use minds::{Minds, Rival};
 use needs::{Diet, Needs};
@@ -115,10 +117,11 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
+        world.insert_resource(Fireballs::default());
         world.insert_resource(Waters::default());
         let mut schedule = Schedule::default();
         let lives = (pass_time, scout, needs::live, minds::think, hunt::choose, drink::choose, combat::aim);
-        let moves = (fly, combat::meet, breath::breathe, combat::scorch, burn::burn, hunt::roast);
+        let moves = (fly, combat::meet, breath::breathe, fireball::hurl, combat::scorch, burn::burn, hunt::roast);
         schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock, trout::swim).chain());
         let mut simulation = Self { world, schedule };
         simulation.tune(numbers);
@@ -198,6 +201,11 @@ impl Simulation {
             (Command::Bite(wish), Some(own)) => {
                 if let Some(mut fighter) = self.world.get_mut::<Fighter>(own) {
                     fighter.press(*wish);
+                }
+            }
+            (Command::Fireball(at), Some(own)) => {
+                if let Some(mut fighter) = self.world.get_mut::<Fighter>(own) {
+                    fighter.hurl(*at);
                 }
             }
             (Command::Snap(way), Some(own)) => {
@@ -342,7 +350,7 @@ impl Simulation {
                 drinks: thirst.drinks,
                 fed: needs.fed,
                 water: needs.water,
-                fight: fighter.shown(&rules, &body.dragon, &body.anatomy),
+                fight: fighter.shown(&rules, &body.dragon, &body.anatomy, breath, least),
                 style: body.style,
             })
             .collect();
@@ -353,8 +361,10 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Trout)>();
         let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
         trout.sort_by_key(|trout| trout.id);
+        let (balls, blasts) = self.world.resource::<Fireballs>().shown();
         let lit = self.world.resource::<burn::Fire>().lit.clone();
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, trout, lit }
+        let (tick, hour, time) = (clock.tick, clock.hour as f32, clock.tick as f64 * TICK);
+        Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit }
     }
 }
 

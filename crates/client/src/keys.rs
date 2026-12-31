@@ -52,7 +52,6 @@ const HELP: [&[&str]; 2] = [
 pub enum Ability {
     Bite,
     Fire,
-    /// Only its painting exists so far.
     Fireball,
     Dodge,
     Roar,
@@ -63,7 +62,7 @@ impl Ability {
         match self {
             Self::Bite => "bite where you look, or whoever is right in front of you",
             Self::Fire => "breathe fire",
-            Self::Fireball => "a fireball, which does nothing yet",
+            Self::Fireball => "throw a ball of fire at what is in the middle of the picture, hold it for more",
             Self::Dodge => "dodge with one hard wingbeat, to where A, D, Space or Ctrl point",
             Self::Roar => "roar",
         }

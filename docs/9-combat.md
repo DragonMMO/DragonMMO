@@ -29,11 +29,13 @@ So the physics would have fit. The first three reasons count more.
 |---|---|---|
 | **Bite**, Q | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
 | **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. Water puts out the flames |
+| **Fireball**, 1 | 20, every 1.6 s, plus up to 14 for everybody within 7 m of where it bursts | The head draws back while a ball of fire grows between the jaws, and throws it 0.4 s later. It flies at 55 m/s on top of the dragon's own speed, falls a little on the way, and bursts on whatever it hits, or in the air after 3.5 s. It takes a fifth of the fire charge |
 
 - **Everybody has 100 health**, large or small.
 - **Weight counts, within limits.** A bite does the square root of the ratio of both weights, but at least 0.4 times and at most 2.5 times its damage. So three bites to the body are enough for an adult to beat a hatchling, and a hatchling needs 17 to beat an adult.
 - **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5.
 - **Dodge** with the left mouse button. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
+- **A fireball goes where you look:** to what is right above your dragon in the picture, which is about where it flies. While Left Alt looks at an opponent, it goes there. It never turns on its way and nobody aims for you, so a target that moves needs some lead. Hold the key to throw one after the other. It sets land and trees on fire, turns water to steam, hurts and toasts sheep, and never hurts whoever threw it.
 - **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
 - **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
 - **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, a full dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
@@ -44,7 +46,7 @@ All numbers are in `assets/data/combat.ron`, and F5 reads them again.
 
 ### Opponents
 
-An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire yet. How it thinks is in `assets/data/minds.ron`.
+An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire or throw fireballs yet. How it thinks is in `assets/data/minds.ron`.
 
 `O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
@@ -88,7 +90,7 @@ Suggestions, in this order. None of them is decided.
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |
 | Why put dodge on the left mouse button? | It leaves the fingers on A and D free to choose the direction. The moves in their slots are in `keys.rs` |
-| How much harm does a fireball do? | Only its place on the hotbar exists. Like all attacks it needs a damage, a reach and a cooldown |
+| How much harm does a fireball do? | As much as one and a third bites if it hits, because it is hard to hit with. A guess. No opponent throws any, so it is not measured |
 
 ## Where it is
 
@@ -96,8 +98,10 @@ Suggestions, in this order. None of them is decided.
 |---|---|
 | How a body bites, dodges and flinches | `flight/src/strike.rs` |
 | Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
+| Balls of fire: how the jaws throw them, how they fly and burst, how they look | `flight/src/hurl.rs`, `sim/src/fireball.rs`, `render/src/balls.rs` and `blasts.wgsl` |
+| Where a ball goes | `client/src/throw.rs` |
 | Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
 | Keys, moves in their slots, what works right now, and how that looks | `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
-| Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |
+| Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `sim/tests/fireball.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |

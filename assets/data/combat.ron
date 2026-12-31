@@ -14,6 +14,19 @@
         after: 2.5,     // each second while somebody burns after that. Water puts it out
         lasts: 4.0,     // for so many seconds
     ),
+    // A ball of fire. Metres and speeds are those of an adult. Whoever it burns goes on burning as after the jet.
+    fireball: (
+        damage: 20.0,   // for whoever it hits
+        near: 14.0,     // for whoever is right beside where it bursts, and less farther away
+        reach: 7.0,     // metres until that is nothing
+        again: 1.6,     // seconds from one to the next
+        costs: 0.2,     // the share of all fire that one takes
+        speed: 55.0,    // metres per second, on top of how fast the dragon flies
+        falls: 3.0,     // metres per second that it gets faster downwards in each second
+        lasts: 3.5,     // seconds until it bursts in the air
+        leaves: 1.5,    // metres that it gets into the leaves of a tree
+        lights: 4.5,    // metres around it that begin to burn
+    ),
 
     // Whoever flies into something hurts itself. Speeds are in units of the dragon, which cruises at 8.6 of them and
     // dives with up to 24. A crash alone never takes the last of its health.

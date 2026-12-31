@@ -1,14 +1,72 @@
-//! The jet stays at the lips. The crackle travels with the burning liquid, even after release.
+//! The jet stays at the lips. The crackle travels with the burning liquid, even after release. Balls of fire roar on
+//! their way, and burst with a deep blow.
 
 use dragon_core::smoothstep;
-use flight::anatomy::SCALE;
+use flight::anatomy::{SCALE, size_of};
 use glam::DVec3;
 use protocol::Snapshot;
+use protocol::fireball::Struck;
 
-use super::{Bed, Layer, Mix};
+use super::motion::Body;
+use super::{Bed, Cue, Layer, Mix, Sounds, Source};
+
+impl Sounds {
+    /// Balls of fire that leave the jaws, and those that burst.
+    pub(super) fn balls(&mut self, before: &Snapshot, now: &Snapshot) {
+        for ball in now.balls.iter().filter(|ball| before.balls.iter().all(|old| old.id != ball.id)) {
+            let Some(dragon) = now.dragons.iter().find(|dragon| dragon.id == ball.by) else { continue };
+            let body = Body::new(dragon);
+            let mouth = body.at(dragon.pose.ahead() * 4.5 * size_of(dragon.mass));
+            self.events.play(mouth, Cue::Ignite, 0.66 * body.gain, 0.88 * body.rate);
+            // The air that goes with it.
+            self.events.play(mouth, Cue::Stroke, 0.42 * body.gain, 1.15 * body.rate);
+        }
+        for blast in &now.blasts {
+            let source = Source::Burst(blast.at, blast.size);
+            // Small ones sound higher, as everything of a small dragon does.
+            let rate = 1.0 + 0.45 * (1.0 - blast.size.min(1.0));
+            let mut play = |cue, gain, deep| self.events.play(source, cue, gain, deep * rate);
+            play(Cue::Ignite, 0.92, 0.52);
+            play(Cue::Land, 0.80, 0.50);
+            match blast.on {
+                Struck::Water => {
+                    play(Cue::Splash, 0.85, 0.72);
+                }
+                Struck::Tree => {
+                    play(Cue::Branches, 0.70, 0.84);
+                    play(Cue::Litter, 0.42, 0.80);
+                }
+                Struck::Land => {
+                    play(Cue::Strike, 0.62, 0.58);
+                    play(Cue::Earth, 0.40, 0.70);
+                }
+                Struck::Dragon(_) | Struck::Sheep(_) => {
+                    play(Cue::Strike, 0.62, 0.70);
+                }
+                Struck::Air => {}
+            }
+        }
+    }
+}
 
 impl Mix {
     pub(super) fn fire(&mut self, shown: &Snapshot, fires: &[render::Fire]) {
+        for ball in &shown.balls {
+            let size = ball.size * SCALE;
+            let (near, pan) = self.listener.direction(ball.at, 10.0 * size, 170.0 * size);
+            let rate = 1.0 + 0.36 * (1.0 - ball.size.min(1.0));
+            self.loudest(Bed::Jet, 0.50 * near, pan, 0.70 * rate);
+            self.loudest(Bed::Embers, 0.70 * near, pan, 0.86 * rate);
+        }
+        for dragon in &shown.dragons {
+            let grown = dragon.fight.hurls.length();
+            if grown > 0.0 {
+                let size = size_of(dragon.mass);
+                let mouth = dragon.pose.position + (dragon.pose.ahead() * 4.5 * size).as_dvec3();
+                let (near, pan) = self.listener.direction(mouth, 11.0 * size, 120.0 * size);
+                self.loudest(Bed::Embers, 0.62 * near * grown.min(1.0), pan, 1.15);
+            }
+        }
         for fire in fires {
             let size = fire.size * SCALE;
             let rate = 1.0 + 0.36 * (1.0 - fire.size);

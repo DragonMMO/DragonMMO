@@ -263,7 +263,9 @@ pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish,
         let island = &land.island;
         let dry = island.in_cave(mouth.at) || island.water(mouth.at.x, mouth.at.z).is_none_or(|level| mouth.at.y > f64::from(level));
         breath.empty = breath.recharging(spray.least);
-        let wants = breath.wish && dry && !breath.empty;
+        // A ball of fire grows between its jaws.
+        let busy = body.dragon.fight.hurl.holds();
+        let wants = breath.wish && dry && !breath.empty && !busy;
 
         let pace = body.anatomy.growth.sqrt();
         let step = dt / (EASE * pace);

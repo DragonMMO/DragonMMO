@@ -13,6 +13,7 @@ use world::wind::{Weather, sun};
 
 use crate::Settings;
 use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
+use crate::balls::Balls;
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
 use crate::crowds::{CROWDS, Crowds, ROOM};
@@ -535,6 +536,7 @@ pub struct Renderer {
     rings: Rings,
     ringed: wgpu::Buffer,
     dust: Dust,
+    balls: Balls,
     dusty: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
@@ -732,6 +734,7 @@ impl Renderer {
             rings: Rings::default(),
             ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
             dust: Dust::default(),
+            balls: Balls::default(),
             dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
@@ -968,6 +971,11 @@ impl Renderer {
     /// What flies through the air where something hit the land, until someone says otherwise.
     pub fn dust(&mut self, dust: &Dust) {
         self.dust.clone_from(dust);
+    }
+
+    /// The balls of fire in the air, and what is left of them, until someone says otherwise.
+    pub fn balls(&mut self, balls: &Balls) {
+        self.balls.clone_from(balls);
     }
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
@@ -1291,7 +1299,7 @@ impl Renderer {
         if !bursts.is_empty() {
             self.gpu.write(&self.dusty, &bursts);
         }
-        self.burning.show(&self.gpu, frame, &self.island, &views[0]);
+        self.burning.show(&self.gpu, frame, &self.balls, &self.island, &views[0]);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1655,14 +1663,17 @@ impl Renderer {
         let burns = self.burning.burns();
         if burns {
             let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-            let (program, [boxes, jets, map, noise], [corners, count]) = self.burning.flames(&programs.burn);
+            let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&programs.burn);
             let bound: [&dyn Bound; 8] = [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
-            let group = group(gpu, &program.layout, &bound);
+            // Both programs need the same.
+            let group = group(gpu, &flames.layout, &bound);
             let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
-            pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
-            pass.draw(0..corners, 0..count);
+            for (ball, boxes) in self.burning.runs() {
+                pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
+                pass.draw(0..36, boxes.clone());
+            }
         }
         if burns {
             let program = &programs.burn.over;

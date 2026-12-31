@@ -19,7 +19,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, OPEN};
 use crate::burn::Fire;
+use crate::combat::Rules;
 use crate::drink::Thirst;
+use crate::fireball::{Blast, Fireballs};
 use crate::needs::{Diet, Needs};
 use crate::place::Place;
 use crate::sheep::Sheep;
@@ -195,7 +197,7 @@ fn upright(up: Vec3, ahead: Vec3) -> Quat {
 }
 
 impl Sheep {
-    fn size(&self) -> f32 {
+    pub fn size(&self) -> f32 {
         self.kind.size()
     }
 
@@ -205,7 +207,7 @@ impl Sheep {
         (turn * Vec3::Y * (MIDDLE * self.size())).as_dvec3()
     }
 
-    fn middle(&self) -> DVec3 {
+    pub fn middle(&self) -> DVec3 {
         self.position + self.above()
     }
 
@@ -455,9 +457,35 @@ pub(crate) fn choose(
     }
 }
 
+impl Sheep {
+    /// A ball of fire bursts, which toasts it and throws it away from there, if it is near.
+    fn tossed(&mut self, blast: &Blast, reach: f32) {
+        let to = (self.middle() - blast.at).as_vec3();
+        let share = 1.0 - (to.length() - 0.5 * self.size()).max(0.0) / (reach * blast.size);
+        if share <= 0.0 {
+            return;
+        }
+        self.toasted = (self.toasted + 1.3 * share).min(2.0);
+        if self.toasted <= 0.3 {
+            return;
+        }
+        let new = Loose::new(self);
+        let loose = self.loose.get_or_insert(new);
+        loose.alive = false;
+        if loose.held.is_none() {
+            let push = blast.velocity.normalize_or_zero() * 0.6;
+            let away = (to.normalize_or(Vec3::Y) + push).with_y(0.0).normalize_or_zero();
+            loose.velocity += (away * 7.0 + Vec3::Y * 6.0) * share * blast.size.sqrt();
+            loose.spin += Vec3::Y.cross(away) * (5.0 * share);
+            loose.lies = 0.0;
+        }
+    }
+}
+
 /// Fire toasts what it touches, and nobody survives much of it. Burning grass does it more slowly.
 pub(crate) fn roast(
     (hunting, clock, land, ground): (Res<Hunting>, Res<Clock>, Res<Land>, Res<Fire>),
+    (rules, balls): (Res<Rules>, Res<Fireballs>),
     dragons: Query<(&Id, &Body, &Breath)>,
     mut sheep: Query<&mut Sheep, Without<Body>>,
 ) {
@@ -465,6 +493,9 @@ pub(crate) fn roast(
     fires.sort_by_key(|(id, ..)| id.0);
     sheep.par_iter_mut().for_each(|mut sheep| {
         let middle = sheep.middle();
+        for blast in &balls.blasts {
+            sheep.tossed(blast, rules.fireball.reach);
+        }
         let mut heat = 0.0;
         for (id, body, breath) in &fires {
             let reach = f64::from(0.45 * sheep.size() + 0.75 * body.anatomy.growth);

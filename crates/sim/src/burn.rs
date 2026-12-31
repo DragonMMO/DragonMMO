@@ -10,11 +10,13 @@ use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use world::burns::{Burns, HOTTEST, Lit, Square, Tree};
+use world::burns::{Burns, HOTTEST, Lit, SQUARE, Square, Tree};
 use world::noise::cell;
 use world::trunks::Crown;
 
 use crate::breath::{Drop, Spray};
+use crate::combat::Rules;
+use crate::fireball::{Blast, Fireballs};
 use crate::{Body, Breath, Clock, Id, Land};
 
 /// Each drop only counts in one of so many ticks.
@@ -133,8 +135,40 @@ impl Fire {
     }
 }
 
+impl Fire {
+    /// A ball of fire lights the ground below it, hottest in its middle, and the trees that its flames reach.
+    fn blast(&mut self, land: &Land, spray: &Spray, blast: &Blast, lights: f32, tick: u64) {
+        if land.island.in_cave(blast.at) {
+            return;
+        }
+        let wide = lights * blast.size;
+        let above = (blast.at.y - f64::from(land.island.height(blast.at.x, blast.at.z))) as f32;
+        let round = (wide * wide - above * above).max(0.0).sqrt();
+        let side = (round / SQUARE).ceil() as i32;
+        for (east, south) in (-side..=side).flat_map(|east| (-side..=side).map(move |south| (east, south))) {
+            let off = Vec3::new(east as f32, 0.0, south as f32) * SQUARE;
+            let Some(square) = Square::at(blast.at.x + f64::from(off.x), blast.at.z + f64::from(off.z)) else { continue };
+            // Its edge is ragged.
+            let [ragged] = cell(square.0 as i32, 3, tick as u32);
+            let out = off.length() / round + 0.45 * ragged;
+            if out < 1.0 {
+                self.light(land, spray, square, HOTTEST - (3.0 * out) as u8, false, tick);
+            }
+        }
+        let around = [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z, Vec3::Y, Vec3::ZERO];
+        for at in around.map(|way| blast.at + (way * 0.7 * wide).as_dvec3()) {
+            self.warm(land, spray, &land.trunks.over(at), at, 1.1 * spray.kindles, tick);
+        }
+    }
+}
+
 /// Fire creeps on, and drops light what they touch.
-pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fire: ResMut<Fire>, all: Query<(&Id, &Body, &Breath)>) {
+pub(crate) fn burn(
+    (land, spray, rules, clock): (Res<Land>, Res<Spray>, Res<Rules>, Res<Clock>),
+    balls: Res<Fireballs>,
+    mut fire: ResMut<Fire>,
+    all: Query<(&Id, &Body, &Breath)>,
+) {
     let tick = clock.tick;
     let fire = &mut *fire;
     fire.lit = Lit::default();
@@ -168,6 +202,9 @@ pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fi
             fire.touch(&land, &spray, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
             fire.warm(&land, &spray, &around, drop.at, TURNS as f32 / 60.0, tick);
         }
+    }
+    for blast in &balls.blasts {
+        fire.blast(&land, &spray, blast, rules.fireball.lights, tick);
     }
     fire.burns.cool(tick);
 }

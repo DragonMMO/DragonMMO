@@ -20,12 +20,12 @@ macro_rules! files {
     };
 }
 files! {
-    "air", "bare", "bare_halve", "blades", "bloom_down", "bloom_up", "boxes", "burnt", "cloud_body", "cloud_map", "cloud_noise", "cloud_shade", "clouds",
+    "air", "bare", "bare_halve", "blades", "blasts", "bloom_down", "bloom_up", "boxes", "burnt", "cloud_body", "cloud_map", "cloud_noise", "cloud_shade", "clouds",
     "clouds_over", "corners", "corners_blur", "cull", "dragon", "dust", "expose", "faces", "far_trees", "fire_noise", "fire_over", "flame_map", "flames", "fullscreen", "grass", "grass_blades",
     "grass_cells", "ground", "halve", "heat", "jets", "lamps", "land",
     "lighting", "meadow", "mist", "mountains", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "rings", "scatter", "settle", "shade",
     "shadows", "shared", "show", "sky", "sky_air", "sky_ambient", "sky_light", "sky_scatter",
-    "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "water", "waves",
+    "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "volumes", "water", "waves",
 }
 
 /// The file on disk if it is there, so that changes show without building again.

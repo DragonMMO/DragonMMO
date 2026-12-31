@@ -32,6 +32,10 @@ pub struct Fight {
     pub snaps: bool,
     /// How far it is with getting ready for that, from 0 to 1.
     pub rested: f32,
+    /// Where it throws a ball of fire. The length says how far that has grown between its jaws, from 0 to 1.
+    pub hurls: Vec3,
+    /// How far it is with getting ready for the next one, from 0 to 1.
+    pub loads: f32,
     /// Whom it fights.
     pub foe: Option<EntityId>,
     /// How many times it roared at somebody.
@@ -50,6 +54,8 @@ impl Default for Fight {
             ready: 1.0,
             snaps: true,
             rested: 1.0,
+            hurls: Vec3::ZERO,
+            loads: 1.0,
             foe: None,
             calls: 0,
             blow: None,

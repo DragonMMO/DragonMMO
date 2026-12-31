@@ -6,7 +6,8 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Quat, Vec2, Vec3, Vec4};
 
-use crate::burn::{Flames, JET};
+use crate::balls::Balls;
+use crate::burn::{Flames, JET, TRAIL};
 use crate::fumes::Fumes;
 use crate::gpu::Gpu;
 
@@ -48,15 +49,15 @@ const AGES: [f32; 11] = [0.0, 0.04, 0.10, 0.18, 0.27, 0.37, 0.48, 0.60, 0.73, 0.
 const LAST: f32 = 0.98;
 /// Each end lies between the drops that are at most so much older or younger.
 const NEAR: f32 = 0.04;
-const MOST_ENDS: usize = 4096;
+const MOST_ENDS: usize = 8192;
 /// How far flames reach out of a piece, next to how wide it is.
 const REACH: f32 = 1.5;
 /// How fast flames move along the jet, next to its drops. The outside of a jet is slower than its middle.
 const PACE: f32 = 0.5;
 /// Metres after which both noises of the flames repeat, see `flames.wgsl`.
 const REPEATS: f64 = 26.0;
-/// Where lamps are, and how many square metres of flames each of them stands for.
-type Lamps = Vec<(Vec3, f32)>;
+/// Where lamps are, how many square metres of flames each of them stands for, and how far those reach around it.
+type Lamps = Vec<(Vec3, f32, f32)>;
 
 /// Lamps along each jet.
 const LAMPS: usize = 3;
@@ -112,19 +113,21 @@ impl Jets {
         &self.ends
     }
 
-    /// The boxes of all jets and their smoke, and their lamps with how many square metres of flames each of them stands for.
-    pub fn show(&mut self, gpu: &Gpu, fires: &[Fire], time: f64, eye: Vec3, wind: Vec2) -> (Vec<(f32, Flames)>, Lamps) {
-        let (mut boxes, mut lights, mut all) = (Vec::new(), Vec::new(), Vec::<End>::new());
+    /// The boxes of all jets and their smoke and of balls of fire, and their lamps with how many square metres of flames each
+    /// of them stands for.
+    pub fn show(&mut self, gpu: &Gpu, fires: &[Fire], balls: &Balls, time: f64, eye: Vec3, wind: Vec2) -> (Vec<(f32, Flames)>, Lamps) {
+        let (mut boxes, mut lights, mut all) = (Vec::new(), Vec::<(Vec3, f32)>::new(), Vec::<End>::new());
         (self.wanted, self.count) = (0, 0);
         self.begin.clear();
         self.fumes.pass(time);
+        let balls = balls.show(eye, wind);
         for fire in fires {
             let ends = pieces(fire, time);
             if ends.len() < 2 {
                 continue;
             }
             self.wanted += 1;
-            if all.len() + ends.len() > MOST_ENDS {
+            if all.len() + ends.len() + balls.ends.len() > MOST_ENDS {
                 continue;
             }
             self.count += 1;
@@ -146,6 +149,16 @@ impl Jets {
             all.extend(ends);
         }
         boxes.extend(self.fumes.show(eye, wind));
+        let first = all.len() as f32;
+        boxes.extend(balls.boxes.into_iter().map(|(far, mut one)| {
+            if one.page == TRAIL {
+                one.a.x += first;
+            }
+            (far, one)
+        }));
+        all.extend(balls.ends);
+        let mut lights: Vec<_> = lights.into_iter().map(|(at, size)| (at, size, 0.0)).collect();
+        lights.extend(balls.lamps);
         gpu.write(&self.ends, &all);
         (boxes, lights)
     }

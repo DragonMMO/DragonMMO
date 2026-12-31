@@ -16,14 +16,14 @@ use super::{Cue, Events, Play, Source};
 const AGAIN: f64 = 5.5;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
-struct Body {
+pub(super) struct Body {
     source: Source,
-    rate: f32,
-    gain: f32,
+    pub rate: f32,
+    pub gain: f32,
 }
 
 impl Body {
-    fn new(dragon: &Dragon) -> Self {
+    pub fn new(dragon: &Dragon) -> Self {
         let size = size_of(dragon.mass);
         let young = smoothstep(SCALE, size_of(HATCHLING), size);
         Self {
@@ -33,7 +33,7 @@ impl Body {
         }
     }
 
-    fn at(&self, offset: Vec3) -> Source {
+    pub fn at(&self, offset: Vec3) -> Source {
         let mut source = self.source;
         if let Source::Dragon { offset: here, .. } = &mut source {
             *here = offset;
@@ -156,6 +156,11 @@ impl Track {
         }
 
         self.fight(events, &body, old, now, time);
+        if old.fight.hurls == Vec3::ZERO && now.fight.hurls != Vec3::ZERO {
+            // It sucks in the air for a ball of fire, and holds its breath until that is gone.
+            events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Inhale, 0.34 * body.gain, 1.12 * body.rate);
+            self.quiet_until = self.quiet_until.max(time + 1.2);
+        }
 
         // The same landing mustn't also fire four steps and a wall impact.
         if old.pose.mode != now.pose.mode {

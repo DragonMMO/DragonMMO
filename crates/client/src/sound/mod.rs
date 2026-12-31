@@ -79,9 +79,19 @@ impl Levels {
 
 #[derive(Clone, Copy, Debug)]
 enum Source {
-    Dragon { id: EntityId, at: DVec3, offset: Vec3, size: f32 },
+    Dragon {
+        id: EntityId,
+        at: DVec3,
+        offset: Vec3,
+        size: f32,
+    },
     Place(DVec3),
-    Sheep { at: DVec3, call: bool },
+    /// Where a ball of fire bursts, and how large that one was. The whole valley hears it.
+    Burst(DVec3, f32),
+    Sheep {
+        at: DVec3,
+        call: bool,
+    },
     Trout(DVec3),
     Interface,
 }
@@ -160,6 +170,7 @@ impl Listener {
         let (at, near, far) = match source {
             Source::Interface => return (1.0, 0.0),
             Source::Place(at) => (at, 30.0, 210.0),
+            Source::Burst(at, size) => (at, 42.0 * size, 520.0 * size),
             Source::Sheep { at, call: true } => (at, 17.0, 150.0),
             Source::Sheep { at, call: false } => (at, 4.0, 38.0),
             Source::Trout(at) => (at, 4.0, trout::FAR),
@@ -259,6 +270,7 @@ impl Sounds {
             track.meal(&mut self.events, old, dragon, now);
             track.tick(&mut self.events, island, &self.trunks, old, dragon, now.time);
         }
+        self.balls(before, now);
     }
 
     pub fn call(&mut self, dragon: &Dragon, time: f64) {
