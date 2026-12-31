@@ -13,7 +13,7 @@ from typing import Any
 from . import code, pages
 from .code import GENERATED, sources
 from .model import Class, D, Entry, Field, Ontology, name_of
-from .rust import held_type, is_built, o_term, parts_of, plural, snake, system_name
+from .rust import held_type, is_built, is_for_tools, o_term, parts_of, plural, snake, system_name
 
 SITE = "docs/site/index.html"
 TEMPLATE = Path(__file__).with_name("site_template.html")
@@ -80,6 +80,8 @@ def used_by(o: Ontology, cls: Class) -> str | None:
         return o._said(cls.uri, o_term("readBy")) or "Only the build uses it."
     if cls.client:
         return "Only the client uses it."
+    if is_for_tools(o, cls):
+        return "Only the balance runs use it, and never the game."
     return f"Code reads it as `{snake(cls.name) if cls.single else plural(o, cls)}`."
 
 

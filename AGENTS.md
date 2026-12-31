@@ -39,7 +39,8 @@ And at the top: `cargo test --release --workspace`, `cargo clippy --workspace --
 | **Change a number** | Edit it in `ontology/data`, build, and press F5 in the running game. Or press F8 in the game, change it there, Enter to export, then `apply`. If saves, balance or tests change with it, that is the point: look at them |
 | **Add a number** | Schema: a property with `rdfs:comment`, `dragon:unit` and `dragon:moreMeans`, and its name in `dragon:fields` of the class. Shape: least and most. Data: the value. Then build, and read it in the code as `defs.diet.my_number` |
 | **Add an entry**, such as a flock, a tree or a key | Copy one in its data file. New scenery goes to the end, because the island's files know it by its number |
-| **Add a kind of definition** | A class with `dragon:fields` in the schema, a closed shape, and entries. Say `dragon:onlyForTheClient true` if the simulation doesn't need it |
+| **Add a kind of definition** | A class with `dragon:fields` in the schema, a closed shape, and entries. Say `dragon:onlyForTheClient true` if the simulation doesn't need it, or `dragon:onlyForTools true` if the game never does |
+| **Change what is right for the balance** | A `BalanceTarget` in `ontology/data/tools.jsonld`, with the reason. Never only because the game misses it |
 | **Add state** | A component or world state in `state.ttl`, and for a component its place in `dragon:has` of the entity. Raise `saveVersion` in `ontology/data/world.jsonld` if a save holds it |
 | **Add a system** | An entry in `systems.jsonld` with its order, what it reads, writes and uses, and a file in `crates/sim/src/systems/` with `pub(crate) fn run`. The function asks for exactly what the entry says |
 | **Add a key** | An entry in `ontology/data/client/keys.jsonld`. A new action also needs a name in `keys.ttl` and an arm in `main.rs`, or in `developer.rs` if it is only for testing |

@@ -1,0 +1,59 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What only programs for developers read.
+
+dragon:Measured a dragon:Unit ; rdfs:comment "In the unit that the measure says." .
+
+dragon:BalanceMeasure a rdfs:Datatype ;
+    owl:oneOf (
+        "AirCatchSeconds" "AirCatchShare" "FootCatchSeconds"
+        "MealsToFill" "BellyMinutes" "ToastSeconds" "ToastedFillsMore"
+        "RegrowMinutes" "MeadowFeedsMinutes" "MeadowFeedsAdults"
+        "BurntSquareMetres" "CreptShare"
+        "LevelSpeed" "SprintSpeed" "DiveSpeed" "PullOutSeconds" "PullOutMetres"
+    ) ;
+    rdfs:comment "What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0 to 1. Speeds are in metres per second. MealsToFill counts sheep, ToastedFillsMore is how many times as much, and MeadowFeedsAdults counts dragons." .
+
+dragon:TargetAge a rdfs:Datatype ;
+    owl:oneOf ( "Hatchling" "Juvenile" "Subadult" "Adult" ) ;
+    rdfs:comment "The ages for which balance is measured." .
+
+dragon:BalanceTarget a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "BalanceTarget" ;
+    dragon:onlyForTools true ;
+    dragon:fields ( dragon:measure dragon:age dragon:least dragon:most dragon:targetBecause ) ;
+    rdfs:comment "How much of something is right for the game. The balance runs play the simulation and compare." .
+
+dragon:measure a owl:DatatypeProperty ;
+    rdfs:domain dragon:BalanceTarget ;
+    rdfs:range dragon:BalanceMeasure ;
+    rdfs:comment "What is measured." .
+
+dragon:age a owl:DatatypeProperty ;
+    rdfs:domain dragon:BalanceTarget ;
+    rdfs:range dragon:TargetAge ;
+    rdfs:comment "How old the dragon is, or nothing if no dragon takes part." .
+
+dragon:least a owl:DatatypeProperty ;
+    rdfs:domain dragon:BalanceTarget ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Measured ; dragon:moreMeans "the game has to reach more of it" ;
+    rdfs:comment "The least that is right." .
+
+dragon:most a owl:DatatypeProperty ;
+    rdfs:domain dragon:BalanceTarget ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Measured ; dragon:moreMeans "the game may have more of it" ;
+    rdfs:comment "The most that is right." .
+
+dragon:targetBecause a owl:DatatypeProperty ;
+    dragon:rustName "why" ;
+    rdfs:domain dragon:BalanceTarget ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Where the target comes from: a page of docs, or what the game did when it was written." .

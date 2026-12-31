@@ -9,9 +9,22 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .model import Ontology, enforces, snake
-from .rust import CLIENT_DEFS, COMPONENTS, CONTRACTS, DEFS, SCHEDULE, definitions, is_built, o_term, parts_of, plural, said_in_game
+from .rust import (
+    CLIENT_DEFS,
+    COMPONENTS,
+    CONTRACTS,
+    DEFS,
+    SCHEDULE,
+    TOOL_DEFS,
+    definitions,
+    is_built,
+    o_term,
+    parts_of,
+    plural,
+    said_in_game,
+)
 
-GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "crates/client/src/developer/knobs.rs"}
+GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "crates/client/src/developer/knobs.rs"}
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
 CONVERTED = (
     "crates/sim/src/",
@@ -185,8 +198,8 @@ def check_nothing_is_unused(o: Ontology) -> list[str]:
         if f.kind == "reference"
         for name in as_tuple(part[f.name])
     }
-    for client in (False, True):
-        classes = definitions(o, client)
+    for client, tools in ((False, False), (True, False), (False, True)):
+        classes = definitions(o, client, tools)
         for cls in classes:
             kept = all(entry["keptFor"] for entry in o.all(cls.name))
             name = snake(cls.name) if cls.single else plural(o, cls)

@@ -10,7 +10,7 @@ from rdflib import OWL, RDF, RDFS, SH, XSD, BNode, Literal, URIRef
 from rdflib.collection import Collection
 
 from .model import ENFORCERS, D, Entry, Field, Ontology, enforces, label_of, name_of, with_rule
-from .rust import is_built, save_layout, save_version
+from .rust import definitions, save_layout, save_version
 
 SCALARS = {XSD.string, XSD.integer, XSD.double, XSD.boolean}
 RESTS = ("Unit", "RustType", "Rule", "RuleGroup")
@@ -320,6 +320,7 @@ def check_systems(o: Ontology) -> list[str]:
     if len(exclusive) > 1:
         problems.append(f"{' and '.join(exclusive)} are exclusive, but only one may be, because nobody can measure what they touch")
     state = {c.name for c in o.of_root("Component", "WorldState")}
+    fixed = {c.name for c in definitions(o, client=False)}
     for system in o.systems():
         where = o.at(system.name)
         for key in ("order", "sourceFile"):
@@ -331,7 +332,7 @@ def check_systems(o: Ontology) -> list[str]:
                 f"{where} {key} {name}, which is not a component or a state of the world" for name in system[key] if name not in state
             ]
         for name in system["uses"]:
-            if name not in o.classes or o.classes[name].root != "Definition" or o.classes[name].client or is_built(o, o.classes[name]):
+            if name not in fixed:
                 problems.append(f"{where} uses {name}, which is not a definition that the simulation gets")
         for key in ("spawns", "removes"):
             problems += [f"{where} {key} {name}, which is not an entity" for name in system[key] if name not in o.entities]

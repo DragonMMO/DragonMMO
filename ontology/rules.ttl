@@ -119,3 +119,8 @@ dragon:Release a dragon:RuleGroup ; dragon:number 5 ; dragon:title "Releases" .
 dragon:Release1 a dragon:Rule ; dragon:group dragon:Release ; dragon:number 1 ;
     dragon:statement "What is only for testing never ships: orders that change the world at once, and tools of developers." ;
     dragon:enforcedBy "Check" .
+
+dragon:Game12 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 12 ;
+    dragon:statement "Balance is judged by playing, not by guessing. Whoever changes a number of the game runs `cargo run --release -p sim --example balance -- assets`." ;
+    dragon:why "Numbers work together, so only a hunt shows how hard hunting is. A target says what is right, and why." ;
+    dragon:enforcedBy "Shape" , "Review" .

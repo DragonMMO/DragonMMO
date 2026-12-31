@@ -1,0 +1,535 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:BalanceTarget_AirCatchSecondsHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a hatchling has a sheep in its paws that sees the flock 170 m away.",
+      "measure": "AirCatchSeconds",
+      "age": "Hatchling",
+      "least": 8.0,
+      "most": 25.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 16, 8.5, 7.6 and 8.3 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchSecondsJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a juvenile has a sheep in its paws that sees the flock 170 m away.",
+      "measure": "AirCatchSeconds",
+      "age": "Juvenile",
+      "least": 4.0,
+      "most": 16.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 16, 8.5, 7.6 and 8.3 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchSecondsSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a subadult has a sheep in its paws that sees the flock 170 m away.",
+      "measure": "AirCatchSeconds",
+      "age": "Subadult",
+      "least": 4.0,
+      "most": 14.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 16, 8.5, 7.6 and 8.3 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchSecondsAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a adult has a sheep in its paws that sees the flock 170 m away.",
+      "measure": "AirCatchSeconds",
+      "age": "Adult",
+      "least": 4.0,
+      "most": 14.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 16, 8.5, 7.6 and 8.3 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchShareHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a hatchling from the air succeed within a minute.",
+      "measure": "AirCatchShare",
+      "age": "Hatchling",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep. One try in ten may fail, for a hunt that never fails is none."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchShareJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a juvenile from the air succeed within a minute.",
+      "measure": "AirCatchShare",
+      "age": "Juvenile",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep. One try in ten may fail, for a hunt that never fails is none."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchShareSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a subadult from the air succeed within a minute.",
+      "measure": "AirCatchShare",
+      "age": "Subadult",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep. One try in ten may fail, for a hunt that never fails is none."
+    },
+    {
+      "@id": "dragon:BalanceTarget_AirCatchShareAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a adult from the air succeed within a minute.",
+      "measure": "AirCatchShare",
+      "age": "Adult",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep. One try in ten may fail, for a hunt that never fails is none."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchSecondsHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a hatchling on its feet has a sheep that was 25 m away.",
+      "measure": "FootCatchSeconds",
+      "age": "Hatchling",
+      "least": 7.0,
+      "most": 24.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 15, 13, 8 and 7 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchSecondsJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a juvenile on its feet has a sheep that was 25 m away.",
+      "measure": "FootCatchSeconds",
+      "age": "Juvenile",
+      "least": 6.0,
+      "most": 22.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 15, 13, 8 and 7 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchSecondsSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a subadult on its feet has a sheep that was 25 m away.",
+      "measure": "FootCatchSeconds",
+      "age": "Subadult",
+      "least": 4.0,
+      "most": 14.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 15, 13, 8 and 7 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchSecondsAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How soon a adult on its feet has a sheep that was 25 m away.",
+      "measure": "FootCatchSeconds",
+      "age": "Adult",
+      "least": 4.0,
+      "most": 14.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 15, 13, 8 and 7 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MealsToFillHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How many raw sheep of the meadow a hatchling eats from empty to full.",
+      "measure": "MealsToFill",
+      "age": "Hatchling",
+      "least": 0.2,
+      "most": 0.5,
+      "targetBecause": "docs/2-flight-and-biology.md: less than half a sheep fills a hatchling."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MealsToFillJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How many raw sheep of the meadow a juvenile eats from empty to full.",
+      "measure": "MealsToFill",
+      "age": "Juvenile",
+      "least": 0.8,
+      "most": 1.7,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 1.2 sheep. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MealsToFillSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How many raw sheep of the meadow a subadult eats from empty to full.",
+      "measure": "MealsToFill",
+      "age": "Subadult",
+      "least": 1.5,
+      "most": 3.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 2.1 sheep. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MealsToFillAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How many raw sheep of the meadow a adult eats from empty to full.",
+      "measure": "MealsToFill",
+      "age": "Adult",
+      "least": 3.0,
+      "most": 6.0,
+      "targetBecause": "docs/2-flight-and-biology.md says three sheep, which is right for ewes. The flock also has lambs, and hunting makes hungry, so it was 5 when measured on 2026-12-31. The target allows both."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BellyMinutesHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How long a hatchling can fly about on a full belly.",
+      "measure": "BellyMinutes",
+      "age": "Hatchling",
+      "least": 7.0,
+      "most": 21.0,
+      "targetBecause": "docs/2-flight-and-biology.md: a full belly lasts an adult for 35 minutes at rest and a third of that at full strength, and the small need more for their weight, to the power 0.75. Usual flying lies between the two."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BellyMinutesJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How long a juvenile can fly about on a full belly.",
+      "measure": "BellyMinutes",
+      "age": "Juvenile",
+      "least": 8.0,
+      "most": 25.0,
+      "targetBecause": "docs/2-flight-and-biology.md: a full belly lasts an adult for 35 minutes at rest and a third of that at full strength, and the small need more for their weight, to the power 0.75. Usual flying lies between the two."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BellyMinutesSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a subadult can fly about on a full belly.",
+      "measure": "BellyMinutes",
+      "age": "Subadult",
+      "least": 10.0,
+      "most": 29.0,
+      "targetBecause": "docs/2-flight-and-biology.md: a full belly lasts an adult for 35 minutes at rest and a third of that at full strength, and the small need more for their weight, to the power 0.75. Usual flying lies between the two."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BellyMinutesAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a adult can fly about on a full belly.",
+      "measure": "BellyMinutes",
+      "age": "Adult",
+      "least": 12.0,
+      "most": 35.0,
+      "targetBecause": "docs/2-flight-and-biology.md: a full belly lasts an adult for 35 minutes at rest and a third of that at full strength, and the small need more for their weight, to the power 0.75. Usual flying lies between the two."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastSecondsHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How long a hatchling breathes on a standing ewe until it is well done.",
+      "measure": "ToastSeconds",
+      "age": "Hatchling",
+      "least": 0.5,
+      "most": 4.9,
+      "targetBecause": "docs/2-flight-and-biology.md: one good breath toasts a sheep. A breath lasts an adult 7 s, and small ones less. Under half a second nobody could stop in time."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastSecondsJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How long a juvenile breathes on a standing ewe until it is well done.",
+      "measure": "ToastSeconds",
+      "age": "Juvenile",
+      "least": 0.5,
+      "most": 5.5,
+      "targetBecause": "docs/2-flight-and-biology.md: one good breath toasts a sheep. A breath lasts an adult 7 s, and small ones less. Under half a second nobody could stop in time."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastSecondsSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a subadult breathes on a standing ewe until it is well done.",
+      "measure": "ToastSeconds",
+      "age": "Subadult",
+      "least": 0.5,
+      "most": 6.2,
+      "targetBecause": "docs/2-flight-and-biology.md: one good breath toasts a sheep. A breath lasts an adult 7 s, and small ones less. Under half a second nobody could stop in time."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastSecondsAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a adult breathes on a standing ewe until it is well done.",
+      "measure": "ToastSeconds",
+      "age": "Adult",
+      "least": 0.5,
+      "most": 7.0,
+      "targetBecause": "docs/2-flight-and-biology.md: one good breath toasts a sheep. A breath lasts an adult 7 s, and small ones less. Under half a second nobody could stop in time."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastedFillsMoreHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How much more a lamb fills a hatchling that toasted it first.",
+      "measure": "ToastedFillsMore",
+      "age": "Hatchling",
+      "least": 1.05,
+      "most": 1.5,
+      "targetBecause": "Rule Game 1 and docs/2-flight-and-biology.md: toasted meat is worth 1.5 times as much as raw meat. That is the most, for a sheep still burns a little after the breath ends."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastedFillsMoreJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How much more a lamb fills a juvenile that toasted it first.",
+      "measure": "ToastedFillsMore",
+      "age": "Juvenile",
+      "least": 1.05,
+      "most": 1.5,
+      "targetBecause": "Rule Game 1 and docs/2-flight-and-biology.md: toasted meat is worth 1.5 times as much as raw meat. That is the most, for a sheep still burns a little after the breath ends."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastedFillsMoreSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How much more a lamb fills a subadult that toasted it first.",
+      "measure": "ToastedFillsMore",
+      "age": "Subadult",
+      "least": 1.05,
+      "most": 1.5,
+      "targetBecause": "Rule Game 1 and docs/2-flight-and-biology.md: toasted meat is worth 1.5 times as much as raw meat. That is the most, for a sheep still burns a little after the breath ends."
+    },
+    {
+      "@id": "dragon:BalanceTarget_ToastedFillsMoreAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How much more a lamb fills a adult that toasted it first.",
+      "measure": "ToastedFillsMore",
+      "age": "Adult",
+      "least": 1.05,
+      "most": 1.5,
+      "targetBecause": "Rule Game 1 and docs/2-flight-and-biology.md: toasted meat is worth 1.5 times as much as raw meat. That is the most, for a sheep still burns a little after the breath ends."
+    },
+    {
+      "@id": "dragon:BalanceTarget_RegrowMinutes", "@type": "dragon:BalanceTarget",
+      "summary": "How long the usual flock needs until it is complete again, when one ewe is left.",
+      "measure": "RegrowMinutes",
+      "least": 15.0,
+      "most": 25.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 20 minutes for the flock in the middle. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MeadowFeedsMinutesAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How long an adult can fly on all sheep of the meadow, eaten raw.",
+      "measure": "MeadowFeedsMinutes",
+      "age": "Adult",
+      "least": 90.0,
+      "most": 160.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 123 minutes. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_MeadowFeedsAdultsAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How many adults could always fly on what grows back on the meadow.",
+      "measure": "MeadowFeedsAdults",
+      "age": "Adult",
+      "least": 2.5,
+      "most": 5.5,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 3.9 adults. More than one, so that a lone dragon never empties the island."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BurntSquareMetresHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How much dry grass a full breath of a hatchling burns, from one side to the other.",
+      "measure": "BurntSquareMetres",
+      "age": "Hatchling",
+      "least": 250.0,
+      "most": 470.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 358, 524, 832 and 1402 square metres from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BurntSquareMetresJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How much dry grass a full breath of a juvenile burns, from one side to the other.",
+      "measure": "BurntSquareMetres",
+      "age": "Juvenile",
+      "least": 370.0,
+      "most": 680.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 358, 524, 832 and 1402 square metres from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BurntSquareMetresSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How much dry grass a full breath of a subadult burns, from one side to the other.",
+      "measure": "BurntSquareMetres",
+      "age": "Subadult",
+      "least": 580.0,
+      "most": 1080.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 358, 524, 832 and 1402 square metres from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_BurntSquareMetresAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How much dry grass a full breath of a adult burns, from one side to the other.",
+      "measure": "BurntSquareMetres",
+      "age": "Adult",
+      "least": 980.0,
+      "most": 1820.0,
+      "targetBecause": "Measured on 2026-12-31 with a sensible margin: 358, 524, 832 and 1402 square metres from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_CreptShareHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How much of what a hatchling burned the fire took by itself.",
+      "measure": "CreptShare",
+      "age": "Hatchling",
+      "least": 0.05,
+      "most": 0.4,
+      "targetBecause": "Rule Game 3: fire goes on by itself only a little. It was between a fifth and a third when measured on 2026-12-31."
+    },
+    {
+      "@id": "dragon:BalanceTarget_CreptShareJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How much of what a juvenile burned the fire took by itself.",
+      "measure": "CreptShare",
+      "age": "Juvenile",
+      "least": 0.05,
+      "most": 0.4,
+      "targetBecause": "Rule Game 3: fire goes on by itself only a little. It was between a fifth and a third when measured on 2026-12-31."
+    },
+    {
+      "@id": "dragon:BalanceTarget_CreptShareSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How much of what a subadult burned the fire took by itself.",
+      "measure": "CreptShare",
+      "age": "Subadult",
+      "least": 0.05,
+      "most": 0.4,
+      "targetBecause": "Rule Game 3: fire goes on by itself only a little. It was between a fifth and a third when measured on 2026-12-31."
+    },
+    {
+      "@id": "dragon:BalanceTarget_CreptShareAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How much of what a adult burned the fire took by itself.",
+      "measure": "CreptShare",
+      "age": "Adult",
+      "least": 0.05,
+      "most": 0.4,
+      "targetBecause": "Rule Game 3: fire goes on by itself only a little. It was between a fifth and a third when measured on 2026-12-31."
+    },
+    {
+      "@id": "dragon:BalanceTarget_LevelSpeedHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a hatchling flies level.",
+      "measure": "LevelSpeed",
+      "age": "Hatchling",
+      "least": 23.5,
+      "most": 26.5,
+      "targetBecause": "docs/2-flight-and-biology.md: 25 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_LevelSpeedJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a juvenile flies level.",
+      "measure": "LevelSpeed",
+      "age": "Juvenile",
+      "least": 26.0,
+      "most": 30.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_LevelSpeedSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a subadult flies level.",
+      "measure": "LevelSpeed",
+      "age": "Subadult",
+      "least": 29.0,
+      "most": 33.5,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_LevelSpeedAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a adult flies level.",
+      "measure": "LevelSpeed",
+      "age": "Adult",
+      "least": 33.0,
+      "most": 37.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 35 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_SprintSpeedHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a hatchling flies level with all its strength.",
+      "measure": "SprintSpeed",
+      "age": "Hatchling",
+      "least": 33.0,
+      "most": 37.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 1.4 times as fast as 25 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_SprintSpeedJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a juvenile flies level with all its strength.",
+      "measure": "SprintSpeed",
+      "age": "Juvenile",
+      "least": 36.0,
+      "most": 42.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_SprintSpeedSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a subadult flies level with all its strength.",
+      "measure": "SprintSpeed",
+      "age": "Subadult",
+      "least": 41.0,
+      "most": 47.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_SprintSpeedAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a adult flies level with all its strength.",
+      "measure": "SprintSpeed",
+      "age": "Adult",
+      "least": 46.5,
+      "most": 51.5,
+      "targetBecause": "docs/2-flight-and-biology.md: 1.4 times as fast as 35 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_DiveSpeedHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a hatchling dives at 60 degrees, without a sprint.",
+      "measure": "DiveSpeed",
+      "age": "Hatchling",
+      "least": 55.0,
+      "most": 61.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 58 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_DiveSpeedJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a juvenile dives at 60 degrees, without a sprint.",
+      "measure": "DiveSpeed",
+      "age": "Juvenile",
+      "least": 61.0,
+      "most": 69.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_DiveSpeedSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a subadult dives at 60 degrees, without a sprint.",
+      "measure": "DiveSpeed",
+      "age": "Subadult",
+      "least": 68.0,
+      "most": 78.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_DiveSpeedAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a adult dives at 60 degrees, without a sprint.",
+      "measure": "DiveSpeed",
+      "age": "Adult",
+      "least": 78.0,
+      "most": 86.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 82 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutSecondsHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How long a hatchling needs to end a dive at 60 degrees and full speed.",
+      "measure": "PullOutSeconds",
+      "age": "Hatchling",
+      "least": 0.7,
+      "most": 1.2,
+      "targetBecause": "docs/2-flight-and-biology.md: 1.0 s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutSecondsJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How long a juvenile needs to end a dive at 60 degrees and full speed.",
+      "measure": "PullOutSeconds",
+      "age": "Juvenile",
+      "least": 0.75,
+      "most": 1.3,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutSecondsSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a subadult needs to end a dive at 60 degrees and full speed.",
+      "measure": "PullOutSeconds",
+      "age": "Subadult",
+      "least": 0.85,
+      "most": 1.4,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutSecondsAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How long a adult needs to end a dive at 60 degrees and full speed.",
+      "measure": "PullOutSeconds",
+      "age": "Adult",
+      "least": 0.95,
+      "most": 1.6,
+      "targetBecause": "docs/2-flight-and-biology.md: 1.4 s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutMetresHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How much height a hatchling loses while it ends a dive at 60 degrees and full speed.",
+      "measure": "PullOutMetres",
+      "age": "Hatchling",
+      "least": 23.0,
+      "most": 33.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 28 m."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutMetresJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How much height a juvenile loses while it ends a dive at 60 degrees and full speed.",
+      "measure": "PullOutMetres",
+      "age": "Juvenile",
+      "least": 28.0,
+      "most": 40.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutMetresSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How much height a subadult loses while it ends a dive at 60 degrees and full speed.",
+      "measure": "PullOutMetres",
+      "age": "Subadult",
+      "least": 35.0,
+      "most": 50.0,
+      "targetBecause": "Between the hatchling and the adult of docs/2-flight-and-biology.md, since speeds grow with the square root of length."
+    },
+    {
+      "@id": "dragon:BalanceTarget_PullOutMetresAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How much height a adult loses while it ends a dive at 60 degrees and full speed.",
+      "measure": "PullOutMetres",
+      "age": "Adult",
+      "least": 45.0,
+      "most": 65.0,
+      "targetBecause": "docs/2-flight-and-biology.md: 55 m."
+    }
+  ]
+}

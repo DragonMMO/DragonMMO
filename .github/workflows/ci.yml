@@ -57,3 +57,5 @@ jobs:
       - run: cargo run --release -p tools -- fetch
       # The tests of `render` that draw need a graphics card, which these machines don't have.
       - run: cargo test --release --workspace --exclude render
+      # Plays the game without a window, and fails if hunting, food, fire or flight are no longer as the ontology wants them.
+      - run: cargo run --release -p sim --example balance -- assets
