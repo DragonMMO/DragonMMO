@@ -80,6 +80,81 @@ fn recordings_decode_and_have_clean_edges() {
 }
 
 #[test]
+fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
+    use flight::{Anatomy, Limb};
+    use protocol::sheep::Loose;
+
+    struct Plain;
+    impl flight::Around for Plain {
+        fn floor(&self, _: DVec3) -> flight::Floor {
+            flight::Floor { height: 0.0, up: Vec3::Y }
+        }
+    }
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    let id = game.me(&shown).unwrap().id;
+    shown.dragons.retain(|d| d.id == id);
+    shown.sheep.truncate(1);
+    shown.trout.clear();
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut recording = capture("DRAGON_MEAL_CAPTURE");
+    let muted = Mix { levels: Levels { voice: 0.0, ..Default::default() }, ..Default::default() };
+    let meals = [(HATCHLING, 5), (ADULT, 1)];
+    let repeats = if recording.is_some() { 5 } else { 1 };
+    for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
+        let anatomy = Anatomy::new(mass);
+        let mut dragon = flight::Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
+        dragon.grasp.take(Limb::Jaws, 70.0 / mass);
+        shown.dragons[0].mass = mass;
+        shown.dragons[0].pose = dragon.pose();
+        let mut peak = 0.0f32;
+        let mut heard = Vec::new();
+        for tick in 0..300 {
+            if tick == 30 {
+                dragon.grasp.eat(&anatomy);
+            }
+            if bites == 0 && tick == 42 {
+                dragon.grasp.free(Limb::Jaws);
+            }
+            dragon.hunt(&anatomy, &Plain, false, None, &mut Default::default());
+            let gone = dragon.grasp.swallowed(&anatomy)[1];
+            if gone >= 1.0 {
+                dragon.grasp.done();
+            }
+            let before = shown.clone();
+            shown.sheep[0].loose = dragon.grasp.holds(Limb::Jaws).then_some(Loose {
+                held: Some((id, Limb::Jaws)),
+                alive: false,
+                gone,
+                turn: glam::Quat::IDENTITY,
+                velocity: Vec3::ZERO,
+            });
+            shown.time += TICK;
+            shown.tick += 1;
+            shown.dragons[0].pose = dragon.pose();
+            game.sounds.tick(&game.scene.island, &before, &shown, PlayerId(1));
+            for play in game.sounds.events.list.drain(..).filter(|p| matches!(p.cue, Cue::Swallow | Cue::Chomp)) {
+                assert!(tick > 30);
+                assert_eq!(muted.volume(play), Vec2::ZERO);
+                heard.push(play.cue);
+                mixer.play(play);
+            }
+            peak = peak.max(frame(&mut mixer, &mut recording));
+        }
+        let mut expected = vec![Cue::Chomp; bites];
+        if bites > 0 {
+            expected.push(Cue::Swallow);
+        }
+        assert_eq!(heard, expected);
+        assert_eq!((0.02..0.99).contains(&peak), bites > 0);
+    }
+    if let Some(writer) = recording {
+        writer.finalize().unwrap();
+    }
+}
+
+#[test]
 fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     use protocol::sheep::{Doing, Kind};
 

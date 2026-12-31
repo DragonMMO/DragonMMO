@@ -73,6 +73,8 @@ clips!(Cue {
     Inhale: "dragon/inhale", 3;
     Breathe: "dragon/breathe", 3;
     Pant: "dragon/pant", 3;
+    Chomp: "dragon/chomp", 3;
+    Swallow: "dragon/swallow", 2;
     Effort: "dragon/effort", 3;
     Adjust: "dragon/adjust", 4;
     Roar: "dragon/roar", 2;

@@ -5,7 +5,7 @@ use flight::Anatomy;
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
 use protocol::combat::Bite;
-use protocol::{Dragon, Mode};
+use protocol::{Dragon, Limb, Mode, Snapshot};
 use sim::breath::OPEN;
 use world::island::Island;
 use world::trunks::Trunks;
@@ -105,6 +105,7 @@ pub(super) struct Track {
     passing: bool,
     next_adjust: f64,
     next_step: f64,
+    jaw_rise: f32,
     quiet_until: f64,
     next_ignite: f64,
     call: Option<(f64, Play)>,
@@ -125,6 +126,7 @@ impl Track {
             passing: false,
             next_adjust: 0.0,
             next_step: 0.0,
+            jaw_rise: 0.0,
             quiet_until: 0.0,
             next_ignite: 0.0,
             call: None,
@@ -355,6 +357,37 @@ impl Track {
             body.play(events, Cue::Effort, gain);
             self.quiet_until = time + 1.6;
         }
+    }
+
+    /// Count only openings with food already in the jaws. Taking it from a paw isn't a chew.
+    pub fn meal(&mut self, events: &mut Events, old: &Dragon, now: &Dragon, snapshot: &Snapshot) {
+        let (cue, gain, pause) = if old.pose.gulp == 0.0 && now.pose.gulp > 0.0 {
+            self.jaw_rise = 0.0;
+            (Cue::Swallow, 0.48, 0.75)
+        } else {
+            let change = now.pose.gape - old.pose.gape;
+            if change == 0.0 {
+                return;
+            }
+            // By the last close the food is already sliding down the throat.
+            let chewing = snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
+            if !chewing {
+                self.jaw_rise = 0.0;
+                return;
+            }
+            if change > 0.0 {
+                self.jaw_rise += change;
+                return;
+            }
+            if std::mem::take(&mut self.jaw_rise) < 0.07 {
+                return;
+            }
+            (Cue::Chomp, 0.52, 0.35)
+        };
+        let body = Body::new(now);
+        let (mouth, _) = now.pose.hold(&Anatomy::new(now.mass), Limb::Jaws);
+        events.play(body.at(mouth), cue, gain * body.gain, body.rate);
+        self.quiet_until = self.quiet_until.max(snapshot.time + pause);
     }
 
     /// Lips that dip into the water and come out again, and the gulps between that.

@@ -1,10 +1,24 @@
-# Sheep, fire breath and trout
+# Sheep, fire breath, trout and dragon meals
 
 These are the prompts used with OpenAI Sound. The game ships the edited FLAC files in the sounds pack. It needs only those files.
 
 To repeat the edits with the original 48 kHz WAVs, run `python art/sounds/edit.py <source-folder> <output-folder>` with FFmpeg on the path. The output folder should be empty. Compare the result with `assets/sounds` before replacing files. A new recording will need its own cut times.
 
 The four adult bleats also supply the lower ram calls. Two lamb calls, five hoof sounds and two bites come from separate recordings. The two ignitions use the starts of `ignite` and `flame`. The sustained jet crossfades two speeds of the steady portion of `flame`. The crackle loops independently so it can outlast the jet.
+
+### meal.wav (10 s)
+
+Run `python art/sounds/meal.py <source-folder> <output-folder>` with both `meal.wav` and `gulp.wav` in the source folder. The first recording yielded three distinct bites. Each combines the jaw impact with a slower, filtered crunch from another bite. The second recording supplied two swallows. Each ends with a little breath from the first recording.
+
+> Close dry mono wildlife foley library for a naturalistic dragon game. A very large reptile eating meat, powerful and satisfying. Six isolated one-shot sounds separated by clean silence. Detailed, tangible and weighty. No human sounds, growls, roars, ambience, reverb, voices or music.
+
+> 0–5.6 s — Four separate meaty chomps at 0.25, 1.6, 3.0 and 4.4 seconds. Each a single forceful bite into a roast joint, crisp quick cartilage crackle with a solid low jaw clop underneath and a short juicy fibrous crunch, dying immediately to silence. Subtly different bites by the same animal. No slurping or chewing in between.
+
+> 5.6–10 s — Two isolated deep satisfying swallows at 5.95 and 8.05 seconds. A large mouthful slides down a very big animal's muscular throat with a soft fleshy catch, a rich resonant descending gulp and a short soft nasal puff of air. Silence after each. Natural and close, no exaggerated burping or vocalizing.
+
+### gulp.wav (5 s)
+
+> Two separate, very clear gulping sound effects, a close dry mono foley recording of a large animal swallowing a single big mouthful of food each time. At 0.3 seconds a distinct moist fleshy glunk, a deep hollow rounded double gulp sliding down the throat, falling in pitch, then silence. At 2.7 seconds a second similar low thick gulp. Tangible, soft and satisfying. Only the physical sound of swallowing, no breathing, no growl, no voiced sounds, no burp. No music, ambience, splashes, reverb or other sounds.
 
 ### sheep.wav (9 s)
 

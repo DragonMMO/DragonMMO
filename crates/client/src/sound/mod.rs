@@ -67,6 +67,7 @@ impl Levels {
     fn gain(&self, cue: Cue) -> f32 {
         match cue {
             Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => self.voice,
+            Cue::Chomp | Cue::Swallow => self.voice,
             Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => self.island,
             Cue::TroutSwish | Cue::TroutRise | Cue::TroutLaunch | Cue::TroutPlunge => self.island,
             Cue::Pass => self.flight,
@@ -255,6 +256,7 @@ impl Sounds {
                 continue;
             }
             let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(old));
+            track.meal(&mut self.events, old, dragon, now);
             track.tick(&mut self.events, island, &self.trunks, old, dragon, now.time);
         }
     }

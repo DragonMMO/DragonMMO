@@ -5,7 +5,7 @@
     island: 1.0,      // weather, trees, wildlife, streams, shore and cave
     flight: 1.0,      // rush of air at the ears
     movement: 1.0,    // wings, feet, impacts and swimming
-    voice: 1.0,       // breathing, fire, exertion and calls
+    voice: 1.0,       // breathing, eating, fire, exertion and calls
     interface: 1.0,
     mute_unfocused: true,
 )
