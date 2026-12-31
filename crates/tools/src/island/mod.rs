@@ -34,7 +34,7 @@ use needles::Needles;
 pub fn make(out: &Path, pictures: Option<&Path>) -> io::Result<()> {
     let clock = Instant::now();
     let said = |what: &str| println!("{:5.1} s  {what}", clock.elapsed().as_secs_f32());
-    let nature: Nature = world::read_text("assets/data/nature.ron")?;
+    let nature = Nature::read(Path::new("assets/data"))?;
 
     let coarse = erode();
     said("hills and valleys");

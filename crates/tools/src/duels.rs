@@ -4,6 +4,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::{Definitions, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::anatomy::{ADULT, HATCHLING};
@@ -14,11 +15,10 @@ use protocol::{Command, Dragon, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
-use sim::{Flocks, Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::{picture, shots};
 
@@ -55,11 +55,12 @@ fn meets(one: &Dragon, other: &Dragon, anatomies: [&Anatomy; 2]) -> bool {
 }
 
 /// Two minds that see each other, over one of three places. Each number gives another fight.
-fn begin(land: &Land, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], seed: usize) -> Simulation {
+fn begin(land: &Land, reflexes: &Reflexes, numbers: &Definitions, masses: [f32; 2], seed: usize) -> Simulation {
     let mut numbers = numbers.clone();
-    (numbers.start.mass, numbers.start.place) = (masses[0], ["meadow", "lake", "cliffs"][seed % 3].into());
-    numbers.flocks = Flocks { flocks: Vec::new(), ..numbers.flocks };
-    let from = land.island.place(&numbers.start.place).unwrap_or(DVec3::ZERO);
+    let place = ["meadow", "lake", "cliffs"][seed % 3];
+    numbers.new_dragon = NewDragon { new_mass: masses[0], appears_at: place.into() };
+    numbers.flocks = Vec::new();
+    let from = land.island.place(place).unwrap_or(DVec3::ZERO);
     let ground = f64::from(land.island.height(from.x, from.z)).max(0.0);
     let off = DVec3::new((seed % 7) as f64 * 30.0 - 90.0, 0.0, (seed / 7) as f64 * 25.0 - 75.0);
     let at = DVec3::new(from.x, ground + 90.0 + 15.0 * (seed % 5) as f64, from.z) + off;
@@ -74,7 +75,7 @@ fn begin(land: &Land, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], 
     sim
 }
 
-fn fight(land: &Land, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], seed: usize, (circles, trace): (bool, bool)) -> Count {
+fn fight(land: &Land, reflexes: &Reflexes, numbers: &Definitions, masses: [f32; 2], seed: usize, (circles, trace): (bool, bool)) -> Count {
     let mut sim = begin(land, reflexes, numbers, masses, seed);
     sim.step(&[Order { player: ME, command: Command::Auto(!circles) }]);
     let anatomies = masses.map(Anatomy::new);
@@ -148,7 +149,7 @@ fn fight(land: &Land, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], 
             println!("{time:6.2} s  {apart:5.1} apart, {above:+4.0} m | {:<6} {} | {:<6} {}", plan(me), show(me), plan(foe), show(foe));
         }
         // An opponent flees with so little life, and that ends the fight for both in the same way.
-        if let Some(side) = (0..2).find(|&side| both[side].fight.beaten || both[side].fight.life < numbers.minds.flees) {
+        if let Some(side) = (0..2).find(|&side| both[side].fight.beaten || both[side].fight.life < numbers.opponent_mind.flees_below) {
             count.lost = Some(side);
             break;
         }
@@ -158,13 +159,20 @@ fn fight(land: &Land, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], 
 }
 
 /// Sheets of pictures of the blows in one of these fights, each from half a second before to a second after it.
-fn film(folder: &Path, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2], seed: usize, most: usize) -> Result<(), Box<dyn Error>> {
+fn film(
+    folder: &Path,
+    reflexes: &Reflexes,
+    numbers: &Definitions,
+    masses: [f32; 2],
+    seed: usize,
+    most: usize,
+) -> Result<(), Box<dyn Error>> {
     const SIZE: [u32; 2] = [640, 420];
     const ACROSS: usize = 4;
     const DOWN: usize = 3;
     let scene = shots::scene()?;
     let land = Land { island: scene.island.clone(), trunks: Arc::new(Trunks::new(&scene.island, &scene.nature)) };
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
     let anatomies = masses.map(Anatomy::new);
@@ -262,9 +270,16 @@ fn film(folder: &Path, reflexes: &Reflexes, numbers: &Numbers, masses: [f32; 2],
     Ok(())
 }
 
-/// Changes numbers of the minds or the rules for one try, from words such as `turns=5`.
-fn tries(numbers: &mut Numbers, words: &[String]) -> Result<(), Box<dyn Error>> {
-    let mut all = [ron::to_string(&numbers.minds)?, ron::to_string(&numbers.rules)?];
+/// Changes numbers of the minds or the rules for one try, from words such as `turns_speed=5`.
+fn tries(numbers: &mut Definitions, words: &[String]) -> Result<(), Box<dyn Error>> {
+    let mut all = [
+        ron::to_string(&numbers.opponent_mind)?,
+        ron::to_string(&numbers.biting)?,
+        ron::to_string(&numbers.dodging)?,
+        ron::to_string(&numbers.fire_harm)?,
+        ron::to_string(&numbers.crash_harm)?,
+        ron::to_string(&numbers.healing)?,
+    ];
     for (name, number) in words.iter().filter_map(|word| word.split_once('=')) {
         let find = |text: &String| text.match_indices(&format!("{name}:")).map(|(i, _)| i).find(|&i| text[..i].ends_with(['(', ',']));
         let (text, at) = all.iter_mut().find_map(|text| find(text).map(|at| (text, at))).ok_or_else(|| format!("There is no {name}"))?;
@@ -272,16 +287,21 @@ fn tries(numbers: &mut Numbers, words: &[String]) -> Result<(), Box<dyn Error>> 
         let to = from + text[from..].find([',', ')']).unwrap_or(0);
         text.replace_range(from..to, number);
     }
-    (numbers.minds, numbers.rules) = (ron::from_str(&all[0])?, ron::from_str(&all[1])?);
+    numbers.opponent_mind = ron::from_str(&all[0])?;
+    numbers.biting = ron::from_str(&all[1])?;
+    numbers.dodging = ron::from_str(&all[2])?;
+    numbers.fire_harm = ron::from_str(&all[3])?;
+    numbers.crash_harm = ron::from_str(&all[4])?;
+    numbers.healing = ron::from_str(&all[5])?;
     Ok(())
 }
 
 pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
     let island = Arc::new(Island::load(Path::new("assets/island"))?);
-    let nature = world::read_text("assets/data/nature.ron")?;
+    let nature = world::nature::Nature::read(Path::new("assets/data"))?;
     let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
     let reflexes = Reflexes(Arc::new(flight::Mind::load("assets/data/flight.mind")?));
-    let mut numbers = Numbers::read(Path::new("assets/data"))?;
+    let mut numbers = Definitions::read(Path::new("assets/data"))?;
     tries(&mut numbers, words)?;
     let half = 0.36 * ADULT;
     let pairs = [

@@ -41,7 +41,8 @@ struct Trial {
 impl Trial {
     /// So many sizes away from the wall, and so many above the ground.
     fn new(share: f32, land: Land, away: f32, high: f32) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses =
+            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
         let anatomy = Anatomy::new(share * ADULT);
         let at = Vec3::new(-away, high, 0.0) * anatomy.size;
         Self { poses, dragon: Dragon::flying(at.as_dvec3(), Vec3::ZERO, Quat::IDENTITY), anatomy, land }
@@ -58,7 +59,7 @@ impl Trial {
             if tick == ticks * 2 / 3 {
                 before = self.dragon.position;
             }
-            let goal = steer.goal(&self.dragon, &self.anatomy);
+            let goal = steer.goal(&self.dragon, &self.anatomy, &self.poses.feel);
             self.dragon.soar(&self.anatomy, &self.poses, &self.land, &goal);
         }
         let time = (ticks - ticks * 2 / 3) as f32 * DT;

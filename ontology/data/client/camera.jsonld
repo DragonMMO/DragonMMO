@@ -1,0 +1,38 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheCameraFeel", "@type": "dragon:CameraFeel",
+      "summary": "Far enough to see the wings, and closer in a dive.",
+      "mouseTurns": 0.0022,
+      "steepestLook": 1.5,
+      "distanceFlying": 13.5,
+      "distanceWalking": 9.5,
+      "distanceAtFirst": 9.0,
+      "foeBacksOff": 5.0,
+      "rushCloses": 2.0,
+      "rushWidens": 0.22,
+      "leansAlong": 0.14,
+      "zoomStep": 0.88,
+      "zoomLeast": 0.35,
+      "zoomMost": 5.0,
+      "placeFollows": 9.0,
+      "speedFollows": 7.0,
+      "helpTurns": 1.4,
+      "helpTurnsMost": 1.7,
+      "foeTurnsMost": 6.0,
+      "glancePaw": 0.62,
+      "glanceJaws": 0.98,
+      "catchSeconds": 2.6,
+      "hitTurns": 0.075,
+      "hitTilts": 0.085,
+      "hitPushes": 0.55,
+      "hitSwings": 13.0,
+      "hitCalms": 0.38,
+      "hitShakes": 1.5,
+      "freeSpeed": 40.0,
+      "freeStep": 1.25,
+      "freeFast": 5.0
+    }
+  ]
+}

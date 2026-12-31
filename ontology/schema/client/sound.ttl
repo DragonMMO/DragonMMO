@@ -1,0 +1,57 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How loud everything is.
+
+dragon:SoundMix a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheSoundMix" ;
+    dragon:single true ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:master dragon:island dragon:flight dragon:movement dragon:voice dragon:interface dragon:muteUnfocused ) ;
+    rdfs:comment "The mix. The player's own volume comes on top of it." .
+
+dragon:master a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "everything is louder" ;
+    rdfs:comment "How loud everything is together." .
+
+dragon:island a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "the island is louder" ;
+    rdfs:comment "Weather, trees, wildlife, streams, shore and cave." .
+
+dragon:flight a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "flying is louder" ;
+    rdfs:comment "The rush of air at the ears." .
+
+dragon:movement a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "bodies are louder" ;
+    rdfs:comment "Wings, feet, impacts and swimming." .
+
+dragon:voice a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "voices are louder" ;
+    rdfs:comment "Breathing, fire, exertion and calls." .
+
+dragon:interface a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Gain ; dragon:moreMeans "keys are louder" ;
+    rdfs:comment "Clicks of the keys." .
+
+dragon:muteUnfocused a owl:DatatypeProperty ;
+    rdfs:domain dragon:SoundMix ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "Whether the game is silent while another window is in front." .

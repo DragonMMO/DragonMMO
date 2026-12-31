@@ -6,10 +6,7 @@ use protocol::{Dragon, Snapshot};
 use render::Line;
 
 use crate::hints::{AMBER, WHITE};
-
-/// Seconds that a word stays, and that it takes to go.
-const STAYS: f32 = 1.3;
-const GOES: f32 = 0.8;
+use crate::tuning::HintTimes;
 
 /// A word and what it is about.
 struct Word {
@@ -20,8 +17,8 @@ struct Word {
     stays: f32,
 }
 
-#[derive(Default)]
 pub struct Duel {
+    times: HintTimes,
     /// The bites that the player and the opponent took, and whether they gave up, as far as it has seen that.
     seen: [Option<(EntityId, u32, bool)>; 2],
     word: Option<Word>,
@@ -35,7 +32,18 @@ pub struct Duel {
 }
 
 impl Duel {
+    pub fn new(times: HintTimes) -> Self {
+        Self { times, seen: [None; 2], word: None, looked: false, dodged: false, told: [false; 2], shake: 0.0 }
+    }
+
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, times: HintTimes) {
+        self.times = times;
+    }
+
     /// Says that an opponent comes, or goes. Nobody finds one in the nest, so that waits outside.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub fn call(&mut self, comes: bool, caved: bool) {
         let word = match (comes, caved) {
             (true, true) => "WAITS OUTSIDE",
@@ -43,17 +51,19 @@ impl Duel {
             _ => "IS GONE",
         };
         self.told = [false; 2];
-        self.word = Some(Word { about: "OPPONENT".into(), word, since: 0.0, stays: 2.0 * STAYS });
+        self.word = Some(Word { about: "OPPONENT".into(), word, since: 0.0, stays: 2.0 * self.times.word_stays });
     }
 
     /// Says how to find an opponent that is outside of the picture, until the player has done that once, and how to
     /// dodge while `flies` says that one can. `dodge` is what is written on the key for that.
+    // fixed: how much longer one needs to read this
     pub fn hint(&mut self, lost: bool, looks: bool, flies: bool, dodge: Option<&str>) {
         self.looked |= looks;
+        let stays = self.times.word_stays;
         let mut tell = |told: &mut bool, about: String, word: &'static str| {
             if !*told && self.word.is_none() {
                 *told = true;
-                self.word = Some(Word { about, word, since: 0.0, stays: 3.0 * STAYS });
+                self.word = Some(Word { about, word, since: 0.0, stays: 3.0 * stays });
             }
         };
         if lost && !self.looked {
@@ -75,12 +85,13 @@ impl Duel {
     }
 
     /// Lets time pass, and looks for new blows.
+    // fixed: how a shake dies away, and that a bite shakes whoever takes it more
     pub fn follow(&mut self, me: Option<&Dragon>, foe: Option<&Dragon>, seconds: f32) {
         self.shake = (self.shake - 2.4 * self.shake * seconds - 0.05 * seconds).max(0.0);
         if let Some(word) = &mut self.word {
             word.since += seconds;
         }
-        self.word.take_if(|word| word.since > word.stays + GOES);
+        self.word.take_if(|word| word.since > word.stays + self.times.word_goes);
         for (side, dragon) in [me, foe].into_iter().enumerate() {
             let Some(dragon) = dragon else {
                 self.seen[side] = None;
@@ -101,15 +112,16 @@ impl Duel {
             }
             if dragon.fight.beaten && !beaten {
                 let (about, word) = [("YOU", "GIVE UP"), ("OPPONENT", "GIVES UP")][side];
-                self.word = Some(Word { about: about.into(), word, since: 0.0, stays: 1.5 * STAYS });
+                self.word = Some(Word { about: about.into(), word, since: 0.0, stays: 1.5 * self.times.word_stays });
             }
         }
     }
 
     /// For a picture of so many pixels.
+    // fixed: where the words are, and how large
     pub fn lines(&self, [width, height]: [f32; 2], hotbar_top: f32) -> Vec<Line> {
         let Some(word) = &self.word else { return Vec::new() };
-        let share = smoothstep(0.0, 0.08, word.since) * smoothstep(word.stays + GOES, word.stays, word.since);
+        let share = smoothstep(0.0, 0.08, word.since) * smoothstep(word.stays + self.times.word_goes, word.stays, word.since);
         let [small, large] = [20.0, 24.0].map(|size: f32| (size * height / 1080.0).max(13.0).round());
         // Between the feet of the own dragon and the bar.
         let y = (height * 0.75).min(hotbar_top - 1.25 * small - 1.65 * large);
@@ -139,6 +151,11 @@ mod tests {
     use crate::eye::{Eye, Followed};
     use crate::game::Game;
 
+    fn call(game: &mut Game) {
+        let shown = game.pass(0.0);
+        game.send(protocol::Command::Duel(game.me(&shown).map(|me| me.mass)));
+    }
+
     /// Calls an opponent, flies straight at it, and bites it, as somebody does who plays for the first time.
     #[test]
     fn a_player_calls_an_opponent_and_bites_it() {
@@ -148,8 +165,8 @@ mod tests {
             let mut game = Game::new(&assets).unwrap();
             // Another moment makes another fight.
             game.pass(0.1 * f64::from(wait));
-            game.duel();
-            let (mut eye, mut duel) = (Eye::new(0.0), Duel::default());
+            call(&mut game);
+            let (mut eye, mut duel) = (Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0), Duel::new(game.defs.hint_times));
             let (mut last, mut count) = (Bite::Rest, 0);
             eye.look_around(true);
             for _ in 0..60 * 60 {
@@ -180,7 +197,7 @@ mod tests {
                 }
             }
             if game.pass(0.0).dragons.iter().any(|dragon| dragon.player.is_none()) {
-                assert!(game.part(), "it goes away");
+                game.send(protocol::Command::Duel(None));
                 let shown = game.pass(0.2);
                 assert!(Duel::foe(game.me(&shown), &shown).is_none());
             }
@@ -194,7 +211,7 @@ mod tests {
         let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
         let me = game.pass(0.1).dragons[0].clone();
         let mut foe = Dragon { id: EntityId(77), ..me.clone() };
-        let mut duel = Duel::default();
+        let mut duel = Duel::new(game.defs.hint_times);
         duel.follow(Some(&me), Some(&foe), 0.1);
         assert!(duel.lines([1920.0, 1080.0], 880.0).is_empty());
         foe.fight.beaten = true;
@@ -218,7 +235,7 @@ mod tests {
             let at = island.place(place).unwrap();
             let floor = island.floor(at + glam::DVec3::Y) + 1.0;
             game.send(protocol::Command::Move(at.with_y(if flies { at.y.max(floor) + 40.0 } else { floor })));
-            let mut eye = Eye::new(yaw);
+            let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, yaw);
             let mut look = |game: &mut Game| {
                 game.steer(Steer { aim: eye.aim(0.0), ahead: f32::from(flies), ..Default::default() });
                 let shown = game.pass(TICK);
@@ -231,7 +248,7 @@ mod tests {
                 look(&mut game);
             }
             let caved = game.caved();
-            game.duel();
+            call(&mut game);
             let (mut seen, mut known, mut bites, mut last) = (0, 0, 0, Bite::Rest);
             for tick in 0..60 * 40 {
                 let (camera, _, Some(foe)) = look(&mut game) else { continue };

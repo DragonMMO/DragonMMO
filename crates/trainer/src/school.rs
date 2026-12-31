@@ -259,7 +259,7 @@ impl Pupil {
         let mut time = 0.0;
         while self.dragon.mode != Mode::Air && time < 12.0 * SCALE.sqrt() {
             let up = if time > wait { 1.0 } else { 0.0 };
-            let goal = Steer { aim: ahead, walk: ahead * fast, ahead: 1.0, up, burst: true }.goal(&self.dragon, &self.anatomy);
+            let goal = Steer { aim: ahead, walk: ahead * fast, ahead: 1.0, up, burst: true }.plan(&self.dragon, &self.anatomy).0;
             self.dragon.step(&self.anatomy, &self.hill, &goal);
             time += 1.0 / 60.0;
         }

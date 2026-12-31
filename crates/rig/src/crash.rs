@@ -142,7 +142,7 @@ mod tests {
 
     fn land() -> (std::sync::Arc<Island>, Trunks) {
         let island = std::sync::Arc::new(Island::load("../../assets/island".as_ref()).unwrap());
-        let trunks = Trunks::new(&island, &world::read_text("../../assets/data/nature.ron").unwrap());
+        let trunks = Trunks::new(&island, &world::nature::Nature::read(std::path::Path::new("../../assets/data")).unwrap());
         (island, trunks)
     }
 

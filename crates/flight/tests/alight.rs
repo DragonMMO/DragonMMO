@@ -49,14 +49,15 @@ struct Trial {
 impl Trial {
     /// Comes in at a height above the ground, as fast as it always flies.
     fn new(share: f32, land: Land, high: f32, way: Vec3) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses =
+            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
         let anatomy = Anatomy::new(share * ADULT);
         let dragon = Dragon::flying(DVec3::Y * f64::from(high * anatomy.size), way * (8.6 * unit(&anatomy)), Quat::IDENTITY);
         Self { land, anatomy, poses, dragon, claws: false, time: 0.0, touched: None, slid: 0.0, room: f32::MAX }
     }
 
     fn tick(&mut self, steer: Steer) {
-        let mut goal = steer.goal(&self.dragon, &self.anatomy);
+        let mut goal = steer.goal(&self.dragon, &self.anatomy, &self.poses.feel);
         self.dragon.hunt(&self.anatomy, &self.land, self.claws, None, &mut goal);
         self.dragon.soar(&self.anatomy, &self.poses, &self.land, &goal);
         self.time += DT / self.anatomy.pace;

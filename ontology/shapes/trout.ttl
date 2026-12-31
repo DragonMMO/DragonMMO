@@ -1,0 +1,52 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Trout in the lake and in the river.
+
+dragon:ShoalShape a sh:NodeShape ;
+    sh:targetClass dragon:Shoal ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:shoalEast ; sh:datatype xsd:double ; sh:minInclusive -8192.0 ; sh:maxInclusive 8192.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:shoalSouth ; sh:datatype xsd:double ; sh:minInclusive -8192.0 ; sh:maxInclusive 8192.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:shoalRoam ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishCount ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:shortest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:longest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:TroutLifeShape a sh:NodeShape ;
+    sh:targetClass dragon:TroutLife ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:cruiseSpeed ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dartSpeed ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dartsSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishRoom ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishFlee ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishStill ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishStillSpeed ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 20.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishUsedSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishExpect ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fishWarned ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:hidesSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:risesEvery ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 6000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:leapsEvery ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 6000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:quietLonger ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:livelyMorning ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:livelyEvening ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ShoalLengthRule a sh:NodeShape ;
+    sh:targetClass dragon:Shoal ;
+    sh:message "The smallest trout of a shoal is no longer than the largest one." ;
+    sh:property [ sh:path dragon:shortest ; sh:lessThanOrEquals dragon:longest ] .
+
+dragon:TroutStillRule a sh:NodeShape ;
+    sh:targetClass dragon:TroutLife ;
+    sh:message "Trout let a dragon that is still come closer than one that moves: fishStill is less than fishFlee." ;
+    sh:property [ sh:path dragon:fishStill ; sh:lessThan dragon:fishFlee ] .

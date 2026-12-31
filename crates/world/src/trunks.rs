@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::{DVec3, Vec2, Vec3};
 
 use crate::island::Island;
-use crate::nature::{Nature, Sort};
+use crate::nature::{Nature, Sort, crown};
 use crate::tile::{At, Object, TILE};
 
 /// Metres from side to side of the squares that trunks are sorted into.
@@ -140,7 +140,7 @@ impl Trunks {
     /// Young trees just bend, and rocks are a part of the land.
     pub fn new(island: &Arc<Island>, nature: &Nature) -> Self {
         let stops = |sort| matches!(sort, Sort::Grand | Sort::Pine | Sort::Broadleaf | Sort::Dead);
-        let kinds = nature.objects.iter().map(|kind| (stops(kind.sort), kind.radius, kind.height, kind.sort.crown()));
+        let kinds = nature.objects.iter().map(|kind| (stops(kind.sort), kind.radius, kind.height, crown(kind.sort)));
         Self { island: island.clone(), kinds: kinds.collect() }
     }
 

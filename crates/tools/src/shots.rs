@@ -5,6 +5,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::Definitions;
 use dragon_core::{EntityId, TICK};
 use flight::Mind;
 use glam::DVec3;
@@ -12,17 +13,16 @@ use protocol::Sheep;
 use render::{Camera, Frame, Renderer, Scene, Settings};
 use rig::Rig;
 use rig::cast::{Cast, Shown};
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::picture;
 
 pub fn scene() -> std::io::Result<Scene> {
     let island = Island::load(Path::new("assets/island"))?;
-    let nature = world::read_text("assets/data/nature.ron")?;
+    let nature = world::nature::Nature::read(Path::new("assets/data"))?;
     Ok(Scene { island: Arc::new(island), nature: Arc::new(nature) })
 }
 
@@ -87,7 +87,7 @@ impl Flocks {
         let land = Land { island: scene.island.clone(), trunks: Arc::new(Trunks::new(&scene.island, &scene.nature)) };
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
         Ok(Self {
-            simulation: Simulation::new(land, mind, Numbers::read(data)?),
+            simulation: Simulation::new(land, mind, Definitions::read(data)?),
             rig: rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?,
             motions: HashMap::new(),
             trout: rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?,
@@ -121,12 +121,12 @@ impl Flocks {
 pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings) -> Result<(), Box<dyn Error>> {
     let start = std::time::Instant::now();
     let scene = scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures(size, Path::new("assets"), &scene, settings)?;
     println!("{}, ready after {:.1} s", renderer.card(), start.elapsed().as_secs_f32());
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
     let mut flocks = Flocks::new(&scene)?;
-    let mut cast = Cast::new(world::read_text("assets/data/lookout.ron")?, &scene.island);
+    let mut cast = Cast::new(Definitions::read(Path::new("assets/data"))?.lookout_dragons, &scene.island);
     let mut time = 100.0;
     for what in spots {
         let (name, what) = what.split_once('=').unwrap_or((what, what));
@@ -134,7 +134,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
         renderer.cut();
         for _ in 0..72 {
             time += 1.0 / 60.0;
-            let hour = hour.unwrap_or(weather.hour);
+            let hour = hour.unwrap_or(weather.begins_at_hour);
             let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
             let [sheep, trout] = flocks.show(&scene.island, camera.eye, time);
             renderer.rings(&flocks.rings);

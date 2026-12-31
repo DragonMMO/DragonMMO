@@ -4,12 +4,13 @@ use std::f32::consts::TAU;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Order, Steer};
-use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation, Start};
+use sim::{Land, Reflexes, Save, SaveError, Simulation};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
@@ -38,23 +39,23 @@ fn fresh_land() -> Land {
 }
 
 fn nature() -> Nature {
-    world::read_text(assets().join("data/nature.ron")).unwrap()
+    world::nature::Nature::read(&assets().join("data")).unwrap()
 }
 
 /// A new dragon hatches in the nest.
 fn simulation() -> Simulation {
-    begin(Start { mass: HATCHLING, place: "nest".into() })
+    begin(NewDragon { new_mass: HATCHLING, appears_at: "nest".into() })
 }
 
-fn begin(start: Start) -> Simulation {
-    begin_on(land(), start)
+fn begin(new_dragon: NewDragon) -> Simulation {
+    begin_on(land(), new_dragon)
 }
 
-fn begin_on(land: Land, start: Start) -> Simulation {
+fn begin_on(land: Land, new_dragon: NewDragon) -> Simulation {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    Simulation::new(land, reflexes, Numbers { start, ..Numbers::read(&assets().join("data")).unwrap() })
+    Simulation::new(land, reflexes, Definitions { new_dragon, ..Definitions::read(&assets().join("data")).unwrap() })
 }
 
 fn order(player: u32, command: Command) -> Order {
@@ -100,10 +101,25 @@ fn the_same_commands_give_the_same_world() {
     assert_eq!(run(), run());
 }
 
+/// The build sees when a component changes that it has made. What is inside a type that is written by hand, such as the body of
+/// a dragon, shows only here: a save with one more number in it is longer. What a calm world doesn't have is in `save.rs`.
+#[test]
+fn a_save_is_as_long_as_its_version_was() {
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.flocks = vec![defs::Flock { rams: 0, ewes: 1, lambs: 0, ..numbers.flocks[0] }];
+    numbers.shoals = vec![defs::Shoal { fish_count: 1, ..numbers.shoals[0] }];
+    let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
+    let mut sim = Simulation::new(land(), mind, numbers);
+    sim.step(&[order(1, Command::Join), order(1, Command::Move(DVec3::new(0.0, 900.0, 0.0))), order(1, Command::Duel(Some(ADULT)))]);
+    let length = sim.save().to_bytes().len();
+    let why = "If what a save holds has changed, raise saveVersion in ontology/data/world.jsonld, and then write both numbers here";
+    assert_eq!((Save::VERSION, length), (19, 3842), "{why}");
+}
+
 #[test]
 fn a_jump_across_the_world_waits_for_its_land() {
     let run = |land: Land, ahead: bool| {
-        let mut sim = begin_on(land.clone(), Start { mass: YOUNG, place: "nest".into() });
+        let mut sim = begin_on(land.clone(), NewDragon { new_mass: YOUNG, appears_at: "nest".into() });
         sim.step(&[order(1, Command::Join)]);
         // From the west to woods in the east, right above the ground, and then into it.
         let (x, z) = (1300.0, 700.0);
@@ -143,6 +159,10 @@ fn a_save_continues_exactly() {
     let mut newer = bytes;
     newer[0] = 99;
     assert!(matches!(Save::from_bytes(&newer), Err(SaveError::Version(99))));
+    // The last one from before the ontology.
+    newer[0] = 18;
+    let error = Save::from_bytes(&newer).unwrap_err().to_string();
+    assert!(error.contains("has version 18") && error.contains(&format!("reads {}", Save::VERSION)), "{error}");
 }
 
 /// Everything that a dragon stands on, or could.
@@ -425,7 +445,7 @@ fn crashes_hurt_and_never_beat_anybody() {
     let island = land().island;
     let meadow = island.place("meadow").unwrap();
     for mass in [HATCHLING, ADULT] {
-        let mut sim = begin(Start { mass, place: "meadow".into() });
+        let mut sim = begin(NewDragon { new_mass: mass, appears_at: "meadow".into() });
         sim.step(&[order(1, Command::Join)]);
         let mut fall = |high: f64, aim: Vec3| {
             sim.step(&[order(1, Command::Move(meadow + DVec3::Y * high * far(mass)))]);
@@ -467,6 +487,28 @@ fn nonsense_from_a_client_changes_nothing() {
     let dragon = sim.snapshot().of(PlayerId(1)).unwrap().clone();
     assert!(dragon.pose.position.is_finite() && dragon.velocity.length() < 100.0 && dragon.mass == HATCHLING);
     assert!(sim.snapshot().hour.is_finite());
+}
+
+#[test]
+fn nobody_gets_out_of_the_world_and_back_without_numbers() {
+    for to in
+        [DVec3::new(0.0, -1e40, -5000.0), DVec3::new(0.0, 1e40, -5000.0), DVec3::new(-1e300, 0.0, 1e300), DVec3::new(1.7e7, 50.0, 0.0)]
+    {
+        for (mass, aim) in [(HATCHLING, Vec3::ZERO), (ADULT, Vec3::ZERO), (ADULT, Vec3::NEG_Z)] {
+            for (up, ahead) in [(-1.0, 0.0), (-1.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
+                let mut sim = simulation();
+                sim.step(&[order(1, Command::Join), order(1, Command::SetMass(mass))]);
+                sim.step(&[order(1, Command::Move(to)), order(1, Command::Steer(Steer { aim, up, ahead, ..Default::default() }))]);
+                for _ in 0..120 {
+                    sim.step(&[]);
+                    let now = sim.snapshot();
+                    let me = now.of(PlayerId(1)).unwrap();
+                    let fine = me.pose.position.is_finite() && me.velocity.is_finite() && me.pose.position.abs().max_element() < 1e4;
+                    assert!(fine, "{to}, {mass} kg, {aim} {up} {ahead}: {:?} {:?}", me.pose.position, me.velocity);
+                }
+            }
+        }
+    }
 }
 
 #[test]
@@ -552,12 +594,12 @@ fn whoever_outgrows_the_nest_is_in_front_of_it() {
     }
 }
 
-/// What the game begins with, from `assets/data/dragon.ron`.
+/// What the game begins with, from `NewDragon` in the ontology.
 #[test]
 fn the_game_starts_on_solid_ground_from_where_one_can_fly() {
     let island = land().island;
-    let start: Start = world::read_text(assets().join("data/dragon.ron")).unwrap();
-    let place = island.place(&start.place).expect("a place of the island");
+    let start = Definitions::read(&assets().join("data")).unwrap().new_dragon;
+    let place = island.place(&start.appears_at).expect("a place of the island");
     // Towards the sea, and half to the left and to the right of it. Inland there are trees and a slope.
     for turn in [-1.0, 0.0, 1.0] {
         let mut sim = begin(start.clone());
@@ -566,7 +608,7 @@ fn the_game_starts_on_solid_ground_from_where_one_can_fly() {
             sim.step(&[]);
         }
         let rests = sim.snapshot().of(PlayerId(1)).unwrap().clone();
-        assert!(rests.mass == start.mass && rests.pose.mode == Mode::Ground && rests.velocity.length() < 0.1, "{rests:?}");
+        assert!(rests.mass == start.new_mass && rests.pose.mode == Mode::Ground && rests.velocity.length() < 0.1, "{rests:?}");
         assert!(rests.pose.position.distance(place) < 10.0, "it slid to {}", rests.pose.position);
         // Run, leap and beat the wings.
         let aim = Quat::from_rotation_y(turn * TAU / 8.0) * island.info.cave.out;

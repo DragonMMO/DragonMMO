@@ -1,0 +1,45 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Where and when a dragon drinks.
+
+dragon:Drinking a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheDrinking" ;
+    dragon:single true ;
+    dragon:fields ( dragon:thirstyBelow dragon:drinkSeesWithin dragon:drinkWalks dragon:drinkGivesUp dragon:drinkScared ) ;
+    rdfs:comment "When a dragon goes to the water, and which water it goes to." .
+
+dragon:thirstyBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a dragon that is nearly full still drinks" ;
+    rdfs:comment "A dragon with more water than this doesn't want any." .
+
+dragon:drinkSeesWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "a dragon also goes to water that is farther beside the picture" ;
+    rdfs:comment "How far from the middle of the picture the water may be." .
+
+dragon:drinkWalks a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon goes to water that is farther away" ;
+    rdfs:comment "How far it walks for a drink by itself." .
+
+dragon:drinkGivesUp a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a dragon tries for longer to get to the water" ;
+    rdfs:comment "It gives up when it is on its way to the water for longer than this." .
+
+dragon:drinkScared a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon that was hurt waits longer until it drinks" ;
+    rdfs:comment "How long nobody drinks after something hurt them." .

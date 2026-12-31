@@ -3,6 +3,7 @@
 //! Nothing of this is in the dragon itself. Where a player flies it, it goes where they steer, into the ground too.
 //! The mind of an opponent uses this to change what it wants before it sends that, as a careful player would.
 
+use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -14,14 +15,10 @@ use crate::soar::{NADIR, bends};
 
 /// The steepest climb over something, in radians.
 const ZENITH: f32 = 1.1;
-/// How far below its shoulders nothing should be when it pulls out of a fast dive, when it flies on level, and when
-/// it wants to be low, in sizes.
-const MARGIN: f32 = 3.8;
-const NEAR: f32 = 3.2;
-const LOW: f32 = 2.9;
 
-fn room(speed: f32) -> f32 {
-    lerp(LOW, MARGIN, smoothstep(9.0, 12.0, speed))
+/// Sizes below its shoulders that should be free at a speed.
+fn room(feel: &FlightFeel, speed: f32) -> f32 {
+    lerp(feel.low_margin, feel.dive_margin, smoothstep(9.0, 12.0, speed))
 }
 
 /// What it remembers of the land ahead.
@@ -43,7 +40,7 @@ impl Default for Wary {
 impl Wary {
     /// Changes a wish so that it leads past the land: over it, or around it if it is fast and that is too high.
     /// Call it in each tick.
-    pub fn past(&mut self, dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, steer: &mut Steer) {
+    pub fn past(&mut self, feel: &FlightFeel, dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, steer: &mut Steer) {
         let now = dragon.velocity / unit(anatomy);
         let speed = now.length();
         if dragon.mode != Mode::Air {
@@ -52,7 +49,7 @@ impl Wary {
         }
         let chest = dragon.position + dragon.places(anatomy).at[NECK].as_dvec3();
         let low = if steer.up < -0.1 { 1.0 } else { steer.ahead.clamp(0.0, 1.0) * smoothstep(0.03, 0.15, -steer.aim.y) };
-        let sight = Sight::new(dragon, anatomy, around, chest, low);
+        let sight = Sight::new(feel, dragon, anatomy, around, chest, low);
         let to = steer.aim.with_y(0.0).normalize_or(sight.way);
         let sees = sight.escape(around, sight.way.cross(to).y.atan2(sight.way.dot(to)));
         // A thin rock slips between the points that it looks at, so it remembers one for a moment.
@@ -78,7 +75,7 @@ impl Wary {
             if least > -0.3 {
                 steer.up = steer.up.max(0.0);
             }
-        } else if dragon.above * anatomy.span < 3.4 * anatomy.size && steer.up < 0.3 {
+        } else if dragon.above * anatomy.span < feel.beat_room * anatomy.size && steer.up < 0.3 {
             // Its wings need room to beat.
             steer.up = 0.3;
         }
@@ -113,12 +110,12 @@ struct Sight {
 }
 
 impl Sight {
-    fn new(dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, chest: DVec3, low: f32) -> Self {
+    fn new(feel: &FlightFeel, dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, chest: DVec3, low: f32) -> Self {
         let (unit, size) = (unit(anatomy), anatomy.size);
         let flat = dragon.velocity.with_y(0.0);
         let speed = (dragon.velocity.length() / unit).max(3.0);
         // It doesn't count on all of its strength.
-        let round = size * speed * speed / (0.72 * bends(speed));
+        let round = size * speed * speed / (0.72 * bends(feel, speed));
         let straight = 0.8 * anatomy.pace * speed * unit;
         let reach = 4.0 + 1.5 * size;
         // Whoever is deep between the trees already can't stay above them.
@@ -138,7 +135,7 @@ impl Sight {
                 lerp(smoothstep(6.5, 8.5, speed), smoothstep(9.0, 10.5, speed), low)
             },
             reach,
-            margin: (room(speed) + (NEAR - LOW) * (1.0 - low) * smoothstep(12.0, 9.0, speed)) * size,
+            margin: (room(feel, speed) + (feel.near_margin - feel.low_margin) * (1.0 - low) * smoothstep(12.0, 9.0, speed)) * size,
             here: 0.0,
         };
         this.here = this.below(around, chest)[0];

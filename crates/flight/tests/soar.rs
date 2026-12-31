@@ -27,7 +27,9 @@ struct Trial {
 
 impl Trial {
     fn new(share: f32, high: Option<f32>) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses = flight::Poses::new(
+            &defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap(),
+        );
         let anatomy = Anatomy::new(share * ADULT);
         let dragon = match high {
             Some(high) => Dragon::flying(DVec3::Y * f64::from(high), NORTH * (7.0 * unit(&anatomy)), Quat::IDENTITY),
@@ -43,7 +45,7 @@ impl Trial {
 
     fn tick_over(&mut self, around: &impl Around, steer: Steer) {
         let before = self.dragon.pose();
-        let goal = steer.goal(&self.dragon, &self.anatomy);
+        let goal = steer.goal(&self.dragon, &self.anatomy, &self.poses.feel);
         self.dragon.soar(&self.anatomy, &self.poses, around, &goal);
         if before.mode == self.dragon.mode {
             smooth(&self.anatomy, &before, &self.dragon.pose());
@@ -613,7 +615,7 @@ fn whoever_flies_without_a_player_pulls_out_of_dives_between_hills() {
             for tick in 0..trial.ticks(9.0) {
                 let late = tick as f32 * DT > looks_up * trial.anatomy.size.sqrt();
                 let mut steer = Steer { aim: way(if late { 0.0 } else { steep }), ahead: 1.0, ..Default::default() };
-                wary.past(&trial.dragon, &trial.anatomy, &Hills, &mut steer);
+                wary.past(&trial.poses.feel, &trial.dragon, &trial.anatomy, &Hills, &mut steer);
                 trial.tick_over(&Hills, steer);
                 hit = hit.max(trial.dragon.hit);
             }
@@ -690,7 +692,7 @@ fn whoever_flies_without_a_player_never_flies_into_the_ground() {
         let mut wary = Wary::default();
         for _ in 0..trial.ticks(25.0) {
             let mut steer = down;
-            wary.past(&trial.dragon, &trial.anatomy, &Plain, &mut steer);
+            wary.past(&trial.poses.feel, &trial.dragon, &trial.anatomy, &Plain, &mut steer);
             trial.tick(steer);
             assert!(trial.dragon.hit == 0.0, "{:.0} kg hits the ground with {:.1} m/s", trial.anatomy.mass, trial.dragon.hit);
         }
@@ -714,7 +716,7 @@ fn it_can_change_to_its_reflexes_and_back_at_any_time() {
                     trial.tick(steer);
                     continue;
                 }
-                let goal = steer.goal(&trial.dragon, &trial.anatomy);
+                let goal = steer.goal(&trial.dragon, &trial.anatomy, &trial.poses.feel);
                 if i.is_multiple_of(2) {
                     mind.decide(&mut trial.dragon, &trial.anatomy, &goal);
                 }

@@ -15,9 +15,9 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 | M | Mute or restore the sound. |
 | - and = | Lower or raise the volume by five percentage points. The number pad works too. Changing volume also lifts the mute. |
 | F3 | Show volume, mute and device status. |
-| F5 | Reload [the mix](../assets/data/audio.ron) while playing. |
+| F5 | Reload [the mix](../ontology/data/client/sound.jsonld) while playing, after a build of the ontology. F8 changes it at once. |
 
-The game remembers volume and mute in `DragonMMO/volume.txt` beside the world save. Losing focus fades the sound out unless `mute_unfocused` is false. A missing output device leaves the game playable. The client tries to reconnect every five seconds.
+The game remembers volume and mute in `DragonMMO/volume.txt` beside the world save. Losing focus fades the sound out unless `muteUnfocused` is false. A missing output device leaves the game playable. The client tries to reconnect every five seconds.
 
 ## What makes the sound change
 
@@ -31,7 +31,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 
 ## Adjust the mix
 
-The six gains in `audio.ron` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. F5 keeps the previous mix if a gain is invalid. Restart to hear changes to the FLAC files themselves.
+The six gains in `sound.jsonld` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. The build of the ontology refuses a gain outside of this range. Restart to hear changes to the FLAC files themselves.
 
 The `island` gain includes sheep and trout. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
 

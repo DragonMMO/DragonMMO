@@ -1,0 +1,187 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://github.com/DragonMMO/DragonMMO/ontology> a owl:Ontology ;
+    rdfs:label "DragonMMO" ;
+    rdfs:comment "What the game is made of, what each number means, what changes while it runs, and which system may change it." .
+
+# =============================================================================
+# Roots. Every class is a kind of one of these. A class that has kinds of its own is abstract.
+# =============================================================================
+
+dragon:Definition a owl:Class ;
+    rdfs:comment "Something that is fixed when the game is built or its numbers are read, the same for everyone. Written in ontology/data. The game never changes it." .
+
+dragon:Part a owl:Class ;
+    rdfs:comment "A piece of a definition, written inside it. It has no name of its own." .
+
+dragon:Entity a owl:Class ;
+    rdfs:comment "One individual in a world, such as this sheep. Its id is never used again." .
+
+dragon:Component a owl:Class ;
+    rdfs:comment "State that belongs to one entity and changes while the game runs." .
+
+dragon:WorldState a owl:Class ;
+    rdfs:comment "State that there is once in a world, and that changes while the game runs." .
+
+dragon:System a owl:Class ;
+    dragon:idPrefix "System" ;
+    dragon:fields ( dragon:order dragon:sourceFile dragon:reads dragon:writes dragon:uses dragon:onlyWith dragon:onlyWithout dragon:spawns dragon:removes dragon:exclusiveBecause ) ;
+    rdfs:comment "One step of a tick. It says what it reads and changes, and a test compares that with what the compiled code can reach. Systems never call each other." .
+
+[] a owl:AllDisjointClasses ;
+    owl:members ( dragon:Definition dragon:Part dragon:Entity dragon:Component dragon:WorldState dragon:System ) .
+
+# =============================================================================
+# Units. Every number has one. Those with a natural end say so, and every other number has its range in its shape.
+# =============================================================================
+
+dragon:Unit a owl:Class ; rdfs:comment "What a number measures." .
+
+dragon:Share a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 1.0 ; rdfs:comment "A part of a whole, from nothing at 0 to all of it at 1." .
+dragon:Chance a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 1.0 ; rdfs:comment "How likely something is, from never at 0 to always at 1." .
+dragon:Factor a dragon:Unit ; rdfs:comment "How many times as much. At 1 nothing changes." .
+dragon:Count a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "A whole number of something." .
+dragon:Ticks a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Steps of the simulation. There are 60 in a second." .
+dragon:Seconds a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Seconds of the game." .
+dragon:Minutes a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Minutes of real time." .
+dragon:HourOfDay a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 24.0 ; rdfs:comment "The time of day in the game, in hours since midnight." .
+dragon:PerSecond a dragon:Unit ; rdfs:comment "How much of it each second, or how quickly something settles." .
+dragon:Metres a dragon:Unit ; rdfs:comment "Metres." .
+dragon:MetresPerSecond a dragon:Unit ; rdfs:comment "Metres in a second." .
+dragon:MetresPerSecondSquared a dragon:Unit ; rdfs:comment "How many metres per second faster or slower in each second." .
+dragon:Slope a dragon:Unit ; rdfs:comment "Metres up for each metre ahead." .
+dragon:Kilograms a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Kilograms." .
+dragon:Radians a dragon:Unit ; rdfs:comment "An angle. Half a turn is 3.14." .
+dragon:RadiansPerSecond a dragon:Unit ; rdfs:comment "How fast something turns." .
+dragon:Degrees a dragon:Unit ; rdfs:comment "An angle. Half a turn is 180." .
+dragon:Sizes a dragon:Unit ; rdfs:comment "Lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m." .
+dragon:Paces a dragon:Unit ; rdfs:comment "The dragon's own time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker." .
+dragon:Speeds a dragon:Unit ; rdfs:comment "The dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s." .
+dragon:RadiansPerPace a dragon:Unit ; rdfs:comment "How far something turns in the dragon's own time." .
+dragon:SizesPerPace a dragon:Unit ; rdfs:comment "Lengths of the dragon's trunk in its own time." .
+dragon:Weights a dragon:Unit ; rdfs:comment "How hard something pushes, compared with the weight that it pushes." .
+dragon:PerMetre a dragon:Unit ; rdfs:comment "How much of it for each metre." .
+dragon:Pixels a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Pixels on a screen that is 1080 of them high." .
+dragon:RadiansPerPixel a dragon:Unit ; rdfs:comment "How far something turns for each pixel that the mouse moves." .
+dragon:Gain a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 2.0 ; rdfs:comment "How loud: silent at 0, as recorded at 1, and twice that at 2." .
+dragon:Health a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Points of health. Everybody has 100 of them." .
+dragon:Points a dragon:Unit ; rdfs:comment "What a sheep or a dragon adds up to choose. Only compared with other points." .
+
+# =============================================================================
+# Rules. They are in ontology/rules.ttl.
+# =============================================================================
+
+dragon:Rule a owl:Class ; rdfs:comment "Something that every change to the game must respect." .
+dragon:RuleGroup a owl:Class ; rdfs:comment "Rules that belong together. A rule is called by its group and its number." .
+dragon:Enforcement a rdfs:Datatype ;
+    owl:oneOf ( "Schema" "Shape" "Check" "Compiler" "Test" "Review" ) ;
+    rdfs:comment "What holds a rule. Schema: the vocabulary has no way to break it. Shape: a SHACL shape refuses it. Check: a check of the build refuses it. Compiler: Rust or clippy refuses it. Test: a Rust test fails. Review: only a person can tell." .
+dragon:group a owl:AnnotationProperty ; rdfs:comment "On a rule: the group it is in." .
+dragon:number a owl:AnnotationProperty ; rdfs:comment "On a rule or a group: its place." .
+dragon:title a owl:AnnotationProperty ; rdfs:comment "On a group: its heading." .
+dragon:statement a owl:AnnotationProperty ; rdfs:comment "On a rule: what must hold. On a group: what holds for all its rules." .
+dragon:why a owl:AnnotationProperty ; rdfs:comment "On a rule: the reason for it." .
+dragon:enforcedBy a owl:AnnotationProperty ; rdfs:comment "On a rule: an Enforcement that holds it, or a part of it." .
+dragon:heldIn a owl:AnnotationProperty ; rdfs:comment "On a rule that a test holds: the test, as file::name. The build looks if it is there." .
+dragon:enforces a owl:AnnotationProperty ; rdfs:comment "On a shape: the rule it holds." .
+
+# =============================================================================
+# Annotations that the build reads
+# =============================================================================
+
+dragon:lowest a owl:AnnotationProperty ; rdfs:comment "On a unit: the least that any such number can be." .
+dragon:highest a owl:AnnotationProperty ; rdfs:comment "On a unit: the most that any such number can be." .
+
+dragon:idPrefix a owl:AnnotationProperty ; rdfs:comment "On a class with entries in ontology/data: what the name of each begins with." .
+dragon:fields a owl:AnnotationProperty ; rdfs:comment "On a class: its fields in the order in which people read them." .
+dragon:single a owl:AnnotationProperty ; rdfs:comment "On a definition: true when there is exactly one, which is named for its class." .
+dragon:calledBy a owl:AnnotationProperty ; rdfs:comment "On a definition: the field by which the game's code calls an entry when another one refers to it." .
+dragon:onlyForTheClient a owl:AnnotationProperty ; rdfs:comment "On a definition: true when only the client program knows it, and not the simulation." .
+dragon:onlyForTheBuild a owl:AnnotationProperty ; rdfs:comment "On a definition or a property: true when the game doesn't get it. The build or another entry uses it." .
+dragon:onlyForTools a owl:AnnotationProperty ; rdfs:comment "On a definition: true when only programs for developers read it, and the game doesn't get it." .
+dragon:readBy a owl:AnnotationProperty ; rdfs:comment "On a definition that is only for the build: what the build does with it, when no other entry refers to it." .
+dragon:listedAs a owl:AnnotationProperty ; rdfs:comment "On a definition: what the code calls the list of all entries, when that is not its name with an s." .
+dragon:needsRestart a owl:AnnotationProperty ; rdfs:comment "On a definition: why a change only counts after a restart. All others count as soon as F5 reads them again." .
+dragon:checksItself a owl:AnnotationProperty ; rdfs:comment "On a definition: true when the entries need an order that a check of the build looks after." .
+
+dragon:unit a owl:AnnotationProperty ; rdfs:comment "On a property that holds a number: what it measures." .
+dragon:moreMeans a owl:AnnotationProperty ; rdfs:comment "On a property that holds a number: what happens with more of it, in one phrase." .
+dragon:defaultsTo a owl:AnnotationProperty ; rdfs:comment "On a property: its value when it is left out." .
+dragon:precise a owl:AnnotationProperty ; rdfs:comment "On a property: true when Rust keeps it with 64 bits, as for places on the island." .
+dragon:byEach a owl:AnnotationProperty ; rdfs:comment "On a property: it is a table, with a value for each name of this list of choices." .
+dragon:rustName a owl:AnnotationProperty ; rdfs:comment "On a property: what Rust calls it, when another property already has that name." .
+dragon:oneForEach a owl:AnnotationProperty ; rdfs:comment "On a definition: there is one entry for each name of this list of choices, in the same order." .
+dragon:transient a owl:AnnotationProperty ; rdfs:comment "On a component's property: true when each tick makes it anew, so that no save has it." .
+
+dragon:RustType a owl:Class ; rdfs:comment "A type that is written by hand in Rust and that a component can hold." .
+dragon:rustPath a owl:AnnotationProperty ; rdfs:comment "On a RustType: how generated code names it." .
+dragon:because a owl:AnnotationProperty ; rdfs:comment "On something that is written by hand or kept whole: why the ontology doesn't describe what is inside." .
+dragon:handWritten a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: the Rust path of the type, when it isn't generated." .
+dragon:beginsEmpty a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: true when a new one starts with nothing in it." .
+dragon:writersBecause a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: why more than one system may change it." .
+dragon:usedBesides a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world that no system touches: who does." .
+dragon:saved a owl:AnnotationProperty ; rdfs:comment "On a state of the world: true when a save keeps it." .
+dragon:has a owl:AnnotationProperty ; rdfs:comment "On an entity: the components that every one has, in the order in which a save writes them." .
+dragon:mayHave a owl:AnnotationProperty ; rdfs:comment "On an entity: components that only some have." .
+
+# =============================================================================
+# Shared by everything that is written in data
+# =============================================================================
+
+dragon:summary a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Definition dragon:System ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:comment "One or two plain sentences about what this is." .
+
+dragon:keptFor a owl:DatatypeProperty ;
+    rdfs:domain dragon:Definition ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Of a definition that nothing uses yet: what will use it. Without this the build refuses an unused one." .
+
+# =============================================================================
+# Systems
+# =============================================================================
+
+dragon:order a owl:DatatypeProperty ;
+    rdfs:domain dragon:System ; rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it runs later in the tick" ;
+    rdfs:comment "Its place in a tick. Each finishes before the next begins." .
+
+dragon:sourceFile a owl:DatatypeProperty ;
+    rdfs:domain dragon:System ; rdfs:range xsd:string ;
+    rdfs:comment "The file with its code, from the root of the repository. It has a function called run." .
+
+dragon:reads a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Components and states of the world that it can look at but not change." .
+
+dragon:writes a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Components and states of the world that it may change. It can read them too, so they aren't also under reads." .
+
+dragon:uses a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Definitions whose numbers it reads." .
+
+dragon:onlyWith a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Components that it asks for only to choose entities, without looking inside." .
+
+dragon:onlyWithout a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Components whose owners it leaves out." .
+
+dragon:spawns a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Kinds of entities that it can bring into the world." .
+
+dragon:removes a owl:ObjectProperty ;
+    rdfs:domain dragon:System ; rdfs:range owl:Class ;
+    rdfs:comment "Kinds of entities that it can take out of the world." .
+
+dragon:exclusiveBecause a owl:DatatypeProperty ;
+    rdfs:domain dragon:System ; rdfs:range xsd:string ;
+    rdfs:comment "Why it needs the whole world to itself. What it touches can't be measured then, so the build allows only one." .

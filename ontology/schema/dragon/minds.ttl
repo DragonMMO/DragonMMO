@@ -1,0 +1,191 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How opponents think. They have the same body and the same rules as players.
+
+dragon:OpponentMind a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheOpponentMind" ;
+    dragon:single true ;
+    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:fleesBelow dragon:goneBeyond ) ;
+    rdfs:comment "How a dragon without a player fights. All that makes an opponent good or bad is here." .
+
+dragon:reactsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents are easier to surprise" ;
+    rdfs:comment "How late an opponent sees everything. People see something simple after 0.2 to 0.35 s." .
+
+dragon:thinksSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents change their minds less often" ;
+    rdfs:comment "How often it thinks again about what to do." .
+
+dragon:aimsWrong a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "opponents miss more often" ;
+    rdfs:comment "How far it aims wrong." .
+
+dragon:mindSees a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "opponents go for someone who is farther away" ;
+    dragon:precise true ;
+    rdfs:comment "Farther away than this it forgets the other one." .
+
+dragon:warnsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "players have more time before the first attack" ;
+    rdfs:comment "How long it shows itself and roars before it attacks." .
+
+dragon:showsAhead a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "an opponent shows itself farther away" ;
+    rdfs:comment "How far in front of the other one it shows itself, in sizes of that one." .
+
+dragon:likesClimb a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents gain height more often" ;
+    rdfs:comment "How much it likes to be above the other one." .
+
+dragon:likesDive a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents attack out of the height more often" ;
+    rdfs:comment "How much it likes to come down on the other one." .
+
+dragon:likesPress a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents stay behind the other one for longer" ;
+    rdfs:comment "How much it likes to stay behind the other one." .
+
+dragon:likesRound a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents turn around sooner" ;
+    rdfs:comment "How much it likes to give up speed and come round." .
+
+dragon:likesBreak a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents break off sooner" ;
+    rdfs:comment "How much it likes to get out of a tangle." .
+
+dragon:keepsPlan a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "opponents change what they do less often" ;
+    rdfs:comment "How much it likes to go on with what it does." .
+
+dragon:wantsAbove a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents climb higher before they dive" ;
+    rdfs:comment "How high above the other one it wants to be." .
+
+dragon:lowBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents already try to get higher when they are farther from the ground" ;
+    rdfs:comment "Closer to the ground than this it tries to get higher." .
+
+dragon:climbsInTurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "opponents only climb in their turns when they are very low" ;
+    rdfs:comment "How low it is, from 0 to 1, when it begins to climb in its turns." .
+
+dragon:zoomsUp a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Slope ; dragon:moreMeans "opponents pull up more when they are too fast for a turn" ;
+    rdfs:comment "How steeply it pulls up into a turn when it is fast." .
+
+dragon:turnsSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "opponents turn in wider bows" ;
+    rdfs:comment "How fast it flies in a tight turn. Slower is tighter." .
+
+dragon:tightWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents slow down for a turn when the other one is still far away" ;
+    rdfs:comment "How close the other one must be for that." .
+
+dragon:tightLater a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents look farther ahead before they slow down" ;
+    rdfs:comment "So many seconds later the other one must still be that close." .
+
+dragon:dartsFarther a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents bite from farther away with the help of a leap" ;
+    rdfs:comment "How much farther away it dares to bite when it can throw itself there." .
+
+dragon:tanglesSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents stay close for longer" ;
+    rdfs:comment "How long it stays close to the other one until it has had enough." .
+
+dragon:hangsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents hang in front of someone on the ground for longer" ;
+    rdfs:comment "How long it hangs in front of someone on the ground and snaps." .
+
+dragon:hangsOften a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents more often hang in front of someone on the ground instead of only diving past" ;
+    rdfs:comment "How often it does that." .
+
+dragon:takesBites a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents bite more often" ;
+    rdfs:comment "How many of the chances to bite that it sees it takes." .
+
+dragon:dodgesBites a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents are harder to hit" ;
+    rdfs:comment "How many of the bites that it sees coming it dodges." .
+
+dragon:threatWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents already expect a bite from farther away" ;
+    rdfs:comment "How near someone who winds up has to be for it to see that as a threat." .
+
+dragon:threatAngle a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "opponents also expect bites that aim beside them" ;
+    rdfs:comment "How far beside it that one may point." .
+
+dragon:fleesBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "opponents give up earlier" ;
+    rdfs:comment "With less health than this it wants to live, and flees." .
+
+dragon:goneBeyond a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "one can see an opponent that fled for longer" ;
+    dragon:precise true ;
+    rdfs:comment "This far away from the other one, an opponent that fled is gone for good." .

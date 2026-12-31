@@ -1,0 +1,102 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheWeather", "@type": "dragon:Weather",
+      "summary": "A fresh morning with some clouds and a wind from the west.",
+      "windSpeed": 8.0,
+      "windFrom": 262.0,
+      "cloudBase": 1350.0,
+      "cloudCover": 0.42,
+      "haze": 1.2,
+      "beginsAtHour": 9.5,
+      "dayMinutes": 40.0
+    },
+    {
+      "@id": "dragon:TheNewDragon", "@type": "dragon:NewDragon",
+      "summary": "An adult on the rim of the canyon, because growing up isn't in the game yet.",
+      "newMass": 4913.0,
+      "appearsAt": "dragon:Place_Plateau"
+    },
+    {
+      "@id": "dragon:Place_Nest", "@type": "dragon:Place",
+      "summary": "A cave in the sea cliffs, too small for adults.",
+      "placeName": "nest"
+    },
+    {
+      "@id": "dragon:Place_Cliffs", "@type": "dragon:Place",
+      "summary": "In the air in front of the nest.",
+      "placeName": "cliffs"
+    },
+    {
+      "@id": "dragon:Place_Summit", "@type": "dragon:Place",
+      "summary": "The highest point of the island.",
+      "placeName": "summit"
+    },
+    {
+      "@id": "dragon:Place_Beach", "@type": "dragon:Place",
+      "summary": "Sand below the forest.",
+      "placeName": "beach"
+    },
+    {
+      "@id": "dragon:Place_Lake", "@type": "dragon:Place",
+      "summary": "Still fresh water.",
+      "placeName": "lake"
+    },
+    {
+      "@id": "dragon:Place_Meadow", "@type": "dragon:Place",
+      "summary": "Open grass, where the largest flock grazes.",
+      "placeName": "meadow"
+    },
+    {
+      "@id": "dragon:Place_Lookout", "@type": "dragon:Place",
+      "summary": "A ledge with a wide view, where a family of dragons stands.",
+      "placeName": "lookout"
+    },
+    {
+      "@id": "dragon:Place_Plateau", "@type": "dragon:Place",
+      "summary": "The rim of the red tableland, with the canyon below.",
+      "placeName": "plateau"
+    },
+    {
+      "@id": "dragon:Age_Hatchling", "@type": "dragon:Age",
+      "summary": "Fresh out of the egg, and already 10 m long.",
+      "ageMass": 625.0
+    },
+    {
+      "@id": "dragon:Age_Child", "@type": "dragon:Age",
+      "summary": "It still fits into the nest.",
+      "ageMass": 884.34
+    },
+    {
+      "@id": "dragon:Age_Juvenile", "@type": "dragon:Age",
+      "summary": "Quick, and still slim.",
+      "ageMass": 1228.25
+    },
+    {
+      "@id": "dragon:Age_Youth", "@type": "dragon:Age",
+      "summary": "Too large for the nest.",
+      "ageMass": 1768.68
+    },
+    {
+      "@id": "dragon:Age_Subadult", "@type": "dragon:Age",
+      "summary": "Half of what it will weigh.",
+      "ageMass": 2456.5
+    },
+    {
+      "@id": "dragon:Age_YoungAdult", "@type": "dragon:Age",
+      "summary": "Nearly grown up.",
+      "ageMass": 3488.23
+    },
+    {
+      "@id": "dragon:Age_Adult", "@type": "dragon:Age",
+      "summary": "20 m long and heavy.",
+      "ageMass": 4913.0
+    },
+    {
+      "@id": "dragon:TheSaveFormat", "@type": "dragon:SaveFormat",
+      "summary": "Versions up to 13 are those from before there was an ontology.",
+      "saveVersion": 19
+    }
+  ]
+}

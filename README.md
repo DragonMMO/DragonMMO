@@ -25,8 +25,8 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 
 | Works | Doesn't exist yet |
 |---|---|
-| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Health and growing up by eating |
-| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
+| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Growing up by eating |
+| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and rival dragons that live on the island |
 | Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail, fireballs and what losing a fight costs |
 | A first try at fighting: call an opponent, bite, dodge and burn | |
 | Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
@@ -40,7 +40,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 The game is two halves that only talk through messages, even in singleplayer. That is what makes online play possible later, and what lets people work on both sides at once.
 
 ```
-   assets/  island, models, textures, sounds, numbers   <-- made by --  tools, trainer, art/
+   assets/  island, models, textures, sounds, numbers   <-- made by --  tools, trainer, art/, ontology/
       |
       v
    client                                      sim
@@ -51,7 +51,7 @@ The game is two halves that only talk through messages, even in singleplayer. Th
       +-- render   everything on the GPU         +-- world    the land and its data
 ```
 
-It is written in Rust with our own engine on top of wgpu. More in [Architecture](docs/1-architecture.md).
+It is written in Rust with our own engine on top of wgpu. What the game is made of, with every number and what it means, is in `ontology/`: **[look around in it](docs/site/index.html)**. A build checks it and makes code from it. More in [Architecture](docs/1-architecture.md).
 
 ## Modules
 
@@ -66,11 +66,12 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Rendering | `crates/render` | Playable |
 | Sound | `crates/client/src/sound`, `assets/sounds` | Playable |
 | Simulation, messages and saves | `crates/sim`, `crates/protocol` | Base is there |
+| Ontology and its build | `ontology`, `crates/defs` | Works |
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
-| Needs and growth | `crates/sim/src/needs.rs` | Food and water work, growth is open |
-| Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
-| Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
-| Rival dragons | `crates/sim/src/minds.rs`, opponents for a duel | A first try, open |
+| Needs and growth | `crates/sim/src/systems/live.rs` and `digest.rs` | Food and water work, growth is open |
+| Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, the systems `aim`, `meet` and `scorch`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
+| Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/systems`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
+| Rival dragons | `crates/sim/src/minds.rs` and the system `decide`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
 ## Run it
@@ -84,23 +85,13 @@ git clone https://github.com/DragonMMO/DragonMMO.git
 cd DragonMMO
 ```
 
-**2. Choose a folder for the build output.** It grows to several gigabytes. Without this the build fails on most PCs, because the folder in `.cargo/config.toml` is for one particular PC. Do it again in each new terminal.
-
-```powershell
-$env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
-```
-
-```bash
-export CARGO_TARGET_DIR=~/dragon-build        # Linux
-```
-
-**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 880 MB, and puts them in place:
+**2. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 880 MB, and puts them in place:
 
 ```
 cargo run --release -p tools -- fetch
 ```
 
-**4. Play**
+**3. Play**
 
 ```
 cargo run --release
@@ -110,7 +101,7 @@ Click to start. The mouse says where to go, W A S D walk, and Space leaps into t
 
 **Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty, and the fireball on 1 does nothing yet. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 
-The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
+The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Set `CARGO_TARGET_DIR` to have it somewhere else, and keep it out of synced folders such as OneDrive. After each `git pull`, do step 2 again: it gets only what has changed.
 
 To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 
@@ -120,7 +111,11 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 |---|---|
 | [Status](STATUS.md) | The tracker: needs, milestones and known gaps |
 | [Contributing](CONTRIBUTING.md) | Setting up, picking work, tools and checks |
+| [How to change this game](AGENTS.md) | The ontology, its commands, and where each kind of change goes |
+| [Code map](CODEMAP.md) | Every system, state, definition and file. Generated |
+| [Rules](docs/RULES.md) | What must stay true, and what holds it. Generated |
 | [Architecture](docs/1-architecture.md) | The two halves, the crates and the rules |
+| [Why an ontology](docs/10-why-an-ontology.md) | What it is good for, what it costs, and when not to use it |
 | [Modules](docs/6-modules.md) | Who can work on what at the same time |
 | [Decisions](docs/7-decisions.md) | What is settled, assumed and open |
 | [Style](docs/8-style.md) | How things look, move and sound, and how to make assets |

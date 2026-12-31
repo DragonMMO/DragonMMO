@@ -7,8 +7,8 @@ use render::{Line, Sign, Tile};
 use crate::abilities::{State, States};
 use crate::health::Health;
 use crate::hints::AMBER;
-use crate::keys::{Ability, SLOTS};
 use crate::symbols;
+use crate::tuning::{Ability, AbilityName, ClientDefinitions, HotbarSlot};
 
 type Color = [f32; 4];
 const DARK: Color = [0.008, 0.010, 0.009, 0.97];
@@ -20,44 +20,21 @@ const FOOD: Color = [1.0, 0.70, 0.25, 1.0];
 const WATER: Color = [0.21, 0.74, 1.0, 1.0];
 const LOW: Color = [1.0, 0.098, 0.035, 1.0];
 
-impl Ability {
-    /// Column on the ability sheet. The unused grab painting occupies column 2.
-    fn painting(self) -> u8 {
-        match self {
-            Self::Fire => 0,
-            Self::Fireball => 1,
-            Self::Bite => 3,
-            Self::Dodge => 4,
-            Self::Roar => 5,
-        }
-    }
-
-    fn name(self, me: &Dragon) -> &'static str {
-        match self {
-            Self::Fire | Self::Fireball if me.recharging => "Recharging",
-            Self::Fire => "Fire breath",
-            Self::Fireball => "Fireball",
-            Self::Bite => "Bite",
-            Self::Dodge => "Dodge with A or D",
-            Self::Roar => "Roar",
-        }
-    }
-}
-
 /// Coordinates in slot widths, relative to the centre of the row.
 const GAP: f32 = 0.127;
 /// Between the two halves, on top of that.
 const APART: f32 = 0.21;
-const HALF: f32 = 0.5 * (SLOTS.len() as f32 * (1.0 + GAP) + APART);
-const DIAL: f32 = HALF + 0.76;
+/// From the end of the row to the middle of a dial.
+const DIAL: f32 = 0.76;
 const TOP: f32 = -0.5 - 0.18 - 0.21;
 /// Centre of the scales, above the two meters. Keep their space free when they fade.
 const HEALTH: f32 = TOP - 0.66;
 /// Fraction of screen height below the slots.
 const BOTTOM: f32 = 0.03;
 
-#[derive(Default)]
 pub struct Hotbar {
+    slots: Vec<HotbarSlot>,
+    abilities: Vec<Ability>,
     pub tiles: Vec<Tile>,
     pub signs: Vec<Sign>,
     pub lines: Vec<Line>,
@@ -65,18 +42,12 @@ pub struct Hotbar {
     pub top: f32,
     health: Health,
     /// How much each slot calls for its key.
-    calls: [f32; SLOTS.len()],
+    calls: Vec<f32>,
 }
 
 /// How wide a slot is on a screen of so many pixels. All else on the bar follows from it.
 fn side([width, height]: [f32; 2]) -> f32 {
     (height / 18.0).max(36.0).min(width / 12.0).min(height / 5.0).floor()
-}
-
-/// Where the middle of a slot is.
-fn across(i: usize) -> f32 {
-    let from_middle = i as f32 - 0.5 * (SLOTS.len() - 1) as f32;
-    from_middle * (1.0 + GAP) + 0.5 * APART * from_middle.signum()
 }
 
 fn square([x, y]: [f32; 2], side: f32) -> [f32; 4] {
@@ -88,6 +59,38 @@ fn expand([x, y, w, h]: [f32; 4], by: f32) -> [f32; 4] {
 }
 
 impl Hotbar {
+    pub fn new(defs: &ClientDefinitions) -> Self {
+        let (slots, abilities) = (defs.hotbar_slots.clone(), defs.abilities.clone());
+        let calls = vec![0.0; slots.len()];
+        Self { slots, abilities, tiles: Vec::new(), signs: Vec::new(), lines: Vec::new(), top: 0.0, health: Health::default(), calls }
+    }
+
+    /// Goes on with other slots.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, defs: &ClientDefinitions) {
+        (self.slots, self.abilities) = (defs.hotbar_slots.clone(), defs.abilities.clone());
+        self.calls.resize(self.slots.len(), 0.0);
+    }
+
+    /// Half as wide as the whole row, in slots.
+    fn half(&self) -> f32 {
+        0.5 * (self.slots.len() as f32 * (1.0 + GAP) + APART)
+    }
+
+    /// Where the middle of a slot is.
+    fn across(&self, i: usize) -> f32 {
+        let from_middle = i as f32 - 0.5 * (self.slots.len() - 1) as f32;
+        from_middle * (1.0 + GAP) + 0.5 * APART * from_middle.signum()
+    }
+
+    /// The name of an ability, or why it can't be used.
+    fn name(&self, ability: AbilityName, me: &Dragon) -> String {
+        match ability {
+            AbilityName::Fire | AbilityName::Fireball if me.recharging => "Recharging".into(),
+            _ => self.abilities[ability as usize].caption.clone(),
+        }
+    }
+
     fn symbol(&mut self, [x, y]: [f32; 2], size: f32, path: &'static str, color: Color) {
         let size = size.round();
         self.signs.push(Sign {
@@ -115,7 +118,7 @@ impl Hotbar {
         self.tiles.push(Tile::plate(area, radius, DARK));
     }
 
-    fn slot(&mut self, at: [f32; 2], side: f32, ability: Ability, state: State, calls: f32) {
+    fn slot(&mut self, at: [f32; 2], side: f32, ability: AbilityName, state: State, calls: f32) {
         let edge = (side * 0.018).max(1.0);
         let radius = side * 0.072;
         let area = square(at, side);
@@ -126,9 +129,9 @@ impl Hotbar {
         self.frame(area, radius, if state.on { IVORY } else { GOLD }, edge);
         let light = if state.can { 1.0 } else { 0.24 };
         let inner = expand(area, -edge);
-        self.tiles.push(Tile::icon(inner, radius - edge, [ability.painting(), 0], [light, light, light, 1.0]));
+        self.tiles.push(Tile::icon(inner, radius - edge, [self.abilities[ability as usize].painting as u8, 0], [light, light, light, 1.0]));
         // What still has to rest is dark, from the top. The bar above says how much fire is left.
-        if state.full < 1.0 && ability != Ability::Fire {
+        if state.full < 1.0 && ability != AbilityName::Fire {
             let [x, y, w, h] = inner;
             self.tiles.push(Tile::plate([x, y, w, (h * (1.0 - state.full.max(0.0))).round()], 0.0, [0.0, 0.0, 0.0, 0.68]));
         }
@@ -159,7 +162,7 @@ impl Hotbar {
         let (icon, color, direction) = if fire { (symbols::FLAME, FIRE, 1.0) } else { (symbols::BOLT, STAMINA, -1.0) };
         let edge = (side * 0.017).max(1.0);
         let radius = side * 0.21;
-        let wide = (HALF - 0.2) * side - 2.0 * radius;
+        let wide = (self.half() - 0.2) * side - 2.0 * radius;
         let h = (side * 0.16).round();
         let start = x + direction * radius;
         let left = if fire { start } else { start - wide };
@@ -190,7 +193,7 @@ impl Hotbar {
         }
         let red = if self.health.low() { LOW } else { [0.92, 0.034, 0.047, 1.0] };
         let tint = |[r, g, b, _]: Color| [r, g, b, alpha];
-        let shield = [(x - (HALF - 0.21) * side).round(), y];
+        let shield = [(x - (self.half() - 0.21) * side).round(), y];
         // Tuck the first notch under the shield and end above the stamina bolt.
         let left = shield[0] + 0.10 * side;
         let right = 2.0 * x - shield[0];
@@ -214,7 +217,7 @@ impl Hotbar {
         let life = dragon.map(|(me, _)| &me.fight).filter(|fight| fight.life < 0.995 || fight.foe.is_some());
         self.health.follow(life.map(|fight| fight.life), seconds);
         for (i, calls) in self.calls.iter_mut().enumerate() {
-            let on = dragon.and_then(|(_, states)| states[i]).is_some_and(|(_, state)| state.calls && state.can);
+            let on = dragon.and_then(|(_, states)| states.get(i).copied().flatten()).is_some_and(|(_, state)| state.calls && state.can);
             *calls = (*calls + if on { seconds } else { -seconds } / 0.12).clamp(0.0, 1.0);
         }
     }
@@ -237,13 +240,14 @@ impl Hotbar {
         let over = |[a, b]: [f32; 2], w: f32, h: f32| cursor.is_some_and(|[px, py]| (px - a).abs() < w * s && (py - b).abs() < h * s);
         self.scales(at(0.0, HEALTH), s);
         self.top = at(0.0, HEALTH - 0.35)[1] - 3.0;
+        let half = self.half();
         let mut hover = None;
-        for (i, (slot, (_, key))) in states.iter().zip(SLOTS).enumerate() {
-            let centre = at(across(i), 0.0);
+        for (i, (state, slot)) in states.iter().zip(self.slots.clone()).enumerate() {
+            let centre = at(self.across(i), 0.0);
             let area = square(centre, s);
-            let on = if let Some((ability, mut state)) = *slot {
+            let on = if let Some((ability, mut state)) = *state {
                 if over(centre, 0.5, 0.5) {
-                    hover = Some(ability.name(me));
+                    hover = Some(self.name(ability, me));
                     state.on = true;
                 }
                 self.slot(centre, s, ability, state, self.calls[i]);
@@ -252,21 +256,21 @@ impl Hotbar {
                 self.frame(area, s * 0.072, [0.26, 0.19, 0.10, 0.85], (s * 0.018).max(1.0));
                 false
             };
-            self.key(area, key, on);
+            self.key(area, &slot.slot_label, on);
         }
         self.symbol([x, y], s * 0.17, symbols::DIAMOND, IVORY);
         for (sign, dial, amount, icon, tint, name, reserve) in [
             (-1.0, "Food", me.fed, symbols::MEAT, FOOD, "Fire charge", me.fuel),
             (1.0, "Water", me.water, symbols::DROP, WATER, "Stamina", me.reserve),
         ] {
-            let centre = at(sign * DIAL, 0.0);
+            let centre = at(sign * (half + DIAL), 0.0);
             self.dial(centre, s, amount, icon, tint);
-            self.meter(at(sign * (HALF - 0.21), TOP), s, reserve, sign < 0.0);
+            self.meter(at(sign * (half - 0.21), TOP), s, reserve, sign < 0.0);
             if over(centre, 0.44, 0.44) {
-                hover = Some(dial);
+                hover = Some(dial.into());
             }
-            if over(at(sign * (HALF + 0.2) * 0.5, TOP), (HALF - 0.2) * 0.5, 0.21) {
-                hover = Some(name);
+            if over(at(sign * (half + 0.2) * 0.5, TOP), (half - 0.2) * 0.5, 0.21) {
+                hover = Some(name.into());
             }
         }
         if let Some(word) = hover {
@@ -275,7 +279,7 @@ impl Hotbar {
             let centre = self.top - s * 0.1 - size;
             self.top = centre - 0.85 * size;
             self.tiles.push(Tile::plate([x - w * 0.5, centre - 0.85 * size, w, 1.7 * size], size * 0.28, DARK));
-            self.label([x, centre], size, word, IVORY);
+            self.label([x, centre], size, &word, IVORY);
         }
     }
 }
@@ -285,9 +289,8 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::abilities::states;
+    use crate::abilities::{Rules, states};
     use crate::game::Game;
-    use crate::keys::{MOVES, Moves};
 
     fn game() -> Game {
         Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
@@ -304,9 +307,9 @@ mod tests {
         let mut game = game();
         let shown = game.pass(0.1);
         let me = game.me(&shown).unwrap();
-        let me = Some((me, states(me, &shown, &MOVES, None, 1.0)));
+        let me = Some((me, states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, &shown, None, 1.0)));
         let me = me.as_ref();
-        let mut bar = Hotbar::default();
+        let mut bar = Hotbar::new(&game.defs);
         for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
             bar.draw(size, me, None);
             assert_eq!(texts(&bar), KEYS);
@@ -321,7 +324,7 @@ mod tests {
             }
             let names = ["Dodge with A or D", "Fire breath", "Bite", "Roar", "Fireball", "", "", ""];
             for (i, name) in names.iter().enumerate() {
-                let cursor = [size[0] * 0.5 + side * across(i), slot_top + 0.5 * side];
+                let cursor = [size[0] * 0.5 + side * bar.across(i), slot_top + 0.5 * side];
                 bar.draw(size, me, Some(cursor));
                 assert_eq!(bar.lines.get(8).map_or("", |line| line.text.as_str()), *name);
             }
@@ -341,12 +344,12 @@ mod tests {
         let mut game = game();
         let shown = game.pass(0.1);
         let mut me = game.me(&shown).unwrap().clone();
-        let moves = states(&me, &shown, &MOVES, None, 1.0);
+        let moves = states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, &me, &shown, None, 1.0);
         for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
-            let mut bar = Hotbar::default();
+            let mut bar = Hotbar::new(&game.defs);
             let mut draw = |life, dt| {
                 me.fight.life = life;
-                let player = (&me, moves);
+                let player = (&me, moves.clone());
                 bar.follow(Some(&player), dt);
                 bar.draw(size, Some(&player), None);
                 let heart = bar.signs.iter().find(|sign| sign.path == symbols::HEART);
@@ -363,29 +366,34 @@ mod tests {
     }
 
     #[test]
-    fn slots_keep_their_keys_when_moves_change_places() {
+    fn slots_keep_their_keys_when_abilities_change_places() {
         let mut game = game();
         let shown = game.pass(0.1);
         let me = game.me(&shown).unwrap();
-        let mut bar = Hotbar::default();
         let screen = [1920.0, 1080.0];
-        let mut check = |moves: &Moves, i: usize, name: Option<&str>| {
-            let cursor = [960.0 + side(screen) * across(i), (1.0 - BOTTOM) * screen[1] - side(screen) * 0.5];
-            bar.draw(screen, Some(&(me, states(me, &shown, moves, None, 1.0))), Some(cursor));
+        let check = |defs: &ClientDefinitions, i: usize, name: Option<&str>| {
+            let mut bar = Hotbar::new(defs);
+            let cursor = [960.0 + side(screen) * bar.across(i), (1.0 - BOTTOM) * screen[1] - side(screen) * 0.5];
+            bar.draw(
+                screen,
+                Some(&(me, states(&Rules::of(&game.defs, &game.numbers), &defs.hotbar_slots, me, &shown, None, 1.0))),
+                Some(cursor),
+            );
             assert_eq!(&texts(&bar)[..KEYS.len()], KEYS);
             assert_eq!(bar.lines.get(KEYS.len()).map(|line| line.text.as_str()), name);
-            for (line, slot) in bar.lines.iter().zip(moves) {
-                if slot.is_none() {
+            for (line, slot) in bar.lines.iter().zip(&defs.hotbar_slots) {
+                if slot.holds.is_none() {
                     assert_eq!(line.color, IVORY);
                 }
             }
         };
-        let mut moves = MOVES;
-        check(&moves, 2, Some("Bite"));
-        moves.swap(2, 7);
-        check(&moves, 2, None);
-        check(&moves, 7, Some("Bite"));
-        check(&[None; SLOTS.len()], 7, None);
+        let mut defs = game.defs.clone();
+        check(&defs, 2, Some("Bite"));
+        (defs.hotbar_slots[2].holds, defs.hotbar_slots[7].holds) = (None, defs.hotbar_slots[2].holds);
+        check(&defs, 2, None);
+        check(&defs, 7, Some("Bite"));
+        defs.hotbar_slots.iter_mut().for_each(|slot| slot.holds = None);
+        check(&defs, 7, None);
     }
 
     #[test]
@@ -396,11 +404,11 @@ mod tests {
         use protocol::{Command, Steer};
         use render::{Frame, Quality, Renderer};
         let mut game = game();
-        let mut bar = Hotbar::default();
+        let mut bar = Hotbar::new(&game.defs);
         let size = [1600, 900];
         let mut renderer = Renderer::for_pictures(size, &game.assets, &game.scene, Quality::High.into()).unwrap();
         game.send(Command::Move(DVec3::new(570.0, 65.0, 395.0)));
-        let mut eye = Eye::new(0.0);
+        let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
         eye.pitch = -0.16;
         game.steer(Steer { aim: Vec3::NEG_Z, ahead: 1.0, burst: true, ..Default::default() });
         game.breathe(true);
@@ -417,7 +425,7 @@ mod tests {
             if i < 158 {
                 continue;
             }
-            let me = me.map(|me| (me, states(me, &shown, &MOVES, None, 1.0)));
+            let me = me.map(|me| (me, states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, &shown, None, 1.0)));
             // Show a fresh bite and a partly filled scale in the preview.
             bar.health.follow(Some(if i < 190 { 0.8 } else { 0.65 }), 1.0 / 60.0);
             bar.draw(size.map(|n| n as f32), me.as_ref(), None);

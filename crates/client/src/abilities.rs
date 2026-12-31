@@ -1,16 +1,11 @@
 //! How the abilities of the dragon are doing: what would work now, what is worth it, and what has to rest first.
 //! [`crate::hotbar`] shows it.
 
-use flight::strike::{AGAIN, COSTS, SLIPS};
+use defs::{Definitions, Dodging};
 use protocol::combat::Bite;
 use protocol::{Dragon, Limb, Mode, Snapshot};
 
-use crate::keys::{Ability, Moves, SLOTS};
-
-/// How near somebody has to be before a bite makes sense, in sizes of the dragon that bites.
-const NEAR: f32 = 8.0;
-/// And how near somebody who bites is a threat. Until the jaws shut, two that fly at each other come much closer.
-const THREAT: f32 = 16.0;
+use crate::tuning::{AbilityName, ClientDefinitions, HotbarFeel, HotbarSlot};
 
 /// How an ability is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,47 +21,61 @@ pub struct State {
 }
 
 /// What is in each slot, and how that is doing.
-pub type States = [Option<(Ability, State)>; SLOTS.len()];
+pub type States = Vec<Option<(AbilityName, State)>>;
 
-fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> State {
+/// The numbers that matter here.
+#[derive(Clone, Copy)]
+pub struct Rules {
+    pub feel: HotbarFeel,
+    pub dodging: Dodging,
+}
+
+impl Rules {
+    pub fn of(client: &ClientDefinitions, defs: &Definitions) -> Self {
+        Self { feel: client.hotbar_feel, dodging: defs.dodging }
+    }
+}
+
+// fixed: what is in front of somebody, and how much breath can be seen
+fn state(rules: &Rules, ability: AbilityName, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> State {
     let fight = &me.fight;
     let foe = shown.dragons.iter().find(|dragon| Some(dragon.id) == fight.foe);
     match ability {
-        Ability::Bite => State {
+        AbilityName::Bite => State {
             can: !fight.beaten && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
             on: fight.bite != Bite::Rest,
             calls: foe.is_some_and(|foe| {
                 let to = (foe.pose.position - me.pose.position).as_vec3();
                 let ahead = to.normalize_or_zero().dot(me.pose.ahead()) > 0.5;
-                ahead && !foe.fight.beaten && to.length() < NEAR * flight::anatomy::size_of(me.mass)
+                ahead && !foe.fight.beaten && to.length() < rules.feel.bite_calls_within * flight::anatomy::size_of(me.mass)
             }),
             full: fight.ready,
         },
-        Ability::Fire => {
+        AbilityName::Fire => {
             State { can: !me.recharging && me.pose.mode != Mode::Water, on: me.breath.length() > 0.05, calls: false, full: me.fuel }
         }
-        Ability::Fireball => State { can: !me.recharging, on: false, calls: false, full: 1.0 },
-        Ability::Dodge => State {
-            can: me.pose.mode == Mode::Air && me.reserve >= COSTS,
+        AbilityName::Fireball => State { can: !me.recharging, on: false, calls: false, full: 1.0 },
+        AbilityName::Dodge => State {
+            can: me.pose.mode == Mode::Air && me.reserve >= rules.dodging.dodge_costs,
             // It shows for as long as no jaws catch the dragon.
-            on: fight.rested < SLIPS / AGAIN,
+            on: fight.rested < 1.0 && fight.rested < rules.dodging.dodge_safe / rules.dodging.dodge_again,
             // Somebody is about to bite it.
             calls: shown.dragons.iter().any(|other| {
                 let to = (me.pose.position - other.pose.position).as_vec3();
                 let bites = other.id != me.id && other.fight.bite != Bite::Rest;
                 let at_me = other.fight.foe == Some(me.id) || to.normalize_or_zero().dot(other.pose.ahead()) > 0.4;
-                bites && at_me && to.length() < THREAT * flight::anatomy::size_of(other.mass)
+                bites && at_me && to.length() < rules.feel.dodge_calls_within * flight::anatomy::size_of(other.mass)
             }),
             full: fight.rested,
         },
-        Ability::Roar => State { can: true, on: voice < 0.5, calls: false, full: voice },
+        AbilityName::Roar => State { can: true, on: voice < 0.5, calls: false, full: voice },
     }
 }
 
-/// All moves, in the order of their slots. `held` is the limb that holds a sheep, and whether that is being eaten.
+/// All abilities, in the order of their slots. `held` is the limb that holds a sheep, and whether that is being eaten.
 /// `voice` says how ready the dragon is to roar again.
-pub fn states(me: &Dragon, shown: &Snapshot, moves: &Moves, held: Option<(Limb, bool)>, voice: f32) -> States {
-    moves.map(|ability| ability.map(|ability| (ability, state(ability, me, shown, held, voice))))
+pub fn states(rules: &Rules, slots: &[HotbarSlot], me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> States {
+    slots.iter().map(|slot| slot.holds.map(|ability| (ability, state(rules, ability, me, shown, held, voice)))).collect()
 }
 
 #[cfg(test)]
@@ -78,7 +87,7 @@ mod tests {
 
     use super::*;
     use crate::game::Game;
-    use crate::keys::{MOVES, Tap, Wish};
+    use crate::keys::{Tap, Wish};
 
     fn game() -> Game {
         Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
@@ -87,7 +96,7 @@ mod tests {
     fn now(game: &Game, shown: &Snapshot) -> States {
         let me = game.me(shown).unwrap();
         let held = shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id));
-        states(me, shown, &MOVES, held, game.sounds.voice(me.id, shown.time))
+        states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, shown, held, game.sounds.voice(me.id, shown.time))
     }
 
     /// The clock never catches up on more than a few ticks at once.
@@ -99,7 +108,7 @@ mod tests {
         (0..ticks).for_each(|_| drop(game.pass(TICK)));
     }
 
-    fn of(states: &States, ability: Ability) -> State {
+    fn of(states: &States, ability: AbilityName) -> State {
         states.iter().flatten().find(|(own, _)| *own == ability).unwrap().1
     }
 
@@ -109,19 +118,19 @@ mod tests {
         let mut game = game();
         let shown = wait(&mut game, 0.5);
         let on_the_ground = now(&game, &shown);
-        assert!(!of(&on_the_ground, Ability::Dodge).can, "it stands in the nest");
+        assert!(!of(&on_the_ground, AbilityName::Dodge).can, "it stands in the nest");
         assert!(on_the_ground.iter().flatten().all(|(_, state)| state.full == 1.0 && !state.on));
 
         let cliffs = game.scene.island.place("cliffs").unwrap();
         game.send(Command::Move(cliffs));
         let shown = wait(&mut game, 1.0);
-        assert!(of(&now(&game, &shown), Ability::Dodge).can, "it flies");
+        assert!(of(&now(&game, &shown), AbilityName::Dodge).can, "it flies");
         game.send(Command::Snap(glam::Vec3::X));
         let shown = wait(&mut game, 0.1);
-        let dodge = of(&now(&game, &shown), Ability::Dodge);
+        let dodge = of(&now(&game, &shown), AbilityName::Dodge);
         assert!(dodge.on && dodge.full < 0.25, "{dodge:?}");
         let shown = wait(&mut game, 3.0);
-        let dodge = of(&now(&game, &shown), Ability::Dodge);
+        let dodge = of(&now(&game, &shown), AbilityName::Dodge);
         assert!(!dodge.on && dodge.full == 1.0, "{dodge:?}");
 
         // It breathes until nothing is left. Then the slot is dim until there is enough again.
@@ -129,7 +138,7 @@ mod tests {
         let mut last = 1.0;
         for _ in 0..60 * 20 {
             let shown = game.pass(TICK);
-            let fire = of(&now(&game, &shown), Ability::Fire);
+            let fire = of(&now(&game, &shown), AbilityName::Fire);
             if !fire.can {
                 break;
             }
@@ -140,7 +149,7 @@ mod tests {
         game.breathe(false);
         assert!((0..60 * 60).any(|_| {
             let shown = game.pass(TICK);
-            of(&now(&game, &shown), Ability::Fire).can
+            of(&now(&game, &shown), AbilityName::Fire).can
         }));
     }
 
@@ -152,7 +161,8 @@ mod tests {
             let mut game = game();
             game.send(Command::Move(game.scene.island.place("meadow").unwrap() + glam::DVec3::Y * 120.0));
             wait_ticks(&mut game, 7 * wait);
-            game.duel();
+            let shown = game.pass(0.0);
+            game.send(Command::Duel(game.me(&shown).map(|me| me.mass)));
             game.send(Command::Auto(true));
             let (mut warned, mut count) = (0, 0);
             for _ in 0..60 * 45 {
@@ -164,7 +174,7 @@ mod tests {
                     lit += u32::from(warned >= 15);
                     count = taken;
                 }
-                warned = if of(&now(&game, &shown), Ability::Dodge).calls { warned + 1 } else { 0 };
+                warned = if of(&now(&game, &shown), AbilityName::Dodge).calls { warned + 1 } else { 0 };
             }
             [lit, bites]
         };
@@ -227,7 +237,7 @@ mod tests {
         for tick in 0..60 * 12 {
             let carries = holds(&game, &shown).is_some();
             let press = if tick == 0 || tick == ticks { tap.press(tick == 0, carries) } else { None };
-            match press.or(tap.follow(carries, TICK as f32)) {
+            match press.or(tap.follow(&game.defs.hotbar_feel, carries, TICK as f32)) {
                 Some(Wish::Hunt(on)) => game.hunt(on),
                 Some(Wish::Drop) => game.send(Command::Drop),
                 None => {}

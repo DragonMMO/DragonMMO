@@ -15,11 +15,9 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | 2 | **A download for testers** who don't have Rust | Anyone can download a current build for Windows and start it with a double-click. The [licences of the libraries](CREDITS.md#libraries) are in it | Anyone who can build it | Started: the speed test folder of need 4 has a playable build in it. It can go into a release on GitHub |
 | 3 | **Test flights** by people who didn't build it, also from the beach to the summit as an adult | We know if they want to keep flying, and what annoys them | Anyone who plays | After 2 |
 | 4 | **Speed on a midrange PC** (RTX 4060 class) | `tools speed` ran there, and the numbers are in [Rendering](docs/3-rendering.md#measurements) | Anyone with such a PC | Free. A test folder for Windows is ready, ask the project owner for it |
-| 5 | **Split the simulation**, so that each gameplay feature has its own files | [Split 1](docs/6-modules.md#where-we-still-collide) is in, and all tests pass | Rust | Free |
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |
 | 7 | **The generator of trees and small plants** | It is in `crates/tools`, so that anyone can change a tree and make it again | Project owner | Free |
 | 8 | **Decide what thirst should do and how growing works.** [Eating](docs/2-flight-and-biology.md#hunger) and [drinking](docs/2-flight-and-biology.md#water) work | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
-| 10 | **A build folder that works on every PC** without a setting, and **automatic checks** of each pull request | `cargo run --release` works right after cloning and `tools fetch`, and GitHub runs the three checks of [Contributing](CONTRIBUTING.md#make-a-change) | Rust | Free |
 
 ## Next
 
@@ -27,9 +25,9 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 |---|---|
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them. Run the crowd test on a card like the RTX 4060 | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
-| Build growth and the other needs | 5 and 8 |
-| Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | 5 |
-| Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, fireballs, what losing costs | 5, but only for the building |
+| Build growth and the other needs | 8 |
+| Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
+| Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, fireballs, what losing costs | |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
@@ -51,7 +49,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
-- Catching, biting and swallowing have no sound yet. Drinking borrows the quiet sounds of paddling.
+- Catching has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.

@@ -1,0 +1,133 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheHintTimes", "@type": "dragon:HintTimes",
+      "summary": "Hints stay for a moment and leave again.",
+      "hintStays": 5.0,
+      "hintComes": 0.35,
+      "hintGoes": 0.9,
+      "hintAgain": 6.0,
+      "wordStays": 1.3,
+      "wordGoes": 0.8,
+      "veryHungryBelow": 0.1
+    },
+    {
+      "@id": "dragon:TheFlockMark", "@type": "dragon:FlockMark",
+      "summary": "Seen from afar, it says where sheep are. Close by, it says which key grabs one.",
+      "markFades": 110.0,
+      "markGone": 150.0,
+      "flockWithin": 25.0,
+      "flockUntil": 40.0,
+      "aboveFlock": 2.2,
+      "aboveSheep": 0.75,
+      "keyStays": 0.25,
+      "symbolSize": 34.0,
+      "symbolLeast": 24.0,
+      "keySize": 36.0,
+      "keyLeast": 26.0
+    },
+    {
+      "@id": "dragon:TheHotbarFeel", "@type": "dragon:HotbarFeel",
+      "summary": "Quick enough for a fight, and forgiving to a thumb that is late.",
+      "keyTapSeconds": 0.25,
+      "dodgeWaits": 0.1,
+      "biteCallsWithin": 8.0,
+      "dodgeCallsWithin": 16.0
+    },
+    {
+      "@id": "dragon:Ability_Bite", "@type": "dragon:Ability",
+      "summary": "The strongest attack, and the riskiest.",
+      "ability": "Bite",
+      "caption": "Bite",
+      "abilityHelp": "bite where you look, or whoever is right in front of you",
+      "painting": 3
+    },
+    {
+      "@id": "dragon:Ability_Fire", "@type": "dragon:Ability",
+      "summary": "Wins no fight alone, and toasts a meal.",
+      "ability": "Fire",
+      "caption": "Fire breath",
+      "abilityHelp": "breathe fire",
+      "painting": 0
+    },
+    {
+      "@id": "dragon:Ability_Fireball", "@type": "dragon:Ability",
+      "summary": "It has a painting, but nothing happens yet.",
+      "ability": "Fireball",
+      "caption": "Fireball",
+      "abilityHelp": "a fireball, which does nothing yet",
+      "painting": 1,
+      "planned": "There is no fireball in the simulation."
+    },
+    {
+      "@id": "dragon:Ability_Dodge", "@type": "dragon:Ability",
+      "summary": "Slips away from jaws at the last moment.",
+      "ability": "Dodge",
+      "caption": "Dodge with A or D",
+      "abilityHelp": "dodge with one hard wingbeat, to where A, D, Space or Ctrl point",
+      "painting": 4
+    },
+    {
+      "@id": "dragon:Ability_Roar", "@type": "dragon:Ability",
+      "summary": "Only for others to hear.",
+      "ability": "Roar",
+      "caption": "Roar",
+      "abilityHelp": "roar",
+      "painting": 5
+    },
+    {
+      "@id": "dragon:HotbarSlot_First", "@type": "dragon:HotbarSlot",
+      "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
+      "slotKey": "MouseLeft",
+      "slotLabel": "LMB",
+      "holds": "Dodge"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Second", "@type": "dragon:HotbarSlot",
+      "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
+      "slotKey": "MouseRight",
+      "slotLabel": "RMB",
+      "holds": "Fire"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Third", "@type": "dragon:HotbarSlot",
+      "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
+      "slotKey": "KeyQ",
+      "slotLabel": "Q",
+      "holds": "Bite"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Fourth", "@type": "dragon:HotbarSlot",
+      "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
+      "slotKey": "KeyR",
+      "slotLabel": "R",
+      "holds": "Roar"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Fifth", "@type": "dragon:HotbarSlot",
+      "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
+      "slotKey": "Digit1",
+      "slotLabel": "1",
+      "holds": "Fireball"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Sixth", "@type": "dragon:HotbarSlot",
+      "summary": "It waits for claws and tail.",
+      "slotKey": "Digit2",
+      "slotLabel": "2"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Seventh", "@type": "dragon:HotbarSlot",
+      "summary": "It waits for claws and tail.",
+      "slotKey": "Digit3",
+      "slotLabel": "3"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Eighth", "@type": "dragon:HotbarSlot",
+      "summary": "It waits for claws and tail.",
+      "slotKey": "Digit4",
+      "slotLabel": "4"
+    }
+  ]
+}

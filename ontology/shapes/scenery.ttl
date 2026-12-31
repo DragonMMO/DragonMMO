@@ -1,0 +1,35 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What stands on the island: trees, rocks and plants.
+
+dragon:SceneryShape a sh:NodeShape ;
+    sh:targetClass dragon:Scenery ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:tileNumber ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 65535 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:model ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sort ; sh:datatype dragon:SceneryKind ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:height ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:radius ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:PlantShape a sh:NodeShape ;
+    sh:targetClass dragon:Plant ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:model ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:variants ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 64 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:likes ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ] ;
+    sh:property [ sh:path dragon:leastScale ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:mostScale ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:PlantScaleRule a sh:NodeShape ;
+    sh:targetClass dragon:Plant ;
+    sh:message "The smallest plants are not larger than the largest: leastScale is at most mostScale." ;
+    sh:property [ sh:path dragon:leastScale ; sh:lessThanOrEquals dragon:mostScale ] .

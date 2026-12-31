@@ -42,7 +42,8 @@ struct Play {
 impl Play {
     /// It stands so many sizes away from the water, on ground that rises so much for each metre.
     fn new(share: f32, away: f32, steep: f64) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses =
+            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
         let anatomy = Anatomy::new(share * ADULT);
         let shore = Shore(steep);
         let back = f64::from(away * anatomy.size + root(&anatomy)[1]);
@@ -67,7 +68,7 @@ impl Play {
     }
 
     fn tick(&mut self, pool: Option<DVec3>, walk: Vec3) {
-        let mut goal = Steer { aim: NORTH, walk, ..Default::default() }.goal(&self.dragon, &self.anatomy);
+        let mut goal = Steer { aim: NORTH, walk, ..Default::default() }.goal(&self.dragon, &self.anatomy, &self.poses.feel);
         self.dragon.drink(&self.anatomy, &mut self.drink, pool, &mut goal);
         self.dragon.soar(&self.anatomy, &self.poses, &self.shore, &goal);
         self.time += DT;

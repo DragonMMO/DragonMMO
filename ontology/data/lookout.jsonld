@@ -1,0 +1,137 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:LookoutDragon_Male", "@type": "dragon:LookoutDragon",
+      "summary": "The father, with his mouth a little open.",
+      "actorName": "male",
+      "female": false,
+      "actorMass": 4913.0,
+      "drawnSize": 0.44,
+      "east": -2669.5,
+      "south": 2356.4,
+      "heading": 97.0,
+      "lowered": 0.03,
+      "hips": {"raised": 2.0},
+      "chest": {"right": -3.0},
+      "neck": [{"raised": -10.0, "right": -4.0}, {"raised": -8.0, "right": -6.0}],
+      "head": {"raised": 12.0, "right": -4.0},
+      "mouthOpen": 0.8,
+      "tailParts": [
+        {"raised": -4.0, "right": 4.0},
+        {"raised": -2.0, "right": 6.0},
+        {"raised": 2.0, "right": 6.0},
+        {"raised": 6.0, "right": 6.0}
+      ],
+      "bothWings": [
+        {"up": 16.0, "back": 38.0, "pitch": 4.0, "hand": -6.0, "elbow": 0.42, "open": 0.3},
+        {"up": 30.0, "back": 40.0, "pitch": 4.0, "hand": -4.0, "elbow": 0.42, "open": 0.28}
+      ],
+      "paws": [{"ahead": 0.25}, {"ahead": -0.2}, {"ahead": -0.25}, {"ahead": 0.3}]
+    },
+    {
+      "@id": "dragon:LookoutDragon_Female", "@type": "dragon:LookoutDragon",
+      "summary": "The mother, who lies beside him.",
+      "actorName": "female",
+      "female": true,
+      "actorMass": 4913.0,
+      "drawnSize": 0.42,
+      "east": -2668.6,
+      "south": 2353.1,
+      "heading": 92.0,
+      "lowered": 0.6,
+      "hips": {"raised": 30.0},
+      "chest": {"raised": -22.0},
+      "neck": [{"raised": -20.0, "right": -6.0}, {"raised": -10.0, "right": -10.0}],
+      "head": {"raised": 20.0, "right": -12.0},
+      "mouthOpen": 0.1,
+      "tailParts": [
+        {"raised": 25.0, "right": 8.0},
+        {"raised": 12.0, "right": 12.0},
+        {"raised": 14.0, "right": 14.0},
+        {"raised": 22.0, "right": 12.0}
+      ],
+      "bothWings": [{"up": -31.0, "back": 51.0, "pitch": -12.0, "hand": -8.0}, {"up": -31.0, "back": 51.0, "pitch": -12.0, "hand": -8.0}],
+      "paws": [{}, {"ahead": 0.15}, {"toTheRight": 0.1, "ahead": 0.7}, {"toTheRight": -0.1, "ahead": 0.75}]
+    },
+    {
+      "@id": "dragon:LookoutDragon_Climber", "@type": "dragon:LookoutDragon",
+      "summary": "A young one with its front paws up on a rock.",
+      "actorName": "climber",
+      "female": true,
+      "actorMass": 1150.0,
+      "drawnSize": 0.4,
+      "east": -2662.58,
+      "south": 2351.13,
+      "heading": 248.0,
+      "lowered": 0.08,
+      "hips": {"raised": 36.0},
+      "chest": {"raised": 4.0},
+      "neck": [{"raised": -10.0, "right": 4.0}, {"raised": -14.0, "right": 8.0}],
+      "head": {"raised": -14.0, "right": 6.0},
+      "mouthOpen": 0.2,
+      "tailParts": [{"raised": 26.0}, {"raised": 8.0}, {"raised": 4.0}, {"raised": 4.0}],
+      "bothWings": [
+        {"up": 28.0, "back": 30.0, "pitch": 4.0, "hand": -6.0, "elbow": 0.42, "open": 0.32},
+        {"up": 28.0, "back": 30.0, "pitch": 4.0, "hand": -6.0, "elbow": 0.42, "open": 0.32}
+      ],
+      "paws": [{"ahead": 1.8}, {"ahead": 1.75}, {"ahead": 0.25}, {"ahead": -0.25}]
+    },
+    {
+      "@id": "dragon:LookoutDragon_Walker", "@type": "dragon:LookoutDragon",
+      "summary": "A young one on its way past the others.",
+      "actorName": "walker",
+      "female": false,
+      "actorMass": 1150.0,
+      "drawnSize": 0.31,
+      "east": -2667.0,
+      "south": 2347.15,
+      "heading": 190.0,
+      "lowered": 0.02,
+      "hips": {},
+      "chest": {"right": -6.0},
+      "neck": [{"raised": 2.0, "right": -20.0}, {"raised": 2.0, "right": -22.0}],
+      "head": {"raised": -12.0, "right": -24.0},
+      "mouthOpen": 0.1,
+      "tailParts": [
+        {"raised": 38.0, "right": 4.0},
+        {"raised": 20.0, "right": 6.0},
+        {"raised": 4.0, "right": 8.0},
+        {"raised": -6.0, "right": 10.0}
+      ],
+      "bothWings": [
+        {"up": 30.0, "back": 12.0, "pitch": 4.0, "hand": -24.0, "elbow": 0.5, "open": 0.36},
+        {"up": 28.0, "back": 12.0, "pitch": 4.0, "hand": -24.0, "elbow": 0.5, "open": 0.36}
+      ],
+      "paws": [{"ahead": 0.3}, {"ahead": -0.3}, {"ahead": -0.3}, {"ahead": 0.35}]
+    },
+    {
+      "@id": "dragon:LookoutDragon_Baby", "@type": "dragon:LookoutDragon",
+      "summary": "A hatchling that lies there and looks up.",
+      "actorName": "baby",
+      "female": false,
+      "actorMass": 625.0,
+      "drawnSize": 0.2,
+      "east": -2663.3,
+      "south": 2346.35,
+      "heading": 88.0,
+      "lowered": 0.6,
+      "hips": {"raised": -2.0},
+      "chest": {"right": -4.0},
+      "neck": [{"raised": -16.0, "right": -14.0}, {"raised": -6.0, "right": -14.0}],
+      "head": {"raised": 14.0, "right": -8.0, "rolled": 6.0},
+      "mouthOpen": 0.0,
+      "tailParts": [
+        {"raised": -7.0, "right": 14.0},
+        {"raised": 4.0, "right": 18.0},
+        {"raised": 4.0, "right": 20.0},
+        {"raised": 3.0, "right": 20.0}
+      ],
+      "bothWings": [
+        {"up": 14.0, "back": 34.0, "pitch": 4.0, "hand": -10.0, "elbow": 0.4, "open": 0.28},
+        {"up": 14.0, "back": 34.0, "pitch": 4.0, "hand": -10.0, "elbow": 0.4, "open": 0.28}
+      ],
+      "paws": [{"ahead": 0.6}, {"ahead": 0.6}, {"toTheRight": 0.15, "ahead": 0.4}, {"toTheRight": -0.15, "ahead": 0.4}]
+    }
+  ]
+}

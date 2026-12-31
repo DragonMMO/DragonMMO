@@ -7,14 +7,14 @@ use protocol::{Dragon, Mode};
 use render::{Camera, Line, Sign};
 
 use crate::marks::{Key, above, spot};
+use crate::tuning::FlockMark;
 
-/// Seconds that the key stays when the dragon could no longer drink there, so that it doesn't flicker.
-const STAYS: f32 = 0.25;
 /// Metres that it is above the water, for each size of the dragon.
-const ABOVE: f32 = 0.12;
+const ABOVE: f32 = 0.12; // fixed: so that waves don't hide it
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Pools {
+    rules: FlockMark,
     /// Where it is, and how far from there it still is.
     at: DVec3,
     off: Vec3,
@@ -27,11 +27,22 @@ pub struct Pools {
 }
 
 impl Pools {
+    pub fn new(rules: FlockMark) -> Self {
+        Self { rules, at: DVec3::ZERO, off: Vec3::ZERO, rests: 0.0, share: 0.0, clear: 0.0, drinks: 0.0 }
+    }
+
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, rules: FlockMark) {
+        self.rules = rules;
+    }
+
     /// Lets time pass. `me` is the dragon of the player, if they look at the world through its camera. `hidden`
     /// says whether land is in front of a place.
+    // fixed: how softly the key comes, goes and moves
     pub fn follow(&mut self, me: Option<&Dragon>, hidden: impl Fn(DVec3) -> bool, seconds: f32) {
         let Some(me) = me else {
-            *self = Self::default();
+            *self = Self::new(self.rules);
             return;
         };
         let near = |now: f32, aim: bool, time: f32| (now + if aim { seconds } else { -seconds } / time).clamp(0.0, 1.0);
@@ -48,7 +59,7 @@ impl Pools {
         } else {
             self.rests += seconds;
         }
-        let there = me.pool.is_some() || self.rests < STAYS && me.pose.mode != Mode::Air;
+        let there = me.pool.is_some() || self.rests < self.rules.key_stays && me.pose.mode != Mode::Air;
         let clear = !hidden(self.at);
         self.clear = if self.share == 0.0 { f32::from(clear) } else { near(self.clear, clear, 0.35) };
         // It fills with colour first, and fades then.
@@ -65,7 +76,12 @@ impl Pools {
         if there > 0.0 {
             let at = [(x + 1.0) * 0.5 * width, (y + 1.0) * 0.5 * height];
             let on = smoothstep(0.0, 1.0, self.drinks);
-            Key { at, middle: at[1] - above(height), share: there, on, text: "HOLD TO DRINK" }.draw(height, signs, lines);
+            Key { at, middle: at[1] - above(&self.rules, height), share: there, on, text: "HOLD TO DRINK" }.draw(
+                &self.rules,
+                height,
+                signs,
+                lines,
+            );
         }
     }
 }
@@ -94,7 +110,7 @@ mod tests {
         let at = shore + DVec3::Z * 4.0;
         game.send(Command::Move(at.with_y(f64::from(island.height(at.x, at.z)) + 0.5)));
         game.steer(Steer { aim: Vec3::NEG_Z, ..Default::default() });
-        let mut pools = Pools::default();
+        let mut pools = Pools::new(game.defs.flock_mark);
         let (mut before, mut seen, mut drinks) = (None::<DVec3>, 0, 0);
         for tick in 0..60 * 14 {
             let shown = game.pass(TICK);

@@ -1,0 +1,85 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Which keys do what, and what the help says about them.
+
+dragon:Key a rdfs:Datatype ;
+    owl:oneOf ( "KeyA" "KeyC" "KeyD" "KeyE" "KeyF" "KeyG" "KeyL" "KeyM" "KeyO" "KeyP" "KeyQ" "KeyR" "KeyS" "KeyT" "KeyV" "KeyW" "Digit1" "Digit2" "Digit3" "Digit4" "Digit5" "Digit6" "Digit7" "Digit8" "F1" "F2" "F3" "F4" "F5" "F6" "F7" "F8" "F9" "F11" "Space" "ControlLeft" "ShiftLeft" "AltLeft" "Escape" "Minus" "Equal" "NumpadAdd" "NumpadSubtract" "BracketLeft" "BracketRight" "ArrowUp" "ArrowDown" "ArrowLeft" "ArrowRight" "PageUp" "PageDown" "Backspace" "Enter" "MouseLeft" "MouseRight" ) ;
+    rdfs:comment "Keys and buttons that the game knows, by their place on a keyboard with English letters." .
+
+dragon:Action a rdfs:Datatype ;
+    owl:oneOf ( "Ahead" "Back" "ToTheLeft" "ToTheRight" "Rise" "Sink" "Fast" "Slow" "LookAround" "Use" "FreeCamera" "Release" "Mute" "Quieter" "Louder" "Help" "Quality" "Save" "Load" "FullScreen" "WaitForScreen" "Opponent" "Part" "Later" "Earlier" "Younger" "Older" "Numbers" "Transport" "Reload" "Style" "Tune" "TuneUp" "TuneDown" "TuneLess" "TuneMore" "TuneBefore" "TuneNext" "TuneBack" "TuneExport" ) ;
+    rdfs:comment "Everything that a key can do, but for the abilities. Those are in the slots of the hotbar." .
+
+dragon:Situation a rdfs:Datatype ;
+    owl:oneOf ( "Anywhere" "OnTheGround" "InTheAir" ) ;
+    rdfs:comment "When a key does something. One key may do different things on the ground and in the air." .
+
+dragon:KeyBinding a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "KeyBinding" ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:does dragon:keys dragon:situation dragon:forDevelopers ) ;
+    rdfs:comment "What a key does." .
+
+dragon:HelpLine a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "HelpLine" ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:aboutKeys dragon:says dragon:indented dragon:listsAbilities dragon:helpsDevelopers ) ;
+    rdfs:comment "A line of the help on the screen." .
+
+dragon:does a owl:DatatypeProperty ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range dragon:Action ;
+    rdfs:comment "What it does." .
+
+dragon:keys a owl:DatatypeProperty ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range dragon:Key ;
+    rdfs:comment "The keys that do it, each on its own." .
+
+dragon:situation a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range dragon:Situation ;
+    dragon:defaultsTo "Anywhere" ;
+    rdfs:comment "When it does that." .
+
+dragon:forDevelopers a owl:DatatypeProperty ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range xsd:boolean ;
+    dragon:defaultsTo false ;
+    rdfs:comment "Whether only builds for development have it." .
+
+dragon:aboutKeys a owl:DatatypeProperty ;
+    rdfs:domain dragon:HelpLine ;
+    rdfs:range xsd:string ;
+    rdfs:comment "The keys, or a heading." .
+
+dragon:says a owl:DatatypeProperty ;
+    rdfs:domain dragon:HelpLine ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What they do. A heading has nothing here." .
+
+dragon:indented a owl:DatatypeProperty ;
+    rdfs:domain dragon:HelpLine ;
+    rdfs:range xsd:boolean ;
+    dragon:defaultsTo false ;
+    rdfs:comment "Whether it belongs to the heading above." .
+
+dragon:listsAbilities a owl:DatatypeProperty ;
+    rdfs:domain dragon:HelpLine ;
+    rdfs:range xsd:boolean ;
+    dragon:defaultsTo false ;
+    rdfs:comment "Whether the keys of the hotbar come after it, with what is in their slots." .
+
+dragon:helpsDevelopers a owl:DatatypeProperty ;
+    rdfs:domain dragon:HelpLine ;
+    rdfs:range xsd:boolean ;
+    dragon:defaultsTo false ;
+    rdfs:comment "Whether only builds for development show it." .

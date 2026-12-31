@@ -1,5 +1,6 @@
 //! Turns simple wishes, such as "there" and "harder", into something a dragon can do right now.
 
+use defs::FlightFeel;
 use dragon_core::glam::{Quat, Vec3};
 use dragon_core::{lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -75,8 +76,8 @@ impl Steer {
         }
     }
 
-    pub fn goal(&self, dragon: &Dragon, anatomy: &Anatomy) -> Goal {
-        if dragon.mode == Mode::Air && dragon.poses() { self.fly(dragon, anatomy) } else { self.plan(dragon, anatomy).0 }
+    pub fn goal(&self, dragon: &Dragon, anatomy: &Anatomy, feel: &FlightFeel) -> Goal {
+        if dragon.mode == Mode::Air && dragon.poses() { self.fly(dragon, anatomy, feel) } else { self.plan(dragon, anatomy).0 }
     }
 
     /// The goal on trained reflexes and on the ground, and how far the speed is from all that is wished, in units.

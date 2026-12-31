@@ -218,6 +218,7 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand",
  "serde",
  "slotmap",
  "smallvec",
@@ -513,6 +514,7 @@ dependencies = [
  "bevy_tasks",
  "claxon",
  "cpal",
+ "defs",
  "dragon_core",
  "flight",
  "glam 0.34.4",
@@ -743,6 +745,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 
 [[package]]
+name = "defs"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "ron",
+ "serde",
+]
+
+[[package]]
 name = "derive_more"
 version = "2.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -960,6 +971,7 @@ dependencies = [
 name = "flight"
 version = "0.1.0"
 dependencies = [
+ "defs",
  "dragon_core",
  "ron",
  "serde",
@@ -2055,6 +2067,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 name = "protocol"
 version = "0.1.0"
 dependencies = [
+ "defs",
  "dragon_core",
  "flight",
  "postcard",
@@ -2085,6 +2098,21 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "rand_core",
+]
+
+[[package]]
+name = "rand_core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "raw-window-handle"
@@ -2158,6 +2186,7 @@ dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
  "bytemuck",
+ "defs",
  "dragon_core",
  "glam 0.34.4",
  "png",
@@ -2178,6 +2207,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 name = "rig"
 version = "0.1.0"
 dependencies = [
+ "defs",
  "dragon_core",
  "flight",
  "protocol",
@@ -2354,6 +2384,7 @@ version = "0.1.0"
 dependencies = [
  "bevy_ecs",
  "bevy_tasks",
+ "defs",
  "dragon_core",
  "flight",
  "glam 0.34.4",
@@ -2637,6 +2668,7 @@ name = "tools"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "defs",
  "dragon_core",
  "flate2",
  "flight",
@@ -3430,6 +3462,7 @@ version = "0.1.0"
 dependencies = [
  "arc-swap",
  "bytemuck",
+ "defs",
  "dragon_core",
  "flate2",
  "glam 0.34.4",

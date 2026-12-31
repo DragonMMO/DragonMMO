@@ -3,7 +3,7 @@
 use glam::Vec2;
 use rayon::prelude::*;
 use world::island::Info;
-use world::nature::{Nature, Sort};
+use world::nature::{Nature, Sort, crown};
 use world::tile::{Object, Woods};
 
 use super::grid::{HALF, SIDE};
@@ -20,7 +20,7 @@ pub fn woods(info: &Info, heights: &[f32], objects: &[Object], nature: &Nature) 
     let cell = CELL as f32;
     for object in objects {
         let kind = &nature.objects[usize::from(object.kind)];
-        let Some(wide) = kind.sort.crown() else { continue };
+        let Some(wide) = crown(kind.sort) else { continue };
         let share = match kind.sort {
             Sort::Grand => 0.75,
             Sort::Pine => 0.62,

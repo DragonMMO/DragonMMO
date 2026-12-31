@@ -8,22 +8,23 @@ The crates already keep most areas apart. Inside some of them, single files stil
 
 | Module | Owns | Contract with the rest | Test it alone |
 |---|---|---|---|
-| **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
+| **Flight and movement** | `crates/flight`, `crates/trainer`, `dragon/poses` and `dragon/flight`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
-| **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, `sheep.ron`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
-| **Trout** | `art/trout`, `trout.rs` in `crates/protocol/src`, `crates/sim/src`, `crates/rig/src` and `crates/tools/src`, `trout.ron`, `trout.skin` | Sees dragons and the fresh water of the island in the simulation, and gives a list of `Trout` in each snapshot. Where one breaks the surface, the client makes rings and a small sound | `cargo test --release -p sim --test trout`, `cargo test --release -p rig trout`, `cargo run --release -p tools --example trout` for pictures |
-| **Fights** | `strike.rs` in `crates/flight/src`, `combat.rs` and `minds.rs` in `crates/sim/src`, `combat.rs` in `crates/protocol/src`, `abilities.rs`, `duel.rs`, `health.rs` and `arrow.rs` in `crates/client/src`, `combat.ron`, `minds.ron` | Gets the wish to bite or snap, takes health from whom jaws and fire hit, and puts a `Fight` into each dragon of a snapshot. A hit never moves a body. A mind only sends what a player could send | `cargo test --release -p sim --test duel --test dodge`, `tools duels` |
-| **Hunting and hunger** | `hunt.rs` and `needs.rs` in `crates/sim/src`, `grasp.rs` in `crates/flight/src`, `limp.rs` in `crates/rig/src`, `hints.rs` and `marks.rs` in `crates/client/src`, `hunt.ron`, `needs.ron` | Commands `Hunt` and `Drop`. `fed` of each dragon and `Loose` of each sheep in the snapshot | `cargo test --release -p sim --test hunt`, `cargo test --release -p flight --test grasp`, `tools film` with `claws`, `snatch`, `meal`, `toss` or `strike` |
-| **Thirst and drinking** | `drink.rs` in `crates/sim/src` and in `crates/flight/src`, `fresh.rs` in `crates/world/src`, `rings.rs` in `crates/render/src`, `pools.rs` in `crates/client/src`, `needs.ron` | Command `Hunt`, one key for both. `pool`, `drinks` and `water` of each dragon in the snapshot, `gulps` in its pose | `cargo test --release -p sim --test drink`, `cargo test --release -p flight --test drink`, `tools film` with `drink`, `dip`, `gulps`, `rings`, `swallow` or `sips` |
+| **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, the systems `think`, `walk`, `fall`, `roast` and `restock`, `sheep`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
+| **Trout** | `art/trout`, `trout.rs` in `crates/protocol/src`, `crates/sim/src`, `crates/rig/src` and `crates/tools/src`, the system `swim`, `trout`, `trout.skin` | Sees dragons and the fresh water of the island in the simulation, and gives a list of `Trout` in each snapshot. Where one breaks the surface, the client makes rings and a small sound | `cargo test --release -p sim --test trout`, `cargo test --release -p rig trout`, `cargo run --release -p tools --example trout` for pictures |
+| **Fights** | `strike.rs` in `crates/flight/src`, `combat.rs` and `minds.rs` in `crates/sim/src`, `combat.rs` in `crates/protocol/src`, `abilities.rs`, `duel.rs`, `health.rs` and `arrow.rs` in `crates/client/src`, the systems `decide`, `aim`, `meet` and `scorch`, `dragon/combat`, `dragon/minds` | Gets the wish to bite or snap, takes health from whom jaws and fire hit, and puts a `Fight` into each dragon of a snapshot. A hit never moves a body. A mind only sends what a player could send | `cargo test --release -p sim --test duel --test dodge`, `tools duels` |
+| **Hunting and hunger** | `hunt.rs` and `needs.rs` in `crates/sim/src`, `grasp.rs` in `crates/flight/src`, `limp.rs` in `crates/rig/src`, `hints.rs` and `marks.rs` in `crates/client/src`, the systems `live`, `choose`, `grab` and `digest`, `dragon/hunt`, `dragon/needs` | Commands `Hunt` and `Drop`. `fed` of each dragon and `Loose` of each sheep in the snapshot | `cargo test --release -p sim --test hunt`, `cargo test --release -p flight --test grasp`, `tools film` with `claws`, `snatch`, `meal`, `toss` or `strike` |
+| **Thirst and drinking** | `drink.rs` in `crates/sim/src` and in `crates/flight/src`, `fresh.rs` in `crates/world/src`, `rings.rs` in `crates/render/src`, `pools.rs` in `crates/client/src`, the systems `live` and `seek`, `dragon/needs`, `dragon/drinking` | Command `Hunt`, one key for both. `pool`, `drinks` and `water` of each dragon in the snapshot, `gulps` in its pose | `cargo test --release -p sim --test drink`, `cargo test --release -p flight --test drink`, `tools film` with `drink`, `dip`, `gulps`, `rings`, `swallow` or `sips` |
 | **Island and world data** | `crates/world`, `crates/tools/src/island`, `assets/island` | `Island` answers: height, floor, water, ground, named places. It [loads tiles by need](1-architecture.md#world-data), so nobody goes through all of them | `cargo test --release -p world`, `tools island` |
-| **Plants, rocks and ground** | `rocks`, `flowers`, `twigs`, `textures` and `portraits` in `crates/tools/src`, `assets/models`, `assets/textures`, `nature.ron` | File formats in `world`, and the order of the list in `nature.ron` | `tools models`, `tools shots` |
+| **Plants, rocks and ground** | `rocks`, `flowers`, `twigs`, `textures` and `portraits` in `crates/tools/src`, `assets/models`, `assets/textures`, `scenery` | File formats in `world`, and the numbers in `scenery` | `tools models`, `tools shots` |
 | **Rendering** | `crates/render` with its shaders | Gets a `Scene` once and a `Frame` for each picture. Knows nothing of the simulation | `cargo test --release -p render`, `tools shots`, `speed`, `pops` |
-| **Sound** | `crates/client/src/sound`, `assets/sounds`, `audio.ron` | Listens to snapshots and the camera. Never changes the game | `cargo test --release -p client sound::` |
-| **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/core`, `dragon.ron` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
-| **Controls, camera and UI** | the rest of `crates/client` | Sends commands, shows snapshots | `cargo test --release -p client`, play it |
+| **Sound** | `crates/client/src/sound`, `assets/sounds`, `client/sound` | Listens to snapshots and the camera. Never changes the game | `cargo test --release -p client sound::` |
+| **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/core`, `world` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
+| **Controls, camera and UI** | the rest of `crates/client`, `client/keys`, `client/camera`, `client/words` | Sends commands, shows snapshots | `cargo test --release -p client`, play it |
+| **Ontology and its build** | `ontology`, `crates/defs`, and every file that says it is generated | [What the build promises](RULES.md#the-ontology). Each module owns its own data in it | `uv run dragon-ontology check` and `uv run pytest` in `ontology` |
 | **Measuring and tools** | `film`, `shots`, `speed`, `pops`, `packs` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
 
-`tools film` is short for `cargo run --release -p tools -- film`. The `.ron` files and `flight.mind` are in `assets/data`.
+`tools film` is short for `cargo run --release -p tools -- film`. Names without an ending, such as `dragon/needs`, are files in `ontology/schema`, `ontology/shapes` and `ontology/data`. `flight.mind` is in `assets/data`.
 
 ## Not started
 
@@ -31,8 +32,8 @@ These need design as much as code. The homes are proposals.
 
 | Module | Proposed home | Needs from others | Open |
 |---|---|---|---|
-| **Growth and other needs** | [needs.rs](../crates/sim/src/needs.rs) and `needs.ron` track hunger and hydration | Effort and mass from flight, water from the island | Which other needs, how fast one grows |
-| **Abilities and combat** | `sim/src/abilities.rs`, `abilities.ron`. The first one is [breath.rs](../crates/sim/src/breath.rs) with `breath.ron` | Poses for swipes, sounds, effects | Which abilities there are besides bite, dodge and fire. [Fights](9-combat.md) says what works already |
+| **Growth and other needs** | [needs.rs](../crates/sim/src/needs.rs) and `dragon/needs` track hunger and hydration | Effort and mass from flight, water from the island | Which other needs, how fast one grows |
+| **Abilities and combat** | Systems of their own and `dragon/abilities`. The first one is [breath.rs](../crates/sim/src/breath.rs) with `dragon/fire` | Poses for swipes, sounds, effects | Which abilities there are besides bite, dodge and fire. [Fights](9-combat.md) says what works already |
 | **Burning land** | `burn.rs` in [sim](../crates/sim/src/burn.rs) and [render](../crates/render/src/burn.rs), and [burns.rs](../crates/world/src/burns.rs) in `world`. It works already | `Snapshot.lit` says what caught fire | Whether and when burnt land grows back, sounds of burning |
 | **Catching fish, and other animals** | `hunt.rs` in `sim` for the catch. For each new animal a file of its own in `protocol`, `sim` and `rig`, like the sheep and the trout, and a model in `art/` | A way to grab something under water, a model and a rig, places to live | How one catches a trout, how much it fills, which species come next |
 | **Rival dragons** | [minds.rs](../crates/sim/src/minds.rs) has opponents for a duel | Only a mind that sends commands, as a player does | What they want when nobody calls them, when they attack |
@@ -54,7 +55,8 @@ A contract is what lets two modules change without asking each other. Change one
 | **Picture** | `Scene`, `Frame` and `Camera` in [frame.rs](../crates/render/src/frame.rs) | Client, tools and renderer |
 | **Island** | [island.rs](../crates/world/src/island.rs), [tile.rs](../crates/world/src/tile.rs) | Whoever makes the land, and all who stand on it |
 | **Asset files** | [model.rs](../crates/world/src/model.rs), [skin.rs](../crates/world/src/skin.rs), [texture.rs](../crates/world/src/texture.rs) | Tools that write, renderer that reads |
-| **Saves** | [save.rs](../crates/sim/src/save.rs) | Old saves and new code. Raise `VERSION` with every change |
+| **Saves** | [save.rs](../crates/sim/src/save.rs) | Old saves and new code. The build asks for a higher `saveVersion` when what a save holds has changed |
+| **State and systems** | [state.ttl](../ontology/schema/state.ttl) and [systems.jsonld](../ontology/data/systems.jsonld) | All features of the simulation. Says who may read and change what, and in which order |
 
 ## Where we still collide
 
@@ -62,26 +64,29 @@ Proposed splits, the most useful first. Each one is a task of its own, should ch
 
 | # | Today | Who gets stuck | Split |
 |---|---|---|---|
-| 1 | All of the simulation is in `sim/src/lib.rs`: commands, systems and snapshot. A new feature also edits `save.rs` and `protocol` | Everyone who adds gameplay | One file for each feature, see [below](#the-shape-of-a-gameplay-feature) |
+| 1 | *Done.* Each system of the simulation has a file of its own, and what a save holds is generated. `protocol` has files for sheep, trout and fights, and one for everything else | Everyone who adds gameplay | Messages by feature, see [below](#the-shape-of-a-gameplay-feature) |
 | 2 | `render/src/frame.rs` has 1,800 lines: every pipeline, every target and the order of all passes | Everyone who adds an effect | One file for each group of passes, such as sky, clouds, water, grass, shadows and glow. `frame.rs` keeps only the order |
-| 3 | `client/src/main.rs` mixes the window, all keys and the text on screen | UI and controls | `input`, `ui` and `app`, with keys as a table of actions |
+| 3 | `client/src/main.rs` mixes the window and the text on screen. *Done:* keys are a table of actions, in the ontology | UI and controls | `ui` and `app` |
 | 4 | Sound is inside the client, and tied to its `Game` in one function | Sound and client | A crate `sound` that gets snapshots, island and camera |
-| 5 | The client, the tools and the tests each load the island, the reflexes and the rig in their own way | Whoever adds a data file | One loader that all of them use |
-| 6 | The dragon's body is constants in `anatomy.rs`, and the dragons of the lookout are in `rig` | Whoever adds a species | Decide first if there will be [more species](7-decisions.md#open) |
+| 5 | The client, the tools and the tests each load the island, the reflexes and the rig in their own way. *Done:* numbers have one loader, `Definitions::read` | Whoever adds an asset | One loader that all of them use |
+| 6 | The dragon's body is constants in `anatomy.rs` | Whoever adds a species | Decide first if there will be [more species](7-decisions.md#open) |
 
 ## The shape of a gameplay feature
 
-*Proposed. The code doesn't work this way yet; split 1 creates it.*
-
-One feature is one file in `sim`, one data file, and one part of the messages:
+One feature is a few entries in the ontology, a file for each of its systems, and a part of the messages. For hunger:
 
 ```
-crates/sim/src/needs.rs        its components, its systems, what it saves, its tests
-crates/protocol/src/needs.rs   what clients may ask for and get to see
-assets/data/needs.ron          its numbers, read again with F5
+ontology/schema/dragon/needs.ttl       what its numbers mean          ontology/schema/state.ttl    its components
+ontology/shapes/dragon/needs.ttl       what they may be               ontology/data/systems.jsonld its systems: order, reads, changes
+ontology/data/dragon/needs.jsonld      its numbers
+
+crates/sim/src/systems/live.rs         one file for each system
+crates/sim/src/systems/digest.rs
+crates/sim/src/needs.rs                maths that they share, and tests
+crates/protocol/src/lib.rs             what clients may ask for and get to see
 ```
 
-`sim/src/lib.rs` then only lists the features and their order in a tick. Features don't call each other. They read each other's components or leave events, so that taking one out of the list still leaves a game that runs.
+The build makes the components, what a save holds and the order of a tick from that. Systems don't call each other. They read each other's components, or a list that one fills and another empties within a tick, such as `Meals`.
 
 ## Files that can't be merged
 
@@ -94,4 +99,5 @@ Git can't join two versions of a binary file. For these, one person works at a t
 | `art/dragon/Dragon.blend` and `.glb` | Comes from `art/dragon/build`. Merge the scripts and rebuild. Compare the skeleton with the old one |
 | `assets/data/flight.mind`, `crates/trainer/progress.bin` | Whoever changes the body, the muscles or the air trains again, see [Contributing](../CONTRIBUTING.md#training-the-reflexes) |
 | `assets/textures/trees` | Pictures of far trees. Run `tools portraits` after a change to a tree |
-| `assets/data/nature.ron` | It is text, but tiles name objects by their place in the list. Add new ones at the end |
+| `ontology/data/scenery.jsonld` | It is text, but tiles name objects by their `tileNumber`. Give new ones the next free number |
+| What the build of the ontology generates | Merge what is in `ontology`, take either side of the rest, and run `uv run dragon-ontology build` |

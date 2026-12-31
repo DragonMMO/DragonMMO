@@ -1,0 +1,196 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The camera behind the dragon, and the free one.
+
+dragon:CameraFeel a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheCameraFeel" ;
+    dragon:single true ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:foeBacksOff dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:foeTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:hitTurns dragon:hitTilts dragon:hitPushes dragon:hitSwings dragon:hitCalms dragon:hitShakes dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
+    rdfs:comment "How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age." .
+
+dragon:mouseTurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:RadiansPerPixel ; dragon:moreMeans "the mouse turns the view faster" ;
+    rdfs:comment "How far the view turns for each pixel of the mouse." .
+
+dragon:steepestLook a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "one can look farther up and down" ;
+    rdfs:comment "How far up and down the view can go." .
+
+dragon:distanceFlying a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away in the air" ;
+    rdfs:comment "How far behind a flying dragon the camera is." .
+
+dragon:distanceWalking a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away on the ground" ;
+    rdfs:comment "How far behind a dragon the camera is that stands or walks." .
+
+dragon:distanceAtFirst a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the first picture is taken from farther away" ;
+    rdfs:comment "How far away the camera is in the first picture." .
+
+dragon:foeBacksOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away in a fight" ;
+    rdfs:comment "How much farther behind the dragon the camera is while an opponent is close, so that both fit into the picture." .
+
+dragon:rushCloses a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dive brings the camera closer" ;
+    rdfs:comment "How much closer it comes in a dive, which makes that feel fast." .
+
+dragon:rushWidens a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the view is wider in a dive" ;
+    rdfs:comment "How much wider the view gets in a dive." .
+
+dragon:leansAlong a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the picture tilts more in turns" ;
+    rdfs:comment "How much the picture leans with the dragon." .
+
+dragon:zoomStep a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the wheel zooms more gently" ;
+    dragon:precise true ;
+    rdfs:comment "How the distance changes with each step of the wheel." .
+
+dragon:zoomLeast a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "one can't zoom in as far" ;
+    dragon:precise true ;
+    rdfs:comment "The closest that the player can go." .
+
+dragon:zoomMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "one can zoom out farther" ;
+    dragon:precise true ;
+    rdfs:comment "The farthest that the player can go." .
+
+dragon:placeFollows a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the camera sticks to the dragon more" ;
+    rdfs:comment "How quickly the camera is where the dragon is." .
+
+dragon:speedFollows a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the camera follows changes of speed sooner" ;
+    rdfs:comment "How quickly the camera learns how fast the dragon is." .
+
+dragon:helpTurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the camera turns to the prey or the opponent more eagerly" ;
+    rdfs:comment "How much of its fastest turn it uses for each radian that is still missing." .
+
+dragon:helpTurnsMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "the camera may turn faster on its own" ;
+    rdfs:comment "The fastest that it turns by itself." .
+
+dragon:foeTurnsMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "the camera finds the opponent faster" ;
+    rdfs:comment "The fastest that it turns to the opponent while the player looks around." .
+
+dragon:glancePaw a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows a sheep in a paw more from the side" ;
+    rdfs:comment "How far it goes to the side to show what a paw holds." .
+
+dragon:glanceJaws a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows a meal more from the side" ;
+    rdfs:comment "How far it goes to the side to show what the jaws eat." .
+
+dragon:catchSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "the camera stays at the side for longer after a catch" ;
+    rdfs:comment "How long it stays there after a catch, for one of the size of the model." .
+
+dragon:hitTurns a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "crashes throw the view farther to the side" ;
+    rdfs:comment "How far the hardest hit turns the view to the side and down." .
+
+dragon:hitTilts a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "crashes tilt the picture more" ;
+    rdfs:comment "How far the hardest hit tilts the picture." .
+
+dragon:hitPushes a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "crashes push the camera farther" ;
+    rdfs:comment "How far the hardest hit pushes the camera from its place." .
+
+dragon:hitSwings a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the view swings back faster after a hit" ;
+    rdfs:comment "How quickly it swings back after a hit." .
+
+dragon:hitCalms a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the view stops swinging sooner after a hit" ;
+    rdfs:comment "How much of each swing is lost. At 1 it doesn't swing at all." .
+
+dragon:hitShakes a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "crashes shake the picture more" ;
+    rdfs:comment "How much the hardest hit shakes the picture, next to a bite that takes a life." .
+
+dragon:freeSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "the free camera begins faster" ;
+    dragon:precise true ;
+    rdfs:comment "How fast the free camera flies at first." .
+
+dragon:freeStep a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the wheel changes the speed of the free camera more" ;
+    dragon:precise true ;
+    rdfs:comment "How that changes with each step of the wheel." .
+
+dragon:freeFast a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "Shift makes the free camera faster" ;
+    dragon:precise true ;
+    rdfs:comment "How many times as fast it is with Shift." .

@@ -7,6 +7,7 @@ pub mod combat;
 pub mod sheep;
 pub mod trout;
 
+use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::anatomy::{GRAVITY, size_of};
@@ -116,9 +117,9 @@ pub struct Dragon {
 
 impl Dragon {
     /// What to ask for while nobody steers it: it brakes instead of gliding off, and then it stays in the air there.
-    pub fn waits(&self, aim: Vec3) -> Steer {
+    pub fn waits(&self, feel: &FlightFeel, aim: Vec3) -> Steer {
         let unit = (GRAVITY * size_of(self.mass)).sqrt();
-        let flies = self.style == Style::Poses && self.pose.mode == Mode::Air && glides(self.velocity, self.pose.ahead(), unit);
+        let flies = self.style == Style::Poses && self.pose.mode == Mode::Air && glides(feel, self.velocity, self.pose.ahead(), unit);
         Steer { aim, ahead: -f32::from(flies), ..Default::default() }
     }
 

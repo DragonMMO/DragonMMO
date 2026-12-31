@@ -40,7 +40,9 @@ struct Hunt {
 impl Hunt {
     /// The dragon flies north, `high` metres above the ground, or stands there.
     fn new(share: f32, high: Option<f32>) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let poses = flight::Poses::new(
+            &defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap(),
+        );
         let anatomy = Anatomy::new(share * ADULT);
         let dragon = match high {
             Some(high) => Dragon::flying(DVec3::Y * f64::from(high), NORTH * (7.0 * unit(&anatomy)), Quat::IDENTITY),
@@ -69,7 +71,7 @@ impl Hunt {
 
     fn tick(&mut self, steer: Steer, hunts: bool) {
         let before = self.dragon.pose();
-        let mut goal = steer.goal(&self.dragon, &self.anatomy);
+        let mut goal = steer.goal(&self.dragon, &self.anatomy, &self.poses.feel);
         let open = hunts && self.held.is_none();
         let prey = open.then_some(self.prey);
         self.dragon.hunt(&self.anatomy, &Plain, open, prey.as_ref(), &mut goal);
@@ -196,13 +198,13 @@ fn open_claws_leave_the_flight_alone() {
                     let [ahead, up] = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, -1.0], [1.0, 0.0]][(t / 4.0) as usize % 6];
                     Steer { aim, ahead, up, walk: Vec3::X * 0.5, burst: t > 12.0 }
                 };
-                let goal = steer.goal(&other, &anatomy);
+                let goal = steer.goal(&other, &anatomy, &poses.feel);
                 other.soar(&anatomy, &poses, &Plain, &goal);
                 if sheep.is_some() {
                     hunt.tick(steer, true);
                 } else {
                     let before = hunt.dragon.grasp.grip[0];
-                    let mut goal = steer.goal(&hunt.dragon, &anatomy);
+                    let mut goal = steer.goal(&hunt.dragon, &anatomy, &poses.feel);
                     hunt.dragon.hunt(&anatomy, &Plain, true, None, &mut goal);
                     hunt.dragon.soar(&anatomy, &poses, &Plain, &goal);
                     assert!(hunt.dragon.grasp.grip[0] <= before, "claws only open");
@@ -261,7 +263,7 @@ fn a_dip_is_small_and_ends_where_it_began() {
             let steer = Steer { aim: NORTH, ahead: 1.0, ..Default::default() };
             let (mut deepest, mut hardest, mut before) = (0.0f32, 0.0f32, 0.0);
             for _ in 0..hunt.ticks(6.0) {
-                let goal = steer.goal(&other, &anatomy);
+                let goal = steer.goal(&other, &anatomy, &poses.feel);
                 other.soar(&anatomy, &poses, &Plain, &goal);
                 hunt.tick(steer, true);
                 let off = (hunt.dragon.position - other.position).as_vec3() / size;
@@ -426,7 +428,7 @@ fn whoever_does_not_hunt_moves_as_always() {
         for i in 0..1200 {
             let aim = Quat::from_rotation_y((0.01 * i as f32).sin()) * NORTH;
             let steer = Steer { aim, ahead: (i / 200 % 2) as f32, up: if i > 700 { -1.0 } else { 0.0 }, ..Default::default() };
-            let goal = steer.goal(&other, &anatomy);
+            let goal = steer.goal(&other, &anatomy, &poses.feel);
             other.soar(&anatomy, &poses, &Plain, &goal);
             hunt.tick(steer, false);
             assert!(other == hunt.dragon, "tick {i} differs");

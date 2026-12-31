@@ -215,8 +215,8 @@ fn trial(island: &Island, anatomy: &Anatomy, kind: &str, i: usize) -> Option<Tri
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let only = std::env::args().nth(1);
     let island = std::sync::Arc::new(Island::load(Path::new("assets/island"))?);
-    let trunks = Trunks::new(&island, &world::read_text("assets/data/nature.ron")?);
-    let poses: Poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
+    let trunks = Trunks::new(&island, &world::nature::Nature::read(Path::new("assets/data"))?);
+    let poses: Poses = Poses::new(&defs::Definitions::read(std::path::Path::new("assets/data"))?);
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
     let find = |name: String| skin.bones.iter().position(|bone| bone.name == name).expect("a bone of the wing");
@@ -240,7 +240,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut sums = Sums::default();
                 for tick in 0..(trial.seconds * anatomy.size.sqrt() * 60.0) as usize {
                     let t = tick as f32 * TICK as f32;
-                    let goal = (trial.steer)(t).goal(&dragon, &anatomy);
+                    let goal = (trial.steer)(t).goal(&dragon, &anatomy, &poses.feel);
                     let caved = island.in_cave(dragon.position);
                     let place = place::Place { island: &island, trunks: &trunks, at: dragon.position, caved };
                     let from = Instant::now();

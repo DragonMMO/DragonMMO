@@ -1,0 +1,22 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheHunting", "@type": "dragon:Hunting",
+      "summary": "One key does it all: hold it and fly low over a sheep, or look at one on foot.",
+      "seesWithin": 0.6,
+      "nearWidens": 0.9,
+      "leavesBeyond": 0.7,
+      "reachFlying": 45.0,
+      "reachOnFoot": 45.0,
+      "snapsWithin": 25.0,
+      "clawsNotice": 40.0,
+      "farCosts": 0.35,
+      "keepsPrey": 0.12,
+      "doneAt": 1.2,
+      "tapSeconds": 0.35,
+      "eatsAfterSeconds": 0.55,
+      "tossPause": 0.7
+    }
+  ]
+}

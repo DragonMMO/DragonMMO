@@ -45,7 +45,7 @@ cargo run --release -p tools -- <what>
                     reflexes among the scenes lets it fly on those, and not on key poses
   duels             lets the minds of opponents fight each other many times, and counts what happens.
                     With the word circles, the first of each pair only flies in circles. With words
-                    such as turns=5 it tries other numbers than those in assets/data/minds.ron.
+                    such as turns_speed=5 it tries other numbers than those in the ontology.
                     trace [pair] [number] shows one of these fights, twice a second.
                     film <folder> [pair] [number] [blows] takes pictures of the blows in it
   speed [slower]    flies around the island and measures what each pass costs. With a number, it

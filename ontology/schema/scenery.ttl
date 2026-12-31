@@ -1,0 +1,81 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What stands on the island: trees, rocks and plants.
+
+dragon:SceneryKind a rdfs:Datatype ;
+    owl:oneOf ( "Grand" "Pine" "Broadleaf" "Young" "Dead" "Rock" "Cliff" ) ;
+    rdfs:comment "Kinds of trees and rocks. Grand are giants that stand above the forest, Dead have no leaves, and Cliff are walls that stand in front of steep land." .
+
+dragon:Scenery a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Scenery" ;
+    dragon:needsRestart "The island is loaded once." ;
+    dragon:listedAs "scenery" ;
+    dragon:fields ( dragon:tileNumber dragon:model dragon:sort dragon:height dragon:radius ) ;
+    rdfs:comment "A tree or a rock that the tools place one by one. The files of the island know it by its number." .
+
+dragon:Plant a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Plant" ;
+    dragon:needsRestart "Plants go to the graphics card once." ;
+    dragon:fields ( dragon:model dragon:variants dragon:likes dragon:leastScale dragon:mostScale ) ;
+    rdfs:comment "A small plant that the renderer scatters around the camera." .
+
+dragon:tileNumber a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
+    rdfs:domain dragon:Scenery ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it stands farther down the list" ;
+    rdfs:comment "Its number in the files of the island. Numbers go on without a gap, and none ever changes: new entries go to the end." .
+
+dragon:model a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Scenery dragon:Plant ) ] ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Its file in assets/models, without the ending." .
+
+dragon:sort a owl:DatatypeProperty ;
+    rdfs:domain dragon:Scenery ;
+    rdfs:range dragon:SceneryKind ;
+    rdfs:comment "What kind of thing it is." .
+
+dragon:height a owl:DatatypeProperty ;
+    rdfs:domain dragon:Scenery ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it is taller" ;
+    rdfs:comment "How high it is at full scale." .
+
+dragon:radius a owl:DatatypeProperty ;
+    rdfs:domain dragon:Scenery ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "dragons bump into it from farther away" ;
+    rdfs:comment "How far from its middle it is solid: a trunk just above its roots, or a rock." .
+
+dragon:variants a owl:DatatypeProperty ;
+    rdfs:domain dragon:Plant ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "its plants look less alike" ;
+    rdfs:comment "How many of the shapes in its file are used." .
+
+dragon:likes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Plant ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "more of it grows there" ;
+    dragon:byEach dragon:GroundKind ;
+    rdfs:comment "How likely it grows on each kind of ground." .
+
+dragon:leastScale a owl:DatatypeProperty ;
+    rdfs:domain dragon:Plant ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "its smallest ones are larger" ;
+    rdfs:comment "How large its smallest ones are, compared with the model." .
+
+dragon:mostScale a owl:DatatypeProperty ;
+    rdfs:domain dragon:Plant ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "its largest ones are larger" ;
+    rdfs:comment "How large its largest ones are, compared with the model." .

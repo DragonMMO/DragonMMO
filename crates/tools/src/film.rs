@@ -5,19 +5,19 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::{Definitions, FireBreath, NewDragon};
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3};
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
-use sim::breath::{Jets, OPEN};
-use sim::{Land, Numbers, Reflexes, Simulation, Spray};
+use sim::breath::Jets;
+use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
-use world::wind::Weather;
 
 use crate::{picture, shots};
 
@@ -702,7 +702,7 @@ fn shore(land: &Land) -> Option<DVec3> {
 }
 
 /// The fire that a dragon breathes, as the game draws it.
-fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &Spray) -> Vec<render::Fire> {
+fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &FireBreath) -> Vec<render::Fire> {
     let mouth = dragon.pose.position + rig.lips(anatomy, bones).as_dvec3();
     let drops = jets.shown(spray, dragon, 0.0, mouth);
     if drops.is_empty() {
@@ -713,7 +713,7 @@ fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine
         size: anatomy.growth,
         mouth,
         velocity: dragon.velocity,
-        on: dragon.breath.length() >= OPEN,
+        on: dragon.breath.length() >= spray.opens_at,
         drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
     }]
 }
@@ -812,14 +812,14 @@ fn flocks(
 
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
     let scene = shots::scene()?;
-    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
     let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
     let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let numbers = Numbers::read(Path::new("assets/data"))?;
-    let spray = numbers.spray.clone();
+    let numbers = Definitions::read(Path::new("assets/data"))?;
+    let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();
@@ -829,10 +829,10 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     for scene_now in SCENES.iter().filter(|scene| names.is_empty() || names.iter().any(|name| *name == scene.name)) {
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
-        let start = sim::Start { mass, place: "nest".into() };
-        let mut numbers = Numbers { start, ..numbers.clone() };
+        let new_dragon = NewDragon { new_mass: mass, appears_at: "nest".into() };
+        let mut numbers = Definitions { new_dragon, ..numbers.clone() };
         if scene_now.drink.is_some() {
-            numbers.diet.water = 0.2;
+            numbers.diet.begins_watered = 0.2;
         }
         let mut simulation = Simulation::new(land.clone(), mind.clone(), numbers);
         let mut jets = Jets::default();

@@ -3,15 +3,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, Diet, Flock, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING};
 use flight::{Anatomy, Mind};
 use protocol::combat::Bite;
 use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
-use sim::needs::Diet;
-use sim::sheep::Flock;
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -28,7 +27,7 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        let nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+        let nature = world::nature::Nature::read(&assets().join("data")).unwrap();
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     land.clone()
@@ -46,12 +45,12 @@ impl Play {
     /// Stands somewhere, looks one way and has so much water. There may be a flock.
     fn new(share: f32, at: DVec3, aim: Vec3, water: f32, flock: Option<DVec3>) -> Self {
         let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-        let numbers = Numbers::read(&assets().join("data")).unwrap();
-        let one = |p: DVec3| Flock { at: (p.x, p.z), ..numbers.flocks.flocks[0].clone() };
-        let flocks = Flocks { flocks: flock.map(one).into_iter().collect(), ..numbers.flocks.clone() };
-        let diet = Diet { water, ..numbers.diet.clone() };
-        let start = Start { mass: share * ADULT, place: "meadow".into() };
-        let mut sim = Simulation::new(land(), mind, Numbers { start, flocks, diet, ..numbers });
+        let numbers = Definitions::read(&assets().join("data")).unwrap();
+        let one = |p: DVec3| Flock { pasture_east: p.x, pasture_south: p.z, ..numbers.flocks[0] };
+        let flocks = flock.map(one).into_iter().collect();
+        let diet = Diet { begins_watered: water, ..numbers.diet };
+        let new_dragon = NewDragon { new_mass: share * ADULT, appears_at: "meadow".into() };
+        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, flocks, diet, ..numbers });
         let at = at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.2);
         let steer = Steer { aim, ..Default::default() };
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);
@@ -323,9 +322,9 @@ fn a_crowd_at_the_shore_costs_little() {
     let shores = shores(6.0);
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
     for water in [1.0, 0.3] {
-        let numbers = Numbers::read(&assets().join("data")).unwrap();
-        let diet = Diet { water, ..numbers.diet.clone() };
-        let mut sim = Simulation::new(land(), mind.clone(), Numbers { diet, ..numbers });
+        let numbers = Definitions::read(&assets().join("data")).unwrap();
+        let diet = Diet { begins_watered: water, ..numbers.diet };
+        let mut sim = Simulation::new(land(), mind.clone(), Definitions { diet, ..numbers });
         for i in 0..128 {
             let (at, aim) = shores[i % shores.len()];
             let at = at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.2);

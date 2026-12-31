@@ -9,11 +9,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
+use defs::Definitions;
 use dragon_core::PlayerId;
 use flight::Mind;
 use glam::{DVec3, Quat, Vec3};
 use protocol::{Command, Order, Steer};
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -29,10 +30,10 @@ fn mix(sum: u64, bytes: &[u8]) -> u64 {
 fn main() -> Result<(), Box<dyn Error>> {
     let data = Path::new("assets/data");
     let island = Arc::new(Island::load(Path::new("assets/island"))?);
-    let trunks = Arc::new(Trunks::new(&island, &world::read_text(data.join("nature.ron"))?));
+    let trunks = Arc::new(Trunks::new(&island, &world::nature::Nature::read(data)?));
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     let places: Vec<DVec3> = island.info.places.iter().map(|place| Vec3::from(place.at).as_dvec3()).collect();
-    let mut simulation = Simulation::new(Land { island: island.clone(), trunks }, mind, Numbers::read(data)?);
+    let mut simulation = Simulation::new(Land { island: island.clone(), trunks }, mind, Definitions::read(data)?);
 
     let mut sum = 0xcbf2_9ce4_8422_2325;
     let start = Instant::now();

@@ -2,7 +2,7 @@
 
 ## The cheats
 
-With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change seven things and keep everything else real:
+With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change eight things and keep everything else real:
 
 | Cheat | Real | Ours |
 |---|---|---|
@@ -53,7 +53,7 @@ No animation clips exist. A dragon is a body of 27 joints, and the picture shows
 
 In the air and on the ground there are two ways to move, and F7 switches between them. We try both, and keep the one that feels better:
 
-- **Key poses** (the new way, and the default). The path comes first, and [its rules are simple](#flight-on-key-poses). The body then follows the path. It blends a few poses, such as glide, hover, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `assets/data/poses.ron`.
+- **Key poses** (the new way, and the default). The path comes first, and [its rules are simple](#flight-on-key-poses). The body then follows the path. It blends a few poses, such as glide, hover, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `ontology/data/dragon/poses.jsonld`.
 - **Trained reflexes** (the first way). Muscles hold every wing against the air, and a small neural network moves them. It is closer to real physics, but it never stops correcting, so it looks restless.
 
 | Measured with 625 kg / 4,900 kg | Key poses | Trained reflexes |
@@ -126,7 +126,7 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 
-**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `young` in `assets/data/poses.ron`.
+**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `TheYouth` in `ontology/data/dragon/poses.jsonld`.
 
 **Age also shows in the shape.** The young have a large head, short horns, neck and tail, and brighter colours. The game blends the hatchling and the adult of `art/dragon` by weight, so that a juvenile and a subadult look as they were made (`young` in `crates/flight/src/anatomy.rs`). Hips, spine, legs and wings are alike at every age, and the bodies that the simulation moves always have the shape of an adult.
 
@@ -134,7 +134,7 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **The air stands still for dragons.** It has no thermals, no lift at cliffs and no gusts, so a dragon goes where the player steers it and nowhere else. Height comes from beating wings, from speed, or from starting high.
 
-There is a wind to look at: clouds drift, waves run, and grass and trees bend with it. Its strength and direction are in `assets/data/weather.ron`.
+There is a wind to look at: clouds drift, waves run, and grass and trees bend with it. Its strength and direction are in `ontology/data/world.jsonld`.
 
 ## Body
 
@@ -155,7 +155,7 @@ A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult,
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
-**The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
+**The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.jsonld` and `needs.jsonld` in `ontology/data/dragon`.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 
@@ -165,7 +165,7 @@ A dragon drinks from the lake and the rivers, at the shore, wading or while it s
 
 **It drinks in dips.** The neck comes down from its root, the head follows and the chest leans after it. The throat pumps three to six times with the lips in the water. Then the head comes up, the water runs down the neck, and it goes back to another spot. No two dips are alike. The code is `drink.rs` in `flight` for the motion and in `sim` for finding a place.
 
-Eight seconds with the lips in the water fill an empty dragon, and with the pauses that takes about twice as long. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values in `assets/data/needs.ron` reload with F5.
+Eight seconds with the lips in the water fill an empty dragon, and with the pauses that takes about twice as long. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values are in `ontology/data/dragon/needs.jsonld` and `drinking.jsonld`.
 
 ## Checking the model
 

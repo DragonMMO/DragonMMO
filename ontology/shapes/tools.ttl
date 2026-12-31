@@ -1,0 +1,25 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What only programs for developers read.
+
+dragon:BalanceTargetShape a sh:NodeShape ;
+    sh:targetClass dragon:BalanceTarget ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:measure ; sh:datatype dragon:BalanceMeasure ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:age ; sh:datatype dragon:TargetAge ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:least ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:most ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:targetBecause ; sh:datatype xsd:string ; sh:minLength 10 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:TargetRangeRule a sh:NodeShape ;
+    sh:targetClass dragon:BalanceTarget ;
+    dragon:enforces dragon:Game12 ;
+    sh:message "The least that is right is at most the most, or nothing could meet the target." ;
+    sh:property [ sh:path dragon:least ; sh:lessThanOrEquals dragon:most ] .

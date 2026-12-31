@@ -5,11 +5,14 @@ use flight::anatomy::{ADULT, HATCHLING};
 use protocol::{Command, Mode, Steer, Style};
 use render::Camera;
 
+use std::path::Path;
+
 use super::bank::Bank;
 use super::mixer::Mixer;
 use super::*;
 use crate::eye::{Eye, Followed};
 use crate::game::Game;
+use crate::tuning::ClientDefinitions;
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
@@ -99,7 +102,7 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
     shown.trout.clear();
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_MEAL_CAPTURE");
-    let muted = Mix { levels: Levels { voice: 0.0, ..Default::default() }, ..Default::default() };
+    let muted = Mix { levels: SoundMix { voice: 0.0, ..PLAIN }, ..Default::default() };
     let meals = [(HATCHLING, 5), (ADULT, 1)];
     let repeats = if recording.is_some() { 5 } else { 1 };
     for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
@@ -273,7 +276,7 @@ fn trout_plays_through_the_wildlife_mix() {
     let mut recording = capture("DRAGON_TROUT_CAPTURE");
     let source = Source::Trout(DVec3::new(0.6, 0.0, -1.0));
     let listener = Listener { right: Vec3::X, ..Default::default() };
-    let muted = Mix { listener, levels: Levels { island: 0.0, ..Default::default() }, ..Default::default() };
+    let muted = Mix { listener, levels: SoundMix { island: 0.0, ..PLAIN }, ..Default::default() };
     for (cue, gain, frames) in
         [(Cue::TroutSwish, 0.08, 30), (Cue::TroutRise, 0.10, 42), (Cue::TroutLaunch, 0.23, 43), (Cue::TroutPlunge, 0.38, 86)]
     {
@@ -375,7 +378,7 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
         let mut track = Track::new(d);
         let mut events = Events::new();
         for step in 0..20 {
-            track.tick(&mut events, island, trees, d, d, f64::from(step) * TICK);
+            track.tick(&mut events, 0.5, island, trees, d, d, f64::from(step) * TICK);
         }
         assert_eq!(events.list.iter().filter(|p| p.cue == cue).count(), 1, "{cue:?}");
     };
@@ -540,7 +543,7 @@ fn habitats() {
         return;
     }
     let mut mixer = Mixer::new(bank(), 48_000);
-    let levels = Levels::read(assets()).unwrap();
+    let levels = ClientDefinitions::read(&assets().join("data")).unwrap().sound_mix;
     let stops = [
         (at("beach"), 10.0),
         (forest, 8.0),
@@ -577,9 +580,9 @@ fn island_flight() {
     let mut game = Game::new(assets()).unwrap();
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_SOUND_CAPTURE");
-    let levels = if recording.is_some() { Levels::read(assets()).unwrap() } else { Levels::default() };
+    let levels = if recording.is_some() { ClientDefinitions::read(&assets().join("data")).unwrap().sound_mix } else { PLAIN };
     let out = game.scene.island.info.cave.out;
-    let mut eye = Eye::new(out.x.atan2(-out.z));
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, out.x.atan2(-out.z));
     let mut count = [0; Cue::ALL.len()];
     let mut last = [usize::MAX; Cue::ALL.len()];
     let mut peak = 0.0f32;
@@ -699,7 +702,7 @@ fn pasture_sound_check() {
         .position;
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = Some(writer);
-    let levels = Levels::read(assets()).unwrap();
+    let levels = ClientDefinitions::read(&assets().join("data")).unwrap().sound_mix;
     let mut peak = 0.0f32;
     for tick in 0..960 {
         match tick {

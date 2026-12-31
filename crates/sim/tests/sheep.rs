@@ -3,19 +3,16 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
+use defs::{Definitions, Flock, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec2, DVec3, Vec3Swizzles};
 use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::sheep::{Doing, Kind, Sheep};
 use protocol::{Command, Order};
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation, Start};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
-
-fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    world::read_text(assets().join("data").join(name)).unwrap()
-}
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
@@ -25,22 +22,27 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        Land { trunks: Arc::new(Trunks::new(&island, &read("nature.ron"))), island }
+        Land { trunks: Arc::new(Trunks::new(&island, &world::nature::Nature::read(&assets().join("data")).unwrap())), island }
     });
     land.clone()
 }
 
-fn flocks() -> Flocks {
-    read("sheep.ron")
+fn defs() -> Definitions {
+    Definitions::read(&assets().join("data")).unwrap()
+}
+
+fn pasture(flock: &Flock) -> DVec2 {
+    DVec2::new(flock.pasture_east, flock.pasture_south)
 }
 
 /// Only with one of the flocks.
 fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
-    let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
-    let start = Start { mass: ADULT, place: "nest".into() };
-    let numbers = Numbers::read(&assets().join("data")).unwrap();
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { start, flocks, ..numbers })
+    let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.new_dragon = new_dragon;
+    numbers.flocks = vec![numbers.flocks[number]];
+    Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
 }
 
 fn order(command: Command) -> Order {
@@ -54,7 +56,7 @@ fn middle(all: &[Sheep]) -> DVec2 {
 /// Runs a test on every flock at the same time.
 fn each(test: impl Fn(usize) + Sync) {
     std::thread::scope(|s| {
-        (0..flocks().flocks.len()).for_each(|number| {
+        (0..defs().flocks.len()).for_each(|number| {
             _ = s.spawn({
                 let test = &test;
                 move || test(number)
@@ -85,7 +87,7 @@ fn overlap(all: &[Sheep]) -> usize {
 fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
     each(|number| {
         let mut sim = begin(number);
-        let flock = &flocks().flocks[number];
+        let flock = &defs().flocks[number];
         let first = sim.snapshot().sheep;
         let count = |kind| first.iter().filter(|sheep| sheep.kind == kind).count() as u32;
         assert_eq!([count(Kind::Ram), count(Kind::Ewe), count(Kind::Lamb)], [flock.rams, flock.ewes, flock.lambs]);
@@ -97,8 +99,8 @@ fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
                 stands_well(&now, number);
                 assert_eq!(overlap(&now), 0, "flock {number}");
                 for sheep in &now {
-                    let away = sheep.position.xz().distance(DVec2::from(flock.at));
-                    assert!(away < flock.roam + 6.0, "flock {number}: one is {away:.0} m away");
+                    let away = sheep.position.xz().distance(pasture(flock));
+                    assert!(away < flock.roam_metres + 6.0, "flock {number}: one is {away:.0} m away");
                     assert!(sheep.pace < 3.0 && sheep.doing != Doing::Flee);
                     grazing += u32::from(sheep.doing == Doing::Graze);
                     seen += 1;
@@ -157,7 +159,7 @@ fn a_flock_looks_up_at_a_dragon_runs_from_it_and_comes_back() {
 
         // And it leaves.
         sim.step(&[order(Command::Leave)]);
-        let (home, roam) = (DVec2::from(flocks().flocks[number].at), flocks().flocks[number].roam);
+        let (home, roam) = (pasture(&defs().flocks[number]), defs().flocks[number].roam_metres);
         let mut minutes = 0;
         loop {
             (0..60 * 60).for_each(|_| sim.step(&[]));
@@ -200,7 +202,7 @@ fn a_chased_flock_stays_on_dry_ground() {
         }
         println!("flock {number}: the fastest ran {fastest:.1} m/s, and {inside} of {seen} times two were in the same place");
         assert!(inside * 50 < seen);
-        assert!(fastest > 8.0 && fastest <= flocks().run + 0.01);
+        assert!(fastest > 8.0 && fastest <= defs().sheep_life.run_speed + 0.01);
     });
 }
 

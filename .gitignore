@@ -1,6 +1,11 @@
 # Build output. It normally goes to the folder in .cargo/config.toml.
 /target/
 
+# What Python keeps for itself.
+/ontology/.venv/
+.pytest_cache/
+.ruff_cache/
+
 # What Claude Code keeps for itself on this PC.
 /.claude/*.lock
 /.claude/settings.local.json
@@ -39,3 +44,6 @@ __pycache__/
 /art/trout/copperfin_trout_lod1.glb
 /art/trout/copperfin_trout_lod2.glb
 /art/trout/copperfin_trout_source.blend
+
+# Changes that the tune panel exported.
+/tuned.json

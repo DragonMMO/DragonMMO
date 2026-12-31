@@ -14,3 +14,16 @@
 *.mp4 binary
 *.flac binary
 *.ttf binary
+
+# Written by `uv run dragon-ontology build`.
+/CODEMAP.md linguist-generated=true
+/docs/RULES.md linguist-generated=true
+/docs/site/** linguist-generated=true
+/ontology/context.jsonld linguist-generated=true
+/assets/data/game.ron linguist-generated=true
+/assets/data/client.ron linguist-generated=true
+/crates/defs/src/generated.rs linguist-generated=true
+/crates/client/src/tuning.rs linguist-generated=true
+/crates/sim/src/components.rs linguist-generated=true
+/crates/sim/src/contracts.rs linguist-generated=true
+/crates/sim/src/schedule.rs linguist-generated=true

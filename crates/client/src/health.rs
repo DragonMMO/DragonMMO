@@ -6,7 +6,7 @@ use render::Tile;
 use crate::hints::{AMBER, WHITE};
 
 /// Below this the scales brighten and the opponent's line turns amber.
-const LOW: f32 = 0.3;
+const LOW: f32 = 0.3; // fixed: about two more bites
 const SCALES: usize = 10;
 
 #[derive(Debug, Default)]
@@ -22,6 +22,7 @@ pub struct Health {
 
 impl Health {
     /// Lets time pass. `life` goes from 0 to 1, and without one the line fades out.
+    // fixed: how softly the line comes, goes and shrinks
     pub fn follow(&mut self, life: Option<f32>, seconds: f32) {
         let hidden = self.share == 0.0;
         self.share = (self.share + if life.is_some() { seconds / 0.2 } else { -seconds / 0.6 }).clamp(0.0, 1.0);
@@ -52,6 +53,7 @@ impl Health {
     }
 
     /// Where the opponent's line begins and ends, and its colours.
+    // fixed: how clear its colours are
     fn parts(&self) -> Vec<([f32; 2], [f32; 4])> {
         let share = self.opacity();
         let color = |[r, g, b]: [f32; 3], clear: f32| [r, g, b, clear * share];
@@ -61,6 +63,7 @@ impl Health {
     }
 
     /// Pixels: where the middle of its upper edge is, and its width and height.
+    // fixed: how wide its edge is
     pub fn draw(&self, [x, y]: [f32; 2], [width, height]: [f32; 2]) -> Vec<Tile> {
         let share = self.opacity();
         if share <= 0.0 {

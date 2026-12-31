@@ -36,17 +36,17 @@ So the physics would have fit. The first three reasons count more.
 - **Dodge** with the left mouse button. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
 - **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
 - **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
-- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, a full dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
+- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, and up to 56 in the fastest dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
 - **On the screen** ten red scales above the [hotbar](8-style.md#ui) show your health, and a thin line above the opponent shows theirs. Each scale holds 10 health, so a 15-point bite takes one and a half scales. Yours are only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
 
-All numbers are in `assets/data/combat.ron`, and F5 reads them again.
+All numbers are in `ontology/data/dragon/combat.jsonld`. F8 changes them while the game runs.
 
 ### Opponents
 
-An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire yet. How it thinks is in `assets/data/minds.ron`.
+An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire yet. How it thinks is in `ontology/data/dragon/minds.jsonld`.
 
-`O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
+`O` calls one, as heavy as you, to where you look, and `L` sends it away. Both keys are for testing, so only builds with the feature `developer` have them. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
 ### What fights look like in numbers
 
@@ -83,11 +83,11 @@ Suggestions, in this order. None of them is decided.
 | Question | How it is now, or a suggestion |
 |---|---|
 | Does the loser die? What does that cost? | Nobody dies now. Open, together with the [nest](7-decisions.md#open) |
-| Should a hatchling be able to beat an adult? | Not now. Raising `limits` and lowering `weight` changes that |
+| Should a hatchling be able to beat an adult? | Not now. Lowering `weightCounts` and `weightMost`, and raising `weightLeast`, changes that |
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |
-| Why put dodge on the left mouse button? | It leaves the fingers on A and D free to choose the direction. The moves in their slots are in `keys.rs` |
+| Why put dodge on the left mouse button? | It leaves the fingers on A and D free to choose the direction. What is in each slot is in `ontology/data/client/words.jsonld` |
 | How much harm does a fireball do? | Only its place on the hotbar exists. Like all attacks it needs a damage, a reach and a cooldown |
 
 ## Where it is
@@ -95,9 +95,9 @@ Suggestions, in this order. None of them is decided.
 | Part | Home |
 |---|---|
 | How a body bites, dodges and flinches | `flight/src/strike.rs` |
-| Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
-| Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
+| Who hits whom, damage, health, burning | the systems `aim`, `meet` and `scorch`, with `sim/src/combat.rs` and `ontology/data/dragon/combat.jsonld` |
+| Minds of opponents | the system `decide`, with `sim/src/minds.rs` and `ontology/data/dragon/minds.jsonld` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
-| Keys, moves in their slots, what works right now, and how that looks | `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
+| Keys, moves in their slots, what works right now, and how that looks | `ontology/data/client`, and `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
 | Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |

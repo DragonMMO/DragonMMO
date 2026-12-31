@@ -3,7 +3,7 @@
 use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, CHEST, HATCHLING, SKULL, TAIL};
 use flight::pilot::unit;
-use flight::strike::{LUNGES, REACHES, SLIPS, SNAPS, WINDS};
+use flight::strike::REACHES;
 use flight::{Anatomy, Around, Dragon, Floor, Intent, Mark, Mode, Poses, Steer};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
@@ -21,6 +21,7 @@ impl Around for Plain {
 }
 
 struct Trial {
+    biting: defs::Biting,
     poses: Poses,
     anatomy: Anatomy,
     dragon: Dragon,
@@ -31,13 +32,14 @@ struct Trial {
 
 impl Trial {
     fn new(share: f32, high: Option<f32>) -> Self {
-        let poses = ron::from_str::<Poses>(include_str!("../../../assets/data/poses.ron")).unwrap().check().unwrap();
+        let numbers = defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap();
+        let (biting, poses) = (numbers.biting, Poses::new(&numbers));
         let anatomy = Anatomy::new(share * ADULT);
         let dragon = match high {
             Some(high) => Dragon::flying(DVec3::Y * f64::from(high), NORTH * (7.0 * unit(&anatomy)), Quat::IDENTITY),
             None => Dragon::standing(&anatomy, DVec3::ZERO, NORTH),
         };
-        let mut trial = Self { poses, anatomy, dragon, quick: 0.0, turns: 0.0 };
+        let mut trial = Self { biting, poses, anatomy, dragon, quick: 0.0, turns: 0.0 };
         trial.go(3.0, &Intent::default());
         (trial.quick, trial.turns) = (0.0, 0.0);
         trial
@@ -46,8 +48,8 @@ impl Trial {
     fn tick(&mut self, intent: &Intent) {
         let steer = Steer { aim: NORTH, ahead: if self.dragon.mode == Mode::Air { 1.0 } else { 0.0 }, ..Default::default() };
         let before = self.dragon.pose();
-        let goal = steer.goal(&self.dragon, &self.anatomy);
-        self.dragon.fights(&self.anatomy, intent);
+        let goal = steer.goal(&self.dragon, &self.anatomy, &self.poses.feel);
+        self.dragon.fights(&self.biting, &self.poses.dodging, &self.anatomy, intent);
         self.dragon.soar(&self.anatomy, &self.poses, &Plain, &goal);
         let now = self.dragon.pose();
         let each = self.anatomy.pace / DT;
@@ -100,9 +102,10 @@ fn a_bite_goes_where_it_should() {
                 }
             };
             // One short press is enough.
+            let both = trial.biting.winds_up + trial.biting.lunges;
             bite(&mut trial, true, 0.1);
             assert!(trial.dragon.fight.winds());
-            bite(&mut trial, false, WINDS + LUNGES + 0.3);
+            bite(&mut trial, false, both + 0.3);
             println!("{share:.2} to {off}: {nearest:.2} sizes away, joints {:.1}, mouth {opened:.2}", trial.quick);
             assert!(nearest < 0.45, "{share} of an adult misses {off} by {nearest:.2} sizes");
             assert!(opened > 0.8 && trial.quick < 9.0, "{opened} {}", trial.quick);
@@ -130,7 +133,7 @@ fn a_snap_throws_it_aside() {
             calm.paces(1.0, &Intent::default());
             let far = (trial.dragon.position - calm.dragon.position).as_vec3().dot(way) / size;
             println!("{share:.2} {way}: {far:.2} sizes in its pace, joints {:.1}, body {:.1}", trial.quick, trial.turns);
-            assert!(far > 0.5 * SNAPS && far < 1.2 * SNAPS, "{far}");
+            assert!(far > 0.5 * trial.poses.dodging.dodge_speed && far < 1.2 * trial.poses.dodging.dodge_speed, "{far}");
             assert!(trial.quick < 9.0 && trial.turns < 6.0, "{} {}", trial.quick, trial.turns);
             assert!(trial.dragon.reserve < strength - 0.04);
             trial.paces(9.0, &Intent::default());
@@ -145,16 +148,24 @@ fn a_snap_throws_it_aside() {
 fn a_snap_slips_away_for_a_moment() {
     for share in SHARES {
         let mut trial = Trial::new(share, Some(300.0));
-        assert!(!trial.dragon.fight.slips(&trial.anatomy));
+        assert!(!trial.dragon.fight.slips(&trial.poses.dodging, &trial.anatomy));
         trial.tick(&Intent { snap: Some(Vec3::X), ..Default::default() });
-        trial.paces(SLIPS - 0.15, &Intent::default());
-        assert!(trial.dragon.fight.slips(&trial.anatomy));
+        trial.paces(trial.poses.dodging.dodge_safe - 0.15, &Intent::default());
+        assert!(trial.dragon.fight.slips(&trial.poses.dodging, &trial.anatomy));
         trial.paces(0.3, &Intent::default());
-        assert!(!trial.dragon.fight.slips(&trial.anatomy) && !trial.dragon.fight.snaps());
+        assert!(!trial.dragon.fight.slips(&trial.poses.dodging, &trial.anatomy) && !trial.dragon.fight.snaps());
     }
 }
 
 /// Whoever is bitten flinches, but flies on exactly as before.
+/// The build refuses such numbers, but the tune panel can set them one after the other.
+#[test]
+fn whoever_has_not_dodged_can_be_bitten_whatever_the_numbers_are() {
+    let mut trial = Trial::new(1.0, Some(500.0));
+    trial.poses.dodging.dodge_safe = 2.0 * trial.poses.dodging.dodge_again;
+    assert!(!trial.dragon.fight.slips(&trial.poses.dodging, &trial.anatomy));
+}
+
 #[test]
 fn a_bite_never_changes_where_somebody_flies() {
     for share in SHARES {

@@ -1,0 +1,113 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:KeyPose_Glide", "@type": "dragon:KeyPose",
+      "summary": "Wings that carry it at its usual speed. The other poses are compared with this one.",
+      "poseName": "Glide",
+      "wings": {"up": 5.0, "pitch": 2.0, "tip": -2.0, "hand": 3.0, "elbow": 0.95, "open": 1.0, "tail": 2.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Slow", "@type": "dragon:KeyPose",
+      "summary": "As slow as wings can carry it.",
+      "poseName": "Slow",
+      "wings": {"up": 9.0, "back": -9.0, "pitch": 6.0, "hand": 5.0, "elbow": 1.0, "open": 1.0, "nose": 4.0, "tail": -6.0, "legs": 0.12}
+    },
+    {
+      "@id": "dragon:KeyPose_Fast", "@type": "dragon:KeyPose",
+      "summary": "Faster than it can fly level.",
+      "poseName": "Fast",
+      "wings": {"up": 1.0, "back": 17.0, "tip": -2.0, "hand": -4.0, "elbow": 0.7, "open": 0.8, "tail": 1.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Dive", "@type": "dragon:KeyPose",
+      "summary": "A dive with wings that are half closed.",
+      "poseName": "Dive",
+      "wings": {"up": -2.0, "back": 30.0, "pitch": -2.0, "hand": -8.0, "elbow": 0.42, "open": 0.48}
+    },
+    {
+      "@id": "dragon:KeyPose_Stoop", "@type": "dragon:KeyPose",
+      "summary": "A fall with closed wings, like a falcon.",
+      "poseName": "Stoop",
+      "wings": {"up": -29.0, "back": 50.0, "pitch": -11.0, "hand": -8.0, "elbow": 0.04, "open": 0.03}
+    },
+    {
+      "@id": "dragon:KeyPose_Pull", "@type": "dragon:KeyPose",
+      "summary": "Pulls out of a dive with all that its wings can carry.",
+      "poseName": "Pull",
+      "wings": {"up": 15.0, "back": -9.0, "pitch": 9.0, "tip": 3.0, "hand": 9.0, "elbow": 1.0, "open": 1.0, "nose": 9.0, "tail": -9.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Brake", "@type": "dragon:KeyPose",
+      "summary": "Stops in the air.",
+      "poseName": "Brake",
+      "wings": {"up": 24.0, "back": -20.0, "pitch": 26.0, "tip": 4.0, "hand": -4.0, "elbow": 0.97, "open": 1.0, "nose": 17.0, "tail": -18.0, "legs": 0.75}
+    },
+    {
+      "@id": "dragon:KeyPose_Hover", "@type": "dragon:KeyPose",
+      "summary": "Stands in the air: the body hangs below the wings, and they beat ahead and back.",
+      "poseName": "Hover",
+      "wings": {"up": 10.0, "back": -10.0, "pitch": 8.0, "tip": 2.0, "elbow": 1.0, "open": 1.0, "nose": 32.0, "tail": -20.0, "legs": 0.55}
+    },
+    {
+      "@id": "dragon:KeyPose_Sinks", "@type": "dragon:KeyPose",
+      "summary": "The wing on the inside of a turn.",
+      "poseName": "Sinks",
+      "wings": {"up": -7.0, "back": 7.0, "pitch": -7.0, "tip": -8.0, "hand": -4.0, "elbow": 0.8, "open": 0.9, "tail": 2.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Rises", "@type": "dragon:KeyPose",
+      "summary": "The wing on the outside of a turn.",
+      "poseName": "Rises",
+      "wings": {"up": 11.0, "back": -5.0, "pitch": 9.0, "tip": 7.0, "hand": 7.0, "elbow": 1.0, "open": 1.0, "tail": 2.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Folded", "@type": "dragon:KeyPose",
+      "summary": "On the ground, with closed wings.",
+      "poseName": "Folded",
+      "wings": {"up": -31.0, "back": 51.0, "pitch": -12.0, "hand": -8.0}
+    },
+    {
+      "@id": "dragon:KeyPose_Ready", "@type": "dragon:KeyPose",
+      "summary": "On the ground, with wings that are ready for a leap.",
+      "poseName": "Ready",
+      "wings": {"up": 56.0, "back": -6.0, "pitch": 5.0, "hand": -6.0, "elbow": 0.92, "open": 0.95}
+    },
+    {
+      "@id": "dragon:KeyPose_Halt", "@type": "dragon:KeyPose",
+      "summary": "Wings that brake after a landing.",
+      "poseName": "Halt",
+      "wings": {"up": 34.0, "back": -8.0, "pitch": 24.0, "tip": 4.0, "hand": -4.0, "elbow": 0.95, "open": 1.0}
+    },
+    {
+      "@id": "dragon:TheWingbeat", "@type": "dragon:Wingbeat",
+      "summary": "Six moments, with the push in the first half and the way back in the second.",
+      "moments": [
+        {"at": 0.0, "wings": {"up": 52.0, "back": 2.0, "pitch": 3.0, "tip": -2.0, "hand": 2.0, "elbow": 0.95, "open": 0.97}},
+        {"at": 0.22, "wings": {"up": 13.0, "back": -7.0, "pitch": -5.0, "tip": -14.0, "hand": 9.0, "elbow": 1.0, "open": 1.0, "tail": -3.0}},
+        {"at": 0.44, "wings": {"up": -30.0, "back": -13.0, "pitch": -2.0, "tip": -6.0, "hand": 1.0, "elbow": 0.97, "open": 1.0, "tail": 1.0}},
+        {"at": 0.58, "wings": {"up": -22.0, "pitch": 8.0, "tip": 6.0, "hand": -20.0, "elbow": 0.76, "open": 0.9, "tail": 5.0}},
+        {"at": 0.73, "wings": {"up": 6.0, "back": 13.0, "pitch": 11.0, "tip": 8.0, "hand": -28.0, "elbow": 0.56, "open": 0.74, "tail": 6.0}},
+        {"at": 0.88, "wings": {"up": 39.0, "back": 11.0, "pitch": 8.0, "tip": 4.0, "hand": -15.0, "elbow": 0.72, "open": 0.82, "tail": 3.0}}
+      ],
+      "passesAt": 0.73,
+      "gives": 7.0,
+      "heaves": 0.16
+    },
+    {
+      "@id": "dragon:TheYouth", "@type": "dragon:Youth",
+      "summary": "Quick, high steps with a spring in them, head and tail up, and curious.",
+      "stepsFaster": 1.28,
+      "liftsFeet": 2.0,
+      "standsLonger": 0.9,
+      "sways": 1.5,
+      "turnsFaster": 1.35,
+      "springs": 0.055,
+      "holdsHigher": 13.0,
+      "looksAround": 1.0,
+      "beatsFaster": 1.14,
+      "heavesMore": 1.3,
+      "rollsFaster": 1.8
+    }
+  ]
+}

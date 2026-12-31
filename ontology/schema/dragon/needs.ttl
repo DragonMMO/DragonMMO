@@ -1,0 +1,93 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What a dragon needs to live well.
+
+dragon:Diet a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheDiet" ;
+    dragon:single true ;
+    dragon:fields ( dragon:fullBellyMinutes dragon:workCosts dragon:bellyHolds dragon:rawIsWorth dragon:toastedIsWorth dragon:burntIsWorth dragon:hungryBelow dragon:starvingStrength dragon:beginsFed dragon:beginsWatered dragon:fullDrinkMinutes dragon:fireDries dragon:drinkSeconds ) ;
+    rdfs:comment "How food and water fill a dragon, how fast it uses them up, and what hunger does to it." .
+
+dragon:fullBellyMinutes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Minutes ; dragon:moreMeans "the dragon gets hungry more slowly" ;
+    rdfs:comment "How long a full belly lasts an adult at rest. Smaller dragons need more for their size." .
+
+dragon:workCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "hard work makes hungry and thirsty faster" ;
+    rdfs:comment "How much more food and water a dragon uses with all its strength, on top of what it uses at rest." .
+
+dragon:bellyHolds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it takes more sheep to fill a dragon" ;
+    rdfs:comment "The meat that fills a dragon, as a share of its own weight." .
+
+dragon:rawIsWorth a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "eating raw meat fills more" ;
+    rdfs:comment "What a kilogram of raw meat is worth." .
+
+dragon:toastedIsWorth a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "toasting a sheep first pays more" ;
+    rdfs:comment "What a kilogram of meat is worth that is well done." .
+
+dragon:burntIsWorth a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "burning a sheep costs less" ;
+    rdfs:comment "What a kilogram of burnt meat is worth." .
+
+dragon:hungryBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "hunger begins to slow a dragon down earlier" ;
+    rdfs:comment "How full a dragon is when hunger begins to count: from here on down its strength comes back more slowly." .
+
+dragon:starvingStrength a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "an empty belly slows a dragon down less" ;
+    rdfs:comment "How fast strength still comes back with an empty belly, as a share of the usual." .
+
+dragon:beginsFed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a new dragon can wait longer with its first meal" ;
+    rdfs:comment "How full a new dragon is." .
+
+dragon:beginsWatered a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a new dragon can wait longer until it drinks" ;
+    rdfs:comment "How much water a new dragon has." .
+
+dragon:fullDrinkMinutes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Minutes ; dragon:moreMeans "the dragon gets thirsty more slowly" ;
+    rdfs:comment "How long a full drink lasts an adult at rest." .
+
+dragon:fireDries a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "breathing fire makes thirsty faster" ;
+    rdfs:comment "The share of its water that a dragon uses in a second at full flame, besides the usual." .
+
+dragon:drinkSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Diet ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "drinking takes longer" ;
+    rdfs:comment "How long an empty dragon has to have its lips in fresh water until it has drunk enough." .

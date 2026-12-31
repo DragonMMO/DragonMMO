@@ -1,6 +1,10 @@
 //! Films a duel through the camera of the player, with everything on the screen. A mind flies for the player, or the
 //! player only stands in that place and looks ahead.
 //! Run it from the project folder: cargo run --release -p tools --example duel -- duel.mp4 [seconds] [number] [place]
+
+// The modules of the client know the feature `developer`, and this program doesn't have it.
+#![allow(unexpected_cfgs)]
+
 #[path = "../../client/src/abilities.rs"]
 mod abilities;
 #[path = "../../client/src/arrow.rs"]
@@ -24,6 +28,9 @@ mod keys;
 #[allow(dead_code)]
 #[path = "../../client/src/symbols.rs"]
 mod symbols;
+#[allow(dead_code)]
+#[path = "../../client/src/tuning.rs"]
+mod tuning;
 
 use std::error::Error;
 use std::io::Write;
@@ -31,13 +38,14 @@ use std::path::Path;
 use std::process::Stdio;
 use std::sync::Arc;
 
+use defs::Definitions;
 use dragon_core::{PlayerId, TICK};
 use flight::{Anatomy, Mind};
 use glam::DVec3;
 use protocol::{Command, Order, Steer};
 use render::{Frame, Renderer, Scene};
 use rig::{Motion, Rig};
-use sim::{Flocks, Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -52,12 +60,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let number = words.get(2).map_or(Ok(0), |word| word.parse::<u32>())?;
     let assets = Path::new("assets");
     let island = Arc::new(Island::load(&assets.join("island"))?);
-    let nature: world::nature::Nature = world::read_text(assets.join("data/nature.ron"))?;
+    let nature: world::nature::Nature = world::nature::Nature::read(&assets.join("data"))?;
     let land = Land { island: island.clone(), trunks: Arc::new(Trunks::new(&island, &nature)) };
-    let mut numbers = Numbers::read(&assets.join("data"))?;
-    let (weather, mass) = (numbers.weather.clone(), numbers.start.mass);
-    numbers.flocks = Flocks { flocks: Vec::new(), ..numbers.flocks };
-    let mut sim = Simulation::new(land, Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?)), numbers);
+    let mut numbers = Definitions::read(&assets.join("data"))?;
+    let client = tuning::ClientDefinitions::read(&assets.join("data"))?;
+    let (weather, mass) = (numbers.weather, numbers.new_dragon.new_mass);
+    numbers.flocks = Vec::new();
+    let mut sim = Simulation::new(land, Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?)), numbers.clone());
     let order = |command| Order { player: ME, command };
     let place = words.get(3);
     let at = island.place(place.map_or("meadow", |place| place.as_str())).ok_or("There is no such place")?;
@@ -70,7 +79,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let scene = Scene { island: island.clone(), nature: nature.into() };
     let mut renderer = Renderer::for_pictures(SIZE, assets, &scene, render::Quality::High.into())?;
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
-    let (mut eye, mut duel, mut bar) = (eye::Eye::new(0.0), duel::Duel::default(), hotbar::Hotbar::default());
+    let keys = keys::Keys::new(&client);
+    let rules = abilities::Rules::of(&client, &numbers);
+    let mut eye = eye::Eye::new(client.camera_feel, numbers.aiming, 0.0);
+    let (mut duel, mut bar) = (duel::Duel::new(client.hint_times), hotbar::Hotbar::new(&client));
     let mut motions = std::collections::HashMap::new();
     let mut encoder = std::process::Command::new("ffmpeg")
         .args(
@@ -110,7 +122,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let foe = duel::Duel::foe(me, &shown);
         let followed = eye::Followed::new(me);
         duel.follow(me, foe, TICK as f32);
-        let states = me.map(|me| (me, abilities::states(me, &shown, &keys::MOVES, None, 1.0)));
+        let states = me.map(|me| (me, abilities::states(&rules, &keys.slots, me, &shown, None, 1.0)));
         bar.follow(states.as_ref(), TICK as f32);
         eye.watch(foe.map(|foe| foe.pose.position), duel.shake);
         eye.follow(None, &followed, TICK as f32);
@@ -119,7 +131,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         arrow.follow(&camera, SIZE[0] as f32 / SIZE[1] as f32, target, TICK as f32);
         let flies = me.is_some_and(|me| me.pose.mode == protocol::Mode::Air);
         let near = target.is_some_and(|target| target.far < 40.0);
-        duel.hint(arrow.lost(), eye.looks_around(), flies && near, keys::key_of(&keys::MOVES, keys::Ability::Dodge));
+        duel.hint(arrow.lost(), eye.looks_around(), flies && near, keys.key_of(tuning::AbilityName::Dodge));
         // Somebody reads that, and does it.
         if place.is_some() && tick == 11 * 60 {
             eye.look_around(true);

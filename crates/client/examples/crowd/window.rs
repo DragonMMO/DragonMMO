@@ -20,7 +20,7 @@ use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use crate::eye::{Eye, Followed};
 use crate::game::{self, Game};
-use crate::keys::Held;
+use crate::keys::{Held, Keys};
 use crate::sound::Audio;
 use crate::{DRAWN, View, behind, orders};
 
@@ -188,14 +188,14 @@ impl Open {
         let size = window.inner_size();
         let scene = &crowd.game.scene;
         let renderer = Renderer::for_window(window.clone(), [size.width, size.height], wish.assets, scene, wish.quality.into())?;
-        let audio = Audio::new(wish.assets, game::data_folder().ok());
+        let audio = Audio::new(wish.assets, crowd.game.defs.sound_mix, game::data_folder().ok());
         Ok(Self {
             window,
             renderer,
-            crowd,
             audio,
-            eye: eye(wish.view),
-            held: Held::default(),
+            eye: eye(&crowd.game, wish.view),
+            held: Held::new(Arc::new(Keys::new(&crowd.game.defs))),
+            crowd,
             camera: DVec3::ZERO,
             looking: false,
             waits: true,
@@ -224,7 +224,7 @@ impl Open {
             KeyCode::Escape => self.look(false),
             KeyCode::KeyB => {
                 wish.view = if wish.view == View::All { View::Player } else { View::All };
-                self.eye = eye(wish.view);
+                self.eye = eye(&self.crowd.game, wish.view);
                 self.renderer.cut();
             }
             KeyCode::KeyF => self.eye.free = if self.eye.free.is_some() { None } else { Some(self.camera) },
@@ -323,8 +323,8 @@ impl Open {
 }
 
 /// Looks north, the way they fly.
-fn eye(view: View) -> Eye {
-    let mut eye = Eye::new(0.0);
+fn eye(game: &Game, view: View) -> Eye {
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     if view == View::All {
         eye.pitch = -0.24;
     }
