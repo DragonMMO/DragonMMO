@@ -62,3 +62,33 @@ dragon:Saves1 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 1 ;
 dragon:Game3 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 3 ;
     dragon:statement "Fire goes on by itself only a little. What burns down is what a dragon wanted to burn." ;
     dragon:enforcedBy "Shape" .
+
+dragon:Game4 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 4 ;
+    dragon:statement "Sheep give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home." ;
+    dragon:enforcedBy "Shape" .
+
+dragon:Game5 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 5 ;
+    dragon:statement "No wind moves a dragon. The weather is only there to see." ;
+    dragon:why "A dragon goes where the player steers it, and nowhere else." ;
+    dragon:enforcedBy "Check" , "Test" ;
+    dragon:heldIn "crates/sim/tests/headless.rs::no_wind_carries_a_dragon" .
+dragon:Game6 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 6 ;
+    dragon:statement "Every flock has a pasture of its own, on dry land that sheep can walk on." ;
+    dragon:enforcedBy "Check" , "Test" ;
+    dragon:heldIn "crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture" .
+
+dragon:Systems5 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 5 ;
+    dragon:statement "There is no \"the player\" in the simulation. There are dragons, and some of them are controlled by a player." ;
+    dragon:why "Several players have to work today, for playing together later." ;
+    dragon:enforcedBy "Check" , "Test" ;
+    dragon:heldIn "crates/sim/tests/headless.rs::two_players_move_their_own_dragons" .
+dragon:Systems6 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 6 ;
+    dragon:statement "The same orders give the same world." ;
+    dragon:why "Recordings, replays and tests rely on it." ;
+    dragon:enforcedBy "Test" ;
+    dragon:heldIn "crates/sim/tests/headless.rs::the_same_commands_give_the_same_world" .
+
+dragon:Saves2 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 2 ;
+    dragon:statement "A world goes on after a save as if nothing had happened, also in the middle of a hunt, a flight or a breath." ;
+    dragon:enforcedBy "Test" ;
+    dragon:heldIn "crates/sim/tests/headless.rs::a_save_continues_exactly" , "crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly" , "crates/sim/tests/sheep.rs::a_save_in_the_middle_of_a_flight_continues_exactly" , "crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly" .

@@ -4,7 +4,7 @@
 //! can measure what it touches, and it does as little as it can.
 
 use bevy_ecs::prelude::*;
-use defs::{Diet, NewDragon};
+use defs::{Diet, Hunting, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::DVec3;
 use flight::{Anatomy, Style};
@@ -12,8 +12,7 @@ use protocol::{Command, Order};
 
 use crate::body::{Body, put};
 use crate::breath::Jet;
-use crate::components::{BreathReserve, Clock, Intent, Needs, NextId, Orders};
-use crate::hunt::Hunt;
+use crate::components::{BreathReserve, Clock, Hunt, Intent, Needs, NextId, Orders};
 use crate::{Id, Land, Pilot};
 
 pub(crate) fn run(world: &mut World) {
@@ -38,7 +37,8 @@ fn follow(world: &mut World, order: &Order) {
             let before = world.get::<Intent>(own).is_some_and(|intent| intent.hunts);
             // Also if the key comes up again in the same tick.
             if *on && !before {
-                change::<Hunt>(world, own, Hunt::press);
+                let rules = *world.resource::<Hunting>();
+                change::<Hunt>(world, own, |hunt| hunt.press(&rules));
             }
             change::<Intent>(world, own, |intent| intent.hunts = *on);
         }

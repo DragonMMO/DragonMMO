@@ -1,0 +1,32 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How dragons choose what to catch.
+
+dragon:HuntingShape a sh:NodeShape ;
+    sh:targetClass dragon:Hunting ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:seesWithin ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:nearWidens ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:leavesBeyond ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:reachFlying ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:reachOnFoot ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:snapsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawsNotice ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:farCosts ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:keepsPrey ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:doneAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:tapSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:eatsAfterSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:tossPause ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 20.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:HuntEndsRule a sh:NodeShape ;
+    sh:targetClass dragon:Hunting ;
+    sh:message "A hunt must not end where it could begin, or it would flicker: seesWithin is less than leavesBeyond." ;
+    sh:property [ sh:path dragon:seesWithin ; sh:lessThan dragon:leavesBeyond ] .

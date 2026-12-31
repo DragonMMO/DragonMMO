@@ -8,8 +8,7 @@ use dragon_core::{TICK, smoothstep};
 use crate::Land;
 use crate::body::Body;
 use crate::breath::{Mouth, meets, within};
-use crate::components::{BreathReserve, Intent};
-use crate::hunt::Hunt;
+use crate::components::{BreathReserve, Hunt, Intent};
 
 pub(crate) fn run(
     (land, fire, aiming): (Res<Land>, Res<FireBreath>, Res<Aiming>),
@@ -28,7 +27,7 @@ pub(crate) fn run(
         let step = dt / (fire.begins_seconds * pace);
         let strength = (breath.flame.length() + if wants { step } else { -step }).clamp(0.0, 1.0);
         let change = if wants { -strength / fire.fuel_seconds } else { 1.0 / fire.refill_seconds };
-        breath.left = (breath.left + change * dt / pace).clamp(0.0, 1.0);
+        breath.fuel = (breath.fuel + change * dt / pace).clamp(0.0, 1.0);
         let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
         // It bends towards the sheep that the player looks at.
         let bends = hunt.sees.map_or(Vec3::ZERO, |(at, velocity)| {

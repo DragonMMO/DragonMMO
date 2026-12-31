@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub struct Definitions {
     /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
     pub aiming: Aiming,
+    /// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
+    pub carcass: Carcass,
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
     pub diet: Diet,
     /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
@@ -15,14 +17,25 @@ pub struct Definitions {
     pub fire_breath: FireBreath,
     /// How fire goes on by itself, through grass and trees.
     pub fire_spread: FireSpread,
+    /// A flock and its pasture.
+    pub flocks: Vec<Flock>,
+    /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
+    pub hunting: Hunting,
     /// The dragon that a new player gets.
     pub new_dragon: NewDragon,
+    /// How fire turns a sheep into a better meal, and into a worse one.
+    pub roasting: Roasting,
+    /// One kind of sheep. There is one entry for each name, in the order of the names.
+    pub sheep_kinds: Vec<SheepKind>,
+    /// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
+    /// may come closer, and faster ones seem nearer.
+    pub sheep_life: SheepLife,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
     pub weather: Weather,
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "e227b0c973f5b23e";
+pub const FINGERPRINT: &str = "d84dbb2b7fbe9cd1";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -42,6 +55,18 @@ impl GroundKind {
     pub const ALL: [Self; 8] = [Self::Grass, Self::Moss, Self::Soil, Self::Mud, Self::Pebbles, Self::Sand, Self::Rock, Self::Earth];
 }
 
+/// The kinds of sheep. Saves and messages know them by their place in this list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum SheepKindName {
+    Ram,
+    Ewe,
+    Lamb,
+}
+
+impl SheepKindName {
+    pub const ALL: [Self; 3] = [Self::Ram, Self::Ewe, Self::Lamb];
+}
+
 /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,6 +75,38 @@ pub struct Aiming {
     /// How far the middle of the picture is below the way that the dragon flies. With more of it, the camera looks down
     /// on the dragon more, and what is in the middle of the picture is farther below its flight.
     pub looks_below_flight: f32,
+}
+
+/// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Carcass {
+    /// How long one still kicks in a paw. In the jaws it is half of that. With more of it, a caught sheep kicks for
+    /// longer.
+    pub struggle_seconds: f32,
+    /// How fast one hits the ground when that kills it. With more of it, sheep survive higher falls.
+    pub deadly_speed: f32,
+    /// How long a dead one stays where it is. With more of it, dead sheep lie there for longer.
+    pub rot_seconds: f32,
+    /// How fast one swings that hangs in a paw. With more of it, a sheep in a paw swings faster.
+    pub paw_swings: f32,
+    /// How soon that swinging stops. With more of it, a sheep in a paw stops swinging sooner.
+    pub paw_calms: f32,
+    /// How fast one swings that hangs in the jaws. With more of it, a sheep in the jaws follows the head faster.
+    pub jaws_swing: f32,
+    /// How soon that swinging stops. With more of it, a sheep in the jaws stops swinging sooner.
+    pub jaws_calm: f32,
+    /// How quickly one slides to where it hangs well. With more of it, a sheep slides into its place in a paw faster.
+    pub settles_quickly: f32,
+    /// How much the air pushes one back that hangs in a paw. With more of it, a carried sheep trails behind more in
+    /// fast flight.
+    pub trails_in_wind: f32,
+    /// How hard the ground stops one that slides over it. With more of it, a sheep that falls slides less far.
+    pub ground_holds: f32,
+    /// How long one lies there that lived through its fall, before it runs. With more of it, a sheep that was dropped
+    /// lies there for longer.
+    pub gets_up_seconds: f32,
 }
 
 /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
@@ -198,6 +255,73 @@ pub struct FireSpread {
     pub drop_turns: u32,
 }
 
+/// A flock and its pasture.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Flock {
+    /// Where the middle of the pasture is, from the middle of the island. With more of it, the pasture is farther to
+    /// the east.
+    pub pasture_east: f64,
+    /// Where the middle of the pasture is, from the middle of the island. With more of it, the pasture is farther to
+    /// the south.
+    pub pasture_south: f64,
+    /// How far from there the sheep graze. With more of it, the flock spreads over more land.
+    pub roam_metres: f64,
+    /// How many rams the flock has when it is complete. With more of it, there are more rams.
+    pub rams: u32,
+    /// How many ewes the flock has when it is complete. With more of it, there are more ewes.
+    pub ewes: u32,
+    /// How many lambs the flock has when it is complete. With more of it, there are more lambs.
+    pub lambs: u32,
+}
+
+/// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Hunting {
+    /// How near a sheep has to be to where the player looks. With more of it, a dragon goes for sheep farther from the
+    /// middle of the picture.
+    pub sees_within: f32,
+    /// How much wider that is for a sheep right in front of the dragon, because close things are hard to keep in view.
+    /// With more of it, sheep close by are easier to pick.
+    pub near_widens: f32,
+    /// How far the player has to look away to end a hunt on foot. With more of it, a hunt on foot goes on although the
+    /// player looks elsewhere.
+    pub leaves_beyond: f32,
+    /// How far away a sheep may be while the dragon flies. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, a dragon picks sheep from farther away in the air.
+    pub reach_flying: f32,
+    /// How far away a sheep may be while the dragon walks. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, a dragon picks sheep from farther away on the ground.
+    pub reach_on_foot: f32,
+    /// How near a falling sheep has to be to come before all others. In Sizes: lengths of the dragon's trunk, so the
+    /// same number fits every age. An adult's is 1.7 m. With more of it, a dragon snaps after falling sheep from
+    /// farther away.
+    pub snaps_within: f32,
+    /// How near a sheep has to be for open claws to reckon with it. In Sizes: lengths of the dragon's trunk, so the
+    /// same number fits every age. An adult's is 1.7 m. With more of it, open claws reach for sheep earlier.
+    pub claws_notice: f32,
+    /// What a sheep at the edge of its reach costs when it chooses, compared with radians. With more of it, a dragon
+    /// prefers what is near to what is in the middle of the picture.
+    pub far_costs: f32,
+    /// How much better another sheep has to be. With more of it, a dragon changes its mind less often.
+    pub keeps_prey: f32,
+    /// How far toasted a sheep is when the breath no longer bends towards it. Well done is one. With more of it, the
+    /// breath still helps with aiming at toasted sheep.
+    pub done_at: f32,
+    /// How long a short press of the key counts. With more of it, a short press of the key counts for longer.
+    pub tap_seconds: f32,
+    /// How long after a catch the dragon eats if the player still holds the key. With more of it, there is more time to
+    /// let go of the key and carry the sheep.
+    pub eats_after_seconds: f32,
+    /// How long a dragon leaves alone what it has just let go of. In Paces: the dragon's own time, so the same number
+    /// fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a dragon waits longer before
+    /// it snaps after what it tossed.
+    pub toss_pause: f32,
+}
+
 /// The dragon that a new player gets.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -208,6 +332,147 @@ pub struct NewDragon {
     pub new_mass: f32,
     /// Where on the island it appears. An adult doesn't fit into the nest.
     pub appears_at: String,
+}
+
+/// How fire turns a sheep into a better meal, and into a worse one.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Roasting {
+    /// How long one has to be in the middle of the fire until it is well done. After twice that it is burnt. With more
+    /// of it, it takes longer to toast a sheep, and also to burn it.
+    pub roast_seconds: f32,
+    /// How many fresh drops it takes to toast at about two thirds of the full pace. With more of it, a few drops of
+    /// fire toast more slowly.
+    pub full_heat: f32,
+    /// How hot it is between the teeth of a dragon that breathes fire, counted in drops. With more of it, a sheep
+    /// between the teeth is toasted faster.
+    pub jaws_heat: f32,
+    /// How hot burning grass is, counted in drops. That alone never burns a meal. With more of it, burning grass toasts
+    /// faster.
+    pub grass_heat: f32,
+    /// How far one is toasted when it dies. With more of it, sheep survive more fire.
+    pub dies_at: f32,
+}
+
+/// One kind of sheep. There is one entry for each name, in the order of the names.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct SheepKind {
+    /// Which one it is.
+    pub kind: SheepKindName,
+    /// How heavy it is, which is how much meat it has. With more of it, it fills a dragon more.
+    pub sheep_mass: f32,
+    /// How fast it walks, compared with a ewe. With more of it, it walks faster than others.
+    pub walks_faster: f32,
+    /// How fast it runs, compared with a ewe. With more of it, it is harder to catch than others.
+    pub runs_faster: f32,
+}
+
+/// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may
+/// come closer, and faster ones seem nearer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct SheepLife {
+    /// How fast they walk from grass to grass. With more of it, sheep walk faster.
+    pub walk_speed: f32,
+    /// How fast they go home. With more of it, sheep are home sooner after they fled.
+    pub trot_speed: f32,
+    /// How fast they run from a dragon. With more of it, sheep are harder to catch.
+    pub run_speed: f32,
+    /// How long they can run until they are out of breath. With more of it, sheep run at full speed for longer.
+    pub tire_seconds: f32,
+    /// How fast they still run when they are out of breath, compared with fresh ones. With more of it, tired sheep are
+    /// still hard to catch.
+    pub tired_speed: f32,
+    /// How much longer it takes to get their breath back than to lose it. With more of it, sheep need longer to get
+    /// their breath back.
+    pub rests_slower: f32,
+    /// How much room they like between each other. With more of it, sheep stand farther apart.
+    pub room_metres: f64,
+    /// How near the middles of two sheep are when they touch. With more of it, sheep push each other away from farther
+    /// off.
+    pub touch_metres: f64,
+    /// How fast they push each other apart, for each metre that they are too close. With more of it, sheep that touch
+    /// move apart faster.
+    pub push_speed: f64,
+    /// How far away a dragon is when they look up. With more of it, sheep look up earlier.
+    pub notice_metres: f32,
+    /// How far away a dragon is when they run. With more of it, sheep run earlier.
+    pub flee_metres: f32,
+    /// How much farther away a dragon has to be before those who saw it stop running. With more of it, sheep that run
+    /// stop later.
+    pub stays_afraid: f32,
+    /// How much closer a dragon may come to one that is out of breath. With more of it, tired sheep still run early.
+    pub tired_afraid: f32,
+    /// How much of the dragon's way they expect. With more of it, sheep run earlier from a fast dragon.
+    pub expect_seconds: f32,
+    /// How much farther than to flee a dragon has to be for them to graze while they see it. With more of it, sheep
+    /// only graze again when the dragon is farther away.
+    pub calm_factor: f32,
+    /// How long they watch after they ran, before they graze again. With more of it, sheep watch longer after a flight.
+    pub calm_seconds: f32,
+    /// How near the others of its flock have to be to run too. With more of it, the fright of one sheep spreads
+    /// farther.
+    pub alarm_metres: f64,
+    /// How likely one is to follow in each tick, so that not all of them run at once. With more of it, the whole flock
+    /// runs sooner after the first one.
+    pub alarm_chance: f32,
+    /// How likely one is to look up in each tick at a dragon that is new to it. With more of it, sheep look at a new
+    /// dragon sooner.
+    pub look_up_chance: f32,
+    /// How likely one is to look up in each tick at a dragon that it is used to. With more of it, sheep still look at a
+    /// dragon that they know.
+    pub used_look_up_chance: f32,
+    /// How long until they are used to a dragon that stays where it is. With more of it, sheep stay wary for longer.
+    pub used_to_seconds: f32,
+    /// How long until they forget that again. With more of it, sheep stay used to dragons for longer.
+    pub forget_seconds: f32,
+    /// The least time that they graze before they do something else. With more of it, sheep graze longer at one place.
+    pub graze_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, sheep differ more in how long they graze.
+    pub graze_seconds_more: f32,
+    /// How likely they look around after they grazed, although nothing is there. With more of it, sheep look around
+    /// more often while they graze.
+    pub glance_chance: f32,
+    /// The least time that this takes. With more of it, sheep look around for longer.
+    pub glance_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, sheep differ more in how long they look around.
+    pub glance_seconds_more: f32,
+    /// The least time that they look at a dragon. With more of it, sheep watch a dragon for longer.
+    pub watch_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, sheep differ more in how long they watch.
+    pub watch_seconds_more: f32,
+    /// How fast they turn while they walk. With more of it, sheep turn faster while they walk.
+    pub steer_calm: f32,
+    /// How fast they turn while they run. With more of it, sheep dodge better.
+    pub steer_fleeing: f32,
+    /// How quickly they start and stop while they walk. With more of it, sheep start and stop walking faster.
+    pub start_calm: f32,
+    /// How quickly they start to run. With more of it, sheep get away faster.
+    pub start_fleeing: f32,
+    /// How much of their speed a steep slope costs. With more of it, sheep are slower uphill.
+    pub uphill_costs: f32,
+    /// The steepest step that they take. With more of it, sheep get to steeper places.
+    pub climb_slope: f64,
+    /// The steepest step if there is no other way home. With more of it, sheep get home over steeper rocks.
+    pub climb_slope_at_most: f64,
+    /// How much a fleeing sheep goes to the middle of its flock, compared with away from the danger. With more of it, a
+    /// fleeing flock stays closer together.
+    pub stays_together: f32,
+    /// How much a fleeing sheep goes where the others go. With more of it, a fleeing flock runs more in one direction.
+    pub runs_along: f32,
+    /// How often they look at the ground ahead. With more of it, sheep react later to the ground and cost less time.
+    pub look_ticks: u32,
+    /// How many points of the way that it fled a sheep remembers. With more of it, sheep find home from farther away.
+    pub trail_points: u32,
+    /// How far apart these points are. With more of it, sheep remember their way less exactly and farther.
+    pub trail_metres: f64,
+    /// How long until another sheep joins a flock that lost some, if no dragon is near. With more of it, flocks grow
+    /// back more slowly.
+    pub return_seconds: f32,
 }
 
 /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
@@ -236,10 +501,16 @@ impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
     pub fn insert_into(&self, world: &mut bevy_ecs::prelude::World) {
         world.insert_resource(self.aiming);
+        world.insert_resource(self.carcass);
         world.insert_resource(self.diet);
         world.insert_resource(self.fire_breath);
         world.insert_resource(self.fire_spread);
+        world.insert_resource(crate::Every(self.flocks.clone()));
+        world.insert_resource(self.hunting);
         world.insert_resource(self.new_dragon.clone());
+        world.insert_resource(self.roasting);
+        world.insert_resource(crate::Every(self.sheep_kinds.clone()));
+        world.insert_resource(self.sheep_life);
         world.insert_resource(self.weather);
     }
 }

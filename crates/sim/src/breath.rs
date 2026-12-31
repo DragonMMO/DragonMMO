@@ -198,12 +198,12 @@ impl Jets {
 
 impl BreathReserve {
     pub fn full() -> Self {
-        Self { left: 1.0, ran_dry: false, flame: Vec3::ZERO, bends: Vec3::ZERO }
+        Self { fuel: 1.0, ran_dry: false, flame: Vec3::ZERO, bends: Vec3::ZERO }
     }
 
     /// A partially filled reserve only blocks fire if it ran dry first.
     pub fn recharging(&self, fire: &FireBreath) -> bool {
-        if self.ran_dry { self.left < fire.restarts_at } else { self.left <= 0.0 }
+        if self.ran_dry { self.fuel < fire.restarts_at } else { self.fuel <= 0.0 }
     }
 }
 
@@ -268,7 +268,8 @@ mod tests {
     fn simulation(mass: f32, at: DVec3) -> Simulation {
         let data = assets().join("data");
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-        let mut numbers = Numbers { flocks: Default::default(), ..Numbers::read(&data).unwrap() };
+        let mut numbers = Numbers::read(&data).unwrap();
+        numbers.defs.flocks.clear();
         numbers.defs.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let mut sim = Simulation::new(land(), mind, numbers);
         sim.step(&[order(Command::Join), order(Command::Move(at))]);

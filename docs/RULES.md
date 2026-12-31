@@ -14,6 +14,14 @@ What makes it this game. Change these only on purpose.
    - A shape: With an empty belly a dragon must still get its strength back, at a tenth of the usual pace or faster. (`NobodyStarvesRule`)
 3. **Fire goes on by itself only a little. What burns down is what a dragon wanted to burn.**
    - A shape: Fire goes on by itself only a little, so creepChance is at most a half. (`FireStopsRule`)
+4. **Sheep give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home.**
+   - A shape: Sheep walk slower than they trot, trot slower than they run, look up before they run, and turn and start faster in a flight. (`SheepPacesRule`)
+5. **No wind moves a dragon. The weather is only there to see.** *Why:* A dragon goes where the player steers it, and nowhere else.
+   - A check: No system that moves dragons knows the weather. (`check_air_moves_nobody`)
+   - A test: `crates/sim/tests/headless.rs::no_wind_carries_a_dragon`.
+6. **Every flock has a pasture of its own, on dry land that sheep can walk on.**
+   - A check: Each pasture is on the map, has sheep, and is apart from all others. (`check_pastures`)
+   - A test: `crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture`.
 
 ## The ontology
 
@@ -39,8 +47,18 @@ What makes it this game. Change these only on purpose.
    - A check: Whatever changes is changed by one system, or says why there are more. What nothing changes or reads has no use. (`check_writers`)
 4. **The simulation runs without a window, a graphics card or a sound card.**
    - A check: The simulation runs without a window, so no crate that it needs may draw, play sounds or know the client. (`check_sim_stands_alone`)
+5. **There is no "the player" in the simulation. There are dragons, and some of them are controlled by a player.** *Why:* Several players have to work today, for playing together later.
+   - A check: No system asks whether a dragon has a player. Only orders and snapshots know that. (`check_no_system_knows_the_player`)
+   - A test: `crates/sim/tests/headless.rs::two_players_move_their_own_dragons`.
+6. **The same orders give the same world.** *Why:* Recordings, replays and tests rely on it.
+   - A test: `crates/sim/tests/headless.rs::the_same_commands_give_the_same_world`.
 
 ## Saves
 
 1. **When what a save holds changes, its version goes up.** *Why:* The bytes have no names in them, so an old save would be read as nonsense.
    - A check: When what a save holds changes, its version goes up. The file with the last layout is written by the build. (`check_save_layout`)
+2. **A world goes on after a save as if nothing had happened, also in the middle of a hunt, a flight or a breath.**
+   - A test: `crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly`.
+   - A test: `crates/sim/tests/headless.rs::a_save_continues_exactly`.
+   - A test: `crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly`.
+   - A test: `crates/sim/tests/sheep.rs::a_save_in_the_middle_of_a_flight_continues_exactly`.

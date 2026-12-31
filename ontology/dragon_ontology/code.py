@@ -13,8 +13,7 @@ from .rust import CLIENT_DEFS, COMPONENTS, CONTRACTS, DEFS, SCHEDULE, definition
 
 GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS}
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
-CONVERTED = tuple(f"crates/sim/src/{file}.rs" for file in ("body", "breath", "burn", "needs", "place"))
-CONVERTED += tuple(f"crates/sim/src/systems/{file}.rs" for file in ("breathe", "burn", "fly", "live", "obey", "pass_time", "spray"))
+CONVERTED = ("crates/sim/src/",)
 # These say nothing on their own: nothing, all, half and twice.
 PLAIN = {0.0, 0.5, 1.0, 2.0}
 # What sim must never know, or it would no longer run without a window.
@@ -95,11 +94,11 @@ def check_loose_numbers(o: Ontology) -> list[str]:
         for i in fixed:
             if lines[i].strip() if i < len(lines) else True:
                 continue
+            depth = 0
             for j in range(i + 1, len(lines)):
                 covered.add(j)
-                if not lines[j].strip():
-                    continue
-                if re.search(r"[;{},]\s*$", lines[j]) and lines[j].count("(") <= lines[j].count(")"):
+                depth += sum({"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(c, 0) for c in lines[j])
+                if lines[j].strip() and depth <= 0 and re.search(r"[;},]\s*$", lines[j]):
                     break
         for first, last in functions(source.game):
             above = first - 1

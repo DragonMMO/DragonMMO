@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from conftest import Case, Copy, real
 
-from dragon_ontology import cli, code, rust, structure
+from dragon_ontology import cli, code, game, rust, structure
 from dragon_ontology.cli import find_problems, generate
 from dragon_ontology.model import ENFORCERS, OntologyError, load
 
@@ -13,6 +13,7 @@ NEEDS = "ontology/data/dragon/needs.jsonld"
 SCHEMA, SHAPES = "ontology/schema/dragon/needs.ttl", "ontology/shapes/dragon/needs.ttl"
 CORE, STATE, RULES = "ontology/schema/core.ttl", "ontology/schema/state.ttl", "ontology/rules.ttl"
 LIVE = "crates/sim/src/systems/live.rs"
+USED_BESIDES = '    dragon:usedBesides "Orders find the dragon of their player by it, and snapshots tell a client which one is theirs." ;\n'
 
 
 def test_the_real_ontology_is_sound() -> None:
@@ -174,12 +175,40 @@ WORLD = {
         "check_writers",
     ),
     "a reason for nothing": Case(
-        lambda c: c.set("System_Grab", writes=["dragon:Body", "dragon:Hunt", "dragon:Sheep"]),
+        lambda c: c.set("System_Digest", writes=["dragon:Meals"]),
         "Needs explains why several systems",
         "check_writers",
     ),
     "state that nothing touches": Case(
         lambda c: c.edit(STATE, "dragon:usedBesides", "dragon:because"), "no system touches Pilot", "check_writers"
+    ),
+}
+
+GAME = {
+    "sheep that run before they look": Case(
+        lambda c: c.set("TheSheepLife", noticeMetres=50.0), "look up before they run", "SheepPacesRule"
+    ),
+    "a hunt that flickers": Case(lambda c: c.set("TheHunting", seesWithin=0.8), "A hunt must not end where it could begin"),
+    "a wind that moves dragons": Case(
+        lambda c: c.set("System_Fly", uses=["dragon:Diet", "dragon:Weather"]),
+        "changes Body and uses Weather, but no wind moves a dragon",
+        "check_air_moves_nobody",
+    ),
+    "a pasture in the sea": Case(
+        lambda c: c.set("Flock_Meadow", pastureEast=4090.0), "Flock_Meadow grazes 54 m beyond the edge of the map", "check_pastures"
+    ),
+    "two flocks on one pasture": Case(
+        lambda c: c.set("Flock_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
+    ),
+    "lambs without an ewe": Case(lambda c: c.set("Flock_Meadow", ewes=0), "has lambs, but no ewe", "check_pastures"),
+    "a system that favours the player": Case(
+        lambda c: (c.set("System_Live", onlyWith=["dragon:Pilot"]), c.edit(STATE, USED_BESIDES, "")),
+        "onlyWith Pilot, but dragons are all alike to a system",
+        "check_no_system_knows_the_player",
+    ),
+    "kinds out of order": Case(
+        lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
+        "there must be one SheepKind for each of Ram, Ewe, Lamb",
     ),
 }
 
@@ -213,7 +242,7 @@ CODE = {
     ),
 }
 
-ALL = {**INPUT, **VOCABULARY, **ENTRIES, **WORLD, **CODE}
+ALL = {**INPUT, **VOCABULARY, **ENTRIES, **WORLD, **GAME, **CODE}
 
 
 @pytest.mark.parametrize("case", ALL.values(), ids=ALL.keys())
@@ -229,7 +258,7 @@ def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:
 
 def test_every_check_is_run() -> None:
     run = {check.__name__ for _, checks in cli.STAGES for check in checks}
-    assert {name for module in (structure, code) for name in vars(module) if name.startswith("check_")} == run
+    assert {name for module in (structure, game, code) for name in vars(module) if name.startswith("check_")} == run
 
 
 @pytest.mark.parametrize("broken", ["{", '{"@context": "elsewhere", "@graph": []}'])

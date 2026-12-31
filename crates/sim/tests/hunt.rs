@@ -3,15 +3,14 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, Diet, NewDragon};
+use defs::{Definitions, Diet, Flock, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::sheep::Doing;
 use protocol::{Command, Dragon, Limb, Mode, Order, Sheep, Snapshot, Steer};
-use sim::sheep::Flock;
-use sim::{Flocks, Land, Numbers, Reflexes, Save, Simulation};
+use sim::{Land, Numbers, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -49,21 +48,21 @@ struct Play {
 impl Play {
     /// `away` is how many metres south of the flock it begins, and how high above the ground.
     fn new(mass: f32, flock: usize, away: f64, high: f64) -> Self {
-        Self::with(mass, away, high, |flocks| vec![flocks[flock].clone()])
+        Self::with(mass, away, high, |flocks| vec![flocks[flock]])
     }
 
     fn with(mass: f32, away: f64, high: f64, flocks: impl Fn(&[Flock]) -> Vec<Flock>) -> Self {
         let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
         let numbers = Numbers::read(&assets().join("data")).unwrap();
         let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-        let flocks = Flocks { flocks: flocks(&numbers.flocks.flocks), ..numbers.flocks.clone() };
-        let at = flocks.flocks[0].at;
+        let flocks = flocks(&numbers.defs.flocks);
+        let at = (flocks[0].pasture_east, flocks[0].pasture_south);
         // Hungry enough for a whole sheep.
         let diet = Diet { begins_fed: 0.3, ..numbers.defs.diet };
         let mut sim = Simulation::new(
             land(),
             Reflexes(Arc::new(mind)),
-            Numbers { flocks, defs: Definitions { diet, new_dragon, ..numbers.defs.clone() }, ..numbers },
+            Numbers { defs: Definitions { diet, new_dragon, flocks, ..numbers.defs.clone() }, ..numbers },
         );
         let island = land().island;
         let at = DVec3::new(at.0, 0.0, at.1 + away);
@@ -475,8 +474,10 @@ fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
     let mut play = Play::new(ADULT, 2, 36.0, 0.5);
     // Dragons themselves don't frighten these.
     let numbers = Numbers::read(&assets().join("data")).unwrap();
-    let flocks = Flocks { flocks: vec![numbers.flocks.flocks[2].clone()], flee: 0.5, ..numbers.flocks.clone() };
-    play.sim.tune(Numbers { flocks, ..numbers });
+    let mut numbers = numbers;
+    numbers.defs.flocks = vec![numbers.defs.flocks[2]];
+    numbers.defs.sheep_life.flee_metres = 0.5;
+    play.sim.tune(numbers);
     let id = play.watch();
     play.until(30.0, "peace", |play| play.now.sheep.iter().all(|sheep| sheep.doing != Doing::Flee));
     let burns = |play: &Play, sheep: &Sheep| play.sim.burns().burning(sheep.middle(), 0.8, play.now.tick);
@@ -500,7 +501,7 @@ fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
 
 #[test]
 fn hunger_comes_slowly_and_flocks_grow_back() {
-    let mut play = Play::with(ADULT, 170.0, 60.0, |flocks| vec![Flock { ewes: 4, rams: 1, lambs: 0, ..flocks[0].clone() }]);
+    let mut play = Play::with(ADULT, 170.0, 60.0, |flocks| vec![Flock { ewes: 4, rams: 1, lambs: 0, ..flocks[0] }]);
     play.steer.ahead = 1.0;
     play.watch();
     play.step(Some(Command::Hunt(true)));

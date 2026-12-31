@@ -7,13 +7,49 @@ use serde::{Deserialize, Serialize};
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct BreathReserve {
     /// What is left of the reserve. With more of it, it can breathe for longer.
-    pub left: f32,
+    pub fuel: f32,
     /// Whether it ran out and has to wait for some more.
     pub ran_dry: bool,
     /// Where it breathes. The length says how hard, up to one.
     pub flame: dragon_core::glam::Vec3,
     /// How far the jet turns towards the sheep that the player looks at.
     pub bends: dragon_core::glam::Vec3,
+}
+
+/// What happens to a sheep that does not stand on its own feet.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Handling {
+    /// Who holds it, or how it falls and lies. Nothing while it stands.
+    pub loose: Option<crate::carcass::Loose>,
+}
+
+/// What a dragon has in mind with sheep, and what the key for that does.
+#[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Hunt {
+    /// What it goes for, or could go for.
+    pub prey: Option<dragon_core::EntityId>,
+    /// Whether it does. In the air that means open claws, with or without something below them.
+    pub goes: bool,
+    /// Whether the key went down since the last tick that could do something about it.
+    pub pressed: bool,
+    /// How long a short press of the key still counts. With more of it, a short press goes on to count.
+    pub still: f32,
+    /// Whether it should let go of what it has.
+    pub drops: bool,
+    /// Where the player looked when the prey was last in view.
+    pub look: dragon_core::glam::Vec3,
+    /// Seconds since a catch in which the key stayed down.
+    pub kept: Option<f32>,
+    /// Whether it eats what it has.
+    pub eats: bool,
+    /// Whether this press already caught something. The same press goes for nothing else.
+    pub spent: bool,
+    /// What flight needs to know about the prey.
+    #[serde(skip)]
+    pub aim: Option<flight::Prey>,
+    /// Where the sheep that the player looks at is, and how fast it moves, until it is done. The breath needs that.
+    #[serde(skip)]
+    pub sees: Option<(dragon_core::glam::DVec3, dragon_core::glam::Vec3)>,
 }
 
 /// What a dragon wants from now on, until its player says something else.
@@ -27,6 +63,32 @@ pub(crate) struct Intent {
     pub hunts: bool,
 }
 
+/// What is up to luck for a sheep, the same in each world that goes the same way.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Luck {
+    /// How often it was up to luck so far. With more of it, more was up to luck so far.
+    pub draws: u32,
+}
+
+/// What a sheep does and feels.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Mood {
+    /// What it does.
+    pub doing: protocol::sheep::Doing,
+    /// How long until it does something else. With more of it, it goes on for longer.
+    pub left: f32,
+    /// The direction of what it looks at, or nothing if it is nothing special.
+    pub gaze: dragon_core::glam::Vec3,
+    /// What it runs from.
+    pub danger: dragon_core::glam::DVec2,
+    /// Whether it saw that itself.
+    pub saw: bool,
+    /// How used it is to the dragon that is near. With more of it, it looks up less often.
+    pub used: f32,
+    /// How far it is out of breath. With more of it, it runs more slowly.
+    pub tired: f32,
+}
+
 /// How much food and water a dragon has left.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Needs {
@@ -34,6 +96,48 @@ pub(crate) struct Needs {
     pub fed: f32,
     /// How much water it has left. With more of it, it can wait longer until it drinks.
     pub water: f32,
+}
+
+/// Where a sheep goes, and how it gets home.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Route {
+    /// The heading that it chose when it last looked at the ground ahead. With more of it, its way is farther to the
+    /// right.
+    pub way: f32,
+    /// Where it walks to.
+    pub goal: dragon_core::glam::DVec2,
+    /// The way that it fled from its pasture, for going back. Straight home there may be water or a cliff.
+    pub trail: Vec<dragon_core::glam::DVec2>,
+    /// How often it gave up on its way back since the last point of the trail. With more of it, it takes steeper ways.
+    pub tries: u32,
+}
+
+/// What a sheep is. It never changes.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct SheepIs {
+    /// Its kind.
+    pub kind: protocol::sheep::Kind,
+    /// The place of its flock in the list of flocks. With more of it, it belongs to a flock farther down the list.
+    pub flock: u32,
+}
+
+/// Where a sheep is.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Stand {
+    /// Between its feet, on the ground. If it lies or hangs, this point turns with it.
+    pub position: dragon_core::glam::DVec3,
+    /// Where it looks: north at zero. With more of it, it looks farther to the right.
+    pub yaw: f32,
+    /// How fast it goes, always ahead. With more of it, it is faster.
+    pub pace: f32,
+}
+
+/// What fire did to a sheep.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Toasted {
+    /// Raw at 0, well done at 1, and burnt at twice that. With more of it, it is closer to well done, and then to
+    /// burnt.
+    pub toasted: f32,
 }
 
 /// What burns, what has burned, and what will.
@@ -58,6 +162,13 @@ pub(crate) struct Clock {
     pub hour: f64,
 }
 
+/// What dragons swallowed in this tick. Empty between ticks, so no save has it.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Meals {
+    /// Each meal, and whose it was.
+    pub eaten: Vec<crate::needs::Meal>,
+}
+
 /// The id of the next entity. None is ever used twice.
 #[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct NextId {
@@ -80,7 +191,7 @@ pub(crate) struct DragonEntity {
     pub body: crate::body::Body,
     pub breath_reserve: crate::components::BreathReserve,
     pub jet: crate::breath::Jet,
-    pub hunt: crate::hunt::Hunt,
+    pub hunt: crate::components::Hunt,
     pub needs: crate::components::Needs,
     pub pilot: Option<crate::Pilot>,
 }
@@ -95,7 +206,7 @@ impl DragonEntity {
             &crate::body::Body,
             &crate::components::BreathReserve,
             &crate::breath::Jet,
-            &crate::hunt::Hunt,
+            &crate::components::Hunt,
             &crate::components::Needs,
             Option<&crate::Pilot>,
         )>();
@@ -129,22 +240,49 @@ impl DragonEntity {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SheepEntity {
     pub id: crate::Id,
-    pub sheep: crate::sheep::Sheep,
+    pub sheep_is: crate::components::SheepIs,
+    pub stand: crate::components::Stand,
+    pub mood: crate::components::Mood,
+    pub route: crate::components::Route,
+    pub luck: crate::components::Luck,
+    pub handling: crate::components::Handling,
+    pub toasted: crate::components::Toasted,
 }
 
 #[allow(clippy::clone_on_copy)] // Some components are only a number.
 impl SheepEntity {
     /// All of them in a world, sorted by their ids.
     pub fn all(world: &mut World) -> Vec<Self> {
-        let mut all = world.query::<(&crate::Id, &crate::sheep::Sheep)>();
-        let mut all: Vec<_> = all.iter(world).map(|(id, sheep)| Self { id: id.clone(), sheep: sheep.clone() }).collect();
+        let mut all = world.query::<(
+            &crate::Id,
+            &crate::components::SheepIs,
+            &crate::components::Stand,
+            &crate::components::Mood,
+            &crate::components::Route,
+            &crate::components::Luck,
+            &crate::components::Handling,
+            &crate::components::Toasted,
+        )>();
+        let mut all: Vec<_> = all
+            .iter(world)
+            .map(|(id, sheep_is, stand, mood, route, luck, handling, toasted)| Self {
+                id: id.clone(),
+                sheep_is: sheep_is.clone(),
+                stand: stand.clone(),
+                mood: mood.clone(),
+                route: route.clone(),
+                luck: luck.clone(),
+                handling: handling.clone(),
+                toasted: toasted.clone(),
+            })
+            .collect();
         all.sort_by_key(|one| one.id.0);
         all
     }
 
     pub fn spawn(self, world: &mut World) {
-        let Self { id, sheep } = self;
-        world.spawn((id, sheep));
+        let Self { id, sheep_is, stand, mood, route, luck, handling, toasted } = self;
+        world.spawn((id, sheep_is, stand, mood, route, luck, handling, toasted));
     }
 }
 

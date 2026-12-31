@@ -9,18 +9,19 @@ mod births;
 mod body;
 pub mod breath;
 mod burn;
+mod carcass;
 mod components;
 #[cfg(test)]
 mod contract;
 #[cfg(test)]
 mod contracts;
-pub mod hunt;
+mod hunt;
 mod needs;
 mod numbers;
 mod place;
 mod save;
 mod schedule;
-pub mod sheep;
+mod sheep;
 mod systems;
 
 use std::sync::Arc;
@@ -36,12 +37,9 @@ use world::island::Island;
 use world::trunks::Trunks;
 
 use body::Body;
-use components::{BreathReserve, Burning, Clock, Needs, NextId, Orders, SheepEntity};
-use hunt::Hunt;
+use components::{BreathReserve, Burning, Clock, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity, SheepIs, Stand, Toasted};
 pub use numbers::Numbers;
 pub use save::{Save, SaveError};
-pub use sheep::Flocks;
-use sheep::Sheep;
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
 #[derive(Clone, Resource)]
@@ -87,6 +85,7 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
         world.insert_resource(Orders::default());
+        world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
         births::permit::<SheepEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
@@ -97,10 +96,8 @@ impl Simulation {
 
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { poses, flocks, hunting, defs } = numbers;
+        let Numbers { poses, defs } = numbers;
         self.world.insert_resource(Looks(poses));
-        self.world.insert_resource(flocks);
-        self.world.insert_resource(hunting);
         defs.insert_into(&mut self.world);
     }
 
@@ -130,18 +127,20 @@ impl Simulation {
                 mass: body.anatomy.mass,
                 reserve: body.dragon.reserve,
                 breath: breath.flame,
-                fuel: breath.left,
+                fuel: breath.fuel,
                 recharging: breath.recharging(&fire),
                 prey: hunt.prey,
-                hunts: hunt.hunts,
+                hunts: hunt.goes,
                 fed: needs.fed,
                 water: needs.water,
                 style: body.style,
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
-        let mut all = self.world.query::<(&Id, &Sheep)>();
-        let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(|(id, sheep)| sheep.shown(id.0)).collect();
+        let mut all = self.world.query::<(&Id, &SheepIs, &Stand, &Mood, &Handling, &Toasted)>();
+        let shown =
+            |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| sheep::shown(id, is, stand, mood, handling, toasted);
+        let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(shown).collect();
         sheep.sort_by_key(|sheep| sheep.id);
         let lit = self.world.resource::<Burning>().lit.clone();
         Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, lit }

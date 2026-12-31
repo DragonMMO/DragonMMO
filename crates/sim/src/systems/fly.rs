@@ -8,8 +8,7 @@ use world::island::HALF;
 use defs::Diet;
 
 use crate::body::Body;
-use crate::components::{Clock, Intent, Needs};
-use crate::hunt::Hunt;
+use crate::components::{Clock, Hunt, Intent, Needs};
 use crate::needs;
 use crate::place::Place;
 use crate::{Land, Looks, Reflexes};
@@ -23,7 +22,7 @@ pub(crate) fn run(
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
         let mut goal = intent.steer.goal(dragon, anatomy);
-        dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
+        dragon.hunt(anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
         let strength = dragon.reserve;
         match style {
             Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),

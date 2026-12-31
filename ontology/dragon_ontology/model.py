@@ -152,6 +152,7 @@ class Field:
     default: Any
     precise: bool
     transient: bool
+    renamed: str | None
 
     @property
     def many(self) -> bool:
@@ -159,7 +160,7 @@ class Field:
 
     @property
     def rust_name(self) -> str:
-        return snake(self.name)
+        return self.renamed or snake(self.name)
 
 
 @dataclass(frozen=True)
@@ -403,6 +404,7 @@ class Ontology:
             default=default.toPython() if default is not None and held != XSD.double else float(default) if default is not None else None,
             precise=self._marked(prop, D.precise),
             transient=self._marked(prop, D.transient),
+            renamed=self._said(prop, D.rustName),
         )
 
     def _kind(self, held: Node | None, choices: tuple[str, ...]) -> str:

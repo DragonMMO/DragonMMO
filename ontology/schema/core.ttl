@@ -109,6 +109,8 @@ dragon:moreMeans a owl:AnnotationProperty ; rdfs:comment "On a property that hol
 dragon:defaultsTo a owl:AnnotationProperty ; rdfs:comment "On a property: its value when it is left out." .
 dragon:precise a owl:AnnotationProperty ; rdfs:comment "On a property: true when Rust keeps it with 64 bits, as for places on the island." .
 dragon:byEach a owl:AnnotationProperty ; rdfs:comment "On a property: it is a table, with a value for each name of this list of choices." .
+dragon:rustName a owl:AnnotationProperty ; rdfs:comment "On a property: what Rust calls it, when another property already has that name." .
+dragon:oneForEach a owl:AnnotationProperty ; rdfs:comment "On a definition: there is one entry for each name of this list of choices, in the same order." .
 dragon:transient a owl:AnnotationProperty ; rdfs:comment "On a component's property: true when each tick makes it anew, so that no save has it." .
 
 dragon:RustType a owl:Class ; rdfs:comment "A type that is written by hand in Rust and that a component can hold." .

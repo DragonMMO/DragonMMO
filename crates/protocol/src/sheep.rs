@@ -7,12 +7,8 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Limb;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Kind {
-    Ram,
-    Ewe,
-    Lamb,
-}
+/// The kinds of sheep. What is special about each is in the ontology.
+pub use defs::SheepKindName as Kind;
 
 /// How long a lamb is, compared with an adult.
 pub const LAMB: f32 = 0.56;
@@ -20,11 +16,9 @@ pub const LAMB: f32 = 0.56;
 pub const MIDDLE: f32 = 0.57;
 pub const THICK: f32 = 0.25;
 
-impl Kind {
-    /// Compared with an adult.
-    pub fn size(self) -> f32 {
-        if self == Self::Lamb { LAMB } else { 1.0 }
-    }
+/// How large it is, compared with an adult. That follows from the models.
+pub fn size(kind: Kind) -> f32 {
+    if kind == Kind::Lamb { LAMB } else { 1.0 }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,7 +81,7 @@ impl Sheep {
 
     /// The middle of its trunk.
     pub fn middle(&self) -> DVec3 {
-        self.position + (self.turned() * Vec3::Y * (MIDDLE * self.kind.size())).as_dvec3()
+        self.position + (self.turned() * Vec3::Y * (MIDDLE * size(self.kind))).as_dvec3()
     }
 
     pub fn blend(&self, now: &Self, t: f64) -> Self {

@@ -230,6 +230,14 @@ def check_names(o: Ontology) -> list[str]:
         wanted = f"{prefix}" if entry.cls.single else f"{prefix}_<PascalCase>"
         if not re.fullmatch(rf"{prefix}" if entry.cls.single else rf"{prefix}_[A-Z0-9][A-Za-z0-9]*", name):
             problems.append(f"{o.at(name)} must be named dragon:{wanted}")
+    for cls in o.of_root("Definition"):
+        each = o.schema.value(cls.uri, D.oneForEach)
+        if each is not None:
+            wanted, found = o.choices(each), tuple(entry.name.removeprefix(f"{cls.prefix}_") for entry in o.all(cls.name))
+            if wanted != found:
+                problems.append(
+                    f"there must be one {cls.name} for each of {', '.join(wanted)}, in that order, and there are {', '.join(found)}"
+                )
     problems += [f"{o.at(name)} was retired, so its name can't be used again" for name in o.retired if name in o.entries]
     return problems
 

@@ -13,7 +13,7 @@ dragon:DragonEntity a owl:Class ;
 
 dragon:SheepEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
-    dragon:has ( dragon:Id dragon:Sheep ) ;
+    dragon:has ( dragon:Id dragon:SheepIs dragon:Stand dragon:Mood dragon:Route dragon:Luck dragon:Handling dragon:Toasted ) ;
     rdfs:comment "One sheep, alive or dead." .
 
 # ---- Types that are written by hand ----
@@ -36,6 +36,24 @@ dragon:JustLit a dragon:RustType ; dragon:rustPath "world::burns::Lit" ;
 dragon:SquaresByTick a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>" ; rdfs:comment "Squares of land and how hot they will burn, by tick." .
 dragon:SecondsByTree a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u32, f32>" ; rdfs:comment "Seconds, by the number of a tree." .
 
+dragon:MaybeEntity a dragon:RustType ; dragon:rustPath "Option<dragon_core::EntityId>" ; rdfs:comment "The id of an entity, or nothing." .
+dragon:MaybeSeconds a dragon:RustType ; dragon:rustPath "Option<f32>" ; rdfs:comment "Seconds, or nothing." .
+dragon:MaybePrey a dragon:RustType ; dragon:rustPath "Option<flight::Prey>" ;
+    dragon:because "Flight has to know it without an ECS." ;
+    rdfs:comment "What a paw needs to know to catch something." .
+dragon:MaybePlace a dragon:RustType ; dragon:rustPath "Option<(dragon_core::glam::DVec3, dragon_core::glam::Vec3)>" ; rdfs:comment "A place and a speed, or nothing." .
+dragon:MaybeLoose a dragon:RustType ; dragon:rustPath "Option<crate::carcass::Loose>" ;
+    dragon:because "A catch and the first swing happen in the same tick, so it can not be a component that comes and goes." ;
+    rdfs:comment "How something hangs, falls or lies, or nothing." .
+dragon:KindOfSheep a dragon:RustType ; dragon:rustPath "protocol::sheep::Kind" ; rdfs:comment "A name of SheepKindName." .
+dragon:Doing a dragon:RustType ; dragon:rustPath "protocol::sheep::Doing" ;
+    dragon:because "It is a part of the messages." ;
+    rdfs:comment "What a sheep does: graze, walk, watch or flee." .
+dragon:Point a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec3" ; rdfs:comment "A place in the world, in metres." .
+dragon:MapPoint a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec2" ; rdfs:comment "A place on the map: metres to the east and to the south." .
+dragon:MapPoints a dragon:RustType ; dragon:rustPath "Vec<dragon_core::glam::DVec2>" ; rdfs:comment "Places on the map, in an order." .
+dragon:MealList a dragon:RustType ; dragon:rustPath "Vec<crate::needs::Meal>" ; rdfs:comment "Meals, each with the dragon that swallowed it." .
+
 # ---- Components ----
 
 dragon:Id a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Id" ;
@@ -50,9 +68,9 @@ dragon:Body a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten 
     dragon:writersBecause "A catch changes what its paws and jaws do, after it has moved." ;
     rdfs:comment "The body of a dragon: its joints, speed, strength and what its limbs do." .
 dragon:BreathReserve a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:fields ( dragon:left dragon:ranDry dragon:flame dragon:bends ) ;
+    dragon:fields ( dragon:fuel dragon:ranDry dragon:flame dragon:bends ) ;
     rdfs:comment "What a dragon has left to breathe, and how it breathes now." .
-dragon:left a owl:DatatypeProperty ;
+dragon:fuel a owl:DatatypeProperty ;
     rdfs:domain dragon:BreathReserve ; rdfs:range xsd:double ;
     dragon:unit dragon:Share ; dragon:moreMeans "it can breathe for longer" ;
     rdfs:comment "What is left of the reserve." .
@@ -68,14 +86,137 @@ dragon:bends a owl:ObjectProperty ;
 dragon:Jet a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::breath::Jet" ;
     dragon:because "Clients make the same drops again from snapshots, with the same code and without an ECS." ;
     rdfs:comment "All drops of fire that a dragon has in the air and on the ground." .
-dragon:Hunt a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::hunt::Hunt" ;
-    dragon:because "It isn't converted yet." ;
-    dragon:writersBecause "One system chooses the prey, and the other one catches and eats it." ;
-    rdfs:comment "What a dragon goes for." .
-dragon:Sheep a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::sheep::Sheep" ;
-    dragon:because "It isn't converted yet." ;
-    dragon:writersBecause "Fire, its own mind and dragons each do something to it." ;
-    rdfs:comment "All about a sheep." .
+dragon:Hunt a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:prey dragon:goes dragon:pressed dragon:still dragon:drops dragon:look dragon:kept dragon:eats dragon:spent dragon:aim dragon:sees ) ;
+    dragon:writersBecause "One system chooses the prey, and another one catches and eats it." ;
+    rdfs:comment "What a dragon has in mind with sheep, and what the key for that does." .
+dragon:prey a owl:ObjectProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range dragon:MaybeEntity ;
+    rdfs:comment "What it goes for, or could go for." .
+dragon:goes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it does. In the air that means open claws, with or without something below them." .
+dragon:pressed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether the key went down since the last tick that could do something about it." .
+dragon:still a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a short press goes on to count" ;
+    rdfs:comment "How long a short press of the key still counts." .
+dragon:drops a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it should let go of what it has." .
+dragon:look a owl:ObjectProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range dragon:Direction ;
+    rdfs:comment "Where the player looked when the prey was last in view." .
+dragon:kept a owl:ObjectProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range dragon:MaybeSeconds ;
+    rdfs:comment "Seconds since a catch in which the key stayed down." .
+dragon:eats a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it eats what it has." .
+dragon:spent a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether this press already caught something. The same press goes for nothing else." .
+dragon:aim a owl:ObjectProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range dragon:MaybePrey ; dragon:transient true ;
+    rdfs:comment "What flight needs to know about the prey." .
+dragon:sees a owl:ObjectProperty ;
+    rdfs:domain dragon:Hunt ; rdfs:range dragon:MaybePlace ; dragon:transient true ;
+    rdfs:comment "Where the sheep that the player looks at is, and how fast it moves, until it is done. The breath needs that." .
+dragon:SheepIs a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:isKind dragon:flock ) ;
+    rdfs:comment "What a sheep is. It never changes." .
+dragon:isKind a owl:ObjectProperty ;
+    rdfs:domain dragon:SheepIs ; rdfs:range dragon:KindOfSheep ; dragon:rustName "kind" ;
+    rdfs:comment "Its kind." .
+dragon:flock a owl:DatatypeProperty ;
+    rdfs:domain dragon:SheepIs ; rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it belongs to a flock farther down the list" ;
+    rdfs:comment "The place of its flock in the list of flocks." .
+dragon:Stand a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:position dragon:yaw dragon:pace ) ;
+    dragon:writersBecause "It walks by itself, and what falls or hangs in a paw goes where that takes it." ;
+    rdfs:comment "Where a sheep is." .
+dragon:position a owl:ObjectProperty ;
+    rdfs:domain dragon:Stand ; rdfs:range dragon:Point ;
+    rdfs:comment "Between its feet, on the ground. If it lies or hangs, this point turns with it." .
+dragon:yaw a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stand ; rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "it looks farther to the right" ;
+    rdfs:comment "Where it looks: north at zero." .
+dragon:pace a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stand ; rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "it is faster" ;
+    rdfs:comment "How fast it goes, always ahead." .
+dragon:Mood a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:doing dragon:left dragon:gaze dragon:danger dragon:saw dragon:used dragon:tired ) ;
+    dragon:writersBecause "Its mind decides, its way tires it and ends when it is there, and a fall frightens it." ;
+    rdfs:comment "What a sheep does and feels." .
+dragon:doing a owl:ObjectProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range dragon:Doing ;
+    rdfs:comment "What it does." .
+dragon:left a owl:DatatypeProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "it goes on for longer" ;
+    rdfs:comment "How long until it does something else." .
+dragon:gaze a owl:ObjectProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range dragon:Direction ;
+    rdfs:comment "The direction of what it looks at, or nothing if it is nothing special." .
+dragon:danger a owl:ObjectProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range dragon:MapPoint ;
+    rdfs:comment "What it runs from." .
+dragon:saw a owl:DatatypeProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it saw that itself." .
+dragon:used a owl:DatatypeProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it looks up less often" ;
+    rdfs:comment "How used it is to the dragon that is near." .
+dragon:tired a owl:DatatypeProperty ;
+    rdfs:domain dragon:Mood ; rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it runs more slowly" ;
+    rdfs:comment "How far it is out of breath." .
+dragon:Route a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:way dragon:goal dragon:trail dragon:tries ) ;
+    dragon:writersBecause "Its mind sets the goal, its feet find the way, and a fall turns it around." ;
+    rdfs:comment "Where a sheep goes, and how it gets home." .
+dragon:way a owl:DatatypeProperty ;
+    rdfs:domain dragon:Route ; rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "its way is farther to the right" ;
+    rdfs:comment "The heading that it chose when it last looked at the ground ahead." .
+dragon:goal a owl:ObjectProperty ;
+    rdfs:domain dragon:Route ; rdfs:range dragon:MapPoint ;
+    rdfs:comment "Where it walks to." .
+dragon:trail a owl:ObjectProperty ;
+    rdfs:domain dragon:Route ; rdfs:range dragon:MapPoints ;
+    rdfs:comment "The way that it fled from its pasture, for going back. Straight home there may be water or a cliff." .
+dragon:tries a owl:DatatypeProperty ;
+    rdfs:domain dragon:Route ; rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it takes steeper ways" ;
+    rdfs:comment "How often it gave up on its way back since the last point of the trail." .
+dragon:Luck a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:draws ) ;
+    rdfs:comment "What is up to luck for a sheep, the same in each world that goes the same way." .
+dragon:draws a owl:DatatypeProperty ;
+    rdfs:domain dragon:Luck ; rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "more was up to luck so far" ;
+    rdfs:comment "How often it was up to luck so far." .
+dragon:Handling a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:loose ) ;
+    dragon:writersBecause "Fire and jaws take a sheep off its feet, dragons carry it, and falling ends it." ;
+    rdfs:comment "What happens to a sheep that does not stand on its own feet." .
+dragon:loose a owl:ObjectProperty ;
+    rdfs:domain dragon:Handling ; rdfs:range dragon:MaybeLoose ;
+    rdfs:comment "Who holds it, or how it falls and lies. Nothing while it stands." .
+dragon:Toasted a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:toasted ) ;
+    rdfs:comment "What fire did to a sheep." .
+dragon:toasted a owl:DatatypeProperty ;
+    rdfs:domain dragon:Toasted ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is closer to well done, and then to burnt" ;
+    rdfs:comment "Raw at 0, well done at 1, and burnt at twice that." .
 
 dragon:Intent a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:beginsEmpty true ;
@@ -157,7 +298,11 @@ dragon:Reflexes a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWri
     rdfs:comment "What dragons learned about flying. Nothing changes it." .
 dragon:Looks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Looks" ;
     dragon:because "It isn't converted yet." ; rdfs:comment "The key poses." .
-dragon:Hunting a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::hunt::Hunting" ;
-    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of hunting." .
-dragon:Flocks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::sheep::Flocks" ;
-    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of the sheep." .
+dragon:Meals a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:eaten ) ;
+    dragon:writersBecause "One system puts meals in, and the next one takes all of them out." ;
+    rdfs:comment "What dragons swallowed in this tick. Empty between ticks, so no save has it." .
+dragon:eaten a owl:ObjectProperty ;
+    rdfs:domain dragon:Meals ; rdfs:range dragon:MealList ;
+    rdfs:comment "Each meal, and whose it was." .

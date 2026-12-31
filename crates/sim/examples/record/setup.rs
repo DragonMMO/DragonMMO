@@ -41,10 +41,10 @@ impl World {
         numbers.defs.diet.full_drink_minutes = 4.0;
         numbers.defs.fire_breath.fuel_seconds = 3.0;
         numbers.defs.fire_breath.refill_seconds = 9.0;
-        numbers.flocks.run = 7.0;
-        numbers.flocks.flee = 120.0;
-        numbers.hunting.roasts = 0.3;
-        numbers.hunting.eats = 0.2;
+        numbers.defs.sheep_life.run_speed = 7.0;
+        numbers.defs.sheep_life.flee_metres = 120.0;
+        numbers.defs.roasting.roast_seconds = 0.3;
+        numbers.defs.hunting.eats_after_seconds = 0.2;
         numbers
     }
 }

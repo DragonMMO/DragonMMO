@@ -2,13 +2,19 @@
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }
-DragonEntity.BreathReserve { left: f32, ranDry: bool, flame: dragon_core::glam::Vec3, bends: dragon_core::glam::Vec3 }
+DragonEntity.BreathReserve { fuel: f32, ranDry: bool, flame: dragon_core::glam::Vec3, bends: dragon_core::glam::Vec3 }
 DragonEntity.Jet { crate::breath::Jet }
-DragonEntity.Hunt { crate::hunt::Hunt }
+DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
 DragonEntity.Needs { fed: f32, water: f32 }
 DragonEntity.Pilot { crate::Pilot }
 SheepEntity.Id { crate::Id }
-SheepEntity.Sheep { crate::sheep::Sheep }
+SheepEntity.SheepIs { isKind: protocol::sheep::Kind, flock: u32 }
+SheepEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }
+SheepEntity.Mood { doing: protocol::sheep::Doing, left: f32, gaze: dragon_core::glam::Vec3, danger: dragon_core::glam::DVec2, saw: bool, used: f32, tired: f32 }
+SheepEntity.Route { way: f32, goal: dragon_core::glam::DVec2, trail: Vec<dragon_core::glam::DVec2>, tries: u32 }
+SheepEntity.Luck { draws: u32 }
+SheepEntity.Handling { loose: Option<crate::carcass::Loose> }
+SheepEntity.Toasted { toasted: f32 }
 Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>, warm: std::collections::BTreeMap<u32, f32> }
 Clock { tick: u64, hour: f64 }
 NextId { next: u64 }

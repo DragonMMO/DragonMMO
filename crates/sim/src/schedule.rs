@@ -13,9 +13,12 @@ use bevy_ecs::prelude::*;
 /// 7. spray: Drops of fire leave the mouth, fly, and slide over what they hit.
 /// 8. burn: Drops of fire light what they touch, and fire creeps on through the grass.
 /// 9. roast: Fire toasts the sheep that it touches.
-/// 10. graze: Every sheep does what the ground, its flock and the dragons make it do.
-/// 11. grab: Dragons take hold, carry, let go and eat, and what nobody holds falls.
-/// 12. restock: Another sheep joins a flock that lost some, while no dragon is near.
+/// 10. think: Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.
+/// 11. walk: Every sheep goes where it wants to, and remembers the way home.
+/// 12. fall: Sheep that nobody holds fall and lie there. Some get up again, and the dead rot.
+/// 13. grab: Dragons take hold of sheep, carry them, let go of them and swallow them.
+/// 14. digest: What dragons swallowed in this tick fills them.
+/// 15. restock: Another sheep joins a flock that lost some, while no dragon is near.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
@@ -29,8 +32,11 @@ pub(crate) fn tick() -> Schedule {
             crate::systems::spray::run,
             crate::systems::burn::run,
             crate::systems::roast::run,
-            crate::systems::graze::run,
+            crate::systems::think::run,
+            crate::systems::walk::run,
+            crate::systems::fall::run,
             crate::systems::grab::run,
+            crate::systems::digest::run,
             crate::systems::restock::run,
         )
             .chain(),

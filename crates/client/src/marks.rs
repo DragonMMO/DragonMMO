@@ -115,7 +115,7 @@ impl Marks {
             let mut mark = known.unwrap_or_default();
 
             // A key that nobody sees would only take the symbol away.
-            let place = |sheep: &Sheep| sheep.middle() + DVec3::Y * (ABOVE[1] * f64::from(sheep.kind.size()));
+            let place = |sheep: &Sheep| sheep.middle() + DVec3::Y * (ABOVE[1] * f64::from(protocol::sheep::size(sheep.kind)));
             let seen = |sheep: &Sheep| spot(camera, aspect, place(sheep)).is_some_and(|spot| spot.abs().cmplt(Vec2::new(0.95, 0.9)).all());
             let find = |id: Option<EntityId>| flock.iter().find(|sheep| Some(sheep.id) == id).copied().filter(|sheep| seen(sheep));
             let now = find(me.prey);

@@ -7,7 +7,7 @@ import re
 
 from rdflib import SH
 
-from . import code, structure
+from . import code, game, structure
 from .code import GENERATED, Source, sources
 from .model import ENFORCERS, D, Ontology, Rule, data_context, snake
 from .rust import is_built, plural, system_name
@@ -46,7 +46,7 @@ def held_by(o: Ontology, rule: Rule) -> list[str]:
 
 
 def check_doc(name: str) -> str:
-    for module in (structure, code):
+    for module in (structure, game, code):
         if hasattr(module, name):
             return " ".join((getattr(module, name).__doc__ or "").split("\n\n")[0].split())
     return ""
