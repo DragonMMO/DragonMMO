@@ -108,7 +108,9 @@ fn wing_color(own: u32, detail: vec4f, w: vec4f, fields: vec4f) -> vec3f {
     let q = laid(fields.xy, place);
     let start = mix(-0.6, 0.7, (*c).numbers[9].x);
     let turned = saturate(smoothstep(start, start + 1.07, w.x) + 0.09 * q);
-    var color = mix(mix(back, flank, 0.7), (*c).colors[MEMBRANE].rgb, turned);
+    // On the young, light shines through all of the wing.
+    let near = min(mix(back, flank, 0.7) * (1.0 + 0.22 * (*c).numbers[8].x), vec3f(1.0));
+    var color = mix(near, (*c).colors[MEMBRANE].rgb, turned);
     color = mix(color, (*c).colors[HEM].rgb, wings.x * edge(mix(0.98, 0.72, wings.x), mix(0.06, 0.42, soft), w.x));
     let bands = edge(cos(PI * (*c).numbers[1].z), mix(0.15, 0.9, soft), cos(2.0 * PI * (fields.z * 6.5 * sqrt((*c).numbers[1].y) + place)) + 0.15 * q);
     color = mix(color, (*c).colors[PATTERN].rgb, bands * wings.y * 0.85);

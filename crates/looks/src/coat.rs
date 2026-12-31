@@ -39,8 +39,9 @@ const COLORS: [[Trait; 3]; 15] = {
         [MouthHue, MouthChroma, MouthLight],
     ]
 };
-/// Everything that belongs to skin and not to horn. The young have it paler and fresher.
+/// Everything that belongs to skin and not to horn, and the part of that on the wings. The young have it lighter and fresher.
 const SKIN: std::ops::Range<usize> = 0..9;
+const WINGS: std::ops::Range<usize> = 7..9;
 
 const NUMBERS: [Trait; 32] = {
     use Trait::*;
@@ -109,8 +110,10 @@ impl Coat {
         for (i, [hue, chroma, light]) in COLORS.into_iter().enumerate() {
             let (mut chroma, mut light) = (v[chroma], v[light]);
             if SKIN.contains(&i) {
-                light += young * 0.42 * (0.68 - light).max(-0.05);
-                chroma *= 1.0 + 0.25 * young;
+                // As much as between the painted textures of the hatchling and the adult. What is colourful anyway stays so.
+                let (lighter, most) = if WINGS.contains(&i) { (0.85, 0.125) } else { (0.6, 0.11) };
+                light += young * lighter * light * (1.0 - light);
+                chroma = (chroma * (1.0 + 0.7 * young)).min(chroma.max(most));
             }
             colors[i] = color(v[hue], chroma, light).extend(0.0).to_array();
         }
