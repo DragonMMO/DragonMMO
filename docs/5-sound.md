@@ -21,7 +21,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 ## What makes the sound change
 
 - **Flight.** The shoulder angles drive downstrokes and recovery strokes. Opening and folding the wings, pulling out of a dive and sweeping close to rock or trees have separate sounds. The rush over the wings changes with speed, bank and load.
-- **Contact.** Each paw samples the material under it. The eight sounds are turf, leaf litter, mud, gravel, sand, stone, bare earth and shallow water. Each has five variations. A landing combines one impact with the surface. Swimming follows the paddle stroke, with a wake that grows with speed.
+- **Contact.** Each paw samples the material under it. The eight sounds are turf, leaf litter, mud, gravel, sand, stone, bare earth and shallow water. Each has five variations. A landing combines one impact with the surface. A collision layers a strike or branches, the weight of the body, the surface and a grunt, all by how hard it is, and what slides over the land can be heard all along. Swimming follows the paddle stroke, with a wake that grows with speed.
 - **Voice.** Breathing follows the same phase that moves the chest. Exertion and the remaining burst reserve change the breathing. A call leaves a pause before the next breath.
 - **Fire.** Ignition follows the first burning drops. A tap too short to light stays silent. The jet follows the mouth and changes with pressure and body size. As the last drops burn away, the crackle travels with them.
 - **Sheep.** The client listens to nearby sheep in the snapshot. Rams call lower than ewes, and lambs have their own calls. Fleeing brings louder, more frequent calls. Up close you hear bites of grass and the hooves of up to three moving sheep.

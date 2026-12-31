@@ -146,13 +146,13 @@ const LIMBS: [Limb; 12] = [
 const WING_SHARE: [f32; 2] = [0.045, 0.014];
 
 /// Points of the right wing in the rest pose.
-const SHOULDER: Vec3A = v(0.290, 2.290, -0.500);
-const ELBOW: Vec3A = v(1.450, 2.920, 0.420);
-const WRIST: Vec3A = v(3.050, 3.500, -0.720);
+pub(crate) const SHOULDER: Vec3A = v(0.290, 2.290, -0.500);
+pub(crate) const ELBOW: Vec3A = v(1.450, 2.920, 0.420);
+pub(crate) const WRIST: Vec3A = v(3.050, 3.500, -0.720);
 /// Across the wing, out of its upper side.
 pub const ACROSS: Vec3A = v(-0.408, 0.906, -0.111);
 /// The two joints and the tip of each finger, from the innermost to the leading one.
-const FINGERS: [[Vec3A; 3]; 4] = [
+pub(crate) const FINGERS: [[Vec3A; 3]; 4] = [
     [v(3.210, 3.620, 0.852), v(3.300, 3.437, 2.183), v(3.210, 2.920, 3.550)],
     [v(3.904, 3.871, 0.720), v(4.601, 3.752, 2.003), v(5.010, 3.170, 3.420)],
     [v(4.404, 4.109, 0.315), v(5.628, 4.057, 1.259), v(6.480, 3.490, 2.580)],

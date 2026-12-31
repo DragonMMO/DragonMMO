@@ -433,6 +433,8 @@ fn main() -> Result<()> {
                         velocity: player.body.velocity,
                         fight: Default::default(),
                         hit: 0.,
+                        touch: Default::default(),
+                        tumbles: false,
                         paddle: 0.,
                         mass: actor.mass,
                         reserve: player.body.reserve,

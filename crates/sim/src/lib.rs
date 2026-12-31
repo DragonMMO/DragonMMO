@@ -328,6 +328,8 @@ impl Simulation {
                 pose: pose(body, thirst),
                 velocity: body.dragon.velocity,
                 hit: body.dragon.hit,
+                touch: body.dragon.touch,
+                tumbles: body.dragon.crash.tumbles(),
                 paddle: if body.dragon.mode == Mode::Water { body.dragon.legs.phase } else { 0.0 },
                 mass: body.anatomy.mass,
                 reserve: body.dragon.reserve,

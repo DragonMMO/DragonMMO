@@ -15,6 +15,16 @@
         lasts: 4.0,     // for so many seconds
     ),
 
+    // Whoever flies into something hurts itself. Speeds are in units of the dragon, which cruises at 8.6 of them and
+    // dives with up to 24. A crash alone never takes the last of its health.
+    crash: (
+        from: 5.0,      // slower than that into something, nothing happens
+        to: 20.0,       // and so fast it does the damage
+        damage: 45.0,
+        water: 0.4,     // water is this much softer
+        leaves: 0.1,    // the share of its health that is always left
+    ),
+
     // Weight = weight of the attacker / that of the other one, to this power, and within these limits.
     weight: 0.5,
     limits: (0.4, 2.5),

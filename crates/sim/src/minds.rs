@@ -12,10 +12,11 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::pilot::unit;
 use flight::strike::{LUNGES, REACHES, WINDS};
-use flight::{Anatomy, Dragon, Mode, Steer};
+use flight::{Anatomy, Dragon, Mode, Steer, Wary};
 use serde::{Deserialize, Serialize};
 
 use crate::combat::Fighter;
+use crate::place::Place;
 use crate::{Body, Id, Land, Wish};
 
 /// How far in front of the other one it shows itself, in sizes of that one.
@@ -120,6 +121,8 @@ pub(crate) struct Rival {
     /// Whether it stays when nobody is left to fight.
     stays: bool,
     luck: u32,
+    /// Nobody looks after it, so it watches the land itself.
+    wary: Wary,
 }
 
 impl Rival {
@@ -146,6 +149,7 @@ impl Rival {
             leaves: false,
             stays,
             luck: ((seed ^ (seed >> 32)) as u32).wrapping_mul(0x9e37_79b9) | 1,
+            wary: Wary::default(),
         };
         mind.side = if mind.luck() < 0.5 { 1.0 } else { -1.0 };
         mind
@@ -254,6 +258,7 @@ pub(crate) fn think(
         let Some(mut mind) = mind else { continue };
         let Body { anatomy, dragon, .. } = body;
         let place = dragon.throat(anatomy);
+        let around = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
         let far = |seen: &Seen| (seen.at - place).length();
         let now = mind.foe.and_then(|foe| others.iter().find(|(id, ..)| *id == foe));
         if now.is_none_or(|(_, seen, _)| far(seen) > minds.sees) {
@@ -274,8 +279,9 @@ pub(crate) fn think(
         }
         let Some((foe, seen, _)) = now else {
             // Nobody is there, so it glides around.
-            let around = Quat::from_rotation_y(0.4 * mind.side) * dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z);
-            wish.0 = Steer { aim: around + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
+            let circles = Quat::from_rotation_y(0.4 * mind.side) * dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z);
+            wish.0 = Steer { aim: circles + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
+            mind.wary.past(dragon, anatomy, &around, &mut wish.0);
             fighter.press(false);
             continue;
         };
@@ -291,6 +297,7 @@ pub(crate) fn think(
             mind.seen.pop_front();
         }
         mind.fly(&minds, anatomy, dragon, &mut wish.0, &mut fighter);
+        mind.wary.past(dragon, anatomy, &around, &mut wish.0);
     }
     // Whoever is hunted notices that.
     found.sort_unstable();

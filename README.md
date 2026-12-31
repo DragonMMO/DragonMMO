@@ -25,7 +25,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 
 | Works | Doesn't exist yet |
 |---|---|
-| Walking, running, leaping, flying, diving, landing and swimming at any age | Health and growing up by eating |
+| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Health and growing up by eating |
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
 | Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail, fireballs and what losing a fight costs |
 | A first try at fighting: call an opponent, bite, dodge and burn | |
@@ -106,7 +106,7 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes, A and D go to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon stays in place, and Shift makes it faster. Near a flock of sheep a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. O calls an opponent. Press Q to bite, or left-click while holding A or D to dodge sideways. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes, A and D turn and fly to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon stays in place, and Shift makes it faster. Near a flock of sheep a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. O calls an opponent. Press Q to bite, or left-click while holding A or D to dodge sideways. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
 
 **Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty, and the fireball on 1 does nothing yet. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 

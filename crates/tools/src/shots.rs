@@ -57,6 +57,20 @@ pub fn drawn(shown: Shown) -> render::Animal {
     render::Animal { id, at, young, female, toasted, bones }
 }
 
+/// The same for what flies up from a hit.
+pub fn flung(puff: rig::crash::Puff) -> render::Burst {
+    use rig::crash::Stuff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let stuff = match stuff {
+        Stuff::Earth => render::Stuff::Earth,
+        Stuff::Sand => render::Stuff::Sand,
+        Stuff::Stone => render::Stuff::Stone,
+        Stuff::Leaves => render::Stuff::Leaves,
+        Stuff::Water => render::Stuff::Water,
+    };
+    render::Burst { at, out, along, wide, strong, stuff }
+}
+
 /// The sheep and trout of the island, without a dragon that frightens them.
 struct Flocks {
     simulation: Simulation,

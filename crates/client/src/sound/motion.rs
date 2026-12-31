@@ -81,6 +81,9 @@ pub(super) struct Track {
     down: bool,
     next_sweep: f64,
     next_impact: f64,
+    /// How hard the last one was, in units.
+    impact: f32,
+    next_scrape: f64,
     next_blow: f64,
     next_strain: f64,
     next_pass: f64,
@@ -99,6 +102,8 @@ impl Track {
             down: false,
             next_sweep: 0.0,
             next_impact: 0.0,
+            impact: 0.0,
+            next_scrape: 0.0,
             next_blow: 0.0,
             next_strain: 0.0,
             next_pass: 0.0,
@@ -160,6 +165,12 @@ impl Track {
                 }
                 (Mode::Air, Mode::Water) => {
                     body.play(events, Cue::Splash, 0.49 + 0.37 * smoothstep(0.1, 2.0, hit + run * 0.16));
+                    let heavy = smoothstep(3.0, 14.0, hit);
+                    if heavy > 0.0 {
+                        // The water closes over it.
+                        events.play(body.at(now.touch.at), Cue::Splash, 0.7 * heavy * body.gain, 0.7 * body.rate);
+                        events.play(body.source, Cue::Land, 0.6 * heavy * body.gain, 0.7 * body.rate);
+                    }
                 }
                 (Mode::Water, Mode::Air) => {
                     body.play(events, Cue::Release, 0.59);
@@ -173,15 +184,7 @@ impl Track {
             return;
         }
 
-        if now.hit > 0.8 * unit && time >= self.next_impact {
-            let tree = [0.0, 2.0, 5.0, -4.0].into_iter().any(|d| trees.near(at + (now.pose.ahead() * size * d).as_dvec3()).is_some());
-            let force = smoothstep(0.8, 4.5, now.hit / unit);
-            body.play(events, if tree { Cue::Branches } else { Cue::Strike }, 0.30 + 0.48 * force);
-            if force > 0.3 {
-                self.grunt(events, &body, time, 0.33);
-            }
-            self.next_impact = time + 0.59;
-        }
+        self.collide(events, &body, island, trees, now, time);
 
         if old.drinks || now.drinks {
             self.drink(events, &body, old, now, time);
@@ -252,6 +255,50 @@ impl Track {
                 self.next_step = time + 0.29 + 0.23 * f64::from(events.random());
             }
             _ => {}
+        }
+    }
+
+    /// The land that it hits, and whatever it slides over after that.
+    fn collide(&mut self, events: &mut Events, body: &Body, island: &Island, trees: &Trunks, now: &Dragon, time: f64) {
+        let size = size_of(now.mass);
+        let hit = now.hit / (GRAVITY * size).sqrt();
+        let at = now.pose.position;
+        let there = at + now.touch.at.as_dvec3();
+        let tree = || {
+            let near = [0.0, 2.0, 5.0, -4.0].map(|d| at + (now.pose.ahead() * size * d).as_dvec3());
+            near.into_iter().chain([there]).any(|p| trees.near(p).is_some())
+        };
+        if hit > 0.8 && (time >= self.next_impact || hit > 1.5 * self.impact) {
+            let (force, heavy) = (smoothstep(0.8, 4.5, hit), smoothstep(3.5, 14.0, hit));
+            let tree = tree();
+            let deep = body.rate * lerp(1.0, 0.80, heavy);
+            events.play(body.at(now.touch.at), if tree { Cue::Branches } else { Cue::Strike }, (0.30 + 0.48 * force) * body.gain, deep);
+            // The weight of the body behind that, and what breaks loose there.
+            if heavy > 0.0 {
+                events.play(body.source, Cue::Land, (0.25 + 0.55 * heavy) * body.gain, 0.92 * deep);
+                body.play(events, Cue::Fold, 0.35 * heavy);
+            }
+            if now.touch.out != Vec3::ZERO && force > 0.1 {
+                let cue = if tree { Cue::Litter } else { surface(island, there) };
+                events.play(body.at(now.touch.at), cue, (0.18 + 0.20 * force + 0.24 * heavy) * body.gain, 0.86 * deep);
+            }
+            if heavy > 0.15 {
+                self.quiet_until = self.quiet_until.min(time);
+            }
+            if force > 0.3 {
+                self.grunt(events, body, time, 0.33 + 0.27 * heavy);
+            }
+            (self.next_impact, self.impact) = (time + 0.59, hit);
+            self.next_scrape = time + 0.16;
+            return;
+        }
+        let slides = now.touch.slides.length() / (GRAVITY * size).sqrt();
+        if now.pose.mode == Mode::Air && now.touch.out != Vec3::ZERO && slides > 1.6 && time >= self.next_scrape {
+            let cue = if tree() { Cue::Litter } else { surface(island, there) };
+            let gain = 0.10 + 0.24 * smoothstep(1.6, 9.0, slides);
+            let rate = (0.70 + 0.12 * events.random()) * body.rate;
+            events.play(body.at(now.touch.at), cue, gain * body.gain, rate);
+            self.next_scrape = time + 0.10 + 0.08 * f64::from(events.random());
         }
     }
 

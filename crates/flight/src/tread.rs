@@ -10,6 +10,7 @@ use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
 
 use crate::anatomy::{Anatomy, BODIES, CHEST, GRAVITY, HEAD, LEGS, NECK, PELVIS, SPINE, TAIL, WING};
+use crate::crash::{Blow, Crash, Touch};
 use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, WILLS};
 use crate::drink::leans;
 use crate::legs::{LEAP, Way, level};
@@ -392,6 +393,7 @@ impl Dragon {
         }
         self.since += dt;
         self.hit = 0.0;
+        (self.touch, self.crash) = (Touch::default(), Crash::default());
         let mut tread = self.tread.take().unwrap_or_else(|| Box::new(Tread::new(self, anatomy)));
         let whirl = self.shaken(anatomy, dt);
         tread.settle.jolt(self, 0.6 * whirl, anatomy.pace);
@@ -404,7 +406,11 @@ impl Dragon {
         let moved = self.velocity * dt;
         self.position += moved.as_dvec3();
         // Who stands on its feet lifts neck, head and tail out of the way.
-        self.knock(anatomy, &moment, moved, 2);
+        let (_, blow) = self.knock(anatomy, &moment, moved, 2);
+        if let Some(Blow { at, out, .. }) = blow {
+            let out = Vec3::from(out);
+            self.touch = Touch { at: at.into(), out, slides: self.velocity - out * self.velocity.dot(out) };
+        }
 
         let places = self.places(anatomy);
         let away = self.legs.leap > LEAP * anatomy.pace;

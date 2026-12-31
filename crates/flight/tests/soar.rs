@@ -3,7 +3,7 @@
 use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, CHEST, GRAVITY, HATCHLING, PELVIS, SKULL, WING};
 use flight::pilot::unit;
-use flight::{Anatomy, Around, Dragon, Floor, Mind, Mode, Pose, Poses, Steer};
+use flight::{Anatomy, Around, Dragon, Floor, Mind, Mode, Pose, Poses, Steer, Wary};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
 const DT: f32 = 1.0 / 60.0;
@@ -132,15 +132,22 @@ fn without_a_key_it_stops_and_stands_in_the_air() {
                 time += DT;
                 assert!(time < most, "{:.0} kg {name}, and still flies after {time:.1} s", trial.anatomy.mass);
             }
+            let lost = (high - trial.dragon.position.y).abs() / f64::from(trial.anatomy.size);
             let still = Steer { aim: NORTH, ..Default::default() };
             trial.go(3.0, still);
             let from = trial.dragon.position;
             let poses = trial.go(20.0, still);
             let size = f64::from(trial.anatomy.size);
-            let far = poses.iter().map(|pose| pose.position.distance(from)).fold(0.0, f64::max) / size;
-            let lost = (high - trial.dragon.position.y).abs() / size;
-            println!("{:.0} kg {name} and stands after {time:.1} s, {lost:.1} sizes off, and then moves by {far:.2}", trial.anatomy.mass);
+            let far = poses.iter().map(|pose| (pose.position - from).with_y(0.0).length()).fold(0.0, f64::max) / size;
+            // It can't quite hold its height there.
+            let sinks = (from.y - trial.dragon.position.y) as f32 / (poses.len() as f32 * DT) / unit;
+            println!(
+                "{:.0} kg {name} and stands after {time:.1} s, {lost:.1} sizes off, then moves by {far:.2} and sinks with {:.1} m/s",
+                trial.anatomy.mass,
+                sinks * unit
+            );
             assert!(far < 0.6 && lost < 2.0, "{far:.2} and {lost:.1} sizes");
+            assert!((0.4..0.6).contains(&sinks), "it sinks with {sinks:.2} units");
             assert!(ends(&poses).len() > 20 && trial.dragon.reserve > 0.99, "it hangs there without beating its wings, or gets tired");
         }
     }
@@ -174,14 +181,12 @@ fn it_goes_down_on_its_way_and_lands() {
 }
 
 #[test]
-fn the_keys_move_it_to_all_sides_from_where_it_stands() {
+fn the_keys_move_it_up_down_and_back_from_where_it_stands() {
     for share in SHARES {
         let still = Steer { aim: NORTH, ..Default::default() };
         let ways = [
             ("up", Vec3::Y, Steer { up: 1.0, ..still }),
             ("down", Vec3::NEG_Y, Steer { up: -1.0, ..still }),
-            ("right", Vec3::X, Steer { walk: Vec3::X, ..still }),
-            ("left", Vec3::NEG_X, Steer { walk: Vec3::NEG_X, ..still }),
             ("back", Vec3::Z, Steer { ahead: -1.0, ..still }),
         ];
         for (name, way, steer) in ways {
@@ -193,7 +198,10 @@ fn the_keys_move_it_to_all_sides_from_where_it_stands() {
             let least = poses.iter().map(|pose| pose.ahead().with_y(0.0).normalize().dot(NORTH)).fold(1.0, f32::min);
             let moved = (trial.dragon.position - from).as_vec3();
             println!("{:.0} kg goes {name} with {:.1} m/s", trial.anatomy.mass, moved.dot(way) / time);
-            assert!(moved.dot(way) > 0.98 * moved.length() && moved.length() > unit(&trial.anatomy) * time, "{name}: {moved}");
+            // On its way back it sinks too, as it does on the spot.
+            let straight = if name == "back" { moved.with_y(0.0) } else { moved };
+            assert!(straight.dot(way) > 0.98 * straight.length() && straight.length() > unit(&trial.anatomy) * time, "{name}: {moved}");
+            assert!(name == "up" || moved.y < 0.0, "{name}: {moved}");
             assert!(least > 0.96, "it turns away when it goes {name}: {least:.2}");
         }
         // Whoever looks around turns there, and stays where it is.
@@ -202,8 +210,66 @@ fn the_keys_move_it_to_all_sides_from_where_it_stands() {
         let from = trial.dragon.position;
         trial.go(5.0, Steer { aim: Vec3::new(0.2, -0.8, 1.0).normalize(), ..still });
         let turned = trial.dragon.ahead().with_y(0.0).normalize().dot(Vec3::new(0.2, 0.0, 1.0).normalize());
-        let far = trial.dragon.position.distance(from) / f64::from(trial.anatomy.size);
+        let far = (trial.dragon.position - from).with_y(0.0).length() / f64::from(trial.anatomy.size);
         assert!(turned > 0.98 && far < 1.0, "{turned:.2} there, {far:.1} sizes away");
+    }
+}
+
+#[test]
+fn without_a_key_it_settles_softly_on_the_ground() {
+    for share in SHARES {
+        let still = Steer { aim: NORTH, ..Default::default() };
+        let mut trial = Trial::new(share, Some(0.0));
+        trial.dragon.position.y = f64::from(12.0 * trial.anatomy.size);
+        let mut time = 0.0;
+        while trial.dragon.mode == Mode::Air {
+            trial.tick(still);
+            time += DT;
+            assert!(time < 60.0, "{:.0} kg never comes down", trial.anatomy.mass);
+        }
+        let hit = trial.dragon.hit / unit(&trial.anatomy);
+        trial.go(6.0, still);
+        let (upright, speed) = ((trial.dragon.turn * Vec3::Y).y, trial.dragon.velocity.length());
+        println!("{:.0} kg is on the ground after {time:.1} s, touches it with {hit:.2} units", trial.anatomy.mass);
+        assert!(hit < 0.9, "it hits the ground with {hit:.2} units");
+        assert!(trial.dragon.mode == Mode::Ground && upright > 0.95 && speed < 0.3, "{upright:.2} upright, {speed:.1} m/s");
+    }
+}
+
+/// How fast it slides to its right, in units.
+fn slides(trial: &Trial) -> f32 {
+    let right = trial.dragon.ahead().with_y(0.0).normalize().cross(Vec3::Y);
+    trial.dragon.velocity.dot(right) / unit(&trial.anatomy)
+}
+
+#[test]
+fn it_never_flies_sideways() {
+    for share in SHARES {
+        for (name, side) in [("right", 1.0), ("left", -1.0)] {
+            // Out of a hover and out of flight, the key for a side turns it there, and then it flies ahead.
+            for flies in [0.0, 1.0] {
+                let mut trial = Trial::new(share, Some(300.0));
+                trial.go(8.0, Steer { aim: NORTH, ahead: flies, ..Default::default() });
+                let there = Steer { aim: NORTH, walk: Vec3::X * side, ..Default::default() };
+                let (mut most, mut time) = (0.0f32, 0.0);
+                for _ in 0..trial.ticks(5.0) {
+                    trial.tick(there);
+                    most = most.max(slides(&trial).abs());
+                    if trial.dragon.velocity.with_y(0.0).normalize_or_zero().x * side < 0.95 {
+                        time += DT;
+                    }
+                }
+                let (nose, speed) = (trial.dragon.ahead().x * side, trial.dragon.velocity.length() / unit(&trial.anatomy));
+                println!("{:.0} kg, {flies}: {name} after {time:.1} s with {speed:.1} units, slides with {most:.2}", trial.anatomy.mass);
+                assert!(nose > 0.93 && (4.5..7.0).contains(&speed), "{name}: {nose:.2} there, {speed:.1} units fast");
+                assert!(most < 1.6 && time < 3.0 && slides(&trial).abs() < 0.3, "{name}: slides with {most:.2}, there after {time:.1} s");
+            }
+        }
+        // Brakes and a side go back, and not to the side.
+        let mut trial = Trial::new(share, Some(300.0));
+        trial.go(10.0, Steer { aim: NORTH, ..Default::default() });
+        trial.go(3.0, Steer { aim: NORTH, walk: Vec3::X, ahead: -1.0, ..Default::default() });
+        assert!(slides(&trial).abs() < 0.2 && trial.dragon.velocity.z > 0.0, "{:.2}", slides(&trial));
     }
 }
 
@@ -450,7 +516,7 @@ impl Around for Hills {
 }
 
 #[test]
-fn it_pulls_out_of_dives_between_hills() {
+fn whoever_flies_without_a_player_pulls_out_of_dives_between_hills() {
     let (mut dives, mut hits) = (0, 0);
     for share in SHARES {
         for i in 0..40 {
@@ -461,10 +527,12 @@ fn it_pulls_out_of_dives_between_hills() {
             trial.dragon.position += DVec3::new(f64::from(part(0.732)) * 500.0, 0.0, f64::from(part(0.325)) * 500.0);
             // Some players never look up again, and others do it after a while.
             let looks_up = if i % 2 == 0 { f32::MAX } else { 2.0 + 3.0 * part(0.255) };
-            let mut hit = 0.0f32;
+            let (mut hit, mut wary) = (0.0f32, Wary::default());
             for tick in 0..trial.ticks(9.0) {
                 let late = tick as f32 * DT > looks_up * trial.anatomy.size.sqrt();
-                trial.tick_over(&Hills, Steer { aim: way(if late { 0.0 } else { steep }), ahead: 1.0, ..Default::default() });
+                let mut steer = Steer { aim: way(if late { 0.0 } else { steep }), ahead: 1.0, ..Default::default() };
+                wary.past(&trial.dragon, &trial.anatomy, &Hills, &mut steer);
+                trial.tick_over(&Hills, steer);
                 hit = hit.max(trial.dragon.hit);
             }
             dives += 1;
@@ -532,13 +600,16 @@ fn nothing_stands_in_the_air_above_a_cliff() {
 }
 
 #[test]
-fn it_never_flies_into_the_ground() {
+fn whoever_flies_without_a_player_never_flies_into_the_ground() {
     for share in SHARES {
         let mut trial = Trial::new(share, Some(0.0));
         trial.dragon.position.y = f64::from(60.0 * trial.anatomy.size);
         let down = Steer { aim: Vec3::new(0.0, -0.9, -0.44), ahead: 1.0, ..Default::default() };
+        let mut wary = Wary::default();
         for _ in 0..trial.ticks(25.0) {
-            trial.tick(down);
+            let mut steer = down;
+            wary.past(&trial.dragon, &trial.anatomy, &Plain, &mut steer);
+            trial.tick(steer);
             assert!(trial.dragon.hit == 0.0, "{:.0} kg hits the ground with {:.1} m/s", trial.anatomy.mass, trial.dragon.hit);
         }
         let high = trial.dragon.above * trial.anatomy.span / trial.anatomy.size;

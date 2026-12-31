@@ -9,7 +9,7 @@ pub mod trout;
 
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
-pub use flight::{Limb, Mode, Pose, Steer, Style};
+pub use flight::{Limb, Mode, Pose, Steer, Style, Touch};
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
@@ -80,6 +80,10 @@ pub struct Dragon {
     pub velocity: Vec3,
     /// Speed into the hardest contact this tick, in metres per second.
     pub hit: f32,
+    /// Where that is, or what it slides along.
+    pub touch: Touch,
+    /// It has no hold of itself after a crash.
+    pub tumbles: bool,
     /// Phase of the paddling feet, in turns. Zero outside the water.
     pub paddle: f32,
     /// Kilograms.
@@ -184,6 +188,8 @@ mod tests {
                 pose: flight::Dragon::flying(DVec3::new(x, 2.0, 3.0), Vec3::X, Quat::IDENTITY).pose(),
                 velocity: Vec3::X,
                 hit: 0.0,
+                touch: Touch::default(),
+                tumbles: false,
                 paddle: 0.0,
                 mass: 5.0,
                 reserve: 1.0,

@@ -3,6 +3,7 @@
 mod animals;
 mod bare;
 mod burn;
+mod dust;
 mod fire;
 mod frame;
 mod gpu;
@@ -19,6 +20,7 @@ mod text;
 mod water;
 
 pub use animals::Animal;
+pub use dust::{Burst, Dust, Stuff};
 pub use fire::{Drop, Fire, Solid};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;

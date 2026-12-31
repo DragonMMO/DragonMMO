@@ -447,6 +447,7 @@ impl Playing {
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, seconds as f32);
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
+        self.game.felt.drain(..).for_each(|felt| self.eye.feel(felt.way, felt.hard));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
         self.carries = held.is_some();
@@ -482,6 +483,7 @@ impl Playing {
         text.append(&mut self.hotbar.lines);
         text.extend(self.text(&shown));
         self.renderer.rings(&self.game.rings);
+        self.renderer.dust(&self.game.dust);
         self.window.pre_present_notify();
         let frame = Frame {
             camera,

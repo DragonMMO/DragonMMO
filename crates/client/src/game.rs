@@ -11,6 +11,7 @@ use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Rings, Scene};
 use rig::cast::{Cast, Shown};
+use rig::crash::{Crashes, Felt};
 use rig::{Motion, Rig};
 use sim::breath::{Jets, OPEN};
 use sim::{Land, Numbers, Reflexes, Save, Simulation, Spray};
@@ -45,6 +46,10 @@ pub struct Game {
     pub burns: Burns,
     /// Rings on the water around whoever drinks, and where trout touch the surface.
     pub rings: Rings,
+    /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
+    crashes: Crashes,
+    pub dust: render::Dust,
+    pub felt: Vec<Felt>,
     breathes: bool,
     hunts: bool,
     bites: bool,
@@ -67,6 +72,20 @@ pub struct Game {
 fn drawn(shown: Shown) -> render::Animal {
     let Shown { id, at, young, female, toasted, bones } = shown;
     render::Animal { id, at, young, female, toasted, bones }
+}
+
+/// The same for what flies up from a hit.
+fn flung(puff: rig::crash::Puff) -> render::Burst {
+    use rig::crash::Stuff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let stuff = match stuff {
+        Stuff::Earth => render::Stuff::Earth,
+        Stuff::Sand => render::Stuff::Sand,
+        Stuff::Stone => render::Stuff::Stone,
+        Stuff::Leaves => render::Stuff::Leaves,
+        Stuff::Water => render::Stuff::Water,
+    };
+    render::Burst { at, out, along, wide, strong, stuff }
 }
 
 fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
@@ -104,6 +123,9 @@ impl Game {
             jets: Jets::default(),
             burns: Burns::default(),
             rings: Rings::default(),
+            crashes: Crashes::default(),
+            dust: render::Dust::default(),
+            felt: Vec::new(),
             breathes: false,
             hunts: false,
             bites: false,
@@ -185,6 +207,7 @@ impl Game {
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
                 self.jets.follow(&self.spray, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
+                self.crash();
             }
         }
         if ticks > 0 {
@@ -192,6 +215,24 @@ impl Game {
             self.tick_time += (took - self.tick_time) * 0.05;
         }
         self.old.blend(&self.new, self.clock.blend())
+    }
+
+    /// Throws up dust where dragons hit something, and remembers what the own one feels of that.
+    fn crash(&mut self) {
+        let (now, time) = (&self.new, self.new.time);
+        let mut puffs = Vec::new();
+        self.crashes.keep(&now.dragons);
+        for dragon in &now.dragons {
+            let felt = self.crashes.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
+            self.felt.extend(felt.filter(|_| dragon.player == Some(ME)));
+        }
+        self.dust.pass(time);
+        for puff in puffs {
+            if puff.stuff == rig::crash::Stuff::Water && puff.strong > 0.25 {
+                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, 1.5 * puff.strong, time);
+            }
+            self.dust.burst(flung(puff), time);
+        }
     }
 
     /// Whether the own dragon is in the cave.

@@ -8,10 +8,13 @@ use crate::air::{blow, blunt, drag, wash};
 use crate::anatomy::{
     ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, LEGS, NECK, PANELS, PELVIS, SCALE, SPINE, TAIL, WING, Weight, WingShape,
 };
+use crate::crash::{Crash, DRAGS, THROWS, TIPS, Tips, Touch};
 use crate::drink::Sip;
 use crate::grasp::Grasp;
+use crate::helm::DRIFT;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
-use crate::soar::{NADIR, Soar};
+use crate::pilot::unit;
+use crate::soar::Soar;
 use crate::strike::Fight;
 use crate::tread::Tread;
 use crate::tree::{Drive, Places, Push, solve};
@@ -23,6 +26,11 @@ pub trait Around {
     /// The level of water at a point.
     fn water(&self, _: DVec3) -> Option<f64> {
         None
+    }
+    /// The height of the ground or the water below a point, whatever is higher.
+    fn surface(&self, p: DVec3) -> f64 {
+        let floor = self.floor(p).height;
+        self.water(p).map_or(floor, |level| level.max(floor))
     }
     /// Metres to a wall, less than 0 inside it, and the way out.
     fn wall(&self, _: DVec3) -> Option<(f32, Vec3)> {
@@ -49,7 +57,7 @@ pub struct Goal {
     pub land: bool,
     /// Hold the wings across the path to get slower, from 0 to 1. Only flight on key poses asks for this.
     pub slow: f32,
-    /// The player wants to go down here, from 0 to 1. Then it only keeps out of the ground itself.
+    /// The player wants to go down here, from 0 to 1. Then it reacts as quickly as it can.
     pub low: f32,
     /// Metres per second to step back with, on key poses.
     pub back: f32,
@@ -62,6 +70,10 @@ pub const STEADY: f32 = 0.4;
 /// Seconds that the reserve lasts at full power, and that it needs to fill up again at rest.
 const RESERVE: f32 = 60.0;
 const RECOVERY: f32 = 45.0;
+/// In water: the speed above that it brakes hard, how hard, and how fast it comes up again, in units and sizes.
+const DIVES: f32 = 2.0;
+const BRAKES: f32 = 0.7;
+const RISES: f32 = 1.3;
 
 /// What the reflexes decide about the wings and the tail.
 pub const WILLS: usize = 15;
@@ -166,15 +178,13 @@ pub struct Dragon {
     pub above: f32,
     /// How little of that is left soon, if it flies on level. Less than 0 behind a hill.
     pub clear: f32,
-    /// On key poses: the steepest way down, in radians, from which it can still pull out above all that
-    /// lies ahead. More than 0 has to climb.
-    pub escape: f32,
-    /// The side to which it gets around something that is too high for that: 1 is left, -1 is right.
-    pub veer: f32,
     /// The way up from the ground below it.
     pub under: Vec3,
     /// The hardest hit against something in the last tick, in metres per second.
     pub hit: f32,
+    /// Where that was, and what collisions do to it.
+    pub touch: Touch,
+    pub crash: Crash,
     /// What it catches, holds and eats.
     pub grasp: Grasp,
     /// What it does in a fight, and what that does to it.
@@ -194,7 +204,9 @@ pub(crate) struct Moment {
     pub bumps: [(f32, Vec3A); 6],
     pub walls: [Option<(f32, Vec3A)>; 6],
     /// Height of the water above the root of the tail.
-    water: Option<f32>,
+    pub(crate) water: Option<f32>,
+    /// The ground below the ends of the wings. Only a limp body drags them over it.
+    pub tips: Tips,
 }
 
 impl Moment {
@@ -263,10 +275,10 @@ impl Dragon {
             gaze: [0.0; 2],
             above: 1.0,
             clear: 1.0,
-            escape: -NADIR,
-            veer: 0.0,
             under: Vec3::Y,
             hit: 0.0,
+            touch: Touch::default(),
+            crash: Crash::default(),
             grasp: Grasp::default(),
             fight: Fight::default(),
             soar: None,
@@ -304,12 +316,13 @@ impl Dragon {
         (self.soar, self.tread) = (None, None);
         self.since += dt;
         self.hit = 0.0;
+        (self.touch, self.crash) = (Touch::default(), Crash::default());
         let whirl = self.shaken(anatomy, dt);
         self.spin += whirl;
         self.think(anatomy, goal, dt);
         let moment = self.look_around(anatomy, around);
         let places = self.place(anatomy, [moment.shapes[0].wrist, moment.shapes[1].wrist]);
-        let way = self.feet(anatomy, &places, around, goal, &moment, dt);
+        let way = self.feet(anatomy, &places, around, goal, &moment, false, dt);
         let steps = if anatomy.size > 0.6 {
             4
         } else if anatomy.size > 0.3 {
@@ -363,7 +376,7 @@ impl Dragon {
         }
         let up = if wet.is_some() { Vec3::Y } else { bumps[0].1.into() };
         self.under = self.under.lerp(up, 0.1).normalize_or(Vec3::Y);
-        Moment { shapes, weights, above, bumps, walls, water }
+        Moment { shapes, weights, above, bumps, walls, water, tips: [[(f32::MIN, Vec3A::Y); TIPS]; 2] }
     }
 
     /// Passes the wishes of the reflexes on to the wings, and closes them on the ground.
@@ -417,13 +430,24 @@ impl Dragon {
         ]
     }
 
-    /// Steps, landings and leaps. Gives where the legs carry the body.
-    pub(crate) fn feet(&mut self, anatomy: &Anatomy, places: &Places, around: &impl Around, goal: &Goal, moment: &Moment, dt: f32) -> Way {
+    /// Steps, landings and leaps. Gives where the legs carry the body. Whoever `slides` over the ground is too fast to
+    /// run there, and flies on.
+    #[expect(clippy::too_many_arguments)]
+    pub(crate) fn feet(
+        &mut self,
+        anatomy: &Anatomy,
+        places: &Places,
+        around: &impl Around,
+        goal: &Goal,
+        moment: &Moment,
+        slides: bool,
+        dt: f32,
+    ) -> Way {
         let size = anatomy.size;
         let floor = |p: DVec3| around.floor(p);
         let swims = moment.swims(anatomy);
         if swims && self.mode != Mode::Water && self.legs.leap == 0.0 && self.velocity.y < 1.0 {
-            self.change(Mode::Water);
+            self.plunges(anatomy, moment);
         }
         let heading = level(places.turn[CHEST]);
         let wanted = goal.go.with_y(0.0);
@@ -452,15 +476,23 @@ impl Dragon {
                 let before = [0, 1].map(|leg| self.legs.feet[leg]);
                 self.legs.hang(anatomy, places, self.position, out, dt);
                 self.paws(anatomy, places, &before, dt);
+                // Open claws keep it off the ground while it flies. On the spot it sinks, and stands there in the end.
+                let flies = self.velocity.with_y(0.0).length() > DRIFT * unit(anatomy);
+                let skims = self.grasp.skims() && (flies || self.grasp.busy());
                 // Its chest may hang over an edge when it wants to land.
-                let low = goal.land || (moment.above * anatomy.span < 4.0 * size && !self.grasp.skims());
+                let low = goal.land || (moment.above * anatomy.span < 4.0 * size && !slides && !skims);
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {
                     let floors = std::array::from_fn(|leg| floor(self.legs.feet[leg].at + DVec3::Y * f64::from(size)));
                     let touches = self.legs.touch(&floors);
                     if touches > 0 {
                         self.hit = -self.velocity.y;
+                        let at = floors.iter().zip(&self.legs.feet).filter(|(_, foot)| foot.planted);
+                        let (sum, count) =
+                            at.fold((Vec3::ZERO, 0.0), |(sum, count), (_, foot)| (sum + (foot.at - self.position).as_vec3(), count + 1.0));
+                        self.touch = Touch { at: sum / f32::max(count, 1.0), out: floors[0].up, slides: self.velocity.with_y(0.0) };
                         self.legs.height = floors.iter().map(|floor| floor.height).sum::<f64>() / LEGS as f64;
-                        self.legs.crouch = 0.0;
+                        // The harder it lands, the deeper its legs give.
+                        self.legs.crouch = smoothstep(1.0, 4.0, self.hit / (GRAVITY * size).sqrt());
                         self.change(Mode::Ground);
                     }
                 }
@@ -605,7 +637,7 @@ impl Dragon {
         Push { twist: center.cross(force) + frame * own, force }
     }
 
-    fn substep(&mut self, anatomy: &Anatomy, goal: &Goal, way: &Way, moment: &Moment, dt: f32) {
+    pub(crate) fn substep(&mut self, anatomy: &Anatomy, goal: &Goal, way: &Way, moment: &Moment, dt: f32) {
         let shapes = &moment.shapes;
         let weights = &moment.weights;
         let places = self.place(anatomy, [shapes[0].wrist, shapes[1].wrist]);
@@ -658,7 +690,12 @@ impl Dragon {
         }
         self.bump(anatomy, &places, moment, &mut pushes, dt);
 
-        let drives = self.muscles(anatomy, goal, &places, weights, grips, dt);
+        let drives = if self.crash.tumbles() {
+            self.drags(anatomy, &places, &moment.tips, &mut pushes, dt);
+            self.slack(anatomy, goal, &places, dt)
+        } else {
+            self.muscles(anatomy, goal, &places, weights, grips, dt)
+        };
         let answer = solve(anatomy, weights, &places, &pushes, &drives);
         let spin = Vec3A::from(self.spin);
         self.velocity += Vec3::from(answer.speed + spin.cross(self.velocity.into())) * dt;
@@ -726,6 +763,7 @@ impl Dragon {
 
     fn swim(&mut self, anatomy: &Anatomy, places: &Places, way: &Way, level: f32, pushes: &mut [Push; BODIES]) {
         let mut wet = 0.0;
+        let swims = self.mode == Mode::Water;
         for tube in &anatomy.tubes {
             let at = places.point(tube.body, tube.middle);
             let deep = ((level - at.y) / (2.0 * tube.radius) + 0.5).clamp(0.0, 1.0);
@@ -738,10 +776,13 @@ impl Dragon {
             let along = places.turn[tube.body] * tube.along;
             let straight = along * speed.dot(along);
             let slow = straight * 0.9 + (speed - straight) * 5.0;
-            pushes[tube.body].add(at, (Vec3A::Y * (GRAVITY * 1.9) - slow / anatomy.pace * 0.45) * (mass * deep));
+            // Water takes the speed of a dive within a few sizes.
+            let fast = if swims { (speed.length() - DIVES * unit(anatomy)).max(0.0) } else { 0.0 };
+            let slow = slow / anatomy.pace * 0.45 + speed * (BRAKES * fast / anatomy.size);
+            pushes[tube.body].add(at, (Vec3A::Y * (GRAVITY * 1.9) - slow) * (mass * deep));
         }
         let wet = (wet / (0.6 * anatomy.mass)).min(1.0);
-        if self.mode != Mode::Water || wet == 0.0 {
+        if !swims || wet == 0.0 {
             return;
         }
         // Paddling feet and the tail push it ahead, turn it, and keep its back up.
@@ -751,6 +792,11 @@ impl Dragon {
         let mut force = forward.clamp_length_max(0.35 * GRAVITY) * (anatomy.mass * wet);
         if self.legs.leap > LEAP * anatomy.pace {
             force += Vec3A::Y * (2.6 * GRAVITY * anatomy.mass * wet);
+        }
+        // Whoever is under water wants up.
+        let rises = RISES * unit(anatomy) * smoothstep(0.4, 1.4, (level - chest.y) / anatomy.size);
+        if rises > 0.0 {
+            force += Vec3A::Y * (((rises - self.velocity.y) * 4.0 / anatomy.pace).clamp(0.0, 3.5 * GRAVITY) * anatomy.mass);
         }
         pushes[CHEST].add((places.at[CHEST] + chest) * 0.5, force);
         let up = places.turn[CHEST].y_axis;
@@ -763,6 +809,8 @@ impl Dragon {
     fn bump(&mut self, anatomy: &Anatomy, places: &Places, moment: &Moment, pushes: &mut [Push; BODIES], dt: f32) {
         let quick = 0.22 / dt;
         let mut down = 0.0f32;
+        // The ground doesn't throw a limp body up again, however deep that is in it.
+        let (rubs, throws) = if self.crash.tumbles() { (DRAGS, THROWS * (GRAVITY * anatomy.size).sqrt()) } else { (0.55, f32::MAX) };
         for (i, bump) in anatomy.bumps.iter().enumerate() {
             let at = places.point(bump.body, bump.at);
             let speed = places.speed(bump.body, at);
@@ -774,14 +822,20 @@ impl Dragon {
                     continue;
                 }
                 let into = -speed.dot(out);
-                self.hit = self.hit.max(into);
-                let press = (deep.min(bump.radius) * quick * quick + into * 1.2 * quick).max(0.0) * bump.mass;
+                if into > self.hit {
+                    self.hit = into;
+                    if self.crash.tumbles() {
+                        let slides = (speed + out * into).into();
+                        self.touch = Touch { at: (at - out * bump.radius).into(), out: out.into(), slides };
+                    }
+                }
+                let press = ((deep.min(bump.radius) * quick).min(throws) * quick + into * 1.2 * quick).max(0.0) * bump.mass;
                 let press = press.min(bump.mass * GRAVITY * 60.0);
                 let slide = speed + out * into;
-                let rub = (slide * (bump.mass * quick)).clamp_length_max(press * 0.55);
+                let rub = (slide * (bump.mass * quick)).clamp_length_max(press * rubs);
                 pushes[bump.body].add(at, out * press - rub);
                 if i < 2 {
-                    down = 1.0;
+                    down = self.crash.tone();
                 }
             }
         }
@@ -791,7 +845,7 @@ impl Dragon {
             let spin = places.spin(CHEST);
             let axis = if up.y < -0.95 { places.turn[CHEST].z_axis } else { up.cross(Vec3A::Y).normalize_or_zero() };
             let turn = axis * (1.2 / anatomy.pace.powi(2)) - spin * (1.2 / anatomy.pace);
-            pushes[CHEST].twist += turn * (anatomy.mass * anatomy.size * anatomy.size * 0.7);
+            pushes[CHEST].twist += turn * (anatomy.mass * anatomy.size * anatomy.size * 0.7 * down);
         }
     }
 

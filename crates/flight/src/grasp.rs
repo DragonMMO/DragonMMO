@@ -19,7 +19,6 @@ use crate::dragon::{Around, Dragon, Goal, Mode};
 use crate::legs::{Foot, level};
 use crate::pilot::unit;
 use crate::pose::Pose;
-use crate::soar::room;
 use crate::tree::Places;
 
 /// Where an open claw waits for something, and where the jaws do while it flies.
@@ -34,6 +33,10 @@ const ASIDE: f32 = 1.5;
 /// The farthest that it dips down to something, how long before that it begins, how long it takes to come back
 /// up, and how hard it goes down and up, in weights.
 const DIPS: f32 = 1.5;
+/// How high its shoulders are when it lies on its belly, in sizes.
+const BELLY: f32 = 0.75;
+/// How far above its chest a paw still takes something, in sizes.
+const HIGHEST: f32 = 0.9;
 const EARLY: f32 = 3.4;
 const BACK: f32 = 4.0;
 const SOFT: f32 = 1.2;
@@ -265,6 +268,11 @@ impl Grasp {
     /// Whether it is close to the ground to catch something, and not to land.
     pub(crate) fn skims(&self) -> bool {
         self.open || self.dip != [0.0; 2]
+    }
+
+    /// Whether a paw or the jaws are on their way to something, or it dips down for that.
+    pub(crate) fn busy(&self) -> bool {
+        self.reaches() || self.dip != [0.0; 2]
     }
 
     /// How many sizes it is below the way that it flies, and how fast it leaves that, in metres per second.
@@ -553,15 +561,14 @@ impl Dragon {
             }
         }
         let mut pass = best?;
-        // How high it is then, on its own way. Close to the ground it levels off by itself.
+        // How high it is then, on its own way. Lower than on its belly it can't be.
         let below = prey.runs(around, pass.left);
         let rises = self.velocity.y + self.grasp.sinks(anatomy);
         let high = chest.y + f64::from(self.grasp.dipped() * size + rises * pass.left);
-        let least = around.floor(below + DVec3::Y * 4.0).height + f64::from(room(self.velocity.length() / unit(anatomy)) * size);
-        let levels = f64::from(smoothstep(0.5, 2.0, pass.left / pace));
-        pass.deep = ((high + (high.max(least) - high) * levels - below.y) / f64::from(size)) as f32;
-        // Whoever flies much too high doesn't try.
-        (0.3..pass.best + DIPS + 1.0).contains(&pass.deep).then_some(pass)
+        let least = around.floor(below + DVec3::Y * 4.0).height + f64::from(BELLY * size);
+        pass.deep = ((high.max(least) - below.y) / f64::from(size)) as f32;
+        // Whoever flies much too high doesn't try. Right above the ground, it takes what is in front of its chest.
+        (-HIGHEST..pass.best + DIPS + 1.0).contains(&pass.deep).then_some(pass)
     }
 
     /// A few steps, and then the neck darts out. What falls, it takes out of the air.
@@ -618,6 +625,7 @@ impl Dragon {
         self.grasp.open = open && flies;
         self.grasp.eyes = None;
         let places = self.places(anatomy);
+        let open = open && !self.crash.tumbles();
         let prey = prey.filter(|_| open);
         let pass = prey.and_then(|prey| self.pass(anatomy, &places, around, prey));
         let plan = prey.and_then(|prey| self.strike(anatomy, &places, prey));

@@ -21,7 +21,7 @@ macro_rules! files {
 }
 files! {
     "air", "bare", "bare_halve", "blades", "bloom_down", "bloom_up", "boxes", "burnt", "cloud_body", "cloud_map", "cloud_noise", "cloud_shade", "clouds",
-    "clouds_over", "corners", "corners_blur", "cull", "dragon", "expose", "faces", "far_trees", "fire", "fire_curl", "fire_fill",
+    "clouds_over", "corners", "corners_blur", "cull", "dragon", "dust", "expose", "faces", "far_trees", "fire", "fire_curl", "fire_fill",
     "fire_gather", "fire_lamps", "fire_march", "fire_move", "fire_noise", "fire_over", "fire_press", "fire_push", "fire_solid",
     "fire_split", "flame_map", "flames", "fullscreen", "grass", "grass_blades",
     "grass_cells", "ground", "halve", "heat", "lamps", "land",

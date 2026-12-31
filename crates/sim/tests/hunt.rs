@@ -208,6 +208,32 @@ fn whoever_lets_go_of_the_key_carries_it_and_eats_later() {
 }
 
 #[test]
+fn a_crash_takes_its_prey_away() {
+    each(|mass| {
+        let mut play = Play::new(mass, 2, 170.0, 60.0);
+        play.steer.ahead = 1.0;
+        play.watch();
+        play.step(Some(Command::Hunt(true)));
+        play.until(60.0, "a catch", |play| play.held().is_some());
+        let id = play.held().unwrap().0.id;
+        play.watches = None;
+        // Up with it, and then steeply into the meadow.
+        play.steer = Steer { aim: Vec3::new(0.3, 0.8, -1.0).normalize(), ahead: 1.0, ..Default::default() };
+        play.step(Some(Command::Hunt(false)));
+        play.wait(4.0);
+        assert!(play.held().is_some(), "{mass}: it still has it");
+        play.steer.aim = Vec3::new(0.3, -1.6, -1.0).normalize();
+        play.until(20.0, "a crash", |play| play.me().tumbles);
+        play.wait(0.1);
+        assert!(play.held().is_none(), "{mass}: a limp dragon holds on to it");
+        let sheep = play.sheep(id).expect("it is still there");
+        assert!(sheep.loose.is_some_and(|loose| loose.held.is_none()));
+        play.wait(4.0);
+        assert!(!play.me().tumbles && play.sheep(id).is_some());
+    });
+}
+
+#[test]
 fn it_strikes_on_foot_tosses_and_catches_again() {
     each(|mass| {
         let mut play = Play::new(mass, 2, 24.0, 0.5);
@@ -501,10 +527,12 @@ fn hunger_comes_slowly_and_flocks_grow_back() {
     play.watch();
     play.step(Some(Command::Hunt(true)));
     play.until(60.0, "a catch", |play| play.held().is_some());
+    play.watches = None;
+    // Up, before it gets to the forest.
+    play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.5).normalize();
     play.until(12.0, "a meal", |play| play.now.sheep.len() == 4);
     let fed = play.me().fed;
     let far = land().island.place("nest").unwrap() + DVec3::Y * 200.0;
-    play.watches = None;
     play.step(Some(Command::Move(far)));
     for _ in 0..200 * 60 {
         play.sim.step(&[]);

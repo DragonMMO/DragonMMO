@@ -46,6 +46,10 @@ struct Scene {
     hunt: Option<Hunt>,
     /// It is thirsty, stands so many sizes away from the water, and drinks from this second on.
     drink: Option<[f32; 2]>,
+    /// It flies into something. All seconds of the scene count from there, and it wants to fly on level after that.
+    strikes: bool,
+    /// It starts so many sizes in front of a steep face of rock, and so many aside. North is the way there then.
+    wall: Option<[f32; 2]>,
     hour: f32,
 }
 
@@ -75,10 +79,14 @@ const PLAIN: Scene = Scene {
     fire: None,
     hunt: None,
     drink: None,
+    strikes: false,
+    wall: None,
     hour: 10.0,
 };
 
 const NORTH: Vec3 = Vec3::NEG_Z;
+/// Metres per second into something from which on it counts.
+const STRIKES: f32 = 3.0;
 /// Far enough down that no wing has to beat.
 const GLIDES: Vec3 = Vec3::new(0.0, -0.2, -1.0);
 
@@ -304,6 +312,92 @@ const SCENES: &[Scene] = &[
         steer: |t| air(if t < 4.5 { NORTH } else { Vec3::Z }, 1.0, 0.0, false),
         ..PLAIN
     },
+    // Sharply around, close to the ground.
+    Scene {
+        name: "low",
+        place: "meadow",
+        high: 7.0,
+        before: 1.6,
+        long: 5.0,
+        camera: [180.0, 12.0, 17.0],
+        steer: |t| air(Quat::from_rotation_y(1.1 * (t - 1.5).max(0.0)) * NORTH - 0.12 * Vec3::Y, 1.0, 0.0, false),
+        ..PLAIN
+    },
+    // Along the face of the cliffs, and a little towards it.
+    Scene {
+        name: "cliff",
+        place: "cliffs",
+        high: 0.0,
+        before: 0.8,
+        long: 2.8,
+        camera: [180.0, 14.0, 19.0],
+        steer: |_| air(Vec3::new(0.12, 0.0, -1.0), 1.0, 0.0, false),
+        ..PLAIN
+    },
+    // Into the ground, flat and steep, head first into the cliffs, and along them.
+    Scene {
+        name: "skid",
+        high: 24.0,
+        before: -0.1,
+        long: 3.4,
+        camera: [120.0, 12.0, 13.0],
+        steer: |_| air(Vec3::new(0.0, -0.5, -0.86), 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    Scene {
+        name: "crash",
+        high: 60.0,
+        before: -0.1,
+        long: 4.2,
+        camera: [110.0, 12.0, 13.0],
+        steer: |_| air(Vec3::new(0.0, -0.8, -0.6), 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    Scene {
+        name: "wall",
+        place: "cliffs",
+        wall: Some([30.0, 0.0]),
+        before: -0.1,
+        long: 3.0,
+        camera: [140.0, 10.0, 15.0],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    Scene {
+        name: "graze",
+        place: "cliffs",
+        wall: Some([20.0, 40.0]),
+        before: -0.2,
+        long: 2.6,
+        camera: [200.0, 14.0, 15.0],
+        steer: |_| air(Vec3::new(0.894, 0.0, -0.447), 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    // Into a tree, and into the lake.
+    Scene {
+        name: "tree",
+        before: -0.1,
+        long: 3.0,
+        camera: [110.0, 10.0, 14.0],
+        steer: |_| air(NORTH, 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
+    Scene {
+        name: "plunge",
+        place: "lake",
+        high: 40.0,
+        before: -0.1,
+        long: 2.6,
+        camera: [110.0, 14.0, 15.0],
+        steer: |_| air(Vec3::new(0.0, -0.8, -0.6), 1.0, 0.0, false),
+        strikes: true,
+        ..PLAIN
+    },
     Scene {
         name: "dive",
         place: "cliffs",
@@ -471,6 +565,66 @@ fn deep(island: &Island, from: DVec3, metres: f32) -> Option<DVec3> {
         .find(|p| island.water(p.x, p.z).is_some_and(|level| level - island.height(p.x, p.z) > metres))
 }
 
+/// So many metres west of the face of the nearest cliff that goes on for a while to the north, and halfway up.
+fn face(island: &Island, from: DVec3, metres: f32) -> Option<DVec3> {
+    let height = |p: DVec3| f64::from(island.height(p.x, p.z));
+    let rises = |p: DVec3| height(p + DVec3::X * 16.0) - height(p - DVec3::X * 16.0);
+    let long =
+        |p: &DVec3| (0..10).all(|i| (-24..=24).step_by(8).any(|x| rises(*p + DVec3::new(f64::from(x), 0.0, -20.0 * f64::from(i))) > 34.0));
+    let mut near = (0..400_000).map(|i| {
+        let (sin, cos) = (f64::from(i) * 2.4).sin_cos();
+        from + DVec3::new(cos, 0.0, sin) * 6.0 * f64::from(i).sqrt()
+    });
+    let foot = near.find(|p| rises(*p) > 34.0 && long(p))?;
+    Some((foot - DVec3::X * f64::from(metres)).with_y(height(foot)))
+}
+
+/// A place so many metres in front of the steepest face of the mountains around a place, with nothing in the way, and the
+/// way to that face.
+fn bluff(land: &Land, around: DVec3, metres: f64, aside: f64) -> Option<(DVec3, DVec3)> {
+    let island = &land.island;
+    let height = |p: DVec3| f64::from(island.height(p.x, p.z));
+    let place = |i: i32| {
+        let (sin, cos) = (f64::from(i) * 2.4).sin_cos();
+        let foot = around + DVec3::new(cos, 0.0, sin) * 9.0 * f64::from(i).sqrt();
+        let up = island.normal(foot.x, foot.z);
+        let out = up.with_y(0.0).normalize_or_zero().as_dvec3();
+        let side = DVec3::new(-out.z, 0.0, out.x);
+        // It is steep there for some metres in each way.
+        let rises = |x: f64| height(foot - out * 9.0 + side * x) - height(foot + out * 9.0 + side * x);
+        let steep = rises(0.0).min(rises(-12.0)).min(rises(12.0));
+        if steep < 24.0 {
+            return None;
+        }
+        let high = height(foot);
+        let at = |i: i32| (foot + out * (metres * f64::from(i) / 12.0) + side * (aside * f64::from(i) / 12.0)).with_y(high);
+        let clear = |p: DVec3| height(p) < high - 5.0 && land.trunks.top(p, 9.0).is_none_or(|top| top < high - 4.0);
+        let free = (3..=16).all(|i| clear(at(i))) && land.trunks.top(foot, 12.0).is_none();
+        free.then(|| (steep, (at(12), -out)))
+    };
+    (0..30_000).filter_map(place).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, place)| place)
+}
+
+/// A place in the air, so many metres south of a tree that stands alone.
+fn tree(land: &Land, around: DVec3, metres: f64) -> Option<DVec3> {
+    // Any lower, it would start on its feet.
+    const HIGH: f64 = 11.0;
+    let trees = land.island.objects.iter().map(|object| Vec3::from(object.position).as_dvec3());
+    let free = |at: &DVec3| {
+        let high = at.with_y(at.y + HIGH);
+        let clear = |far: f64| {
+            let p = high + DVec3::Z * far;
+            land.trunks.near(p).is_none() && f64::from(land.island.height(p.x, p.z)) < high.y - 10.0
+        };
+        let trunk = land.trunks.near(high).is_some_and(|(far, _)| far < 0.0);
+        trunk
+            && land.trunks.top(*at, 3.0).is_some_and(|top| top > at.y + HIGH + 4.0)
+            && (1..=8).all(|i| clear(metres * f64::from(i) / 8.0 + 1.0))
+    };
+    let near = trees.filter(free).min_by(|a, b| a.distance(around).total_cmp(&b.distance(around)))?;
+    Some(near + DVec3::new(0.0, HIGH, metres))
+}
+
 /// The place on the south shore of the lake that is farthest from trees.
 fn shore(land: &Land) -> Option<DVec3> {
     let island = &land.island;
@@ -512,7 +666,7 @@ fn fire(
 }
 
 /// Plays a scene to its end. With a hunt, the player looks at what the dragon goes for.
-fn record(simulation: &mut Simulation, scene: &Scene, slow: f32) -> Result<Vec<Snapshot>, Box<dyn Error>> {
+fn record(simulation: &mut Simulation, scene: &Scene, turned: Quat, slow: f32) -> Result<Vec<Snapshot>, Box<dyn Error>> {
     let order = |command| Order { player: ME, command };
     let mut all: Vec<Snapshot> = Vec::new();
     let mut caught = None;
@@ -520,11 +674,25 @@ fn record(simulation: &mut Simulation, scene: &Scene, slow: f32) -> Result<Vec<S
     loop {
         let t = all.len() as f32 / 60.0 / slow;
         let since = caught.map(|from| t - from);
-        let end = if scene.hunt.is_some() { since.unwrap_or(t - 40.0) } else { t };
+        if scene.strikes && caught.is_none() && t > 12.0 {
+            let way =
+                all.iter().step_by(60).filter_map(|now| now.of(ME)).map(|me| me.pose.position.round().to_string()).collect::<Vec<_>>();
+            return Err(format!("it hits nothing on its way {}", way.join(" ")).into());
+        }
+        let end = if scene.hunt.is_some() || scene.strikes { since.unwrap_or(t - 40.0) } else { t };
         if end > (scene.before + scene.long).max(0.0) {
             return Ok(all);
         }
         let mut steer = (scene.steer)(t);
+        if scene.strikes {
+            let me = all.last().and_then(|now| now.of(ME));
+            if caught.is_none() && me.is_some_and(|me| me.hit > STRIKES) {
+                caught = Some(t);
+            }
+            if caught.is_some() {
+                steer.aim = steer.aim.with_y(0.0).normalize();
+            }
+        }
         let breathes = scene.fire.is_some_and(|[from, to]| (from..to).contains(&t));
         let mut orders = vec![order(Command::SetHour(scene.hour))];
         if scene.hunt.is_none() {
@@ -556,6 +724,7 @@ fn record(simulation: &mut Simulation, scene: &Scene, slow: f32) -> Result<Vec<S
                 told += 1;
             }
         }
+        steer.aim = turned * steer.aim;
         orders.push(order(Command::Steer(steer)));
         simulation.step(&orders);
         let mut now = simulation.snapshot();
@@ -616,9 +785,16 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let mut rings = render::Rings::default();
+        let mut crashes = rig::crash::Crashes::default();
+        let mut dust = render::Dust::default();
         let order = |command| Order { player: ME, command };
         let place = scene.island.place(scene_now.place).ok_or("no such place")?;
-        let place = if scene_now.name == "swim" { deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")? } else { place };
+        let place = if matches!(scene_now.name, "swim" | "plunge") {
+            deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")?
+        } else {
+            place
+        };
+        let place = if scene_now.name == "cliff" { face(&scene.island, place, 6.0 * anatomy.size).ok_or("no cliff")? } else { place };
         let place = match scene_now.drink {
             Some([away, _]) => {
                 let back = away * anatomy.size + flight::drink::root(&anatomy)[1];
@@ -627,9 +803,21 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             None => place,
         };
         let floor = scene.island.floor(place + DVec3::Y * 3.0).max(f64::from(scene.island.water(place.x, place.z).unwrap_or(f32::MIN)));
+        let floor = if scene_now.name == "cliff" { place.y } else { floor };
         let at = place.with_y(floor + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand));
+        let (at, turned) = match scene_now.wall {
+            Some(far) => {
+                let [away, aside] = far.map(|far| f64::from(far * anatomy.size));
+                let (at, way) = bluff(&land, place, away, aside).ok_or("no wall")?;
+                (at, Quat::from_rotation_y((-way.x).atan2(-way.z) as f32))
+            }
+            None if scene_now.name == "tree" => (tree(&land, place, f64::from(20.0 * anatomy.size)).ok_or("no tree")?, Quat::IDENTITY),
+            None => (at, Quat::IDENTITY),
+        };
         simulation.step(&[order(Command::Join), order(Command::SetStyle(style))]);
-        simulation.step(&[order(Command::Steer((scene_now.steer)(0.0)))]);
+        let mut first = (scene_now.steer)(0.0);
+        first.aim = turned * first.aim;
+        simulation.step(&[order(Command::Steer(first))]);
         let at = scene_now.hunt.map_or(at, |hunt| {
             // South of the flock that is nearest to the meadow.
             let sheep = simulation.snapshot().sheep;
@@ -640,12 +828,24 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let at = middle + DVec3::Z * f64::from(hunt.away * anatomy.size);
             at.with_y(scene.island.floor(at + DVec3::Y * 30.0) + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand))
         });
+        if scene_now.strikes {
+            // It turns there first, high up.
+            simulation.step(&[order(Command::Move(at + DVec3::Y * 300.0))]);
+            (0..150).for_each(|_| simulation.step(&[]));
+        }
         simulation.step(&[order(Command::Move(at))]);
         let long = |seconds: f32| (seconds * slow * 60.0) as i32;
-        let snapshots = record(&mut simulation, scene_now, slow)?;
+        let snapshots = record(&mut simulation, scene_now, turned, slow)?;
         // With a hunt, everything counts from the catch.
         let holds = |now: &Snapshot| now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
-        let from = if scene_now.hunt.is_some() { snapshots.iter().position(holds).ok_or("it catches nothing")? as i32 } else { 0 };
+        let hits = |now: &Snapshot| now.of(ME).is_some_and(|me| me.hit > STRIKES);
+        let from = if scene_now.hunt.is_some() {
+            snapshots.iter().position(holds).ok_or("it catches nothing")? as i32
+        } else if scene_now.strikes {
+            snapshots.iter().position(hits).ok_or("it hits nothing")? as i32
+        } else {
+            0
+        };
         let mut motion = Motion::default();
         let mut flock = HashMap::new();
         let mut shoals: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
@@ -655,7 +855,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let first = (from + long(scene_now.before)).max(0) as usize;
         let ticks = (first + long(scene_now.long) as usize).min(snapshots.len() - 1);
         // The camera of a hunt turns with the way of the catch.
-        let ahead = |now: &Snapshot| now.of(ME).filter(|_| scene_now.hunt.is_some()).map_or(NORTH, |me| me.pose.ahead().with_y(0.0));
+        let ahead =
+            |now: &Snapshot| now.of(ME).filter(|_| scene_now.hunt.is_some()).map_or(turned * NORTH, |me| me.pose.ahead().with_y(0.0));
         let mut faces = ahead(&snapshots[first.saturating_sub(40)]);
         let (mut shown, mut middle) = (0, at);
         renderer.cut();
@@ -663,6 +864,10 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             jets.follow(&spray, &land, snapshot);
             burns.follow(&snapshot.lit, snapshot.tick);
             let dragon = snapshot.of(ME).ok_or("the dragon is gone")?;
+            let mut puffs = Vec::new();
+            crashes.follow(&land.island, &land.trunks, dragon, snapshot.time, &mut puffs);
+            dust.pass(snapshot.time);
+            puffs.into_iter().for_each(|puff| dust.burst(shots::flung(puff), snapshot.time));
             let pose = &dragon.pose;
             motion.call(dragon.breath.length());
             motion.breathe(dragon.breath);
@@ -703,6 +908,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 })
                 .collect();
             renderer.rings(&rings);
+            renderer.dust(&dust);
             renderer.draw(&Frame {
                 camera,
                 hour: snapshot.hour,

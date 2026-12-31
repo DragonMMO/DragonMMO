@@ -8,7 +8,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 
 | Module | Owns | Contract with the rest | Test it alone |
 |---|---|---|---|
-| **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` | `cargo test --release -p flight`, `tools film` |
+| **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
 | **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, `sheep.ron`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
 | **Trout** | `art/trout`, `trout.rs` in `crates/protocol/src`, `crates/sim/src`, `crates/rig/src` and `crates/tools/src`, `trout.ron`, `trout.skin` | Sees dragons and the fresh water of the island in the simulation, and gives a list of `Trout` in each snapshot. Where one breaks the surface, the client makes rings and a small sound | `cargo test --release -p sim --test trout`, `cargo test --release -p rig trout`, `cargo run --release -p tools --example trout` for pictures |
@@ -38,7 +38,7 @@ These need design as much as code. The homes are proposals.
 | **Rival dragons** | [minds.rs](../crates/sim/src/minds.rs) has opponents for a duel | Only a mind that sends commands, as a player does | What they want when nobody calls them, when they attack |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
 | **HUD, menus and guidance** | `client/src/hotbar.rs`, `hints.rs`, `marks.rs`, `arrow.rs` and `health.rs` | `render/src/text.rs` draws pictures, symbols and text | Menus and guidance. [Style](8-style.md#ui) says how it looks |
-| **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs) and [jets.rs](../crates/render/src/jets.rs), and what it burns in [burn.rs](../crates/render/src/burn.rs) | Events in snapshots | Steam, spray and dust, blood or none |
+| **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs) and [jets.rs](../crates/render/src/jets.rs), what it burns in [burn.rs](../crates/render/src/burn.rs), and what flies up in a collision in [dust.rs](../crates/render/src/dust.rs) | Events in snapshots | Steam, dust of landings and wingbeats, blood or none |
 | **Online play** | a new crate `server` | Everything above keeps to the message rule | After the demo |
 
 ## Contracts

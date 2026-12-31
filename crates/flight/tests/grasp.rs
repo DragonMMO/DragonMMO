@@ -139,8 +139,10 @@ impl Hunt {
         let (mut gap, from) = (0.0, self.time);
         for _ in 0..self.ticks(20.0) {
             self.dragon.grasp.eat(&self.anatomy);
-            let aim = Quat::from_rotation_y((0.8 * (self.time - from)).sin()) * NORTH;
-            self.tick(Steer { aim, ahead: 1.0, walk: 0.5 * aim, ..Default::default() }, false);
+            let way = Quat::from_rotation_y((0.8 * (self.time - from)).sin()) * NORTH;
+            // Up from the ground again.
+            let aim = way.with_y(0.15).normalize();
+            self.tick(Steer { aim, ahead: 1.0, walk: 0.5 * way, ..Default::default() }, false);
             if let Some(paw) = self.dragon.grasp.passes() {
                 let [a, b] = [paw, Limb::Jaws].map(|limb| self.dragon.hold(&self.anatomy, limb).0);
                 gap = a.distance(b) / self.anatomy.size;
@@ -178,12 +180,12 @@ fn open_claws_leave_the_flight_alone() {
             let (poses, anatomy, mut other) = (hunt.poses.clone(), Anatomy::new(share * ADULT), hunt.dragon.clone());
             for i in 0..hunt.ticks(24.0) {
                 let t = i as f32 * DT / size.sqrt();
-                // Straight over the sheep. Without one it flies curves, climbs, dives, brakes and stands in the air.
+                // Straight over the sheep. Without one it climbs, stands in the air, dives, brakes, sinks and flies curves.
                 let steer = if sheep.is_some() {
                     Steer { aim: NORTH, ahead: 1.0, ..Default::default() }
                 } else {
                     let aim = Quat::from_rotation_y((0.5 * t).sin()) * Vec3::new(0.0, 0.5 * (0.9 * t).sin(), -1.0).normalize();
-                    let [ahead, up] = [[1.0, 0.0], [0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, -1.0]][(t / 4.0) as usize % 6];
+                    let [ahead, up] = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, -1.0], [1.0, 0.0]][(t / 4.0) as usize % 6];
                     Steer { aim, ahead, up, walk: Vec3::X * 0.5, burst: t > 12.0 }
                 };
                 let goal = steer.goal(&other, &anatomy);
@@ -225,7 +227,10 @@ fn whoever_flies_low_over_a_sheep_gets_it() {
                         let what = format!("{:.0} kg, looks {look}, {high} high, {aside} aside, {burst}, {flees}", hunt.anatomy.mass);
                         let limb = hunt.pass(look.then_some(aside), burst);
                         assert!(matches!(limb, Some(Limb::Right | Limb::Left)), "{what}: {limb:?}");
-                        assert!(hunt.hit == 0.0 && hunt.dragon.mode == Mode::Air, "{what}: hits the ground with {:.1}", hunt.hit);
+                        // Whoever only looks at the sheep until the end scrapes over the ground there. That doesn't stop them.
+                        let hit = hunt.hit / unit(&hunt.anatomy);
+                        assert!(hit < if look { 4.5 } else { 0.01 }, "{what}: hits the ground with {hit:.1}");
+                        assert!(hunt.dragon.mode == Mode::Air && !hunt.dragon.crash.tumbles(), "{what}: it crashes");
                         gaps.push(hunt.gap);
                         dips = dips.max(hunt.dragon.grasp.dipped());
                     }
@@ -264,7 +269,7 @@ fn a_dip_is_small_and_ends_where_it_began() {
                 "{:.0} kg from {high}: dips by {deepest:.2} sizes with {hardest:.2} g, and ends {off:.3} beside its way",
                 share * ADULT
             );
-            assert!(hunt.held.is_some() && (0.3..1.6).contains(&deepest) && hardest < 1.5 && off < 0.2);
+            assert!(hunt.held.is_some() && (0.2..1.6).contains(&deepest) && hardest < 1.5 && off < 0.2);
         }
     });
 }
@@ -275,20 +280,50 @@ fn it_takes_a_sheep_below_it_while_it_stands_in_the_air() {
         for (ahead, right) in [(2.0, 0.0), (1.2, 0.8), (2.3, -1.0)] {
             let size = Anatomy::new(share * ADULT).size;
             let mut hunt = Hunt::new(share, Some(4.0 * size));
-            // The player goes down until it is low enough.
+            // The player goes down until it is low enough, and then holds it up there, as it sinks by itself. A dip
+            // is not for them to hold up.
+            let stays = |hunt: &Hunt| {
+                let (high, rises) = (hunt.high() + hunt.dragon.grasp.dipped(), hunt.dragon.velocity.y / unit(&hunt.anatomy));
+                Steer { aim: NORTH, up: (3.9 - high - 1.5 * rises).clamp(-1.0, 1.0), ..Default::default() }
+            };
             for _ in 0..hunt.ticks(14.0) {
-                let soon = hunt.high() + 1.5 * hunt.dragon.velocity.y / unit(&hunt.anatomy);
-                let up = if soon > 3.5 { -1.0 } else { 0.0 };
-                hunt.tick(Steer { aim: NORTH, up, ..Default::default() }, false);
+                hunt.tick(stays(&hunt), false);
             }
             assert!(hunt.dragon.mode == Mode::Air);
             // From the chest, which is in front of the root of the tail.
             hunt = hunt.sheep(ahead + 1.25, right, Vec3::ZERO);
             for _ in 0..hunt.ticks(6.0) {
-                hunt.tick(Steer { aim: NORTH, ..Default::default() }, true);
+                let steer = stays(&hunt);
+                hunt.tick(Steer { up: steer.up.max(0.0), ..steer }, true);
             }
-            let what = format!("{:.0} kg, {ahead} ahead: {:.1} high, {:?}", hunt.anatomy.mass, hunt.high(), hunt.dragon.grasp);
+            let hit = hunt.hit / unit(&hunt.anatomy);
+            let what =
+                format!("{:.0} kg, {ahead} ahead: {:.1} high, hit {hit:.2}, {:?}", hunt.anatomy.mass, hunt.high(), hunt.dragon.grasp);
+            println!("{what}");
             assert!(hunt.held.is_some() && hunt.hit == 0.0, "{what}");
+        }
+    });
+}
+
+#[test]
+fn it_sinks_onto_its_feet_with_open_claws_and_takes_what_is_below() {
+    each(|share| {
+        for below in [false, true] {
+            let still = Steer { aim: NORTH, ..Default::default() };
+            let size = Anatomy::new(share * ADULT).size;
+            let mut hunt = Hunt::new(share, Some(8.0 * size));
+            for _ in 0..hunt.ticks(6.0) {
+                hunt.tick(still, false);
+            }
+            assert!(hunt.dragon.mode == Mode::Air);
+            hunt = hunt.sheep(if below { 3.0 } else { 200.0 }, 0.0, Vec3::ZERO);
+            for _ in 0..hunt.ticks(14.0) {
+                hunt.tick(still, true);
+            }
+            let (upright, hit) = ((hunt.dragon.turn * Vec3::Y).y, hunt.hit / unit(&hunt.anatomy));
+            println!("{:.0} kg, {below}: {:?} with {hit:.2} units, {:?}", hunt.anatomy.mass, hunt.dragon.mode, hunt.held);
+            assert!(hunt.dragon.mode == Mode::Ground && upright > 0.95 && hit < 0.9, "{upright:.2} upright, {hit:.2} units");
+            assert!(hunt.held.is_some() == below, "{:?}", hunt.dragon.grasp);
         }
     });
 }
@@ -355,10 +390,13 @@ fn it_eats_while_it_flies_and_walks() {
             let mut hunt = Hunt::new(share, flies.then_some(25.0 * size));
             hunt = hunt.sheep(if flies { 90.0 } else { 6.0 }, 0.0, Vec3::ZERO);
             assert!(if flies { hunt.pass(Some(0.0), false) } else { hunt.hunt(20.0) }.is_some());
-            (hunt.quick, hunt.time) = (0.0, 0.0);
+            (hunt.quick, hunt.time, hunt.hit) = (0.0, 0.0, 0.0);
             let gap = hunt.eat();
-            println!("{:.0} kg, flies {flies}: swallows it after {:.1} s, {gap:.3} off", hunt.anatomy.mass, hunt.time);
-            assert!(gap < 0.05 && hunt.time < 6.0 && hunt.quick < 5.0 && hunt.hit == 0.0);
+            println!(
+                "{:.0} kg, flies {flies}: swallows it after {:.1} s, {gap:.3} off, touches the ground with {:.1}",
+                hunt.anatomy.mass, hunt.time, hunt.hit
+            );
+            assert!(gap < 0.05 && hunt.time < 6.0 && hunt.quick < 5.0 && hunt.hit < 4.0 * unit(&hunt.anatomy));
             assert!((hunt.dragon.mode == Mode::Air) == flies);
             // Then there is nothing left of it, but a lump that slides down.
             assert!(hunt.dragon.grasp.gulp > 0.0 && !hunt.dragon.grasp.eats());

@@ -16,6 +16,7 @@ use crate::Settings;
 use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
+use crate::dust::{self, Dust};
 use crate::fire::{self, Fire, Fires};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
@@ -238,6 +239,7 @@ struct Programs {
     sea: Draw,
     fresh: Draw,
     mist: Draw,
+    dust: Draw,
     cloud_noise: Compute,
     cloud_map: Compute,
     cloud_shade: Compute,
@@ -339,6 +341,10 @@ impl Programs {
                     depth: nearer.map(|(compare, _)| (compare, false)),
                     ..Default::default()
                 },
+            ),
+            dust: build.draw(
+                "dust",
+                Look { targets: &[HDR], blend: Some(OVER), depth: nearer.map(|(compare, _)| (compare, false)), ..Default::default() },
             ),
             cloud_noise: build.compute("cloud_noise", "main"),
             cloud_map: build.compute("cloud_map", "main"),
@@ -522,6 +528,8 @@ pub struct Renderer {
     /// What moves calm water, and that as shaders read it.
     rings: Rings,
     ringed: wgpu::Buffer,
+    dust: Dust,
+    dusty: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
     wave_mips: Vec<[wgpu::TextureView; 2]>,
@@ -751,6 +759,8 @@ impl Renderer {
             spectrum_wind: Vec2::ZERO,
             rings: Rings::default(),
             ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
+            dust: Dust::default(),
+            dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
             wave_slope,
@@ -977,6 +987,11 @@ impl Renderer {
     /// The rings on calm water, until someone says otherwise.
     pub fn rings(&mut self, rings: &Rings) {
         self.rings.clone_from(rings);
+    }
+
+    /// What flies through the air where something hit the land, until someone says otherwise.
+    pub fn dust(&mut self, dust: &Dust) {
+        self.dust.clone_from(dust);
     }
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
@@ -1285,6 +1300,10 @@ impl Renderer {
         self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
         self.trout.show(&self.gpu, frame.trout, camera.eye, self.last.is_some(), &views);
         self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
+        let bursts = self.dust.packed(camera.eye, frame.time);
+        if !bursts.is_empty() {
+            self.gpu.write(&self.dusty, &bursts);
+        }
         self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
         self.burning.show(&self.gpu, frame, &self.island, &views[0], self.fires.owner(), &self.fires.lamps);
 
@@ -1600,6 +1619,14 @@ impl Renderer {
             pass.set_pipeline(&programs.mist.pipeline);
             pass.set_vertex_buffer(0, self.spray.slice(..));
             pass.draw(0..6, 0..self.spray_count);
+            if !bursts.is_empty() {
+                let bound: [&dyn Bound; 7] =
+                    [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient, &self.dusty];
+                let group = crate::shader::group(gpu, &programs.dust.layout, &bound);
+                pass.set_bind_group(1, &group, &[]);
+                pass.set_pipeline(&programs.dust.pipeline);
+                pass.draw(0..6, 0..dust::EACH * bursts.len() as u32);
+            }
         }
         self.timers.mark(steps.encoder(), "water");
 

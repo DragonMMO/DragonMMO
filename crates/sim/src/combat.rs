@@ -50,6 +50,7 @@ const HOT: f32 = 4.0;
 pub struct Rules {
     pub bite: Biting,
     pub fire: Burning,
+    pub crash: Crashing,
     pub weight: f32,
     pub limits: (f32, f32),
     pub head: f32,
@@ -78,6 +79,24 @@ pub struct Burning {
     pub damage: f32,
     pub after: f32,
     pub lasts: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Crashing {
+    pub from: f32,
+    pub to: f32,
+    pub damage: f32,
+    pub water: f32,
+    pub leaves: f32,
+}
+
+impl Crashing {
+    /// The share of its health that it loses when it flies so fast into something.
+    fn harm(&self, hard: f32, water: bool) -> f32 {
+        let soft = if water { self.water } else { 1.0 };
+        soft * self.damage / HEALTH * ((hard - self.from) / (self.to - self.from)).clamp(0.0, 1.25)
+    }
 }
 
 impl Rules {
@@ -315,6 +334,9 @@ pub(crate) fn aim(rules: Res<Rules>, mut all: Query<(Entity, &Id, &Wish, &Body, 
 pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &mut Fighter)>) {
     for (.., body, mut fighter) in &mut all {
         fighter.goes_on(&rules, body.dragon.mode);
+        let harm = rules.crash.harm(body.dragon.crash.blow, body.dragon.mode == Mode::Water);
+        let left = fighter.life - rules.crash.leaves;
+        fighter.hurt(harm.min(left));
     }
     let bites = {
         let mut shapes: Vec<_> = all.iter().map(|(entity, id, body, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
