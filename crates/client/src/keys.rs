@@ -66,7 +66,7 @@ impl Ability {
         match self {
             Self::Bite => "bite where you look, or whoever is right in front of you",
             Self::Fire => "breathe fire",
-            Self::Fireball => "hold it to charge a ball of fire, and let go to throw it at what is above the dragon",
+            Self::Fireball => "hold it to charge a ball of fire, and let go to throw it to the ring",
             Self::Dodge => "dodge with one hard wingbeat, to where A, D, Space or Ctrl point",
             Self::Roar => "roar",
         }

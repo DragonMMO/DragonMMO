@@ -23,7 +23,7 @@ use std::time::Instant;
 
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Steer, Style};
-use render::{Camera, Frame, Line, Quality, Renderer};
+use render::{Frame, Line, Quality, Renderer};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -41,6 +41,7 @@ use keys::{Ability, Button, Dodge, Held, Moves, Tap, Wish};
 use marks::Marks;
 use pools::Pools;
 use sound::{Audio, Cue};
+use throw::{Aim, Sees};
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("Loading the island...");
@@ -85,8 +86,8 @@ struct Playing {
     dodge: Dodge,
     /// Whether the key for a ball of fire is down.
     charges: bool,
-    /// How the last picture was seen.
-    view: Option<Camera>,
+    /// Where that goes.
+    aim: Aim,
     hints: Hints,
     hotbar: Hotbar,
     cursor: Option<[f32; 2]>,
@@ -210,7 +211,7 @@ impl Playing {
             tap: Tap::default(),
             dodge: Dodge::default(),
             charges: false,
-            view: None,
+            aim: Aim::default(),
             hints: Hints::default(),
             hotbar: Hotbar::default(),
             cursor: None,
@@ -448,7 +449,8 @@ impl Playing {
         }
         let held_on = self.tap.follow(self.carries, seconds as f32);
         self.wishes(held_on);
-        self.throw();
+        // The ball goes to where the ring was in the last picture, because that is what the player saw.
+        self.game.hurl(self.aim.place().filter(|_| self.charges));
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
@@ -468,7 +470,13 @@ impl Playing {
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
         let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
         let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
-        self.view = Some(camera);
+        if self.eye.free.is_some() {
+            self.aim.free(me);
+        } else {
+            let (over, land, rules) = (self.eye.over(), &self.game.land, &self.game.hurling);
+            let sees = me.filter(|_| self.charges).map(|me| Sees { camera: &camera, over, me, shown: &shown, land, rules });
+            self.aim.follow(sees, seconds as f32);
+        }
         let target = Target::new(me, foe);
         let size = self.window.inner_size();
         let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
@@ -492,6 +500,7 @@ impl Playing {
         self.pools.follow(steers, |at| island.hides(camera.eye, at), seconds as f32);
         let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
         self.pools.draw(&camera, [width, height], &mut signs, &mut text);
+        signs.extend(self.aim.draw(&camera, [width, height]));
         let states = steers.map(|me| (me, abilities::states(me, &shown, &self.moves, held, voice)));
         self.hotbar.follow(states.as_ref(), seconds as f32);
         self.hotbar.draw([width, height], states.as_ref(), self.cursor);
@@ -520,15 +529,6 @@ impl Playing {
             text: &text,
         };
         self.renderer.draw_with_tiles(&frame, &tiles);
-    }
-
-    /// Charges a ball of fire while the key is down. It goes to what is above the dragon in the picture when the player
-    /// lets go.
-    fn throw(&mut self) {
-        let shown = self.game.pass(0.0);
-        let sees = self.game.me(&shown).zip(self.view).filter(|_| self.charges);
-        let target = sees.map(|(me, view)| throw::target(&view, self.eye.over(), self.eye.free.is_some(), me, &shown, &self.game.land));
-        self.game.hurl(target);
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {

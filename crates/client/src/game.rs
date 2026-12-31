@@ -65,6 +65,8 @@ pub struct Game {
     /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
     pub balls: render::Balls,
     throw: Option<DVec3>,
+    /// What balls of fire do.
+    pub hurling: sim::fireball::Hurling,
     charges: bool,
     /// What bursts will do to the own dragon, and when that gets there.
     pushes: Vec<(f64, Felt)>,
@@ -123,7 +125,7 @@ fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
         let numbers = Numbers::read(&assets.join("data"))?;
-        let (weather, spray) = (numbers.weather.clone(), numbers.spray.clone());
+        let (weather, spray, hurling) = (numbers.weather.clone(), numbers.spray.clone(), numbers.rules.fireball.clone());
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
         let trunks = Arc::new(Trunks::new(&island, &nature));
@@ -159,6 +161,7 @@ impl Game {
             felt: Vec::new(),
             balls: render::Balls::default(),
             throw: None,
+            hurling,
             charges: false,
             pushes: Vec::new(),
             breathes: false,
@@ -267,6 +270,12 @@ impl Game {
             self.tick_time += (took - self.tick_time) * 0.05;
         }
         self.old.blend(&self.new, self.clock.blend())
+    }
+
+    /// What burst in the last tick. Pictures don't know of that.
+    #[cfg(test)]
+    pub fn blasts(&self) -> &[protocol::Blast] {
+        &self.new.blasts
     }
 
     /// Fire that hits dragons burns on them, and the own one feels that.
@@ -537,7 +546,7 @@ impl Game {
     pub fn reload(&mut self) -> std::io::Result<()> {
         let numbers = Numbers::read(&self.assets.join("data"))?;
         self.family = family(&self.assets, &self.scene.island)?;
-        (self.spray, self.weather) = (numbers.spray.clone(), numbers.weather.clone());
+        (self.spray, self.weather, self.hurling) = (numbers.spray.clone(), numbers.weather.clone(), numbers.rules.fireball.clone());
         self.simulation.tune(numbers);
         Ok(())
     }

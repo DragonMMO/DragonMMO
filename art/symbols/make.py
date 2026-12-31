@@ -79,6 +79,22 @@ def box(left, top, right, bottom, r, hole=False):
                       f"L {left} {top + r} C {left} {top + k} {left + k} {top} {left + r} {top}"), hole)
 
 
+def circle(r, hole=False):
+    k = r * 0.5523
+    a, b = 50 - r, 50 + r
+    return solid(path(f"M 50 {a} C {50 + k} {a} {b} {50 - k} {b} 50 C {b} {50 + k} {50 + k} {b} 50 {b} "
+                      f"C {50 - k} {b} {a} {50 + k} {a} 50 C {a} {50 - k} {50 - k} {a} 50 {a}"), hole)
+
+
+def arc(outer, inner, middle, wide):
+    """A piece of a ring, from `middle` half of `wide` to both sides, in degrees."""
+    k = 4 / 3 * math.tan(math.radians(wide) / 4)
+    a, b = math.radians(middle - wide / 2), math.radians(middle + wide / 2)
+    at = lambda r, t, off: (50 + r * (math.cos(t) - off * math.sin(t)), 50 + r * (math.sin(t) + off * math.cos(t)))
+    return solid([("M", *at(outer, a, 0)), ("C", *at(outer, a, k), *at(outer, b, -k), *at(outer, b, 0)),
+                  ("L", *at(inner, b, 0)), ("C", *at(inner, b, -k), *at(inner, a, k), *at(inner, a, 0))])
+
+
 def puffs(x, y, wide, high, count, out):
     """Wool: soft bumps around an ellipse."""
     at = lambda i: (x + wide * math.cos(math.radians(360 * i / count + 200)), y + high * math.sin(math.radians(360 * i / count + 200)))
@@ -142,6 +158,9 @@ SYMBOLS = [
     ("DROP", "Water.", [
         solid(path("M 50 2 C 44 21 14 43 16 66 C 21 107 84 105 84 63 Q 84 45 50 2")),
         solid(path("M 30 53 Q 26 72 47 84 Q 22 72 30 53"), hole=True)]),
+    ("DOT", "", [circle(50)]),
+    ("AIM", "Where a ball of fire goes.", [arc(50, 42.5, 45 + 90 * i, 56) for i in range(4)]),
+    ("LEAD", "Where to aim at something that moves. It fits into that.", [circle(50), circle(34, hole=True)]),
     ("DIAMOND", "", [solid(path("M 50 0 L 100 50 50 100 0 50"))]),
     ("SHIELD", "Frame for the heart.", [solid(path("M 50 0 L 96 18 88 63 50 100 12 63 4 18"))]),
     ("HEART", "Health.", [solid(path(

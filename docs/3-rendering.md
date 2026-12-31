@@ -181,7 +181,7 @@ A ball of fire is made of three kinds of boxes that the card looks through, all 
 
 Embers and clods fly out of it, dust or spray goes up, and the land catches fire in the simulation. One lamp flies with the ball and one lights the burst, among the sixteen. The more bursts there are at once, the sooner their smoke is gone, and there are never more than 72 of them in a picture. Smoke close to the eye fades, as with the breath. All of this has a shader of its own, so the breath got no slower.
 
-`cargo run --release -p client --example fireball -- <folder>` makes sheets of pictures of all that, from the real game. `half` throws balls that are only half full. Add `every` and look at consecutive pictures after any change, because flicker shows only there.
+`cargo run --release -p client --example fireball -- <folder>` makes sheets of pictures of all that, from the real game. On the sheet `lead`, another dragon crosses the way and the ring follows the small circle. `half` throws balls that are only half full. Add `every` and look at consecutive pictures after any change, because flicker shows only there.
 
 ## Burning land
 

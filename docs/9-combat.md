@@ -36,7 +36,11 @@ So the physics would have fit. The first three reasons count more.
 - **Weight counts, within limits.** A bite does the square root of the ratio of both weights, but at least 0.4 times and at most 2.5 times its damage. So three bites to the body are enough for an adult to beat a hatchling, and a hatchling needs 17 to beat an adult.
 - **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5. That goes for bites and for the breath.
 - **Dodge** with Q. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
-- **A fireball goes where you look:** to what is right above your dragon in the picture, which is about where it flies. While Left Alt looks at an opponent, it goes there. It never turns on its way and nobody aims for you, so a target that moves needs some lead. It keeps the speed of your dragon, so you can throw it from a dive to make it faster. It sets land and trees on fire, turns water to steam, hurts and toasts sheep, and never hurts whoever threw it.
+- **A fireball goes where you look:** to what is right above your dragon in the picture, which is about where it flies. While Left Alt looks at an opponent, it goes there.
+  - **While you charge it, you see where it will go.** An open ring shows where it bursts and fills as the ball grows. Dots show the arc on which it will really fly there. The part behind your own dragon is hidden.
+  - **If your target moves, a small circle shows where to aim,** ahead of it. Bring the ring there. It turns amber when the ball will hit, if the other one flies straight on. Whoever turns can still get out of the way.
+  - **Nobody aims for you**, and the ball never turns on its way.
+- **A fireball keeps the speed of your dragon,** so you can throw it from a dive to make it faster. It sets land and trees on fire, turns water to steam, hurts and toasts sheep, and never hurts whoever threw it.
 - **Fire doesn't go through anybody.** Each drop of the breath flies until it hits a body, a neck, a tail or the skin of a wing. Most drops stick there and burn, and the others glance off and fall. So a wing in front of the body shields it. How much a breath hurts depends on how many of its drops hit.
 - **A dragon burns where it was hit.** From there the flames creep on to the parts next to it, and stream away with the air. They go out after 4 s or in water, and leave soot on the skin for about a minute. Whoever catches fire cries out and flinches, and both dragons feel the jet land. A fireball does the same to whoever is near its flames.
 - **Bites and fire never change where anybody flies.** The part that is hit flinches, and that is only for the eye. Only claws do that, because somebody hangs on them.
@@ -146,7 +150,7 @@ Suggestions, in this order. None of them is decided.
 | How long should a hold last, and how much should it hurt? | From behind, an equal takes about three quarters of the health of the other one before its strength is gone if that one does nothing, and less than half if it dodges as often as it can. A guess, `grapple` in `combat.ron` |
 | Should a dodge out of a hold cost anything more? | It costs the usual 5% of strength |
 | Should it cost strength to hold somebody face to face? | Not now, because both hold on |
-| How much harm does a fireball do? | A full one as much as nearly three bites if it hits, because it takes 7.5 s from one to the next and is hard to hit with. A guess. No opponent throws any, so it is not measured |
+| How much harm does a fireball do? | A full one as much as nearly three bites if it hits, because it takes 7.5 s from one to the next, and whoever turns can avoid it. A guess, made before a ring showed where to aim, so it may be too much now. No opponent throws any, so it is not measured |
 | How long should it take to charge one, and to wait for the next? | 1.5 s and 6 s. Both are guesses, `charges` and `again` in `combat.ron` |
 
 ## Where it is
@@ -159,7 +163,7 @@ Suggestions, in this order. None of them is decided.
 | Who hits whom, damage, health, burning | `sim/src/combat.rs`, `assets/data/combat.ron` |
 | Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
 | Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
-| Where a ball goes | `client/src/throw.rs` |
+| Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `Hurling::course` and `Hurling::meets` in `sim/src/fireball.rs` |
 | Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |

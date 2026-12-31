@@ -18,8 +18,8 @@ const STEEP: f32 = 1.5;
 const ABOVE: f32 = 0.10;
 
 /// What it is about is so far above the middle of the picture, in radians, or the back of the own dragon would hide it:
-/// where that one throws a ball of fire, and the opponent that the player looks at.
-const OVER: [f32; 2] = [0.15, 0.26];
+/// where that one throws a ball of fire, with its head drawn back, and the opponent that the player looks at.
+const OVER: [f32; 2] = [0.21, 0.26];
 
 /// How far it goes to the side to show what a paw holds and what the jaws eat, in radians.
 const GLANCES: [f32; 2] = [0.62, 0.98];

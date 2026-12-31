@@ -345,6 +345,13 @@ impl Dragon {
     }
 }
 
+impl Pose {
+    /// The same as [`Dragon::pieces`], for whoever only sees it.
+    pub fn pieces(&self, anatomy: &Anatomy) -> Vec<Piece> {
+        pieces(anatomy, &self.places(anatomy), self.open)
+    }
+}
+
 /// How thick the arm and the hand of a wing are, in sizes.
 pub const WINGS: [f32; 2] = [0.16, 0.10];
 

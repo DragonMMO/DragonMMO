@@ -14,29 +14,41 @@ mod eye;
 #[path = "../src/game.rs"]
 mod game;
 #[allow(unused)]
+#[path = "../src/hints.rs"]
+mod hints;
+#[allow(unused)]
 #[path = "../src/link.rs"]
 mod link;
+#[allow(unused)]
+#[path = "../src/marks.rs"]
+mod marks;
 #[path = "../../tools/src/picture.rs"]
 mod picture;
 #[allow(unused)]
 #[path = "../src/sound/mod.rs"]
 mod sound;
+#[allow(unused)]
+#[path = "../src/symbols.rs"]
+mod symbols;
+#[allow(unused)]
 #[path = "../src/throw.rs"]
 mod throw;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use dragon_core::TICK;
+use dragon_core::{PlayerId, TICK};
 use glam::{DQuat, DVec3, Vec3};
-use protocol::{Command, Snapshot, Steer};
+use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Quality, Renderer};
 
 use eye::{Eye, Followed};
 use game::Game;
+use throw::{Aim, Sees};
 
 const SIZE: [usize; 2] = [800, 500];
 const ACROSS: usize = 3;
+const OTHER: PlayerId = PlayerId(2);
 /// Seconds that it flies until it throws.
 const BEFORE: f64 = 2.5;
 
@@ -70,11 +82,13 @@ struct Sheet {
 const PLAIN: Sheet =
     Sheet { name: "", place: "meadow", high: 14.0, far: 70.0, above: 0.0, view: View::Player, burst: false, at: [0.0; 9], hour: 10.0 };
 
-const SHEETS: [Sheet; 11] = [
+const SHEETS: [Sheet; 12] = [
     Sheet { name: "throw", view: View::Head([75.0, 4.0, 13.0]), at: [0.02, 0.08, 0.12, 0.16, 0.19, 0.22, 0.27, 0.32, 0.4], ..PLAIN },
     Sheet { name: "jaws", view: View::Head([35.0, 2.0, 4.5]), at: [-1.45, -1.35, -1.2, -1.0, -0.75, -0.5, -0.25, 0.0, 0.1], ..PLAIN },
     Sheet { name: "charge", view: View::Head([75.0, 4.0, 13.0]), at: [-1.5, -1.4, -1.2, -1.0, -0.8, -0.6, -0.4, -0.2, 0.0], ..PLAIN },
     Sheet { name: "player", high: 22.0, at: [-1.2, -0.4, 0.1, 0.22, 0.5, 0.9, 1.5, 2.2, 3.5], ..PLAIN },
+    // Another dragon crosses the way, and the player puts the ring on the circle.
+    Sheet { name: "lead", high: 90.0, above: 90.0, at: [-1.45, -1.3, -0.9, -0.4, 0.0, 0.3, 0.7, 1.0, 1.4], ..PLAIN },
     Sheet {
         name: "ball",
         far: 170.0,
@@ -154,6 +168,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
     let (mut pressed, mut left, mut burst) = (None, None, None);
     let mut sheets = vec![0u8; SIZE[0] * ACROSS * SIZE[1] * sheet.at.len().div_ceil(ACROSS) * 4];
     let (mut next, mut costs) = (0, Vec::new());
+    let (mut ring, mut hand, mut works) = (Aim::default(), [0.0; 2], vec![0.0]);
     for tick in 0.. {
         let time = tick as f64 * TICK;
         let shown: Snapshot = game.pass(0.0);
@@ -161,10 +176,20 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         if tick == 60 {
             game.send(Command::Move(high(start)));
         }
+        if sheet.name == "lead" {
+            let mut other = |command: Command| game.link.send(Order { player: OTHER, command });
+            if tick == 58 {
+                [Command::Join, Command::SetMass(me.mass)].into_iter().for_each(&mut other);
+                let aim = Vec3::new(0.85, 0.0, -0.5);
+                other(Command::Steer(Steer { aim, ahead: 1.0, ..Default::default() }));
+            } else if tick == 62 {
+                other(Command::Move(me.pose.position + DVec3::new(-24.0, 20.0, -82.0)));
+            }
+        }
         let aim = goal.map_or(north, |goal: DVec3| (goal - me.pose.position).normalize()).as_vec3().with_y(0.0).normalize();
         // A player flies where the picture goes, and looks down before the throw.
-        let looks = matches!(sheet.view, View::Player) && sheet.above == 0.0;
-        if looks && time >= 0.6 + BEFORE {
+        let looks = matches!(sheet.view, View::Player) && (sheet.above == 0.0 || sheet.name == "lead");
+        if looks && sheet.name != "lead" && time >= 0.6 + BEFORE {
             eye.pitch = (eye.pitch - 0.8 * TICK as f32).max(-0.36);
         }
         let aim = if looks { eye.aim(0.0) } else { aim };
@@ -172,15 +197,14 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         if time >= 1.0 + BEFORE && goal.is_none() {
             let at = me.pose.position + north * sheet.far;
             goal = Some(at.with_y(ground(at) + sheet.above));
-            if let (View::Player, Some(last)) = (&sheet.view, &last) {
-                goal = Some(throw::target(last, eye.over(), false, me, &shown, &game.land));
-            }
         }
         if time >= 1.0 + BEFORE + 0.1 {
             pressed.get_or_insert(tick);
             if left.is_none() && me.fight.hurls.length() > share - 1e-3 {
                 left = Some(tick);
             }
+            // A player throws it to where the ring is.
+            let goal = if matches!(sheet.view, View::Player) { ring.place() } else { goal };
             game.hurl(goal.filter(|_| left.is_none()));
         }
         if burst.is_none() && !shown.balls.is_empty() {
@@ -213,6 +237,23 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         };
         camera.eye.y = camera.eye.y.max(ground(camera.eye) + 1.2);
         last = Some(camera);
+        if matches!(sheet.view, View::Player) {
+            let sees = Sees { camera: &camera, over: eye.over(), me, shown: &shown, land: &game.land, rules: &game.hurling };
+            let begun = std::time::Instant::now();
+            ring.follow((pressed.is_some() && left.is_none()).then_some(sees), TICK as f32);
+            works.push(begun.elapsed().as_secs_f32() * 1000.0);
+        }
+        let signs = ring.draw(&camera, SIZE.map(|side| side as f32));
+        // The hand on the mouse brings the ring to the circle.
+        if let Some(circle) = signs.iter().find(|sign| sheet.name == "lead" && sign.path == symbols::LEAD) {
+            let [x, y] = std::array::from_fn(|i| circle.at[i] + 0.5 * circle.size - 0.5 * SIZE[i] as f32);
+            let radians = camera.view / SIZE[1] as f32;
+            let off = [x * radians, -(y * radians + eye.over())];
+            // It soon moves as fast as the circle does.
+            hand = std::array::from_fn(|i| hand[i] + 0.05 * off[i]);
+            eye.yaw += hand[0] + 0.4 * off[0];
+            eye.pitch += hand[1] + 0.4 * off[1];
+        }
         let Some(begun) = pressed else { continue };
         dragons.extend(game.family(TICK as f32, camera.eye));
         let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
@@ -231,7 +272,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
             trout: &[],
             fires: &fires,
             burns: Some(&game.burns),
-            signs: &[],
+            signs: &signs,
             text: &[],
         });
         renderer.wait();
@@ -264,6 +305,8 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
     picture::write(&path, SIZE[0] * ACROSS, SIZE[1] * sheet.at.len().div_ceil(ACROSS), 4, &sheets)?;
     let most = costs.iter().copied().fold(0.0, f32::max);
     println!("{}: {:.2} ms at most and {:.2} ms as a mean for fire", path.display(), most, costs.iter().sum::<f32>() / costs.len() as f32);
+    works.sort_by(f32::total_cmp);
+    println!("The ring took {:.2} ms at most, and {:.2} ms in the slowest twentieth", works[works.len() - 1], works[works.len() * 19 / 20]);
     Ok(())
 }
 
