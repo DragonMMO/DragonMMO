@@ -99,7 +99,7 @@ impl Hints {
     }
 
     /// For a picture of so many pixels.
-    pub fn lines(&self, [width, height]: [f32; 2]) -> Vec<Line> {
+    pub fn lines(&self, [width, height]: [f32; 2], hotbar_top: f32) -> Vec<Line> {
         let scale = height / 1080.0;
         let least = 13.0;
         let mut lines = Vec::new();
@@ -108,9 +108,9 @@ impl Hints {
                 return;
             }
             let [small, large] = [20.0, 24.0].map(|size: f32| (size * scale).max(least).round());
-            let y = height * 0.76;
+            let y = (height * 0.76).min(hotbar_top - 1.25 * small - 1.65 * large);
             let line = |y: f32, size: f32, color: [f32; 3], text: &str| Line {
-                at: [width * 0.5 + x * scale, y],
+                at: [width * 0.5 + x * scale.max(0.6), y],
                 size,
                 color: hint.color(color),
                 middle: true,
@@ -124,7 +124,8 @@ impl Hints {
         add(&self.carry, 70.0, "Q", "DROP");
         if self.hungry.share > 0.0 {
             let size = (24.0 * scale).max(least).round();
-            let at = [40.0 * scale, height - 40.0 * scale - 1.3 * size];
+            let bottom = if width < 620.0 { hotbar_top - 3.5 * size } else { height - 40.0 * scale };
+            let at = [40.0 * scale, bottom - 1.3 * size];
             lines.push(Line { at, size, color: self.hungry.color(AMBER), middle: false, moves: false, text: "HUNGRY".into() });
         }
         lines
@@ -134,6 +135,17 @@ impl Hints {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn carry_prompts_leave_room_for_the_meters() {
+        let mut hints = Hints::default();
+        hints.carry.share = 1.0;
+        for (screen, top) in [([320.0, 240.0], 155.0), ([1600.0, 900.0], 719.0)] {
+            let lines = hints.lines(screen, top);
+            assert_eq!(lines.len(), 4);
+            assert!(lines.iter().all(|line| line.at[1] + line.size * 1.3 < top));
+        }
+    }
 
     #[test]
     fn a_hint_comes_goes_and_does_not_nag() {

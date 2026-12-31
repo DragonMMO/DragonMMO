@@ -3,6 +3,7 @@
 mod eye;
 mod game;
 mod hints;
+mod hotbar;
 mod keys;
 mod link;
 mod marks;
@@ -70,6 +71,8 @@ struct Playing {
     eye: Eye,
     held: Held,
     hints: Hints,
+    hotbar: hotbar::Hotbar,
+    cursor: Option<[f32; 2]>,
     marks: Marks,
     quality: Quality,
     looking: bool,
@@ -102,6 +105,10 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => playing.renderer.resize([size.width, size.height]),
+            WindowEvent::CursorMoved { position, .. } if !playing.looking => {
+                playing.cursor = Some([position.x as f32, position.y as f32]);
+            }
+            WindowEvent::CursorLeft { .. } => playing.cursor = None,
             WindowEvent::Focused(focused) => {
                 playing.audio.focus(focused);
                 if !focused {
@@ -173,6 +180,8 @@ impl Playing {
             eye: Eye::new(out.x.atan2(-out.z)),
             held: Held::default(),
             hints: Hints::default(),
+            hotbar: hotbar::Hotbar::default(),
+            cursor: None,
             marks: Marks::default(),
             quality,
             looking: false,
@@ -197,6 +206,7 @@ impl Playing {
             let _ = self.window.set_cursor_grab(CursorGrabMode::None);
         }
         self.window.set_cursor_visible(!on);
+        self.cursor = None;
         self.looking = on;
     }
 
@@ -395,10 +405,13 @@ impl Playing {
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
         let island = &self.game.scene.island;
         self.marks.follow(steers, &shown, &camera, width / height, |at| island.hides(camera.eye, at), seconds as f32);
-        let (signs, words) = self.marks.draw(&camera, [width, height]);
-        let text = [words, self.text(&shown)].concat();
+        let (mut signs, mut words) = self.marks.draw(&camera, [width, height]);
+        self.hotbar.draw([width, height], steers, &self.held, self.cursor, held.is_some());
+        signs.append(&mut self.hotbar.signs);
+        words.append(&mut self.hotbar.lines);
+        words.extend(self.text(&shown));
         self.window.pre_present_notify();
-        self.renderer.draw(&Frame {
+        let frame = Frame {
             camera,
             hour: shown.hour,
             time: shown.time,
@@ -408,8 +421,9 @@ impl Playing {
             fires: &fires,
             burns: Some(&self.game.burns),
             signs: &signs,
-            text: &text,
-        });
+            text: &words,
+        };
+        self.renderer.draw_with_tiles(&frame, &self.hotbar.tiles);
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {
@@ -444,8 +458,8 @@ impl Playing {
                 let p = dragon.pose.position;
                 add(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z), WHITE);
                 add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
-                let [strength, breath, fed] = [dragon.reserve, dragon.fuel, dragon.fed].map(|share| share * 100.0);
-                add(format!("strength {strength:.0}%, breath {breath:.0}%, fed {fed:.0}%"), WHITE);
+                let [stamina, fire, fed, water] = [dragon.reserve, dragon.fuel, dragon.fed, dragon.water].map(|share| share * 100.0);
+                add(format!("stamina {stamina:.0}%, fire {fire:.0}%, food {fed:.0}%, water {water:.0}%"), WHITE);
             }
         }
         if self.help {
@@ -455,7 +469,9 @@ impl Playing {
             }
         }
         let size = self.window.inner_size();
-        lines.extend(self.hints.lines([size.width as f32, size.height as f32]));
+        if self.eye.free.is_none() {
+            lines.extend(self.hints.lines([size.width as f32, size.height as f32], self.hotbar.top));
+        }
         lines
     }
 }

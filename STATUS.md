@@ -18,7 +18,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | 5 | **Split the simulation**, so that each gameplay feature has its own files | [Split 1](docs/6-modules.md#where-we-still-collide) is in, and all tests pass | Rust | Free |
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |
 | 7 | **The generator of trees and small plants** | It is in `crates/tools`, so that anyone can change a tree and make it again | Project owner | Free |
-| 8 | **Decide how drinking and growing work.** Eating is [built](docs/2-flight-and-biology.md#hunger) | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
+| 8 | **Decide what thirst should do and how growing works.** [Eating](docs/2-flight-and-biology.md#hunger) and [drinking](docs/2-flight-and-biology.md#water) work | The answer is in [Decisions](docs/7-decisions.md) | Game design | Free |
 | 10 | **A build folder that works on every PC** without a setting, and **automatic checks** of each pull request | `cargo run --release` works right after cloning and `tools fetch`, and GitHub runs the three checks of [Contributing](CONTRIBUTING.md#make-a-change) | Rust | Free |
 
 ## Next
@@ -30,7 +30,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Build growth and the other needs | 5 and 8 |
 | Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
 | Decide how dragons fight, and what fire does to whom it hits. Fire breath is there, but it only burns plants and sheep | 5, but only for the building |
-| A HUD and menus, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
+| Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
 ## Milestones
 
@@ -53,7 +53,7 @@ Small things that are known and may be a good start:
 - Catching, biting and swallowing have no sound yet.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
-- The text on screen is all the UI there is. There is no gamepad support.
+- The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - The female model only stands at the lookout. Nobody can play her.
 - In a test of 678 dives all over the island, 3 ended in a crash at high speed.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.

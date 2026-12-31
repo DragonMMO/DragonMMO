@@ -11,6 +11,8 @@ pub const HELP: &[&str] = &[
     "Left button\tbreathe fire",
     "E\thold to grab a sheep and eat it, release to carry it",
     "Q\tdrop it, or toss it up",
+    "Meters\tfire and stamina above, food left, water right",
+    "Drink\tswim in fresh water without breathing fire",
     "Right button\tlook around",
     "On the ground",
     "    W A S D\twalk, with Shift run, with Ctrl slowly",
@@ -70,6 +72,10 @@ impl Held {
 
     pub fn clear(&mut self) {
         self.0.clear();
+    }
+
+    pub fn down(&self, key: KeyCode) -> bool {
+        self.0.contains(&key)
     }
 
     /// Right, up and ahead, each from -1 to 1.

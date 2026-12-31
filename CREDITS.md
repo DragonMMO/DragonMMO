@@ -26,6 +26,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 | Pictures of far trees | Taken from the tree models | `tools portraits` |
 | Sounds | Generated with OpenAI Sound, then edited. No recordings by others | [Sound](docs/5-sound.md) |
 | Sheep and fire breath | OpenAI Sound, edited with Python and FFmpeg | [Prompts and edits](art/sounds/README.md) |
+| Ember & Sky hotbar | Original paintings made for DragonMMO with OpenAI image generation | [Ability sheet and prompt](art/symbols/abilities.md) |
 | Trained reflexes (`flight.mind`) | Trained here | [Contributing](CONTRIBUTING.md#training-the-reflexes) |
 
 ## The font

@@ -1,4 +1,4 @@
-//! Smooth letters and flat shapes over the picture.
+//! Smooth letters, shapes and small pictures over the world.
 
 use std::collections::HashMap;
 use std::io;
@@ -58,23 +58,45 @@ const WEIGHT: f32 = 450.0;
 /// Texels of the sheet on each side.
 const SIDE: usize = 1024;
 
-/// A letter, a sign or a shadow. Its pixels are those of the sheet, one for one.
+/// One instance in the overlay pass. The kind and parameters match text.wgsl.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[repr(C)]
 pub struct Letter {
     /// Left, top, width and height in pixels.
     place: [f32; 4],
     color: [f32; 4],
-    /// Left and top on the sheet.
+    /// Sheet position, or the thickness and fraction of a ring.
     from: [f32; 2],
-    /// 1 for the shadow.
-    shadow: u32,
+    /// Mask, shadow, plate, picture or ring.
+    kind: u32,
+    radius: f32,
+}
+
+/// A shape behind the signs and letters. Coordinates are left, top, width and height in screen pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Tile(Letter);
+
+impl Tile {
+    pub fn plate(place: [f32; 4], radius: f32, color: [f32; 4]) -> Self {
+        Self(Letter { place, color, from: [0.0; 2], kind: 2, radius })
+    }
+
+    /// Column and row of the ability sheet, counting from zero.
+    pub fn icon(place: [f32; 4], radius: f32, cell: [u8; 2], tint: [f32; 4]) -> Self {
+        Self(Letter { place, color: tint, from: cell.map(f32::from), kind: 3, radius })
+    }
+
+    /// Clockwise from the top. Radius and thickness are measured in pixels.
+    pub fn ring([x, y]: [f32; 2], radius: f32, thickness: f32, share: f32, color: [f32; 4]) -> Self {
+        let place = [x - radius, y - radius, radius * 2.0, radius * 2.0];
+        Self(Letter { place, color, from: [thickness, share.clamp(0.0, 1.0)], kind: 4, radius })
+    }
 }
 
 pub const LETTER: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
     array_stride: size_of::<Letter>() as u64,
     step_mode: wgpu::VertexStepMode::Instance,
-    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x2, 3 => Uint32],
+    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x2, 3 => Uint32, 4 => Float32],
 };
 
 /// Where a letter is on the sheet, and where that belongs, seen from its place on the line.
@@ -221,10 +243,11 @@ impl Sheet {
                 place: [left + cell.offset[0], top + cell.offset[1] + cut, wide, high - cut],
                 color: sign.color,
                 from: [cell.from[0] as f32, cell.from[1] as f32 + cut],
-                shadow: 0,
+                kind: 0,
+                radius: 0.0,
             };
             if sign.shadow {
-                all.push(Letter { color: [0.0, 0.0, 0.0, sign.color[3] * 0.6], shadow: 1, ..whole });
+                all.push(Letter { color: [0.0, 0.0, 0.0, sign.color[3] * 0.6], kind: 1, ..whole });
             }
             all.push(whole);
         }
@@ -255,7 +278,8 @@ impl Sheet {
                             place: [left + cell.offset[0], base + cell.offset[1], cell.size[0] as f32, cell.size[1] as f32],
                             color: line.color,
                             from: cell.from.map(|at| at as f32),
-                            shadow: 0,
+                            kind: 0,
+                            radius: 0.0,
                         });
                     }
                     x += step;
@@ -265,7 +289,7 @@ impl Sheet {
             // Dark letters stand on something light, where one would only smudge them.
             let light = line.color[..3].iter().copied().fold(0.0, f32::max);
             let dark = [0.0, 0.0, 0.0, line.color[3] * 0.85 * (light * 4.0).min(1.0)];
-            let shadows: Vec<Letter> = all[first..].iter().map(|&letter| Letter { color: dark, shadow: 1, ..letter }).collect();
+            let shadows: Vec<Letter> = all[first..].iter().map(|&letter| Letter { color: dark, kind: 1, ..letter }).collect();
             all.splice(first..first, shadows);
         }
         Ok(all)
@@ -349,6 +373,7 @@ fn blur(dots: &[f32], wide: usize, soft: f32) -> Vec<f32> {
 pub struct Letters {
     sheet: Sheet,
     pub texture: Texture,
+    pub icons: Texture,
 }
 
 impl Letters {
@@ -358,11 +383,23 @@ impl Letters {
         let font = std::fs::read(&path).map_err(|error| wrong(error.to_string()))?;
         let sheet = Sheet::new(font).map_err(|error| wrong(error.to_string()))?;
         let texture = gpu.texture("letters", [SIDE as u32; 2], wgpu::TextureFormat::Rg8Unorm, wgpu::TextureUsages::COPY_DST);
-        Ok(Self { sheet, texture })
+        let file = std::fs::File::open(assets.join("ui/abilities.png"))?;
+        let mut reader = png::Decoder::new(io::BufReader::new(file)).read_info().map_err(io::Error::other)?;
+        let info = reader.info();
+        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight || info.size() != (576, 192) {
+            return Err(io::Error::other("ui/abilities.png must be a 576 by 192 RGBA8 sheet"));
+        }
+        let size = [info.width, info.height];
+        let mut bytes = vec![0; (size[0] * size[1] * 4) as usize];
+        reader.next_frame(&mut bytes).map_err(io::Error::other)?;
+        let icons = gpu.texture("abilities", size, wgpu::TextureFormat::Rgba8UnormSrgb, wgpu::TextureUsages::COPY_DST);
+        gpu.upload(&icons.texture, 0, 0, size, &bytes);
+        Ok(Self { sheet, texture, icons })
     }
 
-    pub fn lay_out(&mut self, gpu: &Gpu, signs: &[Sign], lines: &[Line]) -> Vec<Letter> {
-        let letters = self.sheet.lay_out(signs, lines);
+    pub fn lay_out(&mut self, gpu: &Gpu, tiles: &[Tile], signs: &[Sign], lines: &[Line]) -> Vec<Letter> {
+        let mut letters = self.sheet.lay_out(signs, lines);
+        letters.splice(0..0, tiles.iter().map(|tile| tile.0));
         if std::mem::take(&mut self.sheet.changed) {
             gpu.upload(&self.texture.texture, 0, 0, [SIDE as u32; 2], bytemuck::cast_slice(&self.sheet.texels));
         }
@@ -385,7 +422,7 @@ mod tests {
 
     /// The letters without their shadows.
     fn seen(sheet: &mut Sheet, size: f32, text: &str) -> Vec<Letter> {
-        sheet.lay_out(&[], &[line(size, text)]).into_iter().filter(|letter| letter.shadow == 0).collect()
+        sheet.lay_out(&[], &[line(size, text)]).into_iter().filter(|letter| letter.kind == 0).collect()
     }
 
     #[test]
@@ -410,7 +447,7 @@ mod tests {
     fn letters_have_smooth_edges_and_a_shadow_below_them() {
         let mut sheet = sheet();
         let both = sheet.lay_out(&[], &[line(16.0, "Sg")]);
-        assert_eq!(both.iter().map(|letter| letter.shadow).collect::<Vec<_>>(), [1, 1, 0, 0]);
+        assert_eq!(both.iter().map(|letter| letter.kind).collect::<Vec<_>>(), [1, 1, 0, 0]);
         let grey = sheet.texels.iter().filter(|texel| (1..255).contains(&texel[0])).count();
         assert!(grey > 20, "{grey}");
         assert!(sheet.texels.iter().all(|texel| texel[0] < 128 || texel[1] > 0));
@@ -423,7 +460,7 @@ mod tests {
         let sign =
             |share: f32| Sign { at: [10.0, 20.0], size: 40.0, color: [1.0; 4], share, shadow: true, moves: false, turn: 0.0, path: FRAME };
         let both = sheet.lay_out(&[sign(1.0)], &[]);
-        assert_eq!(both.iter().map(|part| part.shadow).collect::<Vec<_>>(), [1, 0]);
+        assert_eq!(both.iter().map(|part| part.kind).collect::<Vec<_>>(), [1, 0]);
         let [x, y] = both[1].from.map(|at| at as usize + edge(2.0));
         let cover = |right: usize, down: usize| sheet.texels[(y + down) * SIDE + x + right][0];
         assert_eq!([cover(0, 0), cover(5, 20), cover(20, 20), cover(39, 39)], [255, 255, 0, 255]);
@@ -441,7 +478,7 @@ mod tests {
             let sign =
                 Sign { at: [x, 20.0], size: 20.0, color: [1.0; 4], share: 1.0, shadow: false, moves, turn: 0.0, path: "M0 0L99 0L99 99Z" };
             let line = Line { at: [x, 20.0], moves, ..line(16.0, "E") };
-            sheet.lay_out(&[sign], &[line]).into_iter().filter(|part| part.shadow == 0).map(|part| part.place[0]).collect::<Vec<_>>()
+            sheet.lay_out(&[sign], &[line]).into_iter().filter(|part| part.kind == 0).map(|part| part.place[0]).collect::<Vec<_>>()
         };
         let (still, moved) = (left(true, 10.0), left(true, 10.4));
         assert!(still.iter().zip(&moved).all(|(a, b)| (b - a - 0.4).abs() < 1e-4), "{still:?} {moved:?}");

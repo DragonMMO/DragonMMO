@@ -11,4 +11,8 @@
     hungry: 0.25,       // from here on down its strength comes back more slowly
     weak: 0.3,          // the share of that which is left with an empty belly
     begins: 0.6,        // how full a new dragon is
+    water: 0.8,         // hydration at hatching
+    dry: 30.0,          // minutes a full drink lasts an adult at rest
+    fire: 0.003,        // extra water used per second at full flame
+    drink: 5.0,         // seconds from empty to full while swimming in fresh water
 )

@@ -77,12 +77,16 @@ pub struct Dragon {
     pub breath: Vec3,
     /// What is left to breathe, from 0 to 1.
     pub fuel: f32,
+    /// The fire reserve ran out and has not reached its restart threshold yet.
+    pub recharging: bool,
     /// What it goes for, or could go for now.
     pub prey: Option<EntityId>,
     /// Whether it goes for that.
     pub hunts: bool,
     /// How full its belly is, from 0 to 1.
     pub fed: f32,
+    /// Hydration, from empty to full.
+    pub water: f32,
     /// What moves it in the air.
     pub style: Style,
 }
@@ -156,9 +160,11 @@ mod tests {
                 reserve: 1.0,
                 breath: Vec3::ZERO,
                 fuel: 1.0,
+                recharging: false,
                 prey: None,
                 hunts: false,
                 fed: 1.0,
+                water: 1.0,
                 style: Style::Poses,
             }],
             sheep: vec![Sheep {

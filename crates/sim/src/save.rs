@@ -9,7 +9,9 @@ use super::burn::Fire;
 use super::{Body, Breath, Clock, Hunt, Id, Needs, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 8;
+const VERSION: u32 = 10;
+/// The matching flight state before hydration was added.
+const WITHOUT_WATER: u32 = 8;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -22,7 +24,7 @@ pub struct Save {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-struct Dragon {
+struct Dragon<N = Needs> {
     id: EntityId,
     pilot: Option<PlayerId>,
     wish: Steer,
@@ -31,7 +33,7 @@ struct Dragon {
     style: Style,
     breath: Breath,
     hunt: Hunt,
-    needs: Needs,
+    needs: N,
 }
 
 #[derive(Debug)]
@@ -59,6 +61,19 @@ impl Save {
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SaveError> {
         let (version, _) = postcard::take_from_bytes::<u32>(bytes).map_err(|_| SaveError::Damaged)?;
+        if version == WITHOUT_WATER {
+            // The only field of Needs was the full belly. Keep the rest of the save intact.
+            type Previous = (u32, Clock, u64, Vec<Dragon<f32>>, Vec<(EntityId, Sheep)>, Fire);
+            let (_, clock, next, old, sheep, fire): Previous = postcard::from_bytes(bytes).map_err(|_| SaveError::Damaged)?;
+            let dragons = old
+                .into_iter()
+                .map(|dragon| {
+                    let Dragon { id, pilot, wish, mass, state, style, breath, hunt, needs: fed } = dragon;
+                    Dragon { id, pilot, wish, mass, state, style, breath, hunt, needs: Needs { fed, water: 1.0 } }
+                })
+                .collect();
+            return Ok(Self { version: VERSION, clock, next, dragons, sheep, fire });
+        }
         if version != VERSION {
             return Err(SaveError::Version(version));
         }
@@ -112,5 +127,34 @@ impl Simulation {
         for (id, sheep) in &save.sheep {
             self.world.spawn((Id(*id), sheep.clone()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dragon_core::glam::{DVec3, Quat, Vec3};
+
+    #[test]
+    fn migrating_keeps_each_dragons_food_and_starts_it_hydrated() {
+        let old = |id, fed| Dragon {
+            id: EntityId(id),
+            pilot: None,
+            wish: Steer::default(),
+            mass: 625.0,
+            state: flight::Dragon::flying(DVec3::Y, Vec3::X, Quat::IDENTITY),
+            style: Style::default(),
+            breath: Breath::default(),
+            hunt: Hunt::default(),
+            needs: fed,
+        };
+        let dragons = [old(1, 0.2_f32), old(2, 0.7_f32)];
+        let world =
+            (WITHOUT_WATER, Clock { tick: 10, hour: 13.0 }, 3u64, dragons.as_slice(), Vec::<(EntityId, Sheep)>::new(), Fire::default());
+        let bytes = postcard::to_stdvec(&world).unwrap();
+        let save = Save::from_bytes(&bytes).unwrap();
+        assert_eq!(save.dragons[0].needs, Needs { fed: 0.2, water: 1.0 });
+        assert_eq!(save.dragons[1].needs, Needs { fed: 0.7, water: 1.0 });
+        assert_eq!(save, Save::from_bytes(&save.to_bytes()).unwrap());
     }
 }

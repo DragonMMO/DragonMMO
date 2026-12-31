@@ -116,6 +116,34 @@ fn a_save_continues_exactly() {
     assert!(matches!(Save::from_bytes(&newer), Err(SaveError::Version(99))));
 }
 
+#[test]
+fn swimming_in_the_lake_refills_water_but_the_sea_and_flight_do_not() {
+    let mut sim = simulation();
+    sim.step(&[order(1, Command::Join)]);
+    let start = sim.snapshot().of(PlayerId(1)).unwrap().water;
+    let mut visit = |at| {
+        sim.step(&[order(1, Command::Move(at)), order(1, Command::Steer(Steer::default()))]);
+        for _ in 0..180 {
+            sim.step(&[]);
+        }
+        let shown = sim.snapshot();
+        let me = shown.of(PlayerId(1)).unwrap();
+        (me.pose.mode, me.water)
+    };
+    let island = land().island;
+    let lake = &island.info.lake;
+    let surface = DVec3::new(lake.middle[0].into(), lake.level.into(), lake.middle[1].into());
+    let (mode, air) = visit(surface + DVec3::Y * 100.0);
+    assert_eq!(mode, Mode::Air);
+    assert!(air < start);
+    let (mode, sea) = visit(DVec3::new(-2900.0, 0.0, -2900.0));
+    assert_eq!(mode, Mode::Water);
+    assert!(sea < air);
+    let (mode, fresh) = visit(surface);
+    assert_eq!(mode, Mode::Water);
+    assert_eq!(fresh, 1.0);
+}
+
 /// Everything that a dragon stands on, or could.
 fn below(island: &Island, p: DVec3) -> f64 {
     island.floor(p + DVec3::Y * 0.5)

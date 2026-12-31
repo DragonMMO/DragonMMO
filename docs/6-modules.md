@@ -28,13 +28,13 @@ These need design as much as code. The homes are proposals.
 
 | Module | Proposed home | Needs from others | Open |
 |---|---|---|---|
-| **Growth and other needs** | [needs.rs](../crates/sim/src/needs.rs) and `needs.ron`, which have hunger already | Effort and mass from flight, water from the island | Which other needs, how fast one grows |
+| **Growth and other needs** | [needs.rs](../crates/sim/src/needs.rs) and `needs.ron` track hunger and hydration | Effort and mass from flight, water from the island | Which other needs, how fast one grows |
 | **Abilities and combat** | `sim/src/abilities.rs`, `abilities.ron`. The first one is [breath.rs](../crates/sim/src/breath.rs) with `breath.ron` | Poses for bites and swipes, sounds, effects | Which abilities, how a fight in the air works, what fire does to whom it hits |
 | **Burning land** | `burn.rs` in [sim](../crates/sim/src/burn.rs) and [render](../crates/render/src/burn.rs), and [burns.rs](../crates/world/src/burns.rs) in `world`. It works already | `Snapshot.lit` says what caught fire | Whether and when burnt land grows back, sounds of burning |
 | **Fish and other animals** | A file of their own in `protocol`, `sim` and `rig`, like the sheep. Models in `art/` | A model and a rig of their own, places to live | Which species, how clever they are |
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
-| **HUD, menus and guidance** | `client/src/ui/` | Drawing of shapes and pictures in `render`, which has only text now | Which values to show at all. [Style](8-style.md#ui) says how it looks |
+| **HUD, menus and guidance** | `client/src/hotbar.rs`, `hints.rs` and `marks.rs` | `render/src/text.rs` draws pictures, symbols and text | Menus and guidance. [Style](8-style.md#ui) says how it looks |
 | **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs), and what it burns in [burn.rs](../crates/render/src/burn.rs) | Events in snapshots | Steam, spray and dust, blood or none |
 | **Online play** | a new crate `server` | Everything above keeps to the message rule | After the demo |
 

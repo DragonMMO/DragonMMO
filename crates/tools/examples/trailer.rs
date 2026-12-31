@@ -429,9 +429,11 @@ fn main() -> Result<()> {
                         reserve: player.body.reserve,
                         breath: Vec3::ZERO,
                         fuel: 1.,
+                        recharging: false,
                         prey: None,
                         hunts: false,
                         fed: 1.,
+                        water: 1.,
                         style: flight::Style::Poses,
                     };
                     camera = eye.look(&eye::Followed::new(Some(&dragon)), island, 1. / 60.);

@@ -100,6 +100,19 @@ SYMBOLS = [
     ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
     ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
     ("SHEEP", "", sheep()),
+    ("FLAME", "Element charge.", [solid(path(
+        "M 41 95 C 10 84 8 55 25 36 Q 23 52 35 55 C 24 33 56 23 44 1 "
+        "C 68 15 69 32 62 48 Q 77 41 76 24 C 102 58 84 89 58 95 "
+        "Q 71 81 55 56 Q 54 66 48 69 L 42 58 Q 27 80 41 95"))]),
+    ("BOLT", "Stamina.", [solid(path("M 52 4 L 12 58 42 56 31 98 88 35 57 38 76 4"))]),
+    ("MEAT", "Food.", [
+        solid(path("M 32 61 Q 13 42 43 15 C 75 -9 106 34 78 62 Q 61 78 41 70 L 31 82 "
+                   "Q 36 97 20 96 Q 12 95 13 87 Q -1 87 4 74 Q 8 66 19 71")),
+        solid(path("M 39 41 Q 53 15 75 28 Q 53 6 39 41"), hole=True)]),
+    ("DROP", "Water.", [
+        solid(path("M 50 2 C 44 21 14 43 16 66 C 21 107 84 105 84 63 Q 84 45 50 2")),
+        solid(path("M 30 53 Q 26 72 47 84 Q 22 72 30 53"), hole=True)]),
+    ("DIAMOND", "", [solid(path("M 50 0 L 100 50 50 100 0 50"))]),
 ]
 
 
@@ -153,5 +166,6 @@ for name, about, pieces in SYMBOLS:
     text += (f"/// {about}\n" if about else "") + f'pub const {name}: &str = "{written(pieces)}";\n'
 with open(TARGET, "w", encoding="utf8", newline="\n") as file:
     file.write(text)
+subprocess.run(["rustfmt", TARGET], check=True)
 if len(sys.argv) > 1:
     show(sys.argv[1])

@@ -1,0 +1,286 @@
+//! Ember & Sky. The two reserves belong to the dragon, independently of the six slots.
+use protocol::Dragon;
+use render::{Line, Sign, Tile};
+use winit::keyboard::KeyCode;
+
+use crate::{keys::Held, symbols};
+
+type Color = [f32; 4];
+const DARK: Color = [0.008, 0.010, 0.009, 0.97];
+const GOLD: Color = [0.51, 0.35, 0.15, 1.0];
+const IVORY: Color = [1.0, 0.85, 0.54, 1.0];
+const FIRE: Color = [1.0, 0.37, 0.067, 1.0];
+const STAMINA: Color = [0.42, 0.84, 0.20, 1.0];
+const FOOD: Color = [1.0, 0.70, 0.25, 1.0];
+const WATER: Color = [0.21, 0.74, 1.0, 1.0];
+const LOW: Color = [1.0, 0.098, 0.035, 1.0];
+const SLOTS: usize = 6;
+const KEYS: [&str; 3] = ["LMB", "RMB", "E"];
+
+/// Coordinates in slot widths, relative to the centre of the row.
+const GAP: f32 = 0.127;
+const HALF: f32 = 3.0 + 2.0 * GAP + 0.5 * (GAP + 0.21);
+const DIAL: f32 = HALF + 0.76;
+const TOP: f32 = -0.5 - 0.18 - 0.21;
+
+#[derive(Default)]
+pub struct Hotbar {
+    pub tiles: Vec<Tile>,
+    pub signs: Vec<Sign>,
+    pub lines: Vec<Line>,
+    /// Upper edge, including the name of the action under the pointer.
+    pub top: f32,
+}
+
+fn square([x, y]: [f32; 2], side: f32) -> [f32; 4] {
+    [x - side * 0.5, y - side * 0.5, side, side]
+}
+
+fn expand([x, y, w, h]: [f32; 4], by: f32) -> [f32; 4] {
+    [x - by, y - by, w + 2.0 * by, h + 2.0 * by]
+}
+
+impl Hotbar {
+    fn symbol(&mut self, [x, y]: [f32; 2], size: f32, path: &'static str, color: Color) {
+        let size = size.round();
+        self.signs.push(Sign {
+            at: [x - size * 0.5, y - size * 0.5],
+            size,
+            color,
+            path,
+            share: 1.0,
+            shadow: false,
+            moves: false,
+            turn: 0.0,
+        });
+    }
+
+    fn label(&mut self, [x, y]: [f32; 2], size: f32, text: &str, color: Color) {
+        self.lines.push(Line { at: [x, y - 0.60 * size], size, color, middle: true, moves: false, text: text.into() });
+    }
+
+    fn frame(&mut self, area: [f32; 4], radius: f32, rim: Color, edge: f32) {
+        let mut shade = expand(area, edge * 2.5);
+        shade[1] += edge;
+        self.tiles.push(Tile::plate(shade, radius + edge * 2.5, [0.0, 0.0, 0.0, 0.55]));
+        self.tiles.push(Tile::plate(expand(area, edge * 2.0), radius + edge * 2.0, DARK));
+        self.tiles.push(Tile::plate(expand(area, edge), radius + edge, rim));
+        self.tiles.push(Tile::plate(area, radius, DARK));
+    }
+
+    fn slot(&mut self, at: [f32; 2], side: f32, i: usize, active: bool, dim: bool) {
+        let size = (side * 0.224).round().max(11.0).min(side * 0.26);
+        let edge = (side * 0.018).max(1.0);
+        let radius = side * 0.072;
+        let area = square(at, side);
+        self.frame(area, radius, if active { IVORY } else { GOLD }, edge);
+        let tint = if dim { [0.24, 0.24, 0.24, 1.0] } else { [1.0; 4] };
+        self.tiles.push(Tile::icon(expand(area, -edge), radius - edge, [i as u8, 0], tint));
+        let wide = (size * [2.68, 2.68, 1.54][i]).round().min(side);
+        let high = (size * 1.36).round();
+        let [left, top, ..] = area;
+        let badge = [left, top + side - high, wide, high];
+        self.tiles.push(Tile::plate(badge, radius * 0.85, if active { IVORY } else { DARK }));
+        self.label([left + wide * 0.5, top + side - high * 0.5], size, KEYS[i], if active { DARK } else { IVORY });
+    }
+
+    fn dial(&mut self, at: [f32; 2], side: f32, value: f32, icon: &'static str, color: Color) {
+        let radius = side * 0.42;
+        let rim = if value < 0.2 { LOW } else { GOLD };
+        self.frame(square(at, 2.0 * radius), radius, rim, (side * 0.018).max(1.0));
+        let ring = |share, tint| Tile::ring(at, radius * 0.92, radius * 0.21, share, tint);
+        self.tiles.push(ring(1.0, [0.048, 0.052, 0.045, 1.0]));
+        self.tiles.push(ring(value, color));
+        self.tiles.push(Tile::ring(at, radius * 0.66, 1.0, 1.0, GOLD));
+        self.symbol(at, side * 0.43, icon, color);
+    }
+
+    fn meter(&mut self, [x, y]: [f32; 2], side: f32, value: f32, fire: bool) {
+        let (icon, color, direction) = if fire { (symbols::FLAME, FIRE, 1.0) } else { (symbols::BOLT, STAMINA, -1.0) };
+        let edge = (side * 0.017).max(1.0);
+        let radius = side * 0.21;
+        let wide = (HALF - 0.2) * side - 2.0 * radius;
+        let h = (side * 0.16).round();
+        let start = x + direction * radius;
+        let left = if fire { start } else { start - wide };
+        let top = y - h * 0.5;
+        self.frame([left - edge, top - edge, wide + edge * 2.0, h + edge * 2.0], edge * 2.5, GOLD, edge);
+        self.tiles.push(Tile::plate([left, top, wide, h], edge * 1.5, [0.038, 0.04, 0.034, 1.0]));
+        let fill = wide * value.clamp(0.0, 1.0);
+        if fill > 0.0 {
+            let from = if fire { start } else { start - fill };
+            self.tiles.push(Tile::plate([from, top, fill, h], edge * 1.5, color));
+            self.tiles.push(Tile::plate([from, top, fill, edge * 2.0], edge, [1.0, 1.0, 0.8, 0.43]));
+            self.tiles.push(Tile::plate([from, top + 0.65 * h, fill, 0.35 * h], edge, [0.02, 0.01, 0.0, 0.38]));
+        }
+        if fire {
+            for i in 1..5 {
+                self.tiles.push(Tile::plate([left + wide * i as f32 / 5.0, top, edge * 1.5, h], 0.0, [0.014, 0.006, 0.0, 0.74]));
+            }
+        }
+        let rim = if value < 0.2 { LOW } else { GOLD };
+        self.frame(square([x, y], radius * 2.0), radius, rim, edge);
+        self.symbol([x, y], side * 0.33, icon, color);
+    }
+
+    /// Hidden alongside the world markers when using the free camera.
+    pub fn draw(&mut self, screen: [f32; 2], dragon: Option<&Dragon>, keys: &Held, cursor: Option<[f32; 2]>, carrying: bool) {
+        self.tiles.clear();
+        self.signs.clear();
+        self.lines.clear();
+        self.top = screen[1];
+        let Some(me) = dragon else { return };
+        let [width, height] = screen;
+        let s = (height / 10.8).max(44.0).min(width / 9.7).min(height / 5.0).floor();
+        if s < 20.0 {
+            return;
+        }
+        let x = (width * 0.5).round();
+        let y = (height - 0.05 * height - s * 0.5).round();
+        self.top = y + s * (TOP - 0.21) - 3.0;
+        let at = |dx: f32, dy: f32| [(x + dx * s).round(), (y + dy * s).round()];
+        let over = |[a, b]: [f32; 2], w: f32, h: f32| cursor.is_some_and(|[px, py]| (px - a).abs() < w * s && (py - b).abs() < h * s);
+        let actions = [
+            ("Fire breath", me.breath.length_squared() > 0.0 && !me.recharging, me.recharging),
+            ("Fireball", false, me.recharging),
+            (if carrying { "Eat" } else { "Hold to grab" }, keys.down(KeyCode::KeyE), false),
+        ];
+        let mut hover = None;
+        for i in 0..SLOTS {
+            let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
+            let centre = at(dx, 0.0);
+            let Some(&(name, pressed, dim)) = actions.get(i) else {
+                self.frame(square(centre, s), s * 0.072, [0.26, 0.19, 0.10, 0.85], (s * 0.018).max(1.0));
+                continue;
+            };
+            let on = over(centre, 0.5, 0.5);
+            if on {
+                hover = Some(if dim { "Recharging" } else { name });
+            }
+            self.slot(centre, s, i, pressed || on, dim);
+        }
+        self.symbol([x, y], s * 0.17, symbols::DIAMOND, IVORY);
+        for (sign, dial, amount, icon, tint, name, reserve) in [
+            (-1.0, "Food", me.fed, symbols::MEAT, FOOD, "Fire charge", me.fuel),
+            (1.0, "Water", me.water, symbols::DROP, WATER, "Stamina", me.reserve),
+        ] {
+            let centre = at(sign * DIAL, 0.0);
+            self.dial(centre, s, amount, icon, tint);
+            self.meter(at(sign * (HALF - 0.21), TOP), s, reserve, sign < 0.0);
+            if over(centre, 0.44, 0.44) {
+                hover = Some(dial);
+            }
+            if over(at(sign * (HALF + 0.2) * 0.5, TOP), (HALF - 0.2) * 0.5, 0.21) {
+                hover = Some(name);
+            }
+        }
+        if let Some(word) = hover {
+            let size = (s * 0.23).round().max(12.0);
+            let w = (word.len() as f32 * 0.55 + 1.6) * size;
+            let centre = y - s * 1.23 - size;
+            self.top = centre - 0.85 * size;
+            self.tiles.push(Tile::plate([x - w * 0.5, centre - 0.85 * size, w, 1.7 * size], size * 0.28, DARK));
+            self.label([x, centre], size, word, IVORY);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::game::Game;
+
+    fn game() -> Game {
+        Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
+    }
+
+    #[test]
+    fn three_actions_three_empty_slots_four_resources_and_a_clear_free_camera() {
+        let mut game = game();
+        let shown = game.pass(0.1);
+        let me = game.me(&shown);
+        assert!(me.is_some());
+        let mut bar = Hotbar::default();
+        let keys = Held::default();
+        for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
+            bar.draw(size, me, &keys, None, false);
+            assert_eq!(bar.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["LMB", "RMB", "E"]);
+            assert_eq!(bar.signs.len(), 5);
+            let flame = bar.signs.iter().find(|s| s.path == symbols::FLAME).unwrap();
+            let centre = flame.at[1] + 0.5 * flame.size;
+            let side = (size[1] / 10.8_f32).max(44.0).min(size[0] / 9.7).floor();
+            let slot_top = 0.95 * size[1] - side;
+            assert!((slot_top - centre - 0.39 * side).abs() < 2.0);
+            for sign in &bar.signs {
+                assert!((0..2).all(|i| sign.at[i] > 0.0 && sign.at[i] + sign.size < size[i]));
+            }
+            for (i, name) in ["Fire breath", "Fireball", "Hold to grab", "", "", ""].iter().enumerate() {
+                let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
+                let cursor = [size[0] * 0.5 + side * dx, slot_top + 0.5 * side];
+                bar.draw(size, me, &keys, Some(cursor), false);
+                assert_eq!(bar.lines.get(3).map_or("", |line| line.text.as_str()), *name);
+            }
+            let food = bar.signs.iter().find(|s| s.path == symbols::MEAT).unwrap();
+            bar.draw(size, me, &keys, Some(food.at.map(|p| p + food.size * 0.5)), false);
+            assert_eq!(bar.lines.last().unwrap().text, "Food");
+            let water = bar.signs.iter().find(|s| s.path == symbols::DROP).unwrap();
+            bar.draw(size, me, &keys, Some(water.at.map(|p| p + water.size * 0.5)), false);
+            assert_eq!(bar.lines.last().unwrap().text, "Water");
+            bar.draw(size, None, &keys, None, false);
+            assert!(bar.tiles.is_empty() && bar.lines.is_empty() && bar.signs.is_empty());
+        }
+    }
+
+    #[test]
+    #[ignore = "writes a GPU preview to the path in HUD_PREVIEW"]
+    fn preview_over_the_lake() {
+        use crate::eye::{Eye, Followed};
+        use glam::{DVec3, Vec3};
+        use protocol::{Command, Steer};
+        use render::{Frame, Quality, Renderer};
+        let mut game = game();
+        let mut bar = Hotbar::default();
+        let size = [1600, 900];
+        let mut renderer = Renderer::for_pictures(size, &game.assets, &game.scene, Quality::High.into()).unwrap();
+        game.send(Command::Move(DVec3::new(570.0, 65.0, 395.0)));
+        let mut eye = Eye::new(0.0);
+        eye.pitch = -0.16;
+        game.steer(Steer { aim: Vec3::NEG_Z, ahead: 1.0, burst: true, ..Default::default() });
+        game.breathe(true);
+        for i in 0..203 {
+            if i == 125 {
+                game.breathe(false);
+            }
+            let shown = game.pass(1.0 / 60.0);
+            let dragons = game.dragons(1.0 / 60.0, &shown);
+            let me = game.me(&shown);
+            let followed = Followed::new(me);
+            eye.follow(None, &followed, 1.0 / 60.0);
+            let camera = eye.look(&followed, &game.scene.island, 1.0 / 60.0);
+            if i < 158 {
+                continue;
+            }
+            bar.draw(size.map(|n| n as f32), me, &Held::default(), None, false);
+            let frame = Frame {
+                camera,
+                hour: 11.0,
+                time: shown.time,
+                weather: &game.weather,
+                dragons: &dragons,
+                sheep: &[],
+                fires: &[],
+                burns: None,
+                signs: &bar.signs,
+                text: &bar.lines,
+            };
+            renderer.draw_with_tiles(&frame, &bar.tiles);
+        }
+        let ([w, h], bytes) = renderer.picture();
+        let path = std::env::var_os("HUD_PREVIEW").expect("choose a destination for the preview PNG");
+        let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), w, h);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+    }
+}

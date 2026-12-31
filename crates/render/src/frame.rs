@@ -25,7 +25,7 @@ use crate::shader::{Bound, Builder, Compute, Draw, Look, group};
 use crate::sky;
 use crate::solids::{self, POINT};
 use crate::streams::PUFF;
-use crate::text::{LETTER, Letter, Letters, Line, Sign};
+use crate::text::{LETTER, Letter, Letters, Line, Sign, Tile};
 use crate::water::{self, RIPPLE, WAVES};
 
 /// Columns, rows and slices of the haze in front of the camera.
@@ -964,6 +964,11 @@ impl Renderer {
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
     pub fn draw(&mut self, frame: &Frame) {
+        self.draw_with_tiles(frame, &[]);
+    }
+
+    /// As in [Self::draw], with pictures and plates below the signs and letters.
+    pub fn draw_with_tiles(&mut self, frame: &Frame, overlay: &[Tile]) {
         use wgpu::CurrentSurfaceTexture as Current;
         let shown = match &self.window {
             None => None,
@@ -983,7 +988,7 @@ impl Renderer {
         };
         let mut encoder = self.gpu.encoder("frame");
         self.timers.begin(&mut encoder);
-        self.record(&mut encoder, frame, &screen);
+        self.record(&mut encoder, frame, &screen, overlay);
         let sent = self.timers.finish(&mut encoder);
         self.gpu.queue.submit([encoder.finish()]);
         let measured = self.timers.measured;
@@ -1088,7 +1093,7 @@ impl Renderer {
         })
     }
 
-    fn record(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &Frame, screen: &wgpu::TextureView) {
+    fn record(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &Frame, screen: &wgpu::TextureView, overlay: &[Tile]) {
         let camera = &frame.camera;
         let chooser = self.focus.unwrap_or(camera.eye);
         let focus = (chooser - camera.eye).as_vec3();
@@ -1705,11 +1710,11 @@ impl Renderer {
         run(encoder, &programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
         fill(encoder, &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
 
-        let letters = self.letters.lay_out(gpu, frame.signs, frame.text);
+        let letters = self.letters.lay_out(gpu, overlay, frame.signs, frame.text);
         let count = letters.len().min(8192);
         if count > 0 {
             gpu.write(&self.letter_buffer, &letters[..count]);
-            let group = group(gpu, &programs.text.layout, &[&self.letters.texture]);
+            let group = group(gpu, &programs.text.layout, &[&self.letters.texture, &self.letters.icons]);
             let mut pass = begin_with(encoder, "text", &[screen], wgpu::LoadOp::Load, None);
             pass.set_pipeline(&programs.text.pipeline);
             pass.set_bind_group(0, shared, &[]);

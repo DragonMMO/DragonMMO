@@ -225,6 +225,13 @@ pub(crate) struct Breath {
     pub jet: Jet,
 }
 
+impl Breath {
+    /// A partially filled reserve only blocks fire if it ran dry first.
+    pub(crate) fn recharging(&self, least: f32) -> bool {
+        if self.empty { self.reserve < least } else { self.reserve <= 0.0 }
+    }
+}
+
 impl Default for Breath {
     fn default() -> Self {
         Self { wish: false, reserve: 1.0, empty: false, now: Vec3::ZERO, bends: Vec3::ZERO, jet: Jet::default() }
@@ -245,7 +252,7 @@ pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish,
         // Nobody spits fire under water.
         let island = &land.island;
         let dry = island.in_cave(mouth.at) || island.water(mouth.at.x, mouth.at.z).is_none_or(|level| mouth.at.y > f64::from(level));
-        breath.empty = if breath.empty { breath.reserve < spray.least } else { breath.reserve <= 0.0 };
+        breath.empty = breath.recharging(spray.least);
         let wants = breath.wish && dry && !breath.empty;
 
         let pace = body.anatomy.growth.sqrt();
@@ -358,6 +365,7 @@ mod tests {
             assert!(on < lasts * 2, "it never runs out");
         }
         assert!(on.abs_diff(lasts) < lasts / 10, "{on} ticks");
+        assert!(sim.snapshot().of(ME).unwrap().recharging);
         // It has to wait, although it still wants to.
         let mut wait = 0;
         while breath(&mut sim, &[]).0 == 0.0 {
@@ -365,6 +373,7 @@ mod tests {
             assert!(wait < 3600, "it never begins again");
         }
         let least = spray().least * spray().refills * 60.0;
+        assert!(!sim.snapshot().of(ME).unwrap().recharging);
         assert!((wait as f32 - least).abs() < 30.0, "{wait} ticks and not {least}");
         for _ in 0..30 {
             breath(&mut sim, &[order(Command::Breathe(false))]);

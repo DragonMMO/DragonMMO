@@ -20,7 +20,7 @@ pub use animals::Animal;
 pub use fire::{Drop, Fire, Solid};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
-pub use text::{Line, Sign};
+pub use text::{Line, Sign, Tile};
 
 /// How much work goes into the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

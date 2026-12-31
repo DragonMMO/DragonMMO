@@ -105,7 +105,7 @@ impl Simulation {
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
         let mut schedule = Schedule::default();
-        let lives = (pass_time, needs::starve, hunt::choose, fly, breath::breathe, burn::burn, hunt::roast);
+        let lives = (pass_time, needs::live, hunt::choose, fly, breath::breathe, burn::burn, hunt::roast);
         schedule.add_systems((lives.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
         let mut simulation = Self { world, schedule };
         simulation.tune(numbers);
@@ -209,6 +209,7 @@ impl Simulation {
 
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
+        let least = self.world.resource::<Spray>().least;
         let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, &Needs)>();
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
@@ -223,9 +224,11 @@ impl Simulation {
                 reserve: body.dragon.reserve,
                 breath: breath.now,
                 fuel: breath.reserve,
+                recharging: breath.recharging(least),
                 prey: hunt.prey,
                 hunts: hunt.hunts,
                 fed: needs.fed,
+                water: needs.water,
                 style: body.style,
             })
             .collect();

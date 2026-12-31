@@ -105,7 +105,7 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 
 **Mass is the only growth value.** Wingspan, strength and speed are calculated from it, and health and food needs should be too. Food need grows more slowly than mass (mass to the power 0.75, a well-known biological rule), so large dragons eat more in total but less per kilogram.
 
-**A proposal for the demo**, of which only burst and [hunger](#hunger) exist so far. What needs there are and how they feel is [open](7-decisions.md#open):
+**A proposal for the demo.** Burst, [hunger](#hunger) and [water](#water) exist so far. The other needs are [open](7-decisions.md#open).
 
 | Need | What it is | Drained by | Restored by |
 |---|---|---|---|
@@ -123,6 +123,10 @@ A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult,
 **The player steers and the dragon catches.** While the player holds the key, it goes for the sheep they look at, bends its path only as far as it could fly anyway, and reaches with a paw or the jaws. The path to the catch is planned again in every tick, so it stays smooth when the sheep runs. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
+
+### Water
+
+Swimming in the lake or a river tops up water automatically in five seconds if the dragon is not breathing fire. The sea is salty. A full drink lasts an adult at rest for 30 minutes. Work and fire use it faster. An empty dial warns the player but has no effect on flight. The values in `assets/data/needs.ron` reload with F5.
 
 ## Checking the model
 
