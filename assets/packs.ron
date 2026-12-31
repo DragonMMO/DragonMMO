@@ -1,7 +1,7 @@
 // The packs of large assets that fit this version of the code. `tools fetch` gets them, and `tools pack` writes this
 // file. Don't edit the packs by hand.
 (
-    source: "https://github.com/djgrothe98/DragonMMO/releases/download/assets/",
+    source: "https://github.com/DragonMMO/DragonMMO/releases/download/assets/",
     packs: {
         "dragon": (
             sha256: "66392b08eae81df859ca855d2e015306a69488f8be5cf6cf3f73a522723f8784",
