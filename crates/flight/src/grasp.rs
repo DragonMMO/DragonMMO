@@ -265,6 +265,11 @@ impl Grasp {
         self.jobs.iter().any(|job| matches!(job, Job::Reach { .. }))
     }
 
+    /// Whether something that it tossed up is about to fall back to it.
+    pub(crate) fn waits(&self) -> bool {
+        self.waits > 0.0
+    }
+
     /// Whether it is close to the ground to catch something, and not to land.
     pub(crate) fn skims(&self) -> bool {
         self.open || self.dip != [0.0; 2]

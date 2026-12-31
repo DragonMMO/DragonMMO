@@ -129,17 +129,18 @@ fn it_stays_up_where_both_wings_have_room() {
 #[test]
 fn it_catches_itself_as_soon_as_it_flies_off_or_has_room_again() {
     for share in SHARES {
-        for (what, seconds, steer) in [
-            ("flies on along the wall", 3.0, Steer { ahead: 1.0, ..STILL }),
-            ("flies away from it", 3.0, Steer { aim: looks(-90.0), ahead: 1.0, ..STILL }),
-            ("goes to the free side", 3.0, Steer { walk: Vec3::NEG_X, ..STILL }),
-            ("faces the wall and rises", 4.0, Steer { aim: looks(90.0), up: 1.0, ..STILL }),
+        for (what, seconds, least, steer) in [
+            ("flies on along the wall", 3.0, -0.3, Steer { ahead: 1.0, ..STILL }),
+            ("flies away from it", 3.0, -0.3, Steer { aim: looks(-90.0), ahead: 1.0, ..STILL }),
+            // It glides there, and that sinks slowly.
+            ("glides to the free side", 3.0, -0.6, Steer { walk: Vec3::NEG_X, ..STILL }),
+            ("faces the wall and rises", 4.0, -0.3, Steer { aim: looks(90.0), up: 1.0, ..STILL }),
         ] {
             let mut trial = Trial::new(share, Land::Wall, 5.0, HIGH);
             let (fell, _) = trial.go(1.5, STILL);
             let (moved, rises) = trial.go(seconds, steer);
             println!("{:.0} kg {what}: fell {:.1}, then {moved:.1}, {rises:.2} up", trial.anatomy.mass, fell.y);
-            assert!(fell.y < -4.0 && moved.y > -20.0 && rises > -0.3, "{share}, {what}: {moved:.1}, {rises:.2}");
+            assert!(fell.y < -4.0 && moved.y > -20.0 && rises > least, "{share}, {what}: {moved:.1}, {rises:.2}");
             assert!(trial.dragon.mode == Mode::Air && !trial.dragon.crash.tumbles());
         }
     }

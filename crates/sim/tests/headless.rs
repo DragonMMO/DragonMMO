@@ -169,7 +169,8 @@ fn it_lands_everywhere() {
         let aim = Quat::from_rotation_y(part(0.618) as f32 * TAU) * Vec3::NEG_Z;
         // Half of them fly there, and the others begin from where they stand in the air.
         let ahead = f32::from(i % 8 < 4);
-        for _ in 0..240 {
+        for tick in 0..240 {
+            let ahead = if ahead == 0.0 && tick < 120 { -1.0 } else { ahead };
             sim.step(&[order(1, Command::Steer(Steer { aim, ahead, ..Default::default() }))]);
         }
         let mut rests = 0;
@@ -457,12 +458,13 @@ fn no_wind_carries_a_dragon() {
                 let moved = (sim.snapshot().of(PlayerId(1)).unwrap().pose.position - from).as_vec3();
                 (moved.dot(ahead), moved.dot(ahead.cross(Vec3::Y)), moved.y)
             };
-            // Straight ahead and level, and then it stands in the air.
+            // Straight ahead and level, and then it brakes and stands in the air.
             let still = Steer { aim: ahead, ..Default::default() };
             let (along, aside, up) = go(Steer { ahead: 1.0, ..still }, 6);
             println!("{place}: {mass} kg flies {along:.0} m ahead, {aside:.1} m aside and {up:.1} m up");
             assert!(along > 100.0 && aside.abs() < 0.03 * along && up.abs() < 0.03 * along, "{place}: {mass} kg drifts away");
-            go(still, 8);
+            go(Steer { ahead: -1.0, ..still }, 2);
+            go(still, 6);
             let (along, aside, up) = go(still, 8);
             let far = along.hypot(aside);
             assert!(f64::from(far) < 1.5 * self::far(mass), "{place}: {mass} kg drifts {far:.1} m while it stands in the air");

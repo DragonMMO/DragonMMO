@@ -134,6 +134,13 @@ impl Hunt {
         self.held
     }
 
+    /// Brakes until it stands in the air.
+    fn stand(&mut self) {
+        while self.dragon.velocity.with_y(0.0).length() > 0.5 * unit(&self.anatomy) {
+            self.tick(Steer { aim: NORTH, ahead: -1.0, ..Default::default() }, false);
+        }
+    }
+
     /// The meal, with a player who steers in curves meanwhile. Gives how far the jaws were from the paw.
     fn eat(&mut self) -> f32 {
         let (mut gap, from) = (0.0, self.time);
@@ -287,6 +294,7 @@ fn it_takes_a_sheep_below_it_while_it_stands_in_the_air() {
                 let (high, rises) = (hunt.high() + hunt.dragon.grasp.dipped(), hunt.dragon.velocity.y / unit(&hunt.anatomy));
                 Steer { aim: NORTH, up: (3.9 - high - 1.5 * rises).clamp(-1.0, 1.0), ..Default::default() }
             };
+            hunt.stand();
             for _ in 0..hunt.ticks(14.0) {
                 hunt.tick(stays(&hunt), false);
             }
@@ -313,7 +321,8 @@ fn it_sinks_onto_its_feet_with_open_claws_and_takes_what_is_below() {
             let still = Steer { aim: NORTH, ..Default::default() };
             let size = Anatomy::new(share * ADULT).size;
             let mut hunt = Hunt::new(share, Some(8.0 * size));
-            for _ in 0..hunt.ticks(6.0) {
+            hunt.stand();
+            for _ in 0..hunt.ticks(3.0) {
                 hunt.tick(still, false);
             }
             assert!(hunt.dragon.mode == Mode::Air);

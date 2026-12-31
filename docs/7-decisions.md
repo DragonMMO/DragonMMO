@@ -15,7 +15,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Who you play | A dragon. No humans and no riders |
 | First goal | A singleplayer demo with one island and one species |
 | Science | Plausible biology and real physics. Every exception is in the [list of cheats](2-flight-and-biology.md#the-cheats) |
-| Flight | Easy before exact. A dragon goes where the player looks, rises straight up and hovers, but sinks slowly while it does. [Its rules](2-flight-and-biology.md#flight-on-key-poses) know no lift or drag |
+| Flight | Easy before exact. A dragon goes where the player looks, glides without a key, and hovers once it has braked. It sinks slowly in both. [Its rules](2-flight-and-biology.md#flight-on-key-poses) know no lift or drag |
 | Air | It stands still for dragons. No wind, gusts or thermals push the player around |
 | Structure | A simulation without a window, and a client. They only talk through commands and snapshots |
 | Technology | Rust, wgpu on Vulkan, our own engine. Libraries for windowing, entities and audio devices |

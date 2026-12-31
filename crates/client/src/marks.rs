@@ -388,11 +388,15 @@ mod tests {
             let to = (target.middle() - own).as_vec3();
             // It flies there, and then stands in the air. From right above, it could mean the sheep beside it too.
             let above = to.y < -0.7 * to.length();
-            let ahead = if above { -1.0 } else { f32::from(to.length() > 40.0) };
             // It looks through the camera, where the sheep is in the middle of the picture.
             let mut look = crate::eye::Eye::new(to.x.atan2(-to.z));
             look.pitch = to.normalize().y.asin();
-            game.steer(Steer { aim: look.aim(0.0), ahead, ..Default::default() });
+            let aim = look.aim(0.0);
+            game.steer(match to.length() > 40.0 {
+                _ if above => Steer { aim, ahead: -1.0, ..Default::default() },
+                true => Steer { aim, ahead: 1.0, ..Default::default() },
+                false => me.waits(aim),
+            });
             game.breathe(done.is_none() && to.length() < 60.0);
             let eye = own - to.normalize().as_dvec3() * 20.0 + DVec3::Y * 6.0;
             let look = (target.middle() - eye).as_vec3().normalize();

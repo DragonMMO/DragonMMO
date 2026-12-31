@@ -420,7 +420,10 @@ impl Playing {
         let fast = self.held.fast();
         if self.eye.free.is_some() {
             self.eye.fly(wish, fast, seconds.min(0.1));
-            self.game.steer(Steer { aim: self.eye.aim(0.0).with_y(0.0), ..Default::default() });
+            self.game.wait(self.eye.aim(0.0).with_y(0.0));
+        } else if !self.looking && wish == Vec3::ZERO {
+            // The player is somewhere else, and nobody would see the next cliff.
+            self.game.wait(self.eye.aim(0.0));
         } else {
             let share = if self.held.slow() && !self.flies { 0.4 } else { 1.0 };
             self.game.steer(Steer {

@@ -87,11 +87,14 @@ const PLAIN: Scene = Scene {
 const NORTH: Vec3 = Vec3::NEG_Z;
 /// Metres per second into something from which on it counts.
 const STRIKES: f32 = 3.0;
-/// Far enough down that no wing has to beat.
-const GLIDES: Vec3 = Vec3::new(0.0, -0.2, -1.0);
 
 fn ground(walk: Vec3, burst: bool, up: f32) -> Steer {
     Steer { aim: NORTH, walk, ahead: 1.0, up, burst }
+}
+
+/// It flies at first, so it brakes, and then it stands in the air.
+fn stands(t: f32) -> Steer {
+    air(NORTH, -f32::from(t < 1.6), 0.0, false)
 }
 
 fn air(aim: Vec3, ahead: f32, up: f32, burst: bool) -> Steer {
@@ -217,7 +220,7 @@ const SCENES: &[Scene] = &[
         before: 5.0,
         long: 4.0,
         camera: [140.0, 15.0, 15.0],
-        steer: |_| air(GLIDES, 1.0, 0.0, false),
+        steer: |_| air(NORTH, 0.0, 0.0, false),
         ..PLAIN
     },
     Scene {
@@ -227,20 +230,11 @@ const SCENES: &[Scene] = &[
         before: 5.0,
         long: 2.0,
         camera: [150.0, -35.0, 14.0],
-        steer: |_| air(GLIDES, 1.0, 0.0, false),
-        ..PLAIN
-    },
-    // It stands in the air, rises, sinks and goes to the side.
-    Scene {
-        name: "hover",
-        place: "cliffs",
-        high: 250.0,
-        before: 9.0,
-        long: 1.3,
-        camera: [60.0, 6.0, 16.0],
         steer: |_| air(NORTH, 0.0, 0.0, false),
         ..PLAIN
     },
+    // It stands in the air, rises, sinks and goes to the side.
+    Scene { name: "hover", place: "cliffs", high: 250.0, before: 9.0, long: 1.3, camera: [60.0, 6.0, 16.0], steer: stands, ..PLAIN },
     Scene {
         name: "rise",
         place: "cliffs",
@@ -248,7 +242,7 @@ const SCENES: &[Scene] = &[
         before: 9.0,
         long: 3.0,
         camera: [60.0, 6.0, 16.0],
-        steer: |t| air(NORTH, 0.0, f32::from(t > 9.2), false),
+        steer: |t| Steer { up: f32::from(t > 9.2), ..stands(t) },
         ..PLAIN
     },
     Scene {
@@ -258,7 +252,7 @@ const SCENES: &[Scene] = &[
         before: 9.0,
         long: 4.0,
         camera: [60.0, 6.0, 16.0],
-        steer: |t| air(NORTH, 0.0, -f32::from(t > 9.2), false),
+        steer: |t| Steer { up: -f32::from(t > 9.2), ..stands(t) },
         ..PLAIN
     },
     Scene {
@@ -268,10 +262,10 @@ const SCENES: &[Scene] = &[
         before: 9.0,
         long: 3.0,
         camera: [170.0, 8.0, 16.0],
-        steer: |t| Steer { walk: Vec3::X * f32::from(t > 9.2), ..air(NORTH, 0.0, 0.0, false) },
+        steer: |t| Steer { walk: Vec3::X * f32::from(t > 9.2), ..stands(t) },
         ..PLAIN
     },
-    // Out of a hover into flight, and out of flight into a hover: by itself, and with the brakes.
+    // Out of a hover into flight, out of flight into a glide, and with the brakes into a hover.
     Scene {
         name: "go",
         place: "cliffs",
@@ -279,11 +273,11 @@ const SCENES: &[Scene] = &[
         before: 9.0,
         long: 3.6,
         camera: [70.0, 6.0, 18.0],
-        steer: |t| air(NORTH, f32::from(t > 9.2), 0.0, false),
+        steer: |t| if t > 9.2 { air(NORTH, 1.0, 0.0, false) } else { stands(t) },
         ..PLAIN
     },
     Scene {
-        name: "stop",
+        name: "release",
         place: "cliffs",
         high: 250.0,
         before: 5.0,

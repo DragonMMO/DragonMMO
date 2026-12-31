@@ -72,14 +72,16 @@ It should be easy, so the keys say where to go and how fast. The dragon gets the
 
 | Key | What the dragon does |
 |---|---|
-| None | Slows down and stands in the air, after 3 s as a hatchling and 4 s as an adult. There it sinks slowly, with 1.5 m/s as a hatchling and 2 m/s as an adult, until it stands on the ground or swims. Space holds it up, and both need [room for two wings](#both-ways) |
+| None | Goes on with what it does. Whoever flies glides with still wings to where the player looks, at 20 m/s as a hatchling and 29 m/s as an adult. Looking up or down changes nothing. Whoever is slower than 10 and 14 m/s, because it has braked or climbed steeply, stands in the air. Both sink slowly, with 1.5 and 2 m/s, so a glide goes 14 m far for each metre. Space holds it up on the spot, and both need [room for two wings](#both-ways) |
 | W | Flies where the player looks: 25 m/s as a hatchling, 35 m/s as an adult. Steeply up it is slower, and down it is faster |
-| A, D | Turns to that side of the view and flies there, at 16 m/s as a hatchling and 23 m/s as an adult. Together with W it bends its way. It always flies nose first, never sideways |
-| S | Brakes in about half that time, and then flies back. It sinks as slowly as without a key |
-| Space, Ctrl | Rises and sinks straight up and down. Ctrl sinks with 11 m/s as a hatchling and 15 m/s as an adult, and lands |
+| A, D | Turns to that side of the view and glides there. Together with W it bends its way. It always flies nose first, never sideways |
+| S | Brakes, stops after about 1.6 s as a hatchling and 2.3 s as an adult, and then flies back. Whoever lets go after a second stands in the air, and after a short tap it glides on |
+| Space, Ctrl | Rises and sinks straight up and down. Out of a glide, Space climbs on the way ahead. Ctrl sinks with 11 m/s as a hatchling and 15 m/s as an adult, and lands |
 | Shift | 1.4 times as fast, and rises 1.55 times as fast. This costs strength |
 
-The wings show what that would take: deep beats when it hovers or rises, and stillness on the way down. What the keys mean is in `helm.rs` in `crates/flight/src`, and `soar.rs` moves the dragon.
+The wings show what that would take: deep beats when it hovers or rises, and stillness in a glide and on the way down. So a glide is the best rest, and strength comes back 2.5 times as fast as while it hovers. What the keys mean is in `helm.rs` in `crates/flight/src`, and `soar.rs` moves the dragon.
+
+While nobody steers, with the free camera, after Esc or in another window, the client brakes and lets it stand in the air.
 
 ### Flight on trained reflexes
 
@@ -120,7 +122,7 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
 
-**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
+**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down or glides lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 

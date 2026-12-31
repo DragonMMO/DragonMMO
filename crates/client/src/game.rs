@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
-use glam::DVec3;
+use glam::{DVec3, Vec3};
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Rings, Scene};
@@ -152,6 +152,12 @@ impl Game {
             self.sent = Some(steer);
             self.send(Command::Steer(steer));
         }
+    }
+
+    /// Nobody steers for now, so the own dragon stays in the air where it is.
+    pub fn wait(&mut self, aim: Vec3) {
+        let steer = self.new.of(ME).map_or(Steer { aim, ..Default::default() }, |me| me.waits(aim));
+        self.steer(steer);
     }
 
     /// Breathes fire from now on, or stops.
@@ -394,4 +400,35 @@ pub fn data_folder() -> Result<PathBuf, &'static str> {
     let folder = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME"));
     let folder = folder.map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")));
     Ok(folder.ok_or("there is no folder for saves")?.join("DragonMMO"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_glides_on_without_a_key_and_waits_if_nobody_steers() {
+        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let place = game.scene.island.place("cliffs").unwrap();
+        game.send(Command::SetMass(flight::anatomy::HATCHLING));
+        game.send(Command::Move(place + DVec3::Y * 400.0));
+        game.pass(0.1);
+        let out = game.scene.island.info.cave.out;
+        // How far it gets in so many seconds, level and down.
+        let mut goes = |seconds: usize, steer: &dyn Fn(&mut Game)| {
+            let from = game.pass(0.0).of(ME).unwrap().pose.position;
+            for _ in 0..seconds * 60 {
+                steer(&mut game);
+                game.pass(TICK);
+            }
+            let moved = (game.pass(0.0).of(ME).unwrap().pose.position - from).as_vec3();
+            (moved.with_y(0.0).length(), -moved.y)
+        };
+        goes(4, &|game| game.steer(Steer { aim: out, ahead: 1.0, ..Default::default() }));
+        let (far, down) = goes(10, &|game| game.steer(Steer { aim: out, ..Default::default() }));
+        assert!((180.0..240.0).contains(&far) && (8.0..20.0).contains(&down), "it glides {far:.0} m, and sinks {down:.0} m");
+        let (stops, _) = goes(4, &|game| game.wait(out));
+        let (far, down) = goes(8, &|game| game.wait(out));
+        assert!(stops < 40.0 && far < 4.0 && (6.0..18.0).contains(&down), "{stops:.0} m, then {far:.1} m, and {down:.0} m down");
+    }
 }
