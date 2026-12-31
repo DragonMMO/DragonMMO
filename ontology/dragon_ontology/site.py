@@ -148,14 +148,16 @@ def edges(o: Ontology) -> list[list[str]]:
 
 
 def files(o: Ontology, schema: dict[str, str]) -> list[dict[str, Any]]:
+    listed = sources(o.root)
+    homes = sides.of_files(o, [source.path for source in listed])
     out = [
         only(
             path=source.path,
-            side=sides.of_file(o, source.path),
+            side=homes[source.path],
             help="Generated." if source.path in GENERATED else pages.says(source),
             generated=source.path in GENERATED,
         )
-        for source in sources(o.root)
+        for source in listed
     ]
     held: dict[str, list[str]] = {}
     for name, file in o.files.items():

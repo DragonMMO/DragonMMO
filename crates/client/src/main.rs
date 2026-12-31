@@ -102,6 +102,8 @@ struct Playing {
     numbers: bool,
     #[cfg(feature = "developer")]
     panel: developer::tune::Panel,
+    #[cfg(feature = "developer")]
+    fresh: developer::Fresh,
     waits: bool,
     /// Something to tell, and until when.
     note: Option<(String, Instant)>,
@@ -219,6 +221,8 @@ impl Playing {
             numbers: false,
             #[cfg(feature = "developer")]
             panel: developer::tune::Panel::new(&game.numbers, &game.defs),
+            #[cfg(feature = "developer")]
+            fresh: developer::Fresh::new(assets),
             waits: true,
             note: None,
             last: Instant::now(),
@@ -390,6 +394,8 @@ impl Playing {
         let seconds = now.duration_since(self.last).as_secs_f64();
         self.last = now;
         self.pace += (seconds - self.pace) * 0.05;
+        #[cfg(feature = "developer")]
+        self.take_new_numbers();
 
         let wish = self.held.wish();
         let fast = self.held.fast();

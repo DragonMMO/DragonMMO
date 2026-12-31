@@ -115,6 +115,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Code map](CODEMAP.md) | Every system, state, definition and file. Generated |
 | [Rules](docs/RULES.md) | What must stay true, and what holds it. Generated |
 | [Architecture](docs/1-architecture.md) | The two halves, the crates and the rules |
+| [Why an ontology](docs/10-why-an-ontology.md) | What it is good for, what it costs, and when not to use it |
 | [Modules](docs/6-modules.md) | Who can work on what at the same time |
 | [Decisions](docs/7-decisions.md) | What is settled, assumed and open |
 | [Style](docs/8-style.md) | How things look, move and sound, and how to make assets |

@@ -212,10 +212,16 @@ def check_system_files(o: Ontology) -> list[str]:
     return problems
 
 
+@functools.lru_cache(maxsize=64)
+def manifest(text: str) -> dict:
+    """What a Cargo.toml says. Nobody may change it."""
+    return tomllib.loads(text)
+
+
 def needed(root: Path, crate: str) -> Iterator[tuple[str, str]]:
     """The crates that a crate needs, on any system: how it calls them, and what they are."""
-    manifest = tomllib.loads((root / "crates" / crate.removeprefix("dragon_") / "Cargo.toml").read_text(encoding="utf-8"))
-    for table in (manifest, *manifest.get("target", {}).values()):
+    said = manifest((root / "crates" / crate.removeprefix("dragon_") / "Cargo.toml").read_text(encoding="utf-8"))
+    for table in (said, *said.get("target", {}).values()):
         for name, how in table.get("dependencies", {}).items():
             yield name, how.get("package", name) if isinstance(how, dict) else name
 
@@ -260,6 +266,10 @@ def code_for(o: Ontology, client: bool, tools: bool) -> tuple[frozenset[str], fr
     return frozenset().union(*(names for names, _ in read)), frozenset().union(*(fields for _, fields in read))
 
 
+# How a problem begins that is only that somebody still has to write the code.
+UNREAD = "nothing in the code reads"
+
+
 @enforces("Ontology 5")
 def check_nothing_is_unused(o: Ontology) -> list[str]:
     """The game's code names every definition and reads a field of the name of each field, and something refers to what is for the build."""
@@ -281,13 +291,13 @@ def check_nothing_is_unused(o: Ontology) -> list[str]:
             if kept:
                 continue
             if cls.name not in known and name not in known:
-                problems.append(f"nothing in the code reads {cls.name}: use it, delete it, or say in keptFor what will")
+                problems.append(f"{UNREAD} {cls.name}: use it, delete it, or say in keptFor what will")
         for cls in [*classes, *parts_of(o, classes)]:
             if cls.root == "Definition" and all(entry["keptFor"] for entry in o.all(cls.name)):
                 continue
             for f in cls.fields.values():
                 if said_in_game(f) and f.rust_name not in fields:
-                    problems.append(f"nothing in the code reads {cls.name}.{f.name}")
+                    problems.append(f"{UNREAD} {cls.name}.{f.name}")
     for cls in o.of_root("Definition"):
         if is_built(o, cls) and not o._said(cls.uri, o_term("readBy")):
             for entry in o.all(cls.name):

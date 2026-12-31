@@ -80,7 +80,7 @@ These and all others are in [Rules](RULES.md), with the check, test or shape tha
 
 ## The ontology
 
-What the game is made of is written down once, in `ontology/`, in formats that machines can check:
+What the game is made of is written down once, in `ontology/`, in formats that machines can check. [Why an ontology](10-why-an-ontology.md) says what that is good for, and when not to use it.
 
 ```
  schema/*.ttl    OWL      what there can be: definitions, state, entities, units, and what each field means

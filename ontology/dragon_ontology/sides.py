@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import functools
 import re
+from pathlib import Path
 
 from .code import GENERATED, needed, sources
 from .model import Class, Ontology, enforces, snake
@@ -53,12 +54,21 @@ def of_crate(o: Ontology, crate: str) -> str:
 
 
 @functools.lru_cache(maxsize=16)
-def reads(root, of: frozenset[str]) -> str:
-    """The code of some crates, without tests, without what only developers have, and without what is generated."""
-    texts = [source for crate in sorted(of) for source in sources(root, f"crates/{crate}/src")]
-    return "\n".join(
-        s.game for s in texts if s.path not in GENERATED and not s.path.endswith("tests.rs") and not s.path.startswith(DEVELOPER)
-    )
+def reads(root: Path, of: frozenset[str]) -> tuple[frozenset[str], frozenset[str]]:
+    """What some crates take from the definitions: types by the name of the crate that has them, and fields of whatever isn't `self`.
+
+    Tests don't count, nor what only developers have, nor what is generated.
+    """
+    types: set[str] = set()
+    fields: set[str] = set()
+    for source in (source for crate in sorted(of) for source in sources(root, f"crates/{crate}/src")):
+        if source.path in GENERATED or source.path.endswith("tests.rs") or source.path.startswith(DEVELOPER):
+            continue
+        for several, one in re.findall(r"\bdefs::(?:\{([^}]*)\}|(\w+))", source.game):
+            types |= set(re.findall(r"\w+", several or one))
+        # A field of the same name in `self` is something of its own.
+        fields |= set(re.findall(r"(?<!\bself)\.\s*([a-z_]\w*)", source.game))
+    return frozenset(types), frozenset(fields)
 
 
 def of_definition(o: Ontology, cls: Class) -> str:
@@ -69,11 +79,14 @@ def of_definition(o: Ontology, cls: Class) -> str:
     if cls.client:
         return CLIENT
     name = snake(cls.name) if cls.single else plural(o, cls)
-    # Its type by the name of the crate that has it, or its field in all definitions, but not a field of the same name in `self`.
-    pattern = re.compile(rf"\bdefs::(?:\{{[^}}]*\b)?{cls.name}\b|(?<!\bself)\.\s*{name}\b")
+
+    def in_code_of(of: set[str]) -> bool:
+        types, fields = reads(o.root, frozenset(of))
+        return cls.name in types or name in fields
+
     # The body of a dragon is in a crate that both have, but only the simulation moves it.
-    server = bool(pattern.search(reads(o.root, frozenset({"sim", "flight"}))))
-    client = bool(pattern.search(reads(o.root, frozenset(reach(o, "client", without="sim") - reach(o, "sim")))))
+    server = in_code_of({"sim", "flight"})
+    client = in_code_of(reach(o, "client", without="sim") - reach(o, "sim"))
     # Whatever only shared code reads, such as the kinds of trees in `world`, both sides read with it.
     return BOTH if server == client else SERVER if server else CLIENT
 
@@ -85,11 +98,10 @@ def of_class(o: Ontology, cls: Class) -> str | None:
     return SERVER if cls.root in ("Component", "WorldState", "System") else None
 
 
-def of_file(o: Ontology, path: str) -> str:
-    if path.startswith("ontology/"):
-        return BUILD
-    crate, folder = path.split("/")[1:3]
-    return of_crate(o, crate) if folder == "src" else TOOLS
+def of_files(o: Ontology, paths: list[str]) -> dict[str, str]:
+    """For files in `crates`. Tests and examples are tools, wherever they are."""
+    homes = {crate: of_crate(o, crate) for crate in crates(o)}
+    return {path: homes[path.split("/")[1]] if path.split("/")[2] == "src" else TOOLS for path in paths}
 
 
 @enforces("Systems 7")

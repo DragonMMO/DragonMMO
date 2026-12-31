@@ -118,7 +118,7 @@ impl Panel {
     }
 
     /// All numbers that are no longer as in the data: the entry, the field and the value.
-    fn changes(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<(&'static str, &'static str, String)> {
+    pub fn changes(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<(&'static str, &'static str, String)> {
         let changed = |knob: &&Knob| (knob.get)(game, client) != (knob.get)(&self.before.0, &self.before.1);
         let all = GROUPS.iter().flat_map(|group| group.knobs.iter().filter(changed).map(move |knob| (group.entry, knob)));
         all.map(|(entry, knob)| (entry, knob.field, knob.about.written((knob.get)(game, client)))).collect()

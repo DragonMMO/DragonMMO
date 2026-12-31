@@ -5,7 +5,9 @@
 mod knobs;
 pub mod tune;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
 
 use defs::Definitions;
 use flight::Style;
@@ -60,12 +62,8 @@ impl Playing {
             }
             Action::Reload => {
                 let numbers = self.reload().map_err(|error| error.to_string());
-                let read = numbers.and_then(|note| self.renderer.reload().map(|()| note));
-                self.game.sounds.ui(if read.is_ok() { Cue::On } else { Cue::Error });
-                match read {
-                    Ok(note) => self.say(note),
-                    Err(error) => self.say(error),
-                }
+                let read = numbers.and_then(|restart| self.renderer.reload().map(|()| restart));
+                self.tell(read, "Reloaded shaders, data and sound levels");
             }
             Action::Style => {
                 let shown = self.game.pass(0.0);
@@ -124,26 +122,105 @@ impl Playing {
         self.hotbar.tune(client);
     }
 
-    /// Reads all numbers again, and says what happened.
-    fn reload(&mut self) -> std::io::Result<&'static str> {
+    /// Takes the numbers that a build of the ontology wrote a moment ago, such as `dragon-ontology watch` does it.
+    pub fn take_new_numbers(&mut self) {
+        if !self.fresh.look() {
+            return;
+        }
+        let tuned = !self.panel.changes(&self.game.numbers, &self.game.defs).is_empty();
+        // What F8 changed is only here, unless `dragon-ontology apply` has just put it into the data.
+        if tuned && self.game.read().is_ok_and(|(client, defs)| client != self.game.defs || defs != self.game.numbers) {
+            self.game.sounds.ui(Cue::Error);
+            self.say("There are new numbers. F5 takes them, and forgets what you changed with F8");
+            return;
+        }
+        let read = self.reload().map_err(|error| format!("The new numbers don't fit, so the old ones stay: {error}"));
+        self.tell(read, "Took the new numbers");
+    }
+
+    /// Says what came of reading everything again: whether some of it needs a restart, or what is wrong.
+    fn tell(&mut self, read: Result<bool, String>, done: &str) {
+        self.game.sounds.ui(if read.is_ok() { Cue::On } else { Cue::Error });
+        self.say(match read {
+            Ok(false) => done.into(),
+            Ok(true) => format!("{done}. Trees, plants, and how many sheep and trout there are only count after a restart"),
+            Err(error) => error,
+        });
+    }
+
+    /// Reads all numbers again. Says whether some of them only count after a restart.
+    fn reload(&mut self) -> std::io::Result<bool> {
         let restart = self.game.reload()?;
+        self.fresh = Fresh::new(&self.game.assets);
         self.panel = self.panel.renewed(&self.game.numbers, &self.game.defs);
         self.keys = Arc::new(Keys::new(&self.game.defs));
         self.held.tune(self.keys.clone());
         self.refresh();
-        Ok(if restart {
-            "Reloaded. Trees, plants, and how many sheep and trout there are only count after a restart"
-        } else {
-            "Reloaded shaders, data and sound levels"
+        Ok(restart)
+    }
+}
+
+/// When the data files were written, and how long they are.
+type Stamps = [Option<(SystemTime, u64)>; 2];
+
+/// Notices new numbers in the data files.
+pub struct Fresh {
+    files: [PathBuf; 2],
+    /// What the game has.
+    taken: Stamps,
+    /// What was there at the last look, if that was something else.
+    coming: Option<Stamps>,
+    next: Instant,
+}
+
+impl Fresh {
+    pub fn new(assets: &Path) -> Self {
+        let files = ["data/game.ron", "data/client.ron"].map(|file| assets.join(file));
+        let taken = Self::stamps(&files);
+        Self { files, taken, coming: None, next: Instant::now() }
+    }
+
+    fn stamps(files: &[PathBuf; 2]) -> Stamps {
+        files.each_ref().map(|file| {
+            let about = file.metadata().ok()?;
+            Some((about.modified().ok()?, about.len()))
         })
+    }
+
+    /// Looks now and then. Says once that there is something new, as soon as nobody writes it any more.
+    fn look(&mut self) -> bool {
+        if Instant::now() < self.next {
+            return false;
+        }
+        self.next = Instant::now() + Duration::from_millis(300);
+        let now = Self::stamps(&self.files);
+        self.settles(now)
+    }
+
+    fn settles(&mut self, now: Stamps) -> bool {
+        if now == self.taken {
+            self.coming = None;
+            return false;
+        }
+        // Both files are written one after the other, so only what stays the same for a while is complete.
+        let done = self.coming == Some(now) && now.iter().all(Option::is_some);
+        self.coming = Some(now);
+        if done {
+            (self.taken, self.coming) = (now, None);
+        }
+        done
     }
 }
 
 impl Game {
+    fn read(&self) -> std::io::Result<(ClientDefinitions, Definitions)> {
+        let data = self.assets.join("data");
+        Ok((ClientDefinitions::read(&data)?, Definitions::read(&data)?))
+    }
+
     /// Reads the numbers in the data files again. Says whether some of them only count after a restart.
     pub fn reload(&mut self) -> std::io::Result<bool> {
-        let data = self.assets.join("data");
-        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        let (client, defs) = self.read()?;
         let old = &self.numbers;
         let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks || old.shoals != defs.shoals;
         self.defs = client;
@@ -166,7 +243,25 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, SystemTime};
+
     use flight::anatomy::{ADULT, HATCHLING};
+
+    use super::Fresh;
+
+    #[test]
+    fn new_numbers_are_noticed_once_when_both_files_are_complete() {
+        let mut fresh = Fresh::new(std::path::Path::new("nowhere"));
+        let at = |second| Some((SystemTime::UNIX_EPOCH + Duration::from_secs(second), 100));
+        fresh.taken = [at(1), at(1)];
+        assert!(!fresh.settles([at(1), at(1)]), "nothing is new");
+        assert!(!fresh.settles([at(5), at(1)]), "the other one may still come");
+        assert!(!fresh.settles([at(5), at(6)]), "and there it is");
+        assert!(fresh.settles([at(5), at(6)]));
+        assert!(!fresh.settles([at(5), at(6)]), "only once");
+        assert!(!fresh.settles([None, at(6)]) && !fresh.settles([None, at(6)]), "a file that is gone is nothing to read");
+        assert!(!fresh.settles([at(5), at(6)]), "it is back, and still the same");
+    }
 
     #[test]
     fn ages_go_from_a_hatchling_to_an_adult() {

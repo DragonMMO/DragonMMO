@@ -4,6 +4,8 @@ build    checks everything, tries generated Rust in a copy of the repository, an
 check    checks everything, and that the generated files are up to date
 apply    takes over the numbers that the tune panel of the game exported, then builds
 release  builds the game without what developers need, and refuses to let it out if something is left
+new      begins a new system: its entry, its file in Rust and its name in mod.rs
+watch    checks each time that a file of the ontology is saved, and gives new numbers to the running game
 replay   plays the recorded scenarios with an older version of the code and with this one, and compares them
 """
 
@@ -16,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import code, game, knobs, pages, release, replay, rust, sides, structure
+from . import code, game, knobs, pages, release, replay, rust, scaffold, sides, structure, watch
 from .model import Ontology, OntologyError, load
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,12 +37,22 @@ def find_problems(o: Ontology) -> list[str]:
     return problems
 
 
-def generate(o: Ontology) -> dict[str, str]:
-    """Every generated file, by its path from the root."""
+def for_the_game(o: Ontology) -> dict[str, str]:
+    """The generated Rust and the data files."""
+    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o)}
+
+
+def for_people(o: Ontology) -> dict[str, str]:
+    """The pages, and what the next build has to know about this one."""
     # Without the layout, nobody would notice that a save holds something else. So it is as needed as the others.
     layout = {structure.LAYOUT: f"{rust.save_version(o)}\n{rust.save_layout(o)}"} if o.one("SaveFormat") else {}
     numbers = {game.TILE_NUMBERS: game.tile_numbers(o)}
-    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o), **layout, **numbers}
+    return {**pages.generate(o), **layout, **numbers}
+
+
+def generate(o: Ontology) -> dict[str, str]:
+    """Every generated file, by its path from the root."""
+    return {**for_the_game(o), **for_people(o)}
 
 
 def stale(files: dict[str, str]) -> list[str]:
@@ -99,10 +111,13 @@ def write(path: Path, content: str) -> None:
     new.replace(path)
 
 
-def build(check_only: bool) -> int:
+def build(check_only: bool, begins: bool = False) -> int:
+    """`begins` is for a new system: what no code reads yet is then only told, or its types could never be there before its code."""
     try:
         o = load(ROOT)
         problems = find_problems(o)
+        left = [problem for problem in problems if begins and problem.startswith(f"Code: {code.UNREAD}")]
+        problems = [problem for problem in problems if problem not in left]
         files = generate(o) if not problems else {}
     except OntologyError as error:
         print(f"[FAIL] {error}", file=sys.stderr)
@@ -112,6 +127,8 @@ def build(check_only: bool) -> int:
         print("\n".join(f"  - {problem}" for problem in problems), file=sys.stderr)
         return 1
     print(f"[PASS] {len(o.entries)} definitions and systems, {len(o.rules)} rules")
+    for problem in left:
+        print(f"[TODO] {problem.removeprefix('Code: ')}")
     old = stale(files)
     if check_only:
         if old:
@@ -178,7 +195,24 @@ def replays(version: str) -> int:
     return 0 if same else 1
 
 
-def main() -> int:
+def begin(wanted: scaffold.Wanted) -> int:
+    """Writes what a new system begins with, and then says what is still missing."""
+    try:
+        files = scaffold.system(load(ROOT), wanted)
+    except OntologyError as error:
+        print(f"[FAIL] nothing was written: {error}", file=sys.stderr)
+        return 1
+    for path, content in files.items():
+        write(path, content)
+        print(f"  wrote {path.relative_to(ROOT).as_posix()}")
+    if build(check_only=False, begins=True):
+        print("       The new files stay. Go on from here, and build again.", file=sys.stderr)
+        return 1
+    print(f"\nNow write what it does in {scaffold.FOLDER}/{wanted.name}.rs. Then build, which wants every number to be read.")
+    return 0
+
+
+def arguments(words: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="dragon-ontology", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("build", help="check everything, then write what is generated")
@@ -188,7 +222,34 @@ def main() -> int:
     commands.add_parser("release", help="check that a build has nothing in it for developers, and that all of it is pushed")
     older = commands.add_parser("replay", help="play all recorded scenarios with an older version and with this one, and compare")
     older.add_argument("version", nargs="?", default="before-ontology", help="a commit or a tag, usually `before-ontology`")
-    args = parser.parse_args()
+    commands.add_parser("watch", help="check whenever a file is saved, and give new numbers to the running game")
+    kinds = commands.add_parser("new", help="begin something new").add_subparsers(dest="kind", required=True)
+    fresh = kinds.add_parser("system", help="a new step of a tick, with its entry and its file in Rust")
+    fresh.add_argument("name", help="what it does, in small letters, such as digest or pass_time")
+    fresh.add_argument("--summary", required=True, help="one sentence that says what it does")
+    fresh.add_argument("--after", help="the system that runs before it. Without this it is the last one")
+    for how, what in (
+        ("reads", "components and world state that it only looks at"),
+        ("writes", "components and world state that it changes"),
+        ("uses", "definitions whose numbers it needs"),
+        ("spawns", "entities that it brings in"),
+        ("removes", "entities that it takes away"),
+    ):
+        fresh.add_argument(f"--{how}", nargs="+", default=[], metavar="NAME", help=what)
+    return parser.parse_args(words)
+
+
+def wanted(args: argparse.Namespace) -> scaffold.Wanted:
+    touched = {how: getattr(args, how) for how in ("reads", "writes", "uses", "spawns", "removes")}
+    return scaffold.Wanted(args.name, args.summary, args.after, **touched)
+
+
+def main() -> int:
+    args = arguments()
+    if args.command == "watch":
+        return watch.Watch(ROOT, find_problems, for_the_game, for_people, write).run()
+    if args.command == "new":
+        return begin(wanted(args))
     if args.command == "release":
         return ship()
     if args.command == "replay":

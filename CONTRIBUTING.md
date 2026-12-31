@@ -15,7 +15,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 880 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
-To change numbers, keys, systems or rules, also install [uv](https://docs.astral.sh/uv/). It gets the right Python and all else by itself. [AGENTS.md](AGENTS.md) says where each kind of change goes, for people and for coding agents.
+To change numbers, keys, systems or rules, also install [uv](https://docs.astral.sh/uv/). It gets the right Python and all else by itself. [AGENTS.md](AGENTS.md) says where each kind of change goes, for people and for coding agents, and has a whole example of a new system.
 
 Only work on the models in `art` needs Blender (5.2). Only the trained reflexes need training.
 
@@ -83,7 +83,8 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 
 | Key | What it does |
 |---|---|
-| F5 | Reads shaders and all numbers again while the game runs, after `dragon-ontology build`. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
+| Nothing | New numbers count as soon as `dragon-ontology build` has written them. While `dragon-ontology watch` runs, that is each time you save a file in `ontology` |
+| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
 | F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
