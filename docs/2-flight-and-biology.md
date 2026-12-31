@@ -72,7 +72,7 @@ It should be easy, so the keys say where to go and how fast. The dragon gets the
 
 | Key | What the dragon does |
 |---|---|
-| None | Slows down and stands in the air, after 3 s as a hatchling and 4 s as an adult. There it sinks slowly, with 1.5 m/s as a hatchling and 2 m/s as an adult, until it stands on the ground or swims. Space holds it up |
+| None | Slows down and stands in the air, after 3 s as a hatchling and 4 s as an adult. There it sinks slowly, with 1.5 m/s as a hatchling and 2 m/s as an adult, until it stands on the ground or swims. Space holds it up, and both need [room for two wings](#both-ways) |
 | W | Flies where the player looks: 25 m/s as a hatchling, 35 m/s as an adult. Steeply up it is slower, and down it is faster |
 | A, D | Turns to that side of the view and flies there, at 16 m/s as a hatchling and 23 m/s as an adult. Together with W it bends its way. It always flies nose first, never sideways |
 | S | Brakes in about half that time, and then flies back. It sinks as slowly as without a key |
@@ -113,7 +113,9 @@ Every tick, at 60 Hz:
 
 Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and hard hits [take health](9-combat.md#what-is-built). The code is `crash.rs` in `crates/flight/src`, and in `crates/rig/src` for what flies up. `tools film` shows it with `skid`, `crash`, `wall`, `graze`, `tree` and `plunge`.
 
-**The wings keep clear** of ground, water and cliffs, on key poses. That is only for the eye and never changes where the dragon flies. Every tick it looks at the land beside it, now and a moment later. Close to the ground it leans less and lifts its wings, and beside a cliff it folds the one that has no room. By itself it never leans more than 46° in a turn, or 55° out of a fast dive. Until it touches something, a wing is in the ground or a cliff in less than 1% of the time, and trees don't count. Whoever holds it against a cliff still sees wings in the rock, for 5 to 8% of the time in our test. The code is `room.rs` in `crates/flight/src`, and `cargo run --release -p rig --example wings` measures it all over the island.
+**The wings keep clear** of ground, water and cliffs, on key poses. That is only for the eye and never changes where the dragon flies, but for the case below. Every tick it looks at the land beside it, now and a moment later. Close to the ground it leans less and lifts its wings, and beside a cliff it folds the one that has no room. By itself it never leans more than 46° in a turn, or 55° out of a fast dive. Until it touches something, a wing is in the ground or a cliff in less than 1% of the time, and trees don't count. Whoever holds it against a cliff still sees wings in the rock, for 5 to 8% of the time in our test. The code is `room.rs` in `crates/flight/src`, and `cargo run --release -p rig --example wings` measures it all over the island.
+
+**One wing can't hold it up.** To stand in the air, a dragon needs room to beat both wings. Beside a cliff that is about 7 of its sizes, 6 m for a hatchling and 12 m for an adult. Closer than that it tips to the side of the cliff, beats hard with the free wing and drops, and Space doesn't help. Nothing pushes it away from the rock. It catches itself as soon as the player flies on or turns to face the cliff, or where both wings have room again. Who flies along a cliff or lands beside it notices nothing of this. `tools film` shows it with `slip`.
 
 **A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
 

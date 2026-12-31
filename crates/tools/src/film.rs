@@ -334,6 +334,16 @@ const SCENES: &[Scene] = &[
         steer: |_| air(Vec3::new(0.12, 0.0, -1.0), 1.0, 0.0, false),
         ..PLAIN
     },
+    // It stops in the air beside the cliffs, where only one wing has room to beat, drops, and flies off.
+    Scene {
+        name: "slip",
+        place: "cliffs",
+        before: 2.6,
+        long: 4.6,
+        camera: [180.0, 10.0, 17.0],
+        steer: |t| air(NORTH, f32::from(t > 4.4), 0.0, false),
+        ..PLAIN
+    },
     // Into the ground, flat and steep, head first into the cliffs, and along them.
     Scene {
         name: "skid",
@@ -579,6 +589,29 @@ fn face(island: &Island, from: DVec3, metres: f32) -> Option<DVec3> {
     Some((foot - DVec3::X * f64::from(metres)).with_y(height(foot)))
 }
 
+/// Where a dragon of some size has to start in full flight to the north, so that it stops close beside a cliff in the
+/// east, high above the ground, with nothing in its way.
+fn stop(island: &Island, from: DVec3, size: f64) -> Option<DVec3> {
+    /// Sizes that it needs to stop.
+    const STOPS: f64 = 39.5;
+    let height = |p: DVec3| f64::from(island.height(p.x, p.z));
+    let place = |i: i32| {
+        let (sin, cos) = (f64::from(i) * 2.4).sin_cos();
+        let foot = from + DVec3::new(cos, 0.0, sin) * 5.0 * f64::from(i).sqrt();
+        let high = height(foot);
+        // The land so many sizes east of where it stops and so many before that, in sizes above it.
+        let land = |east: f64, before: f64| (height(foot + DVec3::new(east - 4.0, 0.0, before) * size) - high) / size;
+        let wall = [-5.0, -2.5, 0.0, 2.5, 5.0].into_iter().all(|z| land(5.5, z) > 3.0 && land(2.0, z) < -3.0) && land(0.0, 0.0) < -26.0;
+        // Loose rocks count there too.
+        let free = |i: i32| {
+            let p = foot + DVec3::new(-3.0, 0.0, STOPS * f64::from(i) / 24.0) * size;
+            island.floor(p.with_y(high + 3.0 * size)) < high - 5.0 * size
+        };
+        (wall && (0..=24).all(free)).then(|| (foot + DVec3::new(-4.0, 0.0, STOPS) * size).with_y(high))
+    };
+    (0..400_000).find_map(place)
+}
+
 /// A place so many metres in front of the steepest face of the mountains around a place, with nothing in the way, and the
 /// way to that face.
 fn bluff(land: &Land, around: DVec3, metres: f64, aside: f64) -> Option<(DVec3, DVec3)> {
@@ -794,7 +827,12 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         } else {
             place
         };
-        let place = if scene_now.name == "cliff" { face(&scene.island, place, 6.0 * anatomy.size).ok_or("no cliff")? } else { place };
+        let beside = match scene_now.name {
+            "cliff" => Some(face(&scene.island, place, 6.0 * anatomy.size).ok_or("no cliff")?),
+            "slip" => Some(stop(&scene.island, place, f64::from(anatomy.size)).ok_or("no cliff to stop at")?),
+            _ => None,
+        };
+        let place = beside.unwrap_or(place);
         let place = match scene_now.drink {
             Some([away, _]) => {
                 let back = away * anatomy.size + flight::drink::root(&anatomy)[1];
@@ -803,7 +841,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             None => place,
         };
         let floor = scene.island.floor(place + DVec3::Y * 3.0).max(f64::from(scene.island.water(place.x, place.z).unwrap_or(f32::MIN)));
-        let floor = if scene_now.name == "cliff" { place.y } else { floor };
+        let floor = if beside.is_some() { place.y } else { floor };
         let at = place.with_y(floor + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand));
         let (at, turned) = match scene_now.wall {
             Some(far) => {
@@ -828,10 +866,10 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let at = middle + DVec3::Z * f64::from(hunt.away * anatomy.size);
             at.with_y(scene.island.floor(at + DVec3::Y * 30.0) + scene_now.high * f64::from(anatomy.size) + f64::from(anatomy.stand))
         });
-        if scene_now.strikes {
+        if scene_now.strikes || scene_now.name == "slip" {
             // It turns there first, high up.
             simulation.step(&[order(Command::Move(at + DVec3::Y * 300.0))]);
-            (0..150).for_each(|_| simulation.step(&[]));
+            (0..if scene_now.strikes { 150 } else { 600 }).for_each(|_| simulation.step(&[]));
         }
         simulation.step(&[order(Command::Move(at))]);
         let long = |seconds: f32| (seconds * slow * 60.0) as i32;

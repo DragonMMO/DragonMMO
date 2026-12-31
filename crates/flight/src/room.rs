@@ -3,7 +3,7 @@
 //! A wing is much longer than the body is high, so whoever leans over close to the ground, or flies along a
 //! cliff, would cut through it. This looks at the land beside the dragon, and beside where it is a moment
 //! later. From that follow how far it may lean, how low each wing may go, and how far it may reach out. The
-//! path stays as the player wants it.
+//! path stays as the player wants it, but for one thing: to stand in the air it needs both wings.
 
 use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use dragon_core::{lerp, smoothstep};
@@ -46,6 +46,12 @@ const STEEP: f32 = 0.9;
 const AWAY: f32 = 0.22;
 /// How far a wing reaches out that has hit something.
 const SHUT: f32 = 0.38;
+/// The lowest point of a strong beat, in degrees. How much of the way from the highest one down to it a wide wing needs
+/// beside a cliff for its beat to hold anything up, and to hold up its side as well as ever. And the same for how far it
+/// reaches out.
+const DEEPEST: f32 = -26.0;
+const BEATS: [f32; 2] = [0.12, 0.30];
+const HOLDS: [f32; 2] = [0.40, 0.65];
 
 /// What the land beside it leaves to its wings. The right one comes first.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,6 +81,22 @@ fn high(land: &Slope, out: f32) -> f32 {
     lerp(land[next - 1], land[next], ((at - a) / (b - a)).clamp(0.0, 1.0))
 }
 
+/// How much the land beside a wing is like a wall, from 0 to 1.
+fn walls(land: &Slope) -> f32 {
+    let steepest = (1..land.len()).map(|i| (land[i] - land[i - 1]) / ((STATIONS[i] - STATIONS[i - 1]) * LONG)).fold(0.0, f32::max);
+    smoothstep(WALLS[0], WALLS[1], steepest)
+}
+
+/// The first of all shares from 0 to 1 from which on something fits.
+fn least(fits: impl Fn(f32) -> bool) -> f32 {
+    let (mut low, mut most) = (0.0, 1.0);
+    for _ in 0..8 {
+        let middle = 0.5 * (low + most);
+        if fits(middle) { most = middle } else { low = middle }
+    }
+    most
+}
+
 /// What a wing does: degrees that the arm points up from the back, and how far it reaches out.
 #[derive(Clone, Copy)]
 struct Bent {
@@ -91,28 +113,38 @@ impl Bent {
         Self { up, reach: lerp(1.0, SHORTEST, smoothstep(lerp(0.85, 0.5, wall), 1.0, share)) }
     }
 
-    /// The least that a wing has to do to stay out of the land. `lean` is how far its side of the back points
-    /// down, in radians, and `hangs` how many sizes its skin hangs below the line of the arm.
+    /// Whether a wing like this is out of the land. `lean` is how far its side of the back points down, in radians, and
+    /// `hangs` how many sizes its skin hangs below the line of the arm.
+    fn clears(self, land: &Slope, lean: f32, hangs: [f32; 2]) -> bool {
+        let (sin, cos) = (self.up.to_radians() - lean).sin_cos();
+        (1..=8).map(|i| LONG * self.reach * i as f32 / 8.0).filter(|&along| along > ROOTS).all(|along| {
+            let hangs = hangs[0] + hangs[1] * along / LONG;
+            along * sin - hangs - FREE >= high(land, along * cos.max(0.0) + FREE)
+        })
+    }
+
+    /// The least that a wing has to do to stay out of the land.
     fn over(land: &Slope, lean: f32, hangs: [f32; 2]) -> Self {
-        let steepest = (1..land.len()).map(|i| (land[i] - land[i - 1]) / ((STATIONS[i] - STATIONS[i - 1]) * LONG)).fold(0.0, f32::max);
-        let wall = smoothstep(WALLS[0], WALLS[1], steepest);
-        let clears = |share: f32| {
-            let Self { up, reach } = Self::new(share, wall);
-            let (sin, cos) = (up.to_radians() - lean).sin_cos();
-            (1..=8).map(|i| LONG * reach * i as f32 / 8.0).filter(|&along| along > ROOTS).all(|along| {
-                let hangs = hangs[0] + hangs[1] * along / LONG;
-                along * sin - hangs - FREE >= high(land, along * cos.max(0.0) + FREE)
-            })
-        };
-        if clears(0.0) {
+        if Self::FREE.clears(land, lean, hangs) {
             return Self::FREE;
         }
-        let (mut low, mut most) = (0.0, 1.0);
-        for _ in 0..8 {
-            let middle = 0.5 * (low + most);
-            if clears(middle) { most = middle } else { low = middle }
+        let wall = walls(land);
+        Self::new(least(|share| Self::new(share, wall).clears(land, lean, hangs)), wall)
+    }
+
+    /// How well a wing can beat beside this land, from 0 to 1. Only a wall takes that away: it leaves no way down for a
+    /// wide wing, which reaches out the farthest when it is level. How it leans doesn't count, or whoever tips over
+    /// towards a wall would never get up again.
+    fn beats(land: &Slope, hangs: [f32; 2]) -> f32 {
+        let wall = walls(land);
+        let passes = |share: f32| {
+            let up = lerp(DEEPEST, HIGHEST, share);
+            [up, up.max(0.0)].into_iter().all(|up| Self { up, reach: 1.0 }.clears(land, 0.0, hangs))
+        };
+        if wall == 0.0 || passes(0.0) {
+            return 1.0;
         }
-        Self::new(most, wall)
+        lerp(1.0, smoothstep(BEATS[0], BEATS[1], 1.0 - least(passes)), wall)
     }
 
     fn and(self, other: Self) -> Self {
@@ -122,9 +154,10 @@ impl Bent {
 
 impl Room {
     /// Looks at the land beside it. `turns` is how fast its path turns to the left, `lean` how far it wants to
-    /// lean to the right, and `low` how many sizes its shoulders are above the ground at least.
+    /// lean to the right, and `low` how many sizes its shoulders are above the ground at least. Gives how well each wing
+    /// can hold up its side of a dragon that stands in the air, from 0 to 1.
     #[allow(clippy::too_many_arguments)]
-    pub fn look(&mut self, dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, turns: f32, lean: f32, low: f32, dt: f32) {
+    pub fn look(&mut self, dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, turns: f32, lean: f32, low: f32, dt: f32) -> [f32; 2] {
         let (size, pace) = (anatomy.size, anatomy.pace);
         let places = dragon.places(anatomy);
         let chest = dragon.position + places.at[NECK].as_dvec3();
@@ -158,6 +191,7 @@ impl Room {
         let down = trunk.x_axis.y.clamp(-1.0, 1.0).asin();
         let mut wants = [Bent::FREE; 2];
         let mut flats = [f32::MIN; 2];
+        let mut holds = [1.0f32; 2];
         for side in 0..2 {
             let out = [1.0, -1.0][side];
             // Right down is more than 0. It is on its way from the present lean to the one that it wants.
@@ -177,6 +211,7 @@ impl Room {
                 });
                 let hangs = if behind > 0.0 { behind_it } else { [0.0, DROOPS[0]] };
                 wants[side] = wants[side].and(Bent::over(&land, leans, hangs));
+                holds[side] = holds[side].min(Bent::beats(&land, hangs));
                 let steepest = STATIONS
                     .iter()
                     .zip(&land)
@@ -227,6 +262,8 @@ impl Room {
             let quick = if (aim - spring.at) * closer > 0.0 { 6.0 } else { 2.0 };
             spring.follow(aim, quick / pace, 1.0, dt);
         }
+        // One that is still folded from a blow can't beat either.
+        std::array::from_fn(|side| holds[side] * smoothstep(HOLDS[0], HOLDS[1], self.reach[side].at))
     }
 
     /// How far it may lean to the right, for one that wants to lean so far.
