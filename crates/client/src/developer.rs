@@ -131,7 +131,7 @@ impl Playing {
         self.held.tune(self.keys.clone());
         self.refresh();
         Ok(if restart {
-            "Reloaded. Trees, plants and the number of sheep only count after a restart"
+            "Reloaded. Trees, plants, and how many sheep and trout there are only count after a restart"
         } else {
             "Reloaded shaders, data and sound levels"
         })

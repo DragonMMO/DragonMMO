@@ -300,6 +300,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.drinking.drink_sees_within = x as f32,
             },
             Knob {
+                field: "drinkWalks",
+                about: &DRINK_WALKS,
+                get: |game, _| f64::from(game.drinking.drink_walks),
+                set: |game, _, x| game.drinking.drink_walks = x as f32,
+            },
+            Knob {
                 field: "drinkGivesUp",
                 about: &DRINK_GIVES_UP,
                 get: |game, _| f64::from(game.drinking.drink_gives_up),
@@ -4154,6 +4160,18 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.opponent_mind.dodges_bites = x as f32,
             },
             Knob {
+                field: "threatWithin",
+                about: &THREAT_WITHIN,
+                get: |game, _| f64::from(game.opponent_mind.threat_within),
+                set: |game, _, x| game.opponent_mind.threat_within = x as f32,
+            },
+            Knob {
+                field: "threatAngle",
+                about: &THREAT_ANGLE,
+                get: |game, _| f64::from(game.opponent_mind.threat_angle),
+                set: |game, _, x| game.opponent_mind.threat_angle = x as f32,
+            },
+            Knob {
                 field: "fleesBelow",
                 about: &FLEES_BELOW,
                 get: |game, _| f64::from(game.opponent_mind.flees_below),
@@ -4574,6 +4592,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.trout_life.fish_still = x as f32,
             },
             Knob {
+                field: "fishStillSpeed",
+                about: &FISH_STILL_SPEED,
+                get: |game, _| f64::from(game.trout_life.fish_still_speed),
+                set: |game, _, x| game.trout_life.fish_still_speed = x as f32,
+            },
+            Knob {
                 field: "fishUsedSeconds",
                 about: &FISH_USED_SECONDS,
                 get: |game, _| f64::from(game.trout_life.fish_used_seconds),
@@ -4584,6 +4608,12 @@ pub const GROUPS: &[Group] = &[
                 about: &FISH_EXPECT,
                 get: |game, _| f64::from(game.trout_life.fish_expect),
                 set: |game, _, x| game.trout_life.fish_expect = x as f32,
+            },
+            Knob {
+                field: "fishWarned",
+                about: &FISH_WARNED,
+                get: |game, _| f64::from(game.trout_life.fish_warned),
+                set: |game, _, x| game.trout_life.fish_warned = x as f32,
             },
             Knob {
                 field: "hidesSeconds",
@@ -5838,7 +5868,7 @@ const CRASH_FULL: About = About {
     most: 100.0,
     whole: false,
     short: true,
-    help: "So fast, a crash does its full damage.",
+    help: "So fast, a crash does crashDamage. Between crashBegins and that it does a part of it, and even faster up to a quarter more.",
     more: "fast crashes hurt less",
 };
 const CRASH_DAMAGE: About = About {
@@ -5847,7 +5877,7 @@ const CRASH_DAMAGE: About = About {
     most: 1000.0,
     whole: false,
     short: true,
-    help: "What a crash at that speed does.",
+    help: "What a crash at the speed crashFull does. The fastest ones do up to a quarter more.",
     more: "crashes hurt more",
 };
 const WATER_SOFTER: About = About {
@@ -6038,6 +6068,15 @@ const DRINK_SEES_WITHIN: About = About {
     short: true,
     help: "How far from the middle of the picture the water may be.",
     more: "a dragon also goes to water that is farther beside the picture",
+};
+const DRINK_WALKS: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 7.5,
+    whole: false,
+    short: true,
+    help: "How far it walks for a drink by itself.",
+    more: "a dragon goes to water that is farther away",
 };
 const DRINK_GIVES_UP: About = About {
     unit: "Paces",
@@ -6596,7 +6635,7 @@ const BEAT_ROOM: About = About {
 };
 const LANDS_BELOW: About = About {
     unit: "Sizes",
-    least: 1.0,
+    least: 3.5,
     most: 100.0,
     whole: false,
     short: true,
@@ -6748,7 +6787,7 @@ const BANKS_MOST: About = About {
     more: "dragons lean over more in fast turns",
 };
 const SPINS: About = About {
-    unit: "RadiansPerSecond",
+    unit: "RadiansPerPace",
     least: 0.01,
     most: 10.0,
     whole: false,
@@ -7568,6 +7607,24 @@ const DODGES_BITES: About = About {
     help: "How many of the bites that it sees coming it dodges.",
     more: "opponents are harder to hit",
 };
+const THREAT_WITHIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How near someone who winds up has to be for it to see that as a threat.",
+    more: "opponents already expect a bite from farther away",
+};
+const THREAT_ANGLE: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 3.1,
+    whole: false,
+    short: true,
+    help: "How far beside it that one may point.",
+    more: "opponents also expect bites that aim beside them",
+};
 const FLEES_BELOW: About = About {
     unit: "Share",
     least: 0.0,
@@ -8099,6 +8156,15 @@ const FISH_STILL: About = About {
     help: "The same for a dragon that has been still for a while.",
     more: "trout never quite get used to a dragon",
 };
+const FISH_STILL_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "Slower than this, a dragon counts as still.",
+    more: "trout also get used to dragons that move a little",
+};
 const FISH_USED_SECONDS: About = About {
     unit: "Seconds",
     least: 0.1,
@@ -8116,6 +8182,15 @@ const FISH_EXPECT: About = About {
     short: true,
     help: "How far ahead they expect a dragon to go on its way.",
     more: "a dragon that flies towards them frightens trout earlier",
+};
+const FISH_WARNED: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely one that sees no dragon flees too, each time that it notices the fright of another one.",
+    more: "fright runs through a shoal faster",
 };
 const HIDES_SECONDS: About = About {
     unit: "Seconds",
@@ -8514,7 +8589,7 @@ const SPEED_FOLLOWS: About = About {
     more: "the camera follows changes of speed sooner",
 };
 const HELP_TURNS: About = About {
-    unit: "PerSecond",
+    unit: "Factor",
     least: 0.0,
     most: 30.0,
     whole: false,

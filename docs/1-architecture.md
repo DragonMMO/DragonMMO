@@ -7,7 +7,7 @@ The game is two halves that only talk through messages, even in singleplayer.
 ```
         client                                   simulation
  input, camera, UI,      -- commands -->     movement, time, saves
- bones, sound,                               later: biology, AI, combat
+ bones, sound,                               biology, AI, combat
  rendering               <-- snapshots --    (runs with no window or GPU)
 ```
 
@@ -126,7 +126,7 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 
 - `flight` runs whole dragons of several sizes: glide and climb, walking, take-off, landing, dives and how they end, and standing on a slope. `trainer exam` prints the numbers.
 - `sim` runs headless: two players at once, saves, the nest cave, the first flight of a hatchling, landings all over the island, dives at the sea and all over the island, and that no wind carries a dragon. Starving and growing up follow with the gameplay.
-- A recorded list of commands replayed on the same build must give the same result. `dragon-ontology replay` plays 74 scenarios with an older version and with this one, and compares every tick.
+- A recorded list of commands replayed on the same build must give the same result. `dragon-ontology replay` plays 135 scenarios with an older version and with this one, and compares every tick.
 - The example `balance` in `sim` plays the game with simple computer players and compares what it measures with targets from the ontology.
 - The tests in `ontology/tests` break the ontology in every way that a check knows, and expect a clear message.
 - `render` has a fixed fly-through that records GPU time for each pass: `tools speed`.

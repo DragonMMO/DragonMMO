@@ -251,7 +251,7 @@ dragon:banksMost a owl:DatatypeProperty ;
 dragon:spins a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "dragons turn around faster while they stand in the air" ;
+    dragon:unit dragon:RadiansPerPace ; dragon:moreMeans "dragons turn around faster while they stand in the air" ;
     rdfs:comment "How fast it turns around while it stands in the air, in its own time." .
 
 dragon:falters a owl:DatatypeProperty ;

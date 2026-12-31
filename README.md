@@ -25,8 +25,8 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 
 | Works | Doesn't exist yet |
 |---|---|
-| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Health and growing up by eating |
-| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
+| Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Growing up by eating |
+| An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and rival dragons that live on the island |
 | Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail, fireballs and what losing a fight costs |
 | A first try at fighting: call an opponent, bite, dodge and burn | |
 | Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |

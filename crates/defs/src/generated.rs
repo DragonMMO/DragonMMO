@@ -69,7 +69,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "c9d3906fb5da09ad";
+pub const FINGERPRINT: &str = "45d88d242e362d37";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -241,10 +241,12 @@ pub struct CrashHarm {
     /// Nothing happens to whoever flies into something more slowly than this. In Speeds: the dragon's own speed, so the
     /// same number fits every age. An adult's is 4.1 m/s. With more of it, only harder crashes hurt.
     pub crash_begins: f32,
-    /// So fast, a crash does its full damage. In Speeds: the dragon's own speed, so the same number fits every age. An
-    /// adult's is 4.1 m/s. With more of it, fast crashes hurt less.
+    /// So fast, a crash does crashDamage. Between crashBegins and that it does a part of it, and even faster up to a
+    /// quarter more. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With
+    /// more of it, fast crashes hurt less.
     pub crash_full: f32,
-    /// What a crash at that speed does. With more of it, crashes hurt more.
+    /// What a crash at the speed crashFull does. The fastest ones do up to a quarter more. With more of it, crashes
+    /// hurt more.
     pub crash_damage: f32,
     /// How much of that water does. With more of it, flying into water hurts more.
     pub water_softer: f32,
@@ -321,6 +323,9 @@ pub struct Drinking {
     /// How far from the middle of the picture the water may be. With more of it, a dragon also goes to water that is
     /// farther beside the picture.
     pub drink_sees_within: f32,
+    /// How far it walks for a drink by itself. In Sizes: lengths of the dragon's trunk, so the same number fits every
+    /// age. An adult's is 1.7 m. With more of it, a dragon goes to water that is farther away.
+    pub drink_walks: f32,
     /// It gives up when it is on its way to the water for longer than this. In Paces: the dragon's own time, so the
     /// same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a dragon tries
     /// for longer to get to the water.
@@ -855,6 +860,12 @@ pub struct OpponentMind {
     pub takes_bites: f32,
     /// How many of the bites that it sees coming it dodges. With more of it, opponents are harder to hit.
     pub dodges_bites: f32,
+    /// How near someone who winds up has to be for it to see that as a threat. In Sizes: lengths of the dragon's trunk,
+    /// so the same number fits every age. An adult's is 1.7 m. With more of it, opponents already expect a bite from
+    /// farther away.
+    pub threat_within: f32,
+    /// How far beside it that one may point. With more of it, opponents also expect bites that aim beside them.
+    pub threat_angle: f32,
     /// With less health than this it wants to live, and flees. With more of it, opponents give up earlier.
     pub flees_below: f32,
     /// This far away from the other one, an opponent that fled is gone for good. With more of it, one can see an
@@ -1075,12 +1086,17 @@ pub struct TroutLife {
     pub fish_flee: f32,
     /// The same for a dragon that has been still for a while. With more of it, trout never quite get used to a dragon.
     pub fish_still: f32,
+    /// Slower than this, a dragon counts as still. With more of it, trout also get used to dragons that move a little.
+    pub fish_still_speed: f32,
     /// How long until they are used to a dragon that is still. With more of it, trout need longer to get used to a
     /// dragon.
     pub fish_used_seconds: f32,
     /// How far ahead they expect a dragon to go on its way. With more of it, a dragon that flies towards them frightens
     /// trout earlier.
     pub fish_expect: f32,
+    /// How likely one that sees no dragon flees too, each time that it notices the fright of another one. With more of
+    /// it, fright runs through a shoal faster.
+    pub fish_warned: f32,
     /// How long they lie still near the ground after a fright. With more of it, trout stay near the ground for longer
     /// after a fright.
     pub hides_seconds: f32,

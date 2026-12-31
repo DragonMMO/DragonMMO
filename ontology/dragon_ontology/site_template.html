@@ -342,7 +342,7 @@ function overview() {
     definitions: "Everything that is fixed: each number with its unit, its range and what more of it means.",
     graph: "What uses, reads, changes, has and refers to what.",
     systems: "The steps of a tick in their order, and who changed something before a step reads it.",
-    entities: "Dragons and sheep, and the state that each of them has.",
+    entities: "Dragons, sheep and trout, and the state that each of them has.",
     rules: "What every change must respect, and what holds it.",
     planned: "What is declared but does nothing yet.",
     files: "Every source file, and what it does.",
@@ -502,8 +502,8 @@ function planned() {
   const rows = (names, said) => el("ul", { class: "rows" }, names.map(name => el("li", null, link(name), el("div", null, el("p", null, prose(entries.get(name).summary)), el("p", { class: "soft" }, prose(said(entries.get(name))))))));
   return [
     heading("Unused and planned", "What is declared, but does nothing in the game yet."),
-    el("h2", null, "Hotbar slots with a plan"),
-    facts.planned.length ? rows(facts.planned, entry => entry.values.planned) : el("p", null, "None. Every slot does something or is empty."),
+    el("h2", null, "Planned abilities"),
+    facts.planned.length ? rows(facts.planned, entry => entry.values.planned) : el("p", null, "None. Every ability does something."),
     el("h2", null, "Kept for later"),
     kept().length ? rows(kept().map(entry => entry.name), entry => entry.keptFor) : el("p", null, "None. No entry says in keptFor that something will use it later."),
     el("h2", null, "Read by no code"),

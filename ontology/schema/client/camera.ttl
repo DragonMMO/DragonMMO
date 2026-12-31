@@ -105,7 +105,7 @@ dragon:speedFollows a owl:DatatypeProperty ;
 dragon:helpTurns a owl:DatatypeProperty ;
     rdfs:domain dragon:CameraFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:PerSecond ; dragon:moreMeans "the camera turns to the prey or the opponent more eagerly" ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the camera turns to the prey or the opponent more eagerly" ;
     rdfs:comment "How much of its fastest turn it uses for each radian that is still missing." .
 
 dragon:helpTurnsMost a owl:DatatypeProperty ;

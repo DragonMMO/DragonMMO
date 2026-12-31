@@ -269,12 +269,45 @@ GAME = {
         lambda c: c.append("ontology/tile-numbers.txt", "98 Scenery_Oak"), "but now it is nothing", "check_scenery_numbers"
     ),
     "help for a key that others don't have": Case(
-        lambda c: c.set("HelpLine_Hour", helpsDevelopers=None), "HelpLine_Hour tells everyone about G", "check_testing_stays_out"
+        lambda c: c.set("HelpLine_Hour", helpsDevelopers=None), "HelpLine_Hour tells everyone about g", "check_testing_stays_out"
     ),
     "help for keys in another form": Case(
         lambda c: c.set("HelpLine_Opponent", aboutKeys="O/L", helpsDevelopers=None),
-        "HelpLine_Opponent tells everyone about L",
+        "HelpLine_Opponent tells everyone about l",
         "check_testing_stays_out",
+    ),
+    "help for a key in small letters and two words": Case(
+        lambda c: c.set("HelpLine_Tune", aboutKeys="page up", helpsDevelopers=None),
+        "tells everyone about pageup",
+        "check_testing_stays_out",
+    ),
+    "orders under another name": Case(
+        lambda c: c.append("crates/client/src/link.rs", "type Wish = protocol::Command;"),
+        "which hides what it sends",
+        "check_testing_stays_out",
+    ),
+    "an order for testing with spaces in it": Case(
+        lambda c: c.edit("crates/client/src/main.rs", "Command::Drop", "Command :: Duel(None)"),
+        "main.rs sends Command::Duel, which is only for testing",
+        "check_testing_stays_out",
+    ),
+    "tools for developers behind a comment": Case(
+        lambda c: c.edit(
+            "crates/client/src/main.rs", '#[cfg(feature = "developer")]\nmod developer;', '// #[cfg(feature = "developer")]\nmod developer;'
+        ),
+        "must have `mod developer` behind",
+        "check_testing_stays_out",
+    ),
+    "a camera in front of the dragon": Case(lambda c: c.set("TheCameraFeel", rushCloses=14.0), "never past the dragon", "RushClosesRule"),
+    "a dragon that sinks before it begins to": Case(
+        lambda c: c.set("TheFlightFeel", sagsFully=99.0), "begins to sink before it sinks fully", "FlightSpeedsRule"
+    ),
+    "a reason that belongs to something else": Case(
+        lambda c: c.append(
+            "crates/client/src/hints.rs", "// fixed: a colour\n#[allow(dead_code)] const A: f32 = 9.9;\nfn b() -> f32 {\n    8.8\n}"
+        ),
+        "has the number 8.8",
+        "check_loose_numbers",
     ),
     "orders without their name": Case(
         lambda c: c.append("crates/client/src/link.rs", "use protocol::Command::*;"), "which hides what it sends", "check_testing_stays_out"
@@ -291,6 +324,11 @@ GAME = {
     ),
     "an ability that works and is still planned": Case(
         lambda c: c.set("Ability_Bite", planned="Teeth."), "main.rs already does something for it", "check_abilities"
+    ),
+    "an ability that is only talked about": Case(
+        lambda c: c.edit("crates/client/src/main.rs", "AbilityName::Dodge if down && self.flies => self.dodge.press(),", ""),
+        "Ability_Dodge does nothing in the client's main.rs",
+        "check_abilities",
     ),
     "one ability in two slots": Case(
         lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_Third both hold Bite", "check_abilities"

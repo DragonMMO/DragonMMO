@@ -58,7 +58,7 @@ fn state(rules: &Rules, ability: AbilityName, me: &Dragon, shown: &Snapshot, hel
         AbilityName::Dodge => State {
             can: me.pose.mode == Mode::Air && me.reserve >= rules.dodging.dodge_costs,
             // It shows for as long as no jaws catch the dragon.
-            on: fight.rested < rules.dodging.dodge_safe / rules.dodging.dodge_again,
+            on: fight.rested < 1.0 && fight.rested < rules.dodging.dodge_safe / rules.dodging.dodge_again,
             // Somebody is about to bite it.
             calls: shown.dragons.iter().any(|other| {
                 let to = (me.pose.position - other.pose.position).as_vec3();

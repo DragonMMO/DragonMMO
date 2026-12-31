@@ -18,18 +18,18 @@ use crate::pose::Pose;
 use crate::tree::Places;
 
 /// The jaws can close around something once only this share of the way there is left.
-const SHUTS: f32 = 0.25;
+const SHUTS: f32 = 0.25; // fixed: the jaws of the model need the rest of the way to open
 /// How long the head takes to come back.
-const RESTS: f32 = 1.1;
+const RESTS: f32 = 1.1; // fixed: how fast a neck like this one moves without a jolt
 /// How far in front of where the neck begins the head waits, how far above that, and how far it darts.
-const COILS: f32 = 1.9;
-const RAISES: f32 = 0.55;
-pub const REACHES: f32 = 3.15;
+const COILS: f32 = 1.9; // fixed: follows from the neck of the model
+const RAISES: f32 = 0.55; // fixed: follows from the neck of the model
+pub const REACHES: f32 = 3.15; // fixed: follows from the neck of the model
 /// How long throwing itself aside takes.
-const THROWS: f32 = 0.22;
+const THROWS: f32 = 0.22; // fixed: about half a wingbeat, or one wouldn't see where the push comes from
 /// How long a turn of the body by a snap takes, and the fastest one, in radians in its pace.
-const SHAKES: f32 = 0.10;
-const WHIRLS: f32 = 2.6;
+const SHAKES: f32 = 0.10; // fixed: only for the eye
+const WHIRLS: f32 = 2.6; // fixed: only for the eye
 
 /// What a dragon wants in a fight right now.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -110,7 +110,7 @@ impl Fight {
 
     /// Whether it threw itself aside just now. No jaws catch it then, however wide its wings are.
     pub fn slips(&self, rules: &Dodging, anatomy: &Anatomy) -> bool {
-        self.again > (rules.dodge_again - rules.dodge_safe) * anatomy.pace
+        self.again > ((rules.dodge_again - rules.dodge_safe) * anatomy.pace).max(0.0)
     }
 
     /// Seconds until the next bite.
@@ -119,6 +119,7 @@ impl Fight {
     }
 
     /// How far it is with getting ready for the next bite, from 0 to 1, if there are `again` seconds between them.
+    // fixed: so that nothing divides by zero
     pub fn ready(&self, again: f32) -> f32 {
         1.0 - (self.waits / again.max(0.01)).clamp(0.0, 1.0)
     }
@@ -135,6 +136,7 @@ impl Fight {
 
     /// How its jaws speed up, seen from the chest, if they have something to do in a fight. `rest` is where
     /// they would be without it.
+    // fixed: springs that move the head without a jolt
     pub(crate) fn jaws(&self, anatomy: &Anatomy, at: Vec3, speed: Vec3, rest: Vec3) -> Option<Vec3> {
         let pace = anatomy.pace;
         let follow = |to: Vec3, quick: f32, calm: f32| (to - at) * (quick / pace).powi(2) - speed * (2.0 * calm * quick / pace);
@@ -170,6 +172,7 @@ pub struct Piece {
 
 impl Dragon {
     /// All that others can touch, but for the legs and the skin of the wings.
+    // fixed: how thick the model is
     pub fn pieces(&self, anatomy: &Anatomy, places: &Places) -> Vec<Piece> {
         let trunk = anatomy.tubes.iter().map(|tube| {
             let along = tube.along * (0.5 * tube.length);
@@ -208,6 +211,7 @@ impl Dragon {
 
     /// Turns what it wants in a fight into movements. Call it in each tick before the dragon moves, and after
     /// [`Self::hunt`].
+    // fixed: how the neck coils and the head turns
     pub fn fights(&mut self, rules: &Biting, dodging: &Dodging, anatomy: &Anatomy, intent: &Intent) {
         let (dt, pace, size) = (TICK as f32, anatomy.pace, anatomy.size);
         let awake = self.mode != Mode::Water;
@@ -277,6 +281,7 @@ impl Dragon {
     }
 
     /// One hard beat of the wings throws it aside. Whoever has its head drawn back keeps that, and bites from there.
+    // fixed: how the body turns with a dodge, which is only for the eye
     fn snaps(&mut self, rules: &Dodging, anatomy: &Anatomy, way: Vec3) {
         if self.mode != Mode::Air || !self.fight.snaps() || self.reserve < rules.dodge_costs {
             return;
@@ -298,6 +303,7 @@ impl Dragon {
 
     /// Somebody bites a body at a place, from the position of the dragon, and pulls it that `way`. What is hit gives
     /// way, and so does all that it hangs on. One sees that, but it never changes where the dragon flies.
+    // fixed: how a bitten part gives way, which is only for the eye
     pub fn flinch(&mut self, anatomy: &Anatomy, places: &Places, body: usize, at: Vec3A, way: Vec3A) {
         let fastest = 2.5 / anatomy.pace;
         let mut joint = body;
@@ -315,6 +321,7 @@ impl Dragon {
     }
 
     /// Gives a part of what a snap does to its speed. The rest of it comes as a spin.
+    // fixed: less than anyone could see
     pub(crate) fn shaken(&mut self, anatomy: &Anatomy, dt: f32) -> Vec3 {
         let give = |left: &mut Vec3, long: f32| {
             let part = *left * (1.0 - (-dt / (long * anatomy.pace)).exp());
@@ -330,6 +337,7 @@ impl Dragon {
 }
 
 /// The points of two straight lines that are closest to each other.
+// fixed: so that nothing divides by zero
 pub fn closest([a, b]: [Vec3A; 2], [c, d]: [Vec3A; 2]) -> (Vec3A, Vec3A) {
     let (u, v, w) = (b - a, d - c, a - c);
     let (uu, uv, vv) = (u.length_squared(), u.dot(v), v.length_squared());

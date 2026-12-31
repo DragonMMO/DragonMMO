@@ -319,7 +319,7 @@ dragon:burnsFor a owl:DatatypeProperty ;
     rdfs:comment "How long it still burns." .
 dragon:scorches a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
-    dragon:unit dragon:Share ; dragon:moreMeans "burning hurts it more" ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "burning hurts it more" ;
     rdfs:comment "How much of its health that takes in each second." .
 dragon:calls a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:integer ;

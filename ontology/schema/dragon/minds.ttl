@@ -11,7 +11,7 @@ dragon:OpponentMind a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheOpponentMind" ;
     dragon:single true ;
-    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:fleesBelow dragon:goneBeyond ) ;
+    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:fleesBelow dragon:goneBeyond ) ;
     rdfs:comment "How a dragon without a player fights. All that makes an opponent good or bad is here." .
 
 dragon:reactsSeconds a owl:DatatypeProperty ;
@@ -164,6 +164,18 @@ dragon:dodgesBites a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "opponents are harder to hit" ;
     rdfs:comment "How many of the bites that it sees coming it dodges." .
+
+dragon:threatWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents already expect a bite from farther away" ;
+    rdfs:comment "How near someone who winds up has to be for it to see that as a threat." .
+
+dragon:threatAngle a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "opponents also expect bites that aim beside them" ;
+    rdfs:comment "How far beside it that one may point." .
 
 dragon:fleesBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:OpponentMind ;

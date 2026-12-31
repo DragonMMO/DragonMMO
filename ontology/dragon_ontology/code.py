@@ -31,9 +31,15 @@ GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "cra
 CONVERTED = (
     "crates/sim/src/",
     "crates/flight/src/helm.rs",
+    "crates/flight/src/strike.rs",
+    "crates/client/src/abilities.rs",
+    "crates/client/src/arrow.rs",
+    "crates/client/src/duel.rs",
     "crates/client/src/eye.rs",
+    "crates/client/src/health.rs",
     "crates/client/src/hints.rs",
     "crates/client/src/marks.rs",
+    "crates/client/src/pools.rs",
 )
 # These say nothing on their own: nothing, all, half and twice.
 PLAIN = {0.0, 0.5, 1.0, 2.0}
@@ -132,6 +138,8 @@ FRACTION = re.compile(
     r"(?<![\w.])(?:\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d+)?|\d[\d_]*[eE][+-]?\d+"
     r"|\d[\d_]*(?=_?f(?:32|64)\b)|\d[\d_]*\.(?![\w.]))"
 )
+# A line with nothing else on it than an attribute.
+ATTRIBUTE = re.compile(r"\s*#\[.*\]\s*")
 # What a comment above it doesn't cover as a whole. Above a function it does.
 BLOCK = re.compile(r"\s*(?:unsafe |pub(?:\([^)]*\))? )*(?:impl|mod|trait)\b|.*\b(?:if|for|while|loop|match|else)\b.*\{\s*$")
 
@@ -162,7 +170,7 @@ def check_loose_numbers(o: Ontology) -> list[str]:
         for first, last in functions(source.game):
             above = first - 1
             # Between a reason and its function there may be more comments, and attributes.
-            while above >= 0 and (said[above].strip() if not lines[above].strip() else lines[above].lstrip().startswith("#[")):
+            while above >= 0 and (said[above].strip() if not lines[above].strip() else ATTRIBUTE.fullmatch(lines[above])):
                 if above in fixed:
                     covered |= set(range(first, last + 1))
                 above -= 1

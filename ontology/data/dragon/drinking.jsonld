@@ -6,6 +6,7 @@
       "summary": "It walks the last steps to the water by itself, and drinks until it is full or the key comes up.",
       "thirstyBelow": 0.92,
       "drinkSeesWithin": 1.3,
+      "drinkWalks": 7.5,
       "drinkGivesUp": 22.0,
       "drinkScared": 1.5
     }

@@ -10,7 +10,7 @@ use crate::marks::{Key, above, spot};
 use crate::tuning::FlockMark;
 
 /// Metres that it is above the water, for each size of the dragon.
-const ABOVE: f32 = 0.12;
+const ABOVE: f32 = 0.12; // fixed: so that waves don't hide it
 
 #[derive(Debug)]
 pub struct Pools {
@@ -39,6 +39,7 @@ impl Pools {
 
     /// Lets time pass. `me` is the dragon of the player, if they look at the world through its camera. `hidden`
     /// says whether land is in front of a place.
+    // fixed: how softly the key comes, goes and moves
     pub fn follow(&mut self, me: Option<&Dragon>, hidden: impl Fn(DVec3) -> bool, seconds: f32) {
         let Some(me) = me else {
             *self = Self::new(self.rules);

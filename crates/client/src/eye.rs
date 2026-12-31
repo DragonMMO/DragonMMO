@@ -194,11 +194,12 @@ impl Eye {
         }
     }
 
-    // fixed: a little lower while it shows what the dragon holds
+    // fixed: a little lower while it shows what the dragon holds, and never as wide as half a turn, which no picture can show
     fn camera(&self, eye: DVec3) -> Camera {
         // A little lower too, or the back of the dragon would hide it.
         let (yaw, pitch) = (self.yaw + self.glance[0], self.pitch + 0.10 * self.shows());
-        Camera { eye, yaw, pitch: pitch.min(self.feel.steepest_look), roll: self.roll, view: Camera::VIEW + self.wide }
+        let view = (Camera::VIEW + self.wide).min(2.4);
+        Camera { eye, yaw, pitch: pitch.min(self.feel.steepest_look), roll: self.roll, view }
     }
 
     pub fn ahead(&self) -> Vec3 {
@@ -326,7 +327,8 @@ impl Eye {
         } else {
             self.feel.distance_walking.into()
         };
-        let aim = far + self.backs;
+        // Whatever the numbers say, it stays behind the dragon.
+        let aim = far.max(1.0) + self.backs;
         self.distance += (aim - self.distance) * f64::from(slow);
 
         let back = -self.ahead().as_dvec3();
@@ -464,6 +466,20 @@ mod tests {
             println!("{hard} at {frames} frames: {most:.3}, and {last:.4} after 2 s");
             assert!(last < 0.004 && (hard < 0.5 || most > 0.05) && (hard > 0.5 || most < 0.05), "{most} {last}");
             assert_eq!(eye.aim(0.0), aim, "it never steers");
+        }
+    }
+
+    #[test]
+    fn a_picture_is_never_as_wide_as_half_a_turn() {
+        let island = Island::load(std::path::Path::new("../../assets/island")).unwrap();
+        let mut eye = eye(0.0);
+        (eye.feel.rush_widens, eye.feel.rush_closes) = (1.0, 13.0);
+        let dragon = Followed { at: DVec3::new(0.0, 900.0, 0.0), velocity: Vec3::NEG_Y * 200.0, size: 1.7, flies: true, lean: 0.0 };
+        for _ in 0..600 {
+            eye.hit(Vec3::Y, 1.0);
+            let camera = eye.look(&dragon, &island, 1.0 / 60.0);
+            assert!((0.1..2.5).contains(&camera.view), "{}", camera.view);
+            assert!(eye.distance > 0.0, "it is behind the dragon");
         }
     }
 

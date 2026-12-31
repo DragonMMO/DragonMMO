@@ -14,7 +14,7 @@ use crate::{Id, Land};
 pub(crate) fn run(
     (land, life, shoals, clock): (Res<Land>, Res<TroutLife>, Res<Every<Shoal>>, Res<Clock>),
     mut waters: ResMut<Waters>,
-    dragons: Query<&Body>,
+    dragons: Query<(&Id, &Body)>,
     mut all: Query<(&Id, &mut Swimmer)>,
 ) {
     // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
@@ -34,16 +34,18 @@ pub(crate) fn run(
     for (id, mut trout) in &mut all {
         let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(trout.length) };
         if (clock.tick + id.0.0).is_multiple_of(LOOKS) && !trout.air {
-            let threat = |body: &Body| {
+            let threat = |(id, body): (&Id, &Body)| {
                 let to = (trout.position - body.dragon.position).as_vec3();
                 let far = to.length();
                 let toward = body.dragon.velocity.dot(to / far.max(1.0)).max(0.0);
-                // fixed: how much its size counts, and when it is as good as still
+                // fixed: how much its size counts
                 let large = 0.35 + 0.65 * body.anatomy.size / SCALE;
-                let calm = body.dragon.velocity.length() < 1.2; // fixed: metres per second
-                Threat { at: body.dragon.position.xz(), near: (far - toward * life.fish_expect) / large, calm }
+                let calm = body.dragon.velocity.length() < life.fish_still_speed;
+                (Threat { at: body.dragon.position.xz(), near: (far - toward * life.fish_expect) / large, calm }, id.0)
             };
-            let threat = dragons.iter().map(threat).min_by(|a, b| a.near.total_cmp(&b.near));
+            // Of two that are as near, always the same one, also after a save.
+            let nearest = dragons.iter().map(threat).min_by(|(a, one), (b, other)| a.near.total_cmp(&b.near).then(one.cmp(other)));
+            let threat = nearest.map(|(threat, _)| threat);
             let near: Vec<&Mate> = mates.iter().filter(|mate| mate.shoal == trout.shoal && mate.id != id.0).collect();
             trout.look(id.0, &mut pool, (&life, &shoals.0), &near, threat.as_ref(), lively, clock.tick);
         }

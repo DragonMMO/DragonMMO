@@ -187,7 +187,7 @@ def main() -> int:
     taken.add_argument("changes", type=Path, help="the file that the panel wrote")
     commands.add_parser("release", help="check that a build has nothing in it for developers, and that all of it is pushed")
     older = commands.add_parser("replay", help="play all recorded scenarios with an older version and with this one, and compare")
-    older.add_argument("version", nargs="?", default="baseline", help="a commit or a tag, usually `baseline`")
+    older.add_argument("version", nargs="?", default="before-ontology", help="a commit or a tag, usually `before-ontology`")
     args = parser.parse_args()
     if args.command == "release":
         return ship()

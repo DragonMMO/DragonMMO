@@ -2,7 +2,7 @@
 
 ## The cheats
 
-With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change seven things and keep everything else real:
+With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change eight things and keep everything else real:
 
 | Cheat | Real | Ours |
 |---|---|---|

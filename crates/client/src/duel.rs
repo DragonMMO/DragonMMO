@@ -56,6 +56,7 @@ impl Duel {
 
     /// Says how to find an opponent that is outside of the picture, until the player has done that once, and how to
     /// dodge while `flies` says that one can. `dodge` is what is written on the key for that.
+    // fixed: how much longer one needs to read this
     pub fn hint(&mut self, lost: bool, looks: bool, flies: bool, dodge: Option<&str>) {
         self.looked |= looks;
         let stays = self.times.word_stays;
@@ -84,6 +85,7 @@ impl Duel {
     }
 
     /// Lets time pass, and looks for new blows.
+    // fixed: how a shake dies away, and that a bite shakes whoever takes it more
     pub fn follow(&mut self, me: Option<&Dragon>, foe: Option<&Dragon>, seconds: f32) {
         self.shake = (self.shake - 2.4 * self.shake * seconds - 0.05 * seconds).max(0.0);
         if let Some(word) = &mut self.word {
@@ -116,6 +118,7 @@ impl Duel {
     }
 
     /// For a picture of so many pixels.
+    // fixed: where the words are, and how large
     pub fn lines(&self, [width, height]: [f32; 2], hotbar_top: f32) -> Vec<Line> {
         let Some(word) = &self.word else { return Vec::new() };
         let share = smoothstep(0.0, 0.08, word.since) * smoothstep(word.stays + self.times.word_goes, word.stays, word.since);

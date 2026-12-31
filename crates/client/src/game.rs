@@ -352,7 +352,7 @@ impl Game {
         let data = self.assets.join("data");
         let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
         let old = &self.numbers;
-        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks;
+        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks || old.shoals != defs.shoals;
         self.defs = client;
         self.tune(defs);
         Ok(restart)

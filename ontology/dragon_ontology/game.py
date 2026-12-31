@@ -6,7 +6,7 @@ import itertools
 import math
 import re
 
-from .code import sources
+from .code import closes, sources
 from .model import Ontology, enforces
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
@@ -121,11 +121,14 @@ def check_abilities(o: Ontology) -> list[str]:
         if slot["holds"] and (other := slots.setdefault(slot["holds"], slot.name)) != slot.name:
             problems.append(f"{o.at(slot.name)} and {other} both hold {slot['holds']}")
     main = next((source.game for source in sources(o.root, "crates/client/src") if source.path.endswith("/main.rs")), "")
+    # Hints and the help name abilities too. Only this function does something for them.
+    starts = re.search(r"\bfn does\b[^{]*\{", main)
+    does_it = main[starts.end() : closes(main, starts.end())] if starts else ""
     for ability in o.all("Ability"):
         name = ability["ability"]
         if name not in slots:
             problems.append(f"{o.at(ability.name)} is in no slot, so nobody can use it")
-        does = bool(re.search(rf"\bAbilityName::{name}\b", main))
+        does = bool(re.search(rf"\bAbilityName::{name}\b[^=;]*=>", does_it))
         if does and ability["planned"]:
             problems.append(f"{o.at(ability.name)} is planned, but crates/client/src/main.rs already does something for it")
         if not does and not ability["planned"]:
@@ -155,22 +158,28 @@ def check_testing_stays_out(o: Ontology) -> list[str]:
             problems.append(f"{o.at(binding.name)} does {binding['does']}, so it needs forDevelopers")
     theirs, mine = set(), set()
     for binding in o.all("KeyBinding"):
-        (mine if binding["forDevelopers"] else theirs).update(caption(key) for key in binding["keys"])
+        (mine if binding["forDevelopers"] else theirs).update(caption(key).lower() for key in binding["keys"])
     testing = mine - theirs
     for line in o.all("HelpLine"):
-        told = sorted(testing & set(re.findall(r"[A-Za-z]+\d*|\d|[\[\]]", line["aboutKeys"])))
+        about = line["aboutKeys"].lower()
+        words = set(re.findall(r"[a-z]+\d*|\d|[\[\]]", about))
+        # Page Up is one key, whoever writes it as two words.
+        told = sorted(key for key in testing if key in words or len(key) > 2 and key in re.sub(r"\s", "", about))
         if told and not line["helpsDevelopers"]:
             problems.append(f"{o.at(line.name)} tells everyone about {told[0]}, which is only for testing, so it needs helpsDevelopers")
     for source in sources(o.root, "crates/client/src"):
         if source.path.startswith(DEVELOPER_FILES) or source.path.endswith("/tests.rs"):
             continue
-        if found := re.search(r"\bCommand::[*{]|\bCommand as \w+", source.game):
+        if found := re.search(r"\bCommand\s*::\s*[*{]|\bCommand\s+as\s+\w+|=\s*(?:\w+\s*::\s*)*Command\s*;", source.game):
             problems.append(f"{source.path} says `{found[0]}`, which hides what it sends: write Command:: and the name each time")
         for order in TEST_ORDERS:
-            if re.search(rf"\bCommand::{order}\b", source.game):
+            if re.search(rf"\bCommand\s*::\s*{order}\b", source.game):
                 problems.append(f"{source.path} sends Command::{order}, which is only for testing: that belongs in developer.rs")
     main = next((source for source in sources(o.root, "crates/client/src") if source.path.endswith("/main.rs")), None)
-    if main is None or '#[cfg(feature = "developer")]\nmod developer;' not in main.text:
+    lines = main.text.splitlines() if main else []
+    # Not in a comment, and every time that it is there.
+    where = [i for i, line in enumerate(main.code.splitlines() if main else []) if re.search(r"\bmod developer\b", line)]
+    if not where or any(i == 0 or lines[i - 1].strip() != '#[cfg(feature = "developer")]' for i in where):
         problems.append('crates/client/src/main.rs must have `mod developer` behind #[cfg(feature = "developer")]')
     return problems
 

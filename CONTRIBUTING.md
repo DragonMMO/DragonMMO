@@ -83,7 +83,7 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 
 | Key | What it does |
 |---|---|
-| F5 | Reads shaders and all numbers again while the game runs, after `dragon-ontology build`. Trees, plants, the number of sheep and `flight.mind` need a restart |
+| F5 | Reads shaders and all numbers again while the game runs, after `dragon-ontology build`. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
 | F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
@@ -91,6 +91,7 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 | F2 | Low, Medium, High |
 | P | Free camera, to get to any place on the island |
 | [ and ], T and G | Age, and hour of the day |
+| O and L | Call an opponent, and send it away |
 
 ## Tools
 
@@ -109,10 +110,11 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |
 | `compare <old folder> <new folder>` | Compares pictures of the same name, and says how much changed. Good for work that should change nothing |
+| `duels` | Lets opponents fight each other many times, and counts what happens |
 | `speed` | Flies around the island and measures each pass. With a number, as if the card were so many times slower. With `across`, flies over all land and shows how much memory it takes |
 | `pops [folder]` | Looks for things that pop in on that flight, and takes pictures of the worst places |
 
-`cargo run --release -p sim --example balance -- assets` plays the game without a window and says if hunting, food, fire and flight are where the ontology wants them. The tools of the ontology itself are in [AGENTS.md](AGENTS.md#commands).
+`cargo run --release -p sim --example balance -- assets` plays the game without a window and says if hunting, food, drinking, fire, flight and fights are where the ontology wants them. The tools of the ontology itself are in [AGENTS.md](AGENTS.md#commands).
 
 **A build for others** goes without the keys for testing: run `uv run dragon-ontology release` in `ontology`. It builds the program and refuses it if something for developers is in it.
 

@@ -11,7 +11,7 @@ dragon:Drinking a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheDrinking" ;
     dragon:single true ;
-    dragon:fields ( dragon:thirstyBelow dragon:drinkSeesWithin dragon:drinkGivesUp dragon:drinkScared ) ;
+    dragon:fields ( dragon:thirstyBelow dragon:drinkSeesWithin dragon:drinkWalks dragon:drinkGivesUp dragon:drinkScared ) ;
     rdfs:comment "When a dragon goes to the water, and which water it goes to." .
 
 dragon:thirstyBelow a owl:DatatypeProperty ;
@@ -25,6 +25,12 @@ dragon:drinkSeesWithin a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Radians ; dragon:moreMeans "a dragon also goes to water that is farther beside the picture" ;
     rdfs:comment "How far from the middle of the picture the water may be." .
+
+dragon:drinkWalks a owl:DatatypeProperty ;
+    rdfs:domain dragon:Drinking ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon goes to water that is farther away" ;
+    rdfs:comment "How far it walks for a drink by itself." .
 
 dragon:drinkGivesUp a owl:DatatypeProperty ;
     rdfs:domain dragon:Drinking ;

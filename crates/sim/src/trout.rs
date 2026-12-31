@@ -420,7 +420,7 @@ impl Swimmer {
         let warned = mates.iter().filter(|mate| mate.at.distance(here) < SEEN).find_map(|mate| mate.danger);
         // It runs through the shoal like a wave.
         if let Some(danger) = warned.filter(|_| !flees && self.doing != Doing::Hide)
-            && self.random(id) < 0.35
+            && self.random(id) < life.fish_warned
         {
             (self.doing, self.danger) = (Doing::Flee, danger);
             self.left = 0.6 + 0.6 * self.random(id);

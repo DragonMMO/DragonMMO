@@ -13,10 +13,10 @@ use crate::symbols;
 
 /// Where the arrows at the edge are, seen from the middle of the picture, in halves of its width and height. The bar
 /// at the bottom stays free.
-const EDGE: Vec2 = Vec2::new(0.88, 0.62);
+const EDGE: Vec2 = Vec2::new(0.88, 0.62); // fixed: where it looks right and leaves room for the bar
 /// The line of the health, in pixels on a screen that is 1080 high, and how far away it is still shown, in sizes.
-const HEALTH: [f32; 2] = [120.0, 5.0];
-const READS: f32 = 60.0;
+const HEALTH: [f32; 2] = [120.0, 5.0]; // fixed: how large the line looks right
+const READS: f32 = 60.0; // fixed: farther away the line is wider than the dragon
 
 /// Who to point at.
 #[derive(Clone, Copy, Debug)]
@@ -32,6 +32,7 @@ pub struct Target {
 
 impl Target {
     /// Whoever gave up is no danger any more, so nobody needs to know where that one is.
+    // fixed: above the wings of the model
     pub fn new(me: Option<&Dragon>, foe: Option<&Dragon>) -> Option<Self> {
         let (me, foe) = me.zip(foe.filter(|foe| !foe.fight.beaten))?;
         let far = foe.pose.position.distance(me.pose.position) as f32 / size_of(me.mass);
@@ -48,6 +49,7 @@ pub struct Spot {
 }
 
 /// `aspect` is the width of the picture for a height of 1.
+// fixed: a little inside of the edges, and a way that never jumps
 pub fn spot(camera: &Camera, aspect: f32, at: DVec3) -> Spot {
     let to = camera.turn().inverse() * (at - camera.eye).as_vec3();
     let half = (0.5 * camera.view).tan();
@@ -74,6 +76,7 @@ pub struct Arrow {
 }
 
 impl Arrow {
+    // fixed: how softly both arrows come and go, and from where on the opponent is too small to see
     pub fn follow(&mut self, camera: &Camera, aspect: f32, target: Option<Target>, seconds: f32) {
         let ease = |quick: f32| 1.0 - (-quick * seconds).exp();
         let (mut edge, mut above, mut life) = (0.0, 0.0, None);
@@ -102,6 +105,7 @@ impl Arrow {
     }
 
     /// For a picture of so many pixels: the arrow, and the health of the opponent.
+    // fixed: how large the arrows look right
     pub fn draw(&self, [width, height]: [f32; 2]) -> (Vec<Sign>, Vec<Tile>) {
         let sign = |middle: Vec2, size: f32, [r, g, b, a]: [f32; 4], turn: f32| {
             let size = (size * height / 1080.0).max(0.6 * size).round();

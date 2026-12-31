@@ -142,13 +142,13 @@ dragon:crashFull a owl:DatatypeProperty ;
     rdfs:domain dragon:CrashHarm ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Speeds ; dragon:moreMeans "fast crashes hurt less" ;
-    rdfs:comment "So fast, a crash does its full damage." .
+    rdfs:comment "So fast, a crash does crashDamage. Between crashBegins and that it does a part of it, and even faster up to a quarter more." .
 
 dragon:crashDamage a owl:DatatypeProperty ;
     rdfs:domain dragon:CrashHarm ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Health ; dragon:moreMeans "crashes hurt more" ;
-    rdfs:comment "What a crash at that speed does." .
+    rdfs:comment "What a crash at the speed crashFull does. The fastest ones do up to a quarter more." .
 
 dragon:waterSofter a owl:DatatypeProperty ;
     rdfs:domain dragon:CrashHarm ;

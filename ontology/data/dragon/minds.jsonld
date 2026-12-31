@@ -29,6 +29,8 @@
       "hangsOften": 0.6,
       "takesBites": 0.85,
       "dodgesBites": 0.45,
+      "threatWithin": 11.0,
+      "threatAngle": 0.9,
       "fleesBelow": 0.22,
       "goneBeyond": 420.0
     }

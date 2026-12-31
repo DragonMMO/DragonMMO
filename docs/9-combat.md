@@ -36,7 +36,7 @@ So the physics would have fit. The first three reasons count more.
 - **Dodge** with the left mouse button. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
 - **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
 - **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
-- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, a full dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
+- **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, and up to 56 in the fastest dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
 - **On the screen** ten red scales above the [hotbar](8-style.md#ui) show your health, and a thin line above the opponent shows theirs. Each scale holds 10 health, so a 15-point bite takes one and a half scales. Yours are only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
 
@@ -83,7 +83,7 @@ Suggestions, in this order. None of them is decided.
 | Question | How it is now, or a suggestion |
 |---|---|
 | Does the loser die? What does that cost? | Nobody dies now. Open, together with the [nest](7-decisions.md#open) |
-| Should a hatchling be able to beat an adult? | Not now. Raising `weightMost` and lowering `weightCounts` changes that |
+| Should a hatchling be able to beat an adult? | Not now. Lowering `weightCounts` and `weightMost`, and raising `weightLeast`, changes that |
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |

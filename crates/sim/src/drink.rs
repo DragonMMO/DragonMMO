@@ -11,7 +11,7 @@ use flight::{Anatomy, Dragon, Mode};
 
 use crate::place::Place;
 
-/// How many sizes it walks for a drink, and how far it turns, in radians.
+/// The steps that it tries, in sizes, up to where the ontology says, and how far it turns, in radians.
 const WALKS: [f32; 9] = [0.0, 0.5, 1.0, 1.7, 2.5, 3.5, 4.7, 6.0, 7.5]; // fixed: the ways that it tries
 const TURNS: [f32; 11] = [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2]; // fixed: the ways that it tries
 /// The best place to drink that a dragon can get to in a few steps.
@@ -32,7 +32,7 @@ pub(crate) fn find(rules: &Drinking, place: &Place, anatomy: &Anatomy, dragon: &
         if off > rules.drink_sees_within {
             continue;
         }
-        for walk in &WALKS[..if swims { 1 } else { WALKS.len() }] {
+        for walk in WALKS[..if swims { 1 } else { WALKS.len() }].iter().filter(|walk| **walk <= rules.drink_walks) {
             let neck = dragon.position + (way * (ahead + walk * size)).as_dvec3();
             // Nobody climbs down a cliff for a drink, or wades in too deep.
             let ground = if swims { own } else { at(neck) };

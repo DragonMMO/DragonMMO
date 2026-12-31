@@ -311,6 +311,9 @@
     "drinkSeesWithin": {
       "@type": "xsd:double"
     },
+    "drinkWalks": {
+      "@type": "xsd:double"
+    },
     "drinks": {
       "@type": "xsd:boolean"
     },
@@ -455,6 +458,9 @@
     "fishStill": {
       "@type": "xsd:double"
     },
+    "fishStillSpeed": {
+      "@type": "xsd:double"
+    },
     "fishTired": {
       "@type": "xsd:double"
     },
@@ -462,6 +468,9 @@
       "@type": "xsd:double"
     },
     "fishUsedSeconds": {
+      "@type": "xsd:double"
+    },
+    "fishWarned": {
       "@type": "xsd:double"
     },
     "fishWay": {
@@ -1302,6 +1311,12 @@
       "@type": "xsd:double"
     },
     "threadsSpeed": {
+      "@type": "xsd:double"
+    },
+    "threatAngle": {
+      "@type": "xsd:double"
+    },
+    "threatWithin": {
       "@type": "xsd:double"
     },
     "throwsDown": {

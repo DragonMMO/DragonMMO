@@ -490,6 +490,28 @@ fn nonsense_from_a_client_changes_nothing() {
 }
 
 #[test]
+fn nobody_gets_out_of_the_world_and_back_without_numbers() {
+    for to in
+        [DVec3::new(0.0, -1e40, -5000.0), DVec3::new(0.0, 1e40, -5000.0), DVec3::new(-1e300, 0.0, 1e300), DVec3::new(1.7e7, 50.0, 0.0)]
+    {
+        for (mass, aim) in [(HATCHLING, Vec3::ZERO), (ADULT, Vec3::ZERO), (ADULT, Vec3::NEG_Z)] {
+            for (up, ahead) in [(-1.0, 0.0), (-1.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
+                let mut sim = simulation();
+                sim.step(&[order(1, Command::Join), order(1, Command::SetMass(mass))]);
+                sim.step(&[order(1, Command::Move(to)), order(1, Command::Steer(Steer { aim, up, ahead, ..Default::default() }))]);
+                for _ in 0..120 {
+                    sim.step(&[]);
+                    let now = sim.snapshot();
+                    let me = now.of(PlayerId(1)).unwrap();
+                    let fine = me.pose.position.is_finite() && me.velocity.is_finite() && me.pose.position.abs().max_element() < 1e4;
+                    assert!(fine, "{to}, {mass} kg, {aim} {up} {ahead}: {:?} {:?}", me.pose.position, me.velocity);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn no_wind_carries_a_dragon() {
     let island = land().island;
     // In front of the sea cliffs, over warm rock at noon, and high up.

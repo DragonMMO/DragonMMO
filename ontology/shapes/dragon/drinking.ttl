@@ -14,5 +14,6 @@ dragon:DrinkingShape a sh:NodeShape ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:thirstyBelow ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:drinkSeesWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:drinkWalks ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 7.5 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:drinkGivesUp ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:drinkScared ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] .

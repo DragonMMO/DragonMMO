@@ -38,16 +38,16 @@ Works today:
 - Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
 - Hunger, and hunting sheep: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
+- A first try at fights: health, a bite, a dodge, fire that hurts, and opponents that one can call
 - Day and night, clouds, and a wind that moves plants and waves but no dragon
 - Save and load
 
 Proposed:
 
-- Health
 - Growth by eating
 - Claws, tail and fireball, for the slots of the hotbar that do nothing yet, and a way to arrange the moves
 - A nest where you rest, save and respawn
-- Fish as food, and one more kind of AI: a rival dragon
+- Fish as food, and one more kind of AI: a rival dragon that has a home and doesn't wait to be called
 
 ## Not in the demo
 

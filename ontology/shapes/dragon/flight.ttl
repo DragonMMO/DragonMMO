@@ -34,7 +34,7 @@ dragon:FlightFeelShape a sh:NodeShape ;
     sh:property [ sh:path dragon:steepestDive ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 1.55 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:steepestClimb ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 1.55 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:beatRoom ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:landsBelow ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:landsBelow ; sh:datatype xsd:double ; sh:minInclusive 3.5 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:touchesAhead ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:touchesDown ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:catchesFall ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -71,10 +71,11 @@ dragon:FlightFeelShape a sh:NodeShape ;
 dragon:FlightSpeedsRule a sh:NodeShape ;
     sh:targetClass dragon:FlightFeel ;
     dragon:enforces dragon:Game7 ;
-    sh:message "Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn." ;
+    sh:message "Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn. Whoever slows down begins to sink before it sinks fully." ;
     sh:property [ sh:path dragon:driftSpeed ; sh:lessThan dragon:levelSpeed ] ;
     sh:property [ sh:path dragon:levelSpeed ; sh:lessThan dragon:diveSpeed ] ;
     sh:property [ sh:path dragon:diveSpeed ; sh:lessThan dragon:stoopSpeed ] ;
     sh:property [ sh:path dragon:turnsHard ; sh:lessThan dragon:pullsOut ] ;
     sh:property [ sh:path dragon:hangsBelow ; sh:lessThan dragon:fliesAbove ] ;
-    sh:property [ sh:path dragon:coasts ; sh:lessThan dragon:brakesTo ] .
+    sh:property [ sh:path dragon:coasts ; sh:lessThan dragon:brakesTo ] ;
+    sh:property [ sh:path dragon:sagsFully ; sh:lessThan dragon:sagsFrom ] .

@@ -25,7 +25,7 @@ You need [uv](https://docs.astral.sh/uv/) besides Rust. Run these in `ontology/`
 | `uv run dragon-ontology build` | Checks everything, tries new Rust in a copy, then writes all generated files |
 | `uv run dragon-ontology check` | The same without writing. Fails if a generated file is out of date |
 | `uv run dragon-ontology apply ../tuned.json` | Takes over what the tune panel exported |
-| `uv run dragon-ontology replay [version]` | Plays recorded scenarios with an older version and with this one, and compares every tick. `baseline` is the game before the ontology |
+| `uv run dragon-ontology replay [version]` | Plays recorded scenarios with an older version and with this one, and compares every tick. `before-ontology` is the original game at `c34bd56` |
 | `uv run dragon-ontology release` | Builds the game without what developers need, and refuses it if something is left |
 | `uv run pytest` | Breaks the ontology in every way that a check knows, and looks if the build says so |
 

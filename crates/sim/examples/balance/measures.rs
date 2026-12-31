@@ -421,10 +421,11 @@ fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool)
             *last = dragon.fight.bite;
         }
         let seconds = play.seconds() - from;
-        if me.fight.beaten || foe.fight.beaten || seconds > 150.0 {
+        // An opponent flees with so little life, and that ends the fight for both in the same way.
+        let [lost, won] = [me, foe].map(|dragon| dragon.fight.beaten || dragon.fight.life < world.numbers.opponent_mind.flees_below);
+        if lost || won || seconds > 150.0 {
             let hits = [me, foe].iter().map(|dragon| dragon.fight.blow.map_or(0.0, |blow| blow.count as f32)).sum();
-            let over = me.fight.beaten || foe.fight.beaten;
-            return (if over { seconds } else { f32::INFINITY }, [bites, hits], !me.fight.beaten && over);
+            return (if lost || won { seconds } else { f32::INFINITY }, [bites, hits], won && !lost);
         }
     }
 }
@@ -433,7 +434,8 @@ fn duels(world: &World) -> Vec<Value> {
     let equal = each(16, |mass, i| duel(world, mass, mass, i));
     let seconds = equal.iter().map(|(age, all)| (*age, all.iter().map(|one| one.0).collect())).collect();
     // Of all bites of an age, since one fight has only a few.
-    let land = |all: &[(f32, [f32; 2], bool)]| all.iter().map(|one| one.1[1]).sum::<f32>() / all.iter().map(|one| one.1[0]).sum::<f32>();
+    let land =
+        |all: &[(f32, [f32; 2], bool)]| all.iter().map(|one| one.1[1]).sum::<f32>() / all.iter().map(|one| one.1[0]).sum::<f32>().max(1.0);
     let lands = equal.iter().map(|(age, all)| (*age, vec![land(all)])).collect();
     let small = all_at_once(16, |i| duel(world, HATCHLING, ADULT, i));
     let wins = small.iter().filter(|one| one.2).count() as f32 / small.len() as f32;

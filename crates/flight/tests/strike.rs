@@ -158,6 +158,14 @@ fn a_snap_slips_away_for_a_moment() {
 }
 
 /// Whoever is bitten flinches, but flies on exactly as before.
+/// The build refuses such numbers, but the tune panel can set them one after the other.
+#[test]
+fn whoever_has_not_dodged_can_be_bitten_whatever_the_numbers_are() {
+    let mut trial = Trial::new(1.0, Some(500.0));
+    trial.poses.dodging.dodge_safe = 2.0 * trial.poses.dodging.dodge_again;
+    assert!(!trial.dragon.fight.slips(&trial.poses.dodging, &trial.anatomy));
+}
+
 #[test]
 fn a_bite_never_changes_where_somebody_flies() {
     for share in SHARES {

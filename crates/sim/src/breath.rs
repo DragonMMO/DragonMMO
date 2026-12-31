@@ -112,8 +112,8 @@ impl Jet {
         for i in 0..fire.drops_each_tick {
             let part = (i as f32 + 0.5) / fire.drops_each_tick as f32;
             let off = Vec3::new(luck(self.count, 0), luck(self.count, 1), luck(self.count, 2)) * fire.drop_spread;
-            // It comes in gushes.
-            let gush = 1.0 + fire.gushes * luck(self.count / 7, 3) + fire.sputters * luck(self.count, 3);
+            // It comes in gushes, and never backwards.
+            let gush = (1.0 + fire.gushes * luck(self.count / 7, 3) + fire.sputters * luck(self.count, 3)).max(0.1); // fixed: only for numbers that are far off
             let fast = fire.drop_speed * pace * gush * lerp(fire.slowest_share, 1.0, strength);
             let velocity = (ahead + off).normalize_or(ahead) * fast + mouth.velocity;
             let at = mouth.at + ((velocity - mouth.velocity) * dt * part).as_dvec3();

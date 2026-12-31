@@ -440,7 +440,7 @@ impl Rival {
     }
 
     /// When to bite, and when to get out of the way.
-    // fixed: how far around it sees a threat, and how it finds the way out
+    // fixed: how it finds the way out, and when the jaws would arrive
     #[allow(clippy::too_many_arguments)]
     fn strike(
         &mut self,
@@ -455,7 +455,7 @@ impl Rival {
         size: f32,
     ) {
         // It sees that the other one winds up, and gets away some time after that.
-        let threat = old.winds && view.far < 11.0 && view.ahead.angle_between(-view.to) < 0.9;
+        let threat = old.winds && view.far < rules.threat_within && view.ahead.angle_between(-view.to) < rules.threat_angle;
         if threat && self.dodge.is_none() && dragon.fight.snaps() {
             let dodges = self.luck() < rules.dodges_bites;
             self.dodge = Some(if dodges { 0.7 * pace * self.luck() } else { f32::MAX });

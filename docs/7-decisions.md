@@ -37,7 +37,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Two ways to move | Key poses are the default, trained reflexes are one key away. One of them should go in the end | [Flight](2-flight-and-biology.md#how-a-dragon-moves) |
 | Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
-| Needs | Burst, hunger and water exist. Health and growth are open | [Biology](2-flight-and-biology.md#body) |
+| Needs | Burst, hunger, water and health exist. Growth is open | [Biology](2-flight-and-biology.md#body) |
 | Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
 | Drinking | On purpose, with the key for hunting. Swimming alone fills nobody. An empty dial has no effect yet | [Water](2-flight-and-biology.md#water) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |

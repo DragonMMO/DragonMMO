@@ -18,7 +18,7 @@ dragon:TroutLife a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheTroutLife" ;
     dragon:single true ;
-    dragon:fields ( dragon:cruiseSpeed dragon:dartSpeed dragon:dartsSeconds dragon:fishRoom dragon:fishFlee dragon:fishStill dragon:fishUsedSeconds dragon:fishExpect dragon:hidesSeconds dragon:risesEvery dragon:leapsEvery dragon:quietLonger dragon:livelyMorning dragon:livelyEvening ) ;
+    dragon:fields ( dragon:cruiseSpeed dragon:dartSpeed dragon:dartsSeconds dragon:fishRoom dragon:fishFlee dragon:fishStill dragon:fishStillSpeed dragon:fishUsedSeconds dragon:fishExpect dragon:fishWarned dragon:hidesSeconds dragon:risesEvery dragon:leapsEvery dragon:quietLonger dragon:livelyMorning dragon:livelyEvening ) ;
     rdfs:comment "How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer." .
 
 dragon:shoalEast a owl:DatatypeProperty ;
@@ -97,6 +97,12 @@ dragon:fishStill a owl:DatatypeProperty ;
     dragon:unit dragon:Metres ; dragon:moreMeans "trout never quite get used to a dragon" ;
     rdfs:comment "The same for a dragon that has been still for a while." .
 
+dragon:fishStillSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "trout also get used to dragons that move a little" ;
+    rdfs:comment "Slower than this, a dragon counts as still." .
+
 dragon:fishUsedSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:TroutLife ;
     rdfs:range xsd:double ;
@@ -108,6 +114,12 @@ dragon:fishExpect a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon that flies towards them frightens trout earlier" ;
     rdfs:comment "How far ahead they expect a dragon to go on its way." .
+
+dragon:fishWarned a owl:DatatypeProperty ;
+    rdfs:domain dragon:TroutLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "fright runs through a shoal faster" ;
+    rdfs:comment "How likely one that sees no dragon flees too, each time that it notices the fright of another one." .
 
 dragon:hidesSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:TroutLife ;
