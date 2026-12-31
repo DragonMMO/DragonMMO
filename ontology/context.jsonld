@@ -13,6 +13,9 @@
     "actorMass": {
       "@type": "xsd:double"
     },
+    "age": {
+      "@type": "dragon:TargetAge"
+    },
     "ahead": {
       "@type": "xsd:double"
     },
@@ -482,6 +485,9 @@
     "leansMost": {
       "@type": "xsd:double"
     },
+    "least": {
+      "@type": "xsd:double"
+    },
     "leastScale": {
       "@type": "xsd:double"
     },
@@ -542,8 +548,14 @@
     "master": {
       "@type": "xsd:double"
     },
+    "measure": {
+      "@type": "dragon:BalanceMeasure"
+    },
     "moments": {
       "@type": "@id"
+    },
+    "most": {
+      "@type": "xsd:double"
     },
     "mostScale": {
       "@type": "xsd:double"

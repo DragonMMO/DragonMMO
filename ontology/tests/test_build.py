@@ -251,6 +251,9 @@ GAME = {
         lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
         "there must be one SheepKind for each of Ram, Ewe, Lamb",
     ),
+    "a target that nothing can meet": Case(
+        lambda c: c.set("BalanceTarget_RegrowMinutes", least=30.0), "The least that is right is at most the most", "TargetRangeRule"
+    ),
 }
 
 CODE = {
@@ -336,3 +339,10 @@ def test_a_failed_build_writes_nothing(copy: Copy, monkeypatch: pytest.MonkeyPat
     assert cli.build(check_only=False) == 1
     assert "nothing was written" in capsys.readouterr().err
     assert before == {path: path.read_bytes() for path in copy.root.rglob("*") if path.is_file()}
+
+
+def test_what_is_for_tools_stays_out_of_the_game() -> None:
+    files = generate(real())
+    assert "BalanceTarget" in files[rust.TOOL_DEFS] and "balance_targets" in files[rust.TOOLS]
+    for path in (rust.DEFS, rust.GAME, rust.CLIENT_DEFS, rust.CLIENT):
+        assert "BalanceTarget" not in files[path] and "balance_targets" not in files[path]

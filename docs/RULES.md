@@ -33,6 +33,9 @@ What makes it this game. Change these only on purpose.
    - A shape: A slot with a name and a key does something or says what is planned, and an empty slot has none of these. (`SlotRule`)
 11. **One key has one meaning in each situation, and whatever a key can do has a key.**
    - A check: No key does two things in one situation, and every action has a key. (`check_keys`)
+12. **Balance is judged by playing, not by guessing. Whoever changes a number of the game runs `cargo run --release -p sim --example balance -- assets`.** *Why:* Numbers work together, so only a hunt shows how hard hunting is. A target says what is right, and why.
+   - Only a person can judge this, or a part of it.
+   - A shape: The least that is right is at most the most, or nothing could meet the target. (`TargetRangeRule`)
 
 ## The ontology
 

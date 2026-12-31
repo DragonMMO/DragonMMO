@@ -62,6 +62,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | --- | --- | --- | --- | --- |
 | **Age** | [data/world.jsonld](ontology/data/world.jsonld) | 7 | An age that a developer can try, from the youngest to the oldest. | the client |
 | **Aiming** | [data/aiming.jsonld](ontology/data/aiming.jsonld) | 1 | How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this. | choose, breathe |
+| **BalanceTarget** | [data/tools.jsonld](ontology/data/tools.jsonld) | 59 | How much of something is right for the game. The balance runs play the simulation and compare. | code that reads `balance_targets` |
 | **CameraFeel** | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
 | **Diet** | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
@@ -200,6 +201,10 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 
 | File | Folder | What it does |
 | --- | --- | --- |
+| [main.rs](crates/sim/examples/balance/main.rs) | examples/balance | Plays the simulation without a window and measures how well the game is balanced, against targets from the ontology. |
+| [measures.rs](crates/sim/examples/balance/measures.rs) | examples/balance | What is measured, and how. Each measure plays several times, and what differs between the tries is the flock, the side from which the dragon comes, or its heading. |
+| [play.rs](crates/sim/examples/balance/play.rs) | examples/balance | The player of the balance runs. It only knows what a snapshot says, looks somewhere and presses keys, as real ones do. |
+| [targets.rs](crates/sim/examples/balance/targets.rs) | examples/balance | *Generated.* |
 | [main.rs](crates/sim/examples/record/main.rs) | examples/record | Writes down what the simulation does in many scenarios, to see whether a change of the code changed the game. |
 | [play.rs](crates/sim/examples/record/play.rs) | examples/record | Players for the recordings. They only know what a snapshot says, as real ones do. |
 | [scenarios.rs](crates/sim/examples/record/scenarios.rs) | examples/record | What happens in each recording. |
