@@ -32,14 +32,14 @@
       "sourceFile": "crates/sim/src/systems/choose.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:SheepIs", "dragon:Stand", "dragon:Handling", "dragon:Toasted", "dragon:Land"],
       "writes": ["dragon:Hunt"],
-      "uses": ["dragon:Hunting", "dragon:Aiming", "dragon:SheepKind"]
+      "uses": ["dragon:Hunting", "dragon:Aiming", "dragon:FlightFeel", "dragon:SheepKind"]
     },
     {
       "@id": "dragon:System_Fly", "@type": "dragon:System",
       "summary": "Every dragon does what its muscles, the air and the ground make of its wish.",
       "order": 5,
       "sourceFile": "crates/sim/src/systems/fly.rs",
-      "reads": ["dragon:Intent", "dragon:Hunt", "dragon:Needs", "dragon:Land", "dragon:Clock", "dragon:Reflexes", "dragon:Looks"],
+      "reads": ["dragon:Intent", "dragon:Hunt", "dragon:Needs", "dragon:Land", "dragon:Clock", "dragon:Reflexes", "dragon:Moves"],
       "writes": ["dragon:Body"],
       "uses": ["dragon:Diet"]
     },

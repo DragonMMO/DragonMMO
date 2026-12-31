@@ -79,7 +79,7 @@ def parts_of(o: Ontology, classes: Iterable[Class]) -> list[Class]:
 
 
 def said_in_game(f: Field) -> bool:
-    return f.name not in ("summary", "keptFor")
+    return f.name not in ("summary", "keptFor") and not f.for_the_build
 
 
 def rust_type(f: Field) -> str:
@@ -139,7 +139,7 @@ def fingerprint(o: Ontology, client: bool) -> str:
     classes = definitions(o, client)
     text = repr(
         [
-            (c.name, c.single, [(f.name, rust_type(f), f.choices, f.by_each) for f in c.fields.values()])
+            (c.name, c.single, [(f.name, rust_type(f), f.choices, f.by_each) for f in c.fields.values() if said_in_game(f)])
             for c in [*classes, *parts_of(o, classes)]
         ]
     )

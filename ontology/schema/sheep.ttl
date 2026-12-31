@@ -47,6 +47,7 @@ dragon:Roasting a owl:Class ;
     rdfs:comment "How fire turns a sheep into a better meal, and into a worse one." .
 
 dragon:kind a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
     rdfs:domain dragon:SheepKind ;
     rdfs:range dragon:SheepKindName ;
     rdfs:comment "Which one it is." .

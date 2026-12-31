@@ -10,13 +10,9 @@ use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::sheep::{Doing, Kind, Sheep};
 use protocol::{Command, Order};
-use sim::{Land, Numbers, Reflexes, Save, Simulation};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
-
-fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    world::read_text(assets().join("data").join(name)).unwrap()
-}
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
@@ -26,7 +22,7 @@ fn land() -> Land {
     static LAND: OnceLock<Land> = OnceLock::new();
     let land = LAND.get_or_init(|| {
         let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-        Land { trunks: Arc::new(Trunks::new(&island, &read("nature.ron"))), island }
+        Land { trunks: Arc::new(Trunks::new(&island, &world::nature::Nature::read(&assets().join("data")).unwrap())), island }
     });
     land.clone()
 }
@@ -43,9 +39,9 @@ fn pasture(flock: &Flock) -> DVec2 {
 fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
-    let mut numbers = Numbers::read(&assets().join("data")).unwrap();
-    numbers.defs.new_dragon = new_dragon;
-    numbers.defs.flocks = vec![numbers.defs.flocks[number]];
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.new_dragon = new_dragon;
+    numbers.flocks = vec![numbers.flocks[number]];
     Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
 }
 

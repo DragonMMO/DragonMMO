@@ -5,6 +5,7 @@
 //! that swings lands where the hip will be. Hips, back and shoulders move with the same stride, and
 //! neck and tail come after like weights on springs. See [`crate::soar`] for the air.
 
+use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Quat, Vec2, Vec3};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -21,12 +22,6 @@ const TAU: f32 = std::f32::consts::TAU;
 const BACK: usize = WING[0];
 /// When in a gallop all feet are off the ground, below the belly. The body is highest then.
 const GATHERED: f32 = 0.87;
-/// The most that it speeds up and slows down, and that it leans on its feet in a turn, in weights.
-const STARTS: f32 = 0.36;
-const STOPS: f32 = 0.50;
-const CORNERS: f32 = 0.55;
-/// How hard it can stop in front of a rock.
-const HALTS: f32 = 2.0;
 
 /// What walking on key poses remembers from tick to tick.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -117,7 +112,8 @@ impl Tread {
     }
 
     /// Moves the dragon along its way for one tick.
-    fn go(&mut self, dragon: &mut Dragon, anatomy: &Anatomy, manner: &Manner, under: &Under, goal: &Goal, dt: f32) {
+    #[expect(clippy::too_many_arguments)]
+    fn go(&mut self, feel: &FlightFeel, dragon: &mut Dragon, anatomy: &Anatomy, manner: &Manner, under: &Under, goal: &Goal, dt: f32) {
         let (unit, pace, size) = (unit(anatomy), anatomy.pace, anatomy.size);
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
         let wanted = goal.go.with_y(0.0);
@@ -129,7 +125,7 @@ impl Tread {
         let (mut turn, mut fast) = (0.0, 0.0);
         if wanted.length() > 0.05 * unit {
             let off = ahead.cross(wanted).y.atan2(ahead.dot(wanted));
-            let most = (CORNERS * GRAVITY / speed.abs().max(0.1)).min(0.68 * manner.turns / pace);
+            let most = (feel.walk_corners * GRAVITY / speed.abs().max(0.1)).min(0.68 * manner.turns / pace);
             turn = (off * 1.7 * manner.turns / pace).clamp(-most, most);
             // It slows down for tight turns, and up a hill.
             fast = wanted.length() * lerp(0.12, 1.0, smoothstep(-0.1, 0.9, off.cos())) * (1.0 - 0.9 * under.ahead).clamp(0.2, 1.05);
@@ -140,8 +136,8 @@ impl Tread {
         self.turns += (turn - self.turns) * ease(3.0 * manner.turns);
         self.heading = (self.heading + self.turns * dt).rem_euclid(TAU);
 
-        let stops = lerp(STOPS, 0.36, smoothstep(3.0, 1.2, speed / unit));
-        let faster = ((fast - speed) * 1.8 * manner.turns / pace).clamp(-stops * GRAVITY, STARTS * manner.turns * GRAVITY);
+        let stops = lerp(feel.walk_stops, 0.36, smoothstep(3.0, 1.2, speed / unit));
+        let faster = ((fast - speed) * 1.8 * manner.turns / pace).clamp(-stops * GRAVITY, feel.walk_starts * manner.turns * GRAVITY);
         self.faster += (faster - self.faster) * ease(6.0);
         let ahead = self.ahead();
         let aside = (flat - ahead * flat.dot(ahead)) * (1.0 - ease(6.0));
@@ -186,10 +182,10 @@ impl Tread {
     }
 
     /// Stops in time for a wall or a trunk, so that its nose hardly touches it. It can still go along it.
-    fn stop(&mut self, dragon: &mut Dragon, anatomy: &Anatomy, moment: &Moment, around: &impl Around, dt: f32) {
+    fn stop(&mut self, feel: &FlightFeel, dragon: &mut Dragon, anatomy: &Anatomy, moment: &Moment, around: &impl Around, dt: f32) {
         let size = anatomy.size;
         // Whoever sees it too late still doesn't stop at once.
-        let hardest = 2.0 * HALTS * GRAVITY * dt;
+        let hardest = 2.0 * feel.walk_halts * GRAVITY * dt;
         // Ground that is too steep to climb is a wall too.
         let way = dragon.velocity.with_y(0.0);
         if let Some(way) = way.try_normalize() {
@@ -205,7 +201,7 @@ impl Tread {
             });
             let steep = |i: &usize| (rises[i + LONG] - rises[*i]) as f32 > 1.2 * LONG as f32 * step;
             if let Some(i) = (0..rises.len() - LONG).find(steep) {
-                let most = (2.0 * HALTS * i as f32 * step / size).sqrt() * unit(anatomy);
+                let most = (2.0 * feel.walk_halts * i as f32 * step / size).sqrt() * unit(anatomy);
                 let fast = dragon.velocity.dot(way);
                 if fast > most {
                     dragon.velocity -= way * (fast - most).min(hardest);
@@ -223,7 +219,7 @@ impl Tread {
             let level = level.normalize();
             let room = (far + places.point(bump.body, bump.at).dot(out) - bump.radius) / size;
             // As fast as it can still stop, or slowly back.
-            let most = if room > 0.0 { (2.0 * HALTS * room).sqrt() } else { (2.0 * room).max(-0.4) } * unit(anatomy);
+            let most = if room > 0.0 { (2.0 * feel.walk_halts * room).sqrt() } else { (2.0 * room).max(-0.4) } * unit(anatomy);
             let into = -dragon.velocity.dot(level);
             if into > most {
                 dragon.velocity += level * (into - most).min(hardest);
@@ -389,8 +385,8 @@ impl Dragon {
         let manner = poses.manner(anatomy.growth);
         self.crouch(anatomy, goal, dt);
         let under = tread.under(self, anatomy, around);
-        tread.go(self, anatomy, &manner, &under, goal, dt);
-        tread.stop(self, anatomy, &moment, around, dt);
+        tread.go(&poses.feel, self, anatomy, &manner, &under, goal, dt);
+        tread.stop(&poses.feel, self, anatomy, &moment, around, dt);
         tread.show(self, anatomy, poses, &moment, goal, dt);
         let moved = self.velocity * dt;
         self.position += moved.as_dvec3();

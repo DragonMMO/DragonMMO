@@ -14,7 +14,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4};
 use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, SQUARE, Stamp, Tree};
 use world::island::{HALF, Island};
-use world::nature::{Nature, Sort};
+use world::nature::{Nature, Sort, crown};
 
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
@@ -175,7 +175,7 @@ impl Burning {
         let side = (SHELF * WITH_EDGE) as u32;
         let kinds = nature.objects.iter().map(|kind| {
             let pointed = if kind.sort == Sort::Pine { 1.0 } else { 0.0 };
-            Some([kind.height, kind.sort.crown()? * kind.height, pointed])
+            Some([kind.height, crown(kind.sort)? * kind.height, pointed])
         });
         Self {
             pages: gpu.texture("burned pages", [PAGES as u32; 2], F::R16Uint, U::COPY_DST),

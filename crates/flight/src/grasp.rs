@@ -10,6 +10,7 @@
 //! Lengths are in sizes and times in the pace of the dragon, so all sizes hunt alike. Places of paws and
 //! jaws are seen from the chest.
 
+use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -490,18 +491,18 @@ impl Dragon {
 
     /// How hard it is to get something for a dragon that only flies on, where less is better. There is nothing if it
     /// doesn't come close enough.
-    pub fn meets(&self, anatomy: &Anatomy, around: &impl Around, prey: &Prey) -> Option<f32> {
-        let pass = self.pass(anatomy, &self.places(anatomy), around, prey)?;
+    pub fn meets(&self, feel: &FlightFeel, anatomy: &Anatomy, around: &impl Around, prey: &Prey) -> Option<f32> {
+        let pass = self.pass(feel, anatomy, &self.places(anatomy), around, prey)?;
         Some(pass.miss + (pass.deep - pass.best - DIPS).max(0.0) + 0.3 * pass.left / anatomy.pace)
     }
 
-    fn pass(&self, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
+    fn pass(&self, feel: &FlightFeel, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
         if self.mode != Mode::Air {
             None
         } else if prey.falls {
             self.snap(anatomy, places, prey)
         } else {
-            self.sweep(anatomy, places, around, prey)
+            self.sweep(feel, anatomy, places, around, prey)
         }
     }
 
@@ -526,7 +527,7 @@ impl Dragon {
     }
 
     /// Something on the ground comes under its claws.
-    fn sweep(&self, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
+    fn sweep(&self, feel: &FlightFeel, anatomy: &Anatomy, places: &Places, around: &impl Around, prey: &Prey) -> Option<Pass> {
         let (size, pace) = (anatomy.size, anatomy.pace);
         let ahead = Vec3::from(level(places.turn[CHEST]).z_axis * -1.0);
         let right = ahead.cross(Vec3::Y);
@@ -557,7 +558,7 @@ impl Dragon {
         let below = prey.runs(around, pass.left);
         let rises = self.velocity.y + self.grasp.sinks(anatomy);
         let high = chest.y + f64::from(self.grasp.dipped() * size + rises * pass.left);
-        let least = around.floor(below + DVec3::Y * 4.0).height + f64::from(room(self.velocity.length() / unit(anatomy)) * size);
+        let least = around.floor(below + DVec3::Y * 4.0).height + f64::from(room(feel, self.velocity.length() / unit(anatomy)) * size);
         let levels = f64::from(smoothstep(0.5, 2.0, pass.left / pace));
         pass.deep = ((high + (high.max(least) - high) * levels - below.y) / f64::from(size)) as f32;
         // Whoever flies much too high doesn't try.
@@ -611,7 +612,7 @@ impl Dragon {
     /// Sends out a paw or the jaws in time. `open` says whether it wants to catch something, and `prey` what could
     /// be next. On foot this also bends the wish of the player towards that. In the air it leaves the way alone.
     /// Call it in each tick before the dragon moves. Without prey it ends what it began.
-    pub fn hunt(&mut self, anatomy: &Anatomy, around: &impl Around, open: bool, prey: Option<&Prey>, goal: &mut Goal) {
+    pub fn hunt(&mut self, feel: &FlightFeel, anatomy: &Anatomy, around: &impl Around, open: bool, prey: Option<&Prey>, goal: &mut Goal) {
         let dt = TICK as f32;
         self.grasp.tick(anatomy, dt);
         let flies = self.mode == Mode::Air;
@@ -619,7 +620,7 @@ impl Dragon {
         self.grasp.eyes = None;
         let places = self.places(anatomy);
         let prey = prey.filter(|_| open);
-        let pass = prey.and_then(|prey| self.pass(anatomy, &places, around, prey));
+        let pass = prey.and_then(|prey| self.pass(feel, anatomy, &places, around, prey));
         let plan = prey.and_then(|prey| self.strike(anatomy, &places, prey));
         let limb = pass.map(|pass| pass.limb).or(plan.map(|_| Limb::Jaws));
         for (i, job) in self.grasp.jobs.iter_mut().enumerate() {

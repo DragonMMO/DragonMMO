@@ -5,24 +5,25 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use defs::Definitions;
 use flight::Mind;
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
 pub struct World {
     pub land: Land,
     mind: Reflexes,
-    numbers: Numbers,
+    numbers: Definitions,
 }
 
 impl World {
     pub fn read(assets: &Path) -> Result<Self, Box<dyn Error>> {
         let island = Arc::new(Island::load(&assets.join("island"))?);
-        let nature = world::read_text(assets.join("data/nature.ron"))?;
+        let nature = world::nature::Nature::read(&assets.join("data"))?;
         let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        Ok(Self { land, mind, numbers: Numbers::read(&assets.join("data"))? })
+        Ok(Self { land, mind, numbers: Definitions::read(&assets.join("data"))? })
     }
 
     pub fn begin(&self) -> Simulation {
@@ -30,21 +31,21 @@ impl World {
     }
 
     pub fn spray(&self) -> defs::FireBreath {
-        self.numbers.defs.fire_breath
+        self.numbers.fire_breath
     }
 
     /// Some numbers of each feature that can change while the game runs, as F5 does it.
-    pub fn retuned(&self) -> Numbers {
+    pub fn retuned(&self) -> Definitions {
         let mut numbers = self.numbers.clone();
-        numbers.defs.weather.day_minutes = 10.0;
-        numbers.defs.diet.full_belly_minutes = 0.5;
-        numbers.defs.diet.full_drink_minutes = 4.0;
-        numbers.defs.fire_breath.fuel_seconds = 3.0;
-        numbers.defs.fire_breath.refill_seconds = 9.0;
-        numbers.defs.sheep_life.run_speed = 7.0;
-        numbers.defs.sheep_life.flee_metres = 120.0;
-        numbers.defs.roasting.roast_seconds = 0.3;
-        numbers.defs.hunting.eats_after_seconds = 0.2;
+        numbers.weather.day_minutes = 10.0;
+        numbers.diet.full_belly_minutes = 0.5;
+        numbers.diet.full_drink_minutes = 4.0;
+        numbers.fire_breath.fuel_seconds = 3.0;
+        numbers.fire_breath.refill_seconds = 9.0;
+        numbers.sheep_life.run_speed = 7.0;
+        numbers.sheep_life.flee_metres = 120.0;
+        numbers.roasting.roast_seconds = 0.3;
+        numbers.hunting.eats_after_seconds = 0.2;
         numbers
     }
 }

@@ -17,14 +17,25 @@ pub struct Definitions {
     pub fire_breath: FireBreath,
     /// How fire goes on by itself, through grass and trees.
     pub fire_spread: FireSpread,
+    /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
+    /// takes.
+    pub flight_feel: FlightFeel,
     /// A flock and its pasture.
     pub flocks: Vec<Flock>,
     /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
     pub hunting: Hunting,
+    /// One key pose. There is one for each name, in the order of the names.
+    pub key_poses: Vec<KeyPose>,
+    /// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
+    pub lookout_dragons: Vec<LookoutDragon>,
     /// The dragon that a new player gets.
     pub new_dragon: NewDragon,
+    /// A small plant that the renderer scatters around the camera.
+    pub plants: Vec<Plant>,
     /// How fire turns a sheep into a better meal, and into a worse one.
     pub roasting: Roasting,
+    /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
+    pub scenery: Vec<Scenery>,
     /// One kind of sheep. There is one entry for each name, in the order of the names.
     pub sheep_kinds: Vec<SheepKind>,
     /// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
@@ -32,10 +43,14 @@ pub struct Definitions {
     pub sheep_life: SheepLife,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
     pub weather: Weather,
+    /// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.
+    pub wingbeat: Wingbeat,
+    /// How the youngest dragons move, compared with adults. The older one gets, the less of this is left.
+    pub youth: Youth,
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "d84dbb2b7fbe9cd1";
+pub const FINGERPRINT: &str = "94a0493c66b7a251";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -53,6 +68,59 @@ pub enum GroundKind {
 
 impl GroundKind {
     pub const ALL: [Self; 8] = [Self::Grass, Self::Moss, Self::Soil, Self::Mud, Self::Pebbles, Self::Sand, Self::Rock, Self::Earth];
+}
+
+/// The key poses. Code asks for each by its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PoseName {
+    Glide,
+    Slow,
+    Fast,
+    Dive,
+    Stoop,
+    Pull,
+    Brake,
+    Hover,
+    Sinks,
+    Rises,
+    Folded,
+    Ready,
+    Halt,
+}
+
+impl PoseName {
+    pub const ALL: [Self; 13] = [
+        Self::Glide,
+        Self::Slow,
+        Self::Fast,
+        Self::Dive,
+        Self::Stoop,
+        Self::Pull,
+        Self::Brake,
+        Self::Hover,
+        Self::Sinks,
+        Self::Rises,
+        Self::Folded,
+        Self::Ready,
+        Self::Halt,
+    ];
+}
+
+/// Kinds of trees and rocks. Grand are giants that stand above the forest, Dead have no leaves, and Cliff are walls
+/// that stand in front of steep land.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum SceneryKind {
+    Grand,
+    Pine,
+    Broadleaf,
+    Young,
+    Dead,
+    Rock,
+    Cliff,
+}
+
+impl SceneryKind {
+    pub const ALL: [Self; 7] = [Self::Grand, Self::Pine, Self::Broadleaf, Self::Young, Self::Dead, Self::Rock, Self::Cliff];
 }
 
 /// The kinds of sheep. Saves and messages know them by their place in this list.
@@ -255,6 +323,131 @@ pub struct FireSpread {
     pub drop_turns: u32,
 }
 
+/// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
+/// takes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct FlightFeel {
+    /// How fast a dragon flies level. In Speeds: the dragon's own speed, so the same number fits every age. An adult's
+    /// is 4.1 m/s. With more of it, dragons fly faster.
+    pub level_speed: f32,
+    /// How many times as fast with all its strength. With more of it, strength makes dragons faster in level flight.
+    pub sprint: f32,
+    /// The fastest dive. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s.
+    /// With more of it, dives are faster.
+    pub dive_speed: f32,
+    /// The fastest dive with all its strength. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dives with strength are faster.
+    pub stoop_speed: f32,
+    /// How fast it goes to the side while it stands in the air. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, dragons slip to the side faster while they stand in the
+    /// air.
+    pub drift_speed: f32,
+    /// How fast it goes back. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1
+    /// m/s. With more of it, dragons fly backwards faster.
+    pub back_speed: f32,
+    /// How fast an adult rises. Small ones are quicker for their size. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, dragons rise faster.
+    pub rise_speed: f32,
+    /// How many times as fast it rises and sinks with all its strength. With more of it, strength makes dragons rise
+    /// faster.
+    pub rise_sprint: f32,
+    /// How fast it sinks straight down. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dragons go down faster.
+    pub sink_speed: f32,
+    /// How much slower it wants to be at any moment without a key. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, dragons stop sooner without a key.
+    pub coasts: f32,
+    /// How much slower it wants to be at any moment with the brakes, and to land. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons stop sooner with the brakes.
+    pub brakes_to: f32,
+    /// How much slower it wants to be at any moment when it is only faster than it can fly level. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, speed from a dive
+    /// is lost sooner.
+    pub bleeds: f32,
+    /// How fast it goes down between trees. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dragons go down between trees faster.
+    pub threads_speed: f32,
+    /// The steepest way down. With more of it, dives are steeper.
+    pub steepest_dive: f32,
+    /// The steepest way up. With more of it, climbs are steeper.
+    pub steepest_climb: f32,
+    /// How far above the ground its wings need to be to beat. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, dragons stay higher above the ground.
+    pub beat_room: f32,
+    /// From how far above the ground on it gets ready to land. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, landings begin higher up.
+    pub lands_below: f32,
+    /// How fast it still goes ahead when it touches the ground. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, dragons run on after a landing.
+    pub touches_ahead: f32,
+    /// How fast it still goes down when it touches the ground. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, landings are harder.
+    pub touches_down: f32,
+    /// How hard it catches its fall before that. With more of it, dragons brake later and harder before they land.
+    pub catches_fall: f32,
+    /// How high its shoulders are when it stands. In Sizes: lengths of the dragon's trunk, so the same number fits
+    /// every age. An adult's is 1.7 m. With more of it, dragons catch their fall higher up.
+    pub stands_high: f32,
+    /// How long its wings need to begin with that. In Paces: the dragon's own time, so the same number fits every age.
+    /// An adult's is 0.42 s, and small ones are quicker. With more of it, dragons begin to catch their fall earlier.
+    pub catches_early: f32,
+    /// How hard it gets faster. With more of it, dragons get faster sooner.
+    pub pushes: f32,
+    /// How hard it brakes. With more of it, dragons brake harder.
+    pub brakes_hard: f32,
+    /// How hard its path bends. With more of it, dragons turn tighter at usual speeds.
+    pub turns_hard: f32,
+    /// How hard its path bends in a fast dive and after it. No animal of this size could hold that. With more of it,
+    /// dragons pull out of a dive tighter.
+    pub pulls_out: f32,
+    /// The most that it bends for each unit of its speed, so that the slow don't spin around. With more of it, slow
+    /// dragons turn tighter.
+    pub bends_by_speed: f32,
+    /// How hard its path bends down. With more of it, dragons go into a gentle dive faster.
+    pub drops_down: f32,
+    /// How hard its path bends down when it throws itself into a dive. With more of it, dragons throw themselves into a
+    /// steep dive faster.
+    pub throws_down: f32,
+    /// How hard it starts to go down while it stands in the air. Its wings push it down too. With more of it, dragons
+    /// begin to go down faster.
+    pub falls_hard: f32,
+    /// How hard it starts to go up while it stands in the air. With more of it, dragons begin to rise faster.
+    pub rises_hard: f32,
+    /// The steepest lean in a turn. With more of it, dragons lean over more in turns.
+    pub leans_most: f32,
+    /// The steepest lean in and after a fast dive. With more of it, dragons lean over more in fast turns.
+    pub banks_most: f32,
+    /// How fast it turns around while it stands in the air, in its own time. With more of it, dragons turn around
+    /// faster while they stand in the air.
+    pub spins: f32,
+    /// Below this speed it stands in the air. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, dragons hang below their wings up to a higher speed.
+    pub hangs_below: f32,
+    /// Above this speed it flies. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is
+    /// 4.1 m/s. With more of it, dragons need more speed to fly with their body level.
+    pub flies_above: f32,
+    /// How far below its shoulders nothing should be when it pulls out of a dive. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons pull out of dives higher
+    /// above the ground.
+    pub dive_margin: f32,
+    /// The same when it isn't in a dive. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
+    /// adult's is 1.7 m. With more of it, dragons keep higher above ground and trees.
+    pub near_margin: f32,
+    /// The same when the player wants to go down. In Sizes: lengths of the dragon's trunk, so the same number fits
+    /// every age. An adult's is 1.7 m. With more of it, dragons stay higher although the player goes down.
+    pub low_margin: f32,
+    /// The most that it speeds up on the ground. With more of it, dragons start to run faster.
+    pub walk_starts: f32,
+    /// The most that it slows down on the ground. With more of it, dragons stop sooner on the ground.
+    pub walk_stops: f32,
+    /// The most that it leans on its feet in a turn. With more of it, dragons run around corners faster.
+    pub walk_corners: f32,
+    /// How hard it can stop in front of a rock. With more of it, dragons stop shorter in front of rocks.
+    pub walk_halts: f32,
+}
+
 /// A flock and its pasture.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -322,6 +515,54 @@ pub struct Hunting {
     pub toss_pause: f32,
 }
 
+/// One key pose. There is one for each name, in the order of the names.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct KeyPose {
+    /// How the dragon holds itself.
+    pub wings: WingPose,
+}
+
+/// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct LookoutDragon {
+    /// What tools and tests call it.
+    pub actor_name: String,
+    /// Whether it is female, which only shows.
+    pub female: bool,
+    /// How heavy one of its age is. That says how old it looks. With more of it, it looks older.
+    pub actor_mass: f32,
+    /// How large it is, compared with one of that weight in the game. With more of it, it is drawn larger.
+    pub drawn_size: f32,
+    /// Where the middle between its feet is. With more of it, it stands farther to the east.
+    pub east: f64,
+    /// Where the middle between its feet is. With more of it, it stands farther to the south.
+    pub south: f64,
+    /// Where it looks: north at 0, and east at 90. With more of it, it looks farther to the right.
+    pub heading: f32,
+    /// How far its hips are lowered, from standing to lying on the ground. With more of it, it lies down more.
+    pub lowered: f32,
+    /// How its hips lean. Up is with the nose, and only right counts besides.
+    pub hips: Bend,
+    /// How its chest bends against the hips.
+    pub chest: Bend,
+    /// The lower and the upper half of its neck.
+    pub neck: [Bend; 2],
+    /// How its head is turned.
+    pub head: Bend,
+    /// How wide its mouth is open. With more of it, its mouth is open wider.
+    pub mouth_open: f32,
+    /// Four parts of its tail, from the root on.
+    pub tail_parts: [Bend; 4],
+    /// The right and the left wing. Nose, tail and legs do nothing here.
+    pub both_wings: [WingPose; 2],
+    /// Front right, front left, hind right and hind left.
+    pub paws: [PawPlace; 4],
+}
+
 /// The dragon that a new player gets.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -332,6 +573,23 @@ pub struct NewDragon {
     pub new_mass: f32,
     /// Where on the island it appears. An adult doesn't fit into the nest.
     pub appears_at: String,
+}
+
+/// A small plant that the renderer scatters around the camera.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Plant {
+    /// Its file in assets/models, without the ending.
+    pub model: String,
+    /// How many of the shapes in its file are used. With more of it, its plants look less alike.
+    pub variants: u32,
+    /// How likely it grows on each kind of ground. With more of it, more of it grows there.
+    pub likes: [f32; 8],
+    /// How large its smallest ones are, compared with the model. With more of it, its smallest ones are larger.
+    pub least_scale: f32,
+    /// How large its largest ones are, compared with the model. With more of it, its largest ones are larger.
+    pub most_scale: f32,
 }
 
 /// How fire turns a sheep into a better meal, and into a worse one.
@@ -355,13 +613,27 @@ pub struct Roasting {
     pub dies_at: f32,
 }
 
+/// A tree or a rock that the tools place one by one. The files of the island know it by its number.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Scenery {
+    /// Its file in assets/models, without the ending.
+    pub model: String,
+    /// What kind of thing it is.
+    pub sort: SceneryKind,
+    /// How high it is at full scale. With more of it, it is taller.
+    pub height: f32,
+    /// How far from its middle it is solid: a trunk just above its roots, or a rock. With more of it, dragons bump into
+    /// it from farther away.
+    pub radius: f32,
+}
+
 /// One kind of sheep. There is one entry for each name, in the order of the names.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct SheepKind {
-    /// Which one it is.
-    pub kind: SheepKindName,
     /// How heavy it is, which is how much meat it has. With more of it, it fills a dragon more.
     pub sheep_mass: f32,
     /// How fast it walks, compared with a ewe. With more of it, it walks faster than others.
@@ -496,6 +768,114 @@ pub struct Weather {
     pub day_minutes: f32,
 }
 
+/// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Wingbeat {
+    /// What it goes through, in the order of time.
+    pub moments: Vec<BeatMoment>,
+    /// When the wings pass the glide on their way up. With more of it, gentle beats begin later in the upstroke.
+    pub passes_at: f32,
+    /// How far wings bend up when they carry twice the weight. With more of it, wings bend more under load.
+    pub gives: f32,
+    /// How far the body rises and falls in a strong beat. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, the body rises and falls more with each beat.
+    pub heaves: f32,
+}
+
+/// How the youngest dragons move, compared with adults. The older one gets, the less of this is left.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Youth {
+    /// How many steps they take, compared with an adult of their size. With more of it, the young take quicker steps.
+    pub steps_faster: f32,
+    /// How high their feet go. With more of it, the young lift their feet higher.
+    pub lifts_feet: f32,
+    /// How long their feet stand in each stride. With more of it, the feet of the young stay on the ground for longer.
+    pub stands_longer: f32,
+    /// How far hips, back and tail swing with their steps. With more of it, hips, back and tail of the young swing
+    /// more.
+    pub sways: f32,
+    /// How quickly they turn and start on the ground. With more of it, the young turn and start quicker on the ground.
+    pub turns_faster: f32,
+    /// How far their body springs up and down in a trot. Adults don't. In Sizes: lengths of the dragon's trunk, so the
+    /// same number fits every age. An adult's is 1.7 m. With more of it, the young bounce more in a trot.
+    pub springs: f32,
+    /// How much higher they hold neck and tail on the ground. With more of it, the young hold head and tail higher.
+    pub holds_higher: f32,
+    /// How much they look around and fidget when they stand. Adults don't. With more of it, the young look around more
+    /// when they stand.
+    pub looks_around: f32,
+    /// How many wingbeats they make. With more of it, the young beat their wings faster.
+    pub beats_faster: f32,
+    /// How far their body rises with each beat. With more of it, the body of the young bounces more with each beat.
+    pub heaves_more: f32,
+    /// How quickly they lean into a turn. With more of it, the young lean into turns quicker.
+    pub rolls_faster: f32,
+}
+
+/// A moment of a wingbeat.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BeatMoment {
+    /// How much of the beat is over. The highest point is at the start. With more of it, it comes later in the beat.
+    pub at: f32,
+    /// How the dragon holds itself.
+    pub wings: WingPose,
+}
+
+/// How something bends away from where it is at rest.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bend {
+    /// How far it bends up. With more of it, it bends up more.
+    pub raised: f32,
+    /// How far it bends to the right. With more of it, it bends to the right more.
+    pub right: f32,
+    /// How far it rolls to the right. With more of it, it rolls to the right more.
+    pub rolled: f32,
+}
+
+/// Where a paw is, compared with its usual place, for a dragon of the size of the model.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PawPlace {
+    /// How far to the right it is. With more of it, the paw stands farther to the right.
+    pub to_the_right: f32,
+    /// How far ahead it is. With more of it, the paw stands farther ahead.
+    pub ahead: f32,
+    /// How far above the ground it is. With more of it, the paw is lifted higher.
+    pub above_ground: f32,
+}
+
+/// How a flying dragon holds its wings and its body. Whatever is left out is at rest.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WingPose {
+    /// How far the arms point above the horizon. With more of it, the arms point higher.
+    pub up: f32,
+    /// How far the arms sweep back. Less than nothing reaches ahead. With more of it, the arms sweep farther back.
+    pub back: f32,
+    /// How far the front edge of the arm is turned up. With more of it, the front edge of the wing is turned up more.
+    pub pitch: f32,
+    /// The same for the tip, on top of pitch. With more of it, the tip of the wing is turned up more.
+    pub tip: f32,
+    /// How far the hand bends up from the arm. With more of it, the hand bends up more.
+    pub hand: f32,
+    /// How far the elbow is open. With more of it, the elbow is more open.
+    pub elbow: f32,
+    /// How far the fingers are open. With more of it, the wing is wider.
+    pub open: f32,
+    /// How far the nose points above the way it flies. With more of it, the nose points higher.
+    pub nose: f32,
+    /// How far the tail bends up. With more of it, the tail bends up more.
+    pub tail: f32,
+    /// How far the legs hang out. With more of it, the legs hang out farther.
+    pub legs: f32,
+}
+
 #[cfg(feature = "ecs")]
 impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
@@ -505,12 +885,19 @@ impl Definitions {
         world.insert_resource(self.diet);
         world.insert_resource(self.fire_breath);
         world.insert_resource(self.fire_spread);
+        world.insert_resource(self.flight_feel);
         world.insert_resource(crate::Every(self.flocks.clone()));
         world.insert_resource(self.hunting);
+        world.insert_resource(crate::Every(self.key_poses.clone()));
+        world.insert_resource(crate::Every(self.lookout_dragons.clone()));
         world.insert_resource(self.new_dragon.clone());
+        world.insert_resource(crate::Every(self.plants.clone()));
         world.insert_resource(self.roasting);
+        world.insert_resource(crate::Every(self.scenery.clone()));
         world.insert_resource(crate::Every(self.sheep_kinds.clone()));
         world.insert_resource(self.sheep_life);
         world.insert_resource(self.weather);
+        world.insert_resource(self.wingbeat.clone());
+        world.insert_resource(self.youth);
     }
 }

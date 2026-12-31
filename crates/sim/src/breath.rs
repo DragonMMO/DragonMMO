@@ -217,7 +217,7 @@ mod tests {
     use std::path::Path;
     use std::sync::{Arc, OnceLock};
 
-    use defs::NewDragon;
+    use defs::{Definitions, NewDragon};
     use dragon_core::PlayerId;
     use flight::Mind;
     use flight::anatomy::{ADULT, HATCHLING};
@@ -227,7 +227,7 @@ mod tests {
     use world::trunks::Trunks;
 
     use super::*;
-    use crate::{Numbers, Reflexes, Simulation};
+    use crate::{Reflexes, Simulation};
 
     #[test]
     fn the_jet_stays_near_where_the_head_points() {
@@ -252,7 +252,7 @@ mod tests {
         static LAND: OnceLock<Land> = OnceLock::new();
         let read = || {
             let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
-            let nature: Nature = world::read_text(assets().join("data/nature.ron")).unwrap();
+            let nature = Nature::read(&assets().join("data")).unwrap();
             Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
         };
         LAND.get_or_init(read).clone()
@@ -268,9 +268,9 @@ mod tests {
     fn simulation(mass: f32, at: DVec3) -> Simulation {
         let data = assets().join("data");
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
-        let mut numbers = Numbers::read(&data).unwrap();
-        numbers.defs.flocks.clear();
-        numbers.defs.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
+        let mut numbers = Definitions::read(&data).unwrap();
+        numbers.flocks.clear();
+        numbers.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let mut sim = Simulation::new(land(), mind, numbers);
         sim.step(&[order(Command::Join), order(Command::Move(at))]);
         sim

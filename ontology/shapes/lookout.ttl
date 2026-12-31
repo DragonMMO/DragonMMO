@@ -1,0 +1,46 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The family of dragons that stands at the lookout and only breathes.
+
+dragon:BendShape a sh:NodeShape ;
+    sh:targetClass dragon:Bend ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:raised ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:right ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rolled ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] .
+
+dragon:PawPlaceShape a sh:NodeShape ;
+    sh:targetClass dragon:PawPlace ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:toTheRight ; sh:datatype xsd:double ; sh:minInclusive -5.0 ; sh:maxInclusive 5.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:ahead ; sh:datatype xsd:double ; sh:minInclusive -5.0 ; sh:maxInclusive 5.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:aboveGround ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 5.0 ; sh:maxCount 1 ] .
+
+dragon:LookoutDragonShape a sh:NodeShape ;
+    sh:targetClass dragon:LookoutDragon ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:actorName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:female ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:actorMass ; sh:datatype xsd:double ; sh:minInclusive 20.0 ; sh:maxInclusive 10000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:drawnSize ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:east ; sh:datatype xsd:double ; sh:minInclusive -8192.0 ; sh:maxInclusive 8192.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:south ; sh:datatype xsd:double ; sh:minInclusive -8192.0 ; sh:maxInclusive 8192.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:heading ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:lowered ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:hips ; sh:class dragon:Bend ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:chest ; sh:class dragon:Bend ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:neck ; sh:class dragon:Bend ; sh:minCount 2 ; sh:maxCount 2 ] ;
+    sh:property [ sh:path dragon:head ; sh:class dragon:Bend ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:mouthOpen ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:tailParts ; sh:class dragon:Bend ; sh:minCount 4 ; sh:maxCount 4 ] ;
+    sh:property [ sh:path dragon:bothWings ; sh:class dragon:WingPose ; sh:minCount 2 ; sh:maxCount 2 ] ;
+    sh:property [ sh:path dragon:paws ; sh:class dragon:PawPlace ; sh:minCount 4 ; sh:maxCount 4 ] .

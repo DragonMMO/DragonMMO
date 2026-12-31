@@ -296,8 +296,9 @@ dragon:Land a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten
 dragon:Reflexes a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Reflexes" ;
     dragon:because "They are the weights of a small network that learned to fly." ;
     rdfs:comment "What dragons learned about flying. Nothing changes it." .
-dragon:Looks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Looks" ;
-    dragon:because "It isn't converted yet." ; rdfs:comment "The key poses." .
+dragon:Moves a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Moves" ;
+    dragon:because "Flight wants the key poses by their names, and not as a list. It is made of KeyPose, Wingbeat, Youth and FlightFeel." ;
+    rdfs:comment "The key poses and the feel of flight. Only new numbers change it." .
 dragon:Meals a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:eaten ) ;

@@ -13,7 +13,7 @@ from .rust import CLIENT_DEFS, COMPONENTS, CONTRACTS, DEFS, SCHEDULE, definition
 
 GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS}
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
-CONVERTED = ("crates/sim/src/",)
+CONVERTED = ("crates/sim/src/", "crates/flight/src/helm.rs")
 # These say nothing on their own: nothing, all, half and twice.
 PLAIN = {0.0, 0.5, 1.0, 2.0}
 # What sim must never know, or it would no longer run without a window.

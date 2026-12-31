@@ -40,7 +40,7 @@ impl Trial {
     }
 
     fn tick(&mut self, around: &Plain, steer: Steer) {
-        let goal = steer.goal(&self.dragon, &self.anatomy);
+        let goal = steer.plan(&self.dragon, &self.anatomy).0;
         if self.dragon.mode == Mode::Air && self.ticks.is_multiple_of(2) {
             self.mind.decide(&mut self.dragon, &self.anatomy, &goal);
         }

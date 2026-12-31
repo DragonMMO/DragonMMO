@@ -1,0 +1,65 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What a dragon looks like at the moments that matter. Everything between them is blended.
+
+dragon:WingPoseShape a sh:NodeShape ;
+    sh:targetClass dragon:WingPose ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:up ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:back ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:pitch ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:tip ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:hand ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:elbow ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:open ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:nose ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:tail ; sh:datatype xsd:double ; sh:minInclusive -180.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:legs ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ] .
+
+dragon:KeyPoseShape a sh:NodeShape ;
+    sh:targetClass dragon:KeyPose ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:poseName ; sh:datatype dragon:PoseName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:wings ; sh:class dragon:WingPose ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:BeatMomentShape a sh:NodeShape ;
+    sh:targetClass dragon:BeatMoment ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:at ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 0.999 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:wings ; sh:class dragon:WingPose ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:WingbeatShape a sh:NodeShape ;
+    sh:targetClass dragon:Wingbeat ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:moments ; sh:class dragon:BeatMoment ; sh:minCount 3 ] ;
+    sh:property [ sh:path dragon:passesAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:gives ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 90.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:heaves ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:YouthShape a sh:NodeShape ;
+    sh:targetClass dragon:Youth ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:stepsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.2 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:liftsFeet ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:standsLonger ; sh:datatype xsd:double ; sh:minInclusive 0.2 ; sh:maxInclusive 1.4 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sways ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:turnsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:springs ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:holdsHigher ; sh:datatype xsd:double ; sh:minInclusive -45.0 ; sh:maxInclusive 90.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:looksAround ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:beatsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.2 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:heavesMore ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rollsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] .

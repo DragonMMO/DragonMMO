@@ -11,8 +11,8 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 1 | [obey](crates/sim/src/systems/obey.rs) | Follows what the players sent since the last tick. |  |
 | 2 | [pass_time](crates/sim/src/systems/pass_time.rs) | A tick passes, and the day goes on. | **changes** Clock; **numbers of** Weather |
 | 3 | [live](crates/sim/src/systems/live.rs) | Food and water run low, and fresh water fills up who swims in it. | **reads** Intent, Body, BreathReserve, Land; **changes** Needs; **numbers of** Diet |
-| 4 | [choose](crates/sim/src/systems/choose.rs) | Every dragon looks for something to catch. | **reads** Id, Intent, Body, SheepIs, Stand, Handling, Toasted, Land; **changes** Hunt; **numbers of** Hunting, Aiming, SheepKind |
-| 5 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Intent, Hunt, Needs, Land, Clock, Reflexes, Looks; **changes** Body; **numbers of** Diet |
+| 4 | [choose](crates/sim/src/systems/choose.rs) | Every dragon looks for something to catch. | **reads** Id, Intent, Body, SheepIs, Stand, Handling, Toasted, Land; **changes** Hunt; **numbers of** Hunting, Aiming, FlightFeel, SheepKind |
+| 5 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Intent, Hunt, Needs, Land, Clock, Reflexes, Moves; **changes** Body; **numbers of** Diet |
 | 6 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire, or get their reserve back. | **reads** Intent, Body, Hunt, Land; **changes** BreathReserve; **numbers of** FireBreath, Aiming |
 | 7 | [spray](crates/sim/src/systems/spray.rs) | Drops of fire leave the mouth, fly, and slide over what they hit. | **reads** Body, BreathReserve, Land; **changes** Jet; **numbers of** FireBreath |
 | 8 | [burn](crates/sim/src/systems/burn.rs) | Drops of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Jet, Land, Clock; **changes** Burning; **numbers of** FireSpread |
@@ -48,8 +48,8 @@ Who reads and changes the state of the game. Saves and snapshots read it too.
 | **Burning** | the world | What burns, what has burned, and what will. | burn | roast, think |
 | **Clock** | the world | How long the world has existed. | pass_time | fly, burn, roast, think, walk, restock |
 | **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | live, choose, fly, breathe, spray, burn, roast, think, walk, fall, grab, restock |
-| **Looks** | the world | The key poses. | nobody | fly |
 | **Meals** | the world | What dragons swallowed in this tick. Empty between ticks, so no save has it. | grab, digest | nobody else |
+| **Moves** | the world | The key poses and the feel of flight. Only new numbers change it. | nobody | fly |
 | **NextId** | the world | The id of the next entity. None is ever used twice. | restock | nobody else |
 | **Orders** | the world | What the players sent since the last tick. | nobody | nobody else |
 | **Reflexes** | the world | What dragons learned about flying. Nothing changes it. | nobody | fly |
@@ -65,15 +65,22 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **Diet** | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **FireBreath** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time. | breathe, spray, roast |
 | **FireSpread** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | How fire goes on by itself, through grass and trees. | burn |
+| **FlightFeel** | [data/dragon/flight.jsonld](ontology/data/dragon/flight.jsonld) | 1 | What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it takes. | choose |
 | **Flock** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 5 | A flock and its pasture. *How many sheep there are only counts when a world begins.* | think, walk, restock |
 | **Hunting** | [data/dragon/hunt.jsonld](ontology/data/dragon/hunt.jsonld) | 1 | Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size. | choose, grab |
+| **KeyPose** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 13 | One key pose. There is one for each name, in the order of the names. | code that reads `key_poses` |
+| **LookoutDragon** | [data/lookout.jsonld](ontology/data/lookout.jsonld) | 5 | A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut. | code that reads `lookout_dragons` |
 | **NewDragon** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The dragon that a new player gets. | code that reads `new_dragon` |
 | **Place** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | A place of the island that has a name. The tools that make the island say where it is. | the build |
+| **Plant** | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 8 | A small plant that the renderer scatters around the camera. *Plants go to the graphics card once.* | code that reads `plants` |
 | **Roasting** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | How fire turns a sheep into a better meal, and into a worse one. | roast |
 | **SaveFormat** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | How saves are written. | the build |
+| **Scenery** | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 32 | A tree or a rock that the tools place one by one. The files of the island know it by its number. *The island is loaded once.* | code that reads `scenery` |
 | **SheepKind** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 3 | One kind of sheep. There is one entry for each name, in the order of the names. | choose, walk, grab |
 | **SheepLife** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may come closer, and faster ones seem nearer. | think, walk, restock |
 | **Weather** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon. | pass_time |
+| **Wingbeat** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 1 | A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first. | code that reads `wingbeat` |
+| **Youth** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 1 | How the youngest dragons move, compared with adults. The older one gets, the less of this is left. | code that reads `youth` |
 
 ## Every file
 
@@ -130,7 +137,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [mind.rs](crates/flight/src/mind.rs) | src | The reflexes that fly a dragon: a small network that learned it by trying. See the `trainer` crate. |
 | [pilot.rs](crates/flight/src/pilot.rs) | src | Turns simple wishes, such as "there" and "harder", into something a dragon can do right now. |
 | [pose.rs](crates/flight/src/pose.rs) | src | What others see of a dragon: how it is placed and bent, and nothing of what it feels or wants. |
-| [poses.rs](crates/flight/src/poses.rs) | src | Key poses: what a dragon looks like at the moments that matter, such as the lowest point of a wingbeat or a steep dive. They come from `assets/data/poses.ron`, and everything between them is blended. |
+| [poses.rs](crates/flight/src/poses.rs) | src | Key poses: what a dragon looks like at the moments that matter, such as the lowest point of a wingbeat or a steep dive. They come from the ontology, and everything between them is blended. |
 | [soar.rs](crates/flight/src/soar.rs) | src | Flight on key poses. |
 | [tread.rs](crates/flight/src/tread.rs) | src | Walking on key poses. |
 | [tree.rs](crates/flight/src/tree.rs) | src | Motion of bodies that hang on each other by hinges, after Featherstone's articulated body method. |
@@ -171,7 +178,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 
 | File | Folder | What it does |
 | --- | --- | --- |
-| [cast.rs](crates/rig/src/cast.rs) | src | Dragons that nobody steers, such as the family at the lookout. `assets/data/lookout.ron` says where each one stands and how it holds itself. |
+| [cast.rs](crates/rig/src/cast.rs) | src | Dragons that nobody steers, such as the family at the lookout. The ontology says where each one stands and how it holds itself. |
 | [legs.rs](crates/rig/src/legs.rs) | src | Legs: they reach for their feet, and paws roll over their toes. |
 | [lib.rs](crates/rig/src/lib.rs) | src | Puts the model of a dragon on the body that the simulation moves. |
 | [limp.rs](crates/rig/src/limp.rs) | src | A sheep that hangs in a paw or in jaws, falls, or lies somewhere: nothing carries it, so neck and legs give way. They swing after the trunk, one part after the other. |
@@ -198,7 +205,6 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [hunt.rs](crates/sim/src/hunt.rs) | src | Dragons catch sheep, carry them, toss them and eat them, raw or toasted. |
 | [lib.rs](crates/sim/src/lib.rs) | src | The simulation: what is true in the world. It needs no window and no graphics card, and it does not know which dragon belongs to whoever is watching. |
 | [needs.rs](crates/sim/src/needs.rs) | src | Food and water. Hunger slows recovery. |
-| [numbers.rs](crates/sim/src/numbers.rs) | src | All numbers from `assets/data` that the simulation needs. |
 | [place.rs](crates/sim/src/place.rs) | src | What a dragon feels of the island around it. |
 | [save.rs](crates/sim/src/save.rs) | src | Saves hold the whole state of a simulation, and a version for when that changes. What belongs to it is in the ontology: the components of each kind of entity, and what is saved of the world. |
 | [schedule.rs](crates/sim/src/schedule.rs) | src | *Generated.* |
@@ -274,7 +280,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [island.rs](crates/world/src/island.rs) | src | The whole island in memory, put together from its tiles. |
 | [lib.rs](crates/world/src/lib.rs) | src | The island as data: terrain tiles, weather, and the formats of models and textures. |
 | [model.rs](crates/world/src/model.rs) | src | Trees, rocks and small plants. A file starts with a short description, and raw arrays follow, so even large ones load at once. |
-| [nature.rs](crates/world/src/nature.rs) | src | The lists of trees, rocks and ground plants, from `assets/data/nature.ron`. |
+| [nature.rs](crates/world/src/nature.rs) | src | Trees, rocks and ground plants. The ontology lists them. |
 | [nets.rs](crates/world/src/nets.rs) | src | Makes meshes from functions that say how far a point is from a surface. |
 | [noise.rs](crates/world/src/noise.rs) | src | Noise that is the same on every PC, for making the land and for things scattered at run time. |
 | [packs.rs](crates/world/src/packs.rs) | src | The large assets aren't in Git. They come as packs, and the list of packs that fit this version of the code is in `assets/packs.ron`. |

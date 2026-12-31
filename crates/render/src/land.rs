@@ -7,7 +7,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4, Vec4Swizzles};
 use rayon::prelude::*;
 use world::island::{GROUND_SIDE, HALF, Island, SIDE, SIZE};
-use world::nature::{Nature, Sort};
+use world::nature::{Nature, Sort, crown};
 
 use crate::gpu::{Gpu, Texture};
 
@@ -315,7 +315,7 @@ fn cover(island: &Island, nature: &Nature) -> Vec<[u8; 4]> {
     let cell = SIZE as f32 / CANOPY as f32;
     for object in &island.objects {
         let kind = &nature.objects[usize::from(object.kind)];
-        let Some(wide) = kind.sort.crown() else { continue };
+        let Some(wide) = crown(kind.sort) else { continue };
         let share = match kind.sort {
             Sort::Grand => 0.75,
             Sort::Pine => 0.62,

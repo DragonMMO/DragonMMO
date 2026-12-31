@@ -1,7 +1,7 @@
 //! Every dragon looks for something to catch.
 
 use bevy_ecs::prelude::*;
-use defs::{Aiming, Every, Hunting, SheepKind};
+use defs::{Aiming, Every, FlightFeel, Hunting, SheepKind};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, TICK, smoothstep};
 use flight::{Limb, Mode, Style};
@@ -13,7 +13,7 @@ use crate::place::Place;
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (rules, aiming, kinds, land): (Res<Hunting>, Res<Aiming>, Res<Every<SheepKind>>, Res<Land>),
+    (rules, aiming, feel, kinds, land): (Res<Hunting>, Res<Aiming>, Res<FlightFeel>, Res<Every<SheepKind>>, Res<Land>),
     sheep: Query<(&Id, &SheepIs, &Stand, &Handling, &Toasted)>,
     mut dragons: Query<(&Id, &Intent, &Body, &mut Hunt)>,
 ) {
@@ -102,7 +102,7 @@ pub(crate) fn run(
                 }
                 let prey = sheep.prey(&land, &kinds);
                 let again = if reaches && hunt.prey == Some(id) { 1.0 } else { 0.0 };
-                dragon.meets(anatomy, &place, &prey).map(|cost| (cost - again, id, prey))
+                dragon.meets(&feel, anatomy, &place, &prey).map(|cost| (cost - again, id, prey))
             });
             if let Some((_, id, prey)) = meets.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) {
                 (hunt.prey, hunt.aim) = (Some(id), Some(prey));

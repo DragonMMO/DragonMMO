@@ -17,7 +17,6 @@ mod contract;
 mod contracts;
 mod hunt;
 mod needs;
-mod numbers;
 mod place;
 mod save;
 mod schedule;
@@ -27,7 +26,7 @@ mod systems;
 use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
-use defs::FireBreath;
+use defs::{Definitions, FireBreath};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::{Mind, Mode, Poses};
 use protocol::{Order, Snapshot};
@@ -38,16 +37,15 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{BreathReserve, Burning, Clock, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity, SheepIs, Stand, Toasted};
-pub use numbers::Numbers;
 pub use save::{Save, SaveError};
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
 #[derive(Clone, Resource)]
 pub struct Reflexes(pub Arc<Mind>);
 
-/// What dragons look like in the air, from `assets/data/poses.ron`.
+/// The key poses and the feel of flight, as the `flight` crate wants them.
 #[derive(Resource)]
-struct Looks(Poses);
+struct Moves(Poses);
 
 /// The land and its trees. They never change, so many simulations can share them.
 #[derive(Clone, Resource)]
@@ -78,10 +76,10 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn new(land: Land, reflexes: Reflexes, numbers: Numbers) -> Self {
+    pub fn new(land: Land, reflexes: Reflexes, defs: Definitions) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
-        world.insert_resource(Clock { tick: 0, hour: numbers.defs.weather.begins_at_hour.into() });
+        world.insert_resource(Clock { tick: 0, hour: defs.weather.begins_at_hour.into() });
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
         world.insert_resource(Orders::default());
@@ -89,15 +87,14 @@ impl Simulation {
         world.insert_resource(Burning::default());
         births::permit::<SheepEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
-        simulation.tune(numbers);
+        simulation.tune(defs);
         sheep::settle(&mut simulation.world);
         simulation
     }
 
     /// Takes changed numbers from the data files.
-    pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { poses, defs } = numbers;
-        self.world.insert_resource(Looks(poses));
+    pub fn tune(&mut self, defs: Definitions) {
+        self.world.insert_resource(Moves(Poses::new(&defs)));
         defs.insert_into(&mut self.world);
     }
 

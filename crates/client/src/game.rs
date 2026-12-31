@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use defs::{FireBreath, Weather};
+use defs::{Definitions, FireBreath, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
 use glam::DVec3;
@@ -14,9 +14,10 @@ use render::Scene;
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
 use sim::breath::Jets;
-use sim::{Land, Numbers, Reflexes, Save, Simulation};
+use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
+use world::nature::Nature;
 use world::skin::Skin;
 use world::trunks::Trunks;
 
@@ -63,23 +64,23 @@ fn drawn(shown: Shown) -> render::Animal {
     render::Animal { id, at, young, female, toasted, bones }
 }
 
-fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
-    Ok(Cast::new(world::read_text(assets.join("data/lookout.ron"))?, island))
+fn family(defs: &Definitions, island: &Island) -> Cast {
+    Cast::new(defs.lookout_dragons.clone(), island)
 }
 
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let numbers = Numbers::read(&assets.join("data"))?;
-        let (weather, fire) = (numbers.defs.weather, numbers.defs.fire_breath);
+        let defs = Definitions::read(&assets.join("data"))?;
+        let (weather, fire) = (defs.weather, defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
-        let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
+        let nature = Arc::new(Nature::new(&defs));
         let trunks = Arc::new(Trunks::new(&island, &nature));
-        let family = family(assets, &island)?;
+        let family = family(&defs, &island);
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land.clone(), mind, numbers);
+        let mut simulation = Simulation::new(land.clone(), mind, defs);
         let new = simulation.snapshot();
         let mut game = Self {
             assets: assets.into(),
@@ -253,10 +254,10 @@ impl Game {
 
     /// Reads the numbers in the data files again.
     pub fn reload(&mut self) -> std::io::Result<()> {
-        let numbers = Numbers::read(&self.assets.join("data"))?;
-        self.family = family(&self.assets, &self.scene.island)?;
-        (self.fire, self.weather) = (numbers.defs.fire_breath, numbers.defs.weather);
-        self.simulation.tune(numbers);
+        let defs = Definitions::read(&self.assets.join("data"))?;
+        self.family = family(&defs, &self.scene.island);
+        (self.fire, self.weather) = (defs.fire_breath, defs.weather);
+        self.simulation.tune(defs);
         Ok(())
     }
 

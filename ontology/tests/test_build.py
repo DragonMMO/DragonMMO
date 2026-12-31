@@ -206,6 +206,21 @@ GAME = {
         "onlyWith Pilot, but dragons are all alike to a system",
         "check_no_system_knows_the_player",
     ),
+    "a dive that is slower than flying": Case(
+        lambda c: c.set("TheFlightFeel", diveSpeed=8.0), "a dive faster than level flight", "FlightSpeedsRule"
+    ),
+    "trees with other numbers": Case(
+        lambda c: c.set("Scenery_PineOld1", tileNumber=1),
+        "Scenery_PineOld1 has the tileNumber 1, but its place in the list is 0",
+        "check_scenery_numbers",
+    ),
+    "a wingbeat that goes back": Case(
+        lambda c: c.edit("ontology/data/dragon/poses.jsonld", '"at": 0.58', '"at": 0.38'), "TheWingbeat goes from 0.44 back to 0.38"
+    ),
+    "a wingbeat of two moments": Case(
+        lambda c: c.set("TheWingbeat", moments=[{"at": 0.0, "wings": {}}, {"at": 0.5, "wings": {}}]), "TheWingbeat.moments"
+    ),
+    "plants that are larger than the largest": Case(lambda c: c.set("Plant_Fern", leastScale=3.0), "leastScale is at most mostScale"),
     "kinds out of order": Case(
         lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
         "there must be one SheepKind for each of Ram, Ewe, Lamb",

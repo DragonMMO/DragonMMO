@@ -10,14 +10,14 @@ mod picture;
 #[path = "../../sim/src/place.rs"]
 mod place;
 
-use defs::Definitions;
+use defs::{Definitions, LookoutDragon};
 use flight::{
     Anatomy, Around, Dragon, Floor, Pose, Poses, Steer,
     anatomy::{TAIL, WING},
 };
 use glam::{Affine3A, DVec3, Quat, Vec3};
 use render::{Camera, Frame, Renderer, Scene};
-use rig::{Motion, Rig, cast::Actor};
+use rig::{Motion, Rig};
 use std::{
     error::Error,
     fs::File,
@@ -80,11 +80,11 @@ struct Player {
 }
 
 impl Player {
-    fn play(&mut self, actor: &Actor, island: &Island, poses: &Poses, t: f32) -> Pose {
-        let hatchling = actor.name == "baby";
+    fn play(&mut self, actor: &LookoutDragon, island: &Island, poses: &Poses, t: f32) -> Pose {
+        let hatchling = actor.actor_name == "baby";
         let at = self.base.position;
         let origin = at.with_y(island.floor(at.with_y(1e4)));
-        let terrain = Ledge { island, origin, scale: actor.size.into() };
+        let terrain = Ledge { island, origin, scale: actor.drawn_size.into() };
         if t == 0. {
             let facing = self.base.turn * Vec3::NEG_Z;
             self.body = Dragon::standing(&self.anatomy, DVec3::ZERO, facing);
@@ -122,28 +122,28 @@ impl Player {
         };
         let aim = Quat::from_rotation_y(-heading.to_radians()) * Vec3::NEG_Z;
         let steer = Steer { aim, walk: aim * throttle, burst: true, ..Default::default() };
-        let goal = steer.goal(&self.body, &self.anatomy);
+        let goal = steer.goal(&self.body, &self.anatomy, &poses.feel);
         self.body.soar(&self.anatomy, poses, &terrain, &goal);
         let mut moving = self.body.pose();
         moving.position = origin + moving.position * terrain.scale;
         let blend = ease(t, 0., if hatchling { 0.55 } else { 0.44 });
-        self.motion.call(actor.stance.mouth * (1. - blend));
+        self.motion.call(actor.mouth_open * (1. - blend));
         self.base.blend(&moving, f64::from(blend))
     }
 
-    fn new(actor: &Actor, island: &Island, poses: &Poses, i: usize) -> Self {
-        let anatomy = Anatomy::new(actor.mass);
-        let base = actor.stance.pose(&anatomy, actor.size, |p| island.floor(p));
+    fn new(actor: &LookoutDragon, island: &Island, poses: &Poses, i: usize) -> Self {
+        let anatomy = Anatomy::new(actor.actor_mass);
+        let base = rig::cast::pose(actor, &anatomy, actor.drawn_size, |p| island.floor(p));
         let mut body = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
         let mut motion = Motion::default();
-        motion.call(actor.stance.mouth);
+        motion.call(actor.mouth_open);
         for _ in 0..[128, 211, 151, 102, 77][i] {
             body.soar(&anatomy, poses, &Level, &flight::Goal { look: Vec3::NEG_Z, ..Default::default() });
         }
         Self { anatomy, base, rest: body.pose(), body, motion }
     }
 
-    fn idle(&mut self, i: usize, actor: &Actor, poses: &Poses, t: f32) -> Pose {
+    fn idle(&mut self, i: usize, actor: &LookoutDragon, poses: &Poses, t: f32) -> Pose {
         // A distant call, a curious answer and the adult's reply. Give gaze
         // directions to the normal pilot. Neck and skull respond at their own pace.
         let (yaw, up): (f32, f32) = match i {
@@ -177,9 +177,9 @@ impl Player {
             pose.elbow[j] += now.elbow[j] - self.rest.elbow[j];
         }
         let call = match i {
-            0 => actor.stance.mouth * (1.0 - ease(t, 0.35, 1.7)) + ease(t, 6.96, 7.57) * (1.0 - ease(t, 8.99, 9.62)),
+            0 => actor.mouth_open * (1.0 - ease(t, 0.35, 1.7)) + ease(t, 6.96, 7.57) * (1.0 - ease(t, 8.99, 9.62)),
             4 => 0.72 * ease(t, 4.79, 5.04) * (1.0 - ease(t, 5.58, 6.21)),
-            _ => actor.stance.mouth,
+            _ => actor.mouth_open,
         };
         self.motion.call(call);
         pose
@@ -316,13 +316,13 @@ fn main() -> Result<()> {
     }
     let scene = Scene {
         island: Arc::new(Island::load(Path::new("assets/island"))?),
-        nature: Arc::new(world::read_text("assets/data/nature.ron")?),
+        nature: Arc::new(world::nature::Nature::read(Path::new("assets/data"))?),
     };
     let island = &scene.island;
     let trunks = Trunks::new(island, &scene.nature);
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
-    let actors: Vec<Actor> = world::read_text("assets/data/lookout.ron")?;
-    let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
+    let actors = Definitions::read(Path::new("assets/data"))?.lookout_dragons;
+    let poses = Poses::new(&Definitions::read(Path::new("assets/data"))?);
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
     let settings = render::Settings { budget: 0., shadows: 4096, cloud_steps: 72, ..render::Quality::High.into() };
     let mut renderer = Renderer::for_pictures([width, height], Path::new("assets"), &scene, settings)?;
@@ -408,7 +408,7 @@ fn main() -> Result<()> {
             for &i in cast {
                 let player = &mut players[i];
                 let actor = &actors[i];
-                let pose = if shot == 9 && matches!(actor.name.as_str(), "walker" | "baby") {
+                let pose = if shot == 9 && matches!(actor.actor_name.as_str(), "walker" | "baby") {
                     player.play(actor, island, &poses, t)
                 } else if ground {
                     player.idle(i, actor, &poses, t)
@@ -416,13 +416,13 @@ fn main() -> Result<()> {
                     let body = &mut player.body;
                     let place = place::Place { island, trunks: &trunks, at: body.position, caved: false };
                     let controls = route.controls(shot, i, t, &mut eye);
-                    let goal = controls.goal(body, &player.anatomy);
+                    let goal = controls.goal(body, &player.anatomy, &poses.feel);
                     body.soar(&player.anatomy, &poses, &place, &goal);
                     body.pose()
                 };
                 let mut bones = rig.bones(&player.anatomy, actor.female, &pose, &mut player.motion, DT);
                 if ground {
-                    let scale = Affine3A::from_scale(Vec3::splat(actor.size));
+                    let scale = Affine3A::from_scale(Vec3::splat(actor.drawn_size));
                     for bone in &mut bones {
                         *bone = scale * *bone;
                     }
@@ -434,7 +434,7 @@ fn main() -> Result<()> {
                         velocity: player.body.velocity,
                         hit: 0.,
                         paddle: 0.,
-                        mass: actor.mass,
+                        mass: actor.actor_mass,
                         reserve: player.body.reserve,
                         breath: Vec3::ZERO,
                         fuel: 1.,

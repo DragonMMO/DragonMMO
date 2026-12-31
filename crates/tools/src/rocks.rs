@@ -407,7 +407,7 @@ pub fn make() -> io::Result<()> {
         Style { wide: 17.0, high: 6.5, beds: [0.25, 1.9], blocks: [1.6, 6.0], uneven: [0.75, 0.40], ends: 2.6, slant: 0.10, crest: 1.4 };
     save("rocks/cliff_ledge", (0..3u32).map(|i| model(&Cliff::new(&ledge, 900 + i * 31), 0.13, 5)).collect())?;
 
-    // Boulders, one to a file. Their sizes are those that `nature.ron` states.
+    // Boulders, one to a file. Their sizes are those that the ontology states.
     let boulders: Vec<io::Result<()>> = (0..8u32)
         .into_par_iter()
         .map(|i| {

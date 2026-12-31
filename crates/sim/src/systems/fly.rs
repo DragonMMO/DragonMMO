@@ -11,21 +11,21 @@ use crate::body::Body;
 use crate::components::{Clock, Hunt, Intent, Needs};
 use crate::needs;
 use crate::place::Place;
-use crate::{Land, Looks, Reflexes};
+use crate::{Land, Moves, Reflexes};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
+    (reflexes, moves, diet): (Res<Reflexes>, Res<Moves>, Res<Diet>),
     mut all: Query<(&Intent, &Hunt, &Needs, &mut Body)>,
 ) {
     all.par_iter_mut().for_each(|(intent, hunt, fed, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
-        let mut goal = intent.steer.goal(dragon, anatomy);
-        dragon.hunt(anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
+        let mut goal = intent.steer.goal(dragon, anatomy, &moves.0.feel);
+        dragon.hunt(&moves.0.feel, anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
         let strength = dragon.reserve;
         match style {
-            Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),
+            Style::Poses => dragon.soar(anatomy, &moves.0, &place, &goal),
             Style::Reflexes => {
                 // Reflexes decide 30 times a second.
                 if dragon.mode == Mode::Air && clock.tick.is_multiple_of(2) {

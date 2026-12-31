@@ -153,6 +153,7 @@ class Field:
     precise: bool
     transient: bool
     renamed: str | None
+    for_the_build: bool  # checks use it, and the game doesn't get it
 
     @property
     def many(self) -> bool:
@@ -405,6 +406,7 @@ class Ontology:
             precise=self._marked(prop, D.precise),
             transient=self._marked(prop, D.transient),
             renamed=self._said(prop, D.rustName),
+            for_the_build=self._marked(prop, D.onlyForTheBuild),
         )
 
     def _kind(self, held: Node | None, choices: tuple[str, ...]) -> str:

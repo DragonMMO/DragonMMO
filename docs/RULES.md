@@ -22,6 +22,13 @@ What makes it this game. Change these only on purpose.
 6. **Every flock has a pasture of its own, on dry land that sheep can walk on.**
    - A check: Each pasture is on the map, has sheep, and is apart from all others. (`check_pastures`)
    - A test: `crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture`.
+7. **Height is speed. A dive is the fastest way to move, and strength makes it faster still.**
+   - A shape: Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn. (`FlightSpeedsRule`)
+8. **A dragon of any age can catch a sheep, in the air and on foot.**
+   - A test: `crates/sim/tests/hunt.rs::it_strikes_on_foot_tosses_and_catches_again`.
+   - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight`.
+9. **The number of a tree or a rock never changes, and new ones go to the end.** *Why:* The files of the island name them by it. With other numbers, pines would turn into boulders.
+   - A check: The numbers of trees and rocks go from nothing on without a gap, in the order of the list. (`check_scenery_numbers`)
 
 ## The ontology
 

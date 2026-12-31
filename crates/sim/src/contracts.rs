@@ -26,6 +26,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Hunt>()
             .uses::<defs::Hunting>()
             .uses::<defs::Aiming>()
+            .uses::<defs::FlightFeel>()
             .uses::<defs::Every<defs::SheepKind>>(),
         Contract::of("fly", crate::systems::fly::run)
             .reads::<crate::components::Intent>()
@@ -34,7 +35,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Land>()
             .reads::<crate::components::Clock>()
             .reads::<crate::Reflexes>()
-            .reads::<crate::Looks>()
+            .reads::<crate::Moves>()
             .writes::<crate::body::Body>()
             .uses::<defs::Diet>(),
         Contract::of("breathe", crate::systems::breathe::run)

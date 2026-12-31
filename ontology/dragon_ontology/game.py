@@ -46,4 +46,26 @@ def check_no_system_knows_the_player(o: Ontology) -> list[str]:
     return [f"{o.at(s.name)} {key} Pilot, but dragons are all alike to a system" for s in o.systems() for key in keys if "Pilot" in s[key]]
 
 
-CHECKS = [("Game", [check_air_moves_nobody, check_pastures, check_no_system_knows_the_player])]
+@enforces("Game 9")
+def check_scenery_numbers(o: Ontology) -> list[str]:
+    """The numbers of trees and rocks go from nothing on without a gap, in the order of the list."""
+    entries = o.all("Scenery")
+    wrong = [(place, entry) for place, entry in enumerate(entries) if entry["tileNumber"] != place]
+    return [
+        f"{o.at(entry.name)} has the tileNumber {entry['tileNumber']}, but its place in the list is {place}" for place, entry in wrong[:1]
+    ]
+
+
+def check_wingbeat(o: Ontology) -> list[str]:
+    """The moments of a wingbeat are in the order of time, and the first is the highest point."""
+    beat = o.one("Wingbeat")
+    times = [moment["at"] for moment in beat["moments"]] if beat else [0.0]
+    problems = [
+        f"{o.at('TheWingbeat')} goes from {a:g} back to {b:g}: moments are in the order of time"
+        for a, b in itertools.pairwise(times)
+        if a >= b
+    ]
+    return problems + ([f"{o.at('TheWingbeat')} must begin at 0, with the highest point"] if times[0] != 0 else [])
+
+
+CHECKS = [("Game", [check_air_moves_nobody, check_pastures, check_no_system_knows_the_player, check_scenery_numbers, check_wingbeat])]

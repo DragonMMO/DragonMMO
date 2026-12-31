@@ -13,7 +13,7 @@ use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
 use sim::breath::Jets;
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
@@ -559,8 +559,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let rig = Rig::new(&skin.bones)?;
     let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let numbers = Numbers::read(Path::new("assets/data"))?;
-    let spray = numbers.defs.fire_breath;
+    let numbers = Definitions::read(Path::new("assets/data"))?;
+    let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();
@@ -571,11 +571,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
         let new_dragon = NewDragon { new_mass: mass, appears_at: "nest".into() };
-        let mut simulation = Simulation::new(
-            land.clone(),
-            mind.clone(),
-            Numbers { defs: Definitions { new_dragon, ..numbers.defs.clone() }, ..numbers.clone() },
-        );
+        let mut simulation = Simulation::new(land.clone(), mind.clone(), Definitions { new_dragon, ..numbers.clone() });
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let order = |command| Order { player: ME, command };

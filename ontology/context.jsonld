@@ -1,6 +1,15 @@
 {
   "@context": {
     "@vocab": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "aboveGround": {
+      "@type": "xsd:double"
+    },
+    "actorMass": {
+      "@type": "xsd:double"
+    },
+    "ahead": {
+      "@type": "xsd:double"
+    },
     "aim": {
       "@type": "@id"
     },
@@ -12,6 +21,24 @@
     },
     "appearsAt": {
       "@type": "@id"
+    },
+    "at": {
+      "@type": "xsd:double"
+    },
+    "back": {
+      "@type": "xsd:double"
+    },
+    "backSpeed": {
+      "@type": "xsd:double"
+    },
+    "banksMost": {
+      "@type": "xsd:double"
+    },
+    "beatRoom": {
+      "@type": "xsd:double"
+    },
+    "beatsFaster": {
+      "@type": "xsd:double"
     },
     "beginsAtHour": {
       "@type": "xsd:double"
@@ -31,7 +58,22 @@
     "bends": {
       "@type": "@id"
     },
+    "bendsBySpeed": {
+      "@type": "xsd:double"
+    },
     "bendsQuickly": {
+      "@type": "xsd:double"
+    },
+    "bleeds": {
+      "@type": "xsd:double"
+    },
+    "bothWings": {
+      "@type": "@id"
+    },
+    "brakesHard": {
+      "@type": "xsd:double"
+    },
+    "brakesTo": {
       "@type": "xsd:double"
     },
     "breathes": {
@@ -49,6 +91,15 @@
     "calmSeconds": {
       "@type": "xsd:double"
     },
+    "catchesEarly": {
+      "@type": "xsd:double"
+    },
+    "catchesFall": {
+      "@type": "xsd:double"
+    },
+    "chest": {
+      "@type": "@id"
+    },
     "clawsNotice": {
       "@type": "xsd:double"
     },
@@ -62,6 +113,9 @@
       "@type": "xsd:double"
     },
     "cloudCover": {
+      "@type": "xsd:double"
+    },
+    "coasts": {
       "@type": "xsd:double"
     },
     "coolChance": {
@@ -88,6 +142,12 @@
     "diesAt": {
       "@type": "xsd:double"
     },
+    "diveMargin": {
+      "@type": "xsd:double"
+    },
+    "diveSpeed": {
+      "@type": "xsd:double"
+    },
     "doing": {
       "@type": "@id"
     },
@@ -95,8 +155,14 @@
       "@type": "xsd:double"
     },
     "dragon": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "drawnSize": {
+      "@type": "xsd:double"
+    },
     "draws": {
       "@type": "xsd:integer"
+    },
+    "driftSpeed": {
+      "@type": "xsd:double"
     },
     "drinkSeconds": {
       "@type": "xsd:double"
@@ -125,8 +191,14 @@
     "drops": {
       "@type": "xsd:boolean"
     },
+    "dropsDown": {
+      "@type": "xsd:double"
+    },
     "dropsEachTick": {
       "@type": "xsd:integer"
+    },
+    "east": {
+      "@type": "xsd:double"
     },
     "eaten": {
       "@type": "@id"
@@ -137,10 +209,16 @@
     "eatsAfterSeconds": {
       "@type": "xsd:double"
     },
+    "elbow": {
+      "@type": "xsd:double"
+    },
     "ewes": {
       "@type": "xsd:integer"
     },
     "expectSeconds": {
+      "@type": "xsd:double"
+    },
+    "fallsHard": {
       "@type": "xsd:double"
     },
     "farCosts": {
@@ -149,6 +227,9 @@
     "fed": {
       "@type": "xsd:double"
     },
+    "female": {
+      "@type": "xsd:boolean"
+    },
     "fireDries": {
       "@type": "xsd:double"
     },
@@ -156,6 +237,9 @@
       "@type": "@id"
     },
     "fleeMetres": {
+      "@type": "xsd:double"
+    },
+    "fliesAbove": {
       "@type": "xsd:double"
     },
     "flock": {
@@ -183,6 +267,9 @@
       "@type": "@id"
     },
     "getsUpSeconds": {
+      "@type": "xsd:double"
+    },
+    "gives": {
       "@type": "xsd:double"
     },
     "glanceChance": {
@@ -218,7 +305,28 @@
     "gushes": {
       "@type": "xsd:double"
     },
+    "hand": {
+      "@type": "xsd:double"
+    },
+    "hangsBelow": {
+      "@type": "xsd:double"
+    },
     "haze": {
+      "@type": "xsd:double"
+    },
+    "head": {
+      "@type": "@id"
+    },
+    "heading": {
+      "@type": "xsd:double"
+    },
+    "heaves": {
+      "@type": "xsd:double"
+    },
+    "heavesMore": {
+      "@type": "xsd:double"
+    },
+    "height": {
       "@type": "xsd:double"
     },
     "helpsFullyWithin": {
@@ -228,6 +336,12 @@
       "@type": "xsd:double"
     },
     "helpsWithin": {
+      "@type": "xsd:double"
+    },
+    "hips": {
+      "@type": "@id"
+    },
+    "holdsHigher": {
       "@type": "xsd:double"
     },
     "hour": {
@@ -266,14 +380,35 @@
     "lambs": {
       "@type": "xsd:integer"
     },
+    "landsBelow": {
+      "@type": "xsd:double"
+    },
     "later": {
       "@type": "@id"
+    },
+    "leansMost": {
+      "@type": "xsd:double"
+    },
+    "leastScale": {
+      "@type": "xsd:double"
     },
     "leavesBeyond": {
       "@type": "xsd:double"
     },
     "left": {
       "@type": "xsd:double"
+    },
+    "legs": {
+      "@type": "xsd:double"
+    },
+    "levelSpeed": {
+      "@type": "xsd:double"
+    },
+    "liftsFeet": {
+      "@type": "xsd:double"
+    },
+    "likes": {
+      "@container": "@index"
     },
     "lit": {
       "@type": "@id"
@@ -287,6 +422,9 @@
     "lookUpChance": {
       "@type": "xsd:double"
     },
+    "looksAround": {
+      "@type": "xsd:double"
+    },
     "looksBelowFlight": {
       "@type": "xsd:double"
     },
@@ -296,14 +434,38 @@
     "lowBranchChance": {
       "@type": "xsd:double"
     },
+    "lowMargin": {
+      "@type": "xsd:double"
+    },
+    "lowered": {
+      "@type": "xsd:double"
+    },
+    "moments": {
+      "@type": "@id"
+    },
+    "mostScale": {
+      "@type": "xsd:double"
+    },
+    "mouthOpen": {
+      "@type": "xsd:double"
+    },
+    "nearMargin": {
+      "@type": "xsd:double"
+    },
     "nearWidens": {
       "@type": "xsd:double"
+    },
+    "neck": {
+      "@type": "@id"
     },
     "newMass": {
       "@type": "xsd:double"
     },
     "next": {
       "@type": "@id"
+    },
+    "nose": {
+      "@type": "xsd:double"
     },
     "noticeMetres": {
       "@type": "xsd:double"
@@ -314,6 +476,9 @@
     "onlyWithout": {
       "@type": "@id"
     },
+    "open": {
+      "@type": "xsd:double"
+    },
     "opensAt": {
       "@type": "xsd:double"
     },
@@ -321,6 +486,9 @@
       "@type": "xsd:integer"
     },
     "pace": {
+      "@type": "xsd:double"
+    },
+    "passesAt": {
       "@type": "xsd:double"
     },
     "pastureEast": {
@@ -341,8 +509,17 @@
     "pawSwings": {
       "@type": "xsd:double"
     },
+    "paws": {
+      "@type": "@id"
+    },
+    "pitch": {
+      "@type": "xsd:double"
+    },
     "poorBelow": {
       "@type": "xsd:double"
+    },
+    "poseName": {
+      "@type": "dragon:PoseName"
     },
     "position": {
       "@type": "@id"
@@ -353,7 +530,19 @@
     "prey": {
       "@type": "@id"
     },
+    "pullsOut": {
+      "@type": "xsd:double"
+    },
     "pushSpeed": {
+      "@type": "xsd:double"
+    },
+    "pushes": {
+      "@type": "xsd:double"
+    },
+    "radius": {
+      "@type": "xsd:double"
+    },
+    "raised": {
       "@type": "xsd:double"
     },
     "rams": {
@@ -392,10 +581,28 @@
     "returnSeconds": {
       "@type": "xsd:double"
     },
+    "right": {
+      "@type": "xsd:double"
+    },
+    "riseSpeed": {
+      "@type": "xsd:double"
+    },
+    "riseSprint": {
+      "@type": "xsd:double"
+    },
+    "risesHard": {
+      "@type": "xsd:double"
+    },
     "roamMetres": {
       "@type": "xsd:double"
     },
     "roastSeconds": {
+      "@type": "xsd:double"
+    },
+    "rolled": {
+      "@type": "xsd:double"
+    },
+    "rollsFaster": {
       "@type": "xsd:double"
     },
     "roomMetres": {
@@ -434,10 +641,19 @@
     "sheepMass": {
       "@type": "xsd:double"
     },
+    "sinkSpeed": {
+      "@type": "xsd:double"
+    },
     "slowestShare": {
       "@type": "xsd:double"
     },
     "snapsWithin": {
+      "@type": "xsd:double"
+    },
+    "sort": {
+      "@type": "dragon:SceneryKind"
+    },
+    "south": {
       "@type": "xsd:double"
     },
     "spawns": {
@@ -446,7 +662,22 @@
     "spent": {
       "@type": "xsd:boolean"
     },
+    "spins": {
+      "@type": "xsd:double"
+    },
+    "springs": {
+      "@type": "xsd:double"
+    },
+    "sprint": {
+      "@type": "xsd:double"
+    },
     "sputters": {
+      "@type": "xsd:double"
+    },
+    "standsHigh": {
+      "@type": "xsd:double"
+    },
+    "standsLonger": {
       "@type": "xsd:double"
     },
     "startCalm": {
@@ -464,6 +695,12 @@
     "staysTogether": {
       "@type": "xsd:double"
     },
+    "steepestClimb": {
+      "@type": "xsd:double"
+    },
+    "steepestDive": {
+      "@type": "xsd:double"
+    },
     "steer": {
       "@type": "@id"
     },
@@ -473,17 +710,44 @@
     "steerFleeing": {
       "@type": "xsd:double"
     },
+    "stepsFaster": {
+      "@type": "xsd:double"
+    },
     "still": {
+      "@type": "xsd:double"
+    },
+    "stoopSpeed": {
       "@type": "xsd:double"
     },
     "struggleSeconds": {
       "@type": "xsd:double"
     },
+    "sways": {
+      "@type": "xsd:double"
+    },
+    "tail": {
+      "@type": "xsd:double"
+    },
+    "tailParts": {
+      "@type": "@id"
+    },
     "tapSeconds": {
+      "@type": "xsd:double"
+    },
+    "threadsSpeed": {
+      "@type": "xsd:double"
+    },
+    "throwsDown": {
       "@type": "xsd:double"
     },
     "tick": {
       "@type": "@id"
+    },
+    "tileNumber": {
+      "@type": "xsd:integer"
+    },
+    "tip": {
+      "@type": "xsd:double"
     },
     "tireSeconds": {
       "@type": "xsd:double"
@@ -497,6 +761,9 @@
     "tiredSpeed": {
       "@type": "xsd:double"
     },
+    "toTheRight": {
+      "@type": "xsd:double"
+    },
     "toasted": {
       "@type": "xsd:double"
     },
@@ -507,6 +774,12 @@
       "@type": "xsd:double"
     },
     "touchMetres": {
+      "@type": "xsd:double"
+    },
+    "touchesAhead": {
+      "@type": "xsd:double"
+    },
+    "touchesDown": {
       "@type": "xsd:double"
     },
     "trail": {
@@ -536,6 +809,12 @@
     "turfBurns": {
       "@type": "xsd:double"
     },
+    "turnsFaster": {
+      "@type": "xsd:double"
+    },
+    "turnsHard": {
+      "@type": "xsd:double"
+    },
     "twigTicks": {
       "@type": "xsd:integer"
     },
@@ -544,6 +823,9 @@
     },
     "twigs": {
       "@type": "xsd:integer"
+    },
+    "up": {
+      "@type": "xsd:double"
     },
     "uphillCosts": {
       "@type": "xsd:double"
@@ -560,7 +842,22 @@
     "uses": {
       "@type": "@id"
     },
+    "variants": {
+      "@type": "xsd:integer"
+    },
+    "walkCorners": {
+      "@type": "xsd:double"
+    },
+    "walkHalts": {
+      "@type": "xsd:double"
+    },
     "walkSpeed": {
+      "@type": "xsd:double"
+    },
+    "walkStarts": {
+      "@type": "xsd:double"
+    },
+    "walkStops": {
       "@type": "xsd:double"
     },
     "walksFaster": {
@@ -586,6 +883,9 @@
     },
     "windSpeed": {
       "@type": "xsd:double"
+    },
+    "wings": {
+      "@type": "@id"
     },
     "workCosts": {
       "@type": "xsd:double"

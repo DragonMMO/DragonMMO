@@ -3,7 +3,7 @@
 use glam::{DVec3, Vec2, Vec3};
 
 use crate::island::{HALF, Island, SIZE};
-use crate::nature::{Nature, Sort};
+use crate::nature::{Nature, Sort, crown};
 
 /// Metres from side to side of the squares that trunks are sorted into.
 const CELL: usize = 16;
@@ -115,7 +115,7 @@ impl Trunks {
         let crowns = island.objects.iter().zip(0..).filter_map(|(object, tree)| {
             let kind = nature.objects.get(usize::from(object.kind))?;
             let height = kind.height * object.scale;
-            let radius = kind.sort.crown()? * height;
+            let radius = crown(kind.sort)? * height;
             Some(Crown { tree, foot: object.position.into(), lean: upright(object.lean), height, radius })
         });
         Self { trunks: Sorted::new(trunks, |trunk| trunk.at), crowns: Sorted::new(crowns, |crown| crown.foot) }
@@ -206,7 +206,7 @@ mod tests {
     fn trunks_along_a_line_are_the_ones_that_it_meets() {
         let assets = Path::new("../../assets");
         let island = Island::load(&assets.join("island")).unwrap();
-        let trunks = Trunks::new(&island, &crate::read_text(assets.join("data/nature.ron")).unwrap());
+        let trunks = Trunks::new(&island, &Nature::read(&assets.join("data")).unwrap());
         let trunk = trunks.around(island.place("beach").unwrap().as_vec3(), 60.0).next().unwrap();
         let middle = trunk.at.as_dvec3() + DVec3::Y * 1.5;
         let found = trunks.along(middle - DVec3::X * 20.0, middle + DVec3::X * 20.0, 3.0);

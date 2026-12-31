@@ -13,7 +13,7 @@ use protocol::Sheep;
 use render::{Camera, Frame, Renderer, Scene, Settings};
 use rig::Rig;
 use rig::cast::{Cast, Shown};
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -22,7 +22,7 @@ use crate::picture;
 
 pub fn scene() -> std::io::Result<Scene> {
     let island = Island::load(Path::new("assets/island"))?;
-    let nature = world::read_text("assets/data/nature.ron")?;
+    let nature = world::nature::Nature::read(Path::new("assets/data"))?;
     Ok(Scene { island: Arc::new(island), nature: Arc::new(nature) })
 }
 
@@ -70,7 +70,7 @@ impl Flocks {
         let land = Land { island: scene.island.clone(), trunks: Arc::new(Trunks::new(&scene.island, &scene.nature)) };
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
         Ok(Self {
-            simulation: Simulation::new(land, mind, Numbers::read(data)?),
+            simulation: Simulation::new(land, mind, Definitions::read(data)?),
             rig: rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?,
             motions: HashMap::new(),
         })
@@ -96,7 +96,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
     println!("{}, ready after {:.1} s", renderer.card(), start.elapsed().as_secs_f32());
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
     let mut flocks = Flocks::new(&scene)?;
-    let mut cast = Cast::new(world::read_text("assets/data/lookout.ron")?, &scene.island);
+    let mut cast = Cast::new(Definitions::read(Path::new("assets/data"))?.lookout_dragons, &scene.island);
     let mut time = 100.0;
     for what in spots {
         let (name, what) = what.split_once('=').unwrap_or((what, what));

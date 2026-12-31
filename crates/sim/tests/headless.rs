@@ -10,7 +10,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Order, Steer};
-use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation};
+use sim::{Land, Reflexes, Save, SaveError, Simulation};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
@@ -37,7 +37,7 @@ fn land() -> Land {
 }
 
 fn nature() -> Nature {
-    world::read_text(assets().join("data/nature.ron")).unwrap()
+    world::nature::Nature::read(&assets().join("data")).unwrap()
 }
 
 /// A new dragon hatches in the nest.
@@ -49,8 +49,8 @@ fn begin(new_dragon: NewDragon) -> Simulation {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    let mut numbers = Numbers::read(&assets().join("data")).unwrap();
-    numbers.defs.new_dragon = new_dragon;
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.new_dragon = new_dragon;
     Simulation::new(land(), reflexes, numbers)
 }
 

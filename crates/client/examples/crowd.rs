@@ -38,13 +38,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
+use defs::Definitions;
 use dragon_core::{PlayerId, TICK};
 use flight::Mind;
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Order, Snapshot, Steer};
 use render::{Camera, Frame, Quality, Renderer};
 use sim::breath::Jets;
-use sim::{Land, Numbers, Reflexes, Simulation};
+use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
@@ -190,8 +191,8 @@ impl Table {
 fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
     let data = Path::new("assets/data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
-    let numbers = Numbers::read(data)?;
-    let spray = numbers.defs.fire_breath;
+    let numbers = Definitions::read(data)?;
+    let spray = numbers.fire_breath;
     let mut simulation = Simulation::new(land.clone(), mind, numbers);
     let (mut jets, mut burns) = (Jets::default(), Burns::default());
     let mut table = Table::default();
@@ -352,7 +353,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     let island = Arc::new(Island::load(Path::new("assets/island"))?);
-    let trunks = Arc::new(Trunks::new(&island, &world::read_text("assets/data/nature.ron")?));
+    let trunks = Arc::new(Trunks::new(&island, &world::nature::Nature::read(Path::new("assets/data"))?));
     let land = Land { island, trunks };
     if shows {
         let (assets, count, quality) = (Path::new("assets"), counts.last().copied().unwrap_or(128), qualities.last().copied());

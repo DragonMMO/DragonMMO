@@ -1,0 +1,220 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What a dragon looks like at the moments that matter. Everything between them is blended.
+
+dragon:PoseName a rdfs:Datatype ;
+    owl:oneOf ( "Glide" "Slow" "Fast" "Dive" "Stoop" "Pull" "Brake" "Hover" "Sinks" "Rises" "Folded" "Ready" "Halt" ) ;
+    rdfs:comment "The key poses. Code asks for each by its name." .
+
+dragon:WingPose a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:up dragon:back dragon:pitch dragon:tip dragon:hand dragon:elbow dragon:open dragon:nose dragon:tail dragon:legs ) ;
+    rdfs:comment "How a flying dragon holds its wings and its body. Whatever is left out is at rest." .
+
+dragon:KeyPose a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "KeyPose" ;
+    dragon:oneForEach dragon:PoseName ;
+    dragon:fields ( dragon:poseName dragon:wings ) ;
+    rdfs:comment "One key pose. There is one for each name, in the order of the names." .
+
+dragon:BeatMoment a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:at dragon:wings ) ;
+    rdfs:comment "A moment of a wingbeat." .
+
+dragon:Wingbeat a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheWingbeat" ;
+    dragon:single true ;
+    dragon:checksItself true ;
+    dragon:fields ( dragon:moments dragon:passesAt dragon:gives dragon:heaves ) ;
+    rdfs:comment "A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first." .
+
+dragon:Youth a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheYouth" ;
+    dragon:single true ;
+    dragon:fields ( dragon:stepsFaster dragon:liftsFeet dragon:standsLonger dragon:sways dragon:turnsFaster dragon:springs dragon:holdsHigher dragon:looksAround dragon:beatsFaster dragon:heavesMore dragon:rollsFaster ) ;
+    rdfs:comment "How the youngest dragons move, compared with adults. The older one gets, the less of this is left." .
+
+dragon:up a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the arms point higher" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the arms point above the horizon." .
+
+dragon:back a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the arms sweep farther back" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the arms sweep back. Less than nothing reaches ahead." .
+
+dragon:pitch a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the front edge of the wing is turned up more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the front edge of the arm is turned up." .
+
+dragon:tip a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the tip of the wing is turned up more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "The same for the tip, on top of pitch." .
+
+dragon:hand a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the hand bends up more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the hand bends up from the arm." .
+
+dragon:elbow a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the elbow is more open" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the elbow is open." .
+
+dragon:open a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the wing is wider" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the fingers are open." .
+
+dragon:nose a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the nose points higher" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the nose points above the way it flies." .
+
+dragon:tail a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the tail bends up more" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the tail bends up." .
+
+dragon:legs a owl:DatatypeProperty ;
+    rdfs:domain dragon:WingPose ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the legs hang out farther" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far the legs hang out." .
+
+dragon:poseName a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
+    rdfs:domain dragon:KeyPose ;
+    rdfs:range dragon:PoseName ;
+    rdfs:comment "Which one it is." .
+
+dragon:wings a owl:ObjectProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:KeyPose dragon:BeatMoment ) ] ;
+    rdfs:range dragon:WingPose ;
+    rdfs:comment "How the dragon holds itself." .
+
+dragon:at a owl:DatatypeProperty ;
+    rdfs:domain dragon:BeatMoment ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it comes later in the beat" ;
+    rdfs:comment "How much of the beat is over. The highest point is at the start." .
+
+dragon:moments a owl:ObjectProperty ;
+    rdfs:domain dragon:Wingbeat ;
+    rdfs:range dragon:BeatMoment ;
+    rdfs:comment "What it goes through, in the order of time." .
+
+dragon:passesAt a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wingbeat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "gentle beats begin later in the upstroke" ;
+    rdfs:comment "When the wings pass the glide on their way up." .
+
+dragon:gives a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wingbeat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "wings bend more under load" ;
+    rdfs:comment "How far wings bend up when they carry twice the weight." .
+
+dragon:heaves a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wingbeat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the body rises and falls more with each beat" ;
+    rdfs:comment "How far the body rises and falls in a strong beat." .
+
+dragon:stepsFaster a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young take quicker steps" ;
+    rdfs:comment "How many steps they take, compared with an adult of their size." .
+
+dragon:liftsFeet a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young lift their feet higher" ;
+    rdfs:comment "How high their feet go." .
+
+dragon:standsLonger a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the feet of the young stay on the ground for longer" ;
+    rdfs:comment "How long their feet stand in each stride." .
+
+dragon:sways a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "hips, back and tail of the young swing more" ;
+    rdfs:comment "How far hips, back and tail swing with their steps." .
+
+dragon:turnsFaster a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young turn and start quicker on the ground" ;
+    rdfs:comment "How quickly they turn and start on the ground." .
+
+dragon:springs a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the young bounce more in a trot" ;
+    rdfs:comment "How far their body springs up and down in a trot. Adults don't." .
+
+dragon:holdsHigher a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "the young hold head and tail higher" ;
+    rdfs:comment "How much higher they hold neck and tail on the ground." .
+
+dragon:looksAround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young look around more when they stand" ;
+    rdfs:comment "How much they look around and fidget when they stand. Adults don't." .
+
+dragon:beatsFaster a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young beat their wings faster" ;
+    rdfs:comment "How many wingbeats they make." .
+
+dragon:heavesMore a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the body of the young bounces more with each beat" ;
+    rdfs:comment "How far their body rises with each beat." .
+
+dragon:rollsFaster a owl:DatatypeProperty ;
+    rdfs:domain dragon:Youth ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the young lean into turns quicker" ;
+    rdfs:comment "How quickly they lean into a turn." .

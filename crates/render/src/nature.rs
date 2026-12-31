@@ -284,7 +284,7 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
     let plants: Vec<Plant> = (nature.plants.iter().enumerate())
         .map(|(i, plant)| Plant {
             likes: plant.likes,
-            scale: plant.scale,
+            scale: [plant.least_scale, plant.most_scale],
             tall: f32::from(is_tall(&plant.model)),
             kind: (nature.objects.len() + i) as u32,
         })
