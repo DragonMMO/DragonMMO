@@ -53,7 +53,7 @@ pub struct Intent {
     pub mark: Option<Mark>,
     /// Whoever threatens it. Its eyes go there.
     pub watches: Option<Vec3>,
-    /// Throws a ball of fire as soon as it can. While its head is drawn back, this only says where to.
+    /// A ball of fire grows between its jaws while this is there, and flies as soon as it is gone.
     pub hurl: Option<Throw>,
 }
 

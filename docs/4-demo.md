@@ -38,7 +38,7 @@ Works today:
 - Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
 - Hunger, and hunting sheep: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
-- A fireball that bursts, burns the land and hurts whoever is near
+- A fireball that you charge, and that bursts, burns the land and hurts whoever is near
 - Day and night, clouds, and a wind that moves plants and waves but no dragon
 - Save and load
 

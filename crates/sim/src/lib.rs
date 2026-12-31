@@ -12,6 +12,7 @@ pub mod hunt;
 pub mod minds;
 pub mod needs;
 mod numbers;
+pub mod oil;
 mod place;
 mod save;
 pub mod sheep;

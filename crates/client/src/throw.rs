@@ -10,8 +10,10 @@ use protocol::{Dragon, Snapshot};
 use render::Camera;
 use sim::Land;
 
-/// Metres of the longest way.
+/// Metres of the longest way, and to where a ball goes if there is nothing. It flies in an arc, and comes back to the
+/// middle of that there.
 const FAR: f64 = 500.0;
+const SKY: f64 = 160.0;
 /// Radians from that way in which somebody counts.
 const NEAR: f32 = 0.25;
 /// Metres above the back of a dragon, and above the feet of a sheep.
@@ -50,7 +52,7 @@ fn ahead(land: &Land, eye: DVec3, way: DVec3, begin: f64) -> f64 {
 /// dragon.
 pub fn target(camera: &Camera, over: f32, free: bool, me: &Dragon, shown: &Snapshot, land: &Land) -> DVec3 {
     if free {
-        return me.pose.position + me.pose.ahead().as_dvec3() * FAR;
+        return me.pose.position + me.pose.ahead().as_dvec3() * SKY;
     }
     let (eye, way) = (camera.eye, camera.turn() * Quat::from_rotation_x(over) * Vec3::NEG_Z);
     // The own dragon and what is beside it are in the way of the eye, but not of the ball.
@@ -63,7 +65,8 @@ pub fn target(camera: &Camera, over: f32, free: bool, me: &Dragon, shown: &Snaps
         (to.normalize_or(Vec3::Y).angle_between(way), to.dot(way))
     };
     let near = dragons.chain(sheep).map(off).filter(|(angle, deep)| *angle < NEAR && (begin..far as f32).contains(deep));
-    let far = near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(far, |(_, deep)| deep.into());
+    let nothing = if far < FAR { far } else { SKY };
+    let far = near.min_by(|a, b| a.0.total_cmp(&b.0)).map_or(nothing, |(_, deep)| deep.into());
     eye + way.as_dvec3() * far
 }
 
@@ -98,7 +101,7 @@ mod tests {
             let above = at.y - f64::from(game.scene.island.height(at.x, at.z));
             println!("{:.0} m away, and {above:.2} m above the ground", to.length());
             assert_eq!((-0.5..0.1).contains(&above), on_the_ground, "{above}");
-            assert!(on_the_ground || (to.length() - 500.0).abs() < 1.0);
+            assert!(on_the_ground || (f64::from(to.length()) - SKY).abs() < 1.0);
         }
     }
 }

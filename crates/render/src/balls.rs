@@ -109,10 +109,20 @@ fn own(ball: u64) -> f32 {
     ((ball as f64 + 1.0) * 0.618_033_988_75).fract() as f32
 }
 
-/// How wide a burst of an adult is after some seconds, and how fast that grows.
+/// How wide a burst of size 1 is after some seconds, and how fast that grows. Hot gas comes out of the oil at an even rate,
+/// so the room that it takes grows evenly for half a second, to flames of 5.8 m. `sim::oil` has the law for that. The
+/// smoke takes in air and grows on.
 fn grows(t: f32) -> [f32; 2] {
-    let ([fast, slow], [much, more]) = ([(-9.0 * t).exp(), (-0.9 * t).exp()], [4.3, 1.9]);
-    [1.0 + much * (1.0 - fast) + more * (1.0 - slow), 9.0 * much * fast + 0.9 * more * slow]
+    const FILLS: f32 = 0.505;
+    let (full, smoke) = ((t / FILLS).tanh(), (-0.9 * t).exp());
+    let wide = (1.0 + 194.0 * full).cbrt();
+    let fast = 194.0 / FILLS * (1.0 - full * full) / (3.0 * wide * wide);
+    [wide + 1.4 * (1.0 - smoke), fast.min(40.0) + 0.9 * 1.4 * smoke]
+}
+
+/// How slowly one goes, next to one of size 1. The same is in the shader.
+fn slow(size: f32) -> f32 {
+    size.powf(0.75)
 }
 
 impl Balls {
@@ -149,7 +159,7 @@ impl Balls {
         self.trails.retain(|trail| {
             trail.flies || trail.places.last().is_some_and(|(from, ..)| time - from < HANGS * f64::from(trail.size.sqrt()))
         });
-        self.blasts.retain(|(from, blast)| time - from < LASTS * f64::from(blast.size.sqrt()));
+        self.blasts.retain(|(from, blast)| time - from < LASTS * f64::from(slow(blast.size)));
         self.now = balls;
     }
 
@@ -179,7 +189,7 @@ impl Balls {
         let sooner = (blasts.len() as f32 / FEW).sqrt().clamp(1.0, 2.6);
         blasts.truncate(MOST_BLASTS);
         for (_, t, blast) in blasts {
-            shown.blast(blast, t, eye, wind, LASTS as f32 * blast.size.sqrt() / sooner);
+            shown.blast(blast, t, eye, wind, LASTS as f32 * slow(blast.size) / sooner);
         }
         shown
     }
@@ -284,7 +294,8 @@ impl Shown {
         let (wide, tail, way, bright) = match ball.grown {
             // Its flames lick up and back between the jaws.
             Some(grown) => {
-                let wide = WIDE[0] * size * grown.clamp(0.0, 1.0).powf(0.7);
+                // The oil that comes in fills it evenly.
+                let wide = WIDE[0] * size * grown.clamp(0.0, 1.0).cbrt();
                 (wide, 2.6 * wide, (way * 0.7 - Vec3::Y).normalize_or(way), 0.80 + 0.20 * grown)
             }
             None => {
@@ -313,7 +324,7 @@ impl Shown {
     }
 
     fn blast(&mut self, blast: &Blast, t: f32, eye: Vec3, wind: Vec2, lasts: f32) {
-        let (size, slow) = (blast.size, blast.size.sqrt());
+        let (size, slow) = (blast.size, slow(blast.size));
         let own_time = t / slow;
         let part = t / lasts;
         if part >= 1.0 {
@@ -419,12 +430,26 @@ mod tests {
             };
             let (wide, much, at) = (flames.a.w, flames.d.y, flames.a.truncate());
             if let Some((before, thick, from)) = last {
-                assert!(wide >= before && wide - before < 0.75, "{i}: {before} {wide}");
+                assert!(wide >= before && wide - before < 0.85, "{i}: {before} {wide}");
                 assert!((much - thick).abs() < 0.12 && at.distance(from) < 0.8, "{i}: {thick} {much} {from} {at}");
             }
             last = Some((wide, much, at));
         }
         panic!("it never ends");
+    }
+
+    #[test]
+    fn a_burst_is_as_wide_as_the_law_says() {
+        for (t, wide) in [(0.1, 3.4), (0.25, 4.6), (0.505, 5.8)] {
+            assert!((grows(t)[0] - wide).abs() < 0.45, "{} m after {t} s", grows(t)[0]);
+        }
+        // Half as wide with an eighth of the oil, and it is sooner over.
+        let mut balls = Balls::default();
+        balls.follow(vec![], 0.0);
+        balls.burst(Blast { size: 0.5, ..blast(1, DVec3::ZERO) }, 0.0);
+        balls.follow(vec![], 0.505 * f64::from(slow(0.5)));
+        let shown = balls.show(EYE, Vec2::ZERO);
+        assert!((pages(&shown, BLAST)[0].a.w - 0.5 * grows(0.505)[0]).abs() < 0.01 && slow(0.5) < 0.6);
     }
 
     #[test]

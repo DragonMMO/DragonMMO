@@ -132,7 +132,9 @@ fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, balls:
         let Some(me) = now.and_then(|now| now.of(PlayerId(player as _))) else { continue };
         let (at, speed) = (me.pose.position, me.velocity.as_dvec3());
         if tick >= FIRE && balls {
-            say(Command::Fireball(at + NORTH * 90.0 - DVec3::Y * 14.0));
+            // Each one lets go when its ball is full.
+            let charges = me.fight.hurls.length() < 0.999;
+            say(Command::Fireball(charges.then_some(at + NORTH * 90.0 - DVec3::Y * 14.0)));
         }
         let trees = [0.0, 25.0, 50.0].map(|far| top(land, at.x, at.z - far)).into_iter().fold(f64::MIN, f64::max);
         let (off, low) = (place - at, trees + above(tick) - at.y);

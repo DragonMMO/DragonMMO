@@ -21,8 +21,8 @@ use crate::breath::{Breath, Jet, Spray};
 use crate::fireball::Hurling;
 use crate::{Body, Clock, Id, Wish};
 
-const HEALTH: f32 = 100.0;
-/// Seconds before the jaws are ready, or the next ball of fire, from which on a press counts.
+pub(crate) const HEALTH: f32 = 100.0;
+/// Seconds before the jaws are ready from which on a press counts.
 const EARLY: f32 = 0.4;
 /// How far a dragon reaches around its position with all it has, in sizes.
 pub(crate) const LONG: f32 = 8.5;
@@ -125,8 +125,9 @@ pub(crate) struct Fighter {
     bite: bool,
     tapped: bool,
     snap: Option<Vec3>,
-    /// Where it should throw a ball of fire, and for how many more seconds that counts.
-    hurl: Option<(DVec3, f32)>,
+    /// Whether a ball of fire should grow between its jaws, and where that should go.
+    charges: bool,
+    hurl: Option<DVec3>,
     /// The share of its health that is left.
     pub life: f32,
     pub beaten: bool,
@@ -149,6 +150,7 @@ impl Default for Fighter {
             bite: false,
             tapped: false,
             snap: None,
+            charges: false,
             hurl: None,
             life: 1.0,
             beaten: false,
@@ -173,13 +175,15 @@ impl Fighter {
         self.snap = way.is_finite().then_some(way);
     }
 
-    pub fn hurl(&mut self, at: DVec3) {
-        self.hurl = at.is_finite().then_some((at, EARLY));
+    /// Charges a ball of fire for a place, or lets go of it.
+    pub fn hurl(&mut self, at: Option<DVec3>) {
+        self.charges = at.is_some_and(|at| at.is_finite());
+        self.hurl = at.filter(|at| at.is_finite()).or(self.hurl);
     }
 
     /// The place that its ball of fire is for.
     pub fn throws_at(&self) -> Option<DVec3> {
-        self.hurl.map(|(at, _)| at)
+        self.hurl
     }
 
     /// Seconds since something hurt it.
@@ -196,8 +200,8 @@ impl Fighter {
         };
         let Self { life, beaten, foe, calls, blow, .. } = *self;
         let (ready, rested) = (fight.ready(rules.bite.again), fight.rested(anatomy));
-        let hurls = fight.hurl.way() * fight.hurl.grown(anatomy);
-        // It also needs enough fire, and a little more than that after it had none left.
+        let hurls = fight.hurl.way() * fight.hurl.grown();
+        // A full one also needs enough fire, and a little more than that after it had none left.
         let costs = if breath.recharging(least) { rules.fireball.costs.max(least) } else { rules.fireball.costs };
         let loads = fight.hurl.ready(rules.fireball.again).min(breath.reserve / costs.max(1e-3));
         let (burns, snaps) = (self.burns > 0.0, fight.snaps());
@@ -349,19 +353,20 @@ pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, 
         let throwing = dragon.fight.hurl.holds();
         let watched = foe.is_some_and(|foe| !foe.beaten) && breath.now == Vec3::ZERO && !throwing;
         let watches = off.filter(|off| watched && off.length() < WATCHES * anatomy.size);
-        // It needs enough fire for that. A press that comes a little too early still counts.
-        let loaded = breath.reserve >= rules.fireball.costs && !breath.recharging(spray.least);
-        let hurl = fighter.hurl.filter(|(_, left)| !fighter.beaten && (throwing || *left > 0.0 && loaded));
-        let again = rules.fireball.again;
-        let throw = hurl.map(|(at, _)| Throw { way: (at - dragon.throat(anatomy)).as_vec3(), again });
+        // It needs enough fire for the smallest one. When nothing is left, that is all, and the ball flies.
+        let Hurling { charges, least, again, costs, .. } = rules.fireball;
+        let loaded = breath.reserve >= if throwing { 1e-4 } else { costs * least } && (throwing || !breath.recharging(spray.least));
+        let hurl = fighter.hurl.filter(|_| fighter.charges && !fighter.beaten && loaded);
+        // The small have less to fill, and are quicker at everything.
+        let charges = charges * anatomy.growth.sqrt();
+        let throw = hurl.map(|at| Throw { way: (at - dragon.throat(anatomy)).as_vec3(), charges, least, again });
         let intent = Intent { bite, again: rules.bite.again, snap: fighter.snap, aim: look, mark, watches, hurl: throw };
         let early = (0.01..EARLY).contains(&dragon.fight.waits());
-        let hurl = hurl.map(|(at, left)| (at, left - TICK as f32));
-        intents.push((own.entity, intent, off.is_some(), early, hurl));
+        intents.push((own.entity, intent, off.is_some(), early));
     }
-    for (entity, intent, near, early, hurl) in intents {
+    for (entity, intent, near, early) in intents {
         let Ok((.., mut fighter)) = all.get_mut(entity) else { continue };
-        (fighter.intent, fighter.hurl) = (intent, hurl);
+        fighter.intent = intent;
         fighter.snap = None;
         // A press that comes a little too early still counts.
         fighter.tapped &= early;
@@ -373,7 +378,11 @@ pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, 
 
 /// Jaws close, and nobody stays inside somebody else.
 pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &mut Fighter)>) {
-    for (.., body, mut fighter) in &mut all {
+    for (.., mut body, mut fighter) in &mut all {
+        if fighter.beaten && body.dragon.fight.hurl.holds() {
+            let Body { anatomy, dragon, .. } = &mut *body;
+            dragon.fight.hurl.drops(anatomy);
+        }
         fighter.goes_on(&rules, body.dragon.mode);
         let harm = rules.crash.harm(body.dragon.crash.blow, body.dragon.mode == Mode::Water);
         let left = fighter.life - rules.crash.leaves;

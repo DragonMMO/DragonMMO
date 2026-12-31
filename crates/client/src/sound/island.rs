@@ -108,6 +108,7 @@ impl Sounds {
         free: bool,
     ) -> Mix {
         let right = camera.turn() * Vec3::X;
+        self.ear = Some(camera.eye);
         let listener = Listener { eye: camera.eye, right, player: me.map(|d| (d.id, d.pose.position)) };
         let mut mix = Mix { listener, cut: self.cut, ..Default::default() };
         // In chase view listen close to the body, so the camera doesn't cross a river before the dragon does.

@@ -48,10 +48,10 @@ fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bo
         }
         Ability::Fireball => State {
             can: !me.recharging && !fight.beaten && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
-            // It grows between the jaws.
+            // While it grows between the jaws, the slot fills with it, and is lit as soon as that is full.
             on: fight.hurls != Vec3::ZERO,
-            calls: false,
-            full: fight.loads,
+            calls: fight.hurls.length() > 0.999,
+            full: if fight.hurls == Vec3::ZERO { fight.loads } else { fight.hurls.length() },
         },
         Ability::Dodge => State {
             can: me.pose.mode == Mode::Air && me.reserve >= COSTS,
@@ -149,6 +149,40 @@ mod tests {
             let shown = game.pass(TICK);
             of(&now(&game, &shown), Ability::Fire).can
         }));
+    }
+
+    /// The slot fills with the ball between the jaws and is lit when that is full. After the throw it fills up while the
+    /// next one has to wait.
+    #[test]
+    fn the_slot_shows_how_full_a_ball_of_fire_is() {
+        let mut game = game();
+        game.send(Command::Move(game.scene.island.place("meadow").unwrap() + glam::DVec3::Y * 120.0));
+        wait(&mut game, 1.0);
+        let ball = |game: &Game, shown: &Snapshot| of(&now(game, shown), Ability::Fireball);
+        let (mut last, mut held) = (0.0, 0);
+        loop {
+            let shown = game.pass(0.0);
+            let at = game.me(&shown).unwrap().pose.position + glam::DVec3::NEG_Z * 150.0;
+            game.hurl(Some(at));
+            let shown = game.pass(TICK);
+            let state = ball(&game, &shown);
+            if !state.on {
+                assert!(held < 3, "it goes out");
+            } else {
+                assert!(state.can && state.full >= last && state.calls == (state.full > 0.999), "{state:?}");
+                last = state.full;
+            }
+            held += 1;
+            if state.calls {
+                break;
+            }
+        }
+        assert!((80..110).contains(&held), "it is full after {held} ticks");
+        assert!(game.pass(0.0).balls.is_empty(), "it flies before the player lets go");
+        game.hurl(None);
+        let shown = wait(&mut game, 0.5);
+        let state = ball(&game, &shown);
+        assert!(shown.balls.len() == 1 && !state.on && !state.calls && state.full < 0.2, "{state:?}");
     }
 
     /// The slot of the dodge is lit before each bite that lands, and early enough.

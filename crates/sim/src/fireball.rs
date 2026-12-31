@@ -1,51 +1,56 @@
-//! Balls of fire. One flies almost straight to where its dragon looked, and bursts on the first thing in its way.
+//! Balls of fire. One flies in an arc to where its dragon looked, and bursts on the first thing in its way.
 //!
-//! The flames of that hurt whoever is near, but nobody is thrown off their way, and the one who threw it is never
-//! hurt. They light what burns below them, see [`crate::burn`], and toast sheep, see [`crate::hunt`].
+//! How much oil is in it decides everything else, see [`crate::oil`]. The heat of it hurts whoever is near, but nobody is
+//! thrown off their way, and the one who threw it is never hurt. It lights what burns below, see [`crate::burn`], and
+//! toasts sheep, see [`crate::hunt`].
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::hurl::ASIDE;
 use flight::strike::closest;
-use flight::{Anatomy, Around, Mode, Part};
+use flight::{Around, Mode, Part};
 use protocol::fireball::Struck;
 use serde::{Deserialize, Serialize};
 
-use crate::breath::{Breath, Mouth};
-use crate::combat::{Fighter, LONG, Rules, Shape};
+use crate::breath::Mouth;
+use crate::combat::{Fighter, HEALTH, LONG, Rules, Shape};
 use crate::place::Place;
 use crate::sheep::Sheep;
-use crate::{Body, Id, Land, NextId};
+use crate::{Body, Id, Land, NextId, oil};
 
 /// How thick a ball is for what it could hit, in metres.
 const THICK: f32 = 0.45;
 /// The longest way at once, or it would fly through thin trunks.
 const STEP: f32 = 0.6;
 
-/// The numbers for this in `assets/data/combat.ron`. Lengths and speeds are those of an adult.
+/// The numbers for this in `assets/data/combat.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hurling {
-    pub damage: f32,
-    pub near: f32,
-    pub reach: f32,
+    pub oil: f32,
+    pub charges: f32,
+    pub least: f32,
     pub again: f32,
     pub costs: f32,
+    pub feeds: f32,
     pub speed: f32,
-    pub falls: f32,
     pub lasts: f32,
     pub leaves: f32,
-    pub lights: f32,
+    pub damage: f32,
+    pub stands: f32,
+    pub hurts: f32,
+    pub kindles: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Ball {
     id: EntityId,
     by: EntityId,
-    /// Kilograms of whoever threw it, and how large that one is compared with an adult.
+    /// Kilograms of whoever threw it, kilograms of oil in it, and the share of what that one can throw.
     mass: f32,
-    size: f32,
+    oil: f32,
+    charge: f32,
     at: DVec3,
     velocity: Vec3,
     age: f32,
@@ -59,7 +64,8 @@ pub(crate) struct Blast {
     pub ball: EntityId,
     pub by: EntityId,
     pub mass: f32,
-    pub size: f32,
+    pub oil: f32,
+    charge: f32,
     pub at: DVec3,
     pub out: Vec3,
     pub velocity: Vec3,
@@ -78,31 +84,61 @@ pub(crate) struct Fireballs {
 impl Fireballs {
     pub fn shown(&self) -> (Vec<protocol::Ball>, Vec<protocol::Blast>) {
         let ball = |ball: &Ball| {
-            let Ball { id, by, size, at, velocity, age, .. } = *ball;
-            protocol::Ball { id, by, at, velocity, size, age }
+            let Ball { id, by, oil, at, velocity, age, .. } = *ball;
+            protocol::Ball { id, by, at, velocity, size: oil::size(oil), age }
         };
         let blast = |blast: &Blast| {
-            let Blast { ball, by, size, at, out, velocity, on, .. } = *blast;
-            protocol::Blast { ball, by, at, out, velocity, size, on }
+            let Blast { ball, by, oil, at, out, velocity, on, .. } = *blast;
+            protocol::Blast { ball, by, at, out, velocity, size: oil::size(oil), on }
         };
         (self.balls.iter().map(ball).collect(), self.blasts.iter().map(blast).collect())
     }
 }
 
 impl Hurling {
-    /// How a ball has to leave a mouth to get to a place. It flies as fast as its dragon on top of its own speed, and
-    /// a little upwards, as it falls on its way.
-    fn throws(&self, anatomy: &Anatomy, mouth: &Mouth, ahead: Vec3, to: DVec3) -> Vec3 {
+    /// How a ball has to leave a mouth to get to a place. The jaws give it always the same speed, and it keeps that of its
+    /// dragon. It flies in an arc, and so it begins a little upwards.
+    fn throws(&self, oil: f32, mouth: &Mouth, ahead: Vec3, to: DVec3) -> Vec3 {
         // Its middle flies a little above that, or it would burst on the ground some metres before it gets there.
-        let to = (to - mouth.at).as_vec3() + Vec3::Y * (0.9 * THICK * anatomy.growth);
-        let limit = |way: Vec3| if way.angle_between(ahead) > ASIDE { ahead.rotate_towards(way, ASIDE) } else { way };
-        let fast = |way: Vec3| self.speed * anatomy.growth.sqrt() + mouth.velocity.dot(way).max(0.0);
-        let mut way = limit(to.normalize_or(ahead));
-        for _ in 0..3 {
-            let time = (to.length() / fast(way)).min(self.lasts);
-            way = limit((to + Vec3::Y * (0.5 * self.falls * time * time)).normalize_or(ahead));
+        let to = (to - mouth.at).as_vec3() + Vec3::Y * (0.9 * THICK * oil::size(oil));
+        let line = to.normalize_or(ahead);
+        let limit = |way: Vec3| {
+            let way = way.normalize_or(ahead);
+            self.speed * if way.angle_between(ahead) > ASIDE { ahead.rotate_towards(way, ASIDE) } else { way }
+        };
+        // What the dragon flies to the side has to go.
+        let aside = mouth.velocity.reject_from_normalized(line).clamp_length_max(0.95 * self.speed);
+        let mut way = limit(line * (self.speed.powi(2) - aside.length_squared()).sqrt() - aside);
+        for _ in 0..8 {
+            let (miss, time) = self.misses(oil, way + mouth.velocity, to);
+            if miss.length() < 0.05 {
+                break;
+            }
+            way = limit(way + miss.reject_from_normalized(line) / time.max(TICK as f32));
         }
-        way * fast(way)
+        way + mouth.velocity
+    }
+
+    /// From where a ball flies past a place to that place, and after how many seconds.
+    fn misses(&self, oil: f32, mut velocity: Vec3, to: Vec3) -> (Vec3, f32) {
+        let dt = TICK as f32;
+        let (mut at, mut time) = (Vec3::ZERO, 0.0);
+        while time < self.lasts {
+            velocity = oil::flies(oil, velocity, dt);
+            let part = (to - at).dot(velocity) / (velocity.length_squared() * dt).max(1e-6);
+            at += velocity * (dt * part.clamp(0.0, 1.0));
+            time += dt;
+            if part <= 1.0 {
+                break;
+            }
+        }
+        (to - at, time)
+    }
+
+    /// The damage that the heat of a burst does to a dragon, so many metres from its middle to the skin. `size` is that of
+    /// the dragon, compared with an adult: a small one has a thinner skin, which gets hot sooner.
+    fn burns(&self, oil: f32, far: f32, size: f32) -> f32 {
+        (self.hurts * (oil::heat(oil, far) / size - self.stands)).max(0.0)
     }
 }
 
@@ -114,10 +150,11 @@ impl Ball {
     fn fly(&mut self, rules: &Hurling, land: &Land, shapes: &[Shape], sheep: &[(EntityId, DVec3, f32)]) -> Option<Hit> {
         let dt = TICK as f32;
         self.age += dt;
-        self.velocity.y -= rules.falls * dt;
+        self.velocity = oil::flies(self.oil, self.velocity, dt);
         let way = self.velocity * dt;
         let long = way.length();
-        let thick = THICK * self.size;
+        let size = oil::size(self.oil);
+        let thick = THICK * size;
         // Hardly anybody is near.
         let near = |at: DVec3, wide: f32| at.distance_squared(self.at) < f64::from(wide + long + thick).powi(2);
         let shapes: Vec<_> =
@@ -163,7 +200,7 @@ impl Ball {
             }
             if !place.caved && !land.trunks.over(self.at).is_empty() {
                 self.leaves += long / steps;
-                if self.leaves > rules.leaves * self.size {
+                if self.leaves > rules.leaves * size {
                     return Some((Struck::Tree, self.at, -self.velocity.normalize_or(Vec3::NEG_Y), None));
                 }
             }
@@ -176,59 +213,60 @@ impl Ball {
 pub(crate) fn hurl(
     (land, rules): (Res<Land>, Res<Rules>),
     (mut next, mut fire): (ResMut<NextId>, ResMut<Fireballs>),
-    mut all: Query<(Entity, &Id, &mut Body, &mut Fighter, &mut Breath)>,
+    mut all: Query<(Entity, &Id, &mut Body, &mut Fighter)>,
     sheep: Query<(&Id, &Sheep), Without<Body>>,
 ) {
     let Fireballs { balls, blasts } = &mut *fire;
     blasts.clear();
     if !balls.is_empty() {
-        let mut shapes: Vec<_> = all.iter().map(|(entity, id, body, fighter, _)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
+        let mut shapes: Vec<_> = all.iter().map(|(entity, id, body, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
         // In a fixed order, or a save would decide who is hit first.
         shapes.sort_by_key(|shape| shape.id);
         let mut flock: Vec<_> = sheep.iter().map(|(id, sheep)| (id.0, sheep.middle(), sheep.size())).collect();
         flock.sort_by_key(|sheep| sheep.0);
         balls.retain_mut(|ball| {
             let Some((on, at, out, part)) = ball.fly(&rules.fireball, &land, &shapes, &flock) else { return true };
-            let Ball { id, by, mass, size, velocity, .. } = *ball;
-            blasts.push(Blast { ball: id, by, mass, size, at, out, velocity, on, part });
+            let Ball { id, by, mass, oil, charge, velocity, .. } = *ball;
+            blasts.push(Blast { ball: id, by, mass, oil, charge, at, out, velocity, on, part });
             false
         });
     }
     if !blasts.is_empty() {
-        for (_, id, mut body, mut fighter, _) in &mut all {
+        for (_, id, mut body, mut fighter) in &mut all {
             for blast in blasts.iter().filter(|blast| blast.by != id.0) {
                 harm(&rules, blast, id.0, &mut body, &mut fighter);
             }
         }
     }
 
-    let mut new: Vec<_> = all.iter_mut().filter(|(_, _, body, ..)| body.dragon.fight.hurl.looses()).collect();
+    let mut new: Vec<_> = all.iter().filter(|(_, _, body, ..)| body.dragon.fight.hurl.looses().is_some()).collect();
     new.sort_by_key(|(_, id, ..)| id.0);
-    for (_, id, body, fighter, breath) in &mut new {
-        let Body { anatomy, dragon, .. } = &**body;
-        breath.reserve = (breath.reserve - rules.fireball.costs).max(0.0);
+    for (_, id, body, fighter) in new {
+        let Body { anatomy, dragon, .. } = body;
+        let charge = dragon.fight.hurl.looses().unwrap_or(0.0);
+        let oil = rules.fireball.oil * charge * anatomy.growth.powi(3);
         let mouth = Mouth::new(&dragon.pose(), anatomy, dragon.velocity);
         let far = dragon.position + (dragon.fight.hurl.way() * 400.0).as_dvec3();
-        let velocity = rules.fireball.throws(anatomy, &mouth, dragon.ahead(), fighter.throws_at().unwrap_or(far));
+        let velocity = rules.fireball.throws(oil, &mouth, dragon.ahead(), fighter.throws_at().unwrap_or(far));
         let ball = EntityId(next.0);
         next.0 += 1;
-        balls.push(Ball { id: ball, by: id.0, mass: anatomy.mass, size: anatomy.growth, at: mouth.at, velocity, age: 0.0, leaves: 0.0 });
+        balls.push(Ball { id: ball, by: id.0, mass: anatomy.mass, oil, charge, at: mouth.at, velocity, age: 0.0, leaves: 0.0 });
     }
 }
 
 /// What a blast does to one dragon.
 fn harm(rules: &Rules, blast: &Blast, id: EntityId, body: &mut Body, fighter: &mut Fighter) {
     let Body { anatomy, dragon, .. } = body;
-    let reach = rules.fireball.reach * blast.size;
+    let reach = oil::reach(blast.oil, rules.fireball.stands * anatomy.growth);
     let to = (dragon.position - blast.at).as_vec3a();
     if fighter.beaten || to.length() > LONG * anatomy.size + reach {
         return;
     }
     let places = dragon.places(anatomy);
-    let (damage, part, piece) = if blast.on == Struck::Dragon(id)
-        && let Some((part, piece)) = blast.part
-    {
-        (rules.fireball.damage, part, piece)
+    let hit = blast.part.filter(|_| blast.on == Struck::Dragon(id));
+    let (harm, part, piece, gap) = if let Some((part, piece)) = hit {
+        // All of the oil sticks to it.
+        (rules.harm(rules.fireball.damage * blast.charge * rules.soft(part), blast.mass, anatomy.mass), part, piece, 0.0)
     } else {
         // Whatever of it is closest to the flames.
         let gaps = dragon.pieces(anatomy, &places).into_iter().map(|piece| {
@@ -236,14 +274,15 @@ fn harm(rules: &Rules, blast: &Blast, id: EntityId, body: &mut Body, fighter: &m
             ((there.length() - piece.radius).max(0.0), piece.part, piece.body)
         });
         let Some((gap, part, piece)) = gaps.min_by(|a, b| a.0.total_cmp(&b.0)).filter(|(gap, ..)| *gap < reach) else { return };
-        (rules.fireball.near * (1.0 - gap / reach), part, piece)
+        let burns = rules.fireball.burns(blast.oil, gap, anatomy.growth).min(rules.fireball.damage);
+        (burns * rules.soft(part) / HEALTH, part, piece, gap)
     };
-    let harm = rules.harm(damage * rules.soft(part), blast.mass, anatomy.mass);
     let way = (places.at[piece] + to).normalize_or(blast.velocity.normalize_or(Vec3::Y).into());
     let at = (Vec3A::ZERO - to).clamp_length_max(places.at[piece].length() + anatomy.size);
     dragon.flinch(anatomy, &places, piece, at, way);
     fighter.struck(blast.by, part, at.into(), harm);
-    if dragon.mode != Mode::Water {
+    // Only flames light somebody.
+    if dragon.mode != Mode::Water && gap < oil::flames(blast.oil) {
         fighter.kindled(rules, blast.by, blast.mass, anatomy.mass);
     }
 }

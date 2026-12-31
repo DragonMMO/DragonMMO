@@ -201,7 +201,12 @@ fn jaws_need_time_between_two_bites() {
     const { assert!(REACHES < 3.25) };
 }
 
-/// One short press throws one ball. The head draws back first, and the ball leaves while it darts to where that goes.
+/// How a full ball grows and goes to some place.
+fn throw(way: Vec3) -> Option<Throw> {
+    Some(Throw { way, charges: 1.0, least: 0.4, again: AGAIN })
+}
+
+/// The head draws back while the ball grows. When its player lets go, it leaves while the head darts to where it goes.
 #[test]
 fn a_ball_of_fire_leaves_jaws_that_dart_forward() {
     for share in SHARES {
@@ -215,29 +220,29 @@ fn a_ball_of_fire_leaves_jaws_that_dart_forward() {
             let mut trial = Trial::new(share, high);
             let (size, pace) = (trial.anatomy.size, trial.anatomy.pace);
             let out = |trial: &Trial| (trial.dragon.jaws(&trial.anatomy) - trial.dragon.throat(&trial.anatomy)).as_vec3();
-            let hurl = Some(Throw { way, again: AGAIN });
             let (mut left, mut grown, mut before, mut coiled) = (Vec::new(), 0.0, out(&trial), f32::MAX);
-            let mut fast = 0.0f32;
-            for tick in 0..(2.5 * pace / DT) as usize {
-                trial.tick(&Intent { hurl: hurl.filter(|_| tick < 3), ..Default::default() });
+            let (mut fast, held) = (0.0f32, 1.5);
+            for tick in 0..((held + 2.0 * pace) / DT) as usize {
+                trial.tick(&Intent { hurl: throw(way).filter(|_| (tick as f32) * DT < held), ..Default::default() });
                 let (now, hurl) = (out(&trial), &trial.dragon.fight.hurl);
                 let along = now.dot(hurl.way()) / size;
                 if hurl.holds() {
-                    assert!(hurl.grown(&trial.anatomy) >= grown, "it only grows");
-                    grown = hurl.grown(&trial.anatomy);
+                    assert!(hurl.grown() >= grown, "it only grows");
+                    grown = hurl.grown();
                     coiled = coiled.min(along);
                     fast = fast.max((now - before).dot(hurl.way()) / DT / (size / pace));
                 } else {
-                    assert_eq!(hurl.grown(&trial.anatomy), 0.0);
+                    assert_eq!(hurl.grown(), 0.0);
                 }
-                if hurl.looses() {
-                    left.push((tick as f32 * DT / pace, along, fast, trial.dragon.pose().gape));
+                if let Some(charge) = hurl.looses() {
+                    assert_eq!(charge, 1.0);
+                    left.push(((tick as f32 * DT - held) / pace, along, fast, trial.dragon.pose().gape));
                 }
                 before = now;
             }
             println!("{share:.2} to {way}: back at {coiled:.2}, then {left:.2?}, joints {:.1}", trial.quick);
             let [(when, along, fast, gape)] = left[..] else { panic!("{} balls", left.len()) };
-            assert!((0.6..1.0).contains(&when) && grown > 0.9, "after {when:.2} of its pace, and {grown:.2} grown");
+            assert!((0.1..0.3).contains(&when), "after {when:.2} of its pace");
             assert!(along > coiled + 0.3 && fast > 3.0 && gape > 0.7, "{along:.2} {fast:.2} {gape:.2}");
             assert!(trial.dragon.fight.hurl.way().angle_between(trial.dragon.ahead()) < 1.9);
             assert!(trial.quick < 9.0, "{}", trial.quick);
@@ -247,23 +252,56 @@ fn a_ball_of_fire_leaves_jaws_that_dart_forward() {
     }
 }
 
+/// Whoever lets go too early throws nothing, and can begin anew at once. A bit later it is a small ball, and the longer
+/// it grows the larger it is, until it is full. Then one can hold it.
+#[test]
+fn a_ball_has_to_grow_before_it_flies() {
+    let full = [(0.05, None), (0.3, None), (0.45, Some(0.45)), (0.8, Some(0.8)), (1.0, Some(1.0)), (4.0, Some(1.0))];
+    for share in SHARES {
+        for (held, thrown) in full {
+            let mut trial = Trial::new(share, Some(200.0));
+            let (mut left, mut most) = (None, 0.0f32);
+            for tick in 0..((held + 1.5) / DT) as usize {
+                let last = trial.dragon.fight.hurl.grown();
+                trial.tick(&Intent { hurl: throw(NORTH).filter(|_| (tick as f32) * DT < held), ..Default::default() });
+                let hurl = &trial.dragon.fight.hurl;
+                most = most.max(hurl.grown());
+                if let Some(charge) = hurl.looses() {
+                    assert!(left.replace(charge).is_none(), "it throws two");
+                    assert_eq!(hurl.waits(), AGAIN);
+                } else {
+                    // It goes out softly.
+                    assert!((hurl.grown() - last).abs() < 0.06, "from {last} to {}", hurl.grown());
+                }
+            }
+            println!("{share:.2} for {held} s: {left:?}, at most {most:.2}");
+            assert_eq!(left.is_some(), thrown.is_some(), "after {held} s");
+            assert!(left.zip(thrown).is_none_or(|(is, should)| (is - should).abs() < 0.03));
+            assert_eq!(trial.dragon.fight.hurl.grown(), 0.0);
+            assert!(thrown.is_some() || trial.dragon.fight.hurl.waits() == 0.0);
+            assert!(trial.quick < 9.0, "{}", trial.quick);
+        }
+    }
+}
+
 /// Bites and balls of fire take turns, and neither works under water.
 #[test]
 fn jaws_do_one_thing_at_a_time() {
     let mut trial = Trial::new(1.0, Some(200.0));
-    let both = Intent { bite: true, again: AGAIN, aim: NORTH, hurl: Some(Throw { way: NORTH, again: AGAIN }), ..Default::default() };
+    let both = Intent { bite: true, again: AGAIN, aim: NORTH, ..Default::default() };
     let (mut bites, mut balls) = (0, 0);
-    for _ in 0..60 * 8 {
+    for tick in 0..60 * 10 {
         let before = trial.dragon.fight.lunges();
-        trial.tick(&both);
+        // It charges for a second, and lets go for half of one.
+        trial.tick(&Intent { hurl: throw(NORTH).filter(|_| tick % 90 < 60), ..both });
         let fight = &trial.dragon.fight;
         assert!(!(fight.hurl.holds() && (fight.winds() || fight.lunges())));
         bites += u32::from(fight.lunges() && !before);
-        balls += u32::from(fight.hurl.looses());
+        balls += u32::from(fight.hurl.looses().is_some());
     }
     println!("{bites} bites and {balls} balls");
     assert!(bites >= 2 && balls >= 2);
     trial.dragon.mode = Mode::Water;
-    trial.dragon.fights(&trial.anatomy, &both);
-    assert!(!trial.dragon.fight.hurl.holds());
+    trial.dragon.fights(&trial.anatomy, &Intent { hurl: throw(NORTH), ..both });
+    assert!(!trial.dragon.fight.hurl.holds() && trial.dragon.fight.hurl.grown() == 0.0);
 }

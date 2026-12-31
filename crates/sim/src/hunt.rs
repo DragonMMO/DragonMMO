@@ -19,13 +19,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, OPEN};
 use crate::burn::Fire;
-use crate::combat::Rules;
 use crate::drink::Thirst;
 use crate::fireball::{Blast, Fireballs};
 use crate::needs::{Diet, Needs};
 use crate::place::Place;
 use crate::sheep::Sheep;
-use crate::{Body, Clock, Id, Land, Wish};
+use crate::{Body, Clock, Id, Land, Wish, oil};
 
 /// Metres from the nose to the tail of an adult sheep.
 const LONG: f32 = 1.3;
@@ -35,6 +34,8 @@ const SWINGS: [(f32, f32); 2] = [(6.0, 0.30), (16.0, 0.75)];
 const GLOWS: f32 = 0.35;
 /// Seconds that a short press of the key counts.
 const TAP: f32 = 0.35;
+/// How far a ball of fire throws one, next to how far its flames reach.
+const TOSSES: f32 = 1.2;
 
 /// The numbers in `assets/data/hunt.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
@@ -459,9 +460,9 @@ pub(crate) fn choose(
 
 impl Sheep {
     /// A ball of fire bursts, which toasts it and throws it away from there, if it is near.
-    fn tossed(&mut self, blast: &Blast, reach: f32) {
+    fn tossed(&mut self, blast: &Blast) {
         let to = (self.middle() - blast.at).as_vec3();
-        let share = 1.0 - (to.length() - 0.5 * self.size()).max(0.0) / (reach * blast.size);
+        let share = 1.0 - (to.length() - 0.5 * self.size()).max(0.0) / (TOSSES * oil::flames(blast.oil));
         if share <= 0.0 {
             return;
         }
@@ -475,7 +476,7 @@ impl Sheep {
         if loose.held.is_none() {
             let push = blast.velocity.normalize_or_zero() * 0.6;
             let away = (to.normalize_or(Vec3::Y) + push).with_y(0.0).normalize_or_zero();
-            loose.velocity += (away * 7.0 + Vec3::Y * 6.0) * share * blast.size.sqrt();
+            loose.velocity += (away * 7.0 + Vec3::Y * 6.0) * share * oil::size(blast.oil).sqrt();
             loose.spin += Vec3::Y.cross(away) * (5.0 * share);
             loose.lies = 0.0;
         }
@@ -485,7 +486,7 @@ impl Sheep {
 /// Fire toasts what it touches, and nobody survives much of it. Burning grass does it more slowly.
 pub(crate) fn roast(
     (hunting, clock, land, ground): (Res<Hunting>, Res<Clock>, Res<Land>, Res<Fire>),
-    (rules, balls): (Res<Rules>, Res<Fireballs>),
+    balls: Res<Fireballs>,
     dragons: Query<(&Id, &Body, &Breath)>,
     mut sheep: Query<&mut Sheep, Without<Body>>,
 ) {
@@ -494,7 +495,7 @@ pub(crate) fn roast(
     sheep.par_iter_mut().for_each(|mut sheep| {
         let middle = sheep.middle();
         for blast in &balls.blasts {
-            sheep.tossed(blast, rules.fireball.reach);
+            sheep.tossed(blast);
         }
         let mut heat = 0.0;
         for (id, body, breath) in &fires {

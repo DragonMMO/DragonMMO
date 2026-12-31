@@ -93,7 +93,7 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 **Fire** costs nothing until a dragon breathes it. A whole breath at 1080p on High, with its sparks and smoke, takes 0.08 to 0.25 ms to draw on the RTX 5090, depending on how close it is, without its light on the land. By the factors above, that is about 0.6 to 1.8 ms on an RTX 4060.
 
-**Fireballs** cost less than breath. A dragon that throws one after the other adds 0.06 ms for the fire, and 0.15 ms in the slowest twentieth of the pictures, measured like the breath.
+**Fireballs** cost less than breath. A dragon that throws one after the other adds 0.05 ms for the fire, and 0.12 ms in the slowest twentieth of the pictures, measured like the breath.
 
 **Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath, which was still made of the dearer gas. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
 
@@ -112,7 +112,7 @@ A server will hold up to 128 dragons. `cargo run --release -p client --example c
 So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 8 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
 
 - **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
-- **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. About 110 balls are in the air then. On 31 December 2026, on all cores, the simulation took 1.6 ms instead of 2.8, the card 4.2 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 5.1 ms instead of 6.5 for the whole picture.
+- **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
 - **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
@@ -162,13 +162,13 @@ What the card holds of the world has a fixed size, however large the world is.
 
 A ball of fire is made of three kinds of boxes that the card looks through, all in `balls.rs` and `blasts.wgsl`:
 
-- **The ball** is white inside and round in front. Its flames stream back and tear into shreds. The air holds the outside back, so all of it is swept like a comet. It grows between the jaws first, where it draws in sparks.
+- **The ball** is white inside and round in front. Its flames stream back and tear into shreds. The air holds the outside back, so all of it is swept like a comet. It grows between the jaws first, where it draws in sparks. There it gets wider with the cube root of the oil in it.
 - **The trail** hangs in the air where the ball flew. Shreds of flames go out in it one after the other, and then it is thin black smoke that drifts with the wind.
-- **The burst** is a short flash out of which billows roll. Their outside gets dark first, so the fire shines out of the creases. After about a second it is black smoke that rises, thins out and is gone within 5 s. On water it turns to white steam.
+- **The burst** is a short flash out of which billows roll. How wide it is at which moment follows from [how much oil](9-combat.md#a-fireball-is-burning-oil) was in the ball. Their outside gets dark first, so the fire shines out of the creases. After about a second it is black smoke that rises, thins out and is gone within 5 s. On water it turns to white steam.
 
 Embers and clods fly out of it, dust or spray goes up, and the land catches fire in the simulation. One lamp flies with the ball and one lights the burst, among the sixteen. The more bursts there are at once, the sooner their smoke is gone, and there are never more than 72 of them in a picture. Smoke close to the eye fades, as with the breath. All of this has a shader of its own, so the breath got no slower.
 
-`cargo run --release -p client --example fireball -- <folder>` makes sheets of pictures of all that, from the real game. Add `every` and look at consecutive pictures after any change, because flicker shows only there.
+`cargo run --release -p client --example fireball -- <folder>` makes sheets of pictures of all that, from the real game. `half` throws balls that are only half full. Add `every` and look at consecutive pictures after any change, because flicker shows only there.
 
 ## Burning land
 

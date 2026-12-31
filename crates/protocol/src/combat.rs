@@ -32,9 +32,9 @@ pub struct Fight {
     pub snaps: bool,
     /// How far it is with getting ready for that, from 0 to 1.
     pub rested: f32,
-    /// Where it throws a ball of fire. The length says how far that has grown between its jaws, from 0 to 1.
+    /// Where it is about to throw a ball of fire. The length says how much of that is between its jaws, from 0 to 1.
     pub hurls: Vec3,
-    /// How far it is with getting ready for the next one, from 0 to 1.
+    /// How far it is with getting ready for a full one, from 0 to 1.
     pub loads: f32,
     /// Whom it fights.
     pub foe: Option<EntityId>,

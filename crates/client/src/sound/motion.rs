@@ -159,7 +159,13 @@ impl Track {
         if old.fight.hurls == Vec3::ZERO && now.fight.hurls != Vec3::ZERO {
             // It sucks in the air for a ball of fire, and holds its breath until that is gone.
             events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Inhale, 0.34 * body.gain, 1.12 * body.rate);
-            self.quiet_until = self.quiet_until.max(time + 1.2);
+        }
+        if now.fight.hurls != Vec3::ZERO {
+            self.quiet_until = self.quiet_until.max(time + 0.8);
+            // One hears that there won't be more of it.
+            if old.fight.hurls.length() < 0.999 && now.fight.hurls.length() >= 0.999 {
+                events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Ignite, 0.36 * body.gain, 1.45 * body.rate);
+            }
         }
 
         // The same landing mustn't also fire four steps and a wall impact.

@@ -54,9 +54,12 @@ pub struct Game {
     crashes: Crashes,
     pub dust: render::Dust,
     pub felt: Vec<Felt>,
-    /// Balls of fire, and where the next one should go.
+    /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
     pub balls: render::Balls,
     throw: Option<DVec3>,
+    charges: bool,
+    /// What bursts will do to the own dragon, and when that gets there.
+    pushes: Vec<(f64, Felt)>,
     breathes: bool,
     hunts: bool,
     bites: bool,
@@ -135,6 +138,8 @@ impl Game {
             felt: Vec::new(),
             balls: render::Balls::default(),
             throw: None,
+            charges: false,
+            pushes: Vec::new(),
             breathes: false,
             hunts: false,
             bites: false,
@@ -177,9 +182,9 @@ impl Game {
         }
     }
 
-    /// Throws a ball of fire at a place, or says where one goes that still grows between the jaws.
-    pub fn hurl(&mut self, at: DVec3) {
-        self.throw = Some(at);
+    /// Charges a ball of fire for a place from now on, or lets go of it.
+    pub fn hurl(&mut self, at: Option<DVec3>) {
+        self.throw = at;
     }
 
     /// Goes for what the player looks at from now on, and eats it, or stops.
@@ -218,11 +223,9 @@ impl Game {
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
         let start = std::time::Instant::now();
-        // A picture can come and go without a tick, and nobody should lose a press by that.
-        if ticks > 0
-            && let Some(at) = self.throw.take()
-        {
-            self.send(Command::Fireball(at));
+        if ticks > 0 && (self.throw.is_some() || self.charges) {
+            self.charges = self.throw.is_some();
+            self.send(Command::Fireball(self.throw));
         }
         for _ in 0..ticks {
             let orders = self.link.orders();
@@ -266,13 +269,15 @@ impl Game {
     fn burst(&mut self) {
         let time = self.new.time;
         let own = self.new.of(ME).map(|me| me.pose.position);
-        // A throw kicks a little.
+        // A throw kicks a little, and a full ball the most.
         let me = self.new.of(ME).map(|me| me.id);
         let left = self.new.balls.iter().filter(|ball| Some(ball.by) == me && self.old.balls.iter().all(|old| old.id != ball.id));
-        self.felt.extend(left.map(|ball| Felt { way: -ball.velocity.normalize_or_zero(), hard: KICKS }));
+        self.felt.extend(left.map(|ball| Felt { way: -ball.velocity.normalize_or_zero(), hard: KICKS * ball.size }));
         for blast in &self.new.blasts {
             let wet = blast.on == Struck::Water;
-            self.felt.extend(own.and_then(|own| blast::feels(blast, own)));
+            // One sees it first. The push of the air comes with the sound.
+            let late = own.map_or(0.0, |own| own.distance(blast.at) / f64::from(blast::SOUND));
+            self.pushes.extend(own.and_then(|own| blast::feels(blast, own)).map(|felt| (time + late, felt)));
             for puff in blast::throws(&self.scene.island, &self.land.trunks, blast) {
                 if puff.stuff == rig::crash::Stuff::Water {
                     self.rings.splash(u64::MAX - 1, puff.at, 1.1 * puff.wide, 1.6 * puff.strong, time);
@@ -283,6 +288,7 @@ impl Game {
             let protocol::Blast { ball, at, out, velocity, size, .. } = *blast;
             self.balls.burst(render::Blast { ball: ball.0, at, out, velocity, age, size, wet }, time);
         }
+        self.felt.extend(self.pushes.extract_if(.., |(when, _)| *when <= time).map(|(_, felt)| felt));
     }
 
     /// Whether the own dragon is in the cave.
@@ -455,11 +461,13 @@ impl Game {
         // Snapshots only bring what is new.
         self.burns = self.simulation.burns().clone();
         self.sounds.cut(self.new.time);
-        (self.sent, self.throw) = (None, None);
+        (self.sent, self.throw, self.charges) = (None, None, false);
+        self.pushes.clear();
         (self.breathes, self.hunts, self.bites) = (false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));
         self.send(Command::Bite(false));
+        self.send(Command::Fireball(None));
         Ok(())
     }
 }

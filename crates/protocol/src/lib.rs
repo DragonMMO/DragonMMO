@@ -30,8 +30,9 @@ pub enum Command {
     Steer(Steer),
     /// Whether it wants to breathe fire from now on.
     Breathe(bool),
-    /// Throws a ball of fire at a place. While the head is drawn back for that, another one only says where to.
-    Fireball(DVec3),
+    /// From now on a ball of fire for some place grows between the jaws. With no place, the dragon throws it at the last
+    /// one. If that is too early, it goes out.
+    Fireball(Option<DVec3>),
     /// Whether it wants to catch what it looks at, to eat what it holds, or to drink. One key does all that.
     Hunt(bool),
     /// Lets go of what it holds. The jaws toss it up.

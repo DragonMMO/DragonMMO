@@ -14,6 +14,9 @@ const NEAR: f64 = 4.0;
 /// Metres at which somebody feels one of an adult, and at which it is as hard as it gets.
 const FELT: [f32; 2] = [60.0, 7.0];
 
+/// Metres that sound and the push of the air go in a second.
+pub const SOUND: f32 = 343.0;
+
 /// Dust, leaves or water. In the air there is nothing.
 pub fn throws(island: &Island, trunks: &Trunks, blast: &Blast) -> Vec<Puff> {
     let size = blast.size;

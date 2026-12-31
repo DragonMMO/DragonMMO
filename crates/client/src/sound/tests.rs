@@ -364,6 +364,10 @@ fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_b
     let holds = |shown: &mut Snapshot| shown.dragons[0].fight.hurls = Vec3::NEG_Z * 0.3;
     assert_eq!(cues(&step(&mut shown, &holds)), [Cue::Inhale]);
     assert!(step(&mut shown, &holds).is_empty());
+    // One hears when it is full.
+    let full = |shown: &mut Snapshot| shown.dragons[0].fight.hurls = Vec3::NEG_Z;
+    assert_eq!(cues(&step(&mut shown, &full)), [Cue::Ignite]);
+    assert!(step(&mut shown, &full).is_empty());
 
     let ball = Ball { id: EntityId(900), by: id, at: at + DVec3::Y * 30.0, velocity: Vec3::NEG_Z * 60.0, size: 1.0, age: 0.0 };
     let flies = |shown: &mut Snapshot| {
@@ -383,7 +387,11 @@ fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_b
 
     for (on, own) in [(Struck::Water, Cue::Splash), (Struck::Tree, Cue::Branches), (Struck::Land, Cue::Strike), (Struck::Air, Cue::Land)] {
         let blast = Blast { ball: ball.id, by: id, at: ball.at, out: Vec3::Y, velocity: ball.velocity, size: 1.0, on };
-        let heard = step(&mut shown, &|shown| (shown.balls, shown.blasts) = (vec![], vec![blast.clone()]));
+        // Sound needs a while for the 30 metres.
+        assert!(step(&mut shown, &|shown| (shown.balls, shown.blasts) = (vec![], vec![blast.clone()])).is_empty());
+        let mut later = (1..60).map(|tick| (tick, step(&mut shown, &|shown| shown.blasts.clear())));
+        let (tick, heard) = later.find(|(_, heard)| !heard.is_empty()).expect("nobody hears it");
+        assert!((tick as f64 * TICK - 30.0 / 343.0).abs() < 1.1 * TICK, "{tick}");
         assert!(cues(&heard).contains(&Cue::Ignite) && cues(&heard).contains(&own), "{on:?} {heard:?}");
         // One hears that from farther away than anything a dragon does.
         let listener = Listener { eye: ball.at + DVec3::X * 300.0, right: Vec3::X, player: None };

@@ -17,7 +17,7 @@ use world::trunks::Crown;
 use crate::breath::{Drop, Spray};
 use crate::combat::Rules;
 use crate::fireball::{Blast, Fireballs};
-use crate::{Body, Breath, Clock, Id, Land};
+use crate::{Body, Breath, Clock, Id, Land, oil};
 
 /// Each drop only counts in one of so many ticks.
 const TURNS: u64 = 3;
@@ -136,12 +136,12 @@ impl Fire {
 }
 
 impl Fire {
-    /// A ball of fire lights the ground below it, hottest in its middle, and the trees that its flames reach.
-    fn blast(&mut self, land: &Land, spray: &Spray, blast: &Blast, lights: f32, tick: u64) {
+    /// A ball of fire lights the ground below it, hottest in its middle, and the trees that its heat reaches. It is hot
+    /// enough for that as far as `wide`, in metres.
+    fn blast(&mut self, land: &Land, spray: &Spray, blast: &Blast, wide: f32, tick: u64) {
         if land.island.in_cave(blast.at) {
             return;
         }
-        let wide = lights * blast.size;
         let above = (blast.at.y - f64::from(land.island.height(blast.at.x, blast.at.z))) as f32;
         let round = (wide * wide - above * above).max(0.0).sqrt();
         let side = (round / SQUARE).ceil() as i32;
@@ -204,7 +204,7 @@ pub(crate) fn burn(
         }
     }
     for blast in &balls.blasts {
-        fire.blast(&land, &spray, blast, rules.fireball.lights, tick);
+        fire.blast(&land, &spray, blast, oil::reach(blast.oil, rules.fireball.kindles), tick);
     }
     fire.burns.cool(tick);
 }

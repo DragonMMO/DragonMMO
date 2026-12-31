@@ -1,18 +1,19 @@
 //! The jet stays at the lips. The crackle travels with the burning liquid, even after release. Balls of fire roar on
-//! their way, and burst with a deep blow.
+//! their way, and burst with a deep blow. One sees that first, because sound needs its time.
 
-use dragon_core::smoothstep;
+use dragon_core::{PlayerId, lerp, smoothstep};
 use flight::anatomy::{SCALE, size_of};
 use glam::DVec3;
 use protocol::Snapshot;
 use protocol::fireball::Struck;
+use rig::blast::SOUND;
 
 use super::motion::Body;
 use super::{Bed, Cue, Layer, Mix, Sounds, Source};
 
 impl Sounds {
     /// Balls of fire that leave the jaws, and those that burst.
-    pub(super) fn balls(&mut self, before: &Snapshot, now: &Snapshot) {
+    pub(super) fn balls(&mut self, before: &Snapshot, now: &Snapshot, me: PlayerId) {
         for ball in now.balls.iter().filter(|ball| before.balls.iter().all(|old| old.id != ball.id)) {
             let Some(dragon) = now.dragons.iter().find(|dragon| dragon.id == ball.by) else { continue };
             let body = Body::new(dragon);
@@ -21,7 +22,10 @@ impl Sounds {
             // The air that goes with it.
             self.events.play(mouth, Cue::Stroke, 0.42 * body.gain, 1.15 * body.rate);
         }
-        for blast in &now.blasts {
+        let ear = self.ear.or(now.of(me).map(|me| me.pose.position));
+        let late = |at: DVec3| ear.map_or(0.0, |ear| ear.distance(at) / f64::from(SOUND));
+        self.bursts.extend(now.blasts.iter().map(|blast| (now.time + late(blast.at), blast.clone())));
+        for (_, blast) in self.bursts.extract_if(.., |(when, _)| *when <= now.time) {
             let source = Source::Burst(blast.at, blast.size);
             // Small ones sound higher, as everything of a small dragon does.
             let rate = 1.0 + 0.45 * (1.0 - blast.size.min(1.0));
@@ -54,7 +58,9 @@ impl Mix {
         for ball in &shown.balls {
             let size = ball.size * SCALE;
             let (near, pan) = self.listener.direction(ball.at, 10.0 * size, 170.0 * size);
-            let rate = 1.0 + 0.36 * (1.0 - ball.size.min(1.0));
+            // It sounds higher while it comes, and lower as it flies away.
+            let leaves = ball.velocity.dot((ball.at - self.listener.eye).as_vec3().normalize_or_zero());
+            let rate = (1.0 + 0.36 * (1.0 - ball.size.min(1.0))) * SOUND / (SOUND + leaves.max(-0.5 * SOUND));
             self.loudest(Bed::Jet, 0.50 * near, pan, 0.70 * rate);
             self.loudest(Bed::Embers, 0.70 * near, pan, 0.86 * rate);
         }
@@ -64,7 +70,9 @@ impl Mix {
                 let size = size_of(dragon.mass);
                 let mouth = dragon.pose.position + (dragon.pose.ahead() * 4.5 * size).as_dvec3();
                 let (near, pan) = self.listener.direction(mouth, 11.0 * size, 120.0 * size);
-                self.loudest(Bed::Embers, 0.62 * near * grown.min(1.0), pan, 1.15);
+                // The more fire there is, the higher it sounds, and the more it rumbles.
+                self.loudest(Bed::Embers, 0.66 * near * grown.min(1.0).sqrt(), pan, lerp(0.85, 1.35, grown));
+                self.loudest(Bed::Jet, 0.22 * near * grown * grown, pan, lerp(0.55, 0.80, grown));
             }
         }
         for fire in fires {

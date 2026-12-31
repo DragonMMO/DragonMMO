@@ -82,7 +82,8 @@ fn in_blast(box: Box, p: vec3f) -> Flame {
     let r = box.a.w;
     let q = (p - box.a.xyz) / r;
     let far = length(q);
-    let age = box.b.w / sqrt(box.d.z);
+    // Small ones are sooner over.
+    let age = box.b.w / pow(box.d.z, 0.75);
     deep = -1.0;
     lit = 1.0;
     if far > REACH { return Flame(0.0, 0.0); }

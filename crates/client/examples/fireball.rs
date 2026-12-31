@@ -3,8 +3,9 @@
 //!
 //!     cargo run --release -p client --example fireball -- <folder> [name]...
 //!
-//! Without names, it makes all sheets. `low` draws them on Low instead of High. `every` writes each picture on its own as well, to look for flicker. It also says
-//! how many milliseconds the card took for the fire in each picture.
+//! Without names, it makes all sheets. `low` draws them on Low instead of High, and `half` throws balls that are only half
+//! full. `every` writes each picture on its own as well, to look for flicker. It also says how many milliseconds the card
+//! took for the fire in each picture.
 
 #[allow(unused)]
 #[path = "../src/eye.rs"]
@@ -59,7 +60,8 @@ struct Sheet {
     far: f64,
     above: f64,
     view: View,
-    /// Whether the seconds count from the burst, and not from when the player presses the key.
+    /// Whether the seconds count from the burst, and not from when the player lets go of the key. They pressed it up to a second
+    /// and a half before that.
     burst: bool,
     at: [f64; 9],
     hour: f32,
@@ -68,18 +70,19 @@ struct Sheet {
 const PLAIN: Sheet =
     Sheet { name: "", place: "meadow", high: 14.0, far: 70.0, above: 0.0, view: View::Player, burst: false, at: [0.0; 9], hour: 10.0 };
 
-const SHEETS: [Sheet; 10] = [
-    Sheet { name: "throw", view: View::Head([75.0, 4.0, 13.0]), at: [0.1, 0.2, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6], ..PLAIN },
-    Sheet { name: "jaws", view: View::Head([35.0, 2.0, 4.5]), at: [0.05, 0.12, 0.18, 0.24, 0.3, 0.36, 0.42, 0.45, 0.48], ..PLAIN },
-    Sheet { name: "player", high: 22.0, at: [0.2, 0.36, 0.44, 0.52, 0.7, 0.9, 1.3, 2.0, 3.5], ..PLAIN },
+const SHEETS: [Sheet; 11] = [
+    Sheet { name: "throw", view: View::Head([75.0, 4.0, 13.0]), at: [0.02, 0.08, 0.12, 0.16, 0.19, 0.22, 0.27, 0.32, 0.4], ..PLAIN },
+    Sheet { name: "jaws", view: View::Head([35.0, 2.0, 4.5]), at: [-1.45, -1.35, -1.2, -1.0, -0.75, -0.5, -0.25, 0.0, 0.1], ..PLAIN },
+    Sheet { name: "charge", view: View::Head([75.0, 4.0, 13.0]), at: [-1.5, -1.4, -1.2, -1.0, -0.8, -0.6, -0.4, -0.2, 0.0], ..PLAIN },
+    Sheet { name: "player", high: 22.0, at: [-1.2, -0.4, 0.1, 0.22, 0.5, 0.9, 1.5, 2.2, 3.5], ..PLAIN },
     Sheet {
         name: "ball",
         far: 170.0,
         view: View::Ball([80.0, 6.0, 11.0]),
-        at: [0.45, 0.5, 0.55, 0.62, 0.7, 0.8, 1.0, 1.02, 1.04],
+        at: [0.2, 0.24, 0.3, 0.36, 0.45, 0.6, 1.0, 1.02, 1.04],
         ..PLAIN
     },
-    Sheet { name: "trail", far: 170.0, view: View::Goal([125.0, 9.0, 70.0]), at: [0.7, 0.9, 1.1, 1.4, 1.7, 2.0, 2.4, 2.9, 3.6], ..PLAIN },
+    Sheet { name: "trail", far: 170.0, view: View::Goal([125.0, 9.0, 70.0]), at: [0.4, 0.6, 0.8, 1.1, 1.4, 1.7, 2.1, 2.6, 3.3], ..PLAIN },
     Sheet {
         name: "blast",
         view: View::Goal([80.0, 8.0, 26.0]),
@@ -110,7 +113,7 @@ const SHEETS: [Sheet; 10] = [
         above: 30.0,
         high: 60.0,
         view: View::Player,
-        at: [0.4, 0.6, 1.0, 1.5, 2.5, 3.5, 4.0, 4.2, 5.0],
+        at: [0.1, 0.3, 0.7, 1.2, 2.2, 3.4, 4.2, 4.5, 5.2],
         ..PLAIN
     },
 ];
@@ -123,7 +126,7 @@ fn beside(at: DVec3, way: Vec3, [right, up, far]: [f32; 3]) -> Camera {
     camera
 }
 
-fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(), Box<dyn Error>> {
+fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
     let mut game = Game::new(assets)?;
     let mut renderer = Renderer::for_pictures(SIZE.map(|x| x as u32), assets, &game.scene, quality.into())?;
@@ -148,7 +151,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
     eye.pitch = if sheet.above > 0.0 { 0.12 } else { -0.10 };
     let mut goal = None;
     let mut last: Option<Camera> = None;
-    let (mut pressed, mut burst) = (None, None);
+    let (mut pressed, mut left, mut burst) = (None, None, None);
     let mut sheets = vec![0u8; SIZE[0] * ACROSS * SIZE[1] * sheet.at.len().div_ceil(ACROSS) * 4];
     let (mut next, mut costs) = (0, Vec::new());
     for tick in 0.. {
@@ -174,11 +177,11 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
             }
         }
         if time >= 1.0 + BEFORE + 0.1 {
-            let begun = *pressed.get_or_insert(tick);
-            let thrown = !shown.balls.is_empty() || burst.is_some();
-            if !thrown && tick - begun < 60 {
-                game.hurl(goal.ok_or("no goal")?);
+            pressed.get_or_insert(tick);
+            if left.is_none() && me.fight.hurls.length() > share - 1e-3 {
+                left = Some(tick);
             }
+            game.hurl(goal.filter(|_| left.is_none()));
         }
         if burst.is_none() && !shown.balls.is_empty() {
             burst = Some(None);
@@ -231,9 +234,10 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
         renderer.wait();
         let flames = renderer.last_times().iter().find(|(name, _)| *name == "flames").map_or(0.0, |time| time.1);
         costs.push(flames);
-        let from = if sheet.burst { burst.flatten() } else { Some(begun) };
-        // Before the burst nobody knows when that will be. An adult needs so long for the way.
-        let guess = begun + ((0.42 + sheet.far / 78.0) / TICK) as i32;
+        // Until then nobody knows when that will be. An adult needs so long to charge it, and for the way.
+        let lets_go = left.unwrap_or(begun + (1.5 * f64::from(share) / TICK) as i32 + 1);
+        let from = if sheet.burst { burst.flatten() } else { Some(lets_go) };
+        let guess = lets_go + ((0.2 + sheet.far / 78.0) / TICK) as i32;
         let since = f64::from(tick - from.unwrap_or(guess)) * TICK;
         if every && from.is_some() {
             picture::write(&folder.join(format!("{}/{tick:04}.png", sheet.name)), SIZE[0], SIZE[1], 4, &renderer.picture().1)?;
@@ -266,12 +270,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let words: Vec<String> = words.collect();
     let every = words.iter().any(|word| word == "every");
     let quality = if words.iter().any(|word| word == "low") { Quality::Low } else { Quality::High };
-    let names: Vec<_> = words.iter().filter(|word| !["every", "low"].contains(&word.as_str())).collect();
+    let share = if words.iter().any(|word| word == "half") { 0.5 } else { 1.0 };
+    let names: Vec<_> = words.iter().filter(|word| !["every", "low", "half"].contains(&word.as_str())).collect();
     if let Some(name) = names.iter().find(|name| SHEETS.iter().all(|sheet| sheet.name != name.as_str())) {
         return Err(format!("no sheet is called {name}").into());
     }
     for sheet in SHEETS.iter().filter(|sheet| names.is_empty() || names.iter().any(|name| *name == sheet.name)) {
-        film(sheet, &folder, quality, every)?;
+        film(sheet, &folder, quality, every, share)?;
     }
     Ok(())
 }

@@ -83,8 +83,8 @@ struct Playing {
     moves: Moves,
     tap: Tap,
     dodge: Dodge,
-    /// Whether the key for a ball of fire is down, and whether it was pressed since the last picture.
-    throws: [bool; 2],
+    /// Whether the key for a ball of fire is down.
+    charges: bool,
     /// How the last picture was seen.
     view: Option<Camera>,
     hints: Hints,
@@ -209,7 +209,7 @@ impl Playing {
             moves: keys::MOVES,
             tap: Tap::default(),
             dodge: Dodge::default(),
-            throws: [false; 2],
+            charges: false,
             view: None,
             hints: Hints::default(),
             hotbar: Hotbar::default(),
@@ -266,7 +266,7 @@ impl Playing {
         match ability {
             Ability::Bite => self.game.bite(down),
             Ability::Fire => self.game.breathe(down),
-            Ability::Fireball => self.throws = [down, down || self.throws[1]],
+            Ability::Fireball => self.charges = down,
             Ability::Dodge if down && self.flies => self.dodge.press(),
             Ability::Roar if down => self.game.call(),
             _ => {}
@@ -293,7 +293,6 @@ impl Playing {
             self.does(ability, false);
         }
         self.tap.clear();
-        self.throws = [false; 2];
         self.game.hunt(false);
     }
 
@@ -517,16 +516,13 @@ impl Playing {
         self.renderer.draw_with_tiles(&frame, &tiles);
     }
 
-    /// Throws a ball of fire at what is above the dragon in the picture. Until it leaves the jaws, it goes where the player
-    /// looks by then. Whoever holds the key throws one after the other.
+    /// Charges a ball of fire while the key is down. It goes to what is above the dragon in the picture when the player
+    /// lets go.
     fn throw(&mut self) {
         let shown = self.game.pass(0.0);
-        let Some((me, view)) = self.game.me(&shown).zip(self.view) else { return };
-        if self.throws.contains(&true) || me.fight.hurls != Vec3::ZERO {
-            let target = throw::target(&view, self.eye.over(), self.eye.free.is_some(), me, &shown, &self.game.land);
-            self.game.hurl(target);
-        }
-        self.throws[1] = false;
+        let sees = self.game.me(&shown).zip(self.view).filter(|_| self.charges);
+        let target = sees.map(|(me, view)| throw::target(&view, self.eye.over(), self.eye.free.is_some(), me, &shown, &self.game.land));
+        self.game.hurl(target);
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {

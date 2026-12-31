@@ -57,14 +57,32 @@ fn above(name: &str, high: f64) -> DVec3 {
     place.with_y(island.floor(place + DVec3::Y * 3.0) + high)
 }
 
-/// Looks somewhere, throws one ball there, and waits until it bursts. Gives the snapshots of that time.
+/// Whether its ball is as large as that share of a full one.
+fn holds(now: &Snapshot, share: f32) -> bool {
+    now.of(ME).is_some_and(|me| me.fight.hurls.length() >= share - 1e-3)
+}
+
+/// Looks somewhere, throws a full ball there, and waits until it bursts. Gives the snapshots of that time.
 fn throw(sim: &mut Simulation, at: DVec3) -> (Blast, Vec<Snapshot>) {
+    throw_some(sim, at, 1.0)
+}
+
+/// Lets a ball grow in front of it. In the air it flies on for that time.
+fn charge(sim: &mut Simulation, share: f32) {
+    while !holds(&sim.snapshot(), share) {
+        let me = sim.snapshot().of(ME).unwrap().pose.clone();
+        say(sim, ME, &[Command::Fireball(Some(me.position + (me.ahead() * 200.0).as_dvec3()))]);
+    }
+}
+
+fn throw_some(sim: &mut Simulation, at: DVec3, share: f32) -> (Blast, Vec<Snapshot>) {
     let me = sim.snapshot().of(ME).unwrap().pose.position;
     say(sim, ME, &[Command::Steer(Steer { aim: (at - me).as_vec3().normalize(), ..Default::default() })]);
-    say(sim, ME, &[Command::Fireball(at)]);
+    say(sim, ME, &[Command::Fireball(Some(at))]);
     let mut all = vec![sim.snapshot()];
-    for _ in 0..60 * 6 {
-        sim.step(&[]);
+    for _ in 0..60 * 8 {
+        let full = holds(all.last().unwrap(), share);
+        say(sim, ME, if full { &[Command::Fireball(None)] } else { &[] });
         all.push(protocol::through_bytes(&sim.snapshot()).unwrap());
         if let Some(blast) = all.last().unwrap().blasts.first() {
             return (blast.clone(), all);
@@ -77,11 +95,12 @@ fn throw(sim: &mut Simulation, at: DVec3) -> (Blast, Vec<Snapshot>) {
 #[test]
 fn it_flies_to_where_the_player_looks() {
     let island = land().island;
-    let place = island.place("meadow").unwrap();
     for (mass, high) in [(ADULT, 0.0), (ADULT, 60.0), (HATCHLING, 0.0), (HATCHLING, 30.0)] {
         for far in [35.0, 70.0, 130.0] {
             let mut sim = simulation(mass, above("meadow", high + 2.0), false);
+            charge(&mut sim, 1.0);
             // Whatever is not behind something, or behind the dragon.
+            let place = sim.snapshot().of(ME).unwrap().pose.position;
             let start = sim.snapshot().of(ME).unwrap().pose.clone();
             let ways = (0..32).map(|i| (f64::from(i) * 0.2).sin_cos()).map(|(x, z)| DVec3::new(x, 0.0, z));
             let ways =
@@ -119,8 +138,9 @@ fn it_costs_fire_and_time() {
     let far = above("meadow", 60.0) + DVec3::X * 300.0;
     let mut thrown = Vec::new();
     let mut last = 0;
-    for tick in 0..60 * 14 {
-        say(&mut sim, ME, &[Command::Fireball(far)]);
+    for tick in 0..60 * 30 {
+        let full = holds(&sim.snapshot(), 1.0);
+        say(&mut sim, ME, &[Command::Fireball((!full).then_some(far))]);
         let now = sim.snapshot();
         let newest = now.balls.iter().map(|ball| ball.id.0).max().unwrap_or(0);
         if newest > last {
@@ -130,23 +150,94 @@ fn it_costs_fire_and_time() {
     }
     println!("{thrown:?}");
     assert!((thrown[0].1 - (1.0 - rules.costs)).abs() < 0.02, "it has {} left", thrown[0].1);
+    // One has to wait and to charge it again.
+    assert!(thrown.len() >= 4);
     for two in thrown.windows(2) {
-        assert!((two[1].0 - two[0].0) as f32 >= rules.again * 60.0 - 1.0, "{two:?}");
+        let between = (two[1].0 - two[0].0) as f32 / 60.0;
+        assert!((rules.again + rules.charges..rules.again + rules.charges + 0.5).contains(&between), "{two:?}");
     }
-    // More of them than the fire is enough for need some that came back, and take longer.
-    let quick = (rules.again * 60.0) as i32 + 6;
-    let first = thrown.windows(2).take_while(|two| two[1].0 - two[0].0 <= quick).count() + 1;
-    assert!((3..=8).contains(&first) && first < thrown.len(), "{first} at once");
-    // A press while there is too little does nothing, also later.
-    while sim.snapshot().of(ME).unwrap().fuel > rules.costs {
-        say(&mut sim, ME, &[Command::Fireball(far), Command::Breathe(true)]);
+    // With too little fire nothing happens.
+    say(&mut sim, ME, &[Command::Fireball(None), Command::Breathe(true)]);
+    while sim.snapshot().of(ME).unwrap().fuel > 0.5 * rules.costs * rules.least {
+        sim.step(&[]);
     }
-    say(&mut sim, ME, &[Command::Breathe(false)]);
-    (0..60 * 4).for_each(|_| sim.step(&[]));
-    assert!(sim.snapshot().balls.is_empty());
-    say(&mut sim, ME, &[Command::Breathe(false)]);
-    let before = sim.snapshot().of(ME).unwrap().fight.loads;
-    assert_eq!(before, 1.0);
+    say(&mut sim, ME, &[Command::Breathe(false), Command::Fireball(Some(far))]);
+    for _ in 0..30 {
+        sim.step(&[]);
+        assert!(!holds(&sim.snapshot(), 0.01) && sim.snapshot().of(ME).unwrap().fight.loads < 1.0);
+    }
+}
+
+/// Whoever holds it for too long has no fire left for more, and it flies by itself.
+#[test]
+fn a_full_one_burns_fire_until_that_is_gone() {
+    let rules = numbers().rules.fireball;
+    let mut sim = simulation(ADULT, above("meadow", 2.0), false);
+    say(&mut sim, ME, &[Command::Fireball(Some(above("meadow", 60.0) + DVec3::X * 300.0))]);
+    let full = (1.0 - rules.costs) / rules.feeds;
+    let ticks = (0..).find(|_| {
+        sim.step(&[]);
+        !sim.snapshot().balls.is_empty()
+    });
+    let held = ticks.unwrap() as f32 / 60.0;
+    println!("it flies after {held:.1} s");
+    assert!((held - rules.charges - full).abs() < 1.0 && sim.snapshot().of(ME).unwrap().fuel < 0.02);
+}
+
+/// The more oil is in it, the larger it is and the more it hurts. Before there is enough, it goes out, and one can begin
+/// anew at once.
+#[test]
+fn more_oil_makes_a_larger_burst() {
+    let rules = numbers().rules.fireball;
+    let place = above("meadow", 0.0) + DVec3::NEG_Z * 40.0;
+    let to = place.with_y(f64::from(land().island.height(place.x, place.z)));
+    let size = |share: f32| {
+        let mut sim = simulation(ADULT, above("meadow", 2.0), false);
+        throw_some(&mut sim, to, share).0.size
+    };
+    for share in [0.5, 1.0] {
+        assert!((size(share) - f32::cbrt(share)).abs() < 0.01, "{share}: {}", size(share));
+    }
+    let small = throw(&mut simulation(HATCHLING, above("meadow", 2.0), false), to).0.size;
+    assert!((small.powi(3) - HATCHLING / ADULT).abs() < 0.01, "{small}");
+
+    let mut sim = simulation(ADULT, above("meadow", 2.0), false);
+    say(&mut sim, ME, &[Command::Fireball(Some(to))]);
+    while !holds(&sim.snapshot(), 0.5 * rules.least) {
+        sim.step(&[]);
+    }
+    say(&mut sim, ME, &[Command::Fireball(None)]);
+    for _ in 0..90 {
+        sim.step(&[]);
+        assert!(sim.snapshot().balls.is_empty());
+    }
+    let me = sim.snapshot().of(ME).unwrap().fight.clone();
+    assert!(me.hurls == Vec3::ZERO && me.loads == 1.0);
+}
+
+/// Whoever is beaten while it grows throws nothing.
+#[test]
+fn whoever_is_beaten_drops_it() {
+    let mut sim = pair(ADULT, ADULT, 40.0, 0.0);
+    let far = above("meadow", 60.0) + DVec3::NEG_Z * 900.0;
+    // The other one throws until this one has had enough, and that one holds a ball all the time.
+    let mut beaten = false;
+    for _ in 0..60 * 60 {
+        let now = sim.snapshot();
+        let [me, other] = [ME, OTHER].map(|player| now.of(player).unwrap().clone());
+        if other.fight.beaten {
+            beaten = true;
+            assert!(now.balls.iter().all(|ball| ball.by != other.id));
+            if other.fight.hurls == Vec3::ZERO {
+                break;
+            }
+        }
+        let left = (other.pose.position - me.pose.position).length() as f32 / 58.0;
+        let at = other.pose.position + (other.velocity * left).as_dvec3();
+        say(&mut sim, OTHER, &[Command::Fireball(Some(far))]);
+        say(&mut sim, ME, &[Command::Fireball((!holds(&now, 1.0)).then_some(at))]);
+    }
+    assert!(beaten, "nobody is beaten");
 }
 
 /// Two dragons in the air, one of them ahead of the other.
@@ -166,14 +257,16 @@ fn pair(own: f32, other: f32, ahead: f64, aside: f64) -> Simulation {
 /// Throws at where the other one will be.
 fn shoot(sim: &mut Simulation, off: Vec3) -> Vec<Snapshot> {
     let mut all = Vec::new();
-    for tick in 0..60 * 5 {
+    for tick in 0..60 * 7 {
         let now = sim.snapshot();
         let [me, other] = [ME, OTHER].map(|player| now.of(player).unwrap().clone());
         let to = other.pose.position + off.as_dvec3();
-        let left = (to - me.pose.position).length() as f32 / 75.0;
+        // It keeps the speed of its dragon, so the other one only gets away by what it is faster.
+        let left = (to - me.pose.position).length() as f32 / 58.0;
         let at = to + (other.velocity * left).as_dvec3();
-        let throws = tick < 5 || me.fight.hurls != Vec3::ZERO;
-        say(sim, ME, &if throws { vec![Command::Fireball(at)] } else { Vec::new() });
+        // Until it is full, and then no more.
+        let charges = tick < 60 * 2 && !holds(&now, 1.0) && all.iter().all(|now: &Snapshot| now.balls.is_empty());
+        say(sim, ME, &[Command::Fireball(charges.then_some(at))]);
         all.push(sim.snapshot());
     }
     all
@@ -275,7 +368,7 @@ fn it_bursts_on_trees_and_on_water() {
     // From above, and from where it flies towards the tree.
     let mut sim = simulation(ADULT, middle + DVec3::Y * 60.0, false);
     let ahead = sim.snapshot().of(ME).unwrap().pose.ahead();
-    say(&mut sim, ME, &[Command::Move(middle + DVec3::Y * 45.0 - (ahead * 60.0).as_dvec3())]);
+    say(&mut sim, ME, &[Command::Move(middle + DVec3::Y * 60.0 - (ahead * 95.0).as_dvec3())]);
     let (blast, _) = throw(&mut sim, middle);
     assert_eq!(blast.on, Struck::Tree);
     assert!(blast.at.distance(middle) < 14.0, "{:.1} m away", blast.at.distance(middle));
@@ -292,7 +385,7 @@ fn it_bursts_on_trees_and_on_water() {
     let level = f64::from(land.island.water(spot.x, spot.z).unwrap());
     let mut sim = simulation(ADULT, spot.with_y(level + 60.0), false);
     let ahead = sim.snapshot().of(ME).unwrap().pose.ahead();
-    say(&mut sim, ME, &[Command::Move(spot.with_y(level + 40.0) - (ahead * 60.0).as_dvec3())]);
+    say(&mut sim, ME, &[Command::Move(spot.with_y(level + 60.0) - (ahead * 95.0).as_dvec3())]);
     let (blast, _) = throw(&mut sim, spot.with_y(level));
     println!("{blast:?}, water at {level}");
     assert!(blast.on == Struck::Water && (blast.at.y - level).abs() < 0.1);
@@ -313,16 +406,19 @@ fn it_bursts_in_the_air_after_a_while() {
 fn it_toasts_and_throws_sheep() {
     let mut sim = simulation(ADULT, above("meadow", 2.0), true);
     let sheep = sim.snapshot().sheep[0].clone();
-    let from = sheep.position + DVec3::new(30.0, 25.0, 0.0);
-    say(&mut sim, ME, &[Command::Move(from)]);
+    // It stays there in the air until its ball is full.
+    let ahead = sim.snapshot().of(ME).unwrap().pose.ahead().with_y(0.0).normalize();
+    let from = sheep.position + DVec3::Y * 25.0 - (ahead * 45.0).as_dvec3();
+    say(&mut sim, ME, &[Command::Move(from), Command::Steer(Steer { aim: ahead, ahead: -1.0, ..Default::default() })]);
     let id = sheep.id;
     let at = |sim: &mut Simulation| sim.snapshot().sheep.iter().find(|sheep| sheep.id == id).cloned();
-    say(&mut sim, ME, &[Command::Fireball(sheep.middle())]);
+    say(&mut sim, ME, &[Command::Fireball(Some(sheep.middle()))]);
     let mut high = 0.0f64;
-    for _ in 0..60 * 3 {
+    let mut thrown = false;
+    for _ in 0..60 * 5 {
         let Some(now) = at(&mut sim) else { break };
-        let holds = sim.snapshot().of(ME).unwrap().fight.hurls != Vec3::ZERO;
-        say(&mut sim, ME, &if holds { vec![Command::Fireball(now.middle())] } else { Vec::new() });
+        thrown |= holds(&sim.snapshot(), 1.0);
+        say(&mut sim, ME, &[Command::Fireball((!thrown).then_some(now.middle()))]);
         high = high.max(now.position.y - f64::from(land().island.height(now.position.x, now.position.z)));
     }
     let end = at(&mut sim).expect("it still lies there");
@@ -333,11 +429,15 @@ fn it_toasts_and_throws_sheep() {
 /// A save in the middle of a throw, and one with a ball in the air, go on in the same way.
 #[test]
 fn a_save_keeps_balls_in_the_air() {
-    for wait in [10, 40] {
+    for flies in [false, true] {
         let mut sim = simulation(ADULT, above("meadow", 80.0), true);
-        say(&mut sim, ME, &[Command::Fireball(above("meadow", 0.0) + DVec3::NEG_Z * 90.0)]);
-        (0..wait).for_each(|_| sim.step(&[]));
-        assert_eq!(sim.snapshot().balls.len(), usize::from(wait == 40));
+        say(&mut sim, ME, &[Command::Fireball(Some(above("meadow", 0.0) + DVec3::NEG_Z * 90.0))]);
+        (0..50).for_each(|_| sim.step(&[]));
+        if flies {
+            say(&mut sim, ME, &[Command::Fireball(None)]);
+            (0..25).for_each(|_| sim.step(&[]));
+        }
+        assert_eq!((sim.snapshot().balls.len(), holds(&sim.snapshot(), 0.4)), (usize::from(flies), !flies));
         let save = Save::from_bytes(&sim.save().to_bytes()).unwrap();
         let mut other = simulation(HATCHLING, above("beach", 5.0), true);
         other.load(&save);
@@ -356,11 +456,11 @@ fn a_save_keeps_balls_in_the_air() {
 fn nonsense_is_ignored() {
     let mut sim = simulation(ADULT, above("meadow", 80.0), false);
     for at in [DVec3::NAN, DVec3::INFINITY, DVec3::splat(1e300), DVec3::ZERO] {
-        for _ in 0..110 {
-            say(&mut sim, ME, &[Command::Fireball(at)]);
+        for tick in 0..60 * 9 {
+            say(&mut sim, ME, &[Command::Fireball((tick < 110).then_some(at))]);
+            let now = sim.snapshot();
+            assert!(now.of(ME).unwrap().pose.position.is_finite());
+            assert!(now.balls.iter().all(|ball| ball.at.is_finite() && ball.velocity.length() < 200.0));
         }
-        let now = sim.snapshot();
-        assert!(now.of(ME).unwrap().pose.position.is_finite());
-        assert!(now.balls.iter().all(|ball| ball.at.is_finite() && ball.velocity.length() < 200.0));
     }
 }

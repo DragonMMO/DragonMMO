@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use dragon_core::{EntityId, PlayerId, lerp};
 use glam::{DVec3, Vec2, Vec3};
-use protocol::{Dragon, Snapshot};
+use protocol::{Blast, Dragon, Snapshot};
 use serde::Deserialize;
 use world::island::Island;
 use world::trunks::Trunks;
@@ -219,12 +219,15 @@ pub struct Sounds {
     shoal: trout::Shoal,
     bird: f64,
     cut: u32,
+    /// Where one listened from last, and bursts that nobody heard yet, with the time when that changes.
+    ear: Option<DVec3>,
+    bursts: Vec<(f64, Blast)>,
 }
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>) -> Self {
         let (flock, shoal) = (sheep::Flock::default(), trout::Shoal::default());
-        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock, shoal, bird: 7.5, cut: 0 }
+        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
     }
 
     pub fn ui(&mut self, cue: Cue) {
@@ -245,6 +248,7 @@ impl Sounds {
         self.bird = time + 4.0 + 7.0 * f64::from(self.events.random());
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
+        self.bursts.clear();
         self.flock = sheep::Flock::default();
         self.shoal = trout::Shoal::default();
     }
@@ -270,7 +274,7 @@ impl Sounds {
             track.meal(&mut self.events, old, dragon, now);
             track.tick(&mut self.events, island, &self.trunks, old, dragon, now.time);
         }
-        self.balls(before, now);
+        self.balls(before, now, me);
     }
 
     pub fn call(&mut self, dragon: &Dragon, time: f64) {

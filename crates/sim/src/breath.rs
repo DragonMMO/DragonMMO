@@ -15,6 +15,7 @@ use protocol::Snapshot;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::combat::Rules;
 use crate::place::Place;
 use crate::{Body, Hunt, Land, Wish};
 
@@ -254,7 +255,7 @@ fn within(way: Vec3, ahead: Vec3, most: f32) -> Vec3 {
 }
 
 /// Dragons breathe, and their drops fly on.
-pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
+pub(crate) fn breathe(land: Res<Land>, (spray, rules): (Res<Spray>, Res<Rules>), mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
     all.par_iter_mut().for_each(|(wish, body, hunt, mut breath)| {
         let breath = &mut *breath;
         let dt = TICK as f32;
@@ -270,7 +271,14 @@ pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish,
         let pace = body.anatomy.growth.sqrt();
         let step = dt / (EASE * pace);
         let strength = (breath.now.length() + if wants { step } else { -step }).clamp(0.0, 1.0);
-        let change = if wants { -strength / spray.lasts } else { 1.0 / spray.refills };
+        let ball = &rules.fireball;
+        let change = match busy {
+            // It flows into that, and a full one burns some of it all the time.
+            true if body.dragon.fight.hurl.fills() => -ball.costs / ball.charges.max(dt),
+            true => -ball.feeds,
+            false if wants => -strength / spray.lasts,
+            false => 1.0 / spray.refills,
+        };
         breath.reserve = (breath.reserve + change * dt / pace).clamp(0.0, 1.0);
         let aim = if wish.0.aim.is_finite() { wish.0.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
         // It bends towards the sheep that the player looks at.
