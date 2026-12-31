@@ -279,7 +279,10 @@ mod tests {
     /// They may ruin the game, but they must never stop it, or leave something in a save that is no number.
     fn play(cases: &[(String, Knobs)]) {
         use crate::eye::{Eye, Followed};
+        use crate::hints::Hints;
+        use crate::marks::Marks;
         use dragon_core::PlayerId;
+        use flight::Limb;
         use glam::{DVec3, Vec3};
         use protocol::{Command, Order, Steer};
         use rayon::prelude::*;
@@ -311,8 +314,12 @@ mod tests {
                 let (feel, aiming) = (client.camera_feel, game.aiming);
                 let play = std::panic::AssertUnwindSafe(|| {
                     simulation.load(save);
+                    let numbers = game.clone();
                     simulation.tune(game);
                     let mut eye = Eye::new(feel, aiming, 0.0);
+                    let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.flock_mark));
+                    eye.wheel(3.0);
+                    eye.wheel(-1.0);
                     let mut said = String::new();
                     for tick in 0..100 {
                         let orders = match tick {
@@ -324,10 +331,20 @@ mod tests {
                         simulation.step(&orders);
                         let now = simulation.snapshot();
                         let followed = Followed::new(now.of(PlayerId(1)));
-                        eye.glance(None, &followed, 1.0 / 60.0);
+                        // As if it caught something, first with a paw and then with the jaws.
+                        let held = [None, Some((Limb::Right, false)), None, Some((Limb::Jaws, true))][tick / 25];
+                        eye.follow(now.sheep.first().map(|sheep| sheep.middle()), &followed, 1.0 / 60.0);
+                        eye.glance(held, &followed, 1.0 / 60.0);
                         let camera = eye.look(&followed, &island, 1.0 / 60.0);
+                        hints.follow(now.of(PlayerId(1)), &now, tick > 60, 1.0 / 60.0);
+                        marks.follow(now.of(PlayerId(1)), &now, &camera, 16.0 / 9.0, |_| false, 1.0 / 60.0);
+                        let size = [1600.0, 900.0];
+                        let (signs, words) = marks.draw(&camera, size);
+                        let signs: Vec<_> = signs.iter().map(|sign| (sign.at, sign.size, sign.color, sign.share)).collect();
+                        let levels = client.sound_mix;
                         said = format!("{now:?} {} {} {} {}", camera.eye, camera.yaw, camera.pitch, camera.view);
-                        if said.contains("NaN") {
+                        said += &format!("{signs:?} {words:?} {:?} {levels:?}", hints.lines(size, 700.0));
+                        if said.contains("NaN") || said.contains("inf") {
                             return said;
                         }
                     }

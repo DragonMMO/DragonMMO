@@ -99,10 +99,9 @@ pub(crate) fn hang(rules: &Carcass, kind: Kind, stand: &mut Stand, handling: &mu
     loose.alive &= loose.since < rules.struggle_seconds * if limb == Limb::Jaws { 0.5 } else { 1.0 };
 
     // It slides to where it hangs well, and on into the throat.
-    // fixed: they follow from the shape of the models
     let rest = match limb {
-        Limb::Jaws => Vec3::Z * LONG * size * (1.0 * gone - 0.25 * turned),
-        _ => Vec3::NEG_Y * (0.8 * THICK * size),
+        Limb::Jaws => Vec3::Z * LONG * size * (1.0 * gone - 0.25 * turned), // fixed: follows from the shape of the models
+        _ => Vec3::NEG_Y * (0.8 * THICK * size),                            // fixed: follows from the shape of the models
     };
     loose.off += (rest - loose.off) * (1.0 - (-rules.settles_quickly * dt / anatomy.pace).exp());
     let middle = dragon.position + (at + turn * loose.off).as_dvec3();

@@ -61,7 +61,7 @@ def tokens(text: str) -> tuple[str, str]:
     return "".join(code), "".join(comments)
 
 
-FOR_TESTS = re.compile(r"^#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?(?:mod|fn|use|impl) [^{;]*[{;]", re.MULTILINE)
+FOR_TESTS = re.compile(r"^[ \t]*#\[cfg\(test\)\]", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -82,15 +82,24 @@ class Source:
         """The code without its tests. Every line stays where it was."""
         code, left = self.code, []
         end = 0
-        for found in re.finditer(
-            r"^#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?(?:mod|fn|use|impl) [^{;]*[{;]", code, re.MULTILINE
-        ):
+        for found in FOR_TESTS.finditer(code):
             if found.start() < end:
                 continue
             left.append(code[end : found.start()])
-            end = found.end() if code[found.end() - 1] == ";" else closes(code, found.end())
+            end = ends(code, found.end())
             left.append("\n" * code.count("\n", found.start(), end))
         return "".join([*left, code[end:]])
+
+
+def ends(code: str, at: int) -> int:
+    """Where an item ends that comes next: at its semicolon or after its block, but not inside of brackets, as in [f32; 2]."""
+    depth = 0
+    while at < len(code):
+        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(code[at], 0)
+        at += 1
+        if depth == 0 and code[at - 1] in ";{":
+            return at if code[at - 1] == ";" else closes(code, at)
+    return at
 
 
 def closes(code: str, at: int) -> int:
@@ -124,7 +133,7 @@ FRACTION = re.compile(
     r"|\d[\d_]*(?=_?f(?:32|64)\b)|\d[\d_]*\.(?![\w.]))"
 )
 # What a comment above it doesn't cover as a whole. Above a function it does.
-BLOCK = re.compile(r"\s*(?:\}\s*else\s*)?(?:unsafe |pub(?:\([^)]*\))? )*(?:if|for|while|loop|match|impl|mod|trait|else)\b")
+BLOCK = re.compile(r"\s*(?:unsafe |pub(?:\([^)]*\))? )*(?:impl|mod|trait)\b|.*\b(?:if|for|while|loop|match|else)\b.*\{\s*$")
 
 
 @enforces("Ontology 3")
@@ -220,7 +229,7 @@ def check_sim_stands_alone(o: Ontology) -> list[str]:
 @functools.lru_cache(maxsize=4096)
 def names_read(code: str) -> tuple[frozenset[str], frozenset[str]]:
     """All names in some code, and those that stand where a field is read: `.name`, or `name` in a pattern or a struct."""
-    fields = re.findall(r"\.\s*([a-z_]\w*)\b(?!\s*(?:\(|::))|[{,(]\s*([a-z_]\w*)\s*(?=[,:}])", code)
+    fields = re.findall(r"\.\s*([a-z_]\w*)\b(?!\s*(?:\(|::))|[{,(]\s*(?:ref\s+)?(?:mut\s+)?([a-z_]\w*)\s*(?=[,:}])", code)
     return frozenset(re.findall(r"[A-Za-z_]\w*", code)), frozenset(one or other for one, other in fields)
 
 

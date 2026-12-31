@@ -128,9 +128,12 @@ def check_testing_stays_out(o: Ontology) -> list[str]:
     for binding in o.all("KeyBinding"):
         if binding["does"] in FOR_DEVELOPERS and not binding["forDevelopers"]:
             problems.append(f"{o.at(binding.name)} does {binding['does']}, so it needs forDevelopers")
-    testing = {caption(key) for binding in o.all("KeyBinding") if binding["forDevelopers"] for key in binding["keys"]}
+    theirs, mine = set(), set()
+    for binding in o.all("KeyBinding"):
+        (mine if binding["forDevelopers"] else theirs).update(caption(key) for key in binding["keys"])
+    testing = mine - theirs
     for line in o.all("HelpLine"):
-        told = sorted(testing & set(re.split(r"[\s,]+", line["aboutKeys"])))
+        told = sorted(testing & set(re.findall(r"[A-Za-z]+\d*|\d|[\[\]]", line["aboutKeys"])))
         if told and not line["helpsDevelopers"]:
             problems.append(f"{o.at(line.name)} tells everyone about {told[0]}, which is only for testing, so it needs helpsDevelopers")
     for source in sources(o.root, "crates/client/src"):

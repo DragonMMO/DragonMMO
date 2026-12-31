@@ -113,17 +113,17 @@ impl Contract {
             return vec![format!("{} can reach every component there is", self.name)];
         };
         let own = |id: &ComponentId| id.index() >= self.own;
-        // Whether an entity has something also says something about it.
-        let present: Vec<_> = all.archetypal().iter().filter(own).filter(|id| !touched.contains(*id)).collect();
         let changed: Vec<_> = changed.iter().filter(own).collect();
         let read: Vec<_> = touched.iter().filter(own).filter(|id| !changed.contains(id)).collect();
         let mut filters = [Vec::new(), Vec::new()];
         for query in access.filtered_accesses() {
             filters[0].extend(query.with_filters().filter(own).filter(|id| !touched.contains(*id)));
             filters[1].extend(query.without_filters().filter(own));
+            // Whether an entity has something also says something about it.
+            let present = query.access().archetypal().iter().filter(own).filter(|id| !touched.contains(*id));
+            filters[0].extend(present.filter(|id| query.without_filters().all(|other| other != *id)));
         }
-        let [mut with, without] = filters;
-        with.extend(present.into_iter().filter(|id| !without.contains(id)));
+        let [with, without] = filters;
         let mut wrong = Vec::new();
         if self.system.has_deferred() && !self.defers {
             wrong.push(format!("{} changes something later than in its own turn, but doesn't say that it spawns or removes", self.name));
@@ -224,6 +224,9 @@ mod tests {
         fn asks(_: Query<Has<Horns>>) {}
         assert!(broken(asks, |it| it).contains("asks only for the presence of"));
         assert_eq!(broken(asks, |it| it.only_with::<Horns>()), "");
+        fn both(_: Query<Has<Horns>>, _: Query<&Wool, Without<Horns>>) {}
+        assert!(broken(both, |it| it.reads::<Wool>().only_without::<Horns>()).contains("asks only for the presence of"));
+        assert_eq!(broken(both, |it| it.reads::<Wool>().only_without::<Horns>().only_with::<Horns>()), "");
     }
 
     #[test]

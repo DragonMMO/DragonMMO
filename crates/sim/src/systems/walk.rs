@@ -44,12 +44,12 @@ fn go(
     // Where to, and how fast.
     let here = stand.position.xz();
     let steep = if route.tries > 1 && mood.doing == Doing::Walk { life.climb_slope_at_most } else { life.climb_slope };
-    // fixed: how it slows down in front of its goal, from where on it trots, and how far ahead it looks
     let (wish, pace, far) = match mood.doing {
         Doing::Graze | Doing::Watch => (stand.yaw, 0.0, 0.0),
         Doing::Walk => {
             let to = route.goal - here;
             let far = to.length() as f32;
+            // fixed: metres, close enough to be there
             if far < 0.3 && route.trail.is_empty() {
                 mood.left = 0.0;
             }

@@ -68,3 +68,37 @@ impl Simulation {
         sheep.into_iter().for_each(|sheep| sheep.spawn(&mut self.world));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use dragon_core::EntityId;
+    use dragon_core::glam::{DVec3, Quat, Vec3};
+    use flight::Limb;
+    use world::burns::{Burns, Lit, Square, Tree};
+
+    use crate::breath::Drop;
+    use crate::carcass::Loose;
+
+    /// What a save only holds while something happens. `tests/headless.rs` measures all the rest.
+    #[test]
+    fn drops_carcasses_and_fires_are_as_long_as_their_version_was() {
+        fn length(of: &impl serde::Serialize) -> usize {
+            postcard::to_stdvec(of).unwrap().len()
+        }
+        let drop = Drop { at: DVec3::ZERO, velocity: Vec3::ZERO, age: 0.0 };
+        let held = Some((EntityId(1), Limb::Jaws));
+        let (turn, velocity, spin, off) = (Quat::IDENTITY, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
+        let loose = Loose { turn, velocity, spin, held, off, alive: true, gone: 0.0, since: 0.0, by: Some(EntityId(1)), lies: 0.0 };
+        let tree = Tree { lit: Some(1), at: Vec3::ZERO, reach: 0.0, gone: 0.0 };
+        let mut burns = Burns::default();
+        burns.light(Square(1), 1, 1);
+        burns.light_tree(1, tree.clone());
+        let lit = Lit { land: vec![(Square(1), 1)], trees: vec![(1, tree)] };
+        let now = (crate::Save::VERSION, [length(&drop), length(&loose), length(&burns), length(&lit)]);
+        assert_eq!(
+            now,
+            (14, [40, 70, 37, 27]),
+            "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
+        );
+    }
+}

@@ -142,11 +142,11 @@ fn choose(
             route.tries += 1;
             return;
         }
-        // fixed: metres to the next grass, and how near a lamb goes to an ewe
         let goal = match ewe {
+            // fixed: metres, a few lengths of a sheep
             Some(ewe) if is.kind == Kind::Lamb && ewe.distance(here) > 5.0 && !lost => ewe + ahead(side * TAU) * (1.5 + far),
-            _ if lost => home + ahead(side * TAU) * (roam * 0.6 * far.sqrt()),
-            _ => here + ahead(stand.yaw + (side - 0.5) * 2.6) * (0.8 + 4.0 * far),
+            _ if lost => home + ahead(side * TAU) * (roam * 0.6 * far.sqrt()), // fixed: well inside of its pasture
+            _ => here + ahead(stand.yaw + (side - 0.5) * 2.6) * (0.8 + 4.0 * far), // fixed: some steps, to the next grass
         };
         let taken = mates.iter().any(|mate| mate.at.distance(goal) < life.room_metres);
         let way = goal.distance(here);

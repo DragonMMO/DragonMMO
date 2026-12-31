@@ -269,6 +269,11 @@ GAME = {
     "help for a key that others don't have": Case(
         lambda c: c.set("HelpLine_Hour", helpsDevelopers=None), "HelpLine_Hour tells everyone about G", "check_testing_stays_out"
     ),
+    "help for keys in another form": Case(
+        lambda c: c.set("HelpLine_Places", aboutKeys="1-8", helpsDevelopers=None),
+        "HelpLine_Places tells everyone about 1",
+        "check_testing_stays_out",
+    ),
     "orders without their name": Case(
         lambda c: c.append("crates/client/src/link.rs", "use protocol::Command::*;"), "which hides what it sends", "check_testing_stays_out"
     ),
@@ -329,6 +334,14 @@ CODE = {
     ),
     "a loose number with its type": Case(
         lambda c: c.edit(LIVE, "let work = 1.0 +", "let work = 7_f32 +"), "has the number 7", "check_loose_numbers"
+    ),
+    "a reason for all arms": Case(
+        lambda c: c.append(
+            LIVE,
+            "fn more(on: bool) -> f32 {\n    // fixed: only the line below\n    let much = match on {\n        true => 3.6,\n        _ => 0.0,\n    };\n    much\n}",
+        ),
+        "has the number 3.6",
+        "check_loose_numbers",
     ),
     "a reason for a whole block": Case(
         lambda c: c.append(
@@ -437,6 +450,19 @@ def test_a_file_that_is_no_data_at_all_is_named(copy: Copy, broken: str) -> None
     (copy.root / NEEDS).write_text(broken, encoding="utf-8")
     with pytest.raises(OntologyError, match="needs.jsonld"):
         load(copy.root)
+
+
+def test_tests_may_have_any_number(copy: Copy) -> None:
+    copy.append(
+        LIVE,
+        "#[cfg(test)]\nfn wide(size: [f32; 2]) -> f32 {\n    size[0] * 9.7\n}\nstruct Pen;\nimpl Pen {\n    #[cfg(test)]\n    fn long() -> f32 {\n        9.6\n    }\n}",
+    )
+    assert not [problem for problem in copy.problems() if "has the number" in problem]
+
+
+def test_a_field_may_be_read_in_a_pattern(copy: Copy) -> None:
+    copy.edit(LIVE, "diet.fire_dries", "{ let Diet { mut fire_dries, .. } = *diet; fire_dries }")
+    assert not [problem for problem in copy.problems() if "fireDries" in problem]
 
 
 def test_a_number_that_says_why_may_stay(copy: Copy) -> None:
