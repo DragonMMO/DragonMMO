@@ -200,6 +200,12 @@ fn rock(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Surface {
     return s;
 }
 
+/// Metres that tufts of grass stand above the ground, about as tall as the blades there.
+fn tuft_top(p: vec2f, foot: f32) -> f32 {
+    let clump = noises(p, 23.0, foot).a;
+    return 0.42 * clump * clump + 0.34 * noises(p, 71.0, foot).r;
+}
+
 /// Grass as a whole. Near the camera single blades stand on it, so there it is what lies between them.
 fn turf(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Layer {
     let foot = max(length(dx), length(dy));
@@ -220,6 +226,18 @@ fn turf(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Layer {
     color = mix(color, bloom.rgb * (0.7 + 0.5 * tufts.b), bloom.a * dots * painted);
     let between = mix(mix(0.50, 0.74, short), 1.0, smoothstep(4.0, 75.0, distance(p, g.eye)));
     l.color = vec4f(color * between, l.color.a);
+    // Matted stalks and soil, which are duller than a single leaf.
+    l.shape.z = mix(l.shape.z, 1.0, 0.5);
+    // Where blades end, the ground itself rises and falls like their tips. Otherwise a meadow would
+    // look mown from there on.
+    let relief = smoothstep(12.0, 60.0, distance(p, g.eye)) * mix(1.0, 0.44, short) * mix(1.0, 0.3, smoothstep(330.0, 720.0, p.y));
+    if relief > 0.0 {
+        let step = max(0.45, foot);
+        let here = tuft_top(p.xz, foot);
+        let rise = vec2f(tuft_top(p.xz + vec2f(step, 0.0), foot), tuft_top(p.xz + vec2f(0.0, step), foot)) - here;
+        let turn = l.shape.xy - rise / step * relief * 0.75;
+        l.shape = vec4f(turn, l.shape.zw);
+    }
     return l;
 }
 
@@ -446,7 +464,8 @@ fn den(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, open: f32) -> Surface {
         let t = saturate((worn - 0.5 + (l.color.a - 0.5) * 0.6) * 2.5 + 0.5);
         s.albedo = mix(s.albedo, dust * mix(1.0, grain, 0.8), t);
         s.normal = normalize(mix(s.normal, bend(n, vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), l.shape, 0.85), t));
-        s.roughness = mix(s.roughness, l.shape.z, t);
+        // The texture is that of wet mud, and this is dry.
+        s.roughness = mix(s.roughness, max(l.shape.z, 0.90), t);
         s.occlusion = mix(s.occlusion, l.shape.w, t);
     }
     s.occlusion *= mix(0.30, 1.0, open);

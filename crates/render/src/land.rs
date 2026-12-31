@@ -429,7 +429,7 @@ fn pictures(gpu: &Gpu, assets: &Path, names: &[&str], what: &str, format: wgpu::
     let side = loaded[0].0;
     let mips = side.ilog2() as usize + 1;
     let mut texture = square_texture(gpu, what, side, names.len() as u32, mips, format);
-    let mean: fn([[u8; 4]; 4]) -> [u8; 4] = if format == wgpu::TextureFormat::Rgba8UnormSrgb { mean_light } else { mean_bytes };
+    let mean: fn([[u8; 4]; 4]) -> [u8; 4] = if format == wgpu::TextureFormat::Rgba8UnormSrgb { mean_light } else { mean_shape };
     let levels: Vec<_> = loaded.into_par_iter().map(|(_, raw)| smaller(raw, side, mips, mean)).collect();
     for (layer, levels) in levels.iter().enumerate() {
         put(gpu, &texture, layer as u32, levels);
@@ -437,6 +437,9 @@ fn pictures(gpu: &Gpu, assets: &Path, names: &[&str], what: &str, format: wgpu::
     as_layers(&mut texture);
     Ok(texture)
 }
+
+/// How much of the bumps in the ground textures the land shows, as in `ground.wgsl`.
+const BUMPS: f32 = 0.85;
 
 /// The mean of colours in sRGB, taken of their light. Close to a square root is good enough here.
 fn mean_light(of: [[u8; 4]; 4]) -> [u8; 4] {
@@ -449,6 +452,21 @@ fn mean_light(of: [[u8; 4]; 4]) -> [u8; 4] {
     })
 }
 
+/// The mean of shapes: turn of the normal, roughness and occlusion. Bumps too small for the smaller
+/// picture make it rougher instead, or ground would shine like a polished floor from afar.
+fn mean_shape(of: [[u8; 4]; 4]) -> [u8; 4] {
+    let mut mean = mean_bytes(of);
+    let part = |byte: u8| f32::from(byte) / 255.0;
+    // How far the four normals lie apart.
+    let turns = of.map(|v| Vec2::new(part(v[0]), part(v[1])) * 2.0 - 1.0);
+    let middle = turns.iter().sum::<Vec2>() / 4.0;
+    let spread = turns.iter().map(|turn| turn.distance_squared(middle)).sum::<f32>() / 4.0;
+    // Highlights are as wide as the square of the roughness, and widths add up as squares.
+    let wide = of.iter().map(|v| part(v[2]).powi(4)).sum::<f32>() / 4.0;
+    mean[2] = ((wide + spread * BUMPS * BUMPS).min(1.0).powf(0.25) * 255.0).round() as u8;
+    mean
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -457,5 +475,14 @@ mod tests {
     fn smaller_versions_keep_the_mean() {
         let levels = smaller(vec![[0u8, 100], [100, 100], [200, 100], [100, 100]], 2, 2, mean_bytes);
         assert_eq!(levels[1], (1, vec![[100, 100]]));
+    }
+
+    #[test]
+    fn lost_bumps_make_ground_rougher() {
+        let flat = [128, 128, 150, 200];
+        assert_eq!(mean_shape([flat; 4]), flat);
+        let bumpy = mean_shape([[40, 128, 150, 200], [216, 128, 150, 200], [128, 40, 150, 200], [128, 216, 150, 200]]);
+        assert_eq!([bumpy[0], bumpy[1], bumpy[3]], [128, 128, 200]);
+        assert!(bumpy[2] > 200, "{bumpy:?}");
     }
 }

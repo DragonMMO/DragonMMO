@@ -324,7 +324,10 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
     var s: Surface;
     var n = normalize(seen.normal);
     s.albedo = m.tint;
-    s.roughness = m.roughness;
+    // From afar small plants are lit like the ground (see `vertex`), but their leaves point everywhere
+    // and scatter the sun. Lily pads do lie flat, and shine.
+    let many = seen.shade.y >= 2.0 && m.transmission > BROAD;
+    s.roughness = select(m.roughness, mix(m.roughness, 0.92, smoothstep(1.5, 14.0, seen.leaf.x)), many);
     s.occlusion = seen.shade.x;
     s.transmission = m.transmission;
     let dx = dpdx(seen.uv);

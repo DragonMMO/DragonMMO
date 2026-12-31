@@ -123,7 +123,9 @@ fn fragment(seen: Seen) -> Written {
     var s: Surface;
     s.albedo = seen.color;
     s.normal = normalize(seen.normal);
-    s.roughness = 0.62;
+    // The normal leans towards the ground, so that a meadow is lit evenly. Its blades still point
+    // everywhere, and only a rough surface scatters the sun as they do.
+    s.roughness = mix(0.84, 0.95, smoothstep(4.0, 60.0, seen.now.w));
     s.occlusion = seen.shade.x;
     if seen.bloom.a < 2.0 {
         // Lengthwise veins, and a groove in the middle.

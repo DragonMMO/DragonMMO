@@ -107,7 +107,7 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 
 | What | Close | Far |
 |---|---|---|
-| Grass | Single blades, up to 400 per square metre in front of a hatchling. With distance there are fewer and wider ones, until they sink into the ground | A ground texture with the same colours, flowers and wind |
+| Grass | Single blades, up to 400 per square metre in front of a hatchling. With distance there are fewer and wider ones, until they sink into the ground | A ground texture with the same colours, flowers and wind. It rises and falls like the tufts |
 | Flowers and tall grass | Whole plants with every petal, for eyes a hand's breadth away. A second, simple form has the same stems, and small cones for flowers | Drifts of colour on the ground |
 | Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
 | Cliffs | Models of real rock layers, placed in front of everything steep | The same models with less detail |
@@ -133,6 +133,7 @@ What is left near the ground are mostly single blades of grass.
 
 - **Textures are read finer than the drawn pixels need.** Anti-aliasing puts the picture together from many frames, so it can show that. Low and Medium get nearly the same sharpness on rock and ground as High.
 - **Only shadows that can be seen are drawn.** A tree is left out if its shadow can't fall into the picture, or if it stands in the shadow of a mountain. With a low sun, the map of the woods takes over far shadows sooner. Before that, the slowest places at sunset took more than twice as long as at noon.
+- **What is too small to see makes a surface rougher.** Bumps vanish in the smaller versions of a ground texture, so those get a higher roughness (`mean_shape` in `land.rs`). Blades and small plants, which are lit like the ground, do the same. Otherwise a meadow would shine like a polished floor in front of a low sun.
 - **Colours come from one place.** `ground.wgsl` and `meadow.wgsl` decide them for land, cliffs, blades and the far view alike.
 - **Trees shade each other** in the far shadow maps through the depth in their pictures. Without it, forests looked flat from above.
 - **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land.
