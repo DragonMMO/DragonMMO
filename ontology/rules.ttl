@@ -55,6 +55,11 @@ dragon:Systems4 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 4 ;
     dragon:statement "The simulation runs without a window, a graphics card or a sound card." ;
     dragon:enforcedBy "Check" .
 
+dragon:Systems7 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 7 ;
+    dragon:statement "A client only gets snapshots and only sends commands. One file of it, game.rs, has the simulation inside, because there is no server yet." ;
+    dragon:why "A server can take the place of the simulation there, and nothing else in the client has to change." ;
+    dragon:enforcedBy "Check" .
+
 dragon:Saves a dragon:RuleGroup ; dragon:number 4 ; dragon:title "Saves" .
 
 dragon:Saves1 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 1 ;

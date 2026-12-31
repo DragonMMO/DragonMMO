@@ -7,7 +7,7 @@ import re
 
 from rdflib import SH
 
-from . import code, game, site, structure
+from . import code, game, sides, site, structure
 from .code import GENERATED, Source, sources
 from .model import ENFORCERS, D, Ontology, Rule, data_context, snake
 from .rust import is_built, is_for_tools, plural, system_name
@@ -46,7 +46,7 @@ def held_by(o: Ontology, rule: Rule) -> list[str]:
 
 
 def check_doc(name: str) -> str:
-    for module in (structure, game, code):
+    for module in (structure, game, code, sides):
         if hasattr(module, name):
             return " ".join((getattr(module, name).__doc__ or "").split("\n\n")[0].split())
     return ""
@@ -93,7 +93,20 @@ def link(path: str) -> str:
 
 def codemap(o: Ontology) -> str:
     out = ["# Code map", "", f"{BY}: it comes from the ontology and from the first lines of each file.", ""]
-    out += ["## A tick", "", "The systems of the simulation in the order in which they run. Each finishes before the next begins.", ""]
+    out += [
+        "## Where it runs",
+        "",
+        "The build finds this out from the code: which crates each side needs, and who reads which definition.",
+        "",
+    ]
+    homes = {side: [f"`{crate}`" for crate in sides.crates(o) if sides.of_crate(o, crate) == side] for side in sides.MEANS}
+    out += [
+        table(["Side", "What that is", "Crates"], [[f"**{side}**", said, ", ".join(homes[side])] for side, said in sides.MEANS.items()]),
+        "",
+    ]
+
+    said = "The systems of the simulation in the order in which they run. Each finishes before the next begins."
+    out += ["## A tick", "", f"{said} **All of them run on the server.**", ""]
     rows = []
     for system in o.systems():
         what = [("reads", system["reads"]), ("changes", system["writes"]), ("numbers of", system["uses"])]
@@ -107,7 +120,8 @@ def codemap(o: Ontology) -> str:
         rows.append([str(system["order"]), f"[{system_name(system)}]({system['sourceFile']})", system["summary"], said])
     out += [table(["#", "System", "What it does", "What it touches"], rows), ""]
 
-    out += ["## What changes", "", "Who reads and changes the state of the game. Saves and snapshots read it too.", ""]
+    said = "Who reads and changes the state of the game. Saves and snapshots read it too."
+    out += ["## What changes", "", f"{said} **All of it is on the server.** A client only gets what a snapshot says.", ""]
     rows = []
     for cls in o.of_root("Component", "WorldState"):
         owners = [e.name for e in o.entities.values() if cls.name in [*e.has, *e.may_have]] or ["the world"]
@@ -132,13 +146,14 @@ def codemap(o: Ontology) -> str:
         rows.append(
             [
                 f"**{cls.name}**",
+                sides.of_definition(o, cls),
                 f"[{file}](ontology/{file})",
                 str(len(entries)),
                 cls.comment + (f" *{cls.needs_restart}*" if cls.needs_restart else ""),
                 ", ".join(used) or f"code that reads `{name}`",
             ]
         )
-    out += [table(["Definition", "File", "Entries", "What it is", "Used by"], rows), ""]
+    out += [table(["Definition", "Side", "File", "Entries", "What it is", "Used by"], rows), ""]
 
     out += ["## Every file", ""]
     crates: dict[str, list[Source]] = {}
@@ -149,7 +164,7 @@ def codemap(o: Ontology) -> str:
             [link(f.path), f.path.rsplit("/", 1)[0].removeprefix(f"crates/{crate}/"), "*Generated.*" if f.path in GENERATED else says(f)]
             for f in files
         ]
-        out += [f"### {crate}", "", table(["File", "Folder", "What it does"], rows), ""]
+        out += [f"### {crate}", "", f"Side: **{sides.of_crate(o, crate)}**", "", table(["File", "Folder", "What it does"], rows), ""]
     return "\n".join(out)
 
 

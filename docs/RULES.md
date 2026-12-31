@@ -73,6 +73,8 @@ The build writes nothing while anything is wrong. What it writes is never change
    - A test: `crates/sim/tests/headless.rs::two_players_move_their_own_dragons`.
 6. **The same orders give the same world.** *Why:* Recordings, replays and tests rely on it.
    - A test: `crates/sim/tests/headless.rs::the_same_commands_give_the_same_world`.
+7. **A client only gets snapshots and only sends commands. One file of it, game.rs, has the simulation inside, because there is no server yet.** *Why:* A server can take the place of the simulation there, and nothing else in the client has to change.
+   - A check: Only game.rs in the client and the tools for developers know the simulation. Everything else gets snapshots and sends commands. (`check_one_door`)
 
 ## Saves
 

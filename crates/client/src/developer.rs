@@ -7,6 +7,7 @@ pub mod tune;
 
 use std::sync::Arc;
 
+use defs::Definitions;
 use flight::Style;
 use protocol::Command;
 
@@ -14,7 +15,7 @@ use crate::Playing;
 use crate::game::{Game, ME};
 use crate::keys::Keys;
 use crate::sound::Cue;
-use crate::tuning::Action;
+use crate::tuning::{Action, ClientDefinitions};
 
 impl Playing {
     /// Does what a key for developers means, if it is one.
@@ -139,6 +140,17 @@ impl Playing {
 }
 
 impl Game {
+    /// Reads the numbers in the data files again. Says whether some of them only count after a restart.
+    pub fn reload(&mut self) -> std::io::Result<bool> {
+        let data = self.assets.join("data");
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        let old = &self.numbers;
+        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks || old.shoals != defs.shoals;
+        self.defs = client;
+        self.tune(defs);
+        Ok(restart)
+    }
+
     /// Calls an opponent as large as the own dragon to where the player looks. Whichever was there before goes.
     pub fn duel(&mut self) {
         self.part();

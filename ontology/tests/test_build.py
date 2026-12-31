@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from conftest import Case, Copy, real
 
-from dragon_ontology import cli, code, game, rust, structure
+from dragon_ontology import cli, code, game, rust, sides, structure
 from dragon_ontology.cli import find_problems, generate
 from dragon_ontology.model import ENFORCERS, OntologyError, load
 
@@ -454,6 +454,11 @@ CODE = {
         "names the system fly. Systems never call each other",
         "check_system_files",
     ),
+    "a client that asks the simulation itself": Case(
+        lambda c: c.append("crates/client/src/hotbar.rs", "use sim::{Land, Simulation};"),
+        "crates/client/src/hotbar.rs uses the simulation, which would run on a server",
+        "check_one_door",
+    ),
     "a simulation with a window": Case(
         lambda c: c.edit("crates/world/Cargo.toml", "[dependencies]", '[dependencies]\nwinit = "1"'),
         "crates/world needs winit, and sim needs crates/world",
@@ -507,7 +512,7 @@ def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:
 
 def test_every_check_is_run() -> None:
     run = {check.__name__ for _, checks in cli.STAGES for check in checks}
-    assert {name for module in (structure, game, code) for name in vars(module) if name.startswith("check_")} == run
+    assert {name for module in (structure, game, code, sides) for name in vars(module) if name.startswith("check_")} == run
 
 
 @pytest.mark.parametrize("broken", ["{", '{"@context": "elsewhere", "@graph": []}'])

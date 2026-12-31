@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import code, pages
+from . import code, pages, sides
 from .code import GENERATED, sources
 from .model import Class, D, Entry, Field, Ontology, name_of
 from .rust import held_type, is_built, is_for_tools, o_term, parts_of, plural, snake, system_name
@@ -89,6 +89,7 @@ def described(o: Ontology, cls: Class, schema: dict[str, str]) -> dict[str, Any]
     return only(
         name=cls.name,
         root=cls.root,
+        side=sides.of_class(o, cls),
         help=cls.comment,
         schema=schema.get(cls.name),
         file=f"ontology/{o.files[entries[0].name]}" if entries else None,
@@ -125,6 +126,7 @@ def system(one: Entry) -> dict[str, Any]:
     return only(
         name=one.name,
         called=system_name(one),
+        side=sides.SERVER,
         order=one["order"],
         summary=one["summary"],
         file=one["sourceFile"],
@@ -147,7 +149,12 @@ def edges(o: Ontology) -> list[list[str]]:
 
 def files(o: Ontology, schema: dict[str, str]) -> list[dict[str, Any]]:
     out = [
-        only(path=source.path, help="Generated." if source.path in GENERATED else pages.says(source), generated=source.path in GENERATED)
+        only(
+            path=source.path,
+            side=sides.of_file(o, source.path),
+            help="Generated." if source.path in GENERATED else pages.says(source),
+            generated=source.path in GENERATED,
+        )
         for source in sources(o.root)
     ]
     held: dict[str, list[str]] = {}
@@ -155,13 +162,13 @@ def files(o: Ontology, schema: dict[str, str]) -> list[dict[str, Any]]:
         kinds = held.setdefault(f"ontology/{file}", [])
         if o.entries[name].cls.name not in kinds:
             kinds.append(o.entries[name].cls.name)
-    out += [only(path=path, help=f"The entries of {', '.join(kinds)}.") for path, kinds in sorted(held.items())]
+    out += [only(path=path, side=sides.BUILD, help=f"The entries of {', '.join(kinds)}.") for path, kinds in sorted(held.items())]
     said: dict[str, list[str]] = {}
     for name, path in schema.items():
         kinds = said.setdefault(path, [])
         if name in o.classes or name in o.entities:
             kinds.append(name)
-    out += [only(path=path, help=f"Describes {', '.join(kinds)}.") for path, kinds in sorted(said.items())]
+    out += [only(path=path, side=sides.BUILD, help=f"Describes {', '.join(kinds)}.") for path, kinds in sorted(said.items())]
     return out
 
 
@@ -169,10 +176,14 @@ def facts(o: Ontology) -> dict[str, list[Any]]:
     schema = described_in(o)
     return {
         "classes": [described(o, cls, schema) for cls in o.classes.values() if cls.root != "System"],
-        "entities": [only(name=e.name, help=e.comment, schema=schema.get(e.name)) for e in o.entities.values()],
+        "entities": [only(name=e.name, side=sides.SERVER, help=e.comment, schema=schema.get(e.name)) for e in o.entities.values()],
         "entries": [entry(o, one) for one in o.entries.values() if one.cls.root == "Definition"],
         "systems": [system(one) for one in o.systems()],
         "edges": edges(o),
+        "sides": [
+            only(name=name, help=said, crates=[c for c in sides.crates(o) if sides.of_crate(o, c) == name])
+            for name, said in sides.MEANS.items()
+        ],
         "units": [only(name=u.name, help=u.comment, lowest=u.lowest, highest=u.highest) for u in o.units.values()],
         "groups": [only(name=name, title=title, statement=said) for name, (_, title, said) in o.groups.items()],
         "rules": [

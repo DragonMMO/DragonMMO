@@ -42,6 +42,9 @@ a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; border-radius: 2px; }
 .definition { color: var(--definition); } .system { color: var(--system); }
 .state { color: var(--state); } .entity { color: var(--entity); }
+.side { display: inline-block; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 3px; font: 400 .75rem/1.5 var(--text); color: var(--soft); text-decoration: none; white-space: nowrap; }
+.side.server { border-color: var(--system); color: var(--system); } .side.client { border-color: var(--state); color: var(--state); }
+.side.both { border-color: var(--entity); color: var(--entity); }
 .soft { color: var(--soft); } .small { font-size: .875rem; }
 .lead { max-width: 46rem; margin-top: .5rem; color: var(--soft); }
 
@@ -232,6 +235,8 @@ function kindOf(name) {
 }
 const called = name => systems.has(name) ? systems.get(name).called : name;
 const link = (name, hash = name) => el("a", { href: to(hash), class: kindOf(name) }, called(name));
+// Where something runs. It leads to what that means.
+const runsOn = one => one.side && el("a", { class: `side ${one.side}`, href: "#sides" }, one.side);
 const links = names => list(names.map(name => link(name)));
 // On GitHub Pages the files are in the repository that the page belongs to. Anywhere else they are beside it.
 const owner = location.hostname.match(/^([\w-]+)\.github\.io$/), home = location.pathname.split("/")[1];
@@ -327,6 +332,7 @@ function fieldList(cls, values, all = [], anchors = false) {
 
 const SECTIONS = {
   overview: ["Overview", null, overview],
+  sides: ["Server and client", null, sideList],
   definitions: ["Definitions", () => ofRoot("Definition").length, definitions],
   graph: ["Graph", null, graph],
   systems: ["Systems", () => facts.systems.length, systemList],
@@ -339,6 +345,7 @@ const heading = (text, lead) => [el("h1", { tabindex: "-1" }, text), lead && el(
 
 function overview() {
   const about = {
+    sides: "What runs on the server, what runs on a client, and what both have.",
     definitions: "Everything that is fixed: each number with its unit, its range and what more of it means.",
     graph: "What uses, reads, changes, has and refers to what.",
     systems: "The steps of a tick in their order, and who changed something before a step reads it.",
@@ -356,9 +363,22 @@ function overview() {
   ];
 }
 
+function sideList() {
+  const all = side => [
+    ["Crates", (side.crates || []).map(crate => el("code", null, crate))],
+    ["Systems", facts.systems.filter(one => one.side === side.name).map(one => link(one.name))],
+    ["State", ofRoot("Component", "WorldState").filter(one => one.side === side.name).map(one => link(one.name))],
+    ["Definitions", ofRoot("Definition").filter(one => one.side === side.name).map(one => link(one.name))],
+  ].filter(([, names]) => names.length).map(([what, names]) => [what, list(names)]);
+  return [
+    heading("Server and client", "The game is two halves that only talk through messages. The build finds out from the code what belongs to which."),
+    facts.sides.map(side => [el("h2", null, runsOn({ side: side.name })), el("p", { class: "lead" }, prose(side.help)), table(all(side))]),
+  ];
+}
+
 function definitions() {
   const groups = ofRoot("Definition").reduce((all, cls) => all.set(cls.file, [...(all.get(cls.file) || []), cls]), new Map());
-  const row = cls => el("li", null, el("div", null, link(cls.name), entriesOf(cls).length > 1 && el("span", { class: "soft small" }, ` ${entriesOf(cls).length} entries`)),
+  const row = cls => el("li", null, el("div", null, link(cls.name), " ", runsOn(cls), entriesOf(cls).length > 1 && el("span", { class: "soft small" }, ` ${entriesOf(cls).length} entries`)),
     el("div", null, el("p", null, prose(cls.help)), origins(cls.name, "uses").length ? el("p", { class: "soft small" }, "Used by ", links(origins(cls.name, "uses"))) : el("p", { class: "soft small" }, prose(cls.usedBy))));
   return [
     heading("Definitions", "What is fixed when the game is built or its numbers are read, by the file that it is written in."),
@@ -375,7 +395,7 @@ function classPage(cls) {
   const isFixed = cls.root === "Definition", hasGraph = nodes.has(cls.name);
   const writers = origins(cls.name, "changes");
   return [
-    el("p", { class: "small soft" }, ROOTS[cls.root]),
+    el("p", { class: "small soft" }, ROOTS[cls.root], " ", runsOn(cls)),
     heading(cls.name, cls.help),
     cls.single && all[0].summary && el("p", { class: "lead" }, prose(all[0].summary)),
     table([
@@ -408,7 +428,7 @@ function entryTable(cls, all) {
 function entryPage(entry) {
   const cls = classes.get(entry.of);
   return [
-    el("p", { class: "small soft" }, "Entry of ", link(cls.name)),
+    el("p", { class: "small soft" }, "Entry of ", link(cls.name), " ", runsOn(cls)),
     heading(entry.name, entry.summary),
     table([["Kept for", entry.keptFor && prose(entry.keptFor)], ["File", source(entry.file)]]),
     el("h2", null, "Values"),
@@ -445,7 +465,7 @@ function tickTable(target) {
 function systemList(target) {
   const alone = facts.systems.filter(system => system.exclusive);
   const card = system => el("li", { id: system.name }, el("span", { class: "place" }, String(system.order)), el("div", null,
-    el("h3", null, link(system.name)), el("p", null, prose(system.summary)),
+    el("h3", null, link(system.name), " ", runsOn(system)), el("p", null, prose(system.summary)),
     el("dl", { class: "touches" },
       hows.map(how => [how, targets(system.name, how)]).filter(([, names]) => names.length).map(([how, names]) => [el("dt", null, RELATIONS[how][0]), el("dd", null,
         how === "reads" || how === "changes" ? el("ul", { class: "seen" }, names.map(name => el("li", null, link(name), el("span", { class: "soft" }, before(name, system))))) : links(names))]),
@@ -453,7 +473,7 @@ function systemList(target) {
       el("dt", null, "Code"), el("dd", null, source(system.file)),
       el("dt", null, "Graph"), el("dd", null, el("a", { href: to(`graph/${system.name}`) }, "What is around it")))));
   return [
-    heading("Systems", "The steps of a tick, in the order in which they run. Each finishes for all entities before the next begins."),
+    heading("Systems", "The steps of a tick, in the order in which they run. Each finishes for all entities before the next begins. All of them run on the server."),
     alone.map(system => el("p", { class: "lead" }, link(system.name), " has the whole world to itself, so it may change anything at its place in the tick.")),
     el("h2", null, "Who changed it first"),
     el("p", { class: "legend" }, el("span", null, el("span", { class: "sign changes" }), " changes it"), el("span", null, el("span", { class: "sign reads" }), " reads it"),
@@ -474,12 +494,12 @@ function entityList() {
         cls.fields && cls.fields.length ? fieldList(cls, null) : null));
   };
   const block = (name, title, help, has, may, schema) => [
-    el("h2", { id: name }, el("span", { class: "entity" }, title)), el("p", { class: "soft" }, prose(help), " ", schema && source(schema)),
+    el("h2", { id: name }, el("span", { class: "entity" }, title), " ", runsOn({ side: "server" })), el("p", { class: "soft" }, prose(help), " ", schema && source(schema)),
     name && el("p", { class: "small" }, relations(name).filter(([how]) => /by$/.test(how)).map(([how, names]) => [how, " ", links(names), ". "]), el("a", { href: to(`graph/${name}`) }, "Graph")),
     el("div", { style: "margin-top:.7rem" }, has.map(one => state(one)), may.map(one => state(one, true))),
   ];
   return [
-    heading("Entities", "One individual in a world, such as this sheep, and the components that hold its state."),
+    heading("Entities", "One individual in a world, such as this sheep, and the components that hold its state. All of this is on the server. A client only gets what a snapshot says."),
     facts.entities.map(entity => block(entity.name, entity.name, entity.help, targets(entity.name, "has"), targets(entity.name, "may have"), entity.schema)),
     block(null, "The world", "State that there is once in a world.", ofRoot("WorldState").map(cls => cls.name), [], null),
   ];
@@ -523,7 +543,7 @@ function fileList() {
     heading("Files", "Every source file and what it says about itself."),
     [...groups].map(([group, listed]) => [el("h2", null, group), el("ul", { class: "rows" }, listed.map(file => el("li", { id: file.path },
       el("a", { href: root + encodeURI(file.path) }, file.path.slice(group.length + 1)),
-      el("span", null, prose(file.help), runs(file.path).map(system => [" System: ", link(system.name), "."])))))]),
+      el("span", null, runsOn(file), " ", prose(file.help), runs(file.path).map(system => [" System: ", link(system.name), "."])))))]),
   ];
 }
 
@@ -623,7 +643,7 @@ function add(kind, title, hash, said, more = "", color = "") {
   const parts = title.replace(/([a-z0-9])(?=[A-Z])/g, "$1 ").toLowerCase().split(/[^a-z0-9]+/);
   index.push({ kind, title, hash, said, color, low: title.toLowerCase(), parts, text: `${said} ${more} ${hash}`.toLowerCase() });
 }
-for (const cls of facts.classes) add(ROOTS[cls.root].split(" ")[0], cls.name, cls.name, cls.help, `${cls.usedBy || ""} ${ROOTS[cls.root]}`, kindOf(cls.name));
+for (const cls of facts.classes) add(ROOTS[cls.root].split(" ")[0], cls.name, cls.name, cls.help, `${cls.usedBy || ""} ${ROOTS[cls.root]} ${cls.side || ""}`, kindOf(cls.name));
 for (const entity of facts.entities) add("Entity", entity.name, entity.name, entity.help, "", "entity");
 for (const system of facts.systems) add("System", system.called, system.name, system.summary, system.file, "system");
 for (const entry of facts.entries) if (!classes.get(entry.of).single) add("Entry", entry.name, entry.name, entry.summary || "", plainly(entry.values), "definition");

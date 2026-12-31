@@ -16,6 +16,9 @@ For people and for coding agents. It says how the code is built, and where each 
 | System | One step of a tick. The only thing that changes state | `ontology/data/systems.jsonld` and `crates/sim/src/systems/` |
 | Rule | What every change must respect, and what holds it | `ontology/rules.ttl` |
 
+**Server or client?** Systems and state are always on the server, which is `crates/sim`. The client only sends commands and shows snapshots. What each definition and file belongs to is under
+[Where it runs](CODEMAP.md#where-it-runs), and the build works that out from the code.
+
 ## Commands
 
 You need [uv](https://docs.astral.sh/uv/) besides Rust. Run these in `ontology/`:

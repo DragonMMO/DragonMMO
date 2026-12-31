@@ -89,6 +89,14 @@ def test_what_systems_touch_is_in_the_graph(facts: dict) -> None:
     assert {name for who, _, whom in edges for name in (who, whom)} <= known
 
 
+def test_it_says_where_everything_runs(facts: dict) -> None:
+    sides = {one["name"] for one in facts["sides"]}
+    for listed in ("systems", "entities", "files"):
+        assert all(one["side"] in sides for one in facts[listed]), listed
+    assert all(one.get("side") in sides for one in facts["classes"] if one["root"] != "Part")
+    assert {one["side"] for one in facts["systems"]} == {"server"}
+
+
 def test_what_is_unused_or_planned_is_told(copy: Copy) -> None:
     copy.set("TheSoundMix", keptFor="A later mixer.")
     copy.edit("crates/sim/src/systems/live.rs", "diet.fire_dries", "diet.water_dries")

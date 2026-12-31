@@ -16,6 +16,26 @@ The game is two halves that only talk through messages, even in singleplayer.
 
 In the demo both halves run in one program and messages pass through memory. Going online later means putting a network in between. That is a lot of work, but it isn't a rewrite.
 
+## Server and client
+
+There is no server program yet. When these pages say *server*, they mean the simulation, `crates/sim`: a server would run that, and nothing of the client.
+
+| | Server | Client |
+|---|---|---|
+| Code | `sim` | `client`, `render`, `rig` |
+| Both have | `protocol`, `flight`, `world`, `defs`, `core` | the same |
+| Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, sheep, trout, time | Keys, camera, hotbar, hints, sound, dust, pictures |
+| Knows | All state, and what a save holds | The last two snapshots, and what it makes of them |
+
+Which side each system, each piece of state, each definition and each file belongs to is in the [code map](../CODEMAP.md#where-it-runs) and on the [site](https://hmatt1.github.io/DragonMMO/#sides). The build finds it out from the code. It also refuses a client that asks the simulation anything outside of `game.rs`, where the connection to a server would go.
+
+Before there can be a server, this has to change:
+
+- **Orders for testing**, such as another weight, hour or place, work for anyone who sends them. A server has to refuse them from players.
+- **The roar of a player is only a sound in their own client**, so nobody else would hear it. Those of opponents are in the snapshots already.
+- **Saving and loading** happens in the client, in `game.rs`.
+- **Drops of fire**: the client works them out from snapshots with `Jets`, which is in `sim`. That part has to move into a crate that both have.
+
 ## From a key to a picture
 
 1. The client turns mouse and keys into a wish (`Steer`) and sends it as a command.

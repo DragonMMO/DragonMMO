@@ -16,11 +16,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import code, game, knobs, pages, release, replay, rust, structure
+from . import code, game, knobs, pages, release, replay, rust, sides, structure
 from .model import Ontology, OntologyError, load
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGES = [*structure.CHECKS, *game.CHECKS, *code.CHECKS]
+STAGES = [*structure.CHECKS, *game.CHECKS, *code.CHECKS, *sides.CHECKS]
 # Everything that the simulation is compiled from.
 STAGED = ("crates", ".cargo", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml")
 

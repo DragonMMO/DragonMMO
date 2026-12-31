@@ -32,6 +32,7 @@ pub struct Game {
     /// What only the client knows, and what everything shares.
     pub defs: ClientDefinitions,
     pub numbers: Definitions,
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub assets: PathBuf,
     simulation: Simulation,
     pub link: Link,
@@ -344,18 +345,6 @@ impl Game {
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
-    }
-
-    /// Reads the numbers in the data files again. Says whether some of them only count after a restart.
-    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
-    pub fn reload(&mut self) -> std::io::Result<bool> {
-        let data = self.assets.join("data");
-        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
-        let old = &self.numbers;
-        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks || old.shoals != defs.shoals;
-        self.defs = client;
-        self.tune(defs);
-        Ok(restart)
     }
 
     /// Goes on with other numbers.
