@@ -1,0 +1,251 @@
+"""Breaks a copy of the real ontology in one way at a time, and expects the build to say what is wrong."""
+
+from __future__ import annotations
+
+import pytest
+from conftest import Case, Copy, real
+
+from dragon_ontology import cli, code, rust, structure
+from dragon_ontology.cli import find_problems, generate
+from dragon_ontology.model import ENFORCERS, OntologyError, load
+
+NEEDS = "ontology/data/dragon/needs.jsonld"
+SCHEMA, SHAPES = "ontology/schema/dragon/needs.ttl", "ontology/shapes/dragon/needs.ttl"
+CORE, STATE, RULES = "ontology/schema/core.ttl", "ontology/schema/state.ttl", "ontology/rules.ttl"
+LIVE = "crates/sim/src/systems/live.rs"
+
+
+def test_the_real_ontology_is_sound() -> None:
+    assert find_problems(real()) == []
+
+
+def test_generating_twice_gives_the_same_files() -> None:
+    assert generate(real()) == generate(load(cli.ROOT))
+
+
+def test_what_is_generated_is_up_to_date() -> None:
+    assert cli.stale(generate(real())) == []
+
+
+INPUT = {
+    "true for a number": Case(lambda c: c.set("TheDiet", rawIsWorth=True), "TheDiet.rawIsWorth must be a number, not true"),
+    "text for a number": Case(lambda c: c.set("TheDiet", rawIsWorth="1"), 'TheDiet.rawIsWorth must be a number, not "1"'),
+    "a fraction for a whole number": Case(lambda c: c.set("System_Live", order=1.5), "System_Live.order must be a whole number"),
+    "a number for text": Case(lambda c: c.set("TheDiet", summary=5), "TheDiet.summary must be text, not 5"),
+    "infinity": Case(lambda c: c.set("TheDiet", rawIsWorth=float("inf")), "TheDiet.rawIsWorth is too large, or not a number"),
+    "more than the most": Case(
+        lambda c: c.set("TheDiet", fullBellyMinutes=5000.0), "the dragon gets hungry more slowly with more of it), but the most is 600"
+    ),
+    "less than the least": Case(lambda c: c.set("TheDiet", fullBellyMinutes=-1), "TheDiet.fullBellyMinutes is -1 (Minutes"),
+    "null": Case(lambda c: c.edit(NEEDS, '"rawIsWorth": 1.0', '"rawIsWorth": null'), "TheDiet.rawIsWorth is null"),
+    "a list for one value": Case(lambda c: c.set("TheDiet", rawIsWorth=[1.0]), "TheDiet.rawIsWorth holds one value, not a list"),
+    "one value for a list": Case(lambda c: c.set("System_Live", reads="dragon:Body"), "System_Live.reads is a list, even with one value"),
+    "an empty list": Case(lambda c: c.set("System_Live", reads=[]), "System_Live.reads is an empty list"),
+    "a misspelled field": Case(lambda c: c.set("TheDiet", rawIsWort=1.0), "TheDiet.rawIsWort is not a field of Diet"),
+    "a key written twice": Case(
+        lambda c: c.edit(NEEDS, '"rawIsWorth": 1.0', '"rawIsWorth": 1.0, "rawIsWorth": 2.0'), "TheDiet.rawIsWorth is written twice"
+    ),
+    "an unknown class": Case(lambda c: c.edit(NEEDS, '"dragon:Diet"', '"dragon:Dyet"'), "only definitions and systems are written in data"),
+    "a component in the data": Case(
+        lambda c: c.edit(NEEDS, '"@type": "dragon:Diet"', '"@type": "dragon:Needs"'), "only definitions and systems"
+    ),
+    "an id without its prefix": Case(
+        lambda c: c.edit(NEEDS, '"@id": "dragon:TheDiet"', '"@id": "TheDiet"'), "needs an @id written dragon:Name"
+    ),
+    "a class that there isn't": Case(
+        lambda c: c.set("System_Live", reads=["dragon:Wings"]), "System_Live.reads[0] must name a class of the schema"
+    ),
+    "the same class twice": Case(lambda c: c.set("System_Live", reads=["dragon:Body", "dragon:Body"]), "names Body a second time"),
+    "an entry declared twice": Case(lambda c: c.twin("System_Live", "System_Live"), "System_Live is declared twice"),
+}
+
+VOCABULARY = {
+    "no comment": Case(lambda c: c.append(STATE, "dragon:Tail a owl:Class ; rdfs:subClassOf dragon:Part ."), "Tail has no rdfs:comment"),
+    "an annotation that there isn't": Case(
+        lambda c: c.edit(STATE, "dragon:writersBecause", "dragon:writersBecuase"), "writersBecuase is used in schema"
+    ),
+    "no kind of anything": Case(
+        lambda c: c.append(STATE, 'dragon:Odd a owl:Class ; rdfs:comment "Odd." .'), "class Odd is no kind of", "check_roots"
+    ),
+    "both fixed and changing": Case(
+        lambda c: c.edit(STATE, "dragon:Needs a owl:Class ;", "dragon:Needs a owl:Class ; rdfs:subClassOf dragon:Definition ;"),
+        "class Needs is both a Component and a Definition",
+        "check_roots",
+    ),
+    "a number without a unit": Case(
+        lambda c: c.edit(SCHEMA, 'dragon:unit dragon:Share ; dragon:moreMeans "it takes', 'dragon:moreMeans "it takes'),
+        "bellyHolds holds a number, so it needs a dragon:unit",
+        "check_numbers",
+    ),
+    "a number that doesn't say what more means": Case(
+        lambda c: c.edit(SCHEMA, '; dragon:moreMeans "it takes more sheep to fill a dragon"', ""),
+        "bellyHolds holds a number, so it must say in dragon:moreMeans",
+        "check_numbers",
+    ),
+    "a number without a range": Case(
+        lambda c: c.edit(SHAPES, "sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0", "sh:datatype xsd:double"),
+        "Diet.fullBellyMinutes needs sh:minInclusive and sh:maxInclusive",
+        "check_ranges",
+    ),
+    "a range beyond its unit": Case(
+        lambda c: c.edit(SHAPES, "sh:minInclusive 0.001 ; sh:maxInclusive 0.5", "sh:minInclusive 0.001 ; sh:maxInclusive 1.5"),
+        "Share is never above 1",
+        "check_ranges",
+    ),
+    "an open shape": Case(lambda c: c.edit(SHAPES, "sh:closed true", "sh:closed false"), "the shape of Diet must be sh:closed"),
+    "a field that no shape has": Case(
+        lambda c: c.edit(SHAPES, "sh:path dragon:rawIsWorth ; sh:datatype", "sh:path dragon:burntIsWorth ; sh:datatype"),
+        "Diet.rawIsWorth is in the schema but not in its shape",
+    ),
+    "another type in the shape": Case(
+        lambda c: c.edit(
+            SHAPES, "sh:path dragon:rawIsWorth ; sh:datatype xsd:double", "sh:path dragon:rawIsWorth ; sh:datatype xsd:integer"
+        ),
+        "Diet.rawIsWorth is a integer in its shape but not in the schema",
+    ),
+    "a field that isn't listed": Case(
+        lambda c: c.edit(SCHEMA, "dragon:fields ( dragon:fullBellyMinutes", "dragon:fields ("), "Diet must list fullBellyMinutes"
+    ),
+    "choices written in a shape": Case(
+        lambda c: c.edit(SHAPES, "sh:path dragon:rawIsWorth ;", "sh:path dragon:rawIsWorth ; sh:in ( 1.0 ) ;"),
+        "writes its own choices with sh:in",
+    ),
+    "a rule that nothing holds": Case(
+        lambda c: c.append(
+            RULES,
+            'dragon:Game99 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 99 ; dragon:statement "X." ; dragon:enforcedBy "Check" .',
+        ),
+        "rule Game 99 says a Check holds it, but none names it",
+    ),
+    "a rule with a test that there isn't": Case(
+        lambda c: c.edit(RULES, "::every_system_does_what_it_says", "::every_system_is_nice"),
+        "every_system_is_nice, but there is no such test",
+    ),
+    "a shape for a rule that there isn't": Case(
+        lambda c: c.edit(SHAPES, "dragon:enforces dragon:Game1", "dragon:enforces dragon:Game98"), "enforces Game 98, which is not a rule"
+    ),
+}
+
+ENTRIES = {
+    "a missing field": Case(lambda c: c.set("TheDiet", rawIsWorth=None), "TheDiet.rawIsWorth"),
+    "a wrong name": Case(lambda c: c.edit(NEEDS, "dragon:TheDiet", "dragon:Diet_Usual"), "must be named dragon:TheDiet"),
+    "two of what there is once": Case(lambda c: c.twin("TheDiet", "TheDiet2"), "there must be exactly one Diet, and there are 2"),
+    "a retired name": Case(
+        lambda c: c.append("ontology/retired.txt", "System_Live"), "System_Live was retired, so its name can't be used again"
+    ),
+    "raw meat that is worth more": Case(
+        lambda c: c.set("TheDiet", rawIsWorth=1.6), "Toasted meat is worth more than raw meat", "ToastingPaysRule"
+    ),
+    "starving": Case(lambda c: c.set("TheDiet", starvingStrength=0.05), "a dragon must still get its strength back", "NobodyStarvesRule"),
+    "an exclusive system that says what it reads": Case(
+        lambda c: c.set("System_Live", exclusiveBecause="It would like to."), "An exclusive system can't say what it touches"
+    ),
+}
+
+WORLD = {
+    "a component that nobody has": Case(lambda c: c.edit(STATE, " dragon:Needs ) ;", " ) ;"), "no entity has the component Needs"),
+    "written by hand without a reason": Case(
+        lambda c: c.edit(STATE, '    dragon:because "It is only an id." ;\n', ""), "Id is written by hand, so it needs dragon:because"
+    ),
+    "two systems at one place": Case(lambda c: c.set("System_Live", order=1), "have the same order, 1"),
+    "numbers that the game doesn't get": Case(lambda c: c.set("System_Live", uses=["dragon:Body"]), "uses Body, which is not a definition"),
+    "read and written": Case(lambda c: c.set("System_Live", reads=["dragon:Needs"]), "lists Needs as read and written"),
+    "changing what is not state": Case(lambda c: c.set("System_Live", writes=["dragon:Diet"]), "writes Diet, which is not a component"),
+    "two writers without a reason": Case(
+        lambda c: c.edit(STATE, '    dragon:writersBecause "Time uses them up, and a meal fills them." ;\n', ""),
+        "all change Needs, so it must say why",
+        "check_writers",
+    ),
+    "a reason for nothing": Case(
+        lambda c: c.set("System_Grab", writes=["dragon:Body", "dragon:Hunt", "dragon:Sheep"]),
+        "Needs explains why several systems",
+        "check_writers",
+    ),
+    "state that nothing touches": Case(
+        lambda c: c.edit(STATE, "dragon:usedBesides", "dragon:because"), "no system touches Pilot", "check_writers"
+    ),
+}
+
+CODE = {
+    "a loose number": Case(
+        lambda c: c.edit(LIVE, "let work = 1.0 +", "let work = 1.37 +"),
+        "has the number 1.37: put it in ontology/data",
+        "check_loose_numbers",
+    ),
+    "a system without a file": Case(lambda c: (c.root / LIVE).unlink(), "live.rs, but there is no such file", "check_system_files"),
+    "a file without a system": Case(
+        lambda c: c.append("crates/sim/src/systems/sleep.rs", "pub(crate) fn run() {}"),
+        "sleep.rs is in the folder of the systems, but no system",
+        "check_system_files",
+    ),
+    "a system without run": Case(
+        lambda c: c.edit(LIVE, "pub(crate) fn run", "pub(crate) fn runs"), "so it needs a `pub(crate) fn run`", "check_system_files"
+    ),
+    "a system that calls another": Case(
+        lambda c: c.append(LIVE, "fn more() { crate::systems::fly::run(); }"),
+        "names the system fly. Systems never call each other",
+        "check_system_files",
+    ),
+    "a simulation with a window": Case(
+        lambda c: c.edit("crates/world/Cargo.toml", "[dependencies]", '[dependencies]\nwinit = "1"'),
+        "crates/world needs winit, and sim needs crates/world",
+        "check_sim_stands_alone",
+    ),
+    "a field that nothing reads": Case(
+        lambda c: c.edit(LIVE, "diet.fire_dries", "diet.water_dries"), "nothing in the code reads Diet.fireDries", "check_nothing_is_unused"
+    ),
+}
+
+ALL = {**INPUT, **VOCABULARY, **ENTRIES, **WORLD, **CODE}
+
+
+@pytest.mark.parametrize("case", ALL.values(), ids=ALL.keys())
+def test_the_build_says_what_is_wrong(case: Case, copy: Copy) -> None:
+    case.check(copy)
+
+
+def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:
+    held = {enforcer.name for enforcer in [*ENFORCERS, *real().shape_enforcers()]}
+    # Changing what a save holds has a test of its own.
+    assert held - {case.holds for case in ALL.values()} == {"check_save_layout"}
+
+
+def test_every_check_is_run() -> None:
+    run = {check.__name__ for _, checks in cli.STAGES for check in checks}
+    assert {name for module in (structure, code) for name in vars(module) if name.startswith("check_")} == run
+
+
+@pytest.mark.parametrize("broken", ["{", '{"@context": "elsewhere", "@graph": []}'])
+def test_a_file_that_is_no_data_at_all_is_named(copy: Copy, broken: str) -> None:
+    (copy.root / NEEDS).write_text(broken, encoding="utf-8")
+    with pytest.raises(OntologyError, match="needs.jsonld"):
+        load(copy.root)
+
+
+def test_a_number_that_says_why_may_stay(copy: Copy) -> None:
+    copy.edit(LIVE, "let work = 1.0 +", "let work = 1.37 + // fixed: a test wants it\n")
+    assert not [problem for problem in copy.problems() if "1.37" in problem]
+
+
+def test_text_and_comments_are_no_code() -> None:
+    source = code.Source("x.rs", 'let a = "3.14 // no"; // 2.71\nlet b = \'x\'; /* 1.41 */ let c: &\'static str = r#"9.9"#;')
+    assert "3.14" not in source.code and "2.71" not in source.code and "1.41" not in source.code and "9.9" not in source.code
+    assert "2.71" in source.comments and "3.14" not in source.comments
+    assert "'static str" in source.code and source.code.count("\n") == source.comments.count("\n") == 1
+
+
+def test_changed_types_change_the_fingerprint(copy: Copy) -> None:
+    before = rust.fingerprint(load(copy.root), client=False)
+    copy.edit(SCHEMA, "dragon:rawIsWorth a owl:DatatypeProperty ;", "dragon:rawIsWorth a owl:DatatypeProperty ; dragon:precise true ;")
+    assert rust.fingerprint(load(copy.root), client=False) != before
+    copy.set("TheDiet", rawIsWorth=1.1)
+    assert "raw_is_worth: 1.1," in rust.data_file(load(copy.root), client=False)
+
+
+def test_a_failed_build_writes_nothing(copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    copy.set("TheDiet", rawIsWorth=9.0)
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    before = {path: path.read_bytes() for path in copy.root.rglob("*") if path.is_file()}
+    assert cli.build(check_only=False) == 1
+    assert "nothing was written" in capsys.readouterr().err
+    assert before == {path: path.read_bytes() for path in copy.root.rglob("*") if path.is_file()}

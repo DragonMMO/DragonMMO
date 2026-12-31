@@ -37,8 +37,8 @@ impl World {
     pub fn retuned(&self) -> Numbers {
         let mut numbers = self.numbers.clone();
         numbers.weather.day_minutes = 10.0;
-        numbers.diet.lasts = 0.5;
-        numbers.diet.dry = 4.0;
+        numbers.defs.diet.full_belly_minutes = 0.5;
+        numbers.defs.diet.full_drink_minutes = 4.0;
         numbers.spray.lasts = 3.0;
         numbers.spray.refills = 9.0;
         numbers.flocks.run = 7.0;

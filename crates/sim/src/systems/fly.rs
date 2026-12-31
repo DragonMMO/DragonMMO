@@ -1,0 +1,58 @@
+//! Every dragon does what its muscles, the air and the ground make of its wish.
+
+use bevy_ecs::prelude::*;
+use dragon_core::glam::DVec3;
+use flight::{Anatomy, Dragon, Mode, Style};
+use world::island::HALF;
+
+use defs::Diet;
+
+use crate::components::Needs;
+use crate::hunt::Hunt;
+use crate::needs;
+use crate::place::Place;
+use crate::{Body, Clock, Land, Looks, Reflexes, Wish};
+
+pub(crate) fn run(
+    (land, clock): (Res<Land>, Res<Clock>),
+    (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
+    mut all: Query<(&Wish, &Hunt, &Needs, &mut Body)>,
+) {
+    all.par_iter_mut().for_each(|(wish, hunt, fed, mut body)| {
+        let Body { anatomy, dragon, style } = &mut *body;
+        let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+        let mut goal = wish.0.goal(dragon, anatomy);
+        dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
+        let strength = dragon.reserve;
+        match style {
+            Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),
+            Style::Reflexes => {
+                // Reflexes decide 30 times a second.
+                if dragon.mode == Mode::Air && clock.tick.is_multiple_of(2) {
+                    reflexes.0.decide(dragon, anatomy, &goal);
+                }
+                dragon.step(anatomy, &place, &goal);
+            }
+        }
+        // A hungry one gets its strength back slowly.
+        dragon.reserve =
+            strength + (dragon.reserve - strength) * if dragon.reserve > strength { needs::strength(&diet, fed.fed) } else { 1.0 };
+        keep(&place, anatomy, dragon);
+    });
+}
+
+/// Nobody leaves the world, not through its edge and not through its ground.
+fn keep(place: &Place, anatomy: &Anatomy, dragon: &mut Dragon) {
+    let edge = f64::from(HALF) * 2.0;
+    let p = &mut dragon.position;
+    *p = DVec3::new(p.x.clamp(-edge, edge), p.y.min(4000.0), p.z.clamp(-edge, edge));
+    let island = place.island;
+    if place.caved && !island.in_cave(*p) && f64::from(island.height(p.x, p.z)) > p.y + 0.5 {
+        // Its middle went into the wall of the cave.
+        *p = place.at;
+        dragon.velocity *= 0.3;
+    } else if !place.caved && p.y < f64::from(island.height(p.x, p.z)) {
+        p.y = f64::from(island.height(p.x, p.z) + anatomy.stand * 0.5);
+        dragon.velocity *= 0.5;
+    }
+}

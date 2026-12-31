@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  ontology:
+    name: Ontology
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ontology
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # rustfmt puts the generated code in form.
+      - run: rustup show
+        working-directory: .
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      # Fails on a broken rule, and on generated files that don't match the ontology.
+      - run: uv run dragon-ontology check
+      - run: uv run pytest
+
+  rust:
+    name: Rust
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Large, and the same as long as packs.ron is.
+      - name: Assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/.packs
+            assets/island
+            assets/models
+            assets/sounds
+            assets/textures
+          key: assets-${{ hashFiles('assets/packs.ron') }}
+      - run: cargo run --release -p tools -- fetch
+      # The tests of `render` that draw need a graphics card, which these machines don't have.
+      - run: cargo test --release --workspace --exclude render

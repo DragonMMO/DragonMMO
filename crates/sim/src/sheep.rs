@@ -6,18 +6,17 @@ use std::f32::consts::{PI, TAU};
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
-use flight::anatomy::SCALE;
 use protocol::sheep::{Doing, Kind, turn};
 use serde::{Deserialize, Serialize};
 use world::noise::{hash, unit};
 
 use crate::burn::Fire;
-use crate::hunt::{Hunting, Loose};
-use crate::{Body, Clock, Id, Land, NextId};
+use crate::hunt::Loose;
+use crate::{Id, Land, NextId};
 
 const SEED: u32 = 0x5EE9;
 /// Ticks between two looks at the ground ahead.
-const LOOKS: u64 = 8;
+pub(crate) const LOOKS: u64 = 8;
 /// Metres in which the fright of one sheep is that of all others in its flock.
 const HEARD: f64 = 45.0;
 /// Metres between the middles of two sheep that touch.
@@ -92,21 +91,21 @@ pub(crate) struct Sheep {
 }
 
 /// What a sheep knows about another one of its flock.
-struct Mate {
-    id: EntityId,
-    kind: Kind,
-    flock: u32,
-    at: DVec2,
-    yaw: f32,
+pub(crate) struct Mate {
+    pub id: EntityId,
+    pub kind: Kind,
+    pub flock: u32,
+    pub at: DVec2,
+    pub yaw: f32,
     /// What it saw and runs from.
-    danger: Option<DVec2>,
+    pub danger: Option<DVec2>,
 }
 
 /// The nearest dragon.
-struct Threat {
-    at: DVec3,
+pub(crate) struct Threat {
+    pub at: DVec3,
     /// Metres that an adult would be away that is as frightening.
-    near: f32,
+    pub near: f32,
 }
 
 /// North is 0, and east a quarter turn.
@@ -168,7 +167,7 @@ fn free(land: &Land, from: DVec3, wish: f32, far: f64, steep: f64) -> f32 {
 
 /// A new sheep in a flock, at a place where there is room, if there is one within `wide` metres of the middle.
 /// Each `seed` has a luck of its own.
-fn appear(land: &Land, flocks: &Flocks, flock: u32, kind: Kind, wide: f64, taken: &[DVec2], seed: i32) -> Option<Sheep> {
+pub(crate) fn appear(land: &Land, flocks: &Flocks, flock: u32, kind: Kind, wide: f64, taken: &[DVec2], seed: i32) -> Option<Sheep> {
     let middle = DVec2::from(flocks.flocks[flock as usize].at);
     let mut luck = 0;
     let mut random = || {
@@ -231,80 +230,11 @@ pub(crate) fn settle(world: &mut World) {
     }
 }
 
-/// Every now and then another one joins a flock that lost some, while no dragon is there to see it.
-pub(crate) fn restock(
-    (land, flocks, hunting, clock): (Res<Land>, Res<Flocks>, Res<Hunting>, Res<Clock>),
-    mut next: ResMut<NextId>,
-    mut commands: Commands,
-    dragons: Query<&Body>,
-    all: Query<&Sheep>,
-) {
-    let every = (f64::from(hunting.returns.max(1.0)) / TICK) as u64;
-    for (number, flock) in (0..).zip(&flocks.flocks) {
-        if !(clock.tick + u64::from(number) * 97).is_multiple_of(every) {
-            continue;
-        }
-        let at = DVec2::from(flock.at);
-        if dragons.iter().any(|body| body.dragon.position.xz().distance(at) < f64::from(flocks.notice) + flock.roam) {
-            continue;
-        }
-        let own = || all.iter().filter(|sheep| sheep.flock == number && sheep.loose.is_none());
-        let has = |kind: Kind| own().filter(|sheep| sheep.kind == kind).count() as u32;
-        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams)];
-        let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
-        let taken: Vec<DVec2> = own().map(|sheep| sheep.position.xz()).collect();
-        if let Some(sheep) = appear(&land, &flocks, number, kind, flock.roam, &taken, clock.tick as i32) {
-            commands.spawn((Id(EntityId(next.0)), sheep));
-            next.0 += 1;
-        }
-    }
-}
-
 /// The fire around a sheep that it runs from.
-fn burning(fire: &Fire, sheep: &Sheep, tick: u64) -> Option<Threat> {
+pub(crate) fn burning(fire: &Fire, sheep: &Sheep, tick: u64) -> Option<Threat> {
     let mut ways = [DVec3::NEG_Z, DVec3::X, DVec3::Z, DVec3::NEG_X].into_iter().map(|way| sheep.position + way * 3.5);
     let at = ways.find(|&at| fire.burns.burning(at, 2.0, tick))?;
     Some(Threat { at, near: 0.0 })
-}
-
-/// Every sheep does what the ground, its flock and the dragons make it do.
-pub(crate) fn graze(
-    land: Res<Land>,
-    flocks: Res<Flocks>,
-    clock: Res<Clock>,
-    fire: Res<Fire>,
-    dragons: Query<&Body>,
-    mut all: Query<(&Id, &mut Sheep), Without<Body>>,
-) {
-    // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
-    let mut mates: Vec<Mate> = (all.iter())
-        .filter(|(_, sheep)| sheep.loose.is_none())
-        .map(|(id, sheep)| Mate {
-            id: id.0,
-            kind: sheep.kind,
-            flock: sheep.flock,
-            at: sheep.position.xz(),
-            yaw: sheep.yaw,
-            danger: (sheep.saw && sheep.doing == Doing::Flee).then_some(sheep.danger),
-        })
-        .collect();
-    mates.sort_by_key(|mate| mate.id);
-    for (id, mut sheep) in all.iter_mut().filter(|(_, sheep)| sheep.loose.is_none()) {
-        let threat = |body: &Body| {
-            let to = (sheep.position - body.dragon.position).as_vec3();
-            let far = to.length();
-            let toward = body.dragon.velocity.dot(to / far.max(1.0)).max(0.0);
-            let large = 0.5 + 0.5 * body.anatomy.size / SCALE;
-            Threat { at: body.dragon.position, near: (far - toward * flocks.ahead) / large }
-        };
-        let threat = dragons.iter().map(threat).min_by(|a, b| a.near.total_cmp(&b.near));
-        let looks = (clock.tick + id.0.0).is_multiple_of(LOOKS);
-        // Nothing is worse than burning grass.
-        let threat = if looks { burning(&fire, &sheep, clock.tick) } else { None }.or(threat);
-        let near = || mates.iter().filter(|mate| mate.flock == sheep.flock && mate.id != id.0);
-        let mates: Vec<&Mate> = near().collect();
-        sheep.live(id.0, &land, &flocks, &mates, threat.as_ref(), looks);
-    }
 }
 
 impl Sheep {
@@ -325,7 +255,7 @@ impl Sheep {
     }
 
     /// One tick of its life. `looks` says whether it looks for a way now.
-    fn live(&mut self, id: EntityId, land: &Land, flocks: &Flocks, mates: &[&Mate], threat: Option<&Threat>, looks: bool) {
+    pub(crate) fn live(&mut self, id: EntityId, land: &Land, flocks: &Flocks, mates: &[&Mate], threat: Option<&Threat>, looks: bool) {
         let dt = TICK as f32;
         self.left -= dt;
         self.mind(id, flocks, mates, threat);

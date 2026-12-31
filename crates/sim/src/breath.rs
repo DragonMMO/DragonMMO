@@ -8,20 +8,20 @@ use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3};
-use dragon_core::{EntityId, TICK, smoothstep};
+use dragon_core::{EntityId, TICK};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
 use flight::{Anatomy, Around, Pose};
 use protocol::Snapshot;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::Land;
 use crate::place::Place;
-use crate::{Body, Hunt, Land, Wish};
 
 /// Drops that leave the mouth in a tick.
 const DROPS: u32 = 2;
 /// Seconds until the jet has its full strength, or none.
-const EASE: f32 = 0.24;
+pub(crate) const EASE: f32 = 0.24;
 /// Below this strength, the dragon only opens or shuts its mouth.
 pub const OPEN: f32 = 0.5;
 
@@ -80,7 +80,7 @@ pub struct Jet {
 impl Spray {
     /// The way to breathe that hits something that moves, and the share of their time that the drops need to
     /// get there.
-    fn meets(&self, anatomy: &Anatomy, mouth: &Mouth, at: DVec3, velocity: Vec3) -> (Vec3, f32) {
+    pub(crate) fn meets(&self, anatomy: &Anatomy, mouth: &Mouth, at: DVec3, velocity: Vec3) -> (Vec3, f32) {
         let pace = anatomy.growth.sqrt();
         let (fast, drag) = (self.speed * pace, self.drag / pace);
         let to = (at - mouth.at).as_vec3();
@@ -227,11 +227,11 @@ pub(crate) struct Breath {
     /// What is left, from 0 to 1.
     pub reserve: f32,
     /// It ran out, and has to wait for some more.
-    empty: bool,
+    pub empty: bool,
     /// Where it breathes, and how hard. See [`protocol::Dragon::breath`].
     pub now: Vec3,
     /// How far it turns towards what the player looks at.
-    bends: Vec3,
+    pub bends: Vec3,
     pub jet: Jet,
 }
 
@@ -249,40 +249,8 @@ impl Default for Breath {
 }
 
 /// `way`, or the nearest direction that is no more than `most` radians away from `ahead`.
-fn within(way: Vec3, ahead: Vec3, most: f32) -> Vec3 {
+pub(crate) fn within(way: Vec3, ahead: Vec3, most: f32) -> Vec3 {
     if way.angle_between(ahead) <= most { way } else { ahead.rotate_towards(way, most) }
-}
-
-/// Dragons breathe, and their drops fly on.
-pub(crate) fn breathe(land: Res<Land>, spray: Res<Spray>, mut all: Query<(&Wish, &Body, &Hunt, &mut Breath)>) {
-    all.par_iter_mut().for_each(|(wish, body, hunt, mut breath)| {
-        let breath = &mut *breath;
-        let dt = TICK as f32;
-        let mouth = Mouth::new(&body.dragon.pose(), &body.anatomy, body.dragon.velocity);
-        // Nobody spits fire under water.
-        let island = &land.island;
-        let dry = island.in_cave(mouth.at) || island.water(mouth.at.x, mouth.at.z).is_none_or(|level| mouth.at.y > f64::from(level));
-        breath.empty = breath.recharging(spray.least);
-        let wants = breath.wish && dry && !breath.empty;
-
-        let pace = body.anatomy.growth.sqrt();
-        let step = dt / (EASE * pace);
-        let strength = (breath.now.length() + if wants { step } else { -step }).clamp(0.0, 1.0);
-        let change = if wants { -strength / spray.lasts } else { 1.0 / spray.refills };
-        breath.reserve = (breath.reserve + change * dt / pace).clamp(0.0, 1.0);
-        let aim = if wish.0.aim.is_finite() { wish.0.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
-        // It bends towards the sheep that the player looks at.
-        let bends = hunt.sees.map_or(Vec3::ZERO, |(at, velocity)| {
-            let (way, left) = spray.meets(&body.anatomy, &mouth, at, velocity);
-            // The middle of the picture is a little lower than the way the dragon goes.
-            let off = way.angle_between((aim - 0.1 * Vec3::Y).normalize_or(aim));
-            (way - aim) * smoothstep(0.42, 0.24, off) * smoothstep(1.0, 0.8, left)
-        });
-        breath.bends += (bends - breath.bends) * (1.0 - (-7.0 / pace * dt).exp());
-        let aim = (aim + breath.bends).normalize_or(aim);
-        breath.now = within(aim, mouth.ahead, spray.cone) * strength;
-        breath.jet.step(&spray, &land, &body.anatomy, &mouth, breath.now);
-    });
 }
 
 #[cfg(test)]

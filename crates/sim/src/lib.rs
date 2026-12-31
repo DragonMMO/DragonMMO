@@ -3,14 +3,22 @@
 //!
 //! How dragons move is the business of the `flight` crate. This one gives them a place and wishes.
 
+mod births;
 pub mod breath;
 mod burn;
+mod components;
+#[cfg(test)]
+mod contract;
+#[cfg(test)]
+mod contracts;
 pub mod hunt;
-pub mod needs;
+mod needs;
 mod numbers;
 mod place;
 mod save;
+mod schedule;
 pub mod sheep;
+mod systems;
 
 use std::sync::Arc;
 
@@ -22,16 +30,15 @@ use flight::{Anatomy, Dragon, Mind, Mode, Poses, Steer, Style};
 use protocol::{Command, Order, Snapshot};
 use serde::{Deserialize, Serialize};
 use world::burns::Burns;
-use world::island::{HALF, Island};
+use world::island::Island;
 use world::trunks::Trunks;
 use world::wind::Weather;
 
 use breath::Breath;
 pub use breath::Spray;
+use components::{Needs, SheepEntity};
 use hunt::Hunt;
-use needs::{Diet, Needs};
 pub use numbers::Numbers;
-use place::Place;
 pub use save::{Save, SaveError};
 pub use sheep::Flocks;
 use sheep::Sheep;
@@ -104,10 +111,8 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
-        let mut schedule = Schedule::default();
-        let lives = (pass_time, needs::live, hunt::choose, fly, breath::breathe, burn::burn, hunt::roast);
-        schedule.add_systems((lives.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
-        let mut simulation = Self { world, schedule };
+        births::permit::<SheepEntity>(&mut world);
+        let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(numbers);
         sheep::settle(&mut simulation.world);
         simulation
@@ -115,14 +120,14 @@ impl Simulation {
 
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { weather, poses, start, spray, flocks, hunting, diet } = numbers;
+        let Numbers { weather, poses, start, spray, flocks, hunting, defs } = numbers;
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
         self.world.insert_resource(spray);
         self.world.insert_resource(flocks);
         self.world.insert_resource(hunting);
-        self.world.insert_resource(diet);
+        defs.insert_into(&mut self.world);
     }
 
     /// Follows the orders and goes one tick on.
@@ -147,7 +152,7 @@ impl Simulation {
                 let new = EntityId(*id);
                 *id += 1;
                 let body = Body { anatomy, dragon, style: Style::default() };
-                let needs = Needs::new(self.world.resource::<Diet>());
+                let needs = Needs::new(self.world.resource::<defs::Diet>());
                 self.world.spawn((Id(new), Pilot(order.player), Wish::default(), body, Breath::default(), Hunt::default(), needs));
             }
             (Command::Leave, Some(own)) => {
@@ -266,54 +271,4 @@ fn put(island: &Island, anatomy: &Anatomy, at: DVec3, ahead: Vec3) -> Dragon {
     }
     let yaw = (-ahead.x).atan2(-ahead.z);
     Dragon::flying(at, ahead * CRUISE * unit(anatomy), Quat::from_rotation_y(yaw))
-}
-
-fn pass_time(mut clock: ResMut<Clock>, sky: Res<Sky>) {
-    clock.tick += 1;
-    let day = f64::from(sky.0.day_minutes.max(0.1)) * 60.0;
-    clock.hour = (clock.hour + 24.0 * TICK / day).rem_euclid(24.0);
-}
-
-/// Every dragon does what its muscles, the air and the ground make of its wish.
-fn fly(
-    (land, clock): (Res<Land>, Res<Clock>),
-    (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
-    mut all: Query<(&Wish, &Hunt, &Needs, &mut Body)>,
-) {
-    all.par_iter_mut().for_each(|(wish, hunt, needs, mut body)| {
-        let Body { anatomy, dragon, style } = &mut *body;
-        let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
-        let mut goal = wish.0.goal(dragon, anatomy);
-        dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
-        let strength = dragon.reserve;
-        match style {
-            Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),
-            Style::Reflexes => {
-                // Reflexes decide 30 times a second.
-                if dragon.mode == Mode::Air && clock.tick.is_multiple_of(2) {
-                    reflexes.0.decide(dragon, anatomy, &goal);
-                }
-                dragon.step(anatomy, &place, &goal);
-            }
-        }
-        // A hungry one gets its strength back slowly.
-        dragon.reserve = strength + (dragon.reserve - strength) * if dragon.reserve > strength { diet.strength(needs.fed) } else { 1.0 };
-        keep(&place, anatomy, dragon);
-    });
-}
-
-/// Nobody leaves the world, not through its edge and not through its ground.
-fn keep(place: &Place, anatomy: &Anatomy, dragon: &mut Dragon) {
-    let edge = f64::from(HALF) * 2.0;
-    let p = &mut dragon.position;
-    *p = DVec3::new(p.x.clamp(-edge, edge), p.y.min(4000.0), p.z.clamp(-edge, edge));
-    let island = place.island;
-    if place.caved && !island.in_cave(*p) && f64::from(island.height(p.x, p.z)) > p.y + 0.5 {
-        // Its middle went into the wall of the cave.
-        *p = place.at;
-        dragon.velocity *= 0.3;
-    } else if !place.caved && p.y < f64::from(island.height(p.x, p.z)) {
-        p.y = f64::from(island.height(p.x, p.z) + anatomy.stand * 0.5);
-        dragon.velocity *= 0.5;
-    }
 }

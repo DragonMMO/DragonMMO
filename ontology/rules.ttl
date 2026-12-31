@@ -1,0 +1,60 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# What every change must respect, and what holds it. The build refuses a rule that says Schema, Shape or Check when nothing names
+# it, and one that says Test when there is no such test. docs/RULES.md is made from this.
+
+dragon:Game a dragon:RuleGroup ; dragon:number 1 ; dragon:title "The game" ;
+    dragon:statement "What makes it this game. Change these only on purpose." .
+
+dragon:Game1 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 1 ;
+    dragon:statement "Toasting pays. Toasted meat is worth more than raw meat, and burnt meat less." ;
+    dragon:why "That is what makes fire useful for hunting, and stopping in time a skill." ;
+    dragon:enforcedBy "Shape" .
+dragon:Game2 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 2 ;
+    dragon:statement "Nobody starves. The hungry only tire sooner." ;
+    dragon:enforcedBy "Shape" .
+
+dragon:Ontology a dragon:RuleGroup ; dragon:number 2 ; dragon:title "The ontology" .
+
+dragon:Ontology1 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 1 ;
+    dragon:statement "Every number has a unit and says what more of it means." ;
+    dragon:enforcedBy "Schema" .
+dragon:Ontology2 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 2 ;
+    dragon:statement "Every number of a definition has a least and a most." ;
+    dragon:why "A typing error is caught, and the tune panel knows how far it can go." ;
+    dragon:enforcedBy "Check" .
+dragon:Ontology3 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 3 ;
+    dragon:statement "Numbers that someone may want to tune are in the data. One that stays in converted code says why." ;
+    dragon:enforcedBy "Check" .
+dragon:Ontology5 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 5 ;
+    dragon:statement "What is fixed, what changes and what changes it are different things. Definitions never change while the game runs." ;
+    dragon:enforcedBy "Schema" .
+dragon:Ontology7 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 7 ;
+    dragon:statement "Everything that is declared is used, or says in keptFor what will use it." ;
+    dragon:enforcedBy "Check" .
+
+dragon:Systems a dragon:RuleGroup ; dragon:number 3 ; dragon:title "Systems" .
+
+dragon:Systems1 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 1 ;
+    dragon:statement "Each system is a file of its own, and systems never call each other." ;
+    dragon:why "So features can be changed, added and taken out one by one." ;
+    dragon:enforcedBy "Check" .
+dragon:Systems2 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 2 ;
+    dragon:statement "A system touches exactly what it says, no more and no less. Types that would hide it are not allowed in the simulation." ;
+    dragon:why "What escapes this: change inside a type that hides it, what a type does that is kept whole, and the one exclusive system." ;
+    dragon:enforcedBy "Test" , "Compiler" ;
+    dragon:heldIn "crates/sim/src/contract.rs::every_system_does_what_it_says" .
+dragon:Systems3 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 3 ;
+    dragon:statement "State that several systems change says why." ;
+    dragon:enforcedBy "Check" .
+dragon:Systems4 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 4 ;
+    dragon:statement "The simulation runs without a window, a graphics card or a sound card." ;
+    dragon:enforcedBy "Check" .
+
+dragon:Saves a dragon:RuleGroup ; dragon:number 4 ; dragon:title "Saves" .
+
+dragon:Saves1 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 1 ;
+    dragon:statement "When what a save holds changes, its version goes up." ;
+    dragon:why "The bytes have no names in them, so an old save would be read as nonsense." ;
+    dragon:enforcedBy "Check" .

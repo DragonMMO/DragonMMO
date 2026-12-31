@@ -1,0 +1,22 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheDiet", "@type": "dragon:Diet",
+      "summary": "Three sheep fill an adult for half an hour. Nobody starves, but the hungry tire.",
+      "fullBellyMinutes": 35.0,
+      "workCosts": 2.0,
+      "bellyHolds": 0.045,
+      "rawIsWorth": 1.0,
+      "toastedIsWorth": 1.5,
+      "burntIsWorth": 0.5,
+      "hungryBelow": 0.25,
+      "starvingStrength": 0.3,
+      "beginsFed": 0.6,
+      "beginsWatered": 0.8,
+      "fullDrinkMinutes": 30.0,
+      "fireDries": 0.003,
+      "drinkSeconds": 5.0
+    }
+  ]
+}

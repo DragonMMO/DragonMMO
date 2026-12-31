@@ -3,12 +3,12 @@
 use std::io;
 use std::path::Path;
 
+use defs::Definitions;
 use flight::Poses;
 use world::read_text;
 use world::wind::Weather;
 
 use crate::hunt::Hunting;
-use crate::needs::Diet;
 use crate::{Flocks, Spray, Start};
 
 #[derive(Clone)]
@@ -19,7 +19,7 @@ pub struct Numbers {
     pub spray: Spray,
     pub flocks: Flocks,
     pub hunting: Hunting,
-    pub diet: Diet,
+    pub defs: Definitions,
 }
 
 impl Numbers {
@@ -33,7 +33,7 @@ impl Numbers {
             spray: read_text(data.join("breath.ron"))?,
             flocks: read_text(data.join("sheep.ron"))?,
             hunting: read_text(data.join("hunt.ron"))?,
-            diet: read_text(data.join("needs.ron"))?,
+            defs: Definitions::read(data)?,
         })
     }
 }

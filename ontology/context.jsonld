@@ -1,0 +1,76 @@
+{
+  "@context": {
+    "@vocab": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "beginsFed": {
+      "@type": "xsd:double"
+    },
+    "beginsWatered": {
+      "@type": "xsd:double"
+    },
+    "bellyHolds": {
+      "@type": "xsd:double"
+    },
+    "burntIsWorth": {
+      "@type": "xsd:double"
+    },
+    "dragon": "https://github.com/DragonMMO/DragonMMO/ontology#",
+    "drinkSeconds": {
+      "@type": "xsd:double"
+    },
+    "fed": {
+      "@type": "xsd:double"
+    },
+    "fireDries": {
+      "@type": "xsd:double"
+    },
+    "fullBellyMinutes": {
+      "@type": "xsd:double"
+    },
+    "fullDrinkMinutes": {
+      "@type": "xsd:double"
+    },
+    "hungryBelow": {
+      "@type": "xsd:double"
+    },
+    "onlyWith": {
+      "@type": "@id"
+    },
+    "onlyWithout": {
+      "@type": "@id"
+    },
+    "order": {
+      "@type": "xsd:integer"
+    },
+    "rawIsWorth": {
+      "@type": "xsd:double"
+    },
+    "reads": {
+      "@type": "@id"
+    },
+    "removes": {
+      "@type": "@id"
+    },
+    "spawns": {
+      "@type": "@id"
+    },
+    "starvingStrength": {
+      "@type": "xsd:double"
+    },
+    "toastedIsWorth": {
+      "@type": "xsd:double"
+    },
+    "uses": {
+      "@type": "@id"
+    },
+    "water": {
+      "@type": "xsd:double"
+    },
+    "workCosts": {
+      "@type": "xsd:double"
+    },
+    "writes": {
+      "@type": "@id"
+    },
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  }
+}

@@ -1,0 +1,86 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What changes while the game runs, and to whom it belongs.
+
+dragon:DragonEntity a owl:Class ;
+    rdfs:subClassOf dragon:Entity ;
+    dragon:has ( dragon:Id dragon:Wish dragon:Body dragon:Breath dragon:Hunt dragon:Needs ) ;
+    dragon:mayHave ( dragon:Pilot ) ;
+    rdfs:comment "One dragon." .
+
+dragon:SheepEntity a owl:Class ;
+    rdfs:subClassOf dragon:Entity ;
+    dragon:has ( dragon:Id dragon:Sheep ) ;
+    rdfs:comment "One sheep, alive or dead." .
+
+# ---- Components ----
+
+dragon:Id a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Id" ;
+    dragon:because "It is only an id." ;
+    rdfs:comment "The number of an entity. Snapshots and saves know it by that." .
+dragon:Pilot a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Pilot" ;
+    dragon:because "It is only an id." ;
+    dragon:usedBesides "Orders find the dragon of their player by it, and snapshots tell a client which one is theirs." ;
+    rdfs:comment "The player who controls a dragon." .
+dragon:Wish a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Wish" ;
+    dragon:because "It isn't converted yet." ;
+    rdfs:comment "Where a dragon wants to go." .
+dragon:Body a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Body" ;
+    dragon:because "All joints of a body are solved together, and the trainer moves the same bodies without an ECS." ;
+    dragon:writersBecause "A catch changes what its paws and jaws do, after it has moved." ;
+    rdfs:comment "The body of a dragon: its joints, speed, strength and what its limbs do." .
+dragon:Breath a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::breath::Breath" ;
+    dragon:because "It isn't converted yet." ;
+    rdfs:comment "What a dragon has left to breathe, and its drops." .
+dragon:Hunt a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::hunt::Hunt" ;
+    dragon:because "It isn't converted yet." ;
+    dragon:writersBecause "One system chooses the prey, and the other one catches and eats it." ;
+    rdfs:comment "What a dragon goes for." .
+dragon:Sheep a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::sheep::Sheep" ;
+    dragon:because "It isn't converted yet." ;
+    dragon:writersBecause "Fire, its own mind and dragons each do something to it." ;
+    rdfs:comment "All about a sheep." .
+
+dragon:Needs a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:fed dragon:water ) ;
+    dragon:writersBecause "Time uses them up, and a meal fills them." ;
+    rdfs:comment "How much food and water a dragon has left." .
+dragon:fed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Needs ; rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it can wait longer for its next meal" ;
+    rdfs:comment "How full its belly is." .
+dragon:water a owl:DatatypeProperty ;
+    rdfs:domain dragon:Needs ; rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it can wait longer until it drinks" ;
+    rdfs:comment "How much water it has left." .
+
+# ---- The world ----
+
+dragon:Clock a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Clock" ;
+    dragon:because "It isn't converted yet." ;
+    rdfs:comment "How many ticks have passed, and the hour of the day." .
+dragon:NextId a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::NextId" ;
+    dragon:because "It isn't converted yet." ;
+    rdfs:comment "The id of the next entity." .
+dragon:Fire a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::burn::Fire" ;
+    dragon:because "It isn't converted yet." ;
+    rdfs:comment "What burns and what has burned." .
+dragon:Land a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Land" ;
+    dragon:because "The island is far too large for data that people write. Tools make its files." ;
+    rdfs:comment "The island and its trees. Nothing changes them, and many simulations can share them." .
+dragon:Reflexes a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Reflexes" ;
+    dragon:because "They are the weights of a small network that learned to fly." ;
+    rdfs:comment "What dragons learned about flying. Nothing changes it." .
+dragon:Sky a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Sky" ;
+    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of the weather." .
+dragon:Looks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Looks" ;
+    dragon:because "It isn't converted yet." ; rdfs:comment "The key poses." .
+dragon:Hunting a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::hunt::Hunting" ;
+    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of hunting." .
+dragon:Flocks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::sheep::Flocks" ;
+    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of the sheep." .
+dragon:Spray a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::breath::Spray" ;
+    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of breath." .
