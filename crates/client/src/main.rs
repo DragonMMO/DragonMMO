@@ -374,12 +374,11 @@ impl Playing {
             self.eye.fly(wish, fast, seconds.min(0.1));
             self.game.steer(Steer { aim: self.eye.aim(0.0).with_y(0.0), ..Default::default() });
         } else {
-            let share = if self.held.slow() { 0.4 } else { 1.0 };
+            let share = if self.held.slow() && !self.flies { 0.4 } else { 1.0 };
             self.game.steer(Steer {
-                // The keys for the sides bank in the air. On the ground the feet go there.
-                aim: self.eye.aim(if self.flies { wish.x * 1.1 } else { 0.0 }),
+                aim: self.eye.aim(0.0),
                 walk: self.eye.walk(wish) * share,
-                ahead: wish.z,
+                ahead: wish.z * share,
                 up: wish.y,
                 burst: fast && wish != Vec3::ZERO,
             });

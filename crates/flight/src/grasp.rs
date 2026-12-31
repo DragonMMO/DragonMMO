@@ -39,7 +39,10 @@ const NECKS: [f32; 2] = [3.25, 1.0];
 /// The fastest that the jaws move, in sizes in its pace.
 const FLICKS: f32 = 9.0;
 /// How fast it is when it comes round for another try, in units. The slower, the tighter it turns.
-const ROUNDS: f32 = 6.2;
+const ROUNDS: f32 = 5.6;
+/// How hard it turns then, in weights, and how many sizes it flies until it leans over.
+const TIGHT: f32 = 2.0;
+const LEANS: f32 = 4.0;
 /// How fast it is when it brakes for a steep way down, in units.
 const BRAKED: f32 = 5.6;
 /// The fastest that it flies when it takes something from the ground, in units.
@@ -160,15 +163,17 @@ pub struct Grasp {
     jaws: Option<[Vec3; 2]>,
     /// How near it dares to get to the ground, from 0 to 1.
     pub(crate) dares: f32,
-    /// Seconds that it still goes up after a catch.
+    /// Seconds that it still goes up after a catch, and until something that it tossed has fallen back.
     rises: f32,
+    waits: f32,
     /// Seconds since it began to eat what is in its jaws, and how many bites that needs.
     meal: Option<(f32, u32)>,
     /// How far the last meal is down its throat, from 0 to 1.
     pub gulp: f32,
     /// Radians that the head is lifted to swallow, or tossed with each bite.
     nod: f32,
-    /// To which side it turns while it comes round for another try: 1 is left and -1 right.
+    /// To which side it turns while it comes round for another try: 1 is left and -1 right. It is half of that
+    /// while it still flies away.
     round: Option<f32>,
     /// Seconds that it has looked for a way down, and whether it lands beside its prey instead.
     looks: f32,
@@ -339,6 +344,13 @@ impl Grasp {
 
     /// Lets time pass for all that doesn't depend on where the dragon is.
     fn tick(&mut self, anatomy: &Anatomy, dt: f32) {
+        self.waits = if self.tosses() {
+            2.0 * TOSSED * anatomy.pace
+        } else if self.jobs[2].holds() {
+            0.0
+        } else {
+            (self.waits - dt).max(0.0)
+        };
         let pace = anatomy.pace;
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
         self.rises = (self.rises - dt).max(0.0);
@@ -578,14 +590,16 @@ impl Dragon {
         let high = (chest.y - prey.at.y) as f32 / size;
         let speed = self.velocity.length() / unit(anatomy);
         // All lengths are in sizes.
-        let round = (0.5 * (speed + ROUNDS)).powi(2) / 1.6;
-        let room = 24.0 + 0.8 * high.clamp(4.0, 20.0);
+        let round = (0.5 * (speed + ROUNDS)).powi(2) / TIGHT;
+        let room = 28.0 + 0.8 * high.clamp(4.0, 20.0);
+        // Once it turns, it doesn't fly away again for a little more room.
+        let needs = if self.grasp.round.is_some_and(|before| before.abs() == 1.0) { 0.6 * room } else { room };
         let mut best = (f32::MAX, 0.0, 0.0);
         for side in [1.0f32, -1.0] {
             for on in [0.0, 12.0, 25.0, 45.0, 70.0, 100.0] {
                 // It has to lean over first.
                 let leans = if on == 0.0 { (self.leans() * side).clamp(0.0, 1.0) } else { 0.0 };
-                let begins = on + 9.0 * (1.0 - leans);
+                let begins = on + LEANS * (1.0 - leans);
                 let (mut turn, mut rest, mut soon, mut at) = (0.0, 0.0, 0.0, prey.at);
                 for _ in 0..3 {
                     at = prey.runs(around, soon);
@@ -599,7 +613,7 @@ impl Dragon {
                 let way = Quat::from_rotation_y(turn * side) * ahead;
                 let shut = self.shut(anatomy, around, at, way);
                 let again = if self.grasp.round.is_some_and(|before| before * side < 0.0) { 14.0 } else { 0.0 };
-                let cost = begins + turn * round + rest + 40.0 * shut.min(2.5) + 5.0 * (room - rest).max(0.0) + again;
+                let cost = begins + turn * round + rest + 40.0 * shut.min(2.5) + 5.0 * (needs - rest).max(0.0) + again;
                 if cost < best.0 {
                     let turn = if on == 0.0 { side * (1.5 * turn).min(1.5) } else { 0.0 };
                     best = (cost, turn, shut);
@@ -607,7 +621,7 @@ impl Dragon {
             }
         }
         let (_, turn, shut) = best;
-        self.grasp.round = Some(if turn == 0.0 { self.grasp.round.unwrap_or(0.0) } else { turn.signum() });
+        self.grasp.round = Some(if turn == 0.0 { self.grasp.round.unwrap_or(0.0).clamp(-0.5, 0.5) } else { turn.signum() });
         let turn = if self.veer != 0.0 { self.veer * (self.veer * turn).max(1.2) } else { turn };
         // Up there, no tree is in its way.
         let (mut heading, mut p, mut needs) = (ahead, chest, f32::MIN);
@@ -695,6 +709,16 @@ impl Dragon {
             (self.grasp.round, self.grasp.looks, self.grasp.lands, self.grasp.shut) = (None, 0.0, false, 0.0);
         }
 
+        let level = self.velocity.with_y(0.0);
+        if self.mode == Mode::Air
+            && self.grasp.waits > 0.0
+            && plan.is_none()
+            && goal.slow < 0.5
+            && goal.go.with_y(0.0).length() < level.length()
+        {
+            // What it tossed falls back to it if it doesn't slow down.
+            goal.go = level + Vec3::Y * goal.go.y;
+        }
         if self.mode == Mode::Air && self.grasp.rises > 0.0 && plan.is_none() && goal.slow < 0.5 {
             // Out of the swoop it goes up again, on the speed that it still has.
             let much = smoothstep(0.0, 0.5 * RISES * pace, self.grasp.rises);
@@ -794,6 +818,10 @@ impl Dragon {
                 lerp(fast, fast.min(BRAKED), steep)
             };
             goal.go = (flat * slope.cos() + Vec3::Y * slope.sin()) * (fast * unit);
+            if slope < 0.0 {
+                // From where it stands in the air it gets faster first, or it would only sink.
+                goal.go.y *= lerp(1.0, (speed / fast).min(1.0), smoothstep(5.5, 3.5, speed));
+            }
             let brakes = if prey.falls { 0.5 * smoothstep(0.5, 2.0, speed - fast) } else { 0.6 * smoothstep(FAST, FAST + 2.0, speed) };
             goal.slow = if misses { 0.0 } else { brakes.max(steep) };
             goal.land = false;

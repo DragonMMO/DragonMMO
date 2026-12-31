@@ -351,7 +351,10 @@ mod tests {
             let near = (shown.sheep.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
             let target = done.and_then(|id| shown.sheep.iter().find(|sheep| sheep.id == id)).unwrap_or(near);
             let to = (target.middle() - own).as_vec3();
-            game.steer(Steer { aim: to.normalize(), ..Default::default() });
+            // It flies there, and then stands in the air. From right above, it could mean the sheep beside it too.
+            let above = to.y < -0.7 * to.length();
+            let ahead = if above { -1.0 } else { f32::from(to.length() > 40.0) };
+            game.steer(Steer { aim: to.normalize(), ahead, ..Default::default() });
             game.breathe(done.is_none() && to.length() < 60.0);
             let eye = own - to.normalize().as_dvec3() * 20.0 + DVec3::Y * 6.0;
             let look = (target.middle() - eye).as_vec3().normalize();

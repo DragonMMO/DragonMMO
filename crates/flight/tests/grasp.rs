@@ -223,7 +223,7 @@ fn it_tosses_a_sheep_up_and_catches_it_again() {
             }
             let limb = hunt.hunt(8.0);
             println!("{:.0} kg has it back after {:.1} s, {:.2} off", hunt.anatomy.mass, hunt.time - from, hunt.gap);
-            assert!(limb == Some(Limb::Jaws));
+            assert!(limb == Some(Limb::Jaws), "{:.0} kg, {speed}: {limb:?}", hunt.anatomy.mass);
         }
     }
 }

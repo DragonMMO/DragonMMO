@@ -121,8 +121,9 @@ pub struct Poses {
     pub dive: Key,
     pub stoop: Key,
     pub pull: Key,
-    /// Stopping in the air.
+    /// Stopping in the air, and standing there.
     pub brake: Key,
+    pub hover: Key,
     /// The wing that goes down, and the one that goes up, while it leans into a turn.
     pub sinks: Key,
     pub rises: Key,

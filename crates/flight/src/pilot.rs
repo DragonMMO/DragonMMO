@@ -7,16 +7,16 @@ use serde::{Deserialize, Serialize};
 use crate::anatomy::{Anatomy, GRAVITY, SCALE};
 use crate::dragon::{Dragon, Goal, Mode, STEADY};
 
-/// What a player, or a mind of its own, asks of a dragon.
+/// What a player, or a mind of its own, asks of a dragon. [`crate::helm`] says what that means in the air.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Steer {
     /// Where it looks and, in the air, where it flies.
     pub aim: Vec3,
-    /// Where to walk or swim. Its length is how fast, from 0 to 1.
+    /// Where to walk or swim. Its length is how fast, from 0 to 1. In the air, only its part to the side counts.
     pub walk: Vec3,
-    /// From -1, brake, to 1, beat the wings.
+    /// From -1, stop and go back, to 1, fly.
     pub ahead: f32,
-    /// From -1, go down and land, to 1, leap and climb.
+    /// From -1, go down and land, to 1, leap and rise.
     pub up: f32,
     /// Use the reserve.
     pub burst: bool,
@@ -27,11 +27,6 @@ pub struct Steer {
 pub const CRUISE: f32 = 7.8;
 pub const SLOW: f32 = 4.8;
 pub const FASTEST: f32 = 17.0;
-/// The fastest dive on key poses, and how fast it gets with beating wings at the start.
-pub const PLUNGE: f32 = 20.0;
-pub const STOOP: f32 = 24.0;
-/// How fast it still is when it touches the ground on key poses.
-const TOUCHES: f32 = 1.9;
 /// How far a glide goes for each metre it sinks.
 const GLIDE: f32 = 14.0;
 
@@ -68,17 +63,26 @@ pub fn next(speed: Vec3, level: f32, rise: f32) -> [f32; 3] {
 }
 
 impl Steer {
-    pub fn goal(&self, dragon: &Dragon, anatomy: &Anatomy) -> Goal {
-        self.plan(dragon, anatomy).0
+    /// The same without nonsense, for a dragon that looks ahead if nobody says where.
+    pub(crate) fn checked(&self, dragon: &Dragon) -> Self {
+        let share = |x: f32| if x.is_finite() { x.clamp(-1.0, 1.0) } else { 0.0 };
+        Self {
+            aim: if self.aim.is_finite() { self.aim.normalize_or(dragon.ahead()) } else { dragon.ahead() },
+            walk: if self.walk.is_finite() { self.walk.with_y(0.0).clamp_length_max(1.0) } else { Vec3::ZERO },
+            ahead: share(self.ahead),
+            up: share(self.up),
+            burst: self.burst,
+        }
     }
 
-    /// The goal, and how far the speed is from all that is wished, in units.
+    pub fn goal(&self, dragon: &Dragon, anatomy: &Anatomy) -> Goal {
+        if dragon.mode == Mode::Air && dragon.poses() { self.fly(dragon, anatomy) } else { self.plan(dragon, anatomy).0 }
+    }
+
+    /// The goal on trained reflexes and on the ground, and how far the speed is from all that is wished, in units.
     pub fn plan(&self, dragon: &Dragon, anatomy: &Anatomy) -> (Goal, f32) {
         let unit = unit(anatomy);
-        let aim = if self.aim.is_finite() { self.aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
-        let walk = if self.walk.is_finite() { self.walk.with_y(0.0).clamp_length_max(1.0) } else { Vec3::ZERO };
-        let up = if self.up.is_finite() { self.up.clamp(-1.0, 1.0) } else { 0.0 };
-        let ahead = if self.ahead.is_finite() { self.ahead.clamp(-1.0, 1.0) } else { 0.0 };
+        let Self { aim, walk, ahead, up, .. } = self.checked(dragon);
         if dragon.mode != Mode::Air {
             let fast = if self.burst && dragon.reserve > 0.02 { 3.6 } else { 1.25 };
             let effort = if self.burst || up > 0.5 { 1.0 } else { STEADY };
@@ -93,16 +97,11 @@ impl Steer {
         // High up, it goes down in a steep glide first. Whoever brakes all the way takes much longer.
         let clear = dragon.clear * anatomy.span / anatomy.size;
         let high = up < -0.1 && height.min(clear) > 30.0;
-        // Nobody can stand on a wall, so there it flies on. But whoever already hangs there on key poses
-        // takes hold of what is below it.
-        let poses = dragon.poses();
-        let hangs = poses && dragon.velocity.length() < 2.5 * unit;
-        let lands = up < -0.1 && !high && (dragon.under.y > 0.75 || height > 12.0 || hangs);
+        // Nobody can stand on a wall, so there it flies on.
+        let lands = up < -0.1 && !high && (dragon.under.y > 0.75 || height > 12.0);
         let brakes = (-ahead).max(0.0);
         let effort = if self.burst {
             1.0
-        } else if poses && up > 0.1 {
-            crate::soar::CLIMBS
         } else if up > 0.1 || ahead > 0.1 {
             STEADY
         } else {
@@ -113,17 +112,13 @@ impl Steer {
 
         // No more than a sharp turn at once.
         let to = aim.with_y(0.0).normalize_or(dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
+        let to = Quat::from_rotation_y(-1.1 * walk.dot(to.cross(Vec3::Y))) * to;
         let now = dragon.velocity.with_y(0.0).normalize_or(to);
         let turn = now.cross(to).y.atan2(now.dot(to)).clamp(-1.9, 1.9);
-        // Around what is too high to get over.
-        let turn = if poses && dragon.veer != 0.0 { dragon.veer * (dragon.veer * turn).max(1.2) } else { turn };
         let heading = Quat::from_rotation_y(turn) * now;
 
         let slope = aim.y.clamp(-0.98, 0.98).asin();
         let slope = if high { slope.min(up * lerp(0.3, 0.5, smoothstep(30.0, 120.0, height))) } else { slope };
-        // On key poses, whoever climbs or brakes ends a dive, wherever the player looks.
-        let slope = if poses && up > 0.1 { slope.max(up * lerp(0.45, 0.9, smoothstep(9.0, 14.0, speed))) } else { slope };
-        let slope = if poses && !high { slope.max(lerp(-1.5, -0.12, brakes)) } else { slope };
         let sink = -CRUISE / GLIDE;
         // Whoever beats the wings is faster, unless it climbs.
         let push = ahead.max(0.0) * (1.0 - 0.8 * up.max(0.0)) * smoothstep(2.0, 5.0, dragon.since / anatomy.pace);
@@ -131,40 +126,24 @@ impl Steer {
         // Speed costs strength that could lift it, and so do turns.
         let part = brisk / CRUISE;
         let bent = 0.5 * turn.abs().min(1.2).powi(2);
-        // Flight on key poses knows its own strength.
-        let climb = if poses { crate::soar::climb(anatomy, effort) } else { climb(anatomy, effort) };
-        let can = climb / unit + sink * (0.5 * (part.powi(3) + 1.0 / part) - 1.0 + bent);
+        let can = climb(anatomy, effort) / unit + sink * (0.5 * (part.powi(3) + 1.0 / part) - 1.0 + bent);
         let sink = sink * (part + bent);
         let (mut fast, mut rise);
         if slope < -0.12 && !lands {
             // Down there: the steeper, the faster. Nobody brakes in a dive.
-            let top = match (poses, effort > 0.0) {
-                (false, _) => FASTEST,
-                (true, false) => PLUNGE,
-                (true, true) => STOOP,
-            };
-            fast = lerp(CRUISE, top, smoothstep(0.08, 0.8, -slope)).max(speed.min(top));
+            fast = lerp(CRUISE, FASTEST, smoothstep(0.08, 0.8, -slope)).max(speed.min(FASTEST));
             rise = fast * slope.sin();
-            if poses && high {
-                // But who comes down to land holds its wings across the path.
-                fast = CRUISE;
-                rise = fast * slope.sin();
-            }
         } else {
             // It keeps its height, or trades speed for more.
-            let zooms = if poses { lerp(0.8, 1.0, smoothstep(9.0, 14.0, speed)) } else { 0.8 };
-            let spare = smoothstep(SLOW * 1.15, CRUISE * 1.25, speed) * (speed - SLOW).max(0.0) * zooms;
+            let spare = smoothstep(SLOW * 1.15, CRUISE * 1.25, speed) * (speed - SLOW).max(0.0) * 0.8;
             fast = brisk;
             rise = (fast.max(speed) * slope.max(up * 0.45).sin()).min(can.max(sink) + spare).max(sink);
-            let more = rise - can;
-            let slower = if poses { smoothstep(0.0, 0.5, more) } else { f32::from(more > 0.2) };
-            fast = lerp(fast, (speed - 0.3).clamp(SLOW * 1.1, fast.max(speed)), slower);
+            if rise - can > 0.2 {
+                fast = (speed - 0.3).clamp(SLOW * 1.1, fast.max(speed));
+            }
         }
         if brakes > 0.0 {
-            let before = fast;
             fast = lerp(fast, SLOW * 0.85, brakes);
-            // Slower on the same path, not down a steeper one.
-            rise *= if poses { fast / before } else { 1.0 };
             rise = rise.min(lerp(rise, -0.55, brakes));
         }
         if lands {
@@ -175,36 +154,14 @@ impl Steer {
             let hasty = smoothstep(4.4, 5.6, speed);
             let (least, level) = (lerp(0.45, -0.4, hasty), lerp(2.2, 7.0, hasty));
             rise = (0.12 * (height - level)).clamp(least, 3.0) * up + ground;
-            if poses {
-                // On key poses it stops nearly in the air: the nose goes up, and a few strong beats take the
-                // rest of its speed. Then it settles on its hind feet.
-                let flares = smoothstep(9.0, 3.6, height);
-                fast = lerp(CRUISE * 0.92, TOUCHES, flares).max(speed.min(CRUISE * 1.1) - 1.2);
-                let least = lerp(0.42, 0.05, smoothstep(3.2, 4.8, speed));
-                rise = (0.16 * (height - 2.4)).clamp(least, 3.0) * up + ground;
-            }
         }
         // It looks after itself: nobody flies into the ground because the player looks down.
-        // Whoever hangs in front of a wall may sink along it.
-        let seen = poses && speed > 4.0 && !(lands && speed < 9.0);
-        if !seen {
-            rise = rise.max(deepest(height).min(-0.25) + ground);
-            if clear < height && height > 6.0 {
-                rise = rise.max(deepest(clear));
-            }
+        rise = rise.max(deepest(height).min(-0.25) + ground);
+        if clear < height && height > 6.0 {
+            rise = rise.max(deepest(clear));
         }
-        let mut level = (fast * fast - rise * rise).max(1.0).sqrt();
-        if seen {
-            // On key poses it sees what lies ahead. The slow only level off in front of it, and the fast
-            // have the speed to get over it.
-            let least = dragon.escape.min(1.2 * smoothstep(7.5, 10.5, speed));
-            let slope = rise.atan2(level).max(least);
-            let fast = level.hypot(rise);
-            (level, rise) = (fast * slope.cos(), fast * slope.sin());
-        }
-        // Whoever flies on key poses plans its own way there.
-        let [near, sinks, far] = next(dragon.velocity / unit, level, rise);
-        let [level, rise] = if poses { [level, rise] } else { [near, sinks] };
+        let level = (fast * fast - rise * rise).max(1.0).sqrt();
+        let [level, rise, far] = next(dragon.velocity / unit, level, rise);
         // Whoever glides this low is about to land. Whoever beats the wings wants to stay up.
         let low = height < 3.0
             && dragon.velocity.y < 0.0
@@ -214,6 +171,18 @@ impl Steer {
             && ahead <= 0.0;
         let effort = if lands || brakes > 0.5 { effort.max(0.8) } else { effort };
         let slow = if lands || low || high { 1.0 } else { brakes };
-        (Goal { go: (heading * level + Vec3::Y * rise) * unit, look: aim, effort, leap: false, land: lands || low, slow, back: 0.0 }, far)
+        (
+            Goal {
+                go: (heading * level + Vec3::Y * rise) * unit,
+                look: aim,
+                effort,
+                leap: false,
+                land: lands || low,
+                slow,
+                low: 0.0,
+                back: 0.0,
+            },
+            far,
+        )
     }
 }

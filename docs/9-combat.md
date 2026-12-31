@@ -24,6 +24,7 @@ A throwaway program let two dragons fight with our real flight code: 96 fights o
 | **Both give up speed to come round** | **5.0 to 5.4** | **9.5 to 10.1** | **7.0 to 8.9** |
 | The same, with wings that hold twice as much in turns | 5.3 to 6.1 | 7.4 to 8.3 | 7.2 to 8.8 |
 
+- **These numbers are older than our flight.** On 2026-12-30 it got simpler, can hover and turns about twice as fast. Measure them again before you build on them.
 - **Our flight is ready for this.** Knowing when to give up speed makes the fight, and that is a skill anyone can learn. Stronger turns add next to nothing, so we don't need another cheat.
 - **Bodies have to push each other away.** Without that, two adults end up flying inside each other, 1 to 9 m apart. With it, they still touch for 13 to 15 s of a minute, so close fights need ways to break apart: snap, tail, gust.
 - **Small ones get more chances.** Between a hatchling and an adult, the hatchling gets 6 to 8 of them in a minute and the adult 1 to 2. So large ones need what reaches wide: breath, tail and gust.
@@ -124,7 +125,7 @@ All three exist in `flight`. Two things are missing: on key poses, a dragon igno
 
 **How wounds are drawn.** The simulation keeps a list of at most 32 wounds for each dragon: place, size, depth, kind and age. That is small enough for saves and networks, and everyone sees the same. The renderer paints the list into one picture for each dragon, only when something changes. The left and right side of our model share one texture, so this picture has two layers. The model allows that: apart from the eyes, no place on the skin is used twice on the same side. At 512 pixels, one of them covers 2 cm of the body and 3 cm of the wing, and a dragon needs about 8 MB. Holes have to be cut out of the shadows as well.
 
-**Two fires at once** are needed, and only the nearest dragon has one today. Two smaller blocks have to share the time of the one, because on a midrange card it already uses up what is spare, by our estimate.
+**Two fires at once** are drawn already: the nearest one as moving gas, the other as a cheaper jet that looks much the same but doesn't flow around bodies. If a duel needs gas for both, two smaller blocks have to share the time of the one, because on a midrange card it already uses up what is spare, by our estimate.
 
 ## Opponents
 
@@ -194,7 +195,7 @@ Step 1 is the one that counts. If it isn't fun in grey, wounds won't save it.
 | What ends a fight? | Usually giving up or getting away. Death is possible |
 | How much help with aiming? | As above: the last metre or two, never the path |
 | May wings push others with air? | Only as an ability, at short range. Weather still pushes nobody. Without it, the tail does that job |
-| Which keys? | Left button bite, right button claws and hunting, Q tail, E breath, Ctrl with a direction snap, Alt look around. Breath and looking around would move there from the mouse buttons, and hunting and dropping from E and Q |
+| Which keys? | Left button bite, right button claws and hunting, Q tail, E breath, Ctrl with a direction snap, Alt look around. But Ctrl goes down in flight now, so the snap needs another key. Breath and looking around would move there from the mouse buttons, and hunting and dropping from E and Q |
 | What does dying cost? | Open, together with the [nest](7-decisions.md#open) |
 
 ## Risks

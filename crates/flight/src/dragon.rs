@@ -47,6 +47,8 @@ pub struct Goal {
     pub land: bool,
     /// Hold the wings across the path to get slower, from 0 to 1. Only flight on key poses asks for this.
     pub slow: f32,
+    /// The player wants to go down here, from 0 to 1. Then it only keeps out of the ground itself.
+    pub low: f32,
     /// Metres per second to step back with, on key poses.
     pub back: f32,
 }
@@ -441,7 +443,8 @@ impl Dragon {
                 let before = [0, 1].map(|leg| self.legs.feet[leg]);
                 self.legs.hang(anatomy, places, self.position, out, dt);
                 self.paws(anatomy, places, &before, dt);
-                let low = moment.above * anatomy.span < 4.0 * size && !(self.grasp.skims() && !goal.land);
+                // Its chest may hang over an edge when it wants to land.
+                let low = goal.land || (moment.above * anatomy.span < 4.0 * size && !self.grasp.skims());
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {
                     let floors = std::array::from_fn(|leg| floor(self.legs.feet[leg].at + DVec3::Y * f64::from(size)));
                     let touches = self.legs.touch(&floors);
@@ -883,9 +886,9 @@ impl Dragon {
         drives
     }
 
-    /// Whether it flies on key poses, and not on its reflexes.
+    /// Whether it moves on key poses, and not on its reflexes.
     pub(crate) fn poses(&self) -> bool {
-        self.soar.is_some()
+        self.soar.is_some() || self.tread.is_some()
     }
 
     /// Where spine, neck, head and tail want to be.
@@ -925,7 +928,7 @@ impl Dragon {
         let tilt = (-back.y).clamp(-1.0, 1.0).asin();
         let roll = places.turn[CHEST].x_axis.y.clamp(-1.0, 1.0).asin();
         let mut sum = tilt;
-        if self.poses() {
+        if self.soar.is_some() {
             // In a steep turn the neck is on its side, so the way to the target is another one.
             let to = level(places.turn[CHEST]) * Vec3A::new(yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
             let to = places.turn[CHEST].transpose() * to;

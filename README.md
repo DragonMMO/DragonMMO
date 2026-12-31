@@ -105,7 +105,7 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, Space leaps and climbs, W beats the wings, S brakes, C goes down and lands, and Shift gives full strength. A small symbol shows where a flock of sheep is, and turns into the E key when you look at one that is close enough. Hold E to grab that sheep and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes, A and D go to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon stays in place, and Shift makes it faster. A small symbol shows where a flock of sheep is, and turns into the E key when you look at one that is close enough. Hold E to grab that sheep and eat it. Let go after the catch to carry it: then E eats it, Q drops it, and fire (the left mouse button) toasts it. **F1 shows every key**, and Esc frees the mouse.
 
 **Ember & Sky.** Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Swim in a lake or river without breathing fire to fill the second. Press Esc and point at a symbol to see its name. The free camera (F) hides the hotbar.
 

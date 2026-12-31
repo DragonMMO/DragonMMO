@@ -76,6 +76,8 @@ const PLAIN: Scene = Scene {
 };
 
 const NORTH: Vec3 = Vec3::NEG_Z;
+/// Far enough down that no wing has to beat.
+const GLIDES: Vec3 = Vec3::new(0.0, -0.2, -1.0);
 
 fn ground(walk: Vec3, burst: bool, up: f32) -> Steer {
     Steer { aim: NORTH, walk, ahead: 1.0, up, burst }
@@ -204,7 +206,7 @@ const SCENES: &[Scene] = &[
         before: 5.0,
         long: 4.0,
         camera: [140.0, 15.0, 15.0],
-        steer: |_| air(NORTH, 0.0, 0.0, false),
+        steer: |_| air(GLIDES, 1.0, 0.0, false),
         ..PLAIN
     },
     Scene {
@@ -214,7 +216,79 @@ const SCENES: &[Scene] = &[
         before: 5.0,
         long: 2.0,
         camera: [150.0, -35.0, 14.0],
+        steer: |_| air(GLIDES, 1.0, 0.0, false),
+        ..PLAIN
+    },
+    // It stands in the air, rises, sinks and goes to the side.
+    Scene {
+        name: "hover",
+        place: "cliffs",
+        high: 250.0,
+        before: 9.0,
+        long: 1.3,
+        camera: [60.0, 6.0, 16.0],
         steer: |_| air(NORTH, 0.0, 0.0, false),
+        ..PLAIN
+    },
+    Scene {
+        name: "rise",
+        place: "cliffs",
+        high: 250.0,
+        before: 9.0,
+        long: 3.0,
+        camera: [60.0, 6.0, 16.0],
+        steer: |t| air(NORTH, 0.0, f32::from(t > 9.2), false),
+        ..PLAIN
+    },
+    Scene {
+        name: "sink",
+        place: "cliffs",
+        high: 250.0,
+        before: 9.0,
+        long: 4.0,
+        camera: [60.0, 6.0, 16.0],
+        steer: |t| air(NORTH, 0.0, -f32::from(t > 9.2), false),
+        ..PLAIN
+    },
+    Scene {
+        name: "drift",
+        place: "cliffs",
+        high: 250.0,
+        before: 9.0,
+        long: 3.0,
+        camera: [170.0, 8.0, 16.0],
+        steer: |t| Steer { walk: Vec3::X * f32::from(t > 9.2), ..air(NORTH, 0.0, 0.0, false) },
+        ..PLAIN
+    },
+    // Out of a hover into flight, and out of flight into a hover: by itself, and with the brakes.
+    Scene {
+        name: "go",
+        place: "cliffs",
+        high: 250.0,
+        before: 9.0,
+        long: 3.6,
+        camera: [70.0, 6.0, 18.0],
+        steer: |t| air(NORTH, f32::from(t > 9.2), 0.0, false),
+        ..PLAIN
+    },
+    Scene {
+        name: "stop",
+        place: "cliffs",
+        high: 250.0,
+        before: 5.0,
+        long: 5.0,
+        camera: [70.0, 6.0, 18.0],
+        steer: |t| air(NORTH, f32::from(t < 5.2), 0.0, false),
+        ..PLAIN
+    },
+    Scene {
+        name: "halt",
+        place: "cliffs",
+        high: 250.0,
+        before: 5.0,
+        long: 3.6,
+        camera: [70.0, 6.0, 18.0],
+        steer: |t| air(NORTH, if t < 5.2 { 1.0 } else { -1.0 }, 0.0, false),
         ..PLAIN
     },
     Scene {
@@ -224,7 +298,7 @@ const SCENES: &[Scene] = &[
         before: 4.0,
         long: 6.0,
         camera: [180.0, 15.0, 17.0],
-        steer: |t| air(if t < 4.5 { NORTH } else { Vec3::Z }, 0.0, 0.0, false),
+        steer: |t| air(if t < 4.5 { NORTH } else { Vec3::Z }, 1.0, 0.0, false),
         ..PLAIN
     },
     Scene {
@@ -234,7 +308,7 @@ const SCENES: &[Scene] = &[
         before: 3.8,
         long: 6.6,
         camera: [100.0, 5.0, 17.0],
-        steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 0.0, 0.0, false),
+        steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 1.0, 0.0, false),
         ..PLAIN
     },
     // Around a corner into the dive with all its strength, and up again.
@@ -246,9 +320,9 @@ const SCENES: &[Scene] = &[
         long: 8.4,
         camera: [140.0, 12.0, 17.0],
         steer: |t| match t {
-            ..4.0 => air(NORTH, 0.0, 0.0, false),
+            ..4.0 => air(NORTH, 1.0, 0.0, false),
             4.0..8.0 => air(Vec3::new(-0.6, -0.8, 0.3), 1.0, 0.0, true),
-            _ => air(Vec3::NEG_X, 0.0, 1.0, false),
+            _ => air(Vec3::NEG_X, 1.0, 1.0, false),
         },
         ..PLAIN
     },
@@ -260,17 +334,17 @@ const SCENES: &[Scene] = &[
         before: 3.8,
         long: 6.6,
         camera: [170.0, 25.0, 13.0],
-        steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 0.0, 0.0, false),
+        steer: |t| air(if (4.0..8.0).contains(&t) { Vec3::new(0.0, -0.9, -0.5) } else { NORTH }, 1.0, 0.0, false),
         ..PLAIN
     },
     Scene {
         name: "land",
         place: "meadow",
-        high: 7.0,
-        before: 1.6,
-        long: 5.5,
+        high: 14.0,
+        before: 6.0,
+        long: 5.0,
         camera: [70.0, 6.0, 17.0],
-        steer: |_| air(NORTH, 0.0, -1.0, false),
+        steer: |t| air(NORTH, f32::from(t < 4.5), -f32::from(t >= 4.5), false),
         ..PLAIN
     },
     Scene {

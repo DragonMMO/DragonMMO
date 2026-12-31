@@ -6,9 +6,8 @@ use std::sync::{Arc, OnceLock};
 
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
-use flight::anatomy::{ADULT, GRAVITY, HATCHLING, size_of};
-use flight::pilot::{CRUISE, unit};
-use flight::{Anatomy, Mind};
+use flight::Mind;
+use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Order, Steer};
 use sim::{Land, Numbers, Reflexes, Save, SaveError, Simulation, Start};
 use world::island::Island;
@@ -182,6 +181,44 @@ fn nobody_falls_through_the_world() {
     });
 }
 
+/// Whoever holds C comes down and stays there, also on steep slopes, at edges and between trees.
+#[test]
+fn it_lands_everywhere() {
+    let island = land().island;
+    let from = 0;
+    let lands = |i: usize| {
+        let part = |x: f64| (i as f64 * x + 0.37).fract();
+        let mass = [HATCHLING, 0.2 * ADULT, 0.5 * ADULT, ADULT][i % 4];
+        let (x, z) = ((part(0.732) - 0.5) * 6000.0, (part(0.549) - 0.5) * 6000.0);
+        let at = DVec3::new(x, f64::from(island.height(x, z).max(0.0)) + 45.0 * far(mass), z);
+        let mut sim = simulation();
+        sim.step(&[order(1, Command::Join)]);
+        sim.step(&[order(1, Command::SetMass(mass)), order(1, Command::Move(at))]);
+        let aim = Quat::from_rotation_y(part(0.618) as f32 * TAU) * Vec3::NEG_Z;
+        // Half of them fly there, and the others begin from where they stand in the air.
+        let ahead = f32::from(i % 8 < 4);
+        for _ in 0..240 {
+            sim.step(&[order(1, Command::Steer(Steer { aim, ahead, ..Default::default() }))]);
+        }
+        let mut rests = 0;
+        for _ in 0..60 * 45 {
+            sim.step(&[order(1, Command::Steer(Steer { aim, up: -1.0, ..Default::default() }))]);
+            rests = if sim.snapshot().of(PlayerId(1)).unwrap().pose.mode == Mode::Air { 0 } else { rests + 1 };
+            if rests == 90 {
+                return true;
+            }
+        }
+        println!("{mass:.0} kg never comes to rest near {x:.0} {z:.0}");
+        false
+    };
+    let failed: usize = std::thread::scope(|s| {
+        let lands = &lands;
+        let threads = [0, 1, 2, 3].map(|k| s.spawn(move || (0..24).filter(|i| !lands(from + 4 * i + k)).count()));
+        threads.into_iter().map(|thread| thread.join().unwrap()).sum()
+    });
+    assert_eq!(failed, 0);
+}
+
 #[test]
 fn nobody_flies_into_rock() {
     let island = land().island;
@@ -228,7 +265,7 @@ fn nobody_flies_through_a_trunk() {
         let lean = Vec3::new(giant.lean[0], 0.0, giant.lean[1]).as_dvec3();
         let mut sim = simulation();
         sim.step(&[order(1, Command::Join)]);
-        // It flies the way it looks, and the trunk is right ahead.
+        // The trunk is right ahead. Whoever is fast flies around it, so it is slow.
         let ahead = (sim.snapshot().of(PlayerId(1)).unwrap().pose.turn * Vec3::NEG_Z).with_y(0.0).normalize().as_dvec3();
         let start = root + (lean + DVec3::Y) * (height * 0.7) - ahead * (70.0 * far(mass).min(2.0));
         sim.step(&[order(1, Command::SetMass(mass)), order(1, Command::Move(start))]);
@@ -241,7 +278,7 @@ fn nobody_flies_through_a_trunk() {
                 let bark = f64::from(kind.radius * giant.scale) * (1.0 - up / height);
                 nearest = nearest.min(away.with_y(0.0).length() - bark);
             }
-            sim.step(&[steer(1, -away.with_y(0.0).as_vec3())]);
+            sim.step(&[order(1, Command::Steer(Steer { aim: -away.with_y(0.0).as_vec3(), ahead: 0.7, ..Default::default() }))]);
         }
         println!("the hips of {mass} kg got to {nearest:.2} m from the bark");
         assert!(nearest > -0.3, "{mass} kg flew into a trunk");
@@ -291,7 +328,7 @@ fn a_dive_at_the_sea_ends_above_it() {
         sim.step(&[order(1, Command::Join)]);
         sim.step(&[order(1, Command::SetMass(mass)), order(1, Command::Move(DVec3::new(x, level + 250.0 * far(mass), z)))]);
         let ahead = sim.snapshot().of(PlayerId(1)).unwrap().pose.turn * Vec3::NEG_Z;
-        let down = order(1, Command::Steer(Steer { aim: ahead.with_y(-1.5), ..Default::default() }));
+        let down = order(1, Command::Steer(Steer { aim: ahead.with_y(-1.5), ahead: 1.0, ..Default::default() }));
         let (mut fastest, mut last) = (0.0f32, Vec3::ZERO);
         for _ in 0..60 * 60 {
             sim.step(std::slice::from_ref(&down));
@@ -306,6 +343,39 @@ fn a_dive_at_the_sea_ends_above_it() {
         println!("{mass} kg sank at {fastest:.0} m/s and met the water at {:.1} m/s", -last.y);
         assert!(fastest > 5.0 * unit, "{mass} kg did not dive");
         assert!(-last.y < 2.0 * unit, "{mass} kg fell into the sea at {} m/s", -last.y);
+    }
+}
+
+/// Whoever only holds keys and never looks where it flies still gets over hills and past cliffs.
+#[test]
+fn it_looks_after_itself_on_its_way() {
+    let island = land().island;
+    let crashes = |up: f32, i: usize| {
+        let part = |x: f64| (i as f64 * x + 0.21).fract();
+        let mass = [HATCHLING, 0.2 * ADULT, 0.5 * ADULT, ADULT][i % 4];
+        let (x, z) = ((part(0.732) - 0.5) * 5000.0, (part(0.549) - 0.5) * 5000.0);
+        let at = DVec3::new(x, f64::from(island.height(x, z).max(0.0)) + 40.0 * far(mass), z);
+        let mut sim = simulation();
+        sim.step(&[order(1, Command::Join)]);
+        sim.step(&[order(1, Command::SetMass(mass)), order(1, Command::Move(at))]);
+        let aim = Quat::from_rotation_y(part(0.618) as f32 * TAU) * Vec3::NEG_Z;
+        let mut hit = 0.0f32;
+        for tick in 0..60 * 16 {
+            // The first moments belong to the place that it was put in.
+            let up = if tick < 240 { 0.0 } else { up };
+            sim.step(&[order(1, Command::Steer(Steer { aim, ahead: 1.0, up, ..Default::default() }))]);
+            hit = if tick < 240 { 0.0 } else { hit.max(sim.snapshot().of(PlayerId(1)).unwrap().hit) };
+        }
+        hit > 4.0 * (9.81 * size_of(mass)).sqrt()
+    };
+    for (name, up) in [("flies on", 0.0), ("goes down", -1.0)] {
+        let failed: usize = std::thread::scope(|s| {
+            let crashes = &crashes;
+            let threads = [0, 1, 2, 3].map(|k| s.spawn(move || (0..12).filter(|i| crashes(up, 4 * i + k)).count()));
+            threads.into_iter().map(|thread| thread.join().unwrap()).sum()
+        });
+        println!("{failed} of 48 crash while it {name}");
+        assert!(failed <= 2, "{failed} of 48 crash while it {name}");
     }
 }
 
@@ -333,7 +403,7 @@ fn dives_all_over_the_island_end_well() {
         let mut hit = 0.0f32;
         for tick in 0..600 {
             let aim = if tick < looks_up { down } else { level };
-            sim.step(&[order(1, Command::Steer(Steer { aim, ..Default::default() }))]);
+            sim.step(&[order(1, Command::Steer(Steer { aim, ahead: 1.0, ..Default::default() }))]);
             let snapshot = sim.snapshot();
             let dragon = snapshot.of(PlayerId(1)).unwrap();
             fastest = fastest.max(dragon.velocity.length() / unit);
@@ -379,19 +449,23 @@ fn no_wind_carries_a_dragon() {
             let start = island.place(place).unwrap() + DVec3::Y * high * far(mass);
             sim.step(&[order(1, Command::SetMass(mass)), order(1, Command::Move(start))]);
             let ahead = (sim.snapshot().of(PlayerId(1)).unwrap().pose.turn * Vec3::NEG_Z).with_y(0.0).normalize();
-            // It only glides, straight ahead.
-            let glide = order(1, Command::Steer(Steer { aim: ahead, ..Default::default() }));
-            for _ in 0..12 * 60 {
-                sim.step(std::slice::from_ref(&glide));
-            }
-            let end = sim.snapshot().of(PlayerId(1)).unwrap().clone();
-            let moved = (end.pose.position - start).as_vec3();
-            let (along, aside) = (moved.dot(ahead), moved.dot(ahead.cross(Vec3::Y)));
-            // Height that it got for its speed is its own.
-            let up = moved.y + (end.velocity.length_squared() - (CRUISE * unit(&Anatomy::new(mass))).powi(2)) / (2.0 * GRAVITY);
-            println!("{place}: {mass} kg glides {along:.0} m ahead, {aside:.1} m aside and {up:.1} m up");
-            assert!(along > 100.0 && aside.abs() < 0.03 * along, "{place}: {mass} kg drifts {aside:.0} m aside");
-            assert!(up < 0.0, "{place}: something lifts {mass} kg by {up:.1} m");
+            let mut go = |steer: Steer, seconds: usize| {
+                let from = sim.snapshot().of(PlayerId(1)).unwrap().pose.position;
+                for _ in 0..seconds * 60 {
+                    sim.step(&[order(1, Command::Steer(steer))]);
+                }
+                let moved = (sim.snapshot().of(PlayerId(1)).unwrap().pose.position - from).as_vec3();
+                (moved.dot(ahead), moved.dot(ahead.cross(Vec3::Y)), moved.y)
+            };
+            // Straight ahead and level, and then it stands in the air.
+            let still = Steer { aim: ahead, ..Default::default() };
+            let (along, aside, up) = go(Steer { ahead: 1.0, ..still }, 6);
+            println!("{place}: {mass} kg flies {along:.0} m ahead, {aside:.1} m aside and {up:.1} m up");
+            assert!(along > 100.0 && aside.abs() < 0.03 * along && up.abs() < 0.03 * along, "{place}: {mass} kg drifts away");
+            go(still, 8);
+            let (along, aside, up) = go(still, 8);
+            let far = along.hypot(aside).hypot(up);
+            assert!(f64::from(far) < 1.5 * self::far(mass), "{place}: {mass} kg drifts {far:.1} m while it stands in the air");
         }
     }
 }

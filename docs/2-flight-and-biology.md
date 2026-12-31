@@ -8,8 +8,7 @@ With real air and real muscle, our model stops working at about 360 kg, and even
 |---|---|---|
 | Thicker air | 1.225 kg/m³ | 1.84 kg/m³ (1.5×) |
 | Stronger tissue: muscle, tendon and bone | about 47 J per kg of flight muscle per wingbeat | about 240 J (5.1×) |
-| Stronger wings on key poses | Our muscles, already 6× too strong, lift an adult at 2.5 m/s at most | 2 to 2.6 times as strong again, so that everyone gains height quickly: 6 m/s, and 10 m/s in a burst |
-| Wings that hold in a dive, on key poses | Even our stronger tissue holds 2.7 times the weight of the dragon | 6.5 times when it is fast, so that it gets out of a dive in 1 to 2.5 s |
+| Simple flight, on key poses | Lift, drag and strength decide where a flyer can go, and nothing this heavy can hover | It goes where the player wants at [set speeds](#flight-on-key-poses), and stands in the air without getting tired. Its path bends with up to 3.4 times its weight, and 6.5 times in a fast dive |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
 | Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25. It [sets land on fire](3-rendering.md#burning-land) |
 | Quick meals | A large reptile lives for weeks on one big meal, and a roast takes hours | A full belly lasts an adult for 35 minutes, and one good breath toasts a sheep |
@@ -42,7 +41,7 @@ The adult is slower than its estimate and climbs a little better in a burst. The
 
 - **Small dragons** turn tightly, get off the ground quickly and hide in forests. They are slow and weak.
 - **Large dragons** are fast and powerful, but they need room to turn, to land and to get going.
-- Climbing costs strength at every size: holding Space lasts for about two minutes, and for one minute together with Shift. Then a glide brings it back. From the sea to the summit it takes one such glide, and four minutes, or less than three with Shift.
+- Rising is free at every size, and only Shift costs strength. It lasts for about a minute, and comes back in another one. From the sea to the summit it takes about two minutes.
 - Small dragons escape large ones into trees and around tight corners. Large ones win by starting higher.
 - On trained reflexes an adult can't hold its height by flapping alone, and needs cliffs to start from.
 
@@ -52,20 +51,33 @@ No animation clips exist. A dragon is a body of 27 joints, and the picture shows
 
 In the air and on the ground there are two ways to move, and F7 switches between them. We try both, and keep the one that feels better:
 
-- **Key poses** (the new way, and the default). The path comes first: weight, lift, drag and the strength of the muscles decide how the dragon speeds up, climbs, sinks and leans into turns. The body then follows the path. It blends a few poses, such as glide, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `assets/data/poses.ron`.
+- **Key poses** (the new way, and the default). The path comes first, and [its rules are simple](#flight-on-key-poses). The body then follows the path. It blends a few poses, such as glide, hover, dive and brake, and a wingbeat that is as strong as the path needs. Springs make tail, neck and wing tips follow a little late. On the ground it is the same: the body moves evenly along its way, and steps, hips and back keep time with it. The poses are in `assets/data/poses.ron`.
 - **Trained reflexes** (the first way). Muscles hold every wing against the air, and a small neural network moves them. It is closer to real physics, but it never stops correcting, so it looks restless.
 
 | Measured with 625 kg / 4,900 kg | Key poses | Trained reflexes |
 |---|---|---|
-| Wings change direction in a glide, times per second | 0.2 / 0.1 | 2.3 / 1.5 |
+| Wings change direction in a glide, times per second | 0 / 0 | 2.3 / 1.5 |
 | Shaking of the body in a glide | 0.00 / 0.00 g | 0.45 / 0.34 g |
-| A quarter turn in the air takes | 2.8 / 4.0 s | 3.7 / 5.9 s |
-| Climb | 5.8 / 6.0 m/s | 1.5 / 0.1 m/s |
-| Climb in a burst | 9.5 / 10.1 m/s | 4.8 / 2.3 m/s |
+| A quarter turn in the air takes | 1.1 / 1.7 s | 3.7 / 5.9 s |
+| Climb | 9.2 / 10.6 m/s | 1.5 / 0.1 m/s |
+| Climb in a burst | 14.3 / 16.4 m/s | 4.8 / 2.3 m/s |
 | The nose tips by, when it stops from a run | 5 / 5° | 39 / 22° |
 | Stands still after it touches the ground | 2 / 3 s | 2 to 7 / 7 to 13 s |
 
-On key poses a glide really sinks, 1 m for every 15 m. The reflexes beat the wings a little all the time to stay up.
+### Flight on key poses
+
+It should be easy, so the keys say where to go and how fast. The dragon gets there as quickly as something of its size can without looking weightless:
+
+| Key | What the dragon does |
+|---|---|
+| None | Slows down and stands in the air, after 3 s as a hatchling and 4 s as an adult |
+| W | Flies where the player looks: 25 m/s as a hatchling, 35 m/s as an adult. Steeply up it is slower, and down it is faster |
+| A, D | Goes to the side. Together with W it bends its way |
+| S | Brakes in about half that time, and then flies back |
+| Space, Ctrl | Rises and sinks straight up and down. Ctrl sinks with 11 m/s as a hatchling and 15 m/s as an adult, and lands |
+| Shift | 1.4 times as fast, and rises 1.55 times as fast. This costs strength |
+
+The wings show what that would take: deep beats when it hovers or rises, and stillness on the way down. What the keys mean is in `helm.rs` in `crates/flight/src`, and `soar.rs` moves the dragon.
 
 ### Flight on trained reflexes
 
@@ -83,11 +95,11 @@ Every tick, at 60 Hz:
 
 ### Both ways
 
-**A dive** on key poses is like that of a falcon. Whoever looks down steeply rolls over, throws itself down and closes its wings. At 60° a hatchling reaches 61 m/s and an adult 85 m/s, and W or Shift makes both faster. Looking up, Space or S opens the wings and ends the dive. From 60° and full speed that takes a hatchling 1.4 s and 39 m of height, and an adult 1.9 s and 76 m. The speed then carries it up again.
+**A dive** on key poses is like that of a falcon. Whoever holds W and looks down steeply rolls over, throws itself down and closes its wings. A hatchling reaches 58 m/s and an adult 82 m/s, and with Shift 70 and 98 m/s. Looking up, letting go of W, Space or S opens the wings and ends the dive. From 60° and full speed that takes a hatchling 1.0 s and 28 m of height, and an adult 1.4 s and 55 m. It keeps the speed for a while.
 
-**It looks ahead**, on key poses. Every tick it compares the path of a pull-out with the ground, the water and the treetops in front of it. It pulls out by itself just before it would be too late, and turns away from what is too high. In 678 dives all over the island, 3 ended in a crash at high speed. Slow flight into hills and trees is still up to the player.
+**It looks ahead**, on key poses. Every tick it compares the path of a pull-out with the ground, the water and the treetops in front of it. It pulls out by itself just before it would be too late, and turns away from what is too high. In 672 dives all over the island, 6 hit something. Close to the ground it trusts the player: whoever holds Ctrl or looks down gets as low as a wingbeat allows, and between trees too. So slow flight into hills and trees, and sinking into them, is up to the player.
 
-**A landing** begins with a steep glide if it is high up. Then it levels off and slows down. On key poses the nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. It runs out a few steps with open wings, and closes them.
+**A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 

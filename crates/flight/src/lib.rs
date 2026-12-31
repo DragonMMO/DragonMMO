@@ -1,6 +1,6 @@
 //! How dragons move. No clip of an animation exists.
 //!
-//! In the air, weight, lift and drag give a path, and key poses that fit to it are blended ([`soar`]).
+//! In the air, the path follows the keys ([`helm`]), and key poses that fit to it are blended ([`soar`]).
 //! On the ground the path comes first too, and steps keep time with it ([`tread`]). In the water,
 //! muscles pull on a jointed body ([`dragon`]). They can walk and fly too, led by trained reflexes
 //! ([`mind`]).
@@ -9,6 +9,7 @@ pub mod air;
 pub mod anatomy;
 pub mod dragon;
 pub mod grasp;
+pub mod helm;
 pub mod legs;
 pub mod mind;
 pub mod pilot;

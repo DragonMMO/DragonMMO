@@ -163,7 +163,12 @@ impl Tread {
         let high = self.high(dragon, anatomy, manner);
         let off = (under.height - dragon.position.y) as f32 + high;
         let lift = off * quick * quick + (rises - dragon.velocity.y) * 1.9 * quick;
-        dragon.velocity = flat + Vec3::Y * (dragon.velocity.y + lift.clamp(-GRAVITY, 3.0 * GRAVITY) * dt);
+        let mut climbs = dragon.velocity.y + lift.clamp(-GRAVITY, 3.0 * GRAVITY) * dt;
+        if dragon.since < 4.0 * pace && dragon.legs.leap == 0.0 {
+            // They catch a landing, and don't throw it up again.
+            climbs = climbs.min(rises.max(0.0) + (1.2 * GRAVITY * off.max(0.0)).sqrt());
+        }
+        dragon.velocity = flat + Vec3::Y * climbs;
 
         // The leap: away, up and ahead, as hard as the legs can.
         if dragon.legs.leap > LEAP * pace {
@@ -389,7 +394,8 @@ impl Dragon {
         tread.show(self, anatomy, poses, &moment, goal, dt);
         let moved = self.velocity * dt;
         self.position += moved.as_dvec3();
-        self.knock(anatomy, &moment, moved);
+        // Who stands on its feet lifts neck, head and tail out of the way.
+        self.knock(anatomy, &moment, moved, 2);
 
         let places = self.places(anatomy);
         let away = self.legs.leap > LEAP * anatomy.pace;

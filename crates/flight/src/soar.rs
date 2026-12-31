@@ -1,15 +1,17 @@
 //! Flight on key poses.
 //!
-//! One body with weight, lift and drag moves along a path. It leans into turns, trades height for
-//! speed, and beats its wings as hard as it needs to. What it looks like follows from that: key poses
-//! are blended by what it does, and neck, tail and wingtips come after like weights on springs.
+//! The path comes first, and it is simple: the dragon gets the velocity that the player wants, as quickly as
+//! something of its size can without looking weightless. Fast, it flies along a path, leans into turns and
+//! keeps the speed of a dive for a while. Slow, it stands in the air on its beating wings, and moves to all
+//! sides. There is no lift and no drag. What it looks like follows from the path: key poses are blended by what
+//! it does, and neck, tail and wingtips come after like weights on springs.
 //!
 //! The other way to fly is [`Dragon::step`], where trained reflexes hold the body up with its wings.
 //! Both change the same dragon, so it can go from one to the other in the middle of a wingbeat.
 //!
 //! Accelerations are in units of gravity here, speeds in those of [`unit`], and times in those of the
-//! pace of the dragon. In these numbers dragons of all sizes are the same, but for their strength and
-//! their [`crate::poses::Manner`].
+//! pace of the dragon. In these numbers dragons of all sizes are the same, but for their
+//! [`crate::poses::Manner`].
 
 use dragon_core::glam::{DVec3, Mat3, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
@@ -17,37 +19,42 @@ use serde::{Deserialize, Serialize};
 
 use crate::anatomy::{ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, NECK, PELVIS, SPINE, TAIL, WING};
 use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, STEADY, WILLS, will};
-use crate::pilot::{CRUISE, unit};
+use crate::helm::{DRIFT, rise};
+use crate::pilot::unit;
 use crate::poses::{Key, Poses};
 use crate::tree::Places;
 
 const TAU: f32 = std::f32::consts::TAU;
 
-/// The push of the air on a dragon with open wings, compared with its weight, for a speed of 1 and a
-/// lift coefficient of 1. It is the same for all sizes, because weight and speed grow together.
-const PRESSURE: f32 = 0.0322;
-/// Drag of body and wings, and drag that comes with lift. Together they give a glide of 1 to 14.
-const SHAPE: f32 = 0.0215;
-const INDUCED: f32 = 0.054;
-/// The most lift of still wings, and how much more there is while strong beats blow air over them.
-const MOST: f32 = 1.65;
-const BLOWN: f32 = 1.5;
-/// Drag of wings that are held across the path.
-const PARACHUTE: f32 = 0.9;
-/// The steepest lean in a turn, in radians, and the most that wings carry, in weights.
-const LEAN: f32 = 1.08;
-const HOLDS: f32 = 2.7;
-/// The same in and after a fast dive. No animal of this size could hold that, but a falcon can.
-const BANKS: f32 = 1.38;
+/// How hard it gets faster, and how hard it brakes.
+const PUSHES: f32 = 1.0;
+const BRAKES: f32 = 2.0;
+/// How hard its path bends, in and after a fast dive too. No animal of this size could hold that.
+const BENDS: f32 = 3.4;
 const PULLS: f32 = 6.5;
-/// The least that they carry while it bends down, and when it throws itself into a dive.
-const LEAST: f32 = 0.08;
-const THROWS: f32 = -1.3;
+/// The same for each unit of its speed, so that the slow don't spin around.
+const TURNS: f32 = 0.55;
+/// How hard it bends down, and when it throws itself into a dive.
+const DROPS: f32 = 0.92;
+const THROWS: f32 = 2.3;
+/// How hard it goes down and up while it stands in the air. Its wings push it down too.
+const FALLS: f32 = 1.4;
+const RISES: f32 = 1.8;
+/// The steepest lean in a turn, in and after a fast dive too, in radians.
+const LEAN: f32 = 1.13;
+const BANKS: f32 = 1.38;
+/// How fast it turns around while it stands in the air, in radians.
+const SPINS: f32 = 0.7;
+/// Below the first speed it stands in the air, and above the second one it flies.
+const HANGS: [f32; 2] = [2.6, 4.6];
 /// The steepest dive, and the steepest climb out of one, in radians.
 pub(crate) const NADIR: f32 = 1.4;
 const ZENITH: f32 = 1.1;
 /// How far below its shoulders nothing should be when it pulls out, in sizes.
 const MARGIN: f32 = 3.8;
+/// The same when it isn't in a dive, and when the player wants to go down.
+const NEAR: f32 = 3.2;
+const LOW: f32 = 2.9;
 /// The same for one that takes something from the ground.
 const SKIMS: f32 = 1.9;
 
@@ -55,6 +62,12 @@ const SKIMS: f32 = 1.9;
 fn swift(speed: f32) -> f32 {
     smoothstep(8.5, 15.0, speed)
 }
+
+/// How hard its path can bend at a speed.
+fn bends(speed: f32) -> f32 {
+    (TURNS * speed).min(lerp(BENDS, PULLS, swift(speed)))
+}
+
 /// What moves a dragon while it flies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Style {
@@ -70,27 +83,6 @@ pub const RAISED: f32 = 0.4226;
 /// When in a beat the push is the strongest, and when it decides whether to beat again.
 const STRONGEST: f32 = 0.22;
 const DECIDES: f32 = 0.47;
-
-/// How fast wings can lift a dragon that works that hard, before what it loses to drag, in units. An adult
-/// is about 2.5 times as strong as on its reflexes, which is a cheat: with less it hardly gets up.
-fn power(anatomy: &Anatomy, effort: f32) -> f32 {
-    let steady = 1.2 * anatomy.growth.powf(-0.35);
-    let burst = 2.9 * anatomy.growth.powf(-0.35);
-    if effort < STEADY { steady * effort / STEADY } else { lerp(steady, burst, (effort - STEADY) / (1.0 - STEADY)) }
-}
-
-/// The push of a strong beat in level flight, in the same units. Whoever climbs beats deeper than that.
-fn beats(anatomy: &Anatomy) -> f32 {
-    1.11 * anatomy.growth.powf(-0.74)
-}
-
-/// How hard it works to climb, from 0 to 1, when it doesn't use all its strength.
-pub const CLIMBS: f32 = 0.65;
-
-/// Metres per second that it can climb, or has to sink, when it works that hard.
-pub fn climb(anatomy: &Anatomy, effort: f32) -> f32 {
-    (power(anatomy, effort) - 0.46) * unit(anatomy)
-}
 
 /// A value that follows another one like a weight on a spring.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -193,11 +185,14 @@ impl Wings {
 /// What flight on key poses remembers from tick to tick.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Soar {
+    /// How its velocity changes, without the pull of the earth.
+    push: Vec3,
+    /// The level way that it faces, and radians per second that it turns to the left while it stands in the air.
+    face: Vec3,
+    yaws: f32,
     /// Radians that it leans to the right, and those that it wants to.
     bank: Spring,
     lean: f32,
-    /// How steeply it plans to climb, in radians.
-    climb: Spring,
     /// What the wings carry, in weights.
     pull: Spring,
     /// Radians of the nose above the path.
@@ -205,8 +200,8 @@ pub struct Soar {
     settle: Settle,
     /// How fast the body rises and falls with the wingbeat. It is a part of the velocity.
     heave: Vec3,
-    /// Radians per second that the path turns to the left, and up.
-    turns: [f32; 2],
+    /// Radians per second that the path turns to the left.
+    turns: f32,
     /// Whether the wings beat, how much of the beat shows, and how strong it is.
     beats: bool,
     beating: Spring,
@@ -218,9 +213,8 @@ pub struct Soar {
     dive: Spring,
     stoop: Spring,
     brake: Spring,
+    hover: Spring,
     steers: Spring,
-    /// The push of wings that are held across the path.
-    drags: f32,
     /// Away from the rock that it touched a moment ago. This fades from a length of 1. And the side on
     /// which it gets around it, 1 or -1.
     wall: Vec3,
@@ -230,11 +224,13 @@ pub struct Soar {
 
 /// What moves the body in one tick.
 struct Path {
-    /// Which way it flies through the air, and out of its back.
+    /// Which way its trunk points, and out of its back.
     ahead: Vec3,
     up: Vec3,
     /// Through the air, in units.
     speed: f32,
+    /// Radians that it tips its nose down to get ahead while it stands in the air.
+    tips: f32,
     /// How it gets faster, in metres per second squared.
     faster: Vec3,
 }
@@ -244,15 +240,18 @@ impl Soar {
         let lean = -(dragon.turn * Vec3::X).y.clamp(-1.0, 1.0).asin();
         // Whoever leaps from the ground has its wings up, and goes on with a stroke.
         let ready = dragon.angles[WING[0]].min(dragon.angles[WING[1]]) + RAISED > 0.5;
+        let most = 3.0 / anatomy.pace;
         Self {
-            bank: Spring { at: lean, speed: dragon.spin.dot(dragon.ahead()) },
+            push: Vec3::ZERO,
+            face: dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z),
+            yaws: 0.0,
+            bank: Spring { at: lean, speed: dragon.spin.dot(dragon.ahead()).clamp(-most, most) },
             lean,
-            climb: Spring::still(dragon.velocity.normalize_or_zero().y.asin()),
             pull: Spring::still(dragon.load.clamp(0.3, 1.5)),
             nose: Spring::default(),
             settle: Settle::default(),
             heave: Vec3::ZERO,
-            turns: [0.0; 2],
+            turns: 0.0,
             beats: ready,
             beating: Spring::still(f32::from(ready)),
             strength: Spring::still(1.0),
@@ -261,19 +260,12 @@ impl Soar {
             dive: Spring::default(),
             stoop: Spring::default(),
             brake: Spring::default(),
+            hover: Spring::default(),
             steers: Spring::default(),
-            drags: 0.0,
             wall: Vec3::ZERO,
             around: 1.0,
             wings: Wings::new(dragon),
         }
-        .timed(anatomy)
-    }
-
-    fn timed(mut self, anatomy: &Anatomy) -> Self {
-        let most = 3.0 / anatomy.pace;
-        self.bank.speed = self.bank.speed.clamp(-most, most);
-        self
     }
 
     /// Moves the dragon along its path for one tick.
@@ -282,114 +274,96 @@ impl Soar {
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
         let manner = poses.manner(anatomy.growth);
         let mut core = dragon.velocity - self.heave;
-        let air = core;
-        // Too slow for still wings, it hangs on its beats and turns on the spot.
-        let hangs = smoothstep(3.8, 2.4, air.length() / unit);
-        let speed = (air.length() / unit).max(1.0);
-        let facing = dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z);
-        let to = goal.go.with_y(0.0).normalize_or(facing);
-        let round = facing.cross(to).y.atan2(facing.dot(to)).clamp(-1.0, 1.0) * ease(1.5);
-        let ahead = air.normalize_or(facing).lerp(Quat::from_rotation_y(round) * facing, hangs).normalize_or(facing);
-        let level = ahead.with_y(0.0).normalize_or(facing);
-        let left = Vec3::Y.cross(level);
-        let up = ahead.cross(left);
-        let (sin, cos) = (ahead.y, ahead.with_y(0.0).length().max(0.05));
-        let pressure = PRESSURE * speed * speed;
-
-        // Where it should go, as a turn to the left, a climb, and a speed.
-        let wanted = goal.go.length() / unit;
-        let to = goal.go.normalize_or(ahead);
-        let flat = to.with_y(0.0).normalize_or(level);
-        let turn = level.cross(flat).y.atan2(level.dot(flat));
-        let slope = to.y.clamp(-0.99, 0.99);
-        // Sharp turns are tighter when it is slower, and in a dive nobody brakes.
-        let sharp = smoothstep(0.5, 1.3, turn.abs()) * smoothstep(-0.35, -0.1, slope);
-        let late = lerp(wanted, wanted.min(CRUISE), sharp) - speed;
-
-        // What it can do about its speed: work, or hold its wings across the path.
-        // Nobody lets itself fall: whoever is too slow to glide beats its wings without being asked.
-        let awake = goal.effort.clamp(0.0, 1.0).max(0.8 * hangs).min(STEADY + (1.0 - STEADY) * smoothstep(0.0, 0.12, dragon.reserve));
-        let most = |effort: f32| (power(anatomy, effort) / speed).min(0.9);
-        let carried = self.pull.at;
-        let swift = swift(speed);
-        let drag = SHAPE * pressure * (1.0 - 0.35 * self.dive.at - 0.35 * self.stoop.at) + INDUCED * carried * carried / pressure.max(0.15);
-        // It only climbs as steeply as its strength and its spare speed allow, and nobody lets itself stall.
-        // Whoever works to get faster doesn't dive for it, unless it is close to falling.
-        let falls = lerp(0.12, 0.03, smoothstep(5.0, 5.8, speed) * (awake / STEADY).min(1.0));
-        // Speed from a dive always carries it up again.
-        let swing = (speed * speed - (1.1 * CRUISE).powi(2)).max(0.0) / 80.0;
-        let can = most(awake) - drag - (0.12 * late).clamp(-0.25, falls) + swing;
-        let rises = if goal.land { slope } else { slope.min(can.max(-0.5)) };
-        // Whoever is too fast for a landing gives up speed for height, and doesn't work for it.
-        let works = if goal.land { smoothstep(-0.55, -0.1, late) } else { 1.0 };
-        // Down is fast enough without work, unless it is in a hurry: then it beats its wings into the dive.
-        let hurries = if goal.land { 0.0 } else { smoothstep(3.0, 6.0, late) * smoothstep(13.0, 11.0, speed) };
-        let push = drag + (0.25 * late).clamp(-0.4, 0.3) + rises.max(0.0) * works + rises.min(0.0) * (1.0 - hurries);
-        let push = push.clamp(0.0, most(awake));
-        let push = lerp(push, most(awake), hangs);
-        // Shortly before it lands, it beats its wings against the way it flies.
-        let low = smoothstep(7.0, 5.0, dragon.above * anatomy.span / anatomy.size);
-        let against = if goal.land { low * smoothstep(6.2, 5.2, speed) * (1.0 - hangs) } else { 0.0 };
-        let stops = goal.slow;
-        let hard = if goal.land { 0.65 } else { 0.35 };
-        let hardest = lerp(0.45, 1.3, swift);
-        let brake =
-            stops * ((-(hard * late).clamp(-hardest, 0.0) - rises.min(0.0) * stops - drag) / (PARACHUTE * pressure)).clamp(0.0, 0.85);
-        self.drags += (if late < 0.0 { brake } else { 0.0 } - self.drags) * ease(1.5);
-
-        // The push that bends its path up and to the side.
-        let help = (self.beating.at * awake).max(self.brake.at * 0.85).clamp(0.0, 1.0);
-        let highest = ((MOST + BLOWN * help) * pressure).clamp(0.1, lerp(HOLDS, PULLS, swift));
-        // Into a dive it throws itself, and out of a fast one it pulls at once.
-        let now = sin.clamp(-1.0, 1.0).asin();
-        let dives = if goal.land { 0.0 } else { smoothstep(-0.25, -0.6, slope) * smoothstep(5.0, 6.5, speed) * (1.0 - stops) };
-        // Whoever is about to take something from the ground pays attention.
-        let urgent = swift.max(dives).max(dragon.grasp.dares);
-        let least = lerp(LEAST, THROWS, dives);
-        self.climb.follow(rises.clamp(-0.99, 0.99).asin(), lerp(1.8, 3.6, urgent) / pace, 1.0, dt);
-        // It plans no bend that its wings can't give.
-        self.climb.speed = self.climb.speed.clamp((least - cos) / (speed * pace), (highest - cos).max(0.0) / (speed * pace));
-        let (off, bends) = (self.climb.at - now, self.climb.speed * pace);
-        let lifts = cos + speed * (bends + lerp(0.5, 1.2, urgent) * off + 0.3 * (bends - self.turns[1] * pace));
-        let lifts = lifts.clamp(least, highest);
-        let steepest = (cos / (highest * 0.93).max(cos)).acos().min(lerp(LEAN, BANKS, swift));
-        // A turn gets no more of its lift than a pull-out leaves, and in a dive it gets all of that.
-        let spare = (0.87 * highest * highest - lifts * lifts).max(0.0).sqrt();
-        let widest = lifts.max(0.5) * steepest.tan();
-        let widest = lerp(widest, if dives > 0.0 { spare } else { widest.min(spare) }, urgent);
-        let side = (speed * cos * 0.42 * manner.rolls * (turn - 1.5 * self.turns[0] * pace)).clamp(-1.0, 1.0) * widest;
-        // First it leans over, and only then the push of its wings carries it around. Down and around at once
-        // it rolls onto its side and beyond.
-        let over = lifts.max(0.5 - 1.5 * dives * smoothstep(0.4, 1.5, side.abs()));
-        self.lean += ((-side).atan2(over) - self.lean) * ease(4.0 * manner.rolls);
-        let bank = self.bank.follow(self.lean, 1.5 * manner.rolls * lerp(1.0, 2.0, urgent) / pace, 0.95, dt);
-        let pulls = (lifts * bank.cos() - side * bank.sin()).clamp(least.min(0.05), highest);
-        let pull = self.pull.follow(pulls, lerp(2.4, 6.0, urgent) / pace, 0.9, dt);
-        let up_now = up * bank.cos() - left * bank.sin();
-
-        let usual = (beats(anatomy) / speed).min(0.9);
-        let tempo = self.beat(dragon, anatomy, poses, push.max(0.8 * usual * against), usual, rises.max(0.2 * against), dt);
-        let thrust = self.beating.at.clamp(0.0, 1.0) * push / self.share(push, usual).max(0.05);
-        let thrust = thrust.min(most(awake)) * (1.0 - against);
-        // No dive gets faster than that.
-        let held = smoothstep(0.0, 1.5, speed - wanted) * smoothstep(1.2 * CRUISE, 1.5 * CRUISE, wanted) * (-1.3 * sin - drag).max(0.0);
-        let slows = drag + held + PARACHUTE * pressure * self.drags + 0.16 * against * self.beating.at.clamp(0.0, 1.0);
-        let faster = up_now * pull + ahead * (thrust - slows) - Vec3::Y;
-        let strong = (0.6 + 0.9 * awake * anatomy.growth.powf(-0.3)).min(1.6);
-        let mut wish = (goal.go.clamp_length_max(5.0 * unit) - air) / (1.5 * unit);
+        let now = core / unit;
+        let speed = now.length();
+        let mut wish = goal.go / unit;
         self.wall *= 1.0 - ease(0.2);
         if let Some(out) = self.wall.try_normalize() {
             // Whoever hangs at a rock gets away from it, and around it on one side. Over it too, if it
             // doesn't want to go down.
-            let over = if goal.land || goal.slow > 0.5 { Vec3::ZERO } else { Vec3::Y };
+            let over = if goal.land || wish.y < -0.5 { Vec3::ZERO } else { Vec3::Y };
             let along = out.cross(Vec3::Y) * self.around;
-            wish += (out * (0.5 - wish.dot(out).min(0.0)) + (along + over) * 0.5) * self.wall.length();
+            wish += (out * (0.8 - wish.dot(out).min(0.0)) + (along + over) * 0.8) * self.wall.length();
         }
-        let hanging = (wish.clamp_length_max(0.6) + Vec3::Y).clamp_length_max(strong) - Vec3::Y;
-        let faster = faster.lerp(hanging, hangs) * GRAVITY;
-        core += faster * dt;
-        let quick = GRAVITY / (speed * unit);
-        self.turns = [pull * up_now.dot(left) / cos, pull * up_now.dot(up) - cos].map(|bends| bends * quick * (1.0 - hangs));
+        // It also stands in the air when it goes straight up or down, but not when it dives.
+        let wants = smoothstep(4.2, 6.0, wish.length());
+        let facing = self.face;
+        // Whoever only drifts to the side or back doesn't turn there.
+        let level = now.with_y(0.0).length();
+        let level = lerp(now.dot(facing).max(0.0), level, smoothstep(3.5, 5.0, level));
+        let flies = smoothstep(HANGS[0], HANGS[1], lerp(level.hypot((now.y.abs() - 4.5).max(0.0)), speed, wants));
+
+        // While it stands, it looks where the player does, or where it wants to fly.
+        let there = wish.with_y(0.0);
+        let to = if there.length() > 1.2 * DRIFT { there } else { goal.look.with_y(0.0) }.normalize_or(facing);
+        let off = facing.cross(to).y.atan2(facing.dot(to));
+        let spins = (1.4 * off).clamp(-SPINS, SPINS) * lerp(1.0, manner.rolls, 0.5) / pace;
+        self.yaws += (lerp(spins, self.turns, flies) - self.yaws) * ease(2.5);
+        let face = Quat::from_rotation_y(self.yaws * dt) * facing;
+        // Nobody flies off before it looks there.
+        let looks = lerp(DRIFT, there.length().max(DRIFT), smoothstep(0.2, 0.85, facing.dot(to)));
+        let drifts = (there.clamp_length_max(looks) - now.with_y(0.0)) * 1.1;
+        let hangs =
+            drifts.clamp_length_max(lerp(PUSHES, 0.75 * BRAKES, goal.slow)) + Vec3::Y * (2.0 * (wish.y - now.y)).clamp(-FALLS, RISES);
+
+        // While it flies, it turns its path towards where it wants to go.
+        let ahead = now.normalize_or(facing);
+        let straight = ahead.with_y(0.0).normalize_or(facing);
+        let left = Vec3::Y.cross(straight);
+        let up = ahead.cross(left);
+        let (sin, cos) = (ahead.y, ahead.with_y(0.0).length().max(0.05));
+        let to = wish.normalize_or(straight);
+        let flat = to.with_y(0.0).normalize_or(straight);
+        let turn = straight.cross(flat).y.atan2(straight.dot(flat));
+        let slope = to.y.clamp(-0.99, 0.99).asin();
+        let late = wish.length() - speed;
+        // The earth helps on the way down.
+        let along = (0.3 * late).clamp(-BRAKES, PUSHES - 0.6 * sin);
+        // Into a dive it throws itself, and out of a fast one it pulls at once.
+        let dives = if goal.land { 0.0 } else { smoothstep(-0.25, -0.6, slope) * smoothstep(5.0, 6.5, speed) };
+        // Whoever is about to take something from the ground pays attention.
+        let urgent = swift(speed).max(dives).max(dragon.grasp.dares).max(goal.low);
+        let most = bends(speed);
+        let off = slope - sin.clamp(-1.0, 1.0).asin();
+        let climbs = (lerp(1.0, 1.6, urgent) * off * speed).clamp(-lerp(DROPS, THROWS, dives.max(0.4 * goal.low)), most);
+        // A turn gets what a pull-out leaves of its strength.
+        let spare = (most * most - climbs * climbs).max(0.0).sqrt();
+        let side = (speed * cos * turn).clamp(-spare, spare);
+
+        let aim = hangs.lerp(ahead * along + left * side + up * climbs, flies);
+        self.push += (aim - self.push) * ease(lerp(3.0, 5.0, urgent));
+        core += self.push * (GRAVITY * dt);
+        // What bends its path comes around with it, or it would push it ahead in a turn.
+        let turned = Quat::from_rotation_arc(ahead, core.normalize_or(ahead));
+        self.push = Quat::IDENTITY.lerp(turned, flies) * self.push;
+        self.turns = self.push.dot(left) / (speed.max(1.0) * cos * pace) * flies;
+
+        // First it leans over, and the push carries it around a moment later. Down and around at once it rolls
+        // onto its side and beyond.
+        let over = (climbs + cos).max(0.5 - 1.5 * dives * smoothstep(0.4, 1.5, side.abs()));
+        let steepest = lerp(LEAN, BANKS, swift(speed));
+        let leans = (-side).atan2(over).clamp(-steepest, steepest);
+        let leans = lerp(-0.35 * hangs.dot(Vec3::Y.cross(face)), leans, flies);
+        self.lean += (leans - self.lean) * ease(6.0 * manner.rolls);
+        let bank = self.bank.follow(self.lean, 2.2 * manner.rolls * lerp(1.0, 1.4, urgent) / pace, 0.95, dt);
+        self.face = face.lerp(straight, flies * ease(8.0)).normalize_or(face);
+        let ahead = face.lerp(ahead, flies).normalize_or(face);
+        let left = Vec3::Y.cross(ahead.with_y(0.0).normalize_or(face));
+        let up = ahead.cross(left) * bank.cos() - left * bank.sin();
+        let carries = (self.push + Vec3::Y).dot(up);
+        let pull = self.pull.follow(carries, lerp(3.0, 6.0, urgent) / pace, 0.9, dt);
+
+        // How much its wings have to do. Whoever sinks, or is faster than it wants to be, only glides.
+        let hard = ((goal.effort - STEADY) / (1.0 - STEADY)).clamp(0.0, 1.0) * smoothstep(0.0, 0.12, dragon.reserve);
+        let rises = lerp(now.y, wish.y, 0.6) / rise(anatomy, 0.0);
+        let flying = 0.36 + 0.8 * along + 0.9 * rises + 0.3 * hard;
+        let hanging = (0.70 + 0.4 * rises + 0.3 * drifts.length().min(1.0)).max(0.4);
+        let works = lerp(hanging, flying, flies).clamp(0.0, 1.0) * smoothstep(0.0, STEADY, goal.effort);
+        let deep = lerp(0.6 + 0.6 * rises, smoothstep(0.2, 0.9, rises), flies).clamp(0.0, 1.0);
+        let tempo = self.beat(dragon, anatomy, poses, works, deep, dt);
+        // Only whoever hurries gets tired.
+        let effort = STEADY * works + (1.0 - STEADY) * hard * (1.5 * works).min(1.0);
+        dragon.power += (effort - dragon.power) * ease(0.5);
 
         // The body rises on the strokes of its wings.
         let round = TAU * tempo;
@@ -397,49 +371,40 @@ impl Soar {
         let when = TAU * (dragon.beat / TAU - STRONGEST);
         let before = self.heave;
         let high = high * lerp(0.4, 1.0, smoothstep(4.0, 9.0, dragon.above * anatomy.span / anatomy.size));
-        self.heave = up_now * (high * round * when.sin());
+        self.heave = up * (high * round * when.sin());
         dragon.velocity = core + self.heave;
-
-        // What others need to know about its work.
-        let steady = power(anatomy, STEADY);
-        let work = push * speed;
-        let effort =
-            if work < steady { STEADY * work / steady } else { STEADY + (1.0 - STEADY) * (work - steady) / (power(anatomy, 1.0) - steady) };
-        dragon.power += (effort.clamp(0.0, 1.0) - dragon.power) * ease(0.5);
         dragon.load = (pull * (1.0 + 0.9 * self.beating.at * self.strength.at * when.cos())).max(0.0);
 
         // Which poses fit.
-        // Wings begin to close when it wants to go down, and close all the way in a steep fall. Whoever works
-        // for speed closes them earlier. They open at once to pull out.
+        // Wings begin to close when it wants to go down, and close all the way in a steep fall. Whoever is in a
+        // hurry closes them earlier. They open at once to pull out.
         let down = smoothstep(0.25, 0.70, -slope) * smoothstep(5.0, 8.0, speed) * (1.0 - self.beating.at.clamp(0.0, 1.0));
         let diving = down.max(smoothstep(0.30, 0.80, -sin) * smoothstep(7.5, 11.0, speed));
-        let (from, to) = if goal.effort > 0.0 { (0.25, 0.55) } else { (0.45, 0.80) };
+        let [from, to] = if hard > 0.5 { [0.25, 0.55] } else { [0.45, 0.80] };
         let falling = smoothstep(from, to, (-sin).min(-slope)) * smoothstep(8.5, 12.0, speed);
-        let quiet = smoothstep(1.9, 1.2, pull.max(lifts)) * (1.0 - stops);
+        let quiet = smoothstep(1.9, 1.2, pull.max(climbs + cos)) * smoothstep(-0.8, -0.3, along) * flies;
         for (spring, aim) in [(&mut self.dive, diving * quiet), (&mut self.stoop, falling * quiet)] {
             spring.follow(aim, if aim > spring.at { 1.8 } else { 4.5 } / pace, 1.0, dt);
         }
-        let flares = if goal.land { smoothstep(5.5, 4.2, speed) * smoothstep(1.1, 0.5, dragon.above) } else { 0.0 };
-        let braking = (1.0 - (-5.0 * self.drags).exp()).max(flares).max(0.8 * hangs * awake.min(1.0));
-        self.brake.follow(braking, 1.6 / pace, 1.0, dt);
+        let flares = if goal.land { smoothstep(1.3, 0.6, dragon.above) } else { 0.0 };
+        let braking = (smoothstep(-0.35, -1.3, along) * flies).max(flares);
+        self.brake.follow(braking, 1.8 / pace, 1.0, dt);
+        self.hover.follow(1.0 - flies, 1.6 / pace, 1.0, dt);
         self.steers.follow(((self.lean - bank) * 1.6).clamp(-1.0, 1.0), 4.0 / pace, 0.9, dt);
 
-        Path { ahead, up: up_now, speed, faster: faster + (self.heave - before) / dt }
+        let tips = 0.35 * hangs.dot(face) * (1.0 - flies);
+        Path { ahead, up, speed, tips, faster: self.push * GRAVITY + (self.heave - before) / dt }
     }
 
-    /// The share of the time that the wings beat. Whoever needs little push glides in between.
-    fn share(&self, push: f32, most: f32) -> f32 {
-        (push / (0.30 * most)).clamp(0.5, 1.0)
-    }
-
-    /// Goes on with the wingbeat, and gives its tempo. It always ends a stroke that it began.
-    #[expect(clippy::too_many_arguments)]
-    fn beat(&mut self, dragon: &mut Dragon, anatomy: &Anatomy, poses: &Poses, push: f32, most: f32, rises: f32, dt: f32) -> f32 {
-        let share = self.share(push, most);
-        let wants = push > 0.02;
-        let hard = (push / share / most).clamp(0.0, 1.0);
+    /// Goes on with the wingbeat, and gives its tempo. It always ends a stroke that it began. `works` is how much
+    /// it has to do, from 0 to 1, and `deep` how much of that is to go up or to stay in one place.
+    fn beat(&mut self, dragon: &mut Dragon, anatomy: &Anatomy, poses: &Poses, works: f32, deep: f32, dt: f32) -> f32 {
+        // Whoever has little to do glides in between.
+        let share = (works / 0.5).clamp(0.5, 1.0);
+        let wants = works > 0.08;
+        let hard = (works / share).clamp(0.0, 1.0);
         // It climbs with deep beats, and the first one is already strong.
-        let deep = if wants { smoothstep(0.05, 0.30, rises) } else { 0.0 };
+        let deep = if wants { deep } else { 0.0 };
         // No two beats are quite the same.
         let differs = ((self.count as f32 * 2.4).sin() + (self.count as f32 * 0.7 + 1.0).sin()) * 0.03;
         let quick = lerp(1.2, 3.0, deep) / anatomy.pace;
@@ -503,13 +468,13 @@ impl Soar {
             .mix(&poses.dive, self.dive.at.clamp(0.0, 1.0))
             .mix(&poses.stoop, self.stoop.at.clamp(0.0, 1.0))
             .mix(&poses.pull, smoothstep(1.8, 4.0, self.pull.at) * smoothstep(9.0, 12.0, path.speed))
-            .mix(&poses.brake, self.brake.at.clamp(0.0, 1.0));
+            .mix(&poses.brake, self.brake.at.clamp(0.0, 1.0))
+            .mix(&poses.hover, self.hover.at.clamp(0.0, 1.0));
 
-        // The more lift the wings need, the higher the nose, and each stroke rocks it a little.
-        let lift = self.pull.at / (PRESSURE * path.speed * path.speed);
+        // The more the wings carry, the higher the nose, and each stroke rocks it a little.
         let rocks = 0.035 * self.beating.at * self.strength.at * (TAU * (beat - 0.34)).cos();
-        let nose = ((lift - 0.5) * 0.14).clamp(-0.12, 0.22) + body.nose.to_radians();
-        let nose = self.nose.follow(nose, 1.8 / pace, 1.0, dt) + rocks;
+        let nose = (0.06 * (self.pull.at - 1.0)).clamp(-0.10, 0.20) - path.tips + body.nose.to_radians();
+        let nose = self.nose.follow(nose, 2.0 / pace, 1.0, dt) + rocks;
         let right = path.ahead.cross(path.up).normalize_or(Vec3::X);
         let tilt = Quat::from_axis_angle(right, nose);
         let aim = tilt * Quat::from_mat3(&Mat3::from_cols(right, right.cross(path.ahead), -path.ahead));
@@ -539,7 +504,7 @@ impl Soar {
         *up = lerp(*up, up.max(steep + 0.10), low);
         let mut aim = dragon.posture(anatomy, goal, &places, dt);
         // A long body follows its path like a snake: the chest is ahead in a turn, and the tail behind.
-        let bends = (self.turns[0] * pace * 1.6).clamp(-0.6, 0.6);
+        let bends = (self.turns * pace * 1.6).clamp(-0.6, 0.6);
         for part in 0..4 {
             aim[TAIL + 2 * part + 1] = -bends * [0.30, 0.34, 0.34, 0.30][part];
         }
@@ -614,13 +579,12 @@ struct Sight {
 }
 
 impl Sight {
-    fn new(dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, chest: DVec3) -> Self {
+    fn new(dragon: &Dragon, anatomy: &Anatomy, around: &impl Around, chest: DVec3, low: f32) -> Self {
         let (unit, size) = (unit(anatomy), anatomy.size);
         let flat = dragon.velocity.with_y(0.0);
         let speed = (dragon.velocity.length() / unit).max(3.0);
-        // It doesn't count on all that its wings can hold.
-        let pulls = 0.72 * (MOST * PRESSURE * speed * speed).min(lerp(HOLDS, PULLS, swift(speed)));
-        let round = size * speed * speed / (pulls - 0.75).max(0.4);
+        // It doesn't count on all of its strength.
+        let round = size * speed * speed / (0.72 * bends(speed));
         let straight = 0.8 * anatomy.pace * speed * unit;
         let reach = 4.0 + 1.5 * size;
         // Whoever is deep between the trees already can't stay above them. A hunter still climbs out if it can.
@@ -640,11 +604,12 @@ impl Sight {
             } else if dragon.grasp.course.is_some() {
                 1.0
             } else {
-                smoothstep(6.5, 8.5, speed)
+                // Whoever goes down on purpose may fly between trees. Only from a dive it pulls out above them.
+                lerp(smoothstep(6.5, 8.5, speed), smoothstep(9.0, 10.5, speed), low)
             },
             reach,
             // Whoever wants something from the ground has to get closer to it.
-            margin: lerp(MARGIN, SKIMS, dragon.grasp.dares) * size,
+            margin: lerp(lerp(lerp(NEAR, LOW, low), MARGIN, smoothstep(9.0, 12.0, speed)), SKIMS, dragon.grasp.dares) * size,
             here: 0.0,
         };
         this.here = this.below(around, chest)[0];
@@ -711,9 +676,16 @@ impl Dragon {
     }
 
     /// Looks for a way past all that is ahead: over it, or around it if it is fast and that is too high.
-    fn sees(&mut self, anatomy: &Anatomy, around: &impl Around, look: Vec3) {
+    /// `low` is how much the player wants to go down.
+    fn sees(&mut self, anatomy: &Anatomy, around: &impl Around, look: Vec3, low: f32) {
         let chest = self.position + self.places(anatomy).at[NECK].as_dvec3();
-        let mut sight = Sight::new(self, anatomy, around, chest);
+        let mut sight = Sight::new(self, anatomy, around, chest, low);
+        // Metres down to the treetops here and where it is soon.
+        for soon in [0.0, 1.5, 3.0] {
+            let p = chest + (self.velocity.with_y(0.0) * soon * anatomy.pace).as_dvec3();
+            let top = around.tree(p, sight.reach).unwrap_or(f64::MIN).max(p.y - f64::from(self.above * anatomy.span));
+            self.clear = self.clear.min((p.y - top) as f32 / anatomy.span);
+        }
         sight.far = sight.far.min(self.grasp.ends.unwrap_or(f32::MAX));
         let to = look.with_y(0.0).normalize_or(sight.way);
         let sees = sight.escape(around, sight.way.cross(to).y.atan2(sight.way.dot(to)));
@@ -746,13 +718,17 @@ impl Dragon {
         self.hit = 0.0;
         let moment = self.look_around(anatomy, around);
         // Whoever hunts looks at its prey, and still minds where it flies.
-        self.sees(anatomy, around, self.grasp.course.unwrap_or(goal.look));
+        self.sees(anatomy, around, self.grasp.course.unwrap_or(goal.look), if self.grasp.course.is_some() { 0.0 } else { goal.low });
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
         let path = soar.fly(self, anatomy, poses, goal, dt);
         soar.show(self, anatomy, poses, goal, &path, dt);
         let moved = self.velocity * dt;
         self.position += moved.as_dvec3();
-        let wall = self.knock(anatomy, &moment, moved);
+        // On a slope or between trees, neck and tail would push it away from where it settles down, so only its
+        // body has to fit there.
+        let slow = self.velocity.with_y(0.0).length() < 3.0 * unit(anatomy);
+        let settles = goal.land && slow && self.above * anatomy.span < 14.0 * anatomy.size;
+        let wall = self.knock(anatomy, &moment, moved, if settles { 2 } else { anatomy.bumps.len() });
         if wall != Vec3::ZERO {
             if soar.wall.length() < 0.1 {
                 // It takes the shorter side, and stays with it.
@@ -769,13 +745,11 @@ impl Dragon {
     }
 
     /// Keeps body parts out of the ground and out of walls. Whoever touches them slides along. Gives the
-    /// level way back from what it touched.
-    pub(crate) fn knock(&mut self, anatomy: &Anatomy, moment: &Moment, moved: Vec3) -> Vec3 {
+    /// level way back from what it touched. Only the first `count` parts can touch.
+    pub(crate) fn knock(&mut self, anatomy: &Anatomy, moment: &Moment, moved: Vec3, count: usize) -> Vec3 {
         let mut way_out = Vec3::ZERO;
         let places = self.places(anatomy);
         let moved = Vec3A::from(moved);
-        // Who stands on its feet lifts neck, head and tail out of the way.
-        let count = if self.mode == Mode::Ground { 2 } else { anatomy.bumps.len() };
         for (i, bump) in anatomy.bumps.iter().enumerate().take(count) {
             let at = places.point(bump.body, bump.at) + moved;
             let (floor, up) = moment.bumps[i];
@@ -787,7 +761,10 @@ impl Dragon {
                 }
                 let out = Vec3::from(out);
                 self.position += (out * deep.min(bump.radius)).as_dvec3();
-                way_out += out.with_y(0.0) - Vec3::from(at).with_y(0.0) / (4.0 * anatomy.size);
+                // Nobody has to get away from level ground.
+                if out.y < 0.7 {
+                    way_out += out.with_y(0.0) - Vec3::from(at).with_y(0.0) / (4.0 * anatomy.size);
+                }
                 let into = -self.velocity.dot(out);
                 if into > 0.0 {
                     self.hit = self.hit.max(into);

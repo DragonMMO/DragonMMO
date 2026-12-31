@@ -9,9 +9,9 @@ use super::burn::Fire;
 use super::{Body, Breath, Clock, Hunt, Id, Needs, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 10;
+const VERSION: u32 = 11;
 /// The matching flight state before hydration was added.
-const WITHOUT_WATER: u32 = 8;
+const WITHOUT_WATER: u32 = 9;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {

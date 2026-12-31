@@ -17,13 +17,12 @@ pub const HELP: &[&str] = &[
     "On the ground",
     "    W A S D\twalk, with Shift run, with Ctrl slowly",
     "    Space\tleap into the air, best from a run or a cliff",
-    "In the air, without a key it glides",
-    "    W, S\tbeat the wings, brake",
-    "    Look down\tdive, faster with W or Shift",
-    "\tlook up, Space or S to pull out",
-    "    A, D\tturn",
-    "    Space, C\tclimb, go down and land",
-    "    Shift\twith all its strength",
+    "In the air, without a key it stays in place",
+    "    W\tfly where you look, with Shift fast",
+    "    W and look down\tdive, look up to pull out",
+    "    A, D\tto the sides",
+    "    S\tbrake, then back",
+    "    Space, Ctrl\trise, go down and land (C does too)",
     "R\tcall",
     "M, - and =\tmute, quieter and louder",
     "Wheel\tdistance, or speed of the free camera",
@@ -80,14 +79,16 @@ impl Held {
 
     /// Right, up and ahead, each from -1 to 1.
     pub fn wish(&self) -> Vec3 {
-        let axis = |more: KeyCode, less: KeyCode| f32::from(self.0.contains(&more)) - f32::from(self.0.contains(&less));
-        Vec3::new(axis(KeyCode::KeyD, KeyCode::KeyA), axis(KeyCode::Space, KeyCode::KeyC), axis(KeyCode::KeyW, KeyCode::KeyS))
+        let held = |key: KeyCode| f32::from(self.0.contains(&key));
+        let down = held(KeyCode::ControlLeft).max(held(KeyCode::KeyC));
+        Vec3::new(held(KeyCode::KeyD) - held(KeyCode::KeyA), held(KeyCode::Space) - down, held(KeyCode::KeyW) - held(KeyCode::KeyS))
     }
 
     pub fn fast(&self) -> bool {
         self.0.contains(&KeyCode::ShiftLeft)
     }
 
+    /// Only on the ground. In the air the same key goes down.
     pub fn slow(&self) -> bool {
         self.0.contains(&KeyCode::ControlLeft)
     }

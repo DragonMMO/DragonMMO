@@ -6,6 +6,7 @@
 mod eye;
 #[path = "../src/picture.rs"]
 mod picture;
+#[allow(unused)]
 #[path = "../../sim/src/place.rs"]
 mod place;
 
@@ -260,6 +261,7 @@ impl Route {
         body
     }
     fn controls(&self, shot: usize, i: usize, t: f32, eye: &mut eye::Eye) -> Steer {
+        // Whoever wants to be a little slower than it is glides.
         let (yaw, pitch, beat, climb, burst) = match shot {
             3 => (0.0, 0.015 + 0.15 * ease(t, 0.42, 1.6), true, t > 0.58, true),
             4 => (-0.86 * ease(t, 0.25, 3.84), -0.20 - 0.48 * ease(t, -0.28, 1.65) + 0.81 * ease(t, 2.0, 4.2), t > 3.4, false, t > 3.8),
@@ -285,7 +287,13 @@ impl Route {
         eye.yaw = self.yaw + yaw;
         eye.pitch = pitch - 0.10;
         let aim = eye.aim(0.);
-        Steer { aim, walk: if shot == 3 { eye.walk(Vec3::Z) } else { Vec3::ZERO }, ahead: f32::from(beat), up: f32::from(climb), burst }
+        Steer {
+            aim,
+            walk: if shot == 3 { eye.walk(Vec3::Z) } else { Vec3::ZERO },
+            ahead: if beat { 1.0 } else { 0.7 },
+            up: f32::from(climb),
+            burst,
+        }
     }
 }
 

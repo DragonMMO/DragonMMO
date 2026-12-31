@@ -19,6 +19,8 @@
     stoop: (up: -29.0, back: 50.0, pitch: -11.0, tip: 0.0, hand: -8.0, elbow: 0.04, open: 0.03),
     pull:  (up: 15.0, back: -9.0, pitch: 9.0, tip: 3.0, hand: 9.0, elbow: 1.0, open: 1.0, nose: 9.0, tail: -9.0),
     brake: (up: 24.0, back: -20.0, pitch: 26.0, tip: 4.0, hand: -4.0, elbow: 0.97, open: 1.0, nose: 17.0, tail: -18.0, legs: 0.75),
+    // Standing in the air: the body hangs below the wings, and they beat ahead and back.
+    hover: (up: 10.0, back: -10.0, pitch: 8.0, tip: 2.0, hand: 0.0, elbow: 1.0, open: 1.0, nose: 32.0, tail: -20.0, legs: 0.55),
 
     // Compared with the glide. The first is the wing on the inside of the turn.
     sinks: (up: -7.0, back: 7.0, pitch: -7.0, tip: -8.0, hand: -4.0, elbow: 0.80, open: 0.90, tail: 2.0),
