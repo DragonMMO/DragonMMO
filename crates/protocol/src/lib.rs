@@ -3,6 +3,7 @@
 //! Commands say what a player wants, and snapshots say what is true. In one program they pass
 //! through memory. Later they can cross a network without either side noticing.
 
+pub mod combat;
 pub mod sheep;
 
 use dragon_core::glam::{DVec3, Vec3};
@@ -11,6 +12,7 @@ pub use flight::{Limb, Mode, Pose, Steer, Style};
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
+pub use combat::Fight;
 pub use sheep::Sheep;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -26,6 +28,14 @@ pub enum Command {
     Hunt(bool),
     /// Lets go of what it holds. The jaws toss it up.
     Drop,
+    /// Whether it wants to bite where it looks, again and again as soon as it can.
+    Bite(bool),
+    /// Throws itself aside with one hard beat of its wings.
+    Snap(Vec3),
+    /// For testing only: calls an opponent of so many kilograms, or sends all of them away.
+    Duel(Option<f32>),
+    /// For testing only: whether a mind flies the dragon instead of the player.
+    Auto(bool),
     /// For testing only: goes somewhere at once.
     Move(DVec3),
     /// For testing only: changes the hour, from 0 to 24.
@@ -87,6 +97,7 @@ pub struct Dragon {
     pub fed: f32,
     /// Hydration, from empty to full.
     pub water: f32,
+    pub fight: Fight,
     /// What moves it in the air.
     pub style: Style,
 }
@@ -165,6 +176,7 @@ mod tests {
                 hunts: false,
                 fed: 1.0,
                 water: 1.0,
+                fight: Fight::default(),
                 style: Style::Poses,
             }],
             sheep: vec![Sheep {

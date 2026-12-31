@@ -71,6 +71,11 @@ pub struct Eye {
     rests: f32,
     /// How fast it turns by itself, in radians per second to the right and up.
     drift: [f32; 2],
+    /// The opponent, how far it backs off for that one, and how hard a blow shakes it.
+    foe: Option<DVec3>,
+    backs: f64,
+    shake: f32,
+    shaken: f32,
     /// How far it goes to the side to show what the dragon holds, in radians, and how fast that changes.
     glance: [f32; 2],
     /// What holds it and for how long, and whether the player looks somewhere else.
@@ -95,10 +100,23 @@ impl Eye {
             held: None,
             rests: 0.0,
             drift: [0.0; 2],
+            foe: None,
+            backs: 0.0,
+            shake: 0.0,
+            shaken: 0.0,
             glance: [0.0; 2],
             held_by: None,
             side: 1.0,
         }
+    }
+
+    /// Someone it should keep in view, and how hard it shakes, from 0 to 1.
+    pub fn watch(&mut self, foe: Option<DVec3>, shake: f32) {
+        (self.foe, self.shake) = (foe, shake);
+    }
+
+    pub fn looks_around(&self) -> bool {
+        self.held.is_some()
     }
 
     /// Looks around without steering, or back to where the dragon goes.
@@ -170,10 +188,20 @@ impl Eye {
             wish = Some((to.x.atan2(-to.z), pitch, smoothstep(4.0, 12.0, flat / dragon.size)));
         }
         let much = smoothstep(0.35, 0.9, self.rests);
+        // Whoever looks around in a fight looks at the opponent, and still flies on as before. That one is
+        // above the own dragon in the picture, or it would be hidden.
+        let looks = self.foe.filter(|_| self.held.is_some() && self.free.is_none());
+        if let Some(foe) = looks {
+            let to = (foe - self.place).as_vec3() - Vec3::Y * (0.9 * dragon.size);
+            // On the ground the own belly would be in the way.
+            let highest = if dragon.flies { 1.2 } else { 0.35 };
+            wish = Some((to.x.atan2(-to.z), (to.y.atan2(to.with_y(0.0).length()) - 0.26).clamp(-1.3, highest), 1.0));
+        }
+        let most = if looks.is_some() { 6.0 } else { 1.7 };
         let mut aims = [0.0; 2];
-        if let Some((yaw, pitch, share)) = wish.filter(|_| self.free.is_none() && self.held.is_none()) {
+        if let Some((yaw, pitch, share)) = wish.filter(|_| self.free.is_none() && (self.held.is_none() || looks.is_some())) {
             let turn = (yaw - self.yaw + PI).rem_euclid(TAU) - PI;
-            aims = [turn, pitch - self.pitch].map(|off| (2.4 / slow * off).clamp(-1.7 / slow, 1.7 / slow) * share * much);
+            aims = [turn, pitch - self.pitch].map(|off| (most * 1.4 / slow * off).clamp(-most / slow, most / slow) * share * much);
         }
         // Its speed changes softly too, but the hand on the mouse stops it at once.
         let ease = 1.0 - (-if self.rests < 0.1 { 25.0 } else { 5.0 } * seconds).exp();
@@ -248,7 +276,10 @@ impl Eye {
         self.wide += (0.22 * rush - self.wide) * slow;
         self.roll += (if dragon.flies { 0.14 * dragon.lean } else { 0.0 } - self.roll) * ease(3.0) as f32;
         // A wider view and a closer dragon make a dive feel as fast as it is.
-        let aim = if dragon.flies { 13.5 - 2.0 * f64::from(rush) } else { 9.5 };
+        // It backs off so both fit into the picture, but never turns by itself.
+        let near = self.foe.map_or(f32::MAX, |foe| (foe - dragon.at).length() as f32 / dragon.size);
+        self.backs += (5.0 * f64::from(smoothstep(40.0, 14.0, near)) - self.backs) * ease(0.9);
+        let aim = if dragon.flies { 13.5 - 2.0 * f64::from(rush) } else { 9.5 } + self.backs;
         self.distance += (aim - self.distance) * f64::from(slow);
 
         let back = -self.ahead().as_dvec3();
@@ -265,7 +296,14 @@ impl Eye {
         let free = (1..=40).map(|i| f64::from(i) / 40.0).take_while(|&share| !blocked(far * share)).last().unwrap_or(0.06);
         // Closer at once, and back slowly.
         self.room = if free < self.room { free } else { self.room + (free - self.room) * ease(3.0) };
-        self.camera(target + back * (far * self.room))
+        let mut camera = self.camera(target + back * (far * self.room));
+        // A few quick swings that die away.
+        self.shaken += seconds as f32;
+        let swings = |quick: f32| 0.022 * self.shake * self.shake * (self.shaken * quick).sin();
+        camera.yaw += swings(47.0);
+        camera.pitch += swings(61.0);
+        camera.roll += swings(39.0);
+        camera
     }
 }
 

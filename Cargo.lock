@@ -2344,6 +2344,7 @@ name = "sim"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "bevy_tasks",
  "dragon_core",
  "flight",
  "glam 0.34.4",
@@ -2642,6 +2643,7 @@ dependencies = [
  "sha2",
  "sim",
  "tar",
+ "winit",
  "world",
 ]
 

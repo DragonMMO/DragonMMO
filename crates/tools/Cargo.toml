@@ -25,3 +25,7 @@ serde.workspace = true
 serde_json = "1"
 sha2 = "0.11"
 tar = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+# The films show the bar of the client, which knows its keys.
+winit = "0.30.13"

@@ -10,7 +10,7 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 | Left mouse button | Hold for fire. Listen for the first rush at the mouth and the crackling farther away after you let go. |
 | [ and ] | Change the dragon's age. Compare the weight of its steps and the pitch of its breathing. The youngest dragons have their own calls. |
 | 4, 5 and 6 | Compare the beach, the lake and the meadow. Use T and G to change the hour. Listen for the night chorus beside fresh water. |
-| F | Leave the dragon with the free camera. Turn to place it in one ear, put a ridge between you and it, or take the camera underwater. |
+| P | Leave the dragon with the free camera. Turn to place it in one ear, put a ridge between you and it, or take the camera underwater. |
 | M | Mute or restore the sound. |
 | - and = | Lower or raise the volume by five percentage points. The number pad works too. Changing volume also lifts the mute. |
 | F3 | Show volume, mute and device status. |

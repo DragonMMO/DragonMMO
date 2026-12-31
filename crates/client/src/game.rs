@@ -45,6 +45,7 @@ pub struct Game {
     pub burns: Burns,
     breathes: bool,
     hunts: bool,
+    bites: bool,
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
@@ -98,6 +99,7 @@ impl Game {
             burns: Burns::default(),
             breathes: false,
             hunts: false,
+            bites: false,
             rig,
             shown: HashMap::new(),
             sheep,
@@ -141,6 +143,26 @@ impl Game {
         self.hunts
     }
 
+    /// Bites again and again while this is on.
+    pub fn bite(&mut self, on: bool) {
+        if self.bites != on {
+            self.bites = on;
+            self.send(Command::Bite(on));
+        }
+    }
+
+    /// Calls an opponent as large as the own dragon to where the player looks. Whichever was there before goes.
+    pub fn duel(&mut self) {
+        self.part();
+        self.send(Command::Duel(self.new.of(ME).map(|me| me.mass)));
+    }
+
+    /// Sends all opponents away. Says whether there was one.
+    pub fn part(&mut self) -> bool {
+        self.send(Command::Duel(None));
+        self.new.dragons.iter().any(|dragon| dragon.player.is_none())
+    }
+
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
@@ -161,6 +183,11 @@ impl Game {
             self.tick_time += (took - self.tick_time) * 0.05;
         }
         self.old.blend(&self.new, self.clock.blend())
+    }
+
+    /// Whether the own dragon is in the cave.
+    pub fn caved(&self) -> bool {
+        self.new.of(ME).is_some_and(|me| self.scene.island.in_cave(me.pose.position))
     }
 
     pub fn me<'a>(&self, shown: &'a Snapshot) -> Option<&'a protocol::Dragon> {
@@ -279,9 +306,10 @@ impl Game {
         self.burns = self.simulation.burns().clone();
         self.sounds.cut(self.new.time);
         self.sent = None;
-        (self.breathes, self.hunts) = (false, false);
+        (self.breathes, self.hunts, self.bites) = (false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));
+        self.send(Command::Bite(false));
         Ok(())
     }
 }

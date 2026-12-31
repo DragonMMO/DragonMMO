@@ -227,7 +227,7 @@ pub(crate) struct Breath {
     /// What is left, from 0 to 1.
     pub reserve: f32,
     /// It ran out, and has to wait for some more.
-    empty: bool,
+    pub empty: bool,
     /// Where it breathes, and how hard. See [`protocol::Dragon::breath`].
     pub now: Vec3,
     /// How far it turns towards what the player looks at.

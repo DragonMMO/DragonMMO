@@ -7,7 +7,9 @@ use flight::Poses;
 use world::read_text;
 use world::wind::Weather;
 
+use crate::combat::Rules;
 use crate::hunt::Hunting;
+use crate::minds::Minds;
 use crate::needs::Diet;
 use crate::{Flocks, Spray, Start};
 
@@ -20,6 +22,8 @@ pub struct Numbers {
     pub flocks: Flocks,
     pub hunting: Hunting,
     pub diet: Diet,
+    pub rules: Rules,
+    pub minds: Minds,
 }
 
 impl Numbers {
@@ -34,6 +38,8 @@ impl Numbers {
             flocks: read_text(data.join("sheep.ron"))?,
             hunting: read_text(data.join("hunt.ron"))?,
             diet: read_text(data.join("needs.ron"))?,
+            rules: read_text(data.join("combat.ron"))?,
+            minds: read_text(data.join("minds.ron"))?,
         })
     }
 }

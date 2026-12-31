@@ -431,6 +431,7 @@ fn main() -> Result<()> {
                         player: None,
                         pose: pose.clone(),
                         velocity: player.body.velocity,
+                        fight: Default::default(),
                         hit: 0.,
                         paddle: 0.,
                         mass: actor.mass,

@@ -60,7 +60,7 @@ impl Dragon {
             effort: self.power.clamp(0.0, 1.0).max(0.35 * self.legs.gait),
             feet: self.legs.feet.map(|foot| Step { at: (foot.at - self.position).as_vec3(), up: foot.up, down: f32::from(foot.planted) }),
             grip: self.grasp.grip,
-            gape: self.grasp.gape,
+            gape: self.grasp.gape.max(self.fight.gape),
             gulp: self.grasp.gulp,
         }
     }

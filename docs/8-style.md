@@ -63,9 +63,11 @@ Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `so
 
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
-- **Ember & Sky** stays at the bottom while the player controls the dragon. Six frames hold three paintings for fire breath, fireball and grab, followed by three empty slots. Only occupied slots show key labels. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
+- **Ember & Sky** stays at the bottom while the player controls the dragon. Six frames hold paintings for fire breath, fireball and grab, symbols for bite and dodge until those are painted, and an empty slot. Only occupied slots show key labels. A slot is dim if its ability can't work now, fills up while it rests, and has an amber edge if it is worth it right here. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
 - **Keep the middle free.** Contextual hints appear above the hotbar for a few seconds. A place name may be large, for a few seconds.
 - **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera.
+- **Nobody has to search for an opponent.** An amber arrow at the edge points to one outside of the picture, and a small one hangs above it while it is far away.
+- **Health is a thin line,** and only there in a fight or while something hurts. It is above the hotbar for you, and above the opponent for them. What a hit took stays amber for a moment.
 - **Keep panels small.** Behind a key or a short name, a dark plate helps it stand out. Other text has a soft shadow.
 - **Menus leave the game in view.** They are on the left, over a shade that fades out to the right. Only pages full of pictures or text darken the whole screen.
 - **Outside the hotbar**, use flat areas, thin lines and symbols in one colour.

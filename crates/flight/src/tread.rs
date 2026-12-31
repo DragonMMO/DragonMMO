@@ -386,6 +386,8 @@ impl Dragon {
         self.since += dt;
         self.hit = 0.0;
         let mut tread = self.tread.take().unwrap_or_else(|| Box::new(Tread::new(self, anatomy)));
+        let whirl = self.shaken(anatomy, dt);
+        tread.settle.jolt(self, 0.6 * whirl, anatomy.pace);
         let manner = poses.manner(anatomy.growth);
         self.crouch(anatomy, goal, dt);
         let under = tread.under(self, anatomy, around);

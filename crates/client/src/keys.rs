@@ -8,12 +8,16 @@ use winit::keyboard::KeyCode;
 
 pub const HELP: &[&str] = &[
     "Mouse\twhere to go (click to start, Esc to stop)",
-    "Left button\tbreathe fire",
-    "E\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
-    "Q\tdrop it, or toss it up",
-    "Meters\tfire and stamina above, food left, water right",
+    "Right button\tlook around, or at your opponent, and fly on as before",
+    "Abilities",
+    "    Left button\tbreathe fire",
+    "    F\tbite where you look, or whoever is right in front of you",
+    "    X\tdodge with one hard wingbeat, to where A, D, Space or Ctrl point",
+    "    E\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
+    "    Q\tdrop it, or toss it up",
+    "    R\troar",
+    "Meters\tfire and stamina above the bar, food left, water right",
     "Drink\tswim in fresh water without breathing fire",
-    "Right button\tlook around",
     "On the ground",
     "    W A S D\twalk, with Shift run, with Ctrl slowly",
     "    Space\tleap into the air, best from a run or a cliff",
@@ -23,11 +27,11 @@ pub const HELP: &[&str] = &[
     "    A, D\tto the sides",
     "    S\tbrake, then back",
     "    Space, Ctrl\trise, go down and land (C does too)",
-    "R\tcall",
+    "O, L\tcall an opponent as large as you to where you look, send it away",
     "M, - and =\tmute, quieter and louder",
     "Wheel\tdistance, or speed of the free camera",
     "[ ]\tyounger, older",
-    "F\tfree camera",
+    "P\tfree camera",
     "1 to 8\tnest, cliffs, summit, beach, lake, meadow, lookout, plateau",
     "T, G\tan hour later, earlier",
     "F1\tthis help",
@@ -40,6 +44,43 @@ pub const HELP: &[&str] = &[
     "F11\twhole screen",
     "V\twait for the screen",
 ];
+
+/// What the dragon can do besides moving.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ability {
+    Bite,
+    Fire,
+    Dodge,
+    /// Goes for a sheep. Whoever holds one eats it.
+    Catch,
+    Drop,
+    Roar,
+}
+
+/// What an ability is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    /// Of the mouse.
+    Left,
+    /// A key, and what is written on it.
+    Key(KeyCode, &'static str),
+}
+
+/// The abilities and their keys. What the bar shows and what the keys do both come
+/// from here. A key has one ability only.
+pub const ABILITIES: [(Ability, Button); 6] = [
+    (Ability::Fire, Button::Left),
+    (Ability::Bite, Button::Key(KeyCode::KeyF, "F")),
+    (Ability::Dodge, Button::Key(KeyCode::KeyX, "X")),
+    (Ability::Catch, Button::Key(KeyCode::KeyE, "E")),
+    (Ability::Drop, Button::Key(KeyCode::KeyQ, "Q")),
+    (Ability::Roar, Button::Key(KeyCode::KeyR, "R")),
+];
+
+/// The ability on a key.
+pub fn ability(key: KeyCode) -> Option<Ability> {
+    ABILITIES.iter().find(|(_, button)| matches!(button, Button::Key(own, _) if *own == key)).map(|(ability, _)| *ability)
+}
 
 /// Kilograms of the ages to try.
 pub const AGES: [f32; 7] = [HATCHLING, 0.18 * ADULT, 0.25 * ADULT, 0.36 * ADULT, 0.5 * ADULT, 0.71 * ADULT, ADULT];
@@ -91,5 +132,66 @@ impl Held {
     /// Only on the ground. In the air the same key goes down.
     pub fn slow(&self) -> bool {
         self.0.contains(&KeyCode::ControlLeft)
+    }
+}
+
+/// Seconds that a dodge waits for its direction, as nobody presses two keys at once.
+const WAITS: f32 = 0.1;
+
+/// A dodge that was asked for. One press is one dodge.
+#[derive(Default)]
+pub struct Dodge(Option<f32>);
+
+impl Dodge {
+    pub fn press(&mut self) {
+        self.0 = Some(0.0);
+    }
+
+    /// Lets time pass, and says how far to the right and up it goes, as soon as that is clear. Without a direction
+    /// it goes up.
+    pub fn follow(&mut self, held: &Held, seconds: f32) -> Option<[f32; 2]> {
+        let waits = self.0.as_mut()?;
+        let wish = held.wish();
+        let aims = wish.x != 0.0 || wish.y != 0.0;
+        if !aims && *waits < WAITS {
+            *waits += seconds;
+            return None;
+        }
+        self.0 = None;
+        Some(if aims { [wish.x, wish.y] } else { [0.0, 1.0] })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_key_does_one_thing() {
+        let of = |ability: Ability| ABILITIES.iter().filter(move |(own, _)| *own == ability).count();
+        for (ability, button) in ABILITIES {
+            assert_eq!(of(ability), 1, "{ability:?}");
+            assert_eq!(ABILITIES.iter().filter(|(_, other)| *other == button).count(), 1, "{button:?}");
+            let Button::Key(key, text) = button else { continue };
+            assert_eq!(super::ability(key), Some(ability));
+            assert!(PLACES.iter().all(|(place, _)| *place != key), "{text}");
+            // The help says the same.
+            assert!(HELP.iter().any(|line| line.trim_start().starts_with(&format!("{text}\t"))), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_dodge_waits_a_moment_for_its_direction() {
+        let (mut dodge, mut held) = (Dodge::default(), Held::default());
+        assert_eq!(dodge.follow(&held, 1.0), None, "nobody asked for one");
+        dodge.press();
+        assert_eq!(dodge.follow(&held, 0.05), None);
+        held.set(KeyCode::KeyD, true);
+        assert_eq!(dodge.follow(&held, 0.05), Some([1.0, 0.0]));
+        assert_eq!(dodge.follow(&held, 0.05), None, "one press is one dodge");
+        held.clear();
+        dodge.press();
+        let up = (0..10).find_map(|_| dodge.follow(&held, 0.05));
+        assert_eq!(up, Some([0.0, 1.0]));
     }
 }

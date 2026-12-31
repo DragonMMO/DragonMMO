@@ -1,0 +1,31 @@
+// What attacks do. F5 reads this again.
+//
+// Everybody has 100 points of health. A hit takes its damage × weight × how soft the place is.
+(
+    bite: (
+        damage: 15.0,
+        again: 1.4,     // seconds from one bite to the next
+        helps: 1.2,     // the jaws go to whoever is no farther than this beside where one looks, in sizes
+        front: 2.5,     // or else to whoever is no farther than this beside the way the dragon points
+        wide: 0.7,      // and hurt whoever is this close to them when they shut
+    ),
+    fire: (
+        damage: 5.0,    // each second in the middle of the jet
+        after: 2.5,     // each second while somebody burns after that. Water puts it out
+        lasts: 4.0,     // for so many seconds
+    ),
+
+    // Weight = weight of the attacker / that of the other one, to this power, and within these limits.
+    weight: 0.5,
+    limits: (0.4, 2.5),
+    // How soft.
+    head: 1.5,
+    body: 1.0,          // with the neck
+    wing: 0.75,
+    tail: 0.5,
+
+    calm: 15.0,         // seconds after the last hit until health comes back
+    heals: 60.0,        // seconds until all of it is back
+    rests: 20.0,        // seconds until someone who gave up can fight again
+    rises: 0.5,         // with this share of its health
+)

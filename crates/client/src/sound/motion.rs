@@ -3,12 +3,16 @@
 use dragon_core::{TICK, lerp, smoothstep};
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
+use protocol::combat::Bite;
 use protocol::{Dragon, Mode};
 use sim::breath::OPEN;
 use world::island::Island;
 use world::trunks::Trunks;
 
 use super::{Cue, Events, Play, Source};
+
+/// Seconds until a dragon that called can call again.
+const AGAIN: f64 = 5.5;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
 struct Body {
@@ -76,6 +80,7 @@ pub(super) struct Track {
     down: bool,
     next_sweep: f64,
     next_impact: f64,
+    next_blow: f64,
     next_strain: f64,
     next_pass: f64,
     passing: bool,
@@ -93,6 +98,7 @@ impl Track {
             down: false,
             next_sweep: 0.0,
             next_impact: 0.0,
+            next_blow: 0.0,
             next_strain: 0.0,
             next_pass: 0.0,
             passing: false,
@@ -125,6 +131,8 @@ impl Track {
         } else if open(old) >= 0.33 && open(now) < 0.33 {
             body.play(events, Cue::Fold, 0.24);
         }
+
+        self.fight(events, &body, old, now, time);
 
         // The same landing mustn't also fire four steps and a wall impact.
         if old.pose.mode != now.pose.mode {
@@ -242,6 +250,31 @@ impl Track {
         }
     }
 
+    /// Bites that hit it, jaws that shoot ahead, a snap, and roars at somebody.
+    fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
+        let (before, fight) = (&old.fight, &now.fight);
+        if let Some(blow) = fight.blow.filter(|blow| before.blow.is_none_or(|old| old.count != blow.count)) {
+            let force = smoothstep(0.02, 0.3, blow.harm);
+            if time >= self.next_blow {
+                events.play(body.at(blow.at), Cue::Strike, (0.30 + 0.40 * force) * body.gain, body.rate);
+                // The jaws of the other one shut.
+                events.play(body.at(blow.at), Cue::Fold, 0.40 * body.gain, 1.5 * body.rate);
+                self.next_blow = time + 0.12;
+            }
+            self.quiet_until = self.quiet_until.min(time);
+            self.grunt(events, body, time, 0.34 + 0.24 * force);
+        }
+        if fight.bite == Bite::Lunges && before.bite != Bite::Lunges {
+            body.play(events, Cue::Recover, 0.36);
+        }
+        if before.snaps && !fight.snaps {
+            body.play(events, Cue::Stroke, 0.74);
+        }
+        if fight.calls > before.calls {
+            self.call(events, now, time);
+        }
+    }
+
     fn grunt(&mut self, events: &mut Events, body: &Body, time: f64, gain: f32) {
         if time >= self.quiet_until {
             body.play(events, Cue::Effort, gain);
@@ -267,8 +300,13 @@ impl Track {
         events.play(body.at(dragon.pose.ahead() * 4.5 * size_of(dragon.mass)), cue, gain * body.gain, rate);
     }
 
+    /// How ready it is to call again, from 0 to 1.
+    pub fn voice(&self, time: f64) -> f32 {
+        self.call.map_or(1.0, |(start, _)| ((time - start) / AGAIN).clamp(0.0, 1.0) as f32)
+    }
+
     pub fn call(&mut self, events: &mut Events, dragon: &Dragon, time: f64) {
-        if self.call.is_some_and(|(start, _)| time < start + 5.5) {
+        if self.voice(time) < 1.0 {
             return;
         }
         let body = Body::new(dragon);

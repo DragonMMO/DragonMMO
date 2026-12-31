@@ -18,6 +18,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 |---|---|---|
 | Dragon: models, skeleton, textures | Scripts in `art/dragon/build` | [Dragon model](art/dragon/README.md) |
 | Sheep: models, skeleton, textures | Scripts in `art/sheep/build` | [Sheep model](art/sheep/README.md) |
+| Symbols on the screen | Outlines from a script, `art/symbols/make.py` | `python art/symbols/make.py` |
 | Island: land, water, places of trees and rocks | Code in `crates/tools/src/island` | `tools island` |
 | Cliffs, boulders, rubble | Code in `crates/tools/src/rocks.rs` | `tools rocks` |
 | Ground textures | Code in `crates/tools/src/textures.rs` | `tools textures` |

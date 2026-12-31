@@ -257,6 +257,11 @@ impl Sounds {
         track.call(&mut self.events, dragon, time);
     }
 
+    /// How ready a dragon is to call again, from 0 to 1.
+    pub fn voice(&self, id: EntityId, time: f64) -> f32 {
+        self.tracks.get(&id).map_or(1.0, |track| track.voice(time))
+    }
+
     pub fn mouth(&self, id: EntityId, time: f64) -> f32 {
         self.tracks.get(&id).map_or(0.0, |track| track.mouth(time))
     }

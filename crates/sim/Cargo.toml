@@ -12,6 +12,7 @@ dragon_core.workspace = true
 flight.workspace = true
 protocol.workspace = true
 world.workspace = true
+bevy_tasks = { version = "0.20.1", default-features = false }
 bevy_ecs = { version = "0.20.1", default-features = false, features = ["std", "multi_threaded"] }
 glam.workspace = true
 postcard.workspace = true

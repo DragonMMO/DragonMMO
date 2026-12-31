@@ -51,7 +51,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Question | Holds up |
 |---|---|
 | Should thirst have a penalty, and how long does growing up take? | Needs and growth |
-| How do dragons fight in the air, and what ends a fight? | Abilities, rival |
+| Which attacks does a dragon have, and what does losing a fight cost? There is a [first try](9-combat.md) | Abilities, rival |
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |
@@ -70,7 +70,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Question | Holds up |
 |---|---|
 | Who has a midrange PC for measuring? | Milestones 2 and 3 |
-| Do bodies have to collide with each other, and does that need a physics library? | Combat, herd |
+| Do bodies have to collide with each other? Dragons only push each other apart softly now, without a physics library | Combat, herd |
 | Which network library? QUIC through `quinn` is the first candidate | Online play |
 | Should players be able to add their own content? | Data formats |
 

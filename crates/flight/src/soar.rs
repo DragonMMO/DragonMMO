@@ -124,6 +124,18 @@ impl Default for Settle {
 }
 
 impl Settle {
+    /// A blow turns the body away from where it should be. It comes back by itself.
+    pub fn jolt(&mut self, dragon: &mut Dragon, spin: Vec3, pace: f32) {
+        if self.fresh {
+            dragon.spin += spin;
+            return;
+        }
+        let most = 3.0 / pace;
+        for (off, spin) in self.off.iter_mut().zip(spin.to_array()) {
+            off.speed = (off.speed + spin).clamp(-most, most);
+        }
+    }
+
     /// Turns the body for one tick. Gives how its spin changes, in radians per second squared.
     pub fn turn(&mut self, dragon: &mut Dragon, aim: Quat, quick: f32, pace: f32, dt: f32) -> Vec3 {
         let between = |from: Quat, to: Quat| {
@@ -225,6 +237,8 @@ pub struct Soar {
     wall: Vec3,
     around: f32,
     wings: Wings,
+    /// How much the wings throw it to its right and up, from -1 to 1.
+    throws: [Spring; 2],
 }
 
 /// What moves the body in one tick.
@@ -271,6 +285,7 @@ impl Soar {
             wall: Vec3::ZERO,
             around: 1.0,
             wings: Wings::new(dragon),
+            throws: [Spring::default(); 2],
         }
     }
 
@@ -465,6 +480,13 @@ impl Soar {
         key.hand += 1.1 * wave(0.71, 0.6);
         key.elbow = (key.elbow + 0.012 * wave(0.47, 3.0)).clamp(0.12 * open, 1.0);
         key.open = key.open.clamp(0.12 * open, 1.0);
+        // A snap: the outer wing comes down hard while the inner one gives way. Up needs both, and down none.
+        let [side, up] = [self.throws[0].at * right, self.throws[1].at];
+        let (outer, inner) = ((-side).max(0.0), side.max(0.0));
+        key.up += 24.0 * inner + 34.0 * (-up).max(0.0) - 46.0 * outer - 40.0 * up.max(0.0);
+        key.pitch += 10.0 * (outer - inner);
+        let shut = 1.0 - 0.55 * inner.max((-up).max(0.0)).min(1.0);
+        (key.elbow, key.open) = (key.elbow * shut, key.open * shut);
         key
     }
 
@@ -512,8 +534,8 @@ impl Soar {
         let steep = (-places.turn[PELVIS].z_axis.y).clamp(-0.8, 0.8).asin();
         let up = &mut dragon.will[will::TAIL_UP];
         *up = lerp(*up, up.max(steep + 0.10), low);
-        // It looks at what it is about to catch.
-        let goal = Goal { look: dragon.grasp.eyes.unwrap_or(goal.look), ..*goal };
+        // It looks at what it is about to catch, or at whom it fights with.
+        let goal = Goal { look: dragon.grasp.eyes.or(dragon.fight.eyes).unwrap_or(goal.look), ..*goal };
         let mut aim = dragon.posture(anatomy, &goal, &places, dt);
         // A long body follows its path like a snake: the chest is ahead in a turn, and the tail behind.
         let bends = (self.turns * pace * 1.6).clamp(-0.6, 0.6);
@@ -726,6 +748,11 @@ impl Dragon {
         let moment = self.look_around(anatomy, around);
         self.sees(anatomy, around, goal.look, goal.low);
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
+        for (throws, aim) in soar.throws.iter_mut().zip(self.throws(anatomy)) {
+            throws.follow(aim, 11.0 / anatomy.pace, 0.8, dt);
+        }
+        let whirl = self.shaken(anatomy, dt);
+        soar.settle.jolt(self, whirl, anatomy.pace);
         let path = soar.fly(self, anatomy, poses, goal, dt);
         soar.show(self, anatomy, poses, goal, &path, dt);
         let moved = self.velocity * dt;
@@ -755,9 +782,10 @@ impl Dragon {
     pub(crate) fn knock(&mut self, anatomy: &Anatomy, moment: &Moment, moved: Vec3, count: usize) -> Vec3 {
         let mut way_out = Vec3::ZERO;
         let places = self.places(anatomy);
-        let moved = Vec3A::from(moved);
+        let first = Vec3A::from(moved);
+        let mut moved = first;
         for (i, bump) in anatomy.bumps.iter().enumerate().take(count) {
-            let at = places.point(bump.body, bump.at) + moved;
+            let (start, at) = (moved, places.point(bump.body, bump.at) + moved);
             let (floor, up) = moment.bumps[i];
             let ground = ((floor - at.y) * up.y + bump.radius, up);
             let wall = moment.walls[i].map(|(far, out)| (bump.radius - far - at.dot(out), out));
@@ -765,8 +793,12 @@ impl Dragon {
                 if deep <= 0.0 {
                     continue;
                 }
+                // What one part moves, the others move too. Or a dragon between two trees would jump to and fro.
+                // And what a turn of the body brought there comes out softly, for the same reason.
+                let deep = deep - (moved - start).dot(out);
                 let out = Vec3::from(out);
-                self.position += (out * deep.min(bump.radius)).as_dvec3();
+                let most = (2.0 * unit(anatomy) - self.velocity.dot(out).min(0.0)) * TICK as f32;
+                moved += Vec3A::from(out) * deep.clamp(0.0, bump.radius.min(most));
                 // Nobody has to get away from level ground.
                 if out.y < 0.7 {
                     way_out += out.with_y(0.0) - Vec3::from(at).with_y(0.0) / (4.0 * anatomy.size);
@@ -779,6 +811,7 @@ impl Dragon {
                 }
             }
         }
+        self.position += (moved - first).as_dvec3();
         way_out.normalize_or_zero()
     }
 }

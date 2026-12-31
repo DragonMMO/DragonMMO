@@ -5,7 +5,9 @@
 
 pub mod breath;
 mod burn;
+pub mod combat;
 pub mod hunt;
+pub mod minds;
 pub mod needs;
 mod numbers;
 mod place;
@@ -15,6 +17,8 @@ pub mod sheep;
 use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::SingleThreadedExecutor;
+use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::pilot::{CRUISE, unit};
@@ -28,7 +32,9 @@ use world::wind::Weather;
 
 use breath::Breath;
 pub use breath::Spray;
+use combat::{Fighter, Rules};
 use hunt::Hunt;
+use minds::{Minds, Rival};
 use needs::{Diet, Needs};
 pub use numbers::Numbers;
 use place::Place;
@@ -105,17 +111,26 @@ impl Simulation {
         world.insert_resource(NextId(1));
         world.insert_resource(burn::Fire::default());
         let mut schedule = Schedule::default();
-        let lives = (pass_time, needs::live, hunt::choose, fly, breath::breathe, burn::burn, hunt::roast);
-        schedule.add_systems((lives.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
+        let lives = (pass_time, needs::live, minds::think, hunt::choose, combat::aim);
+        let moves = (fly, combat::meet, breath::breathe, combat::scorch, burn::burn, hunt::roast);
+        schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock).chain());
         let mut simulation = Self { world, schedule };
         simulation.tune(numbers);
         sheep::settle(&mut simulation.world);
         simulation
     }
 
+    /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.
+    pub fn alone(mut self) -> Self {
+        self.schedule.set_executor(SingleThreadedExecutor::new());
+        // With a single thread in the pool, nothing goes there at all.
+        ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(1).build());
+        self
+    }
+
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { weather, poses, start, spray, flocks, hunting, diet } = numbers;
+        let Numbers { weather, poses, start, spray, flocks, hunting, diet, rules, minds } = numbers;
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
@@ -123,6 +138,8 @@ impl Simulation {
         self.world.insert_resource(flocks);
         self.world.insert_resource(hunting);
         self.world.insert_resource(diet);
+        self.world.insert_resource::<Rules>(rules);
+        self.world.insert_resource::<Minds>(minds);
     }
 
     /// Follows the orders and goes one tick on.
@@ -143,12 +160,8 @@ impl Simulation {
                 let island = &self.world.resource::<Land>().island;
                 let at = island.place(&start.place).unwrap_or(DVec3::Y * 1000.0) + DVec3::Y * 1.5;
                 let dragon = put(island, &anatomy, at, island.info.cave.out);
-                let id = &mut self.world.resource_mut::<NextId>().0;
-                let new = EntityId(*id);
-                *id += 1;
-                let body = Body { anatomy, dragon, style: Style::default() };
-                let needs = Needs::new(self.world.resource::<Diet>());
-                self.world.spawn((Id(new), Pilot(order.player), Wish::default(), body, Breath::default(), Hunt::default(), needs));
+                let (new, _) = self.hatch(anatomy, dragon);
+                self.world.entity_mut(new).insert(Pilot(order.player));
             }
             (Command::Leave, Some(own)) => {
                 self.world.despawn(own);
@@ -172,6 +185,26 @@ impl Simulation {
             (Command::Drop, Some(own)) => {
                 if let Some(mut hunt) = self.world.get_mut::<Hunt>(own) {
                     hunt.let_go();
+                }
+            }
+            (Command::Bite(wish), Some(own)) => {
+                if let Some(mut fighter) = self.world.get_mut::<Fighter>(own) {
+                    fighter.press(*wish);
+                }
+            }
+            (Command::Snap(way), Some(own)) => {
+                if let Some(mut fighter) = self.world.get_mut::<Fighter>(own) {
+                    fighter.snap(*way);
+                }
+            }
+            (Command::Duel(mass), Some(own)) => self.duel(own, *mass),
+            (Command::Auto(on), Some(own)) => {
+                let seed = self.world.get::<Id>(own).map_or(0, |id| id.0.0) + (self.world.resource::<Clock>().tick << 8);
+                let mut own = self.world.entity_mut(own);
+                if !on {
+                    own.remove::<Rival>();
+                } else if !own.contains::<Rival>() {
+                    own.insert(Rival::new(seed, None, true));
                 }
             }
             (Command::Move(to), Some(own)) if to.is_finite() => {
@@ -202,6 +235,68 @@ impl Simulation {
         }
     }
 
+    /// A new dragon with everything that dragons have.
+    fn hatch(&mut self, anatomy: Anatomy, dragon: Dragon) -> (Entity, EntityId) {
+        let id = &mut self.world.resource_mut::<NextId>().0;
+        let new = EntityId(*id);
+        *id += 1;
+        let body = Body { anatomy, dragon, style: Style::default() };
+        let needs = Needs::new(self.world.resource::<Diet>());
+        let own = (Breath::default(), Hunt::default(), needs, Fighter::default());
+        (self.world.spawn((Id(new), Wish::default(), body, own)).id(), new)
+    }
+
+    /// Calls an opponent for a dragon, or sends all of them away.
+    fn duel(&mut self, own: Entity, mass: Option<f32>) {
+        let Some(mass) = mass.filter(|mass| mass.is_finite()) else {
+            let minds = self.world.query_filtered::<Entity, (With<Rival>, Without<Pilot>)>().iter(&self.world).collect::<Vec<_>>();
+            for entity in minds {
+                self.world.despawn(entity);
+            }
+            return;
+        };
+        let (Some(body), Some(foe)) = (self.world.get::<Body>(own), self.world.get::<Id>(own).map(|id| id.0)) else { return };
+        let look = self.world.get::<Wish>(own).map(|wish| wish.0.aim).filter(|aim| aim.is_finite()).unwrap_or_default();
+        let island = self.world.resource::<Land>().island.clone();
+        let anatomy = Anatomy::new(mass);
+        // It comes from where the player looks, a little higher, so it is easy to see. In front of someone who flies it
+        // flies along for a while. If the player is in the cave, it waits in front of that.
+        let (from, ahead) = if island.in_cave(body.dragon.position) {
+            (island.place("cliffs").unwrap_or(body.dragon.position), island.info.cave.out)
+        } else {
+            (body.dragon.position, if look.with_y(0.0).length() > 0.05 { look } else { body.dragon.ahead() })
+        };
+        let ahead = ahead.with_y(0.0).normalize_or(Vec3::NEG_Z);
+        let size = anatomy.size.max(body.anatomy.size);
+        // Not from behind a mountain, if there is another way.
+        let rises = |way: &Vec3| {
+            let along = |i: i32| from + (*way * (12.0 * size * i as f32)).as_dvec3();
+            (1..=5).map(|i| island.floor(along(i).with_y(4000.0)) - from.y).fold(f64::MIN, f64::max)
+        };
+        let ways = [0.0, 0.35, -0.35, 0.7, -0.7].map(|turn| Quat::from_rotation_y(turn) * ahead);
+        let clear = ways.iter().find(|way| rises(way) < f64::from(6.0 * size)).copied();
+        let ahead = clear.unwrap_or(ahead);
+        let speed = body.dragon.velocity.with_y(0.0).length();
+        let along = body.dragon.mode == Mode::Air && speed > 3.0 * unit(&body.anatomy);
+        let at = from + (ahead * (if along { 26.0 } else { 60.0 } * size)).as_dvec3();
+        let ground = island.floor(at.with_y(4000.0)).max(island.water(at.x, at.z).map_or(f64::MIN, f64::from));
+        let at = at.with_y((from.y + f64::from(6.0 * size)).max(ground + f64::from(9.0 * size)));
+        let mut dragon = put(&island, &anatomy, at, if along { ahead } else { -ahead });
+        // Slowly towards someone who stands there, so there is time to look at it.
+        dragon.velocity *= if along { (speed / (CRUISE * unit(&anatomy))).clamp(0.6, 1.6) } else { 0.7 };
+        let (new, id) = self.hatch(anatomy, dragon);
+        // Nobody can learn one fight by heart, but the same world always goes on in the same way.
+        let seed = id.0 + (self.world.resource::<Clock>().tick << 8);
+        self.world.entity_mut(new).insert(Rival::new(seed, Some(foe), false));
+    }
+
+    /// What the minds of opponents have in mind, for whoever tunes them.
+    pub fn plans(&mut self) -> Vec<(EntityId, minds::Plan)> {
+        let mut all: Vec<_> = self.world.query::<(&Id, &Rival)>().iter(&self.world).map(|(id, mind)| (id.0, mind.plan)).collect();
+        all.sort_by_key(|(id, _)| *id);
+        all
+    }
+
     /// Everything that has burned. Snapshots only say what caught fire just now.
     pub fn burns(&self) -> &Burns {
         &self.world.resource::<burn::Fire>().burns
@@ -209,11 +304,12 @@ impl Simulation {
 
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
+        let rules = self.world.resource::<Rules>().clone();
         let least = self.world.resource::<Spray>().least;
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, &Needs)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, &Needs, &Fighter)>();
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, needs)| protocol::Dragon {
+            .map(|(id, pilot, body, breath, hunt, needs, fighter)| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: body.dragon.pose(),
@@ -229,6 +325,7 @@ impl Simulation {
                 hunts: hunt.hunts,
                 fed: needs.fed,
                 water: needs.water,
+                fight: fighter.shown(&rules, &body.dragon, &body.anatomy),
                 style: body.style,
             })
             .collect();
@@ -278,13 +375,14 @@ fn pass_time(mut clock: ResMut<Clock>, sky: Res<Sky>) {
 fn fly(
     (land, clock): (Res<Land>, Res<Clock>),
     (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
-    mut all: Query<(&Wish, &Hunt, &Needs, &mut Body)>,
+    mut all: Query<(&Wish, &Hunt, &Needs, &Fighter, &mut Body)>,
 ) {
-    all.par_iter_mut().for_each(|(wish, hunt, needs, mut body)| {
+    all.par_iter_mut().for_each(|(wish, hunt, needs, fighter, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
         let mut goal = wish.0.goal(dragon, anatomy);
         dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
+        dragon.fights(anatomy, &fighter.intent);
         let strength = dragon.reserve;
         match style {
             Style::Poses => dragon.soar(anatomy, &looks.0, &place, &goal),

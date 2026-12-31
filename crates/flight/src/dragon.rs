@@ -11,6 +11,7 @@ use crate::anatomy::{
 use crate::grasp::Grasp;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
 use crate::soar::{NADIR, Soar};
+use crate::strike::Fight;
 use crate::tread::Tread;
 use crate::tree::{Drive, Places, Push, solve};
 
@@ -173,6 +174,8 @@ pub struct Dragon {
     pub hit: f32,
     /// What it catches, holds and eats.
     pub grasp: Grasp,
+    /// What it does in a fight, and what that does to it.
+    pub fight: Fight,
     /// What it remembers while it flies on key poses.
     pub(crate) soar: Option<Box<Soar>>,
     /// The same on the ground.
@@ -262,6 +265,7 @@ impl Dragon {
             under: Vec3::Y,
             hit: 0.0,
             grasp: Grasp::default(),
+            fight: Fight::default(),
             soar: None,
             tread: None,
         }
@@ -297,6 +301,8 @@ impl Dragon {
         (self.soar, self.tread) = (None, None);
         self.since += dt;
         self.hit = 0.0;
+        let whirl = self.shaken(anatomy, dt);
+        self.spin += whirl;
         self.think(anatomy, goal, dt);
         let moment = self.look_around(anatomy, around);
         let places = self.place(anatomy, [moment.shapes[0].wrist, moment.shapes[1].wrist]);

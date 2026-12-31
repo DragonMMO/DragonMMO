@@ -2,7 +2,7 @@
 
 ## The cheats
 
-With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change six things and keep everything else real:
+With real air and real muscle, our model stops working at about 360 kg, and even that is only for short bursts. The largest known pterosaurs are estimated at 200-250 kg. Our adults weigh 4.9 tonnes and are 20 m long. To get them into the air, and to make them easy to steer, we change seven things and keep everything else real:
 
 | Cheat | Real | Ours |
 |---|---|---|
@@ -11,6 +11,7 @@ With real air and real muscle, our model stops working at about 360 kg, and even
 | Simple flight, on key poses | Lift, drag and strength decide where a flyer can go, and nothing this heavy can hover | It goes where the player wants at [set speeds](#flight-on-key-poses), and stands in the air without getting tired. Its path bends with up to 3.4 times its weight, and 6.5 times in a fast dive |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
 | Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25. It [sets land on fire](3-rendering.md#burning-land) |
+| Snap | A wing pushes over its whole stroke | One hard beat throws an adult aside with 10 m/s in a quarter of a second. It costs a twentieth of its strength, and the next one takes over a second. For the first third of a second no jaws catch it |
 | Quick meals | A large reptile lives for weeks on one big meal, and a roast takes hours | A full belly lasts an adult for 35 minutes, and one good breath toasts a sheep |
 
 Gravity is normal. Any new cheat must be added to this table.

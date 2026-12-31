@@ -1,7 +1,11 @@
 //! The game program: the window, input, the camera, and what is shown.
 
+mod abilities;
+mod arrow;
+mod duel;
 mod eye;
 mod game;
+mod health;
 mod hints;
 mod hotbar;
 mod keys;
@@ -26,10 +30,13 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
+use arrow::{Arrow, Target};
+use duel::Duel;
 use eye::{Eye, Followed};
 use game::Game;
 use hints::Hints;
-use keys::Held;
+use hotbar::Hotbar;
+use keys::{Ability, Button, Dodge, Held};
 use marks::Marks;
 use sound::{Audio, Cue};
 
@@ -70,9 +77,12 @@ struct Playing {
     audio: Audio,
     eye: Eye,
     held: Held,
+    dodge: Dodge,
     hints: Hints,
-    hotbar: hotbar::Hotbar,
+    hotbar: Hotbar,
     cursor: Option<[f32; 2]>,
+    duel: Duel,
+    arrow: Arrow,
     marks: Marks,
     quality: Quality,
     looking: bool,
@@ -114,8 +124,7 @@ impl ApplicationHandler for App {
                 if !focused {
                     playing.held.clear();
                     playing.eye.look_around(false);
-                    playing.game.breathe(false);
-                    playing.game.hunt(false);
+                    playing.let_go();
                     playing.look(false);
                 }
             }
@@ -123,7 +132,11 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } if !playing.looking => {
                 playing.look(true);
             }
-            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => playing.game.breathe(state == ElementState::Pressed),
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
+                for (ability, _) in keys::ABILITIES.iter().filter(|(_, button)| *button == Button::Left) {
+                    playing.does(*ability, state == ElementState::Pressed);
+                }
+            }
             WindowEvent::MouseInput { state, button: MouseButton::Right, .. } => {
                 playing.eye.look_around(state == ElementState::Pressed);
             }
@@ -135,10 +148,12 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(key) = event.physical_key else { return };
                 let down = event.state == ElementState::Pressed;
                 playing.held.set(key, down);
-                if key == KeyCode::KeyE {
-                    playing.game.hunt(down && playing.eye.free.is_none());
+                if event.repeat {
+                    return;
                 }
-                if down && !event.repeat {
+                if let Some(ability) = keys::ability(key) {
+                    playing.does(ability, down);
+                } else if down {
                     playing.press(key);
                 }
             }
@@ -179,9 +194,12 @@ impl Playing {
             audio,
             eye: Eye::new(out.x.atan2(-out.z)),
             held: Held::default(),
+            dodge: Dodge::default(),
             hints: Hints::default(),
-            hotbar: hotbar::Hotbar::default(),
+            hotbar: Hotbar::default(),
             cursor: None,
+            duel: Duel::default(),
+            arrow: Arrow::default(),
             marks: Marks::default(),
             quality,
             looking: false,
@@ -214,6 +232,29 @@ impl Playing {
         self.note = Some((note.into(), Instant::now() + std::time::Duration::from_secs(6)));
     }
 
+    /// The key of an ability goes down or up.
+    fn does(&mut self, ability: Ability, down: bool) {
+        // The free camera has other uses for these, but one can look at the fire from everywhere.
+        let away = self.eye.free.is_some() && matches!(ability, Ability::Bite | Ability::Dodge | Ability::Catch);
+        let down = down && !away;
+        match ability {
+            Ability::Bite => self.game.bite(down),
+            Ability::Fire => self.game.breathe(down),
+            Ability::Catch => self.game.hunt(down),
+            Ability::Dodge if down && self.flies => self.dodge.press(),
+            Ability::Drop if down => self.game.send(Command::Drop),
+            Ability::Roar if down => self.game.call(),
+            _ => {}
+        }
+    }
+
+    /// Lets go of the keys of all abilities.
+    fn let_go(&mut self) {
+        for (ability, _) in keys::ABILITIES {
+            self.does(ability, false);
+        }
+    }
+
     fn press(&mut self, key: KeyCode) {
         if let Some((_, place)) = keys::PLACES.iter().find(|(code, _)| *code == key) {
             self.go(place);
@@ -222,12 +263,20 @@ impl Playing {
         }
         match key {
             KeyCode::Escape => {
-                self.game.breathe(false);
-                self.game.hunt(false);
+                self.let_go();
                 self.look(false);
             }
-            KeyCode::KeyR => self.game.call(),
-            KeyCode::KeyQ => self.game.send(Command::Drop),
+            KeyCode::KeyO => {
+                self.game.duel();
+                self.game.sounds.toggle(true);
+                self.duel.call(true, self.game.caved());
+            }
+            KeyCode::KeyL => {
+                if self.game.part() {
+                    self.game.sounds.toggle(false);
+                    self.duel.call(false, false);
+                }
+            }
             KeyCode::KeyM | KeyCode::Minus | KeyCode::Equal | KeyCode::NumpadAdd | KeyCode::NumpadSubtract => {
                 let change = match key {
                     KeyCode::KeyM => 0,
@@ -238,7 +287,7 @@ impl Playing {
                 self.game.sounds.toggle(change >= 0);
                 self.say(note);
             }
-            KeyCode::KeyF => {
+            KeyCode::KeyP => {
                 self.eye.free = match self.eye.free {
                     Some(_) => None,
                     None => Some(self.camera_place()),
@@ -383,6 +432,10 @@ impl Playing {
                 burst: fast && wish != Vec3::ZERO,
             });
         }
+        if let Some([right, up]) = self.dodge.follow(&self.held, seconds as f32) {
+            self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up));
+            self.duel.dodges();
+        }
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
@@ -390,26 +443,38 @@ impl Playing {
         // In the air the player flies where they look, so nobody else may turn the camera.
         let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
         let followed = Followed::new(me);
+        let foe = Duel::foe(me, &shown);
+        self.duel.follow(me, foe, seconds as f32);
+        self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
         self.eye.glance(held, &followed, seconds as f32);
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
+        let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
         let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
+        let target = Target::new(me, foe);
+        let size = self.window.inner_size();
+        let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
+        self.arrow.follow(&camera, width / height, target, seconds as f32);
+        let near = target.is_some_and(|target| target.far < 40.0);
+        self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies);
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         // The free camera is for looking at the island.
-        let size = self.window.inner_size();
-        let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
         let island = &self.game.scene.island;
         self.marks.follow(steers, &shown, &camera, width / height, |at| island.hides(camera.eye, at), seconds as f32);
-        let (mut signs, mut words) = self.marks.draw(&camera, [width, height]);
-        self.hotbar.draw([width, height], steers, &self.held, self.cursor, held.is_some());
-        signs.append(&mut self.hotbar.signs);
-        words.append(&mut self.hotbar.lines);
-        words.extend(self.text(&shown));
+        let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
+        let states = steers.map(|me| (me, abilities::states(me, &shown, held, voice)));
+        self.hotbar.follow(states.as_ref(), seconds as f32);
+        self.hotbar.draw([width, height], states.as_ref(), &self.held, self.cursor, held.is_some());
+        let arrow = self.arrow.draw([width, height]);
+        signs.extend(self.hotbar.signs.drain(..).chain(arrow.0));
+        let tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
+        text.append(&mut self.hotbar.lines);
+        text.extend(self.text(&shown));
         self.window.pre_present_notify();
         let frame = Frame {
             camera,
@@ -421,9 +486,9 @@ impl Playing {
             fires: &fires,
             burns: Some(&self.game.burns),
             signs: &signs,
-            text: &words,
+            text: &text,
         };
-        self.renderer.draw_with_tiles(&frame, &self.hotbar.tiles);
+        self.renderer.draw_with_tiles(&frame, &tiles);
     }
 
     fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {
@@ -460,6 +525,11 @@ impl Playing {
                 add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
                 let [stamina, fire, fed, water] = [dragon.reserve, dragon.fuel, dragon.fed, dragon.water].map(|share| share * 100.0);
                 add(format!("stamina {stamina:.0}%, fire {fire:.0}%, food {fed:.0}%, water {water:.0}%"), WHITE);
+                if let Some(foe) = Duel::foe(Some(dragon), shown) {
+                    let far = foe.pose.position.distance(p);
+                    let [own, other] = [dragon, foe].map(|dragon| dragon.fight.life * 100.0);
+                    add(format!("life {own:.0}%, opponent {other:.0}%, {far:.0} m away"), WHITE);
+                }
             }
         }
         if self.help {
@@ -471,6 +541,7 @@ impl Playing {
         let size = self.window.inner_size();
         if self.eye.free.is_none() {
             lines.extend(self.hints.lines([size.width as f32, size.height as f32], self.hotbar.top));
+            lines.extend(self.duel.lines([size.width as f32, size.height as f32], self.hotbar.top));
         }
         lines
     }

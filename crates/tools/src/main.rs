@@ -2,6 +2,7 @@
 
 mod animals;
 mod blocks;
+mod duels;
 mod film;
 mod flowers;
 mod island;
@@ -39,6 +40,11 @@ cargo run --release -p tools -- <what>
                     plus is above the ground. name=flight,0.35 is a place on the flight of speed
   film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
                     reflexes among the scenes lets it fly on those, and not on key poses
+  duels             lets the minds of opponents fight each other many times, and counts what happens.
+                    With the word circles, the first of each pair only flies in circles. With words
+                    such as turns=5 it tries other numbers than those in assets/data/minds.ron.
+                    trace [pair] [number] shows one of these fights, twice a second.
+                    film <folder> [pair] [number] [blows] takes pictures of the blows in it
   speed [slower]    flies around the island and measures what each pass costs. With a number, it
                     shows how the drawing scale holds 60 frames on a card so many times slower
   speed hours       flies once for each hour of the day
@@ -76,6 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Some(slower) => speed::pace(slower.parse()?),
             None => speed::measure(),
         },
+        Some("duels") => duels::run(&words.collect::<Vec<_>>()),
         Some("pops") => pops::find(words.next().map(PathBuf::from).as_deref()),
         Some("film") => {
             let folder = PathBuf::from(words.next().unwrap_or("target/film".into()));

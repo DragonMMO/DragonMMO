@@ -186,7 +186,7 @@ fn ticks(left: f32) -> f32 {
 
 /// The speed-up that gets something to a place in `left` seconds with a certain speed, with the least effort.
 /// In the last few ticks only the place counts.
-fn arrive(from: Vec3, speed: Vec3, to: Vec3, with: Vec3, left: f32) -> Vec3 {
+pub(crate) fn arrive(from: Vec3, speed: Vec3, to: Vec3, with: Vec3, left: f32) -> Vec3 {
     let (n, dt) = (ticks(left), TICK as f32);
     if n < 4.0 {
         return (to - from - speed * (n * dt)) * (2.0 / (dt * dt * n * (n + 1.0)));
@@ -205,7 +205,7 @@ pub fn bitten() -> Vec3A {
 }
 
 /// The same from the position of the dragon.
-fn mouth(anatomy: &Anatomy, places: &Places) -> Vec3A {
+pub(crate) fn mouth(anatomy: &Anatomy, places: &Places) -> Vec3A {
     places.point(SKULL, (bitten() - ROOT) * anatomy.size - anatomy.hinges[SKULL].at)
 }
 
@@ -744,7 +744,7 @@ impl Dragon {
     }
 
     /// The place closest to this one that the jaws can reach, and how far that is from it.
-    fn within(&self, anatomy: &Anatomy, places: &Places, to: Vec3) -> (Vec3, f32) {
+    pub(crate) fn within(&self, anatomy: &Anatomy, places: &Places, to: Vec3) -> (Vec3, f32) {
         let neck = Vec3::from(places.turn[CHEST].transpose() * (places.at[NECK] - places.at[CHEST]));
         let line = to - neck;
         let far = line.length().clamp(NECKS[1] * anatomy.size, NECKS[0] * anatomy.size);
@@ -854,7 +854,9 @@ impl Dragon {
             let moves = (SKULL - 6..=SKULL).map(|i| places.axis[i].cross(mouth(anatomy, &places) - places.at[i]) * self.rates[i]);
             [here, Vec3::from(back * moves.sum::<Vec3A>())]
         });
+        let fights = self.fight.jaws(anatomy, at, speed, here);
         let pull = match (self.grasp.jobs[2], offered) {
+            (Job::Free, None) if fights.is_some() => fights.unwrap_or_default(),
             (Job::Reach { to, with, left }, _) if left > 0.0 => arrive(at, speed, to, with, left),
             (Job::Reach { .. }, _) => -speed * (4.0 / pace),
             (Job::Free, Some((leg, left))) => {

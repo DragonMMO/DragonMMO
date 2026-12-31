@@ -16,6 +16,7 @@ pub mod pilot;
 pub mod pose;
 pub mod poses;
 pub mod soar;
+pub mod strike;
 pub mod tread;
 pub mod tree;
 
@@ -28,3 +29,4 @@ pub use pilot::Steer;
 pub use pose::Pose;
 pub use poses::Poses;
 pub use soar::Style;
+pub use strike::{Fight, Intent, Mark, Part};

@@ -6,12 +6,10 @@ use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
 use super::burn::Fire;
-use super::{Body, Breath, Clock, Hunt, Id, Needs, NextId, Pilot, Sheep, Simulation, Wish};
+use super::{Body, Breath, Clock, Fighter, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 13;
-/// The matching flight state before hydration was added.
-const WITHOUT_WATER: u32 = 12;
+const VERSION: u32 = 14;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -24,7 +22,7 @@ pub struct Save {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-struct Dragon<N = Needs> {
+struct Dragon {
     id: EntityId,
     pilot: Option<PlayerId>,
     wish: Steer,
@@ -33,7 +31,9 @@ struct Dragon<N = Needs> {
     style: Style,
     breath: Breath,
     hunt: Hunt,
-    needs: N,
+    needs: Needs,
+    fighter: Fighter,
+    mind: Option<Rival>,
 }
 
 #[derive(Debug)]
@@ -59,21 +59,23 @@ impl Save {
         postcard::to_stdvec(self).expect("a save has nothing that can't be written")
     }
 
+    /// For tests: the first dragon is behind the second one, which has no mind and glides on. It is faster by so
+    /// many metres per second.
+    #[doc(hidden)]
+    pub fn place_behind(&mut self, faster: f32) {
+        let [first, second, ..] = &mut self.dragons[..] else { return };
+        let (anatomy, ahead, turn) = (Anatomy::new(second.mass), second.state.ahead(), second.state.turn);
+        // However it came, it has the speed of a long glide now.
+        let velocity = ahead * flight::pilot::CRUISE * flight::pilot::unit(&anatomy);
+        second.state = flight::Dragon::flying(second.state.position, velocity, turn);
+        let behind = ahead * (6.0 * anatomy.size + 1.2 * faster);
+        first.state = flight::Dragon::flying(second.state.position - behind.as_dvec3(), velocity + ahead * faster, turn);
+        second.wish = Steer { aim: ahead, ahead: 1.0, ..Steer::default() };
+        second.mind = None;
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SaveError> {
         let (version, _) = postcard::take_from_bytes::<u32>(bytes).map_err(|_| SaveError::Damaged)?;
-        if version == WITHOUT_WATER {
-            // The only field of Needs was the full belly. Keep the rest of the save intact.
-            type Previous = (u32, Clock, u64, Vec<Dragon<f32>>, Vec<(EntityId, Sheep)>, Fire);
-            let (_, clock, next, old, sheep, fire): Previous = postcard::from_bytes(bytes).map_err(|_| SaveError::Damaged)?;
-            let dragons = old
-                .into_iter()
-                .map(|dragon| {
-                    let Dragon { id, pilot, wish, mass, state, style, breath, hunt, needs: fed } = dragon;
-                    Dragon { id, pilot, wish, mass, state, style, breath, hunt, needs: Needs { fed, water: 1.0 } }
-                })
-                .collect();
-            return Ok(Self { version: VERSION, clock, next, dragons, sheep, fire });
-        }
         if version != VERSION {
             return Err(SaveError::Version(version));
         }
@@ -83,10 +85,10 @@ impl Save {
 
 impl Simulation {
     pub fn save(&mut self) -> Save {
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, &Breath, &Hunt, &Needs)>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, (&Breath, &Hunt, &Needs), &Fighter, Option<&Rival>)>();
         let mut dragons: Vec<Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, wish, body, breath, hunt, needs)| Dragon {
+            .map(|(id, pilot, wish, body, (breath, hunt, needs), fighter, mind)| Dragon {
                 id: id.0,
                 pilot: pilot.map(|pilot| pilot.0),
                 wish: wish.0,
@@ -96,6 +98,8 @@ impl Simulation {
                 breath: breath.clone(),
                 hunt: hunt.clone(),
                 needs: needs.clone(),
+                fighter: fighter.clone(),
+                mind: mind.cloned(),
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
@@ -118,43 +122,17 @@ impl Simulation {
         self.world.insert_resource(save.fire.clone());
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
-            let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone());
+            let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone(), dragon.fighter.clone());
             let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, own));
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
+            }
+            if let Some(mind) = &dragon.mind {
+                new.insert(mind.clone());
             }
         }
         for (id, sheep) in &save.sheep {
             self.world.spawn((Id(*id), sheep.clone()));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use dragon_core::glam::{DVec3, Quat, Vec3};
-
-    #[test]
-    fn migrating_keeps_each_dragons_food_and_starts_it_hydrated() {
-        let old = |id, fed| Dragon {
-            id: EntityId(id),
-            pilot: None,
-            wish: Steer::default(),
-            mass: 625.0,
-            state: flight::Dragon::flying(DVec3::Y, Vec3::X, Quat::IDENTITY),
-            style: Style::default(),
-            breath: Breath::default(),
-            hunt: Hunt::default(),
-            needs: fed,
-        };
-        let dragons = [old(1, 0.2_f32), old(2, 0.7_f32)];
-        let world =
-            (WITHOUT_WATER, Clock { tick: 10, hour: 13.0 }, 3u64, dragons.as_slice(), Vec::<(EntityId, Sheep)>::new(), Fire::default());
-        let bytes = postcard::to_stdvec(&world).unwrap();
-        let save = Save::from_bytes(&bytes).unwrap();
-        assert_eq!(save.dragons[0].needs, Needs { fed: 0.2, water: 1.0 });
-        assert_eq!(save.dragons[1].needs, Needs { fed: 0.7, water: 1.0 });
-        assert_eq!(save, Save::from_bytes(&save.to_bytes()).unwrap());
     }
 }

@@ -77,7 +77,7 @@ F1 shows all keys. These help most while you work:
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
 | F2 | Low, Medium, High |
-| F, and 1 to 8 | Free camera, and places on the island |
+| P, and 1 to 8 | Free camera, and places on the island |
 | [ and ], T and G | Age, and hour of the day |
 
 ## Tools
