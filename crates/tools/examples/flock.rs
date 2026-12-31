@@ -91,7 +91,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         let mut shown = both.iter().zip(&mut motions).map(|(sheep, motion)| {
             let shown = rigs.of(sheep.kind).show(sheep, motion, TICK as f32, None, floor);
-            render::Animal { id: shown.id, at: shown.at, young: shown.young, female: shown.female, toasted, bones: shown.bones }
+            render::Animal {
+                id: shown.id,
+                at: shown.at,
+                young: shown.young,
+                female: shown.female,
+                dress: None,
+                toasted,
+                bones: shown.bones,
+            }
         });
         let (own, ewe) = (shown.next().ok_or("nobody")?, shown.next().ok_or("no ewe")?);
         let (sheep, deer) = if kind == Kind::Deer { (vec![ewe], vec![own]) } else { (vec![own, ewe], vec![]) };

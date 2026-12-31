@@ -4,20 +4,22 @@
 //! corners of the full model, so every shape uses the same ones and only has fewer triangles.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use glam::{DMat3, DVec3, Vec3};
 use world::skin::{Part, Skin};
 
 /// Adds parts with about so many triangles for each level. The more `bends` is, the longer edges stay whose ends
 /// follow different bones: they may be flat at rest and not in a pose.
-pub fn add(skin: &mut Skin, levels: &[usize], bends: f64) {
+///
+/// `forms` are more shapes of the same corners that must not suffer, such as one with all horns that there are.
+pub fn add(skin: &mut Skin, levels: &[usize], bends: f64, forms: &[Vec<Vec3>]) {
     if levels.is_empty() {
         return;
     }
     // A place where two materials meet has a corner for each, as one on a seam has, so nothing tears there.
     let materials: Vec<u32> = skin.parts.iter().flat_map(|part| std::iter::repeat_n(part.material, part.count as usize / 3)).collect();
-    let mut mesh = Mesh::new(skin, bends);
+    let mut mesh = Mesh::new(skin, bends, forms);
     assert_eq!(materials.len(), mesh.triangles.len(), "parts follow each other");
     for &triangles in levels {
         mesh.shrink(triangles);
@@ -58,9 +60,11 @@ impl Planes {
 struct Mesh {
     /// The place of each corner.
     place: Vec<u32>,
-    /// Where each place is on a male, a female and a young one.
-    at: Vec<[DVec3; 3]>,
-    planes: Vec<[Planes; 3]>,
+    /// How many shapes there are: a male, a female, a young one, and whatever else counts.
+    shapes: usize,
+    /// Where each place is on each of them, one shape after the other for each place.
+    at: Vec<DVec3>,
+    planes: Vec<Planes>,
     /// Corners. `None` for those that are gone.
     triangles: Vec<Option<[u32; 3]>>,
     /// The triangles around each place, also some that are gone.
@@ -74,26 +78,32 @@ struct Mesh {
 }
 
 impl Mesh {
-    fn new(skin: &Skin, bends: f64) -> Self {
+    fn new(skin: &Skin, bends: f64, forms: &[Vec<Vec3>]) -> Self {
+        let all = 3 + forms.len();
+        // Horns that no known animal has are a point there, so their corners only have places in the other forms.
+        let grown: HashSet<u32> = skin.varied.iter().flat_map(|varied| varied.grain.iter().map(|grain| grain.corner)).collect();
         let mut places = HashMap::new();
         let mut at = Vec::new();
         let mut bones = Vec::new();
         let mut place = Vec::new();
-        for ((male, female), young) in skin.corners.iter().zip(&skin.female).zip(&skin.young) {
-            let shapes = [male.position, female.position, young.position];
+        for (i, ((male, female), young)) in skin.corners.iter().zip(&skin.female).zip(&skin.young).enumerate() {
+            let known = [male.position, female.position, young.position].into_iter().map(Vec3::from);
+            let shapes: Vec<Vec3> = known.chain(forms.iter().map(|form| form[i])).collect();
             // Without a sum, 0 and -0 would be two places.
-            let key = shapes.map(|p| p.map(|x| (x + 0.0).to_bits()));
+            let own = if grown.contains(&(i as u32)) { all } else { 3 };
+            let key: Vec<[u32; 3]> = shapes[..own].iter().map(|p| p.to_array().map(|x| (x + 0.0).to_bits())).collect();
             place.push(*places.entry(key).or_insert_with(|| {
-                at.push(shapes.map(|p| Vec3::from(p).as_dvec3()));
+                at.extend(shapes.iter().map(|p| p.as_dvec3()));
                 bones.push([0, 1, 2, 3].map(|i| (male.bones[i], f32::from(male.weights[i]) / 255.0)));
-                at.len() as u32 - 1
+                bones.len() as u32 - 1
             }));
         }
         let mut mesh = Self {
             place,
+            shapes: all,
             planes: vec![Default::default(); at.len()],
-            around: vec![Vec::new(); at.len()],
-            changes: vec![0; at.len()],
+            around: vec![Vec::new(); bones.len()],
+            changes: vec![0; bones.len()],
             at,
             bones,
             bends,
@@ -107,25 +117,34 @@ impl Mesh {
                 let (a, b) = (places[k], places[(k + 1) % 3]);
                 edges.entry([a.min(b), a.max(b)]).or_insert((i as u32, 0)).1 += 1;
             }
-            for shape in 0..3 {
+            for shape in 0..all {
                 let area = mesh.area(places, shape);
-                let planes = Planes::new(area.normalize_or_zero(), mesh.at[places[0] as usize][shape], area.length());
-                places.iter().for_each(|&place| mesh.planes[place as usize][shape].add(&planes));
+                let planes = Planes::new(area.normalize_or_zero(), mesh.at(places[0], shape), area.length());
+                places.iter().for_each(|&place| mesh.planes[place as usize * all + shape].add(&planes));
             }
         }
         // A plane that stands on each open edge keeps the edge in its place.
         for ([a, b], (triangle, count)) in edges {
             if count == 1 {
                 let places = mesh.places(triangle).expect("nothing is gone yet");
-                for shape in 0..3 {
-                    let [p, q] = [a, b].map(|place| mesh.at[place as usize][shape]);
+                for shape in 0..all {
+                    let [p, q] = [a, b].map(|place| mesh.at(place, shape));
                     let normal = mesh.area(places, shape).cross(q - p).normalize_or_zero();
                     let planes = Planes::new(normal, p, (q - p).length_squared() * 10.0);
-                    [a, b].iter().for_each(|&place| mesh.planes[place as usize][shape].add(&planes));
+                    [a, b].iter().for_each(|&place| mesh.planes[place as usize * all + shape].add(&planes));
                 }
             }
         }
         mesh
+    }
+
+    fn at(&self, place: u32, shape: usize) -> DVec3 {
+        self.at[place as usize * self.shapes + shape]
+    }
+
+    /// Those of a place, one for each shape.
+    fn of<'a, T>(&self, all: &'a [T], place: u32) -> &'a [T] {
+        &all[place as usize * self.shapes..][..self.shapes]
     }
 
     fn places(&self, triangle: u32) -> Option<[u32; 3]> {
@@ -134,14 +153,13 @@ impl Mesh {
 
     /// The normal of a triangle, as long as twice its area.
     fn area(&self, places: [u32; 3], shape: usize) -> DVec3 {
-        let [a, b, c] = places.map(|place| self.at[place as usize][shape]);
+        let [a, b, c] = places.map(|place| self.at(place, shape));
         (b - a).cross(c - a)
     }
 
     fn cost(&self, from: u32, to: u32) -> f64 {
-        let at = self.at[to as usize];
-        let both = self.planes[from as usize].iter().zip(&self.planes[to as usize]).zip(at);
-        both.map(|((a, b), at)| a.far(at) + b.far(at)).sum::<f64>().max(0.0) + self.bent(from, to)
+        let both = self.of(&self.planes, from).iter().zip(self.of(&self.planes, to)).zip(self.of(&self.at, to));
+        both.map(|((a, b), at)| a.far(*at) + b.far(*at)).sum::<f64>().max(0.0) + self.bent(from, to)
     }
 
     /// What it costs that both ends of an edge follow different bones.
@@ -153,13 +171,13 @@ impl Mesh {
         let share = |of: &[(u8, f32); 4], bone: u8| of.iter().filter(|(own, _)| *own == bone).map(|(_, much)| much).sum::<f32>();
         // From 0 to 1, if none of the bones is the same.
         let apart = 1.0 - a.iter().map(|&(bone, much)| much.min(share(b, bone))).sum::<f32>();
-        let far = self.at[from as usize][0].distance(self.at[to as usize][0]) * f64::from(apart.max(0.0)) * self.bends;
+        let far = self.at(from, 0).distance(self.at(to, 0)) * f64::from(apart.max(0.0)) * self.bends;
         far * far * self.weight(from)
     }
 
     /// The triangles that count for a place.
     fn weight(&self, place: u32) -> f64 {
-        self.planes[place as usize].iter().map(|planes| planes.a.x_axis.x + planes.a.y_axis.y + planes.a.z_axis.z).sum()
+        self.of(&self.planes, place).iter().map(|planes| planes.a.x_axis.x + planes.a.y_axis.y + planes.a.z_axis.z).sum()
     }
 
     /// The corners that `from` has now and those of `to` that take their place, if the edge between them can shrink
@@ -199,8 +217,12 @@ impl Mesh {
         for (corner, places) in stay {
             // This side of the seam has no corner there.
             swaps.iter().find(|swap| swap.0 == corner)?;
-            for shape in 0..3 {
+            for shape in 0..self.shapes {
                 let before = self.area(places, shape);
+                // Horns that this shape doesn't have are only a point there.
+                if before.length_squared() < 1e-16 {
+                    continue;
+                }
                 let after = self.area(places.map(|place| if place == from { to } else { place }), shape);
                 if before.dot(after) < 0.25 * before.length() * after.length() || after.length_squared() < 1e-16 {
                     return None;
@@ -213,7 +235,7 @@ impl Mesh {
     fn shrink(&mut self, triangles: usize) {
         let mut left = self.triangles.iter().flatten().count();
         let mut plans = BinaryHeap::new();
-        for from in 0..self.at.len() as u32 {
+        for from in 0..self.around.len() as u32 {
             self.weigh(from, &mut plans);
         }
         while left > triangles {
@@ -233,8 +255,8 @@ impl Mesh {
                 self.triangles[triangle as usize] = Some(corners.map(swapped));
                 self.around[to as usize].push(triangle);
             }
-            let planes = self.planes[from as usize];
-            self.planes[to as usize].iter_mut().zip(&planes).for_each(|(own, new)| own.add(new));
+            let planes = self.of(&self.planes, from).to_vec();
+            self.planes[to as usize * self.shapes..].iter_mut().zip(&planes).for_each(|(own, new)| own.add(new));
             self.changes[from as usize] += 1;
             self.changes[to as usize] += 1;
             let mut near: Vec<u32> = self.around[to as usize].iter().filter_map(|&triangle| self.places(triangle)).flatten().collect();
@@ -305,7 +327,7 @@ mod tests {
     fn a_ball_stays_a_closed_ball() {
         let mut skin = ball(48, 24);
         let full = skin.indices.len();
-        add(&mut skin, &[800, 200], 0.0);
+        add(&mut skin, &[800, 200], 0.0, &[]);
         assert_eq!(skin.parts.len(), 3);
         for part in &skin.parts[1..] {
             let indices = &skin.indices[part.first as usize..][..part.count as usize];

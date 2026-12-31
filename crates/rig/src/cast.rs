@@ -10,7 +10,9 @@ use flight::anatomy::{ARM, Anatomy, BODIES, HAND, HEAD, LEGS, NECK, ROOT, SPINE,
 use flight::pose::{Pose, Step};
 use flight::poses::Key;
 use flight::soar::RAISED;
+use looks::{Dress, Look, Wardrobe};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use world::island::Island;
 
 use crate::{Motion, Rig};
@@ -66,6 +68,8 @@ pub struct Shown {
     pub at: DVec3,
     pub young: f32,
     pub female: bool,
+    /// The shape and the colours of a dragon.
+    pub dress: Option<Arc<Dress>>,
     /// 0 is raw, 1 well done and 2 burnt.
     pub toasted: f32,
     pub bones: Vec<Affine3A>,
@@ -76,6 +80,7 @@ struct Part {
     anatomy: Anatomy,
     pose: Pose,
     motion: Motion,
+    look: Option<Look>,
 }
 
 /// All of them.
@@ -86,26 +91,32 @@ impl Cast {
         let part = |actor: Actor| {
             let anatomy = Anatomy::new(actor.mass);
             let pose = actor.stance.pose(&anatomy, actor.size, |p| island.floor(p));
-            Part { actor, anatomy, pose, motion: Motion::default() }
+            Part { actor, anatomy, pose, motion: Motion::default(), look: None }
         };
         Self(actors.into_iter().map(part).collect())
     }
 
     /// How they look some seconds after the last time. There are none if the eye is too far away.
-    pub fn show(&mut self, rig: &Rig, eye: DVec3, seconds: f32) -> Vec<Shown> {
+    pub fn show(&mut self, rig: &Rig, wardrobe: &mut Wardrobe, eye: DVec3, seconds: f32) -> Vec<Shown> {
         if self.0.first().is_none_or(|part| part.pose.position.distance(eye) > SEEN) {
             return Vec::new();
         }
-        let show = |(i, part): (usize, &mut Part)| {
-            let Part { actor, anatomy, pose, motion } = part;
+        for part in &mut self.0 {
+            let hers = || wardrobe.catalogue().known("hers").unwrap_or_default();
+            part.look = part.look.or_else(|| Some(if part.actor.female { hers() } else { Look::default() }));
+        }
+        let looks: Vec<_> = self.0.iter().map(|part| (part.look.unwrap_or_default(), part.anatomy.young())).collect();
+        let show = |((i, part), dress): ((usize, &mut Part), Arc<Dress>)| {
+            let Part { actor, anatomy, pose, motion, .. } = part;
             motion.call(actor.stance.mouth);
-            let mut bones = rig.bones(anatomy, actor.female, pose, motion, seconds);
+            let mut bones = rig.bones(anatomy, &dress.figure, pose, motion, seconds);
             let smaller = Affine3A::from_scale(Vec3::splat(actor.size));
             bones.iter_mut().for_each(|bone| *bone = smaller * *bone);
             // The simulation counts its dragons from below.
-            Shown { id: u64::MAX - i as u64, at: pose.position, young: anatomy.young(), female: actor.female, toasted: 0.0, bones }
+            let (id, young) = (u64::MAX - i as u64, anatomy.young());
+            Shown { id, at: pose.position, young, female: actor.female, dress: Some(dress), toasted: 0.0, bones }
         };
-        self.0.iter_mut().enumerate().map(show).collect()
+        self.0.iter_mut().enumerate().zip(wardrobe.dress(&looks)).map(show).collect()
     }
 }
 

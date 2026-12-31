@@ -322,7 +322,10 @@ fn main() -> Result<()> {
     let weather: Weather = world::read_text("assets/data/weather.ron")?;
     let actors: Vec<Actor> = world::read_text("assets/data/lookout.ron")?;
     let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
-    let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
+    let skin = Skin::load("assets/models/dragon.skin")?;
+    let rig = Rig::new(&skin.bones)?;
+    let mut wardrobe = looks::Wardrobe::new(&skin, world::read_text("assets/data/looks.ron")?)?;
+    let hers = wardrobe.catalogue().known("hers").unwrap_or_default();
     let settings = render::Settings { budget: 0., shadows: 4096, cloud_steps: 72, ..render::Quality::High.into() };
     let mut renderer = Renderer::for_pictures([width, height], Path::new("assets"), &scene, settings)?;
     for shot in shots {
@@ -419,7 +422,9 @@ fn main() -> Result<()> {
                     body.soar(&player.anatomy, &poses, &place, &goal);
                     body.pose()
                 };
-                let mut bones = rig.bones(&player.anatomy, actor.female, &pose, &mut player.motion, DT);
+                let look = if actor.female { hers } else { Default::default() };
+                let dress = wardrobe.dress(&[(look, player.anatomy.young())]).remove(0);
+                let mut bones = rig.bones(&player.anatomy, &dress.figure, &pose, &mut player.motion, DT);
                 if ground {
                     let scale = Affine3A::from_scale(Vec3::splat(actor.size));
                     for bone in &mut bones {
@@ -448,6 +453,7 @@ fn main() -> Result<()> {
                         fed: 1.,
                         water: 1.,
                         style: flight::Style::Poses,
+                        look,
                     };
                     camera = eye.look(&eye::Followed::new(Some(&dragon)), island, 1. / 60.);
                 }
@@ -463,6 +469,7 @@ fn main() -> Result<()> {
                     at: pose.position,
                     young: player.anatomy.young(),
                     female: actor.female,
+                    dress: Some(dress),
                     toasted: 0.0,
                     bones,
                 });

@@ -249,6 +249,7 @@ impl Rig {
             at: sheep.position + shift.as_dvec3(),
             young: f32::from(sheep.kind == Kind::Lamb),
             female: sheep.kind == Kind::Ewe,
+            dress: None,
             toasted: sheep.toasted,
             bones: self.bones(sheep, motion, seconds, ground),
         }

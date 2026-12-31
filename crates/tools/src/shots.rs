@@ -8,6 +8,7 @@ use std::sync::Arc;
 use dragon_core::{EntityId, TICK};
 use flight::Mind;
 use glam::DVec3;
+use looks::Wardrobe;
 use protocol::Sheep;
 use protocol::sheep::Kind;
 use render::{Camera, Frame, Renderer, Scene, Settings};
@@ -25,6 +26,12 @@ pub fn scene() -> std::io::Result<Scene> {
     let island = Island::load(Path::new("assets/island"))?;
     let nature = world::read_text("assets/data/nature.ron")?;
     Ok(Scene { island: Arc::new(island), nature: Arc::new(nature) })
+}
+
+/// What dragons need to be drawn.
+pub fn dragons() -> Result<(Rig, Wardrobe), Box<dyn Error>> {
+    let skin = Skin::load("assets/models/dragon.skin")?;
+    Ok((Rig::new(&skin.bones)?, Wardrobe::new(&skin, world::read_text("assets/data/looks.ron")?)?))
 }
 
 /// A camera and an hour. `what` is `lookout`, a place of the island, `flight` with a share of the way
@@ -54,8 +61,8 @@ fn spot(island: &Island, what: &str) -> Result<(Camera, Option<f32>), Box<dyn Er
 
 /// One of the family at the lookout or of a flock, as the renderer wants it.
 pub fn drawn(shown: Shown) -> render::Animal {
-    let Shown { id, at, young, female, toasted, bones } = shown;
-    render::Animal { id, at, young, female, toasted, bones }
+    let Shown { id, at, young, female, dress, toasted, bones } = shown;
+    render::Animal { id, at, young, female, dress, toasted, bones }
 }
 
 /// The same for what flies up from a hit.
@@ -127,7 +134,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
     let weather: Weather = world::read_text("assets/data/weather.ron")?;
     let mut renderer = Renderer::for_pictures(size, Path::new("assets"), &scene, settings)?;
     println!("{}, ready after {:.1} s", renderer.card(), start.elapsed().as_secs_f32());
-    let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
+    let (rig, mut wardrobe) = dragons()?;
     let mut flocks = Flocks::new(&scene)?;
     let mut cast = Cast::new(world::read_text("assets/data/lookout.ron")?, &scene.island);
     let mut time = 100.0;
@@ -138,7 +145,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
         for _ in 0..72 {
             time += 1.0 / 60.0;
             let hour = hour.unwrap_or(weather.hour);
-            let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
+            let dragons: Vec<_> = cast.show(&rig, &mut wardrobe, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
             let [sheep, deer, trout] = flocks.show(&scene.island, camera.eye, time);
             renderer.rings(&flocks.rings);
             renderer.draw(&Frame {

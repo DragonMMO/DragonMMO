@@ -348,6 +348,10 @@ impl Playing {
                     self.say(format!("{mass:.0} kg"));
                 }
             }
+            KeyCode::F8 => {
+                self.game.send(Command::SetLook(None));
+                self.game.sounds.toggle(true);
+            }
             KeyCode::F1 => {
                 self.help = !self.help;
                 self.game.sounds.toggle(self.help);

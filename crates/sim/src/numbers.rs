@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 
 use flight::Poses;
+use looks::Catalogue;
 use world::read_text;
 use world::wind::Weather;
 
@@ -25,12 +26,14 @@ pub struct Numbers {
     pub diet: Diet,
     pub rules: Rules,
     pub minds: Minds,
+    pub looks: Catalogue,
 }
 
 impl Numbers {
     /// From the folder `assets/data`.
     pub fn read(data: &Path) -> io::Result<Self> {
         let poses: Poses = read_text(data.join("poses.ron"))?;
+        let looks: Catalogue = read_text(data.join("looks.ron"))?;
         Ok(Self {
             weather: read_text(data.join("weather.ron"))?,
             poses: poses.check().map_err(io::Error::other)?,
@@ -42,6 +45,7 @@ impl Numbers {
             diet: read_text(data.join("needs.ron"))?,
             rules: read_text(data.join("combat.ron"))?,
             minds: read_text(data.join("minds.ron"))?,
+            looks: looks.check().map_err(|error| io::Error::other(format!("looks.ron: {error}")))?,
         })
     }
 }

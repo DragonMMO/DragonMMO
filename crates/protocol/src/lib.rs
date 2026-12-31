@@ -13,6 +13,7 @@ use dragon_core::{EntityId, PlayerId};
 use flight::anatomy::{GRAVITY, size_of};
 use flight::helm::glides;
 pub use flight::{Limb, Mode, Pose, Steer, Style, Touch};
+use looks::Look;
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
@@ -53,6 +54,8 @@ pub enum Command {
     SetMass(f32),
     /// For testing only: what moves it in the air.
     SetStyle(Style),
+    /// For testing only: looks like this one, or like any other.
+    SetLook(Option<Look>),
 }
 
 /// A command and who sent it.
@@ -120,6 +123,8 @@ pub struct Dragon {
     pub fight: Fight,
     /// What moves it in the air.
     pub style: Style,
+    /// What it looks like, in all its traits.
+    pub look: Look,
 }
 
 impl Dragon {
@@ -242,6 +247,7 @@ mod tests {
                 water: 1.0,
                 fight: Fight::default(),
                 style: Style::Poses,
+                look: Look::default(),
             }],
             sheep: vec![Sheep {
                 id: EntityId(8),

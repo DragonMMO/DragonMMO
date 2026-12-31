@@ -29,6 +29,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::pilot::{CRUISE, unit};
 use flight::{Anatomy, Dragon, Mind, Mode, Poses, Steer, Style};
+use looks::{Catalogue, Look};
 use protocol::{Command, Order, Snapshot};
 use serde::{Deserialize, Serialize};
 use world::burns::Burns;
@@ -86,6 +87,14 @@ struct Clock {
 #[derive(Resource)]
 struct Sky(Weather);
 
+/// What each trait of a dragon means, and what chance makes of them, from `assets/data/looks.ron`.
+#[derive(Resource)]
+struct Kinds(Catalogue);
+
+/// What chance starts from in this world.
+#[derive(Clone, Copy, Resource)]
+struct Seed(u64);
+
 /// The next number for something new.
 #[derive(Resource)]
 struct NextId(u64);
@@ -108,6 +117,10 @@ struct Body {
     style: Style,
 }
 
+/// What it looks like. That never changes while it lives.
+#[derive(Component)]
+struct Traits(Look);
+
 pub struct Simulation {
     world: World,
     schedule: Schedule,
@@ -120,6 +133,7 @@ impl Simulation {
         world.insert_resource(Clock { tick: 0, hour: numbers.weather.hour.into() });
         world.insert_resource(reflexes);
         world.insert_resource(NextId(1));
+        world.insert_resource(Seed(0));
         world.insert_resource(burn::Fire::default());
         world.insert_resource(Fireballs::default());
         world.insert_resource(Waters::default());
@@ -134,6 +148,18 @@ impl Simulation {
         simulation
     }
 
+    /// Gives this world its own luck. Dragons of another world look different.
+    pub fn seed(&mut self, seed: u64) {
+        self.world.insert_resource(Seed(seed));
+    }
+
+    /// The look of a new dragon. The same world always gives it the same one, whatever happened before.
+    fn chance(&self, id: EntityId, turn: u64) -> Look {
+        let seed = self.world.resource::<Seed>().0;
+        let own = seed.rotate_left(17) ^ id.0.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ turn.wrapping_mul(0xd6e8_feb8_6659_fd93);
+        self.world.resource::<Kinds>().0.any(own)
+    }
+
     /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.
     pub fn alone(mut self) -> Self {
         self.schedule.set_executor(SingleThreadedExecutor::new());
@@ -144,7 +170,7 @@ impl Simulation {
 
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { weather, poses, start, spray, flocks, shoals, hunting, diet, rules, minds } = numbers;
+        let Numbers { weather, poses, start, spray, flocks, shoals, hunting, diet, rules, minds, looks } = numbers;
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
@@ -155,6 +181,7 @@ impl Simulation {
         self.world.insert_resource(diet);
         self.world.insert_resource::<Rules>(rules);
         self.world.insert_resource::<Minds>(minds);
+        self.world.insert_resource(Kinds(looks));
     }
 
     /// Follows the orders and goes one tick on.
@@ -248,6 +275,11 @@ impl Simulation {
                     body.style = *style;
                 }
             }
+            (Command::SetLook(look), Some(own)) => {
+                let id = self.world.get::<Id>(own).map_or(EntityId(0), |id| id.0);
+                let look = look.unwrap_or_else(|| self.chance(id, self.world.resource::<Clock>().tick + 1));
+                self.world.entity_mut(own).insert(Traits(look));
+            }
             (Command::SetHour(hour), _) if hour.is_finite() => {
                 self.world.resource_mut::<Clock>().hour = f64::from(*hour).rem_euclid(24.0);
             }
@@ -263,7 +295,8 @@ impl Simulation {
         let body = Body { anatomy, dragon, style: Style::default() };
         let needs = Needs::new(self.world.resource::<Diet>());
         let own = (Breath::default(), Hunt::default(), needs, Thirst::default(), Fighter::default(), Grip::default());
-        (self.world.spawn((Id(new), Wish::default(), body, own)).id(), new)
+        let traits = Traits(self.chance(new, 0));
+        (self.world.spawn((Id(new), Wish::default(), body, traits, own)).id(), new)
     }
 
     /// Calls an opponent for a dragon, or sends all of them away.
@@ -329,7 +362,7 @@ impl Simulation {
         // Whoever is held shows the same as whoever holds it.
         let mut all = self.world.query::<(&Body, &Grip)>();
         let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&rules, &body.dragon)).collect();
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, (&Body, &Traits), &Breath, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
         let pose = |body: &Body, thirst: &Thirst| {
             let mut pose = body.dragon.pose();
             thirst.drink.show(&mut pose);
@@ -337,7 +370,7 @@ impl Simulation {
         };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
+            .map(|(id, pilot, (body, traits), breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: pose(body, thirst),
@@ -359,6 +392,7 @@ impl Simulation {
                 water: needs.water,
                 fight: fighter.shown(&rules, body, breath, least, grip.shown(id.0, &holds, &rules, &body.dragon)),
                 style: body.style,
+                look: traits.0,
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);

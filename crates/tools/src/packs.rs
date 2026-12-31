@@ -31,6 +31,7 @@ const PACKS: [(&str, &[&str]); 8] = [
             "art/dragon/DragonBaby.glb",
             "art/dragon/DragonFemale.glb",
             "art/dragon/DragonGrowth.glb",
+            "art/dragon/DragonLooks.bin",
             "art/dragon/renders",
             "art/dragon/textures",
         ],

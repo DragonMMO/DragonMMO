@@ -36,7 +36,7 @@ use flight::{Anatomy, Mind};
 use glam::DVec3;
 use protocol::{Command, Order, Steer};
 use render::{Frame, Renderer, Scene};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use sim::{Flocks, Land, Numbers, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
@@ -127,8 +127,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         let dragons: Vec<_> = (shown.dragons.iter())
             .map(|dragon| {
                 let (anatomy, motion) = motions.entry(dragon.id).or_insert_with(|| (Anatomy::new(dragon.mass), Motion::default()));
-                let bones = rig.bones(anatomy, false, &dragon.pose, motion, TICK as f32);
-                render::Animal { id: dragon.id.0, at: dragon.pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }
+                let bones = rig.bones(anatomy, &Figure::default(), &dragon.pose, motion, TICK as f32);
+                render::Animal {
+                    id: dragon.id.0,
+                    at: dragon.pose.position,
+                    young: anatomy.young(),
+                    female: false,
+                    dress: None,
+                    toasted: 0.0,
+                    bones,
+                }
             })
             .collect();
         let size = SIZE.map(|side| side as f32);

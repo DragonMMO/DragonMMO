@@ -11,7 +11,7 @@ use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Fate, Frame, Renderer};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use sim::breath::{Jets, OPEN};
 use sim::splash::Met;
 use sim::{Land, Numbers, Reflexes, Simulation, Spray};
@@ -734,7 +734,7 @@ fn drop(drop: &sim::breath::Drop) -> render::Drop {
 
 /// The fire that a dragon breathes, as the game draws it.
 fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &Spray) -> Vec<render::Fire> {
-    let mouth = dragon.pose.position + rig.lips(anatomy, bones).as_dvec3();
+    let mouth = dragon.pose.position + rig.lips(anatomy, &Figure::default(), bones).as_dvec3();
     let drops = jets.shown(spray, dragon, 0.0, mouth);
     if drops.is_empty() {
         return Vec::new();
@@ -838,7 +838,7 @@ fn flocks(
     let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
     let mut show = |sheep: &protocol::Sheep| {
         let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
-        let held = limb.map(|limb| rig.held(anatomy, bones, &dragon.pose, limb));
+        let held = limb.map(|limb| rig.held(anatomy, &Figure::default(), bones, &dragon.pose, limb));
         shots::drawn(own.of(sheep.kind).show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
     };
     let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
@@ -970,7 +970,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let pose = &dragon.pose;
             motion.call(dragon.breath.length());
             motion.breathe(dragon.breath);
-            let bones = rig.bones(&anatomy, false, pose, &mut motion, 1.0 / 60.0);
+            let bones = rig.bones(&anatomy, &Figure::default(), pose, &mut motion, 1.0 / 60.0);
             rings.pass(snapshot.time);
             if let Some(at) = dragon.wet(&anatomy) {
                 rings.touch(1, at, 0.32 * anatomy.size, 0.6 + 0.4 * pose.gulps[1], snapshot.time);
@@ -1005,7 +1005,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
             let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray);
             let [sheep, deer] = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
-            let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
+            let dragons =
+                [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, dress: None, toasted: 0.0, bones }];
             let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
             let trout: Vec<_> = near
                 .map(|trout| {

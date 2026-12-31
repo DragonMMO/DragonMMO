@@ -46,6 +46,7 @@ const HELP: [&[&str]; 2] = [
         "F5\tread shaders and numbers again",
         "F6, F9\tsave, load",
         "F7\tmove on key poses, or on trained reflexes",
+        "F8\tlook like another dragon",
         "F11\twhole screen",
         "V\twait for the screen",
     ],

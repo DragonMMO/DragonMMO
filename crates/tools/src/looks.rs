@@ -1,0 +1,94 @@
+//! Sheets of dragons that look different, drawn as the game draws them.
+
+use std::error::Error;
+use std::path::Path;
+
+use flight::anatomy::{ADULT, Anatomy};
+use flight::poses::{Key, Poses};
+use glam::{DVec3, Vec3};
+use render::{Camera, Frame, Quality, Renderer};
+use rig::Motion;
+use rig::cast::Stance;
+use world::wind::Weather;
+
+use crate::{picture, shots};
+
+/// The size of each picture on a sheet.
+const SIZE: [u32; 2] = [640, 400];
+
+/// Where the eye is from the dragon, in metres to its right, up and ahead, and the same for what it looks at.
+fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
+    Some(match name {
+        "stands" | "young" => ([-5.9, 1.6, 6.9], [-0.1, -0.2, 0.75]),
+        "side" => ([-8.8, 1.2, -0.6], [0.0, -0.3, -0.6]),
+        "behind" => ([-4.4, 2.9, -6.4], [0.0, -0.35, -0.2]),
+        "above" => ([-1.6, 8.6, -2.4], [0.0, -0.4, -0.5]),
+        "open" => ([-5.6, 9.0, 7.4], [0.0, 0.3, -0.6]),
+        "head" => ([-2.3, 1.75, 5.6], [0.05, 1.0, 3.2]),
+        "neck" => ([-2.8, 2.3, 2.6], [0.0, 0.3, 1.0]),
+        _ => return None,
+    })
+}
+
+/// `what` is a view, and `looks` are names of known looks or numbers that chance starts from.
+pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Error>> {
+    let (eye, at) = view(what).ok_or("the view is stands, side, behind, above, open, head, neck or young")?;
+    let scene = shots::scene()?;
+    let weather: Weather = world::read_text("assets/data/weather.ron")?;
+    let poses: Poses = world::read_text("assets/data/poses.ron")?;
+    let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), &scene, Quality::High.into())?;
+    let (rig, mut wardrobe) = shots::dragons()?;
+    let place = scene.island.place("plateau").ok_or("the plateau is gone")?;
+    let anatomy = Anatomy::new(if what == "young" { flight::anatomy::HATCHLING } else { ADULT });
+    let spread = Key { up: 6.0, back: 0.0, open: 1.0, elbow: 1.0, ..poses.folded };
+    let wings = [if what == "open" { spread } else { poses.folded }; 2];
+    let stance = Stance { at: [place.x, place.z], heading: 0.0, wings, ..Default::default() };
+    let pose = stance.pose(&anatomy, 1.0, |p| scene.island.floor(p));
+    let across = (looks.len() as f32).sqrt().ceil() as usize;
+    let (wide, high) = (SIZE[0] as usize, SIZE[1] as usize);
+    let mut sheet = vec![255u8; across * wide * looks.len().div_ceil(across) * high * 4];
+    let mut time = 100.0;
+    for (i, name) in looks.iter().enumerate() {
+        let look = wardrobe.catalogue().named(name)?;
+        let start = std::time::Instant::now();
+        let dress = wardrobe.dress(&[(look, anatomy.young())]).remove(0);
+        let made = start.elapsed().as_secs_f64() * 1000.0;
+        let mut motion = Motion::default();
+        // The dragon looks north, which is along -z.
+        let real = |[right, up, ahead]: [f32; 3]| pose.position + (Vec3::new(right, up, -ahead) * anatomy.size).as_dvec3();
+        let (eye, to) = (real(eye), real(at));
+        let eye = DVec3::new(eye.x, eye.y.max(scene.island.floor(eye.with_y(1e4)) + 0.4), eye.z);
+        let way = (to - eye).as_vec3().normalize();
+        let camera = Camera { eye, yaw: way.x.atan2(-way.z), pitch: way.y.asin(), roll: 0.0, view: Camera::VIEW };
+        renderer.cut();
+        for _ in 0..40 {
+            time += 1.0 / 60.0;
+            let bones = rig.bones(&anatomy, &dress.figure, &pose, &mut motion, 1.0 / 60.0);
+            let (young, dress) = (anatomy.young(), Some(dress.clone()));
+            let dragon = render::Animal { id: 1, at: pose.position, young, female: false, dress, toasted: 0.0, bones };
+            renderer.draw(&Frame {
+                camera,
+                hour: 15.5,
+                time,
+                weather: &weather,
+                dragons: &[dragon],
+                sheep: &[],
+                deer: &[],
+                trout: &[],
+                fires: &[],
+                burns: None,
+                signs: &[],
+                text: &[],
+            });
+        }
+        let (_, pixels) = renderer.picture();
+        for (y, row) in pixels.chunks_exact(wide * 4).enumerate() {
+            let to = ((i / across * high + y) * across + i % across) * wide * 4;
+            sheet[to..to + wide * 4].copy_from_slice(row);
+        }
+        println!("{name}: made in {made:.1} ms");
+    }
+    picture::write(path, across * wide, looks.len().div_ceil(across) * high, 4, &sheet)?;
+    println!("{}", path.display());
+    Ok(())
+}

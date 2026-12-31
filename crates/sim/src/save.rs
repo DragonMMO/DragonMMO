@@ -3,20 +3,24 @@
 use bevy_ecs::prelude::*;
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Steer, Style};
+use looks::Look;
 use serde::{Deserialize, Serialize};
 
 use super::burn::Fire;
 use super::fireball::Fireballs;
-use super::{Body, Breath, Clock, Fighter, Grip, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Trout, Wish};
+use super::{
+    Body, Breath, Clock, Fighter, Grip, Hunt, Id, Needs, NextId, Pilot, Rival, Seed, Sheep, Simulation, Thirst, Traits, Trout, Wish,
+};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 23;
+const VERSION: u32 = 24;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
     version: u32,
     clock: Clock,
     next: u64,
+    seed: u64,
     dragons: Vec<Dragon>,
     sheep: Vec<(EntityId, Sheep)>,
     trout: Vec<(EntityId, Trout)>,
@@ -32,6 +36,7 @@ struct Dragon {
     mass: f32,
     state: flight::Dragon,
     style: Style,
+    look: Look,
     breath: Breath,
     hunt: Hunt,
     needs: Needs,
@@ -90,17 +95,25 @@ impl Save {
 
 impl Simulation {
     pub fn save(&mut self) -> Save {
-        let mut all =
-            self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, (&Breath, &Hunt, &Needs, &Thirst), (&Fighter, &Grip), Option<&Rival>)>();
+        let mut all = self.world.query::<(
+            &Id,
+            Option<&Pilot>,
+            &Wish,
+            (&Body, &Traits),
+            (&Breath, &Hunt, &Needs, &Thirst),
+            (&Fighter, &Grip),
+            Option<&Rival>,
+        )>();
         let mut dragons: Vec<Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, wish, body, (breath, hunt, needs, thirst), (fighter, grip), mind)| Dragon {
+            .map(|(id, pilot, wish, (body, traits), (breath, hunt, needs, thirst), (fighter, grip), mind)| Dragon {
                 id: id.0,
                 pilot: pilot.map(|pilot| pilot.0),
                 wish: wish.0,
                 mass: body.anatomy.mass,
                 state: body.dragon.clone(),
                 style: body.style,
+                look: traits.0,
                 breath: breath.clone(),
                 hunt: hunt.clone(),
                 needs: needs.clone(),
@@ -117,10 +130,10 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Trout)>();
         let mut trout: Vec<_> = all.iter(&self.world).map(|(id, trout)| (id.0, trout.clone())).collect();
         trout.sort_by_key(|(id, _)| *id);
-        let next = self.world.resource::<NextId>().0;
+        let (next, seed) = (self.world.resource::<NextId>().0, self.world.resource::<Seed>().0);
         let (clock, fire) = (self.world.resource::<Clock>().clone(), self.world.resource::<Fire>().clone());
         let balls = self.world.resource::<Fireballs>().clone();
-        Save { version: VERSION, clock, next, dragons, sheep, trout, balls, fire }
+        Save { version: VERSION, clock, next, seed, dragons, sheep, trout, balls, fire }
     }
 
     /// Puts everything back as it was.
@@ -131,13 +144,14 @@ impl Simulation {
         }
         self.world.insert_resource(save.clock.clone());
         self.world.insert_resource(NextId(save.next));
+        self.world.insert_resource(Seed(save.seed));
         self.world.insert_resource(save.fire.clone());
         self.world.insert_resource(save.balls.clone());
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
             let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone(), dragon.thirst.clone());
             let fights = (dragon.fighter.clone(), dragon.grip.clone());
-            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, own, fights));
+            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, Traits(dragon.look), own, fights));
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
             }

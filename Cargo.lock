@@ -517,6 +517,7 @@ dependencies = [
  "flight",
  "glam 0.34.4",
  "hound",
+ "looks",
  "png",
  "postcard",
  "protocol",
@@ -1345,6 +1346,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "looks"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "dragon_core",
+ "glam 0.34.4",
+ "postcard",
+ "rayon",
+ "ron",
+ "serde",
+ "world",
+]
+
+[[package]]
 name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2057,6 +2072,7 @@ version = "0.1.0"
 dependencies = [
  "dragon_core",
  "flight",
+ "looks",
  "postcard",
  "serde",
  "world",
@@ -2160,6 +2176,7 @@ dependencies = [
  "bytemuck",
  "dragon_core",
  "glam 0.34.4",
+ "looks",
  "png",
  "pollster",
  "raw-window-handle",
@@ -2180,6 +2197,7 @@ version = "0.1.0"
 dependencies = [
  "dragon_core",
  "flight",
+ "looks",
  "protocol",
  "serde",
  "world",
@@ -2357,6 +2375,7 @@ dependencies = [
  "dragon_core",
  "flight",
  "glam 0.34.4",
+ "looks",
  "postcard",
  "protocol",
  "rayon",
@@ -2641,6 +2660,7 @@ dependencies = [
  "flate2",
  "flight",
  "glam 0.34.4",
+ "looks",
  "png",
  "protocol",
  "rayon",
