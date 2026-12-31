@@ -65,7 +65,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Controls, camera and UI | `crates/client` | Controls work, UI is only text |
 | Needs and growth | none yet | Open |
 | Abilities and combat | none yet | Open |
-| Animals and rival dragons | none yet | Open |
+| Animals and rival dragons | `art/sheep`, only models so far | Open |
 | Online play | none yet | After the demo |
 
 ## Run it
@@ -122,6 +122,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |
+| [Sheep model](art/sheep/README.md) | Files, poses and how to rebuild it |
 | [Credits](CREDITS.md) | Where every asset comes from, and libraries |
 
 ## Licence

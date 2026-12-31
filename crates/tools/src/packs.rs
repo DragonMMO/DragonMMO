@@ -17,13 +17,13 @@ use world::packs::{Files, Here, Pack, Packs};
 
 /// What each pack holds. `.gitignore` names the same places. A file anywhere else shows up in Git as new, so none is
 /// forgotten.
-const PACKS: [(&str, &[&str]); 5] = [
+const PACKS: [(&str, &[&str]); 6] = [
     ("textures", &["assets/textures"]),
     ("models", &["assets/models"]),
     ("island", &["assets/island"]),
     ("sounds", &["assets/sounds"]),
     (
-        ART,
+        "dragon",
         &[
             "art/dragon/Dragon.blend",
             "art/dragon/Dragon.fbx",
@@ -35,10 +35,21 @@ const PACKS: [(&str, &[&str]); 5] = [
             "art/dragon/textures",
         ],
     ),
+    (
+        "sheep",
+        &[
+            "art/sheep/Sheep.blend",
+            "art/sheep/Sheep.glb",
+            "art/sheep/SheepLamb.glb",
+            "art/sheep/SheepRam.glb",
+            "art/sheep/renders",
+            "art/sheep/textures",
+        ],
+    ),
 ];
 
-/// The game runs without this one. It is for work on the model.
-const ART: &str = "dragon";
+/// The game runs without these. They are for work on the models.
+const ART: [&str; 2] = ["dragon", "sheep"];
 
 /// The README shows it, so it stays in Git.
 const PICTURE: &str = "art/dragon/renders/dragon_family.png";
@@ -132,7 +143,7 @@ pub fn fetch(root: &Path, words: &[String]) -> io::Result<()> {
     }
     let assets = root.join("assets");
     if names.is_empty() {
-        let wanted = |name: &&str| *name != ART || Here::path(&assets, ART).is_file();
+        let wanted = |name: &&str| !ART.contains(name) || Here::path(&assets, name).is_file();
         names.extend(PACKS.iter().map(|(name, _)| *name).filter(wanted));
     }
     let list = Packs::read(&assets)?;
@@ -380,8 +391,10 @@ mod tests {
         a.pack().unwrap();
         b.follow(&a, &[]).unwrap();
         assert_eq!(b.text("assets/textures/two").as_deref(), Some("two"));
-        assert!(files(&b.0, ART).unwrap().is_empty(), "the game doesn't need the art");
-        b.follow(&a, &[ART]).unwrap();
+        for name in ART {
+            assert!(files(&b.0, name).unwrap().is_empty(), "the game doesn't need the art");
+        }
+        b.follow(&a, &ART).unwrap();
         for (name, _) in PACKS {
             assert_eq!(files(&a.0, name).unwrap(), files(&b.0, name).unwrap());
         }
@@ -458,7 +471,9 @@ mod tests {
         for path in ["assets/textures/../../x", "/assets/textures/a", "C:/x", "assets/textures/a:b", "assets/data/a", ""] {
             assert!(!belongs("textures", path), "{path}");
         }
-        assert!(belongs(ART, "art/dragon/Dragon.glb") && !belongs(ART, "art/dragon/Dragon.glb.exe") && !belongs(ART, PICTURE));
+        assert!(
+            belongs("dragon", "art/dragon/Dragon.glb") && !belongs("dragon", "art/dragon/Dragon.glb.exe") && !belongs("dragon", PICTURE)
+        );
     }
 
     #[test]

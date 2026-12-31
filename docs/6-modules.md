@@ -28,7 +28,7 @@ These need design as much as code. The homes are proposals.
 |---|---|---|---|
 | **Needs and growth** | `sim/src/needs.rs`, `assets/data/needs.ron` | Effort and mass from flight, water from the island | Which needs, how fast one grows, what starving does |
 | **Abilities and combat** | `sim/src/abilities.rs`, `abilities.ron` | Poses for bites and swipes, sounds, effects | Which abilities, how a fight in the air works |
-| **Animals** | `sim/src/animals.rs`, `animals.ron`, models in `art/` | A model and a rig of their own, places to live | Which species, how clever they are |
+| **Animals** | `sim/src/animals.rs`, `animals.ron`, models in `art/`, so far [sheep](../art/sheep/README.md) | A model and a rig of their own, places to live | Which species, how clever they are |
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
 | **HUD, menus and guidance** | `client/src/ui/` | Drawing of shapes and pictures in `render`, which has only text now | How much to show at all |

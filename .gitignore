@@ -29,3 +29,9 @@ __pycache__/
 /art/dragon/textures/
 /art/dragon/renders/*
 !/art/dragon/renders/dragon_family.png
+/art/sheep/Sheep.blend
+/art/sheep/Sheep.glb
+/art/sheep/SheepLamb.glb
+/art/sheep/SheepRam.glb
+/art/sheep/renders/
+/art/sheep/textures/
