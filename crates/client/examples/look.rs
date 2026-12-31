@@ -31,10 +31,14 @@ mod sound;
 #[allow(unused)]
 #[path = "../src/symbols.rs"]
 mod symbols;
+#[allow(unused)]
+#[path = "../src/tuning.rs"]
+mod tuning;
 
 use std::error::Error;
 use std::fmt::Write;
 use std::path::Path;
+use std::sync::Arc;
 
 use dragon_core::TICK;
 use glam::{DVec3, Vec3};
@@ -45,7 +49,7 @@ use eye::{Eye, Followed};
 use game::Game;
 use hints::Hints;
 use hotbar::Hotbar;
-use keys::Held;
+use keys::{Held, Keys};
 use marks::Marks;
 
 const SIZE: [f32; 2] = [1600.0, 900.0];
@@ -105,8 +109,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [assets, file] = &args[..] else { return Err("look <assets> <file>".into()) };
     let mut game = Game::new(Path::new(assets))?;
-    let mut eye = Eye::new(0.4);
-    let (mut held, mut hints, mut hotbar, mut marks) = (Held::default(), Hints::default(), Hotbar::default(), Marks::default());
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.4);
+    let (mut held, mut hints, mut hotbar, mut marks) = (
+        Held::new(Arc::new(Keys::new(&game.defs))),
+        Hints::new(&game.defs, &game.numbers),
+        Hotbar::new(&game.defs),
+        Marks::new(game.defs.flock_mark),
+    );
     let mut out = String::new();
     let seconds = TICK;
     let (mut flies, mut carried, mut before) = (false, 0, game.pass(0.0));
@@ -129,7 +138,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         if (3060..5400).contains(&frame) {
             hunts(&mut game, &before, &mut eye, &mut held, &mut carried);
         }
-        game.hunt(held.down(KeyCode::KeyE));
+        game.hunt(held.does(tuning::Action::Hunt));
         let wish = held.wish();
         if eye.free.is_some() {
             eye.fly(wish, held.fast(), seconds);

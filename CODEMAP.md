@@ -60,24 +60,32 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 
 | Definition | File | Entries | What it is | Used by |
 | --- | --- | --- | --- | --- |
+| **Age** | [data/world.jsonld](ontology/data/world.jsonld) | 7 | An age that a developer can try, from the youngest to the oldest. | the client |
 | **Aiming** | [data/aiming.jsonld](ontology/data/aiming.jsonld) | 1 | How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this. | choose, breathe |
+| **CameraFeel** | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
 | **Diet** | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **FireBreath** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time. | breathe, spray, roast |
 | **FireSpread** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | How fire goes on by itself, through grass and trees. | burn |
 | **FlightFeel** | [data/dragon/flight.jsonld](ontology/data/dragon/flight.jsonld) | 1 | What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it takes. | choose |
 | **Flock** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 5 | A flock and its pasture. *How many sheep there are only counts when a world begins.* | think, walk, restock |
+| **FlockMark** | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | The symbol above a flock of sheep, which turns into the key when the dragon could grab one. | the client |
+| **HelpLine** | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 33 | A line of the help on the screen. | the client |
+| **HintTimes** | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | When hints come and go. | the client |
+| **HotbarSlot** | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 6 | A slot of the hotbar, from left to right. It does something, says what it will do, or is empty. | the client |
 | **Hunting** | [data/dragon/hunt.jsonld](ontology/data/dragon/hunt.jsonld) | 1 | Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size. | choose, grab |
+| **KeyBinding** | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 41 | What a key does. | the client |
 | **KeyPose** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 13 | One key pose. There is one for each name, in the order of the names. | code that reads `key_poses` |
 | **LookoutDragon** | [data/lookout.jsonld](ontology/data/lookout.jsonld) | 5 | A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut. | code that reads `lookout_dragons` |
 | **NewDragon** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The dragon that a new player gets. | code that reads `new_dragon` |
-| **Place** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | A place of the island that has a name. The tools that make the island say where it is. | the build |
+| **Place** | [data/world.jsonld](ontology/data/world.jsonld) | 8 | A place of the island that has a name. The tools that make the island say where it is. | the build |
 | **Plant** | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 8 | A small plant that the renderer scatters around the camera. *Plants go to the graphics card once.* | code that reads `plants` |
 | **Roasting** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | How fire turns a sheep into a better meal, and into a worse one. | roast |
 | **SaveFormat** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | How saves are written. | the build |
 | **Scenery** | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 32 | A tree or a rock that the tools place one by one. The files of the island know it by its number. *The island is loaded once.* | code that reads `scenery` |
 | **SheepKind** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 3 | One kind of sheep. There is one entry for each name, in the order of the names. | choose, walk, grab |
 | **SheepLife** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may come closer, and faster ones seem nearer. | think, walk, restock |
+| **SoundMix** | [data/client/sound.jsonld](ontology/data/client/sound.jsonld) | 1 | The mix. The player's own volume comes on top of it. | the client |
 | **Weather** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon. | pass_time |
 | **Wingbeat** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 1 | A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first. | code that reads `wingbeat` |
 | **Youth** | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 1 | How the youngest dragons move, compared with adults. The older one gets, the less of this is left. | code that reads `youth` |
@@ -91,11 +99,12 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
 | [look.rs](crates/client/examples/look.rs) | examples | Writes down what a player would see and hear, without a window, a graphics card or a sound card: where the camera is, the symbols in the world, the hints, the hotbar and every sound. It is for comparing old code with new code on the same PC, like the example `record` in `sim`. |
+| [developer.rs](crates/client/src/developer.rs) | src | What only builds for development can do: orders that change the world at once, other ways to move, and looking under the hood. Everything of this kind is in this file, and the feature `developer` brings it in. |
 | [eye.rs](crates/client/src/eye.rs) | src | The camera: behind the dragon, or free. |
 | [game.rs](crates/client/src/game.rs) | src | The game without its window: the simulation, the messages to and from it, and what to show. |
 | [hints.rs](crates/client/src/hints.rs) | src | What one can do with a sheep that the dragon carries, below it in the picture, and what the dragon needs, in the lower corner. All of it fades in, stays for a moment and fades out again. |
 | [hotbar.rs](crates/client/src/hotbar.rs) | src | Ember & Sky. The two reserves belong to the dragon, independently of the six slots. |
-| [keys.rs](crates/client/src/keys.rs) | src | Which keys do what. |
+| [keys.rs](crates/client/src/keys.rs) | src | Which keys do what. The ontology lists them, and this answers what a key means, and what is held down. |
 | [link.rs](crates/client/src/link.rs) | src | The way between client and simulation. In one program that is memory, but it can act like a network, so neither side gets used to more than it will have. |
 | [main.rs](crates/client/src/main.rs) | src | The game program: the window, input, the camera, and what is shown. |
 | [marks.rs](crates/client/src/marks.rs) | src | A symbol in the world above each flock of sheep. When the dragon could grab one of them, the symbol goes to that sheep and turns into the key for it. |
@@ -109,6 +118,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [sheep.rs](crates/client/src/sound/sheep.rs) | src/sound | The flock shares pauses between calls and bites. Only the nearest runners need individual steps. |
 | [tests.rs](crates/client/src/sound/tests.rs) | src/sound |  |
 | [symbols.rs](crates/client/src/symbols.rs) | src | The symbols on the screen. `python art/symbols/make.py` writes this file, so change them there. |
+| [tuning.rs](crates/client/src/tuning.rs) | src | *Generated.* |
 
 ### core
 

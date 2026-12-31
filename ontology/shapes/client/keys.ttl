@@ -1,0 +1,29 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Which keys do what, and what the help says about them.
+
+dragon:KeyBindingShape a sh:NodeShape ;
+    sh:targetClass dragon:KeyBinding ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:does ; sh:datatype dragon:Action ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:keys ; sh:datatype dragon:Key ; sh:minCount 1 ] ;
+    sh:property [ sh:path dragon:situation ; sh:datatype dragon:Situation ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:goesTo ; sh:class dragon:Place ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:forDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+dragon:HelpLineShape a sh:NodeShape ;
+    sh:targetClass dragon:HelpLine ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:aboutKeys ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:says ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:indented ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:helpsDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .

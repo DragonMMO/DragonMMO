@@ -1,0 +1,161 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What the screen tells the player: hints, symbols above flocks, and the hotbar.
+
+dragon:HintTimes a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheHintTimes" ;
+    dragon:single true ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:hintStays dragon:hintComes dragon:hintGoes dragon:hintAgain dragon:veryHungryBelow ) ;
+    rdfs:comment "When hints come and go." .
+
+dragon:FlockMark a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheFlockMark" ;
+    dragon:single true ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:markFades dragon:markGone dragon:flockWithin dragon:flockUntil dragon:aboveFlock dragon:aboveSheep dragon:keyStays dragon:symbolSize dragon:symbolLeast dragon:keySize dragon:keyLeast ) ;
+    rdfs:comment "The symbol above a flock of sheep, which turns into the key when the dragon could grab one." .
+
+dragon:SlotAction a rdfs:Datatype ;
+    owl:oneOf ( "Breathe" "Grab" ) ;
+    rdfs:comment "What a slot of the hotbar does." .
+
+dragon:HotbarSlot a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "HotbarSlot" ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:slotKey dragon:caption dragon:captionWhileCarrying dragon:slotAction dragon:planned ) ;
+    rdfs:comment "A slot of the hotbar, from left to right. It does something, says what it will do, or is empty." .
+
+dragon:hintStays a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "hints stay for longer" ;
+    rdfs:comment "How long a hint stays." .
+
+dragon:hintComes a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "hints appear more slowly" ;
+    rdfs:comment "How long it takes to appear." .
+
+dragon:hintGoes a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "hints fade more slowly" ;
+    rdfs:comment "How long it takes to fade." .
+
+dragon:hintAgain a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a hint comes back later" ;
+    rdfs:comment "Whoever saw it so long ago sees it again." .
+
+dragon:veryHungryBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:HintTimes ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the second warning about hunger comes earlier" ;
+    rdfs:comment "How full a dragon is when it says again that it is hungry. The first time is when hunger begins to count." .
+
+dragon:markFades a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "symbols are clear from farther away" ;
+    rdfs:comment "How far away a symbol begins to fade." .
+
+dragon:markGone a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "symbols can be seen from farther away" ;
+    rdfs:comment "How far away a symbol is gone." .
+
+dragon:flockWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "scattered sheep share a symbol" ;
+    dragon:precise true ;
+    rdfs:comment "How near two sheep have to be to share a symbol." .
+
+dragon:flockUntil a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "a flock that runs keeps one symbol for longer" ;
+    dragon:precise true ;
+    rdfs:comment "How far apart two sheep may get that shared one a moment ago." .
+
+dragon:aboveFlock a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "symbols hang higher above a flock" ;
+    dragon:precise true ;
+    rdfs:comment "How high above the middle of a flock the symbol is." .
+
+dragon:aboveSheep a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "the key hangs higher above a sheep" ;
+    dragon:precise true ;
+    rdfs:comment "How high above a sheep the key is." .
+
+dragon:keyStays a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "the key flickers less and lies more" ;
+    rdfs:comment "How long the key stays when the dragon could no longer grab that sheep." .
+
+dragon:symbolSize a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Pixels ; dragon:moreMeans "the symbol of a flock is larger" ;
+    rdfs:comment "How large the symbol of a flock is." .
+
+dragon:symbolLeast a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Pixels ; dragon:moreMeans "the symbol is larger on small screens" ;
+    rdfs:comment "The least of that on a small screen." .
+
+dragon:keySize a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Pixels ; dragon:moreMeans "the key is larger" ;
+    rdfs:comment "How large the key is." .
+
+dragon:keyLeast a owl:DatatypeProperty ;
+    rdfs:domain dragon:FlockMark ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Pixels ; dragon:moreMeans "the key is larger on small screens" ;
+    rdfs:comment "The least of that on a small screen." .
+
+dragon:slotKey a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What is written on it: the key." .
+
+dragon:caption a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Its name, which shows under the pointer." .
+
+dragon:captionWhileCarrying a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Its name while the dragon carries a sheep, if that is another one." .
+
+dragon:slotAction a owl:DatatypeProperty ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range dragon:SlotAction ;
+    rdfs:comment "What it does." .
+
+dragon:planned a owl:DatatypeProperty ;
+    dragon:onlyForTheBuild true ;
+    rdfs:domain dragon:HotbarSlot ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What is still missing for it to do something." .

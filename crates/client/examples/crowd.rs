@@ -28,6 +28,9 @@ mod picture;
 #[allow(unused)]
 #[path = "../src/sound/mod.rs"]
 mod sound;
+#[allow(unused)]
+#[path = "../src/tuning.rs"]
+mod tuning;
 #[path = "crowd/window.rs"]
 mod window;
 
@@ -258,7 +261,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     // Without a window, the renderer never draws fewer pixels to save time.
     let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &game.scene, show.quality.into())?;
     let island = game.scene.island.clone();
-    let mut eye = Eye::new(0.0);
+    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
     for (tick, all) in sent.iter().enumerate() {
         all.iter().for_each(|order| game.link.send(order.clone()));

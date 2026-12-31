@@ -29,6 +29,10 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight`.
 9. **The number of a tree or a rock never changes, and new ones go to the end.** *Why:* The files of the island name them by it. With other numbers, pines would turn into boulders.
    - A check: The numbers of trees and rocks go from nothing on without a gap, in the order of the list. (`check_scenery_numbers`)
+10. **The hotbar promises nothing: a slot does something, says in the data what is missing, or is empty.**
+   - A shape: A slot with a name and a key does something or says what is planned, and an empty slot has none of these. (`SlotRule`)
+11. **One key has one meaning in each situation, and whatever a key can do has a key.**
+   - A check: No key does two things in one situation, and every action has a key. (`check_keys`)
 
 ## The ontology
 
@@ -69,3 +73,8 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/sim/tests/headless.rs::a_save_continues_exactly`.
    - A test: `crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly`.
    - A test: `crates/sim/tests/sheep.rs::a_save_in_the_middle_of_a_flight_continues_exactly`.
+
+## Releases
+
+1. **What is only for testing never ships: orders that change the world at once, and tools of developers.**
+   - A check: Keys for testing are only in builds for developers, and only the files of that feature send orders that are for testing. (`check_testing_stays_out`)

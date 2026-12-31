@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 
+from .code import sources
 from .model import Ontology, enforces
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
@@ -68,4 +70,63 @@ def check_wingbeat(o: Ontology) -> list[str]:
     return problems + ([f"{o.at('TheWingbeat')} must begin at 0, with the highest point"] if times[0] != 0 else [])
 
 
-CHECKS = [("Game", [check_air_moves_nobody, check_pastures, check_no_system_knows_the_player, check_scenery_numbers, check_wingbeat])]
+ALWAYS = "Anywhere"
+
+
+@enforces("Game 11")
+def check_keys(o: Ontology) -> list[str]:
+    """No key does two things in one situation, and every action has a key."""
+    problems = []
+    seen: list[tuple[str, str, str]] = []
+    for binding in o.all("KeyBinding"):
+        for key in binding["keys"]:
+            for other, situation, name in seen:
+                if key == other and (ALWAYS in (situation, binding["situation"]) or situation == binding["situation"]):
+                    problems.append(f"{o.at(binding.name)} and {name} both use {key}, in the same situation")
+            seen.append((key, binding["situation"], binding.name))
+        if (binding["does"] == "Go") != bool(binding["goesTo"]):
+            problems.append(f"{o.at(binding.name)} must have goesTo exactly if it does Go")
+    done = {binding["does"] for binding in o.all("KeyBinding")}
+    actions = o.classes["KeyBinding"].fields["does"].choices if "KeyBinding" in o.classes else ()
+    return problems + [f"nothing in the data has a key for {action}" for action in actions if action not in done]
+
+
+# Actions that change the world at once or look under the hood. Whoever plays could cheat with them, or be confused.
+FOR_DEVELOPERS = ("Go", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style", "Tune")
+DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
+TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle")
+
+
+@enforces("Release 1")
+def check_testing_stays_out(o: Ontology) -> list[str]:
+    """Keys for testing are only in builds for developers, and only the files of that feature send orders that are for testing."""
+    problems = []
+    for binding in o.all("KeyBinding"):
+        if binding["does"] in FOR_DEVELOPERS and not binding["forDevelopers"]:
+            problems.append(f"{o.at(binding.name)} does {binding['does']}, so it needs forDevelopers")
+    for source in sources(o.root, "crates/client/src"):
+        if source.path.startswith(DEVELOPER_FILES) or source.path.endswith("/tests.rs"):
+            continue
+        for order in TEST_ORDERS:
+            if re.search(rf"\bCommand::{order}\b", source.game):
+                problems.append(f"{source.path} sends Command::{order}, which is only for testing: that belongs in developer.rs")
+    main = next((source for source in sources(o.root, "crates/client/src") if source.path.endswith("/main.rs")), None)
+    if main is None or '#[cfg(feature = "developer")]\nmod developer;' not in main.text:
+        problems.append('crates/client/src/main.rs must have `mod developer` behind #[cfg(feature = "developer")]')
+    return problems
+
+
+CHECKS = [
+    (
+        "Game",
+        [
+            check_air_moves_nobody,
+            check_pastures,
+            check_no_system_knows_the_player,
+            check_scenery_numbers,
+            check_wingbeat,
+            check_keys,
+            check_testing_stays_out,
+        ],
+    )
+]

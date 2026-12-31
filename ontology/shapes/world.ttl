@@ -35,6 +35,13 @@ dragon:PlaceShape a sh:NodeShape ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:placeName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
 
+dragon:AgeShape a sh:NodeShape ;
+    sh:targetClass dragon:Age ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:shareOfAdult ; sh:datatype xsd:double ; sh:minInclusive 0.001 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
 dragon:SaveFormatShape a sh:NodeShape ;
     sh:targetClass dragon:SaveFormat ;
     sh:closed true ;

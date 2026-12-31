@@ -1,9 +1,10 @@
 //! Ember & Sky. The two reserves belong to the dragon, independently of the six slots.
 use protocol::Dragon;
 use render::{Line, Sign, Tile};
-use winit::keyboard::KeyCode;
 
-use crate::{keys::Held, symbols};
+use crate::keys::Held;
+use crate::symbols;
+use crate::tuning::{Action, ClientDefinitions, HotbarSlot, SlotAction};
 
 type Color = [f32; 4];
 const DARK: Color = [0.008, 0.010, 0.009, 0.97];
@@ -14,8 +15,6 @@ const STAMINA: Color = [0.42, 0.84, 0.20, 1.0];
 const FOOD: Color = [1.0, 0.70, 0.25, 1.0];
 const WATER: Color = [0.21, 0.74, 1.0, 1.0];
 const LOW: Color = [1.0, 0.098, 0.035, 1.0];
-const SLOTS: usize = 6;
-const KEYS: [&str; 3] = ["LMB", "RMB", "E"];
 
 /// Coordinates in slot widths, relative to the centre of the row.
 const GAP: f32 = 0.127;
@@ -23,8 +22,8 @@ const HALF: f32 = 3.0 + 2.0 * GAP + 0.5 * (GAP + 0.21);
 const DIAL: f32 = HALF + 0.76;
 const TOP: f32 = -0.5 - 0.18 - 0.21;
 
-#[derive(Default)]
 pub struct Hotbar {
+    slots: Vec<HotbarSlot>,
     pub tiles: Vec<Tile>,
     pub signs: Vec<Sign>,
     pub lines: Vec<Line>,
@@ -41,6 +40,10 @@ fn expand([x, y, w, h]: [f32; 4], by: f32) -> [f32; 4] {
 }
 
 impl Hotbar {
+    pub fn new(defs: &ClientDefinitions) -> Self {
+        Self { slots: defs.hotbar_slots.clone(), tiles: Vec::new(), signs: Vec::new(), lines: Vec::new(), top: 0.0 }
+    }
+
     fn symbol(&mut self, [x, y]: [f32; 2], size: f32, path: &'static str, color: Color) {
         let size = size.round();
         self.signs.push(Sign {
@@ -68,7 +71,7 @@ impl Hotbar {
         self.tiles.push(Tile::plate(area, radius, DARK));
     }
 
-    fn slot(&mut self, at: [f32; 2], side: f32, i: usize, active: bool, dim: bool) {
+    fn slot(&mut self, at: [f32; 2], side: f32, (i, key): (usize, &str), active: bool, dim: bool) {
         let size = (side * 0.224).round().max(11.0).min(side * 0.26);
         let edge = (side * 0.018).max(1.0);
         let radius = side * 0.072;
@@ -81,7 +84,7 @@ impl Hotbar {
         let [left, top, ..] = area;
         let badge = [left, top + side - high, wide, high];
         self.tiles.push(Tile::plate(badge, radius * 0.85, if active { IVORY } else { DARK }));
-        self.label([left + wide * 0.5, top + side - high * 0.5], size, KEYS[i], if active { DARK } else { IVORY });
+        self.label([left + wide * 0.5, top + side - high * 0.5], size, key, if active { DARK } else { IVORY });
     }
 
     fn dial(&mut self, at: [f32; 2], side: f32, value: f32, icon: &'static str, color: Color) {
@@ -140,24 +143,25 @@ impl Hotbar {
         self.top = y + s * (TOP - 0.21) - 3.0;
         let at = |dx: f32, dy: f32| [(x + dx * s).round(), (y + dy * s).round()];
         let over = |[a, b]: [f32; 2], w: f32, h: f32| cursor.is_some_and(|[px, py]| (px - a).abs() < w * s && (py - b).abs() < h * s);
-        let actions = [
-            ("Fire breath", me.breath.length_squared() > 0.0 && !me.recharging, me.recharging),
-            ("Fireball", false, me.recharging),
-            (if carrying { "Eat" } else { "Hold to grab" }, keys.down(KeyCode::KeyE), false),
-        ];
         let mut hover = None;
-        for i in 0..SLOTS {
+        for (i, slot) in self.slots.clone().iter().enumerate() {
             let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
             let centre = at(dx, 0.0);
-            let Some(&(name, pressed, dim)) = actions.get(i) else {
+            let (Some(key), Some(name)) = (&slot.slot_key, &slot.caption) else {
                 self.frame(square(centre, s), s * 0.072, [0.26, 0.19, 0.10, 0.85], (s * 0.018).max(1.0));
                 continue;
             };
+            let name = slot.caption_while_carrying.as_ref().filter(|_| carrying).unwrap_or(name);
+            let (pressed, dim) = match slot.slot_action {
+                Some(SlotAction::Grab) => (keys.does(Action::Hunt), false),
+                Some(SlotAction::Breathe) => (me.breath.length_squared() > 0.0 && !me.recharging, me.recharging),
+                None => (false, me.recharging),
+            };
             let on = over(centre, 0.5, 0.5);
             if on {
-                hover = Some(if dim { "Recharging" } else { name });
+                hover = Some(if dim { "Recharging".to_owned() } else { name.clone() });
             }
-            self.slot(centre, s, i, pressed || on, dim);
+            self.slot(centre, s, (i, key), pressed || on, dim);
         }
         self.symbol([x, y], s * 0.17, symbols::DIAMOND, IVORY);
         for (sign, dial, amount, icon, tint, name, reserve) in [
@@ -168,10 +172,10 @@ impl Hotbar {
             self.dial(centre, s, amount, icon, tint);
             self.meter(at(sign * (HALF - 0.21), TOP), s, reserve, sign < 0.0);
             if over(centre, 0.44, 0.44) {
-                hover = Some(dial);
+                hover = Some(dial.to_owned());
             }
             if over(at(sign * (HALF + 0.2) * 0.5, TOP), (HALF - 0.2) * 0.5, 0.21) {
-                hover = Some(name);
+                hover = Some(name.to_owned());
             }
         }
         if let Some(word) = hover {
@@ -180,7 +184,7 @@ impl Hotbar {
             let centre = y - s * 1.23 - size;
             self.top = centre - 0.85 * size;
             self.tiles.push(Tile::plate([x - w * 0.5, centre - 0.85 * size, w, 1.7 * size], size * 0.28, DARK));
-            self.label([x, centre], size, word, IVORY);
+            self.label([x, centre], size, &word, IVORY);
         }
     }
 }
@@ -202,8 +206,8 @@ mod tests {
         let shown = game.pass(0.1);
         let me = game.me(&shown);
         assert!(me.is_some());
-        let mut bar = Hotbar::default();
-        let keys = Held::default();
+        let mut bar = Hotbar::new(&game.defs);
+        let keys = Held::new(std::sync::Arc::new(crate::keys::Keys::new(&game.defs)));
         for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
             bar.draw(size, me, &keys, None, false);
             assert_eq!(bar.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["LMB", "RMB", "E"]);
@@ -241,11 +245,11 @@ mod tests {
         use protocol::{Command, Steer};
         use render::{Frame, Quality, Renderer};
         let mut game = game();
-        let mut bar = Hotbar::default();
+        let mut bar = Hotbar::new(&game.defs);
         let size = [1600, 900];
         let mut renderer = Renderer::for_pictures(size, &game.assets, &game.scene, Quality::High.into()).unwrap();
         game.send(Command::Move(DVec3::new(570.0, 65.0, 395.0)));
-        let mut eye = Eye::new(0.0);
+        let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
         eye.pitch = -0.16;
         game.steer(Steer { aim: Vec3::NEG_Z, ahead: 1.0, burst: true, ..Default::default() });
         game.breathe(true);
@@ -262,7 +266,7 @@ mod tests {
             if i < 158 {
                 continue;
             }
-            bar.draw(size.map(|n| n as f32), me, &Held::default(), None, false);
+            bar.draw(size.map(|n| n as f32), me, &Held::new(std::sync::Arc::new(crate::keys::Keys::new(&game.defs))), None, false);
             let frame = Frame {
                 camera,
                 hour: 11.0,

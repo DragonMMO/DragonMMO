@@ -1,0 +1,63 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheHintTimes", "@type": "dragon:HintTimes",
+      "summary": "Hints stay for a moment and leave again.",
+      "hintStays": 5.0,
+      "hintComes": 0.35,
+      "hintGoes": 0.9,
+      "hintAgain": 6.0,
+      "veryHungryBelow": 0.1
+    },
+    {
+      "@id": "dragon:TheFlockMark", "@type": "dragon:FlockMark",
+      "summary": "Seen from afar, it says where sheep are. Close by, it says which key grabs one.",
+      "markFades": 110.0,
+      "markGone": 150.0,
+      "flockWithin": 25.0,
+      "flockUntil": 40.0,
+      "aboveFlock": 2.2,
+      "aboveSheep": 0.75,
+      "keyStays": 0.25,
+      "symbolSize": 34.0,
+      "symbolLeast": 24.0,
+      "keySize": 36.0,
+      "keyLeast": 26.0
+    },
+    {
+      "@id": "dragon:HotbarSlot_FireBreath", "@type": "dragon:HotbarSlot",
+      "summary": "The first weapon and the way to toast a meal.",
+      "slotKey": "LMB",
+      "caption": "Fire breath",
+      "slotAction": "Breathe"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Fireball", "@type": "dragon:HotbarSlot",
+      "summary": "It has a picture, but nothing happens yet.",
+      "slotKey": "RMB",
+      "caption": "Fireball",
+      "planned": "There is no fireball in the simulation, and its button looks around for now."
+    },
+    {
+      "@id": "dragon:HotbarSlot_Grab", "@type": "dragon:HotbarSlot",
+      "summary": "Catches a sheep, and eats what is caught.",
+      "slotKey": "E",
+      "caption": "Hold to grab",
+      "captionWhileCarrying": "Eat",
+      "slotAction": "Grab"
+    },
+    {
+      "@id": "dragon:HotbarSlot_Fourth", "@type": "dragon:HotbarSlot",
+      "summary": "An empty slot for a later ability."
+    },
+    {
+      "@id": "dragon:HotbarSlot_Fifth", "@type": "dragon:HotbarSlot",
+      "summary": "An empty slot for a later ability."
+    },
+    {
+      "@id": "dragon:HotbarSlot_Sixth", "@type": "dragon:HotbarSlot",
+      "summary": "An empty slot for a later ability."
+    }
+  ]
+}

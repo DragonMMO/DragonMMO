@@ -221,6 +221,32 @@ GAME = {
         lambda c: c.set("TheWingbeat", moments=[{"at": 0.0, "wings": {}}, {"at": 0.5, "wings": {}}]), "TheWingbeat.moments"
     ),
     "plants that are larger than the largest": Case(lambda c: c.set("Plant_Fern", leastScale=3.0), "leastScale is at most mostScale"),
+    "a slot that promises something": Case(
+        lambda c: c.set("HotbarSlot_Fireball", planned=None), "does something or says what is planned", "SlotRule"
+    ),
+    "a key that does two things": Case(
+        lambda c: c.set("KeyBinding_Call", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
+    ),
+    "an action without a key": Case(lambda c: c.remove("KeyBinding_Call"), "nothing in the data has a key for Call", "check_keys"),
+    "a place without a reason": Case(
+        lambda c: c.set("KeyBinding_Call", goesTo="dragon:Place_Nest"), "must have goesTo exactly if it does Go", "check_keys"
+    ),
+    "a key for testing that everyone gets": Case(
+        lambda c: c.set("KeyBinding_Older", forDevelopers=None),
+        "KeyBinding_Older does Older, so it needs forDevelopers",
+        "check_testing_stays_out",
+    ),
+    "an order for testing that everyone could send": Case(
+        lambda c: c.edit("crates/client/src/main.rs", "Command::Drop", "Command::SetMass(5.0)"),
+        "crates/client/src/main.rs sends Command::SetMass, which is only for testing",
+        "check_testing_stays_out",
+    ),
+    "tools for developers in every build": Case(
+        lambda c: c.edit("crates/client/src/main.rs", '#[cfg(feature = "developer")]\nmod developer;', "mod developer;"),
+        "must have `mod developer` behind",
+        "check_testing_stays_out",
+    ),
+    "a symbol that is gone before it fades": Case(lambda c: c.set("TheFlockMark", markFades=200.0), "A symbol fades before it is gone"),
     "kinds out of order": Case(
         lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
         "there must be one SheepKind for each of Ram, Ewe, Lamb",

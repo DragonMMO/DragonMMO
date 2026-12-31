@@ -1,0 +1,16 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheSoundMix", "@type": "dragon:SoundMix",
+      "summary": "As recorded, with a little room for loud moments.",
+      "master": 0.85,
+      "island": 1.0,
+      "flight": 1.0,
+      "movement": 1.0,
+      "voice": 1.0,
+      "interface": 1.0,
+      "muteUnfocused": true
+    }
+  ]
+}

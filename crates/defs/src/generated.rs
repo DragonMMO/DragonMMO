@@ -66,6 +66,7 @@ pub enum GroundKind {
     Earth,
 }
 
+#[allow(dead_code)]
 impl GroundKind {
     pub const ALL: [Self; 8] = [Self::Grass, Self::Moss, Self::Soil, Self::Mud, Self::Pebbles, Self::Sand, Self::Rock, Self::Earth];
 }
@@ -88,6 +89,7 @@ pub enum PoseName {
     Halt,
 }
 
+#[allow(dead_code)]
 impl PoseName {
     pub const ALL: [Self; 13] = [
         Self::Glide,
@@ -119,6 +121,7 @@ pub enum SceneryKind {
     Cliff,
 }
 
+#[allow(dead_code)]
 impl SceneryKind {
     pub const ALL: [Self; 7] = [Self::Grand, Self::Pine, Self::Broadleaf, Self::Young, Self::Dead, Self::Rock, Self::Cliff];
 }
@@ -131,6 +134,7 @@ pub enum SheepKindName {
     Lamb,
 }
 
+#[allow(dead_code)]
 impl SheepKindName {
     pub const ALL: [Self; 3] = [Self::Ram, Self::Ewe, Self::Lamb];
 }
@@ -709,7 +713,8 @@ pub struct SheepLife {
     /// How likely they look around after they grazed, although nothing is there. With more of it, sheep look around
     /// more often while they graze.
     pub glance_chance: f32,
-    /// The least time that this takes. With more of it, sheep look around for longer.
+    /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
+    /// the side for longer after a catch.
     pub glance_seconds: f32,
     /// How much longer it may be, by luck. With more of it, sheep differ more in how long they look around.
     pub glance_seconds_more: f32,

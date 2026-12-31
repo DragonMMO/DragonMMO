@@ -11,7 +11,8 @@ use rtrb::{Producer, RingBuffer};
 
 use super::bank::Bank;
 use super::mixer::Mixer;
-use super::{Levels, Mix, Play, Sounds};
+use super::{Mix, Play, Sounds};
+use crate::tuning::SoundMix;
 
 // One queue keeps positions, cuts and plays in order. It costs about 40 KiB at startup.
 #[expect(clippy::large_enum_variant, reason = "Boxing a mix would deallocate on the audio thread")]
@@ -90,7 +91,7 @@ pub struct Audio {
     device: Option<Device>,
     retry: Instant,
     settings: Option<PathBuf>,
-    levels: Levels,
+    levels: SoundMix,
     volume: u8,
     muted: bool,
     focused: bool,
@@ -98,22 +99,18 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn new(assets: &Path, folder: Option<PathBuf>) -> Self {
-        let mut audio = Self::prepare(assets, folder);
+    pub fn new(assets: &Path, levels: SoundMix, folder: Option<PathBuf>) -> Self {
+        let mut audio = Self::prepare(assets, levels, folder);
         audio.connect(true);
         audio
     }
 
-    fn prepare(assets: &Path, folder: Option<PathBuf>) -> Self {
+    fn prepare(assets: &Path, levels: SoundMix, folder: Option<PathBuf>) -> Self {
         let settings = folder.map(|path| path.join("volume.txt"));
         let saved = settings.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
         let mut fields = saved.split_whitespace();
         let volume = fields.next().and_then(|s| s.parse::<u8>().ok()).unwrap_or(100).min(100);
         let muted = fields.next() == Some("muted");
-        let levels = Levels::read(assets).unwrap_or_else(|error| {
-            eprintln!("Using default sound levels: {error}");
-            Levels::default()
-        });
         let bank = Arc::new(Bank::load(assets));
         Self { bank, device: None, retry: Instant::now(), settings, levels, volume, muted, focused: true, latest: Mix::default() }
     }
@@ -134,9 +131,10 @@ impl Audio {
         }
     }
 
-    pub fn reload(&mut self, assets: &Path) -> std::io::Result<()> {
-        self.levels = Levels::read(assets)?;
-        Ok(())
+    /// Goes on with another mix.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn mix(&mut self, levels: SoundMix) {
+        self.levels = levels;
     }
 
     pub fn focus(&mut self, focused: bool) {
@@ -178,7 +176,7 @@ impl Audio {
         format!("Sound {}%{note}", self.volume)
     }
 
-    fn levels(&self) -> Levels {
+    fn levels(&self) -> SoundMix {
         let mut levels = self.levels;
         let silent = self.muted || (!self.focused && levels.mute_unfocused);
         levels.master *= if silent { 0.0 } else { (f32::from(self.volume) * 0.01).powi(2) };
@@ -210,10 +208,9 @@ impl Audio {
 
 #[cfg(test)]
 #[test]
-fn volume_mute_focus_and_reload_are_independent() {
+fn volume_mute_focus_and_mix_are_independent() {
     let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
-    let mut audio = Audio::prepare(assets, None);
-    audio.levels = Levels::default();
+    let mut audio = Audio::prepare(assets, super::PLAIN, None);
     let full = audio.levels().master;
     audio.adjust(-50);
     assert_eq!(audio.levels().master, full * 0.25);
@@ -223,13 +220,13 @@ fn volume_mute_focus_and_reload_are_independent() {
     assert_eq!(audio.levels().master, full * 0.25);
     audio.adjust(0);
     audio.focus(true);
-    audio.reload(assets).unwrap();
+    let levels = SoundMix { master: 0.7, ..super::PLAIN };
+    audio.mix(levels);
     assert_eq!(audio.levels().master, 0.0);
-    assert!(audio.reload(&assets.join("sounds")).is_err());
     audio.adjust(5);
     assert_eq!(audio.volume, 55);
     assert!(!audio.muted);
-    assert!((audio.levels().master - Levels::read(assets).unwrap().master * 0.55f32.powi(2)).abs() < 1e-5);
+    assert!((audio.levels().master - levels.master * 0.55f32.powi(2)).abs() < 1e-5);
 }
 
 #[cfg(test)]
@@ -237,7 +234,7 @@ fn volume_mute_focus_and_reload_are_independent() {
 #[ignore = "requires a real default audio device"]
 fn output_device_consumes_silent_frames() {
     let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
-    let mut audio = Audio::new(assets, None);
+    let mut audio = Audio::new(assets, super::PLAIN, None);
     audio.focus(false);
     audio.muted = true;
     audio.send_levels();

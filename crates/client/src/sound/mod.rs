@@ -10,15 +10,15 @@ mod output;
 mod sheep;
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 
 use dragon_core::{EntityId, PlayerId, lerp};
 use glam::{DVec3, Vec2, Vec3};
 use protocol::{Dragon, Snapshot};
-use serde::Deserialize;
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::tuning::SoundMix;
 
 use bank::Bed;
 pub use bank::Cue;
@@ -43,45 +43,20 @@ pub fn written(game: &mut crate::game::Game, shown: &Snapshot, camera: render::C
     format!("{mix:?} {:?}", std::mem::take(&mut game.sounds.events.list))
 }
 
-/// Linear gains from data/audio.ron, before the user's own volume.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Levels {
-    master: f32,
-    island: f32,
-    flight: f32,
-    movement: f32,
-    voice: f32,
-    interface: f32,
-    mute_unfocused: bool,
-}
-
-impl Default for Levels {
-    fn default() -> Self {
-        Self { master: 0.85, island: 1.0, flight: 1.0, movement: 1.0, voice: 1.0, interface: 1.0, mute_unfocused: true }
+/// How loud a cue is in the mix, before the user's own volume.
+fn gain(levels: &SoundMix, cue: Cue) -> f32 {
+    match cue {
+        Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => levels.voice,
+        Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => levels.island,
+        Cue::Pass => levels.flight,
+        Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => levels.interface,
+        _ => levels.movement,
     }
 }
 
-impl Levels {
-    fn read(assets: &Path) -> std::io::Result<Self> {
-        let levels: Self = world::read_text(assets.join("data/audio.ron"))?;
-        let Self { master, island, flight, movement, voice, interface, .. } = levels;
-        if [master, island, flight, movement, voice, interface].into_iter().any(|v| !(0.0..=2.0).contains(&v)) {
-            return Err(std::io::Error::other("Gains in audio.ron must be between 0 and 2"));
-        }
-        Ok(levels)
-    }
-
-    fn gain(&self, cue: Cue) -> f32 {
-        match cue {
-            Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => self.voice,
-            Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => self.island,
-            Cue::Pass => self.flight,
-            Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => self.interface,
-            _ => self.movement,
-        }
-    }
-}
+/// As loud as it was recorded. Only until the mix of the ontology arrives a moment later.
+pub const PLAIN: SoundMix =
+    SoundMix { master: 1.0, island: 1.0, flight: 1.0, movement: 1.0, voice: 1.0, interface: 1.0, mute_unfocused: true };
 
 #[derive(Clone, Copy, Debug)]
 enum Source {
@@ -184,21 +159,28 @@ impl Listener {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 struct Mix {
     beds: [Layer; Bed::ALL.len()],
     listener: Listener,
     room: f32,
     under: f32,
     blocked: f32,
-    levels: Levels,
+    levels: SoundMix,
     cut: u32,
+}
+
+impl Default for Mix {
+    fn default() -> Self {
+        let beds = [Layer::default(); Bed::ALL.len()];
+        Self { beds, listener: Listener::default(), room: 0.0, under: 0.0, blocked: 0.0, levels: PLAIN, cut: 0 }
+    }
 }
 
 impl Mix {
     fn volume(&self, play: Play) -> Vec2 {
-        let (gain, pan) = self.listener.hear(play.source);
-        Layer::new(play.gain * self.levels.gain(play.cue) * gain, pan, play.rate).volume
+        let (heard, pan) = self.listener.hear(play.source);
+        Layer::new(play.gain * gain(&self.levels, play.cue) * heard, pan, play.rate).volume
     }
 }
 

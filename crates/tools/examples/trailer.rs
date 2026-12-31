@@ -9,6 +9,9 @@ mod picture;
 #[allow(unused)]
 #[path = "../../sim/src/place.rs"]
 mod place;
+#[allow(dead_code)]
+#[path = "../../client/src/tuning.rs"]
+mod tuning;
 
 use defs::{Definitions, LookoutDragon};
 use flight::{
@@ -322,6 +325,8 @@ fn main() -> Result<()> {
     let trunks = Trunks::new(island, &scene.nature);
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let actors = Definitions::read(Path::new("assets/data"))?.lookout_dragons;
+    let feel = tuning::ClientDefinitions::read(Path::new("assets/data"))?.camera_feel;
+    let aiming = Definitions::read(Path::new("assets/data"))?.aiming;
     let poses = Poses::new(&Definitions::read(Path::new("assets/data"))?);
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
     let settings = render::Settings { budget: 0., shadows: 4096, cloud_steps: 72, ..render::Quality::High.into() };
@@ -389,7 +394,7 @@ fn main() -> Result<()> {
             route.lead_in
         };
         let hour = if ground { island.info.lookout.hour } else { route.hour };
-        let mut eye = eye::Eye::new(route.yaw);
+        let mut eye = eye::Eye::new(feel, aiming, route.yaw);
         let mut center = route.origin;
         if !ground {
             for &i in cast {

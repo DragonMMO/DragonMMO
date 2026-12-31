@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use protocol::{Order, Snapshot, through_bytes};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(not(feature = "developer"), allow(dead_code))]
 pub enum Carry {
     /// Messages arrive at once and as they are.
     #[default]
@@ -16,6 +17,7 @@ pub enum Carry {
     Slow,
 }
 
+#[cfg_attr(not(feature = "developer"), allow(dead_code))]
 impl Carry {
     pub fn next(self) -> Self {
         match self {

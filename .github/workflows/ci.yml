@@ -41,6 +41,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # As others get it, without what only developers need.
+      - run: cargo clippy -p client --no-default-features -- -D warnings
       # Large, and the same as long as packs.ron is.
       - name: Assets
         uses: actions/cache@v4

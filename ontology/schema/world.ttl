@@ -29,6 +29,13 @@ dragon:Place a owl:Class ;
     dragon:fields ( dragon:placeName ) ;
     rdfs:comment "A place of the island that has a name. The tools that make the island say where it is." .
 
+dragon:Age a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Age" ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:shareOfAdult ) ;
+    rdfs:comment "An age that a developer can try, from the youngest to the oldest." .
+
 dragon:SaveFormat a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheSaveFormat" ;
@@ -95,6 +102,12 @@ dragon:placeName a owl:DatatypeProperty ;
     rdfs:domain dragon:Place ;
     rdfs:range xsd:string ;
     rdfs:comment "Its name in the files of the island." .
+
+dragon:shareOfAdult a owl:DatatypeProperty ;
+    rdfs:domain dragon:Age ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it is older, larger and stronger" ;
+    rdfs:comment "How heavy it is, as a share of the weight of an adult." .
 
 dragon:saveVersion a owl:DatatypeProperty ;
     rdfs:domain dragon:SaveFormat ;

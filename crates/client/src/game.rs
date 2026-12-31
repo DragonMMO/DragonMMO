@@ -23,10 +23,14 @@ use world::trunks::Trunks;
 
 use crate::link::Link;
 use crate::sound::Sounds;
+use crate::tuning::ClientDefinitions;
 
 const ME: PlayerId = PlayerId(1);
 
 pub struct Game {
+    /// What only the client knows, and what everything shares.
+    pub defs: ClientDefinitions,
+    pub numbers: Definitions,
     pub assets: PathBuf,
     simulation: Simulation,
     pub link: Link,
@@ -70,7 +74,8 @@ fn family(defs: &Definitions, island: &Island) -> Cast {
 
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let defs = Definitions::read(&assets.join("data"))?;
+        let data = assets.join("data");
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
         let (weather, fire) = (defs.weather, defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(Nature::new(&defs));
@@ -80,9 +85,11 @@ impl Game {
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land.clone(), mind, defs);
+        let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
         let new = simulation.snapshot();
         let mut game = Self {
+            defs: client,
+            numbers: defs,
             assets: assets.into(),
             simulation,
             link: Link::default(),
@@ -252,13 +259,25 @@ impl Game {
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
     }
 
-    /// Reads the numbers in the data files again.
-    pub fn reload(&mut self) -> std::io::Result<()> {
-        let defs = Definitions::read(&self.assets.join("data"))?;
+    /// Reads the numbers in the data files again. Says whether some of them only count after a restart.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn reload(&mut self) -> std::io::Result<bool> {
+        let data = self.assets.join("data");
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        let old = &self.numbers;
+        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks;
+        self.defs = client;
+        self.tune(defs);
+        Ok(restart)
+    }
+
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, defs: Definitions) {
         self.family = family(&defs, &self.scene.island);
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
-        self.simulation.tune(defs);
-        Ok(())
+        self.simulation.tune(defs.clone());
+        self.numbers = defs;
     }
 
     pub fn save(&mut self) -> Result<PathBuf, Box<dyn std::error::Error>> {

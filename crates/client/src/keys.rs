@@ -1,95 +1,119 @@
-//! Which keys do what.
+//! Which keys do what. The ontology lists them, and this answers what a key means, and what is held down.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
-use flight::anatomy::{ADULT, HATCHLING};
 use glam::Vec3;
+use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
-pub const HELP: &[&str] = &[
-    "Mouse\twhere to go (click to start, Esc to stop)",
-    "Left button\tbreathe fire",
-    "E\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
-    "Q\tdrop it, or toss it up",
-    "Meters\tfire and stamina above, food left, water right",
-    "Drink\tswim in fresh water without breathing fire",
-    "Right button\tlook around",
-    "On the ground",
-    "    W A S D\twalk, with Shift run, with Ctrl slowly",
-    "    Space\tleap into the air, best from a run or a cliff",
-    "In the air, without a key it stays in place",
-    "    W\tfly where you look, with Shift fast",
-    "    W and look down\tdive, look up to pull out",
-    "    A, D\tto the sides",
-    "    S\tbrake, then back",
-    "    Space, Ctrl\trise, go down and land (C does too)",
-    "R\tcall",
-    "M, - and =\tmute, quieter and louder",
-    "Wheel\tdistance, or speed of the free camera",
-    "[ ]\tyounger, older",
-    "F\tfree camera",
-    "1 to 8\tnest, cliffs, summit, beach, lake, meadow, lookout, plateau",
-    "T, G\tan hour later, earlier",
-    "F1\tthis help",
-    "F2\tLow, Medium, High",
-    "F3\tnumbers",
-    "F4\thow messages travel",
-    "F5\tread shaders and numbers again",
-    "F6, F9\tsave, load",
-    "F7\tmove on key poses, or on trained reflexes",
-    "F11\twhole screen",
-    "V\twait for the screen",
-];
+use crate::tuning::{Action, ClientDefinitions, HelpLine, Key, KeyBinding};
 
-/// Kilograms of the ages to try.
-pub const AGES: [f32; 7] = [HATCHLING, 0.18 * ADULT, 0.25 * ADULT, 0.36 * ADULT, 0.5 * ADULT, 0.71 * ADULT, ADULT];
+/// Whether this build has what only developers need. See the feature `developer` in Cargo.toml.
+pub const FOR_DEVELOPERS: bool = cfg!(feature = "developer");
 
-/// Places on the keys 1 to 8.
-pub const PLACES: [(KeyCode, &str); 8] = [
-    (KeyCode::Digit1, "nest"),
-    (KeyCode::Digit2, "cliffs"),
-    (KeyCode::Digit3, "summit"),
-    (KeyCode::Digit4, "beach"),
-    (KeyCode::Digit5, "lake"),
-    (KeyCode::Digit6, "meadow"),
-    (KeyCode::Digit7, "lookout"),
-    (KeyCode::Digit8, "plateau"),
-];
+/// The names of keys in the ontology are those of winit. The compiler sees to it that none is missing here.
+macro_rules! key_codes {
+    ($key:expr, $($name:ident)*) => {
+        match $key {
+            $(Key::$name => Some(KeyCode::$name),)*
+            Key::MouseLeft | Key::MouseRight => None,
+        }
+    };
+}
+
+fn code(key: Key) -> Option<KeyCode> {
+    key_codes!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyM KeyQ KeyR KeyS KeyT KeyV KeyW
+        Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 F1 F2 F3 F4 F5 F6 F7 F8 F9 F11
+        Space ControlLeft ShiftLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight)
+}
+
+fn button(key: Key) -> Option<MouseButton> {
+    match key {
+        Key::MouseLeft => Some(MouseButton::Left),
+        Key::MouseRight => Some(MouseButton::Right),
+        _ => None,
+    }
+}
+
+/// What all keys of this build do.
+#[derive(Debug)]
+pub struct Keys {
+    bindings: Vec<KeyBinding>,
+    help: Vec<HelpLine>,
+}
+
+impl Keys {
+    pub fn new(defs: &ClientDefinitions) -> Self {
+        let bindings = defs.key_bindings.iter().filter(|one| FOR_DEVELOPERS || !one.for_developers).cloned().collect();
+        let help = defs.help_lines.iter().filter(|one| FOR_DEVELOPERS || !one.helps_developers).cloned().collect();
+        Self { bindings, help }
+    }
+
+    /// Everything that a key does, with the place that it leads to.
+    pub fn of(&self, pressed: KeyCode) -> impl Iterator<Item = (Action, Option<&str>)> {
+        let means = move |one: &&KeyBinding| one.keys.iter().any(|key| code(*key) == Some(pressed));
+        self.bindings.iter().filter(means).map(|one| (one.does, one.goes_to.as_deref()))
+    }
+
+    pub fn of_button(&self, pressed: MouseButton) -> Option<Action> {
+        self.bindings.iter().find(|one| one.keys.iter().any(|key| button(*key) == Some(pressed))).map(|one| one.does)
+    }
+
+    /// The lines of the help, with a tab between a key and what it does.
+    pub fn help(&self) -> impl Iterator<Item = String> {
+        self.help.iter().map(|line| {
+            let indent = if line.indented { "    " } else { "" };
+            let says = line.says.as_ref().map_or_else(String::new, |says| format!("\t{says}"));
+            format!("{indent}{}{says}", line.about_keys)
+        })
+    }
+}
 
 /// The keys that are held down.
-#[derive(Default)]
-pub struct Held(HashSet<KeyCode>);
+pub struct Held {
+    keys: Arc<Keys>,
+    down: HashSet<KeyCode>,
+}
 
 impl Held {
+    pub fn new(keys: Arc<Keys>) -> Self {
+        Self { keys, down: HashSet::new() }
+    }
+
     pub fn set(&mut self, key: KeyCode, down: bool) {
         if down {
-            self.0.insert(key);
+            self.down.insert(key);
         } else {
-            self.0.remove(&key);
+            self.down.remove(&key);
         }
     }
 
     pub fn clear(&mut self) {
-        self.0.clear();
+        self.down.clear();
     }
 
-    pub fn down(&self, key: KeyCode) -> bool {
-        self.0.contains(&key)
+    /// Whether any key for this is down.
+    pub fn does(&self, action: Action) -> bool {
+        self.down.iter().any(|key| self.keys.of(*key).any(|(does, _)| does == action))
     }
 
     /// Right, up and ahead, each from -1 to 1.
     pub fn wish(&self) -> Vec3 {
-        let held = |key: KeyCode| f32::from(self.0.contains(&key));
-        let down = held(KeyCode::ControlLeft).max(held(KeyCode::KeyC));
-        Vec3::new(held(KeyCode::KeyD) - held(KeyCode::KeyA), held(KeyCode::Space) - down, held(KeyCode::KeyW) - held(KeyCode::KeyS))
+        let held = |action| f32::from(self.does(action));
+        Vec3::new(
+            held(Action::ToTheRight) - held(Action::ToTheLeft),
+            held(Action::Rise) - held(Action::Sink),
+            held(Action::Ahead) - held(Action::Back),
+        )
     }
 
     pub fn fast(&self) -> bool {
-        self.0.contains(&KeyCode::ShiftLeft)
+        self.does(Action::Fast)
     }
 
     /// Only on the ground. In the air the same key goes down.
     pub fn slow(&self) -> bool {
-        self.0.contains(&KeyCode::ControlLeft)
+        self.does(Action::Slow)
     }
 }
