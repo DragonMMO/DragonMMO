@@ -367,7 +367,7 @@ impl Playing {
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, camera.eye);
-        self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some());
+        self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(&shown);
         self.window.pre_present_notify();
         self.renderer.draw(&Frame {

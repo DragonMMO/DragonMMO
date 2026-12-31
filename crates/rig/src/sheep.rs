@@ -80,6 +80,8 @@ fn below(way: Vec3) -> f32 {
 #[derive(Clone, Debug, Default)]
 pub struct Motion {
     started: bool,
+    /// Which hooves touch the ground in this picture, for the sound of each step.
+    pub planted: [bool; 4],
     /// Strides so far. Only the part behind the point counts.
     stride: f32,
     /// Seconds that it was seen so far, from another start for each sheep.
@@ -254,6 +256,7 @@ impl Rig {
         let level = (high(0.0, -0.32 * size) + high(0.0, 0.38 * size)) / 2.0;
         let bounce = size * (0.045 * gallop * (phase + 1.9).sin() + 0.012 * walk * (phase * 2.0).cos());
         let feet = self.feet(form, sheep, motion, &own, stride, moves, graze, &high);
+        motion.planted = feet.each_ref().map(|foot| foot.stands);
         // It goes down until all hooves that stand can reach the ground.
         let hips = |low: f32| self.trunk(form, &down, &right, level + bounce - low);
         let far = |placed: &[Placed]| {

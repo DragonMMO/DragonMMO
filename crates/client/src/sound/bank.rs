@@ -40,6 +40,8 @@ clips!(Bed {
     Glide: "air/glide", 1;
     Dive: "air/dive", 1;
     Edge: "air/edge", 1;
+    Jet: "dragon/jet", 1;
+    Embers: "dragon/embers", 1;
 });
 
 clips!(Cue {
@@ -71,6 +73,11 @@ clips!(Cue {
     Adjust: "dragon/adjust", 4;
     Roar: "dragon/roar", 2;
     Young: "dragon/young", 2;
+    Ignite: "dragon/ignite", 2;
+    Bleat: "sheep/bleat", 4;
+    Lamb: "sheep/lamb", 2;
+    Graze: "sheep/graze", 2;
+    Hoof: "sheep/hoof", 5;
     Gull: "island/gull", 3;
     Kite: "island/kite", 2;
     Owl: "island/owl", 3;

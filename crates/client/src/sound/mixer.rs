@@ -121,6 +121,7 @@ impl Mixer {
             target.volume *= match bed {
                 Bed::Glide | Bed::Dive | Bed::Edge => mix.levels.flight,
                 Bed::Wake => mix.levels.movement,
+                Bed::Jet | Bed::Embers => mix.levels.voice,
                 _ => mix.levels.island,
             };
             let track = &mut self.loops[bed as usize];
@@ -171,14 +172,18 @@ impl Mixer {
             }
             let track = &mut self.loops[bed as usize];
             let ease = match bed {
-                Bed::Glide | Bed::Dive | Bed::Edge | Bed::Wake | Bed::Submerged => self.movement,
+                Bed::Glide | Bed::Dive | Bed::Edge | Bed::Wake | Bed::Submerged | Bed::Jet | Bed::Embers => self.movement,
                 _ => self.ambient,
             };
             let level = &mut track.now;
             level.volume += (track.goal.volume - level.volume) * ease;
             level.rate += (track.goal.rate.max(0.2) - level.rate) * ease;
             if level.volume.max_element() > 0.00001 {
-                world += clip.at(track.at) * level.volume;
+                let sample = clip.at(track.at) * level.volume;
+                match bed {
+                    Bed::Jet | Bed::Embers => foreground += sample,
+                    _ => world += sample,
+                }
             } else if track.goal.volume == Vec2::ZERO {
                 level.volume = Vec2::ZERO;
             }

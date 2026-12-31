@@ -48,7 +48,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 
 Small things that are known and may be a good start:
 
-- Fire breath has no sound yet, and it burns nothing. Its light casts no shadows.
+- Fire breath burns nothing yet. Its light casts no shadows.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The text on screen is all the UI there is. There is no gamepad support.

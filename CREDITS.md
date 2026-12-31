@@ -25,6 +25,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 | Trees, bark, granite, ferns, grass, reeds and other small plants | Our own code. It draws every shape and texture and reads no outside files | The generator isn't in this repository yet |
 | Pictures of far trees | Taken from the tree models | `tools portraits` |
 | Sounds | Generated with OpenAI Sound, then edited. No recordings by others | [Sound](docs/5-sound.md) |
+| Sheep and fire breath | OpenAI Sound, edited with Python and FFmpeg | [Prompts and edits](art/sounds/README.md) |
 | Trained reflexes (`flight.mind`) | Trained here | [Contributing](CONTRIBUTING.md#training-the-reflexes) |
 
 ## The font

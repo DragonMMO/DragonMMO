@@ -4,6 +4,7 @@ use dragon_core::{TICK, lerp, smoothstep};
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
 use protocol::{Dragon, Mode};
+use sim::breath::OPEN;
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -81,6 +82,7 @@ pub(super) struct Track {
     next_adjust: f64,
     next_step: f64,
     quiet_until: f64,
+    next_ignite: f64,
     call: Option<(f64, Play)>,
 }
 
@@ -97,6 +99,7 @@ impl Track {
             next_adjust: 0.0,
             next_step: 0.0,
             quiet_until: 0.0,
+            next_ignite: 0.0,
             call: None,
         }
     }
@@ -104,6 +107,14 @@ impl Track {
     pub fn tick(&mut self, events: &mut Events, island: &Island, trees: &Trunks, old: &Dragon, now: &Dragon, time: f64) {
         let body = Body::new(now);
         let size = size_of(now.mass);
+        // Even a short puff between pictures must catch. The jet itself follows the drawn mouth.
+        if now.breath.length() >= OPEN {
+            if old.breath.length() < OPEN && time >= self.next_ignite {
+                events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Ignite, 0.56 * body.gain, body.rate);
+                self.next_ignite = time + 0.35;
+            }
+            self.quiet_until = self.quiet_until.max(time + 0.38);
+        }
         let unit = (GRAVITY * size).sqrt();
         let run = now.velocity.with_y(0.0).length() / unit;
         let hit = now.hit.max(-old.velocity.y) / unit;

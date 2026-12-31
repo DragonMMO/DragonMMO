@@ -80,6 +80,109 @@ fn recordings_decode_and_have_clean_edges() {
 }
 
 #[test]
+fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
+    use protocol::sheep::{Doing, Kind};
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    let first = shown.sheep[0].clone();
+    let eye = first.position + DVec3::Y;
+    shown.sheep = (0..20)
+        .map(|i| {
+            let mut s = first.clone();
+            s.id = EntityId(i);
+            s.kind = Kind::Ewe;
+            s.position += DVec3::X * (2.0 + i as f64);
+            s.doing = Doing::Graze;
+            s.pace = 0.0;
+            s
+        })
+        .collect();
+    let mut hear = |shown: &Snapshot, eye| {
+        game.sounds.events.list.clear();
+        game.sheep(TICK as f32, shown, eye);
+        game.sounds.events.list.iter().map(|p| p.cue).collect::<Vec<_>>()
+    };
+    assert_eq!(hear(&shown, eye), [Cue::Bleat, Cue::Graze]);
+    assert!(hear(&shown, eye).is_empty());
+    shown.time = 2.0;
+    shown.sheep[0].kind = Kind::Lamb;
+    for s in &mut shown.sheep {
+        s.doing = Doing::Flee;
+        s.pace = 9.0;
+    }
+    assert_eq!(hear(&shown, eye), [Cue::Lamb]);
+    let mut steps = 0;
+    for _ in 0..60 {
+        shown.time += TICK;
+        let sounds = hear(&shown, eye);
+        assert!(sounds.len() <= 3 && sounds.iter().all(|&cue| cue == Cue::Hoof));
+        steps += sounds.len();
+    }
+    assert!((10..=36).contains(&steps));
+    for s in &mut shown.sheep {
+        s.pace = 0.0;
+        s.doing = Doing::Watch;
+    }
+    shown.time += 0.4;
+    assert!(hear(&shown, eye).is_empty());
+    shown.time = 45.0;
+    assert!(hear(&shown, eye + DVec3::Z * 160.0).is_empty());
+}
+
+#[test]
+fn fire_catches_once_and_crackles_after_the_jet_stops() {
+    let mut game = Game::new(assets()).unwrap();
+    game.send(Command::SetMass(ADULT));
+    game.send(Command::Move(game.scene.island.place("meadow").unwrap() + DVec3::Y * 4.0));
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut recording = capture("DRAGON_FIRE_CAPTURE");
+    let mut starts = 0;
+    let mut tail = false;
+    let mut peak = 0.0f32;
+    for tick in 0..660 {
+        match tick {
+            10 | 45 => game.breathe(true),
+            12 => game.breathe(false),
+            _ => {}
+        }
+        let shown = game.pass(TICK);
+        let drawn = game.dragons(TICK as f32, &shown);
+        let me = game.me(&shown).unwrap();
+        let fires = game.fires(&shown, &drawn);
+        let camera = Camera { eye: me.pose.position + DVec3::new(6.0, 3.0, 4.0), yaw: 0.0, pitch: 0.0, roll: 0.0, view: Camera::VIEW };
+        let mut mix = game.sounds.mix(&game.scene.island, &game.weather, &shown, Some(me), camera, false);
+        mix.fire(&shown, &fires);
+        let jet = mix.beds[Bed::Jet as usize].volume != Vec2::ZERO;
+        let crackle = mix.beds[Bed::Embers as usize].volume != Vec2::ZERO;
+        if !(45..=600).contains(&tick) {
+            assert!(!jet && !crackle);
+        }
+        if tick == 120 {
+            assert!(jet && crackle);
+        }
+        tail |= !jet && crackle && tick > 400;
+        mixer.set(mix);
+        for play in game.sounds.events.list.drain(..) {
+            if play.cue == Cue::Ignite {
+                assert!(tick > 45 && tick < 65);
+                starts += 1;
+            }
+            if jet {
+                assert!(!matches!(play.cue, Cue::Breathe | Cue::Inhale | Cue::Pant));
+            }
+            mixer.play(play);
+        }
+        peak = peak.max(frame(&mut mixer, &mut recording));
+    }
+    if let Some(writer) = recording {
+        writer.finalize().unwrap();
+    }
+    assert_eq!(starts, 1);
+    assert!(tail && (0.12..0.99).contains(&peak));
+}
+
+#[test]
 fn turning_the_camera_moves_the_source_and_distance_matters() {
     let mut listener = Listener { eye: DVec3::ZERO, right: Vec3::X, player: None };
     let source = Source::Place(DVec3::X * 12.0);
@@ -416,4 +519,53 @@ fn island_flight() {
     }
     assert!(count[Cue::Stroke as usize] >= 4);
     assert!(count[Cue::Paddle as usize] >= 4);
+}
+
+/// Listen from beside a lamb as the dragon arrives and breathes fire.
+#[test]
+fn pasture_sound_check() {
+    let Some(writer) = capture("DRAGON_PASTURE_CAPTURE") else { return };
+    let mut game = Game::new(assets()).unwrap();
+    game.send(Command::SetMass(ADULT));
+    game.send(Command::SetHour(9.0));
+    let start = game.pass(TICK);
+    let meadow = game.scene.island.place("meadow").unwrap();
+    let p = start
+        .sheep
+        .iter()
+        .filter(|s| s.kind == protocol::sheep::Kind::Lamb)
+        .min_by(|a, b| a.position.distance_squared(meadow).total_cmp(&b.position.distance_squared(meadow)))
+        .expect("a flock with lambs")
+        .position;
+    let mut mixer = Mixer::new(bank(), 48_000);
+    let mut recording = Some(writer);
+    let levels = Levels::read(assets()).unwrap();
+    let mut peak = 0.0f32;
+    for tick in 0..960 {
+        match tick {
+            300 => game.send(Command::Move(p + DVec3::new(1.0, 4.0, 6.0))),
+            485 => game.breathe(true),
+            665 => game.breathe(false),
+            _ => {}
+        }
+        game.steer(Steer { aim: Vec3::new(0.3, -0.45, -1.0), ..Default::default() });
+        let shown = game.pass(TICK);
+        let drawn = game.dragons(TICK as f32, &shown);
+        let me = game.me(&shown).unwrap();
+        let fires = game.fires(&shown, &drawn);
+        let camera = Camera { eye: p + DVec3::new(2.0, 2.4, 1.0), yaw: 0.0, pitch: 0.0, roll: 0.0, view: Camera::VIEW };
+        game.sheep(TICK as f32, &shown, camera.eye);
+        let mut mix = game.sounds.mix(&game.scene.island, &game.weather, &shown, Some(me), camera, true);
+        mix.fire(&shown, &fires);
+        mixer.set(Mix { levels, ..mix });
+        for play in game.sounds.events.list.drain(..) {
+            if play.cue != Cue::Hoof {
+                println!("{:.2} {:?}", shown.time, play.cue);
+            }
+            mixer.play(play);
+        }
+        peak = peak.max(frame(&mut mixer, &mut recording));
+    }
+    assert!(peak < 0.99);
+    recording.unwrap().finalize().unwrap();
 }

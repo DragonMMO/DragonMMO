@@ -2,10 +2,12 @@
 //! Only levels, positions and requests to play a recording go to the audio thread.
 
 mod bank;
+mod fire;
 mod island;
 mod mixer;
 mod motion;
 mod output;
+mod sheep;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -24,9 +26,10 @@ use motion::Track;
 pub use output::Audio;
 
 impl Audio {
-    pub fn listen(&mut self, game: &mut crate::game::Game, shown: &Snapshot, camera: render::Camera, free: bool) {
+    pub fn listen(&mut self, game: &mut crate::game::Game, shown: &Snapshot, camera: render::Camera, free: bool, fires: &[render::Fire]) {
         let me = game.me(shown);
-        let mix = game.sounds.mix(&game.scene.island, &game.weather, shown, me, camera, free);
+        let mut mix = game.sounds.mix(&game.scene.island, &game.weather, shown, me, camera, free);
+        mix.fire(shown, fires);
         self.update(mix, &mut game.sounds);
     }
 }
@@ -62,8 +65,8 @@ impl Levels {
 
     fn gain(&self, cue: Cue) -> f32 {
         match cue {
-            Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe => self.voice,
-            Cue::Gull | Cue::Kite | Cue::Owl => self.island,
+            Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => self.voice,
+            Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => self.island,
             Cue::Pass => self.flight,
             Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => self.interface,
             _ => self.movement,
@@ -75,6 +78,7 @@ impl Levels {
 enum Source {
     Dragon { id: EntityId, at: DVec3, offset: Vec3, size: f32 },
     Place(DVec3),
+    Sheep { at: DVec3, call: bool },
     Interface,
 }
 
@@ -152,11 +156,17 @@ impl Listener {
         let (at, near, far) = match source {
             Source::Interface => return (1.0, 0.0),
             Source::Place(at) => (at, 30.0, 210.0),
+            Source::Sheep { at, call: true } => (at, 17.0, 150.0),
+            Source::Sheep { at, call: false } => (at, 4.0, 38.0),
             Source::Dragon { id, at, offset, size } => {
                 let body = self.player.filter(|(own, _)| *own == id).map_or(at, |(_, p)| p);
                 (body + offset.as_dvec3(), size * 14.0, 185.0 * size)
             }
         };
+        self.direction(at, near, far)
+    }
+
+    fn direction(&self, at: DVec3, near: f32, far: f32) -> (f32, f32) {
         let delta = (at - self.eye).as_vec3();
         let distance = delta.length();
         let gain = (near / distance.max(near)).powf(1.25) * dragon_core::smoothstep(far, far * 0.6, distance);
@@ -189,13 +199,14 @@ pub struct Sounds {
     trunks: Arc<Trunks>,
     tracks: HashMap<EntityId, Track>,
     events: Events,
+    flock: sheep::Flock,
     bird: f64,
     cut: u32,
 }
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>) -> Self {
-        Self { trunks, tracks: HashMap::new(), events: Events::new(), bird: 7.5, cut: 0 }
+        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
     }
 
     pub fn ui(&mut self, cue: Cue) {
@@ -216,6 +227,7 @@ impl Sounds {
         self.bird = time + 4.0 + 7.0 * f64::from(self.events.random());
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
+        self.flock = sheep::Flock::default();
     }
 
     pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {

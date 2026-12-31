@@ -193,7 +193,9 @@ impl Game {
             let motion = self.flocks.entry(sheep.id).or_default();
             drawn(self.sheep.show(sheep, motion, seconds, |p| island.floor(p)))
         };
-        near.into_iter().map(show).collect()
+        let herd = near.into_iter().map(show).collect();
+        self.sounds.sheep(shown, eye, &self.flocks);
+        herd
     }
 
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.

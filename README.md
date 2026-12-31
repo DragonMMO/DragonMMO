@@ -29,7 +29,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Fish, and other dragons with a mind of their own |
 | Flocks of sheep that graze, look up and run from dragons | Catching and eating them |
 | Sky, clouds, sea, day and night, three quality levels | Fighting and abilities other than breath |
-| Fire breath that flows around things and lights them, still without a sound | |
+| Fire breath that flows around things and lights them | |
 | Sound for movement, voice and places | Menus, a real HUD, guidance for new players |
 | Save and load, and a simulation that takes several players | A server, and playing together |
 
