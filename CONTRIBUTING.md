@@ -92,7 +92,7 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `flowers` | Makes the models of flowers and tall grass, and their textures |
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
-| `dragon` | Turns `art/dragon` into the files that the game reads |
+| `dragon`, `sheep` | Turn `art/dragon` and `art/sheep` into the files that the game reads |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |

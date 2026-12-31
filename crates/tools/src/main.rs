@@ -1,7 +1,7 @@
 //! Tools for making and checking what the game needs.
 
+mod animals;
 mod blocks;
-mod dragon;
 mod film;
 mod flowers;
 mod island;
@@ -12,6 +12,7 @@ mod pops;
 mod portraits;
 mod rocks;
 mod shots;
+mod simpler;
 mod speed;
 mod textures;
 mod twigs;
@@ -26,7 +27,7 @@ cargo run --release -p tools -- <what>
                     were changed here, and from <folder> takes the packs out of a folder
   pack <folder>     makes packs of the large assets that have changed
   island [folder]   makes the island in assets/island, and pictures of it in the folder
-  dragon            turns art/dragon into the files that the game loads
+  dragon, sheep     turn art/dragon and art/sheep into the files that the game loads
   rocks             makes the models of cliffs and boulders
   flowers           makes the models of flowers and tall grass, and their textures
   twigs             connects loose twigs in the models of trees
@@ -53,7 +54,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let pictures = words.next().map(PathBuf::from);
             Ok(island::make(Path::new("assets/island"), pictures.as_deref())?)
         }
-        Some("dragon") => dragon::make(Path::new("art/dragon"), Path::new("assets")),
+        Some("dragon") => animals::make(&animals::DRAGON, Path::new("art"), Path::new("assets")),
+        Some("sheep") => animals::make(&animals::SHEEP, Path::new("art"), Path::new("assets")),
         Some("rocks") => Ok(rocks::make()?),
         Some("flowers") => Ok(flowers::make()?),
         Some("twigs") => Ok(twigs::make()?),

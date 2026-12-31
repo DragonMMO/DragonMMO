@@ -1,9 +1,9 @@
-//! Models with bones, such as the dragon. `tools -- dragon` makes the file. It starts with a short
-//! description, and raw arrays follow.
+//! Models with bones: the dragon and the sheep. `tools -- dragon` and `tools -- sheep` make the files. They
+//! start with a short description, and raw arrays follow.
 //!
 //! x is to its right, y up and z to its back, in metres for an adult.
 //!
-//! It holds the shapes of an adult male, of an adult female, and of a hatchling, which is scaled up to
+//! They hold the shapes of an adult male, of an adult female, and of a young one, which is scaled up to
 //! the size of an adult. All have the same corners and bones, so every age between them is a blend.
 
 use std::fs;
@@ -84,6 +84,7 @@ pub struct Shape {
 pub struct Skin {
     pub bones: Vec<Bone>,
     pub materials: Vec<Material>,
+    /// One for each material, and then the same again for each simpler shape for greater distances.
     pub parts: Vec<Part>,
     pub corners: Vec<Corner>,
     /// One for each corner.
