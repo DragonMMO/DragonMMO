@@ -157,6 +157,8 @@ A belly holds 4.5% of the dragon's own weight. That is three sheep or two deer f
 
 **The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.ron` and `needs.ron`.
 
+**It eats like a crocodile or a monitor lizard.** They can't chew, so they throw the head forward. For each bite the jaws open wide, the head pushes ahead over the prey, the jaws snap shut and the head jerks back. What it eats only moves while the jaws are open. That takes two to five bites, more for a small dragon. Two more throws take the prey down head first, and a lump slides down the throat. `limp.rs` in `crates/rig/src` lays the prey on the lower jaw and squashes it only where both jaws touch it.
+
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 
 ### Water

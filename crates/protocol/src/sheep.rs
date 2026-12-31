@@ -66,6 +66,9 @@ pub struct Loose {
     pub gone: f32,
 }
 
+/// Where its nose and its tail are, from the middle of its trunk to its back, when it slides down a throat.
+pub const ENDS: [f32; 2] = [-1.05, 0.90];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sheep {
     pub id: EntityId,

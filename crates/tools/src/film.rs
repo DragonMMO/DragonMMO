@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
-use glam::{Affine3A, DVec3, Quat, Vec3};
+use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
@@ -65,9 +65,11 @@ struct Hunt {
     toasted: f32,
     /// Whether the camera looks at the head.
     head: bool,
+    /// Whether it looks straight ahead from the catch on, and the camera turns with its head.
+    calm: bool,
 }
 
-const HUNT: Hunt = Hunt { away: 45.0, then: &[], toasted: 0.0, head: false };
+const HUNT: Hunt = Hunt { away: 45.0, then: &[], toasted: 0.0, head: false, calm: false };
 
 const PLAIN: Scene = Scene {
     name: "",
@@ -549,6 +551,23 @@ const SCENES: &[Scene] = &[
         hunt: Some(Hunt { away: 11.0, toasted: 1.0, head: true, ..HUNT }),
         ..PLAIN
     },
+    // Bites and swallowing from the side, on the ground. Then the whole neck, while the lump slides down.
+    Scene {
+        name: "chew",
+        before: 0.2,
+        long: 4.4,
+        camera: [90.0, 3.0, 3.6],
+        hunt: Some(Hunt { away: 11.0, head: true, calm: true, ..HUNT }),
+        ..PLAIN
+    },
+    Scene {
+        name: "throat",
+        before: 1.9,
+        long: 3.8,
+        camera: [90.0, 3.0, 6.0],
+        hunt: Some(Hunt { away: 11.0, head: true, calm: true, ..HUNT }),
+        ..PLAIN
+    },
     // From a few steps away to the shore of the lake: down, a few gulps, up to swallow, and down again.
     Scene { name: "drink", before: 1.9, long: 11.0, camera: [48.0, 7.0, 10.0], drink: Some([1.5, 2.0]), ..PLAIN },
     // The neck on its way down, and the lips in the water.
@@ -769,6 +788,9 @@ fn record(simulation: &mut Simulation, scene: &Scene, turned: Quat, slow: f32) -
             if all.len() as f32 == (1.0 * slow * 60.0).floor() {
                 orders.push(order(Command::Hunt(true)));
             }
+            if let Some(me) = all.last().and_then(|now| now.of(ME)).filter(|_| hunt.calm && since.is_some()) {
+                steer.aim = me.pose.ahead().with_y(0.0).normalize();
+            }
             if since.is_some() && steer.walk == Vec3::ZERO && scene.high > 0.0 {
                 // Up and away.
                 steer.aim = (steer.aim.with_y(0.0).normalize() + 0.3 * Vec3::Y).normalize();
@@ -805,7 +827,7 @@ fn flocks(
     let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
     let mut show = |sheep: &protocol::Sheep| {
         let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
-        let held = limb.map(|limb| rig.hold(anatomy, bones, limb) - dragon.pose.hold(anatomy, limb).0);
+        let held = limb.map(|limb| rig.held(anatomy, bones, &dragon.pose, limb));
         shots::drawn(own.of(sheep.kind).show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
     };
     let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
@@ -948,14 +970,16 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             }
             middle = middle.lerp(pose.position + dragon.velocity.as_dvec3() / 60.0, 0.2) + dragon.velocity.as_dvec3() / 60.0 * 0.8;
             let [right, up, far] = scene_now.camera;
-            faces = faces.lerp(ahead(snapshot), 0.04);
+            let (skull, head) = skin.bones.iter().zip(&bones).find(|(bone, _)| bone.name == "head").ok_or("no head")?;
+            let calm = scene_now.hunt.is_some_and(|hunt| hunt.calm);
+            let turns = if calm { Vec3::from(head.matrix3 * Vec3A::NEG_Z).with_y(0.0).normalize() } else { ahead(snapshot) };
+            faces = faces.lerp(turns, if calm { 0.12 } else { 0.04 });
             let way = Quat::from_rotation_y(-faces.x.atan2(-faces.z) - right.to_radians()) * Quat::from_rotation_x(up.to_radians()) * NORTH;
             let seen = if matches!(scene_now.name, "face" | "jaws")
                 || scene_now.hunt.is_some_and(|hunt| hunt.head)
                 || scene_now.drink.is_some() && far < 8.0
             {
-                let (skull, moved) = skin.bones.iter().zip(&bones).find(|(bone, _)| bone.name == "head").ok_or("no head")?;
-                pose.position + moved.transform_point3(skull.at.lerp(skull.young, anatomy.young())).as_dvec3()
+                pose.position + head.transform_point3(skull.at.lerp(skull.young, anatomy.young())).as_dvec3()
             } else {
                 middle
             };

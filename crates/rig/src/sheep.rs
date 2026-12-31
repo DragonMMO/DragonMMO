@@ -18,7 +18,7 @@ use world::skin::Skin;
 
 use crate::Spring;
 use crate::cast::Shown;
-use crate::limp;
+use crate::limp::{self, Held};
 
 /// Farther away than this, one is too small to see.
 pub const SEEN: f64 = 900.0;
@@ -27,7 +27,7 @@ pub const SEEN: f64 = 900.0;
 const CHAIN: [&str; 8] = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "neck_02", "neck_03", "head"];
 const CHEST: usize = 3;
 pub(crate) const NECK: usize = 4;
-const HEAD: usize = 7;
+pub(crate) const HEAD: usize = 7;
 /// Upper leg, lower leg, cannon and hoof: in front right and left, and then behind.
 const LEGS: [[&str; 4]; 4] = [
     ["upperarm.R", "forearm.R", "hand.R", "hoof_f.R"],
@@ -242,7 +242,7 @@ impl Rig {
 
     /// One as the renderer needs it, some seconds after the last time. `held` says how far the paw or the jaws
     /// that hold it are drawn from where the simulation has them.
-    pub fn show(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, held: Option<Vec3>, ground: impl Fn(DVec3) -> f64) -> Shown {
+    pub fn show(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, held: Option<Held>, ground: impl Fn(DVec3) -> f64) -> Shown {
         let shift = motion.limp.shifted(held, seconds);
         Shown {
             id: sheep.id.0,
@@ -365,6 +365,18 @@ impl Rig {
         }
         if sheep.loose.is_some() {
             motion.planted = [false; 4];
+            let neck = |i: usize| self.chain[NECK..].iter().any(|&bone| bone == i || self.parents[i] == Some(bone));
+            // The rump is behind its joint.
+            let middle = |i: usize| placed[i].at + if i == self.chain[0] { placed[i].turn * (0.14 * size * Vec3::Z) } else { Vec3::ZERO };
+            // How thick each part is, and how far it lies there for itself. Legs do that once they are behind the trunk.
+            let leg = |i: usize| self.legs.iter().find_map(|leg| leg.iter().position(|&bone| bone == i));
+            let part = |i: usize| match leg(i) {
+                Some(k) => [lerp(1.0, [1.0, 0.6, 0.35, 0.2][k], motion.limp.along), [0.0, 0.6, 1.0, 1.0][k] * motion.limp.along],
+                None if neck(i) => [0.55, 1.0],
+                None => [1.0, 0.0],
+            };
+            let thick = |i: usize| sheep.kind.thick() * part(i)[0] * scales[i];
+            motion.limp.press(sheep.position, &mut out, thick, |i| part(i)[1], |i| facing * middle(i));
         }
         out
     }

@@ -359,7 +359,7 @@ impl Game {
             let held = sheep.loose.and_then(|loose| loose.held).and_then(|(by, limb)| {
                 let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
                 let anatomy = &self.shown.get(&by)?.0;
-                Some(self.rig.hold(anatomy, &own.bones, limb) - dragon.pose.hold(anatomy, limb).0)
+                Some(self.rig.held(anatomy, &own.bones, &dragon.pose, limb))
             });
             drawn(self.sheep.of(sheep.kind).show(sheep, motion, seconds, held, |p| island.floor(p)))
         };

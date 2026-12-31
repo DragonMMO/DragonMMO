@@ -100,7 +100,7 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_MEAL_CAPTURE");
     let muted = Mix { levels: Levels { voice: 0.0, ..Default::default() }, ..Default::default() };
-    let meals = [(HATCHLING, 5), (ADULT, 1)];
+    let meals = [(HATCHLING, 5), (ADULT, 2)];
     let repeats = if recording.is_some() { 5 } else { 1 };
     for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
         let anatomy = Anatomy::new(mass);

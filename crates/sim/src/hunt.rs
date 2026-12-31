@@ -11,10 +11,10 @@ use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::anatomy::GRAVITY;
-use flight::grasp::{AIR, throw};
+use flight::grasp::{AIR, THROAT, throw};
 use flight::pilot::unit;
 use flight::{Anatomy, Around, Dragon, Limb, Mode, Prey, Style};
-use protocol::sheep::{Doing, Kind};
+use protocol::sheep::{Doing, ENDS, Kind};
 use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, OPEN};
@@ -251,16 +251,19 @@ impl Sheep {
         let Some((_, limb)) = loose.held else { return };
         let (at, turn) = dragon.hold(anatomy, limb);
         let [turned, gone] = if limb == Limb::Jaws { dragon.grasp.swallowed(anatomy) } else { [0.0; 2] };
-        loose.gone = gone;
         loose.since += dt;
         loose.alive &= loose.since < hunting.struggles * if limb == Limb::Jaws { 0.5 } else { 1.0 };
 
         // It slides to where it hangs well, and on into the throat.
+        let throat = THROAT * anatomy.size;
         let rest = match limb {
-            Limb::Jaws => Vec3::Z * LONG * size * (1.0 * gone - 0.25 * turned),
+            Limb::Jaws => Vec3::Z * lerp(-0.25 * LONG * size * turned, throat + ENDS[1] * size, gone),
             _ => Vec3::NEG_Y * (0.8 * self.kind.thick()),
         };
         loose.off += (rest - loose.off) * (1.0 - (-7.0 * dt / anatomy.pace).exp());
+        // What is behind the root of the tongue is down.
+        let down = ((loose.off.z - throat) / size - ENDS[0]) / (ENDS[1] - ENDS[0]);
+        loose.gone = if gone < 1.0 { (down * smoothstep(0.6, 1.0, turned)).clamp(0.0, 1.0) } else { 1.0 };
         let middle = dragon.position + (at + turn * loose.off).as_dvec3();
         let velocity = ((middle - before) / TICK).as_vec3();
         let pull = (velocity - loose.velocity) / dt;
