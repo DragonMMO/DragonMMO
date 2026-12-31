@@ -94,7 +94,7 @@ $env:CARGO_TARGET_DIR = "C:\dragon-build"      # Windows, in PowerShell
 export CARGO_TARGET_DIR=~/dragon-build        # Linux
 ```
 
-**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 780 MB, and puts them in place:
+**3. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 880 MB, and puts them in place:
 
 ```
 cargo run --release -p tools -- fetch

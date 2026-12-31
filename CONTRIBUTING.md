@@ -12,7 +12,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 
 1. Install [Rust](https://rustup.rs). The right version comes by itself (`rust-toolchain.toml`). On Linux, also install `pkg-config` and the ALSA development files.
 2. Set the variable `CARGO_TARGET_DIR` to a folder for build output. It takes the place of the path in `.cargo/config.toml`, which is for one particular PC. Keep it out of synced folders such as OneDrive: it grows to many gigabytes.
-3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 780 MB.
+3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 880 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
 Only work on the models in `art` needs Blender (5.2). Only the trained reflexes need training.
