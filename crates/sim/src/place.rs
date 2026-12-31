@@ -24,6 +24,7 @@ impl Place<'_> {
     }
 
     /// Somewhere in the air of the cave, if a point lies in the rock around it.
+    // fixed: tries on the way back, and half a metre that the ground may be off
     fn inside(&self, p: DVec3) -> DVec3 {
         let rock = |p: DVec3| !self.island.in_cave(p) && f64::from(self.island.height(p.x, p.z)) > p.y + 0.5;
         if !self.caved || !rock(p) {
@@ -36,12 +37,13 @@ impl Place<'_> {
 
 /// The way in which a distance grows fastest, from three points around the first.
 fn away(far: f32, at: impl Fn(DVec3) -> f32) -> Vec3 {
-    const STEP: f32 = 0.12;
+    const STEP: f32 = 0.12; // fixed: metres, small enough for any rock and large enough for its numbers
     let step = f64::from(STEP);
     Vec3::new(at(DVec3::X * step) - far, at(DVec3::Y * step) - far, at(DVec3::Z * step) - far).normalize_or(Vec3::Y)
 }
 
 impl Around for Place<'_> {
+    // fixed: how finely it looks at the ground
     fn floor(&self, p: DVec3) -> Floor {
         let q = self.inside(p);
         let height = self.island.floor(q);
@@ -66,6 +68,7 @@ impl Around for Place<'_> {
         if self.island.in_cave(p) { None } else { self.trunks.top(p, reach) }
     }
 
+    // fixed: metres from which on nothing asks about a wall
     fn wall(&self, p: DVec3) -> Option<(f32, Vec3)> {
         if self.caved {
             let cave = &self.island.info.cave;

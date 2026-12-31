@@ -10,15 +10,16 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | --- | --- | --- | --- |
 | 1 | [obey](crates/sim/src/systems/obey.rs) | Follows what the players sent since the last tick. |  |
 | 2 | [pass_time](crates/sim/src/systems/pass_time.rs) | A tick passes, and the day goes on. | **changes** Clock; **numbers of** Weather |
-| 3 | [live](crates/sim/src/systems/live.rs) | Food and water run low, and fresh water fills up who swims in it. | **reads** Intent, Body, Breath, Land; **changes** Needs; **numbers of** Diet |
+| 3 | [live](crates/sim/src/systems/live.rs) | Food and water run low, and fresh water fills up who swims in it. | **reads** Intent, Body, BreathReserve, Land; **changes** Needs; **numbers of** Diet |
 | 4 | [choose](crates/sim/src/systems/choose.rs) | Every dragon looks for something to catch. | **reads** Id, Intent, Body, Sheep, Land, Hunting; **changes** Hunt; **not with** Body |
 | 5 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Intent, Hunt, Needs, Land, Clock, Reflexes, Looks; **changes** Body; **numbers of** Diet |
-| 6 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire, and its drops fly on. | **reads** Intent, Body, Hunt, Land, Spray; **changes** Breath |
-| 7 | [burn](crates/sim/src/systems/burn.rs) | Drops of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Breath, Land, Clock, Spray; **changes** Fire |
-| 8 | [roast](crates/sim/src/systems/roast.rs) | Fire toasts the sheep that it touches. | **reads** Id, Body, Breath, Clock, Land, Fire, Hunting; **changes** Sheep; **not with** Body |
-| 9 | [graze](crates/sim/src/systems/graze.rs) | Every sheep does what the ground, its flock and the dragons make it do. | **reads** Id, Body, Land, Clock, Fire, Flocks; **changes** Sheep; **not with** Body |
-| 10 | [grab](crates/sim/src/systems/grab.rs) | Dragons take hold, carry, let go and eat, and what nobody holds falls. | **reads** Id, Intent, Land, Hunting; **changes** Body, Hunt, Needs, Sheep; **numbers of** Diet; **not with** Body; **removes** SheepEntity |
-| 11 | [restock](crates/sim/src/systems/restock.rs) | Another sheep joins a flock that lost some, while no dragon is near. | **reads** Body, Sheep, Land, Clock, Flocks, Hunting; **changes** NextId; **spawns** SheepEntity |
+| 6 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire, or get their reserve back. | **reads** Intent, Body, Hunt, Land; **changes** BreathReserve; **numbers of** FireBreath, Aiming |
+| 7 | [spray](crates/sim/src/systems/spray.rs) | Drops of fire leave the mouth, fly, and slide over what they hit. | **reads** Body, BreathReserve, Land; **changes** Jet; **numbers of** FireBreath |
+| 8 | [burn](crates/sim/src/systems/burn.rs) | Drops of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Jet, Land, Clock; **changes** Burning; **numbers of** FireSpread |
+| 9 | [roast](crates/sim/src/systems/roast.rs) | Fire toasts the sheep that it touches. | **reads** Id, Body, BreathReserve, Jet, Clock, Land, Burning, Hunting; **changes** Sheep; **numbers of** FireBreath; **not with** Body |
+| 10 | [graze](crates/sim/src/systems/graze.rs) | Every sheep does what the ground, its flock and the dragons make it do. | **reads** Id, Body, Land, Clock, Burning, Flocks; **changes** Sheep; **not with** Body |
+| 11 | [grab](crates/sim/src/systems/grab.rs) | Dragons take hold, carry, let go and eat, and what nobody holds falls. | **reads** Id, Intent, Land, Hunting; **changes** Body, Hunt, Needs, Sheep; **numbers of** Diet; **not with** Body; **removes** SheepEntity |
+| 12 | [restock](crates/sim/src/systems/restock.rs) | Another sheep joins a flock that lost some, while no dragon is near. | **reads** Body, Sheep, Land, Clock, Flocks, Hunting; **changes** NextId; **spawns** SheepEntity |
 
 ## What changes
 
@@ -26,24 +27,24 @@ Who reads and changes the state of the game. Saves and snapshots read it too.
 
 | State | Belongs to | What it is | Changed by | Read by |
 | --- | --- | --- | --- | --- |
-| **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | fly, grab | live, choose, breathe, burn, roast, graze, restock |
-| **Breath** | DragonEntity | What a dragon has left to breathe, and its drops. | breathe | live, burn, roast |
+| **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | fly, grab | live, choose, breathe, spray, burn, roast, graze, restock |
+| **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | breathe | live, spray, roast |
 | **Hunt** | DragonEntity | What a dragon goes for. | choose, grab | fly, breathe |
 | **Id** | DragonEntity, SheepEntity | The number of an entity. Snapshots and saves know it by that. | nobody | choose, burn, roast, graze, grab |
 | **Intent** | DragonEntity | What a dragon wants from now on, until its player says something else. | nobody | live, choose, fly, breathe, grab |
+| **Jet** | DragonEntity | All drops of fire that a dragon has in the air and on the ground. | spray | burn, roast |
 | **Needs** | DragonEntity | How much food and water a dragon has left. | live, grab | fly |
 | **Pilot** | DragonEntity | The player who controls a dragon. | nobody | nobody else |
 | **Sheep** | SheepEntity | All about a sheep. | roast, graze, grab | choose, restock |
+| **Burning** | the world | What burns, what has burned, and what will. | burn | roast, graze |
 | **Clock** | the world | How long the world has existed. | pass_time | fly, burn, roast, graze, restock |
-| **Fire** | the world | What burns and what has burned. | burn | roast, graze |
 | **Flocks** | the world | The numbers of the sheep. | nobody | graze, restock |
 | **Hunting** | the world | The numbers of hunting. | nobody | choose, roast, grab, restock |
-| **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | live, choose, fly, breathe, burn, roast, graze, grab, restock |
+| **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | live, choose, fly, breathe, spray, burn, roast, graze, grab, restock |
 | **Looks** | the world | The key poses. | nobody | fly |
 | **NextId** | the world | The id of the next entity. None is ever used twice. | restock | nobody else |
 | **Orders** | the world | What the players sent since the last tick. | nobody | nobody else |
 | **Reflexes** | the world | What dragons learned about flying. Nothing changes it. | nobody | fly |
-| **Spray** | the world | The numbers of breath. | nobody | breathe, burn |
 
 ## What is fixed
 
@@ -51,7 +52,10 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 
 | Definition | File | Entries | What it is | Used by |
 | --- | --- | --- | --- | --- |
+| **Aiming** | [data/aiming.jsonld](ontology/data/aiming.jsonld) | 1 | How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this. | breathe |
 | **Diet** | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, grab |
+| **FireBreath** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time. | breathe, spray, roast |
+| **FireSpread** | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | How fire goes on by itself, through grass and trees. | burn |
 | **NewDragon** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The dragon that a new player gets. | code that reads `new_dragon` |
 | **Place** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | A place of the island that has a name. The tools that make the island say where it is. | the build |
 | **SaveFormat** | [data/world.jsonld](ontology/data/world.jsonld) | 1 | How saves are written. | the build |
@@ -184,8 +188,8 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [save.rs](crates/sim/src/save.rs) | src | Saves hold the whole state of a simulation, and a version for when that changes. What belongs to it is in the ontology: the components of each kind of entity, and what is saved of the world. |
 | [schedule.rs](crates/sim/src/schedule.rs) | src | *Generated.* |
 | [sheep.rs](crates/sim/src/sheep.rs) | src | Sheep live in flocks. They graze, stay together, look up at dragons, and run from those that come too close. |
-| [breathe.rs](crates/sim/src/systems/breathe.rs) | src/systems | Dragons breathe, and their drops fly on. |
-| [burn.rs](crates/sim/src/systems/burn.rs) | src/systems | Fire creeps on, and drops light what they touch. |
+| [breathe.rs](crates/sim/src/systems/breathe.rs) | src/systems | Dragons breathe fire, or get their reserve back. |
+| [burn.rs](crates/sim/src/systems/burn.rs) | src/systems | Drops of fire light what they touch, and fire creeps on through the grass. |
 | [choose.rs](crates/sim/src/systems/choose.rs) | src/systems | Every dragon looks for something to catch. |
 | [fly.rs](crates/sim/src/systems/fly.rs) | src/systems | Every dragon does what its muscles, the air and the ground make of its wish. |
 | [grab.rs](crates/sim/src/systems/grab.rs) | src/systems | Dragons take hold, carry, let go and eat, and what nobody holds falls. |
@@ -196,6 +200,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | [pass_time.rs](crates/sim/src/systems/pass_time.rs) | src/systems | A tick passes, and the day goes on. |
 | [restock.rs](crates/sim/src/systems/restock.rs) | src/systems | Every now and then another one joins a flock that lost some, while no dragon is there to see it. |
 | [roast.rs](crates/sim/src/systems/roast.rs) | src/systems | Fire toasts what it touches, and nobody survives much of it. Burning grass does it more slowly. |
+| [spray.rs](crates/sim/src/systems/spray.rs) | src/systems | Drops of fire leave the mouth, fly, and slide over what they hit. |
 | [burn.rs](crates/sim/tests/burn.rs) | tests | Checks what fire does to the land and to trees, on the real island. |
 | [headless.rs](crates/sim/tests/headless.rs) | tests | The simulation without a window, on the real island. |
 | [hunt.rs](crates/sim/tests/hunt.rs) | tests | Dragons that catch, toast and eat sheep on the real island, with players who only look and press keys. |

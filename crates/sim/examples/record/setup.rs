@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use flight::Mind;
-use sim::{Land, Numbers, Reflexes, Simulation, Spray};
+use sim::{Land, Numbers, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -29,8 +29,8 @@ impl World {
         Simulation::new(self.land.clone(), self.mind.clone(), self.numbers.clone())
     }
 
-    pub fn spray(&self) -> Spray {
-        self.numbers.spray.clone()
+    pub fn spray(&self) -> defs::FireBreath {
+        self.numbers.defs.fire_breath
     }
 
     /// Some numbers of each feature that can change while the game runs, as F5 does it.
@@ -39,8 +39,8 @@ impl World {
         numbers.defs.weather.day_minutes = 10.0;
         numbers.defs.diet.full_belly_minutes = 0.5;
         numbers.defs.diet.full_drink_minutes = 4.0;
-        numbers.spray.lasts = 3.0;
-        numbers.spray.refills = 9.0;
+        numbers.defs.fire_breath.fuel_seconds = 3.0;
+        numbers.defs.fire_breath.refill_seconds = 9.0;
         numbers.flocks.run = 7.0;
         numbers.flocks.flee = 120.0;
         numbers.hunting.roasts = 0.3;

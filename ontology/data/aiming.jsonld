@@ -1,0 +1,10 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheAiming", "@type": "dragon:Aiming",
+      "summary": "The camera looks down a little on a dragon that flies level.",
+      "looksBelowFlight": 0.1
+    }
+  ]
+}

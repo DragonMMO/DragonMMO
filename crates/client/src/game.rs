@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use defs::Weather;
+use defs::{FireBreath, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
 use glam::DVec3;
@@ -13,8 +13,8 @@ use rayon::prelude::*;
 use render::Scene;
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
-use sim::breath::{Jets, OPEN};
-use sim::{Land, Numbers, Reflexes, Save, Simulation, Spray};
+use sim::breath::Jets;
+use sim::{Land, Numbers, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
@@ -38,7 +38,7 @@ pub struct Game {
     pub sounds: Sounds,
     sent: Option<Steer>,
     /// What breath does, and the drops of it that follow from the snapshots.
-    spray: Spray,
+    fire: FireBreath,
     land: Land,
     jets: Jets,
     /// Everything that has burned.
@@ -70,7 +70,7 @@ fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
         let numbers = Numbers::read(&assets.join("data"))?;
-        let (weather, spray) = (numbers.defs.weather, numbers.spray.clone());
+        let (weather, fire) = (numbers.defs.weather, numbers.defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
         let trunks = Arc::new(Trunks::new(&island, &nature));
@@ -90,9 +90,9 @@ impl Game {
             new,
             weather,
             scene: Scene { island, nature },
-            sounds: Sounds::new(trunks),
+            sounds: Sounds::new(trunks, fire.opens_at),
             sent: None,
-            spray,
+            fire,
             land,
             jets: Jets::default(),
             burns: Burns::default(),
@@ -152,7 +152,7 @@ impl Game {
             while let Some(snapshot) = self.link.snapshot() {
                 self.old = std::mem::replace(&mut self.new, snapshot);
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
-                self.jets.follow(&self.spray, &self.land, &self.new);
+                self.jets.follow(&self.fire, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
             }
         }
@@ -231,7 +231,7 @@ impl Game {
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
-            let drops = self.jets.shown(&self.spray, dragon, before, mouth);
+            let drops = self.jets.shown(&self.fire, dragon, before, mouth);
             let end = drops.first()?;
             // Its own head would be in the way.
             let trunk = self.rig.trunk(anatomy, &own.bones);
@@ -243,7 +243,7 @@ impl Game {
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
-                on: dragon.breath.length() >= OPEN,
+                on: dragon.breath.length() >= self.fire.opens_at,
                 drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
                 solids,
             })
@@ -255,7 +255,7 @@ impl Game {
     pub fn reload(&mut self) -> std::io::Result<()> {
         let numbers = Numbers::read(&self.assets.join("data"))?;
         self.family = family(&self.assets, &self.scene.island)?;
-        (self.spray, self.weather) = (numbers.spray.clone(), numbers.defs.weather);
+        (self.fire, self.weather) = (numbers.defs.fire_breath, numbers.defs.weather);
         self.simulation.tune(numbers);
         Ok(())
     }

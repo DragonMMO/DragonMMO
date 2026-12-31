@@ -4,7 +4,6 @@ use dragon_core::{TICK, lerp, smoothstep};
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
 use protocol::{Dragon, Mode};
-use sim::breath::OPEN;
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -104,12 +103,13 @@ impl Track {
         }
     }
 
-    pub fn tick(&mut self, events: &mut Events, island: &Island, trees: &Trunks, old: &Dragon, now: &Dragon, time: f64) {
+    #[expect(clippy::too_many_arguments)]
+    pub fn tick(&mut self, events: &mut Events, opens_at: f32, island: &Island, trees: &Trunks, old: &Dragon, now: &Dragon, time: f64) {
         let body = Body::new(now);
         let size = size_of(now.mass);
         // Even a short puff between pictures must catch. The jet itself follows the drawn mouth.
-        if now.breath.length() >= OPEN {
-            if old.breath.length() < OPEN && time >= self.next_ignite {
+        if now.breath.length() >= opens_at {
+            if old.breath.length() < opens_at && time >= self.next_ignite {
                 events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Ignite, 0.56 * body.gain, body.rate);
                 self.next_ignite = time + 0.35;
             }

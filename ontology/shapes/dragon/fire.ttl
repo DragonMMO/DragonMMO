@@ -1,0 +1,68 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The breath of a dragon, and what it does to the land.
+
+dragon:FireBreathShape a sh:NodeShape ;
+    sh:targetClass dragon:FireBreath ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:dropSpeed ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropDrag ; sh:datatype xsd:double ; sh:minInclusive 0.001 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropSpread ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropBurnsSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropSlides ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropSize ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropsEachTick ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 16 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:slowestShare ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:gushes ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sputters ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:jetCone ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:beginsSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:opensAt ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fuelSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:refillSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:restartsAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:bendsQuickly ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:helpsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:helpsFullyWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3.1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:helpsUntil ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 0.99 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:FireSpreadShape a sh:NodeShape ;
+    sh:targetClass dragon:FireSpread ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:groundBurns ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ] ;
+    sh:property [ sh:path dragon:turfBurns ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:creepChance ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:coolChance ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:creepTicks ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 600 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:creepTicksMore ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:relightSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:treeKindleSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:treeCools ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:lowBranchChance ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:twigs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 50 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:twigTicks ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 6000 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:twigTicksMore ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 6000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:poorBelow ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:patchBegins ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:patchGrows ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dropTurns ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 30 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:HelpWithinRule a sh:NodeShape ;
+    sh:targetClass dragon:FireBreath ;
+    sh:message "The jet has to bend all the way before it stops to bend at all: helpsFullyWithin is less than helpsWithin." ;
+    sh:property [ sh:path dragon:helpsFullyWithin ; sh:lessThan dragon:helpsWithin ] .
+
+dragon:FireStopsRule a sh:NodeShape ;
+    sh:targetClass dragon:FireSpread ;
+    dragon:enforces dragon:Game3 ;
+    sh:message "Fire goes on by itself only a little, so creepChance is at most a half." ;
+    sh:property [ sh:path dragon:creepChance ; sh:maxInclusive 0.5 ] .

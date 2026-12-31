@@ -6,8 +6,7 @@ use flight::anatomy::SCALE;
 use protocol::sheep::Doing;
 
 use crate::body::Body;
-use crate::burn::Fire;
-use crate::components::Clock;
+use crate::components::{Burning, Clock};
 use crate::sheep::{Flocks, LOOKS, Mate, Sheep, Threat, burning};
 use crate::{Id, Land};
 
@@ -15,7 +14,7 @@ pub(crate) fn run(
     land: Res<Land>,
     flocks: Res<Flocks>,
     clock: Res<Clock>,
-    fire: Res<Fire>,
+    fire: Res<Burning>,
     dragons: Query<&Body>,
     mut all: Query<(&Id, &mut Sheep), Without<Body>>,
 ) {

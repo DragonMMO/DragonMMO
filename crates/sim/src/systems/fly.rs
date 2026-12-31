@@ -43,6 +43,7 @@ pub(crate) fn run(
 }
 
 /// Nobody leaves the world, not through its edge and not through its ground.
+// fixed: this only happens when something went wrong, and nobody flies as high as that
 fn keep(place: &Place, anatomy: &Anatomy, dragon: &mut Dragon) {
     let edge = f64::from(HALF) * 2.0;
     let p = &mut dragon.position;

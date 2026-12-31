@@ -136,6 +136,23 @@ ENTRIES = {
     "raw meat that is worth more": Case(
         lambda c: c.set("TheDiet", rawIsWorth=1.6), "Toasted meat is worth more than raw meat", "ToastingPaysRule"
     ),
+    "wildfire": Case(lambda c: c.set("TheFireSpread", creepChance=0.6), "Fire goes on by itself only a little", "FireStopsRule"),
+    "help that ends before it begins": Case(
+        lambda c: c.set("TheFireBreath", helpsFullyWithin=0.5), "helpsFullyWithin is less than helpsWithin"
+    ),
+    "a place that there isn't": Case(
+        lambda c: c.set("TheNewDragon", appearsAt="dragon:Place_Moon"), "appearsAt names Place_Moon, which there isn't"
+    ),
+    "not a place at all": Case(
+        lambda c: c.set("TheNewDragon", appearsAt="dragon:TheDiet"), "names TheDiet, which is a Diet and not a Place"
+    ),
+    "a table with a gap": Case(
+        lambda c: c.set("TheFireSpread", groundBurns={"Grass": 1.0}), "TheFireSpread.groundBurns has no value for Moss"
+    ),
+    "a table with too much": Case(
+        lambda c: c.edit("ontology/data/dragon/fire.jsonld", '"Grass": 1.0', '"Grass": 1.0, "Lava": 1.0'),
+        "groundBurns.Lava is not one of Grass",
+    ),
     "starving": Case(lambda c: c.set("TheDiet", starvingStrength=0.05), "a dragon must still get its strength back", "NobodyStarvesRule"),
     "an exclusive system that says what it reads": Case(
         lambda c: c.set("System_Live", exclusiveBecause="It would like to."), "An exclusive system can't say what it touches"

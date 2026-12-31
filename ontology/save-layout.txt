@@ -2,12 +2,13 @@
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }
-DragonEntity.Breath { crate::breath::Breath }
+DragonEntity.BreathReserve { left: f32, ranDry: bool, flame: dragon_core::glam::Vec3, bends: dragon_core::glam::Vec3 }
+DragonEntity.Jet { crate::breath::Jet }
 DragonEntity.Hunt { crate::hunt::Hunt }
 DragonEntity.Needs { fed: f32, water: f32 }
 DragonEntity.Pilot { crate::Pilot }
 SheepEntity.Id { crate::Id }
 SheepEntity.Sheep { crate::sheep::Sheep }
+Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>, warm: std::collections::BTreeMap<u32, f32> }
 Clock { tick: u64, hour: f64 }
-Fire { crate::burn::Fire }
 NextId { next: u64 }

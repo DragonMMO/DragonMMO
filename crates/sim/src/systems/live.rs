@@ -8,10 +8,9 @@ use flight::anatomy::ADULT;
 
 use crate::Land;
 use crate::body::Body;
-use crate::breath::Breath;
-use crate::components::{Intent, Needs};
+use crate::components::{BreathReserve, Intent, Needs};
 
-pub(crate) fn run(diet: Res<Diet>, land: Res<Land>, mut all: Query<(&Intent, &Body, &Breath, &mut Needs)>) {
+pub(crate) fn run(diet: Res<Diet>, land: Res<Land>, mut all: Query<(&Intent, &Body, &BreathReserve, &mut Needs)>) {
     for (intent, body, breath, mut needs) in &mut all {
         // A small body burns more for its weight.
         let small = (ADULT / body.anatomy.mass).powf(0.25); // fixed: food need grows with mass to the power 0.75, a rule of biology
@@ -20,7 +19,7 @@ pub(crate) fn run(diet: Res<Diet>, land: Res<Land>, mut all: Query<(&Intent, &Bo
         // The sea is at zero. Only the lake and rivers are above it.
         let p = body.dragon.position;
         let fresh = body.dragon.mode == Mode::Water && land.island.water(p.x, p.z).is_some_and(|level| level > 0.0);
-        let thirst = small * work / (diet.full_drink_minutes * 60.0) + diet.fire_dries * breath.now.length(); // fixed: seconds in a minute
+        let thirst = small * work / (diet.full_drink_minutes * 60.0) + diet.fire_dries * breath.flame.length(); // fixed: seconds in a minute
         let change = if fresh && !intent.breathes { 1.0 / diet.drink_seconds } else { -thirst };
         needs.water = (needs.water + TICK as f32 * change).clamp(0.0, 1.0);
     }

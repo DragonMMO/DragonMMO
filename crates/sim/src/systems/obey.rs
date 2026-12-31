@@ -11,8 +11,8 @@ use flight::{Anatomy, Style};
 use protocol::{Command, Order};
 
 use crate::body::{Body, put};
-use crate::breath::Breath;
-use crate::components::{Clock, Intent, Needs, NextId, Orders};
+use crate::breath::Jet;
+use crate::components::{BreathReserve, Clock, Intent, Needs, NextId, Orders};
 use crate::hunt::Hunt;
 use crate::{Id, Land, Pilot};
 
@@ -81,5 +81,5 @@ fn join(world: &mut World, player: PlayerId) {
     let body = Body { anatomy, dragon, style: Style::default() };
     let needs = Needs::new(world.resource::<Diet>());
     let id = Id(world.resource_mut::<NextId>().take());
-    world.spawn((id, Pilot(player), Intent::default(), body, Breath::default(), Hunt::default(), needs));
+    world.spawn((id, Pilot(player), Intent::default(), body, BreathReserve::full(), Jet::default(), Hunt::default(), needs));
 }

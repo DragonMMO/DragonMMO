@@ -6,8 +6,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definitions {
+    /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
+    pub aiming: Aiming,
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
     pub diet: Diet,
+    /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
+    /// Smaller dragons breathe less far and for a shorter time.
+    pub fire_breath: FireBreath,
+    /// How fire goes on by itself, through grass and trees.
+    pub fire_spread: FireSpread,
     /// The dragon that a new player gets.
     pub new_dragon: NewDragon,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
@@ -15,7 +22,35 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "d2383116edfc2e01";
+pub const FINGERPRINT: &str = "e227b0c973f5b23e";
+
+/// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
+/// island know them by their place in this list, so it never changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum GroundKind {
+    Grass,
+    Moss,
+    Soil,
+    Mud,
+    Pebbles,
+    Sand,
+    Rock,
+    Earth,
+}
+
+impl GroundKind {
+    pub const ALL: [Self; 8] = [Self::Grass, Self::Moss, Self::Soil, Self::Mud, Self::Pebbles, Self::Sand, Self::Rock, Self::Earth];
+}
+
+/// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Aiming {
+    /// How far the middle of the picture is below the way that the dragon flies. With more of it, the camera looks down
+    /// on the dragon more, and what is in the middle of the picture is farther below its flight.
+    pub looks_below_flight: f32,
+}
 
 /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,6 +92,112 @@ pub struct Diet {
     pub drink_seconds: f32,
 }
 
+/// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
+/// Smaller dragons breathe less far and for a shorter time.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct FireBreath {
+    /// How fast drops leave the mouth. With more of it, fire reaches farther.
+    pub drop_speed: f32,
+    /// The share of their speed that the air takes from drops in a second. With more of it, fire reaches less far and
+    /// falls sooner.
+    pub drop_drag: f32,
+    /// How far a drop may miss the middle of the jet. With more of it, the jet is wider.
+    pub drop_spread: f32,
+    /// How long a drop burns. With more of it, fire reaches farther and stays longer where it lands.
+    pub drop_burns_seconds: f32,
+    /// The share of its speed that a drop loses in a second on the ground. With more of it, drops stop sooner where
+    /// they land.
+    pub drop_slides: f32,
+    /// How far a drop stays away from everything solid. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, fire keeps farther away from what it hits.
+    pub drop_size: f32,
+    /// How many drops leave the mouth in a tick. With more of it, the jet is denser and costs more time.
+    pub drops_each_tick: u32,
+    /// How fast drops still are when the breath has hardly begun, as a share of their full speed. With more of it, a
+    /// weak breath already reaches far.
+    pub slowest_share: f32,
+    /// How much the speed of the jet changes from gush to gush. With more of it, fire comes in stronger gushes.
+    pub gushes: f32,
+    /// How much the speed differs from drop to drop. With more of it, the jet looks more uneven.
+    pub sputters: f32,
+    /// How far the jet may turn away from where the head points. With more of it, a dragon can breathe farther to the
+    /// side.
+    pub jet_cone: f32,
+    /// How long the jet takes to reach its full strength, or to end. With more of it, fire begins and ends more slowly.
+    pub begins_seconds: f32,
+    /// Below this strength the dragon only opens or shuts its mouth. With more of it, the mouth opens longer before
+    /// fire comes.
+    pub opens_at: f32,
+    /// How long a full reserve is enough for. With more of it, a dragon can breathe fire for longer.
+    pub fuel_seconds: f32,
+    /// How long an empty reserve takes to be full again. With more of it, a dragon has to wait longer for its next
+    /// breath.
+    pub refill_seconds: f32,
+    /// How much of the reserve it needs to begin again after it was empty. With more of it, a dragon that ran dry has
+    /// to wait longer.
+    pub restarts_at: f32,
+    /// How quickly the jet bends towards the sheep that the player looks at. With more of it, the jet turns to a sheep
+    /// faster.
+    pub bends_quickly: f32,
+    /// How far a sheep may be from where the player looks for the jet to bend towards it at all. With more of it, the
+    /// jet also bends to sheep farther to the side.
+    pub helps_within: f32,
+    /// How near a sheep has to be to where the player looks for the jet to bend all the way. With more of it, the jet
+    /// bends all the way to more sheep.
+    pub helps_fully_within: f32,
+    /// How much of their time drops may need to a sheep before the help with aiming fades. With more of it, the jet
+    /// also bends to sheep farther away.
+    pub helps_until: f32,
+}
+
+/// How fire goes on by itself, through grass and trees.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct FireSpread {
+    /// How well each kind of ground burns. With more of it, fire lights it more easily and goes on through it.
+    pub ground_burns: [f32; 8],
+    /// How well the turf on top of rock towers burns. With more of it, fire goes on more easily on top of rocks.
+    pub turf_burns: f32,
+    /// How likely fire in dry grass goes on to the next half metre. With more of it, fire goes much farther. Above a
+    /// half it seldom stops early.
+    pub creep_chance: f32,
+    /// How likely fire loses some of its heat with each half metre. With more of it, fire that creeps on dies sooner.
+    pub cool_chance: f32,
+    /// The least time that fire takes for half a metre. With more of it, fire creeps more slowly.
+    pub creep_ticks: u32,
+    /// How much longer it may take, by luck. With more of it, fire creeps more slowly and more unevenly.
+    pub creep_ticks_more: f32,
+    /// How long something has to burn until it can be lit once more. With more of it, a jet on one place makes fewer
+    /// new flames.
+    pub relight_seconds: f32,
+    /// How long a tree has to be in the fire until it burns, counted for each drop in its crown. With more of it, a
+    /// dragon has to breathe at a tree for longer.
+    pub tree_kindle_seconds: f32,
+    /// How much of that a tree forgets in each tick. With more of it, a tree that is only warm is safe again sooner.
+    pub tree_cools: f32,
+    /// How likely hot burning grass lights the low branches above it. With more of it, burning grass lights more trees.
+    pub low_branch_chance: f32,
+    /// How many burning twigs fall from a tree. With more of it, a burning tree lights more of the ground below.
+    pub twigs: u32,
+    /// How long after the tree caught fire the first of them land. About half of them land then. With more of it, twigs
+    /// fall later.
+    pub twig_ticks: u32,
+    /// How much later the others may land, by luck. With more of it, some twigs fall much later than others.
+    pub twig_ticks_more: f32,
+    /// Ground that burns no better than this only smoulders, and passes no fire on. With more of it, more ground only
+    /// smoulders.
+    pub poor_below: f32,
+    /// How wide the patch is that a fresh drop of an adult lights. With more of it, a fresh drop lights a wider patch.
+    pub patch_begins: f32,
+    /// How much wider it is when the drop has nearly burned up. With more of it, old drops light a much wider patch.
+    pub patch_grows: f32,
+    /// Each drop only counts in one of so many ticks. With more of it, drops of fire do less and cost less time.
+    pub drop_turns: u32,
+}
+
 /// The dragon that a new player gets.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -94,7 +235,10 @@ pub struct Weather {
 impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
     pub fn insert_into(&self, world: &mut bevy_ecs::prelude::World) {
+        world.insert_resource(self.aiming);
         world.insert_resource(self.diet);
+        world.insert_resource(self.fire_breath);
+        world.insert_resource(self.fire_spread);
         world.insert_resource(self.new_dragon.clone());
         world.insert_resource(self.weather);
     }

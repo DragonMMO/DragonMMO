@@ -7,7 +7,7 @@
 
 dragon:DragonEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
-    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:Breath dragon:Hunt dragon:Needs ) ;
+    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs ) ;
     dragon:mayHave ( dragon:Pilot ) ;
     rdfs:comment "One dragon." .
 
@@ -26,6 +26,16 @@ dragon:OrderList a dragon:RustType ; dragon:rustPath "Vec<protocol::Order>" ;
     dragon:because "It is a part of the messages." ;
     rdfs:comment "Orders with the players who sent them." .
 
+dragon:Direction a dragon:RustType ; dragon:rustPath "dragon_core::glam::Vec3" ; rdfs:comment "A direction or a speed in the world, with a length." .
+dragon:BurntLand a dragon:RustType ; dragon:rustPath "world::burns::Burns" ;
+    dragon:because "It is packed tightly, because snapshots, saves and the graphics card share it." ;
+    rdfs:comment "Every half metre of the island that has burned, and when." .
+dragon:JustLit a dragon:RustType ; dragon:rustPath "world::burns::Lit" ;
+    dragon:because "It is a part of the messages." ;
+    rdfs:comment "Squares and trees that caught fire." .
+dragon:SquaresByTick a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>" ; rdfs:comment "Squares of land and how hot they will burn, by tick." .
+dragon:SecondsByTree a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u32, f32>" ; rdfs:comment "Seconds, by the number of a tree." .
+
 # ---- Components ----
 
 dragon:Id a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Id" ;
@@ -39,9 +49,25 @@ dragon:Body a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten 
     dragon:because "All joints of a body are solved together, and the trainer moves the same bodies without an ECS." ;
     dragon:writersBecause "A catch changes what its paws and jaws do, after it has moved." ;
     rdfs:comment "The body of a dragon: its joints, speed, strength and what its limbs do." .
-dragon:Breath a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::breath::Breath" ;
-    dragon:because "It isn't converted yet." ;
-    rdfs:comment "What a dragon has left to breathe, and its drops." .
+dragon:BreathReserve a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:left dragon:ranDry dragon:flame dragon:bends ) ;
+    rdfs:comment "What a dragon has left to breathe, and how it breathes now." .
+dragon:left a owl:DatatypeProperty ;
+    rdfs:domain dragon:BreathReserve ; rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it can breathe for longer" ;
+    rdfs:comment "What is left of the reserve." .
+dragon:ranDry a owl:DatatypeProperty ;
+    rdfs:domain dragon:BreathReserve ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it ran out and has to wait for some more." .
+dragon:flame a owl:ObjectProperty ;
+    rdfs:domain dragon:BreathReserve ; rdfs:range dragon:Direction ;
+    rdfs:comment "Where it breathes. The length says how hard, up to one." .
+dragon:bends a owl:ObjectProperty ;
+    rdfs:domain dragon:BreathReserve ; rdfs:range dragon:Direction ;
+    rdfs:comment "How far the jet turns towards the sheep that the player looks at." .
+dragon:Jet a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::breath::Jet" ;
+    dragon:because "Clients make the same drops again from snapshots, with the same code and without an ECS." ;
+    rdfs:comment "All drops of fire that a dragon has in the air and on the ground." .
 dragon:Hunt a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::hunt::Hunt" ;
     dragon:because "It isn't converted yet." ;
     dragon:writersBecause "One system chooses the prey, and the other one catches and eats it." ;
@@ -106,9 +132,23 @@ dragon:Orders a owl:Class ; rdfs:subClassOf dragon:WorldState ;
 dragon:sent a owl:ObjectProperty ;
     rdfs:domain dragon:Orders ; rdfs:range dragon:OrderList ;
     rdfs:comment "Their orders, in the order in which they came." .
-dragon:Fire a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:saved true ; dragon:handWritten "crate::burn::Fire" ;
-    dragon:because "It isn't converted yet." ;
-    rdfs:comment "What burns and what has burned." .
+dragon:Burning a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:burns dragon:lit dragon:later dragon:warm ) ;
+    rdfs:comment "What burns, what has burned, and what will." .
+dragon:burns a owl:ObjectProperty ;
+    rdfs:domain dragon:Burning ; rdfs:range dragon:BurntLand ;
+    rdfs:comment "All land and trees that ever caught fire." .
+dragon:lit a owl:ObjectProperty ;
+    rdfs:domain dragon:Burning ; rdfs:range dragon:JustLit ;
+    rdfs:comment "What caught fire in this tick. Snapshots pass it on." .
+dragon:later a owl:ObjectProperty ;
+    rdfs:domain dragon:Burning ; rdfs:range dragon:SquaresByTick ;
+    rdfs:comment "Where fire creeps to next, by tick, and how hot it is then." .
+dragon:warm a owl:ObjectProperty ;
+    rdfs:domain dragon:Burning ; rdfs:range dragon:SecondsByTree ;
+    rdfs:comment "Trees that are in the fire but do not burn yet, and for how many seconds." .
 dragon:Land a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Land" ;
     dragon:because "The island is far too large for data that people write. Tools make its files." ;
     rdfs:comment "The island and its trees. Nothing changes them, and many simulations can share them." .
@@ -121,5 +161,3 @@ dragon:Hunting a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWrit
     dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of hunting." .
 dragon:Flocks a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::sheep::Flocks" ;
     dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of the sheep." .
-dragon:Spray a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::breath::Spray" ;
-    dragon:because "It isn't converted yet." ; rdfs:comment "The numbers of breath." .

@@ -43,7 +43,7 @@ use flight::Mind;
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Order, Snapshot, Steer};
 use render::{Camera, Frame, Quality, Renderer};
-use sim::breath::{Jets, OPEN};
+use sim::breath::Jets;
 use sim::{Land, Numbers, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
@@ -191,7 +191,7 @@ fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
     let data = Path::new("assets/data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     let numbers = Numbers::read(data)?;
-    let spray = numbers.spray.clone();
+    let spray = numbers.defs.fire_breath;
     let mut simulation = Simulation::new(land.clone(), mind, numbers);
     let (mut jets, mut burns) = (Jets::default(), Burns::default());
     let mut table = Table::default();
@@ -224,7 +224,7 @@ fn serve(land: &Land, count: usize) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
             close = close.min(snapshot.dragons.iter().zip(1..).filter(near).count());
         }
         if PHASES[1].1.contains(&tick) {
-            breathe = breathe.min(snapshot.dragons.iter().filter(|dragon| dragon.breath.length() >= OPEN).count());
+            breathe = breathe.min(snapshot.dragons.iter().filter(|dragon| dragon.breath.length() >= spray.opens_at).count());
         }
         now = Some(snapshot);
         sent.push(all);

@@ -205,6 +205,8 @@ impl Mix {
 /// Kept by the game even on a PC without a sound card. The same cues drive the jaw and can
 /// be played through the mixer in headless tests.
 pub struct Sounds {
+    /// How hard a dragon has to breathe for fire to come out.
+    opens_at: f32,
     trunks: Arc<Trunks>,
     tracks: HashMap<EntityId, Track>,
     events: Events,
@@ -214,8 +216,8 @@ pub struct Sounds {
 }
 
 impl Sounds {
-    pub fn new(trunks: Arc<Trunks>) -> Self {
-        Self { trunks, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
+    pub fn new(trunks: Arc<Trunks>, opens_at: f32) -> Self {
+        Self { trunks, opens_at, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
     }
 
     pub fn ui(&mut self, cue: Cue) {
@@ -257,7 +259,7 @@ impl Sounds {
                 continue;
             }
             let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(old));
-            track.tick(&mut self.events, island, &self.trunks, old, dragon, now.time);
+            track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, now.time);
         }
     }
 

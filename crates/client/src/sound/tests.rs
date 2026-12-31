@@ -215,7 +215,7 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
         let mut track = Track::new(d);
         let mut events = Events::new();
         for step in 0..20 {
-            track.tick(&mut events, island, trees, d, d, f64::from(step) * TICK);
+            track.tick(&mut events, 0.5, island, trees, d, d, f64::from(step) * TICK);
         }
         assert_eq!(events.list.iter().filter(|p| p.cue == cue).count(), 1, "{cue:?}");
     };

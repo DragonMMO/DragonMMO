@@ -1,3 +1,6 @@
+# What a system touches is in its parameters, and that can be a lot.
+type-complexity-threshold = 1000
+
 # What a system may not take, because nobody could see from outside what it does with it. See crates/sim/src/contract.rs.
 disallowed-types = [
     { path = "bevy_ecs::system::Commands", reason = "use a Spawner or a Remover from births.rs, which show in the contract", allow-invalid = true },

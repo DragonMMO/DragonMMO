@@ -3,6 +3,19 @@
 use bevy_ecs::prelude::{Component, Resource, World};
 use serde::{Deserialize, Serialize};
 
+/// What a dragon has left to breathe, and how it breathes now.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct BreathReserve {
+    /// What is left of the reserve. With more of it, it can breathe for longer.
+    pub left: f32,
+    /// Whether it ran out and has to wait for some more.
+    pub ran_dry: bool,
+    /// Where it breathes. The length says how hard, up to one.
+    pub flame: dragon_core::glam::Vec3,
+    /// How far the jet turns towards the sheep that the player looks at.
+    pub bends: dragon_core::glam::Vec3,
+}
+
 /// What a dragon wants from now on, until its player says something else.
 #[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Intent {
@@ -21,6 +34,19 @@ pub(crate) struct Needs {
     pub fed: f32,
     /// How much water it has left. With more of it, it can wait longer until it drinks.
     pub water: f32,
+}
+
+/// What burns, what has burned, and what will.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Burning {
+    /// All land and trees that ever caught fire.
+    pub burns: world::burns::Burns,
+    /// What caught fire in this tick. Snapshots pass it on.
+    pub lit: world::burns::Lit,
+    /// Where fire creeps to next, by tick, and how hot it is then.
+    pub later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>,
+    /// Trees that are in the fire but do not burn yet, and for how many seconds.
+    pub warm: std::collections::BTreeMap<u32, f32>,
 }
 
 /// How long the world has existed.
@@ -52,7 +78,8 @@ pub(crate) struct DragonEntity {
     pub id: crate::Id,
     pub intent: crate::components::Intent,
     pub body: crate::body::Body,
-    pub breath: crate::breath::Breath,
+    pub breath_reserve: crate::components::BreathReserve,
+    pub jet: crate::breath::Jet,
     pub hunt: crate::hunt::Hunt,
     pub needs: crate::components::Needs,
     pub pilot: Option<crate::Pilot>,
@@ -66,18 +93,20 @@ impl DragonEntity {
             &crate::Id,
             &crate::components::Intent,
             &crate::body::Body,
-            &crate::breath::Breath,
+            &crate::components::BreathReserve,
+            &crate::breath::Jet,
             &crate::hunt::Hunt,
             &crate::components::Needs,
             Option<&crate::Pilot>,
         )>();
         let mut all: Vec<_> = all
             .iter(world)
-            .map(|(id, intent, body, breath, hunt, needs, pilot)| Self {
+            .map(|(id, intent, body, breath_reserve, jet, hunt, needs, pilot)| Self {
                 id: id.clone(),
                 intent: intent.clone(),
                 body: body.clone(),
-                breath: breath.clone(),
+                breath_reserve: breath_reserve.clone(),
+                jet: jet.clone(),
                 hunt: hunt.clone(),
                 needs: needs.clone(),
                 pilot: pilot.cloned(),
@@ -88,8 +117,8 @@ impl DragonEntity {
     }
 
     pub fn spawn(self, world: &mut World) {
-        let Self { id, intent, body, breath, hunt, needs, pilot } = self;
-        let mut new = world.spawn((id, intent, body, breath, hunt, needs));
+        let Self { id, intent, body, breath_reserve, jet, hunt, needs, pilot } = self;
+        let mut new = world.spawn((id, intent, body, breath_reserve, jet, hunt, needs));
         if let Some(pilot) = pilot {
             new.insert(pilot);
         }
@@ -122,23 +151,23 @@ impl SheepEntity {
 /// Everything that a save keeps of the world itself.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SavedWorld {
+    pub burning: crate::components::Burning,
     pub clock: crate::components::Clock,
-    pub fire: crate::burn::Fire,
     pub next_id: crate::components::NextId,
 }
 
 impl SavedWorld {
     pub fn of(world: &World) -> Self {
         Self {
+            burning: world.resource::<crate::components::Burning>().clone(),
             clock: world.resource::<crate::components::Clock>().clone(),
-            fire: world.resource::<crate::burn::Fire>().clone(),
             next_id: world.resource::<crate::components::NextId>().clone(),
         }
     }
 
     pub fn insert_into(self, world: &mut World) {
+        world.insert_resource(self.burning);
         world.insert_resource(self.clock);
-        world.insert_resource(self.fire);
         world.insert_resource(self.next_id);
     }
 }

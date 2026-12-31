@@ -9,12 +9,13 @@ use bevy_ecs::prelude::*;
 /// 3. live: Food and water run low, and fresh water fills up who swims in it.
 /// 4. choose: Every dragon looks for something to catch.
 /// 5. fly: Every dragon does what its muscles, the air and the ground make of its wish.
-/// 6. breathe: Dragons breathe fire, and its drops fly on.
-/// 7. burn: Drops of fire light what they touch, and fire creeps on through the grass.
-/// 8. roast: Fire toasts the sheep that it touches.
-/// 9. graze: Every sheep does what the ground, its flock and the dragons make it do.
-/// 10. grab: Dragons take hold, carry, let go and eat, and what nobody holds falls.
-/// 11. restock: Another sheep joins a flock that lost some, while no dragon is near.
+/// 6. breathe: Dragons breathe fire, or get their reserve back.
+/// 7. spray: Drops of fire leave the mouth, fly, and slide over what they hit.
+/// 8. burn: Drops of fire light what they touch, and fire creeps on through the grass.
+/// 9. roast: Fire toasts the sheep that it touches.
+/// 10. graze: Every sheep does what the ground, its flock and the dragons make it do.
+/// 11. grab: Dragons take hold, carry, let go and eat, and what nobody holds falls.
+/// 12. restock: Another sheep joins a flock that lost some, while no dragon is near.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
@@ -25,6 +26,7 @@ pub(crate) fn tick() -> Schedule {
             crate::systems::choose::run,
             crate::systems::fly::run,
             crate::systems::breathe::run,
+            crate::systems::spray::run,
             crate::systems::burn::run,
             crate::systems::roast::run,
             crate::systems::graze::run,

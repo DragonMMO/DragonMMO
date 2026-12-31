@@ -21,7 +21,7 @@
       "summary": "Food and water run low, and fresh water fills up who swims in it.",
       "order": 3,
       "sourceFile": "crates/sim/src/systems/live.rs",
-      "reads": ["dragon:Intent", "dragon:Body", "dragon:Breath", "dragon:Land"],
+      "reads": ["dragon:Intent", "dragon:Body", "dragon:BreathReserve", "dragon:Land"],
       "writes": ["dragon:Needs"],
       "uses": ["dragon:Diet"]
     },
@@ -45,42 +45,54 @@
     },
     {
       "@id": "dragon:System_Breathe", "@type": "dragon:System",
-      "summary": "Dragons breathe fire, and its drops fly on.",
+      "summary": "Dragons breathe fire, or get their reserve back.",
       "order": 6,
       "sourceFile": "crates/sim/src/systems/breathe.rs",
-      "reads": ["dragon:Intent", "dragon:Body", "dragon:Hunt", "dragon:Land", "dragon:Spray"],
-      "writes": ["dragon:Breath"]
+      "reads": ["dragon:Intent", "dragon:Body", "dragon:Hunt", "dragon:Land"],
+      "writes": ["dragon:BreathReserve"],
+      "uses": ["dragon:FireBreath", "dragon:Aiming"]
+    },
+    {
+      "@id": "dragon:System_Spray", "@type": "dragon:System",
+      "summary": "Drops of fire leave the mouth, fly, and slide over what they hit.",
+      "order": 7,
+      "sourceFile": "crates/sim/src/systems/spray.rs",
+      "reads": ["dragon:Body", "dragon:BreathReserve", "dragon:Land"],
+      "writes": ["dragon:Jet"],
+      "uses": ["dragon:FireBreath"]
     },
     {
       "@id": "dragon:System_Burn", "@type": "dragon:System",
       "summary": "Drops of fire light what they touch, and fire creeps on through the grass.",
-      "order": 7,
+      "order": 8,
       "sourceFile": "crates/sim/src/systems/burn.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Breath", "dragon:Land", "dragon:Clock", "dragon:Spray"],
-      "writes": ["dragon:Fire"]
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Jet", "dragon:Land", "dragon:Clock"],
+      "writes": ["dragon:Burning"],
+      "uses": ["dragon:FireSpread"]
     },
     {
       "@id": "dragon:System_Roast", "@type": "dragon:System",
       "summary": "Fire toasts the sheep that it touches.",
-      "order": 8,
+      "order": 9,
       "sourceFile": "crates/sim/src/systems/roast.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Breath", "dragon:Clock", "dragon:Land", "dragon:Fire", "dragon:Hunting"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:BreathReserve", "dragon:Jet", "dragon:Clock", "dragon:Land", "dragon:Burning", "dragon:Hunting"],
       "writes": ["dragon:Sheep"],
+      "uses": ["dragon:FireBreath"],
       "onlyWithout": ["dragon:Body"]
     },
     {
       "@id": "dragon:System_Graze", "@type": "dragon:System",
       "summary": "Every sheep does what the ground, its flock and the dragons make it do.",
-      "order": 9,
+      "order": 10,
       "sourceFile": "crates/sim/src/systems/graze.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Land", "dragon:Clock", "dragon:Fire", "dragon:Flocks"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Land", "dragon:Clock", "dragon:Burning", "dragon:Flocks"],
       "writes": ["dragon:Sheep"],
       "onlyWithout": ["dragon:Body"]
     },
     {
       "@id": "dragon:System_Grab", "@type": "dragon:System",
       "summary": "Dragons take hold, carry, let go and eat, and what nobody holds falls.",
-      "order": 10,
+      "order": 11,
       "sourceFile": "crates/sim/src/systems/grab.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Land", "dragon:Hunting"],
       "writes": ["dragon:Body", "dragon:Hunt", "dragon:Needs", "dragon:Sheep"],
@@ -91,7 +103,7 @@
     {
       "@id": "dragon:System_Restock", "@type": "dragon:System",
       "summary": "Another sheep joins a flock that lost some, while no dragon is near.",
-      "order": 11,
+      "order": 12,
       "sourceFile": "crates/sim/src/systems/restock.rs",
       "reads": ["dragon:Body", "dragon:Sheep", "dragon:Land", "dragon:Clock", "dragon:Flocks", "dragon:Hunting"],
       "writes": ["dragon:NextId"],

@@ -58,3 +58,7 @@ dragon:Saves1 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 1 ;
     dragon:statement "When what a save holds changes, its version goes up." ;
     dragon:why "The bytes have no names in them, so an old save would be read as nonsense." ;
     dragon:enforcedBy "Check" .
+
+dragon:Game3 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 3 ;
+    dragon:statement "Fire goes on by itself only a little. What burns down is what a dragon wanted to burn." ;
+    dragon:enforcedBy "Shape" .

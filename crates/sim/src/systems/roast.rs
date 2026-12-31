@@ -1,38 +1,38 @@
 //! Fire toasts what it touches, and nobody survives much of it. Burning grass does it more slowly.
 
 use bevy_ecs::prelude::*;
+use defs::FireBreath;
 use dragon_core::{TICK, smoothstep};
 use flight::Limb;
 
 use crate::body::Body;
-use crate::breath::{Breath, OPEN};
-use crate::burn::Fire;
-use crate::components::Clock;
+use crate::breath::Jet;
+use crate::components::{BreathReserve, Burning, Clock};
 use crate::hunt::{GLOWS, Hunting, Loose};
 use crate::sheep::Sheep;
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (hunting, clock, land, ground): (Res<Hunting>, Res<Clock>, Res<Land>, Res<Fire>),
-    dragons: Query<(&Id, &Body, &Breath)>,
+    (hunting, fire, clock, land, ground): (Res<Hunting>, Res<FireBreath>, Res<Clock>, Res<Land>, Res<Burning>),
+    dragons: Query<(&Id, &Body, &BreathReserve, &Jet)>,
     mut sheep: Query<&mut Sheep, Without<Body>>,
 ) {
-    let mut fires: Vec<_> = dragons.iter().filter(|(_, _, breath)| !breath.jet.drops.is_empty()).collect();
+    let mut fires: Vec<_> = dragons.iter().filter(|(.., jet)| !jet.drops.is_empty()).collect();
     fires.sort_by_key(|(id, ..)| id.0);
     sheep.par_iter_mut().for_each(|mut sheep| {
         let middle = sheep.middle();
         let mut heat = 0.0;
-        for (id, body, breath) in &fires {
+        for (id, body, breath, jet) in &fires {
             let reach = f64::from(0.45 * sheep.size() + 0.75 * body.anatomy.growth);
             if middle.distance(body.dragon.position) > 160.0 {
                 continue;
             }
             if sheep.held() == Some((id.0, Limb::Jaws)) {
                 // Between its own teeth, behind where the jet begins.
-                heat += 0.9 * smoothstep(OPEN, 1.0, breath.now.length());
+                heat += 0.9 * smoothstep(fire.opens_at, 1.0, breath.flame.length());
                 continue;
             }
-            let near = breath.jet.drops.iter().filter(|drop| drop.at.distance_squared(middle) < reach * reach);
+            let near = jet.drops.iter().filter(|drop| drop.at.distance_squared(middle) < reach * reach);
             heat += near.map(|drop| 1.0 - drop.age).sum::<f32>();
         }
         let above = (middle.y - f64::from(land.island.height(middle.x, middle.z))) as f32;

@@ -13,7 +13,8 @@ from .rust import CLIENT_DEFS, COMPONENTS, CONTRACTS, DEFS, SCHEDULE, definition
 
 GENERATED = {DEFS, CLIENT_DEFS, COMPONENTS, SCHEDULE, CONTRACTS}
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
-CONVERTED = ("crates/sim/src/needs.rs", "crates/sim/src/systems/live.rs")
+CONVERTED = tuple(f"crates/sim/src/{file}.rs" for file in ("body", "breath", "burn", "needs", "place"))
+CONVERTED += tuple(f"crates/sim/src/systems/{file}.rs" for file in ("breathe", "burn", "fly", "live", "obey", "pass_time", "spray"))
 # These say nothing on their own: nothing, all, half and twice.
 PLAIN = {0.0, 0.5, 1.0, 2.0}
 # What sim must never know, or it would no longer run without a window.

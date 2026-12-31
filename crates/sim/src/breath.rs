@@ -7,8 +7,9 @@
 use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
+use defs::FireBreath;
 use dragon_core::glam::{DVec3, Vec3};
-use dragon_core::{EntityId, TICK};
+use dragon_core::{EntityId, TICK, lerp};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
 use flight::{Anatomy, Around, Pose};
 use protocol::Snapshot;
@@ -16,31 +17,8 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::Land;
+use crate::components::BreathReserve;
 use crate::place::Place;
-
-/// Drops that leave the mouth in a tick.
-const DROPS: u32 = 2;
-/// Seconds until the jet has its full strength, or none.
-pub(crate) const EASE: f32 = 0.24;
-/// Below this strength, the dragon only opens or shuts its mouth.
-pub const OPEN: f32 = 0.5;
-
-/// The numbers in `assets/data/breath.ron`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
-#[serde(deny_unknown_fields)]
-pub struct Spray {
-    pub speed: f32,
-    pub drag: f32,
-    pub spread: f32,
-    pub burns: f32,
-    pub slides: f32,
-    pub cone: f32,
-    pub lasts: f32,
-    pub refills: f32,
-    pub least: f32,
-    pub creeps: f32,
-    pub kindles: f32,
-}
 
 /// A drop of burning liquid.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -70,31 +48,30 @@ impl Mouth {
 }
 
 /// All drops that one dragon has in the air and on the ground.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Jet {
     pub drops: Vec<Drop>,
     /// How many there were so far. Their small differences follow from it.
     count: u32,
 }
 
-impl Spray {
-    /// The way to breathe that hits something that moves, and the share of their time that the drops need to
-    /// get there.
-    pub(crate) fn meets(&self, anatomy: &Anatomy, mouth: &Mouth, at: DVec3, velocity: Vec3) -> (Vec3, f32) {
-        let pace = anatomy.growth.sqrt();
-        let (fast, drag) = (self.speed * pace, self.drag / pace);
-        let to = (at - mouth.at).as_vec3();
-        let longest = self.burns * pace;
-        let (mut way, mut left) = (to, (to.length() / fast).min(longest));
-        for _ in 0..4 {
-            // The air slows them down, and they fall.
-            let slowed = (1.0 - (-drag * left).exp()) / drag;
-            way = to + velocity * left - mouth.velocity * slowed + Vec3::Y * (GRAVITY * (left - slowed) / drag);
-            left = -(1.0 - drag * way.length() / fast).max(0.05).ln() / drag;
-            left = left.min(longest);
-        }
-        (way.normalize_or(mouth.ahead), left / longest)
+/// The way to breathe that hits something that moves, and the share of their time that the drops need to
+/// get there.
+// fixed: it only keeps the logarithm finite for what is out of reach
+pub(crate) fn meets(fire: &FireBreath, anatomy: &Anatomy, mouth: &Mouth, at: DVec3, velocity: Vec3) -> (Vec3, f32) {
+    let pace = anatomy.growth.sqrt();
+    let (fast, drag) = (fire.drop_speed * pace, fire.drop_drag / pace);
+    let to = (at - mouth.at).as_vec3();
+    let longest = fire.drop_burns_seconds * pace;
+    let (mut way, mut left) = (to, (to.length() / fast).min(longest));
+    for _ in 0..4 {
+        // The air slows them down, and they fall.
+        let slowed = (1.0 - (-drag * left).exp()) / drag;
+        way = to + velocity * left - mouth.velocity * slowed + Vec3::Y * (GRAVITY * (left - slowed) / drag);
+        left = -(1.0 - drag * way.length() / fast).max(0.05).ln() / drag;
+        left = left.min(longest);
     }
+    (way.normalize_or(mouth.ahead), left / longest)
 }
 
 /// A number from -1 to 1 that always belongs to the same drop.
@@ -107,7 +84,7 @@ fn luck(count: u32, which: u32) -> f32 {
 
 impl Jet {
     /// Goes one tick on. The length of `breath` says how hard the dragon breathes, from 0 to 1.
-    pub fn step(&mut self, spray: &Spray, land: &Land, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
+    pub fn step(&mut self, fire: &FireBreath, land: &Land, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
         if self.drops.is_empty() && breath == Vec3::ZERO {
             return;
         }
@@ -116,31 +93,31 @@ impl Jet {
         let pace = anatomy.growth.sqrt();
         let caved = land.island.in_cave(mouth.at);
         let place = Place { island: &land.island, trunks: &land.trunks, at: mouth.at, caved };
-        let slows = (-spray.drag / pace * dt).exp();
+        let slows = (-fire.drop_drag / pace * dt).exp();
         // Twice in a tick, so half of it each time.
-        let slides = (-spray.slides / pace * dt).exp().sqrt();
+        let slides = (-fire.drop_slides / pace * dt).exp().sqrt();
         for drop in &mut self.drops {
-            drop.age += dt / (spray.burns * pace);
+            drop.age += dt / (fire.drop_burns_seconds * pace);
             drop.velocity.y -= GRAVITY * dt;
             drop.velocity *= slows;
-            drop.fly(&place, 0.17 * anatomy.size, slides, dt);
+            drop.fly(&place, fire.drop_size * anatomy.size, slides, dt);
         }
         self.drops.retain(|drop| drop.age < 1.0);
 
         let strength = breath.length();
-        if strength < OPEN {
+        if strength < fire.opens_at {
             return;
         }
         let ahead = breath / strength;
-        for i in 0..DROPS {
-            let part = (i as f32 + 0.5) / DROPS as f32;
-            let off = Vec3::new(luck(self.count, 0), luck(self.count, 1), luck(self.count, 2)) * spray.spread;
+        for i in 0..fire.drops_each_tick {
+            let part = (i as f32 + 0.5) / fire.drops_each_tick as f32;
+            let off = Vec3::new(luck(self.count, 0), luck(self.count, 1), luck(self.count, 2)) * fire.drop_spread;
             // It comes in gushes.
-            let gush = 1.0 + 0.07 * luck(self.count / 7, 3) + 0.06 * luck(self.count, 3);
-            let fast = spray.speed * pace * gush * (0.45 + 0.55 * strength);
+            let gush = 1.0 + fire.gushes * luck(self.count / 7, 3) + fire.sputters * luck(self.count, 3);
+            let fast = fire.drop_speed * pace * gush * lerp(fire.slowest_share, 1.0, strength);
             let velocity = (ahead + off).normalize_or(ahead) * fast + mouth.velocity;
             let at = mouth.at + ((velocity - mouth.velocity) * dt * part).as_dvec3();
-            self.drops.push(Drop { at, velocity, age: dt * part / (spray.burns * pace) });
+            self.drops.push(Drop { at, velocity, age: dt * part / (fire.drop_burns_seconds * pace) });
             self.count = self.count.wrapping_add(1);
         }
     }
@@ -181,7 +158,7 @@ pub struct Jets(HashMap<EntityId, (Anatomy, Jet)>);
 
 impl Jets {
     /// Call it once for each snapshot, in their order.
-    pub fn follow(&mut self, spray: &Spray, land: &Land, now: &Snapshot) {
+    pub fn follow(&mut self, fire: &FireBreath, land: &Land, now: &Snapshot) {
         let all: HashMap<EntityId, &protocol::Dragon> = now.dragons.iter().map(|dragon| (dragon.id, dragon)).collect();
         self.0.retain(|id, _| all.contains_key(id));
         for dragon in &now.dragons {
@@ -196,7 +173,7 @@ impl Jets {
             .collect();
         // Each jet only depends on its own dragon.
         alive.par_iter_mut().with_min_len(4).for_each(|(dragon, anatomy, jet)| {
-            jet.step(spray, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
+            jet.step(fire, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
         });
     }
 
@@ -206,43 +183,27 @@ impl Jets {
 
     /// The drops of a dragon some seconds before the last snapshot, for pictures in between. The body of
     /// the simulation always has the shape of an adult, so they get a new way from the `lips` that are drawn.
-    pub fn shown(&self, spray: &Spray, dragon: &protocol::Dragon, before: f32, lips: DVec3) -> Vec<Drop> {
+    pub fn shown(&self, fire: &FireBreath, dragon: &protocol::Dragon, before: f32, lips: DVec3) -> Vec<Drop> {
         let Some((anatomy, jet)) = self.0.get(&dragon.id) else { return Vec::new() };
         let mouth = Mouth::new(&dragon.pose, anatomy, dragon.velocity).at;
-        let earlier = before / (spray.burns * anatomy.growth.sqrt());
+        let earlier = before / (fire.drop_burns_seconds * anatomy.growth.sqrt());
         let shift = |drop: &Drop| {
             let at = drop.at - (drop.velocity * before).as_dvec3();
-            let near = (-at.distance(mouth) / f64::from(12.0 * anatomy.growth)).exp();
+            let near = (-at.distance(mouth) / f64::from(12.0 * anatomy.growth)).exp(); // fixed: metres until the drawn jet is where the real one is
             Drop { at: at + (lips - mouth) * near, velocity: drop.velocity, age: drop.age - earlier }
         };
         jet.drops.iter().map(shift).filter(|drop| drop.age >= 0.0).collect()
     }
 }
 
-/// What a dragon has left to breathe, and what it does with it.
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Breath {
-    /// What is left, from 0 to 1.
-    pub reserve: f32,
-    /// It ran out, and has to wait for some more.
-    pub empty: bool,
-    /// Where it breathes, and how hard. See [`protocol::Dragon::breath`].
-    pub now: Vec3,
-    /// How far it turns towards what the player looks at.
-    pub bends: Vec3,
-    pub jet: Jet,
-}
-
-impl Breath {
-    /// A partially filled reserve only blocks fire if it ran dry first.
-    pub(crate) fn recharging(&self, least: f32) -> bool {
-        if self.empty { self.reserve < least } else { self.reserve <= 0.0 }
+impl BreathReserve {
+    pub fn full() -> Self {
+        Self { left: 1.0, ran_dry: false, flame: Vec3::ZERO, bends: Vec3::ZERO }
     }
-}
 
-impl Default for Breath {
-    fn default() -> Self {
-        Self { reserve: 1.0, empty: false, now: Vec3::ZERO, bends: Vec3::ZERO, jet: Jet::default() }
+    /// A partially filled reserve only blocks fire if it ran dry first.
+    pub fn recharging(&self, fire: &FireBreath) -> bool {
+        if self.ran_dry { self.left < fire.restarts_at } else { self.left <= 0.0 }
     }
 }
 
@@ -283,8 +244,8 @@ mod tests {
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
     }
 
-    fn spray() -> Spray {
-        world::read_text(assets().join("data/breath.ron")).unwrap()
+    fn fire() -> FireBreath {
+        defs::Definitions::read(&assets().join("data")).unwrap().fire_breath
     }
 
     fn land() -> Land {
@@ -315,8 +276,8 @@ mod tests {
     }
 
     fn drops(sim: &mut Simulation) -> Vec<Drop> {
-        let mut all = sim.world.query::<&Breath>();
-        all.single(&sim.world).unwrap().jet.drops.clone()
+        let mut all = sim.world.query::<&Jet>();
+        all.single(&sim.world).unwrap().drops.clone()
     }
 
     fn above(name: &str, high: f64) -> DVec3 {
@@ -334,7 +295,7 @@ mod tests {
             (dragon.breath.length(), dragon.fuel)
         };
         assert_eq!(breath(&mut sim, &[]), (0.0, 1.0));
-        let lasts = (spray().lasts * 60.0) as usize;
+        let lasts = (fire().fuel_seconds * 60.0) as usize;
         let mut on = 0;
         sim.step(&[order(Command::Breathe(true))]);
         while breath(&mut sim, &[]).0 > 0.0 {
@@ -349,14 +310,14 @@ mod tests {
             wait += 1;
             assert!(wait < 3600, "it never begins again");
         }
-        let least = spray().least * spray().refills * 60.0;
+        let least = fire().restarts_at * fire().refill_seconds * 60.0;
         assert!(!sim.snapshot().of(ME).unwrap().recharging);
         assert!((wait as f32 - least).abs() < 30.0, "{wait} ticks and not {least}");
         for _ in 0..30 {
             breath(&mut sim, &[order(Command::Breathe(false))]);
         }
         assert_eq!(breath(&mut sim, &[]).0, 0.0);
-        for _ in 0..(spray().burns * 60.0) as usize + 2 {
+        for _ in 0..(fire().drop_burns_seconds * 60.0) as usize + 2 {
             sim.step(&[]);
         }
         assert!(drops(&mut sim).is_empty());
@@ -396,7 +357,7 @@ mod tests {
             let steer = Steer { aim, ahead: 1.0, ..Default::default() };
             sim.step(&[order(Command::Steer(steer)), order(Command::Breathe(i % 100 < 70))]);
             let snapshot = protocol::through_bytes(&sim.snapshot()).unwrap();
-            jets.follow(&spray(), &land(), &snapshot);
+            jets.follow(&fire(), &land(), &snapshot);
             let id = snapshot.of(ME).unwrap().id;
             assert_eq!(jets.of(id), drops(&mut sim), "tick {i}");
         }

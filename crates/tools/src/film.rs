@@ -5,15 +5,15 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Definitions, NewDragon};
+use defs::{Definitions, FireBreath, NewDragon};
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3};
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
-use sim::breath::{Jets, OPEN};
-use sim::{Land, Numbers, Reflexes, Simulation, Spray};
+use sim::breath::Jets;
+use sim::{Land, Numbers, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::skin::Skin;
@@ -457,7 +457,7 @@ fn fire(
     dragon: &protocol::Dragon,
     bones: &[Affine3A],
     jets: &Jets,
-    spray: &Spray,
+    spray: &FireBreath,
     land: &Land,
 ) -> Vec<render::Fire> {
     let at = dragon.pose.position;
@@ -472,7 +472,7 @@ fn fire(
         size: anatomy.growth,
         mouth,
         velocity: dragon.velocity,
-        on: dragon.breath.length() >= OPEN,
+        on: dragon.breath.length() >= spray.opens_at,
         drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
         solids: body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect(),
     }]
@@ -560,7 +560,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
     let numbers = Numbers::read(Path::new("assets/data"))?;
-    let spray = numbers.spray.clone();
+    let spray = numbers.defs.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();

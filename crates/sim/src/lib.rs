@@ -26,6 +26,7 @@ mod systems;
 use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
+use defs::FireBreath;
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::{Mind, Mode, Poses};
 use protocol::{Order, Snapshot};
@@ -35,9 +36,7 @@ use world::island::Island;
 use world::trunks::Trunks;
 
 use body::Body;
-use breath::Breath;
-pub use breath::Spray;
-use components::{Clock, Needs, NextId, Orders, SheepEntity};
+use components::{BreathReserve, Burning, Clock, Needs, NextId, Orders, SheepEntity};
 use hunt::Hunt;
 pub use numbers::Numbers;
 pub use save::{Save, SaveError};
@@ -88,7 +87,7 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
         world.insert_resource(Orders::default());
-        world.insert_resource(burn::Fire::default());
+        world.insert_resource(Burning::default());
         births::permit::<SheepEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(numbers);
@@ -98,9 +97,8 @@ impl Simulation {
 
     /// Takes changed numbers from the data files.
     pub fn tune(&mut self, numbers: Numbers) {
-        let Numbers { poses, spray, flocks, hunting, defs } = numbers;
+        let Numbers { poses, flocks, hunting, defs } = numbers;
         self.world.insert_resource(Looks(poses));
-        self.world.insert_resource(spray);
         self.world.insert_resource(flocks);
         self.world.insert_resource(hunting);
         defs.insert_into(&mut self.world);
@@ -113,13 +111,13 @@ impl Simulation {
     }
     /// Everything that has burned. Snapshots only say what caught fire just now.
     pub fn burns(&self) -> &Burns {
-        &self.world.resource::<burn::Fire>().burns
+        &self.world.resource::<Burning>().burns
     }
 
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
-        let least = self.world.resource::<Spray>().least;
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, &Needs)>();
+        let fire = *self.world.resource::<FireBreath>();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, &Needs)>();
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
             .map(|(id, pilot, body, breath, hunt, needs)| protocol::Dragon {
@@ -131,9 +129,9 @@ impl Simulation {
                 paddle: if body.dragon.mode == Mode::Water { body.dragon.legs.phase } else { 0.0 },
                 mass: body.anatomy.mass,
                 reserve: body.dragon.reserve,
-                breath: breath.now,
-                fuel: breath.reserve,
-                recharging: breath.recharging(least),
+                breath: breath.flame,
+                fuel: breath.left,
+                recharging: breath.recharging(&fire),
                 prey: hunt.prey,
                 hunts: hunt.hunts,
                 fed: needs.fed,
@@ -145,7 +143,7 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Sheep)>();
         let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(|(id, sheep)| sheep.shown(id.0)).collect();
         sheep.sort_by_key(|sheep| sheep.id);
-        let lit = self.world.resource::<burn::Fire>().lit.clone();
+        let lit = self.world.resource::<Burning>().lit.clone();
         Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, lit }
     }
 }

@@ -12,6 +12,8 @@ What makes it this game. Change these only on purpose.
    - A shape: Toasted meat is worth more than raw meat, and raw meat more than burnt meat. (`ToastingPaysRule`)
 2. **Nobody starves. The hungry only tire sooner.**
    - A shape: With an empty belly a dragon must still get its strength back, at a tenth of the usual pace or faster. (`NobodyStarvesRule`)
+3. **Fire goes on by itself only a little. What burns down is what a dragon wanted to burn.**
+   - A shape: Fire goes on by itself only a little, so creepChance is at most a half. (`FireStopsRule`)
 
 ## The ontology
 

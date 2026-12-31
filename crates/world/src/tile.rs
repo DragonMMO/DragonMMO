@@ -22,22 +22,9 @@ pub const DRY: f32 = -1000.0;
 const SIGNATURE: [u8; 8] = *b"DRGTILE\x02";
 
 /// What the ground is made of. The order is that of the shares in [`Ground`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(usize)]
-pub enum Material {
-    Grass,
-    Moss,
-    /// Forest floor with old leaves.
-    Soil,
-    Mud,
-    Pebbles,
-    Sand,
-    Rock,
-    /// Dry, stony earth.
-    Earth,
-}
+pub use defs::GroundKind as Material;
 
-pub const MATERIALS: usize = 8;
+pub const MATERIALS: usize = Material::ALL.len();
 
 /// Shares of each [`Material`]. They add up to about 255.
 pub type Ground = [u8; MATERIALS];

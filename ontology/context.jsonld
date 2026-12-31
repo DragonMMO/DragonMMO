@@ -10,14 +10,26 @@
     "beginsFed": {
       "@type": "xsd:double"
     },
+    "beginsSeconds": {
+      "@type": "xsd:double"
+    },
     "beginsWatered": {
       "@type": "xsd:double"
     },
     "bellyHolds": {
       "@type": "xsd:double"
     },
+    "bends": {
+      "@type": "@id"
+    },
+    "bendsQuickly": {
+      "@type": "xsd:double"
+    },
     "breathes": {
       "@type": "xsd:boolean"
+    },
+    "burns": {
+      "@type": "@id"
     },
     "burntIsWorth": {
       "@type": "xsd:double"
@@ -28,6 +40,18 @@
     "cloudCover": {
       "@type": "xsd:double"
     },
+    "coolChance": {
+      "@type": "xsd:double"
+    },
+    "creepChance": {
+      "@type": "xsd:double"
+    },
+    "creepTicks": {
+      "@type": "xsd:integer"
+    },
+    "creepTicksMore": {
+      "@type": "xsd:double"
+    },
     "dayMinutes": {
       "@type": "xsd:double"
     },
@@ -35,10 +59,40 @@
     "drinkSeconds": {
       "@type": "xsd:double"
     },
+    "dropBurnsSeconds": {
+      "@type": "xsd:double"
+    },
+    "dropDrag": {
+      "@type": "xsd:double"
+    },
+    "dropSize": {
+      "@type": "xsd:double"
+    },
+    "dropSlides": {
+      "@type": "xsd:double"
+    },
+    "dropSpeed": {
+      "@type": "xsd:double"
+    },
+    "dropSpread": {
+      "@type": "xsd:double"
+    },
+    "dropTurns": {
+      "@type": "xsd:integer"
+    },
+    "dropsEachTick": {
+      "@type": "xsd:integer"
+    },
     "fed": {
       "@type": "xsd:double"
     },
     "fireDries": {
+      "@type": "xsd:double"
+    },
+    "flame": {
+      "@type": "@id"
+    },
+    "fuelSeconds": {
       "@type": "xsd:double"
     },
     "fullBellyMinutes": {
@@ -47,7 +101,22 @@
     "fullDrinkMinutes": {
       "@type": "xsd:double"
     },
+    "groundBurns": {
+      "@container": "@index"
+    },
+    "gushes": {
+      "@type": "xsd:double"
+    },
     "haze": {
+      "@type": "xsd:double"
+    },
+    "helpsFullyWithin": {
+      "@type": "xsd:double"
+    },
+    "helpsUntil": {
+      "@type": "xsd:double"
+    },
+    "helpsWithin": {
       "@type": "xsd:double"
     },
     "hour": {
@@ -58,6 +127,24 @@
     },
     "hunts": {
       "@type": "xsd:boolean"
+    },
+    "jetCone": {
+      "@type": "xsd:double"
+    },
+    "later": {
+      "@type": "@id"
+    },
+    "left": {
+      "@type": "xsd:double"
+    },
+    "lit": {
+      "@type": "@id"
+    },
+    "looksBelowFlight": {
+      "@type": "xsd:double"
+    },
+    "lowBranchChance": {
+      "@type": "xsd:double"
     },
     "newMass": {
       "@type": "xsd:double"
@@ -71,8 +158,23 @@
     "onlyWithout": {
       "@type": "@id"
     },
+    "opensAt": {
+      "@type": "xsd:double"
+    },
     "order": {
       "@type": "xsd:integer"
+    },
+    "patchBegins": {
+      "@type": "xsd:double"
+    },
+    "patchGrows": {
+      "@type": "xsd:double"
+    },
+    "poorBelow": {
+      "@type": "xsd:double"
+    },
+    "ranDry": {
+      "@type": "xsd:boolean"
     },
     "rawIsWorth": {
       "@type": "xsd:double"
@@ -80,8 +182,17 @@
     "reads": {
       "@type": "@id"
     },
+    "refillSeconds": {
+      "@type": "xsd:double"
+    },
+    "relightSeconds": {
+      "@type": "xsd:double"
+    },
     "removes": {
       "@type": "@id"
+    },
+    "restartsAt": {
+      "@type": "xsd:double"
     },
     "saveVersion": {
       "@type": "xsd:integer"
@@ -89,8 +200,14 @@
     "sent": {
       "@type": "@id"
     },
+    "slowestShare": {
+      "@type": "xsd:double"
+    },
     "spawns": {
       "@type": "@id"
+    },
+    "sputters": {
+      "@type": "xsd:double"
     },
     "starvingStrength": {
       "@type": "xsd:double"
@@ -104,7 +221,28 @@
     "toastedIsWorth": {
       "@type": "xsd:double"
     },
+    "treeCools": {
+      "@type": "xsd:double"
+    },
+    "treeKindleSeconds": {
+      "@type": "xsd:double"
+    },
+    "turfBurns": {
+      "@type": "xsd:double"
+    },
+    "twigTicks": {
+      "@type": "xsd:integer"
+    },
+    "twigTicksMore": {
+      "@type": "xsd:double"
+    },
+    "twigs": {
+      "@type": "xsd:integer"
+    },
     "uses": {
+      "@type": "@id"
+    },
+    "warm": {
       "@type": "@id"
     },
     "water": {

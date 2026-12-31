@@ -10,7 +10,7 @@ use protocol::sheep::{Doing, Kind, turn};
 use serde::{Deserialize, Serialize};
 use world::noise::{hash, unit};
 
-use crate::burn::Fire;
+use crate::components::Burning;
 use crate::hunt::Loose;
 use crate::{Id, Land, NextId};
 
@@ -229,7 +229,7 @@ pub(crate) fn settle(world: &mut World) {
 }
 
 /// The fire around a sheep that it runs from.
-pub(crate) fn burning(fire: &Fire, sheep: &Sheep, tick: u64) -> Option<Threat> {
+pub(crate) fn burning(fire: &Burning, sheep: &Sheep, tick: u64) -> Option<Threat> {
     let mut ways = [DVec3::NEG_Z, DVec3::X, DVec3::Z, DVec3::NEG_X].into_iter().map(|way| sheep.position + way * 3.5);
     let at = ways.find(|&at| fire.burns.burning(at, 2.0, tick))?;
     Some(Threat { at, near: 0.0 })
