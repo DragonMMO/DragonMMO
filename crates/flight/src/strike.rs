@@ -82,6 +82,8 @@ enum Bite {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
     bite: Bite,
+    /// How often it has bitten.
+    bites: u32,
     /// Seconds until the next bite, and until the next snap.
     waits: f32,
     again: f32,
@@ -109,6 +111,11 @@ impl Fight {
         matches!(self.bite, Bite::Lunges { .. })
     }
 
+    /// How often it has bitten.
+    pub fn bites(&self) -> u32 {
+        self.bites
+    }
+
     /// Whether it could throw itself aside now.
     pub fn snaps(&self) -> bool {
         self.again <= 0.0
@@ -117,6 +124,16 @@ impl Fight {
     /// How far it is with getting ready to throw itself aside again, from 0 to 1.
     pub fn rested(&self, anatomy: &Anatomy) -> f32 {
         1.0 - (self.again / (AGAIN * anatomy.pace)).clamp(0.0, 1.0)
+    }
+
+    /// Whether it threw itself aside in this very tick.
+    pub fn threw(&self, anatomy: &Anatomy) -> bool {
+        self.again >= AGAIN * anatomy.pace - 1e-5
+    }
+
+    /// Something turns its body, in radians per second. That comes softly.
+    pub(crate) fn jolts(&mut self, spin: Vec3) {
+        self.whirl += spin;
     }
 
     /// Whether it threw itself aside just now. No jaws catch it then, however wide its wings are.
@@ -250,6 +267,7 @@ impl Dragon {
             _ if !free => Bite::Rests,
             Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 && !self.fight.hurl.busy() => {
                 self.fight.waits = intent.again;
+                self.fight.bites += 1;
                 Bite::Winds(0.0)
             }
             Bite::Rests => Bite::Rests,
@@ -292,7 +310,8 @@ impl Dragon {
 
     /// One hard beat of the wings throws it aside. Whoever has its head drawn back keeps that, and bites from there.
     fn snaps(&mut self, anatomy: &Anatomy, way: Vec3) {
-        if self.mode != Mode::Air || !self.fight.snaps() || self.reserve < COSTS {
+        // On the ground that only helps to shake somebody off.
+        if !(self.mode == Mode::Air || self.grapple.bound()) || !self.fight.snaps() || self.reserve < COSTS {
             return;
         }
         self.reserve -= COSTS;

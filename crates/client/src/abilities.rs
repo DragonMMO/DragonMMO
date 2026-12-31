@@ -3,7 +3,7 @@
 
 use flight::strike::{AGAIN, COSTS, SLIPS};
 use glam::Vec3;
-use protocol::combat::Bite;
+use protocol::combat::{Bite, Side};
 use protocol::{Dragon, Limb, Mode, Snapshot};
 
 use crate::keys::{Ability, Moves, SLOTS};
@@ -32,38 +32,49 @@ pub type States = [Option<(Ability, State)>; SLOTS.len()];
 fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> State {
     let fight = &me.fight;
     let foe = shown.dragons.iter().find(|dragon| Some(dragon.id) == fight.foe);
+    // Whether it hangs on the back of another one, and whether another one holds it, and hangs on its back.
+    let rides = fight.clinch.is_some_and(|clinch| clinch.holds && clinch.side == Side::Back);
+    let held_by = fight.clinch.is_some_and(|clinch| !clinch.holds);
+    let carries = held_by && !rides && fight.clinch.is_some_and(|clinch| clinch.side == Side::Back);
     match ability {
         Ability::Bite => State {
-            can: !fight.beaten && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
+            can: !fight.beaten && !carries && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
             on: fight.bite != Bite::Rest,
-            calls: foe.is_some_and(|foe| {
-                let to = (foe.pose.position - me.pose.position).as_vec3();
-                let ahead = to.normalize_or_zero().dot(me.pose.ahead()) > 0.5;
-                ahead && !foe.fight.beaten && to.length() < NEAR * flight::anatomy::size_of(me.mass)
-            }),
-            full: fight.ready,
+            calls: rides
+                || foe.is_some_and(|foe| {
+                    let to = (foe.pose.position - me.pose.position).as_vec3();
+                    let ahead = to.normalize_or_zero().dot(me.pose.ahead()) > 0.5;
+                    ahead && !foe.fight.beaten && to.length() < NEAR * flight::anatomy::size_of(me.mass)
+                }),
+            // From behind it never has to rest.
+            full: if rides { 1.0 } else { fight.ready },
         },
         Ability::Fire => {
             State { can: !me.recharging && me.pose.mode != Mode::Water, on: me.breath.length() > 0.05, calls: false, full: me.fuel }
         }
         Ability::Fireball => State {
-            can: !me.recharging && !fight.beaten && me.pose.mode != Mode::Water && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
+            can: !me.recharging
+                && !fight.beaten
+                && fight.clinch.is_none()
+                && me.pose.mode != Mode::Water
+                && held.is_none_or(|(limb, _)| limb != Limb::Jaws),
             // While it grows between the jaws, the slot fills with it, and is lit as soon as that is full.
             on: fight.hurls != Vec3::ZERO,
             calls: fight.hurls.length() > 0.999,
             full: if fight.hurls == Vec3::ZERO { fight.loads } else { fight.hurls.length() },
         },
         Ability::Dodge => State {
-            can: me.pose.mode == Mode::Air && me.reserve >= COSTS,
+            can: (me.pose.mode == Mode::Air || fight.clinch.is_some()) && me.reserve >= COSTS,
             // It shows for as long as no jaws catch the dragon.
             on: fight.rested < SLIPS / AGAIN,
-            // Somebody is about to bite it.
-            calls: shown.dragons.iter().any(|other| {
-                let to = (me.pose.position - other.pose.position).as_vec3();
-                let bites = other.id != me.id && other.fight.bite != Bite::Rest;
-                let at_me = other.fight.foe == Some(me.id) || to.normalize_or_zero().dot(other.pose.ahead()) > 0.4;
-                bites && at_me && to.length() < THREAT * flight::anatomy::size_of(other.mass)
-            }),
+            // Somebody holds it, or is about to bite it.
+            calls: held_by
+                || shown.dragons.iter().any(|other| {
+                    let to = (me.pose.position - other.pose.position).as_vec3();
+                    let bites = other.id != me.id && other.fight.bite != Bite::Rest;
+                    let at_me = other.fight.foe == Some(me.id) || to.normalize_or_zero().dot(other.pose.ahead()) > 0.4;
+                    bites && at_me && to.length() < THREAT * flight::anatomy::size_of(other.mass)
+                }),
             full: fight.rested,
         },
         Ability::Roar => State { can: true, on: voice < 0.5, calls: false, full: voice },

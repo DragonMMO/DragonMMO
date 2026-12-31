@@ -11,6 +11,7 @@ pub mod anatomy;
 pub mod crash;
 pub mod dragon;
 pub mod drink;
+pub mod grapple;
 pub mod grasp;
 pub mod helm;
 pub mod hurl;

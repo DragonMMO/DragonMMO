@@ -6,6 +6,7 @@
 
 pub mod blast;
 pub mod cast;
+pub mod clash;
 pub mod crash;
 mod legs;
 mod limp;

@@ -15,6 +15,10 @@ const HELP: [&[&str]; 2] = [
         "Left Alt\tlook around, or at your opponent, and fly on as before",
         "E in the air\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
         "E with a sheep\thold to eat it, tap to drop it or to toss it up",
+        "E close to a dragon\thold to grab it, in the air or on the ground, and let go to get away",
+        "    from behind\tyou hang on its back: that costs stamina, but bites need no rest",
+        "    from the front\tyou hold each other, and fall together in the air",
+        "    if it grabs you\tdodge to break free, more than once if you have to",
         "E at a lake or river\thold to drink",
         "Moves, in the slots of the bar",
     ],
@@ -94,7 +98,7 @@ pub type Moves = [Option<Ability>; SLOTS.len()];
 
 /// The moves as long as nobody arranges them. The empty slots wait for claws and tail.
 pub const MOVES: Moves =
-    [Some(Ability::Dodge), Some(Ability::Fire), Some(Ability::Bite), Some(Ability::Roar), Some(Ability::Fireball), None, None, None];
+    [Some(Ability::Bite), Some(Ability::Fire), Some(Ability::Dodge), Some(Ability::Roar), Some(Ability::Fireball), None, None, None];
 
 /// The slot of a key.
 pub fn slot(button: Button) -> Option<usize> {
@@ -113,7 +117,7 @@ pub fn help(moves: &Moves) -> Vec<String> {
     before.chain(own).chain(after).collect()
 }
 
-/// For everything that is in the world: a sheep, or water to drink. No move takes this key away.
+/// For everything that is in the world: another dragon, a sheep, or water to drink. No move takes this key away.
 pub const USE: KeyCode = KeyCode::KeyE;
 /// Held down, it looks around.
 pub const LOOK: KeyCode = KeyCode::AltLeft;
@@ -254,13 +258,13 @@ mod tests {
     /// Slots keep their keys. The help and the hints follow the moves.
     #[test]
     fn a_move_takes_the_key_of_its_slot() {
-        assert_eq!(key_of(&MOVES, Ability::Bite), Some("Q"));
-        assert_eq!(key_of(&MOVES, Ability::Dodge), Some("LMB"));
+        assert_eq!(key_of(&MOVES, Ability::Bite), Some("LMB"));
+        assert_eq!(key_of(&MOVES, Ability::Dodge), Some("Q"));
         let mut moves = MOVES;
-        moves.swap(2, 6);
+        moves.swap(0, 6);
         assert_eq!(key_of(&moves, Ability::Bite), Some("3"));
         assert!(help(&moves).iter().any(|line| line.starts_with("    3\tbite")));
-        assert!(!help(&moves).iter().any(|line| line.starts_with("    Q\t")));
+        assert!(!help(&moves).iter().any(|line| line.starts_with("    LMB\t")));
         moves[6] = None;
         assert_eq!(key_of(&moves, Ability::Bite), None);
     }

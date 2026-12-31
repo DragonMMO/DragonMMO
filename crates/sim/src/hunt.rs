@@ -21,6 +21,7 @@ use crate::breath::{Breath, OPEN};
 use crate::burn::Fire;
 use crate::drink::Thirst;
 use crate::fireball::{Blast, Fireballs};
+use crate::grapple::Grip;
 use crate::needs::{Diet, Needs};
 use crate::place::Place;
 use crate::sheep::Sheep;
@@ -349,9 +350,9 @@ pub(crate) fn choose(
     hunting: Res<Hunting>,
     land: Res<Land>,
     sheep: Query<(&Id, &Sheep), Without<Body>>,
-    mut dragons: Query<(&Id, &Wish, &Body, &Thirst, &mut Hunt)>,
+    mut dragons: Query<(&Id, &Wish, &Body, &Thirst, &Grip, &mut Hunt)>,
 ) {
-    for (id, wish, body, thirst, mut hunt) in &mut dragons {
+    for (id, wish, body, thirst, grip, mut hunt) in &mut dragons {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.left = (hunt.left - TICK as f32).max(0.0);
@@ -359,6 +360,11 @@ pub(crate) fn choose(
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb));
         if holds || dragon.mode == Mode::Water || *style != Style::Poses {
             hunt.prey = None;
+            continue;
+        }
+        // The key is for another dragon if there is one, and then claws open for that.
+        if grip.with().is_some() || grip.near.is_some() {
+            (hunt.prey, hunt.hunts) = (None, grip.with().is_none() && dragon.mode == Mode::Air && hunt.wants());
             continue;
         }
 

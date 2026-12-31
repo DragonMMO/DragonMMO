@@ -8,6 +8,7 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 |---|---|
 | R | Call. The jaw follows the call, and nearby birds go quiet for a few seconds. Allow 5.5 seconds between calls. This is a local effect with no gameplay cost. |
 | Hold E with a sheep | Listen for a crunch as the jaws close on each bite and a deep gulp as the meal slides down the throat. A hatchling needs more bites than an adult. |
+| Hold E close to a dragon | Listen for the blow as claws take hold, and for each jerk of whoever wants to get free. All of that is borrowed from collisions and wingbeats, only deeper. Sounds of its own are still missing. |
 | Right mouse button | Hold for fire. Listen for the first rush at the mouth and the crackling farther away after you let go. |
 | 1 | Hold it to charge a fireball, and let go. Listen for the breath that the dragon draws, the crackle that gets higher and louder until a flare says that the ball is full, the rush as it leaves, and a deep burst that carries across the valley. Far away, you see it before you hear it. |
 | [ and ] | Change the dragon's age. Compare the weight of its steps and the pitch of its breathing. The youngest dragons have their own calls. |

@@ -319,7 +319,7 @@ mod tests {
             for sign in &bar.signs {
                 assert!((0..2).all(|i| sign.at[i] > 0.0 && sign.at[i] + sign.size < size[i]));
             }
-            let names = ["Dodge with A or D", "Fire breath", "Bite", "Roar", "Fireball", "", "", ""];
+            let names = ["Bite", "Fire breath", "Dodge with A or D", "Roar", "Fireball", "", "", ""];
             for (i, name) in names.iter().enumerate() {
                 let cursor = [size[0] * 0.5 + side * across(i), slot_top + 0.5 * side];
                 bar.draw(size, me, Some(cursor));
@@ -381,9 +381,9 @@ mod tests {
             }
         };
         let mut moves = MOVES;
-        check(&moves, 2, Some("Bite"));
-        moves.swap(2, 7);
-        check(&moves, 2, None);
+        check(&moves, 0, Some("Bite"));
+        moves.swap(0, 7);
+        check(&moves, 0, None);
         check(&moves, 7, Some("Bite"));
         check(&[None; SLOTS.len()], 7, None);
     }

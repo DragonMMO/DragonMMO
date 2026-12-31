@@ -2,6 +2,7 @@
 //! words that fade. The lines of the health are in [`crate::health`].
 
 use dragon_core::{EntityId, smoothstep};
+use protocol::combat::{Bite, Clinch, Side};
 use protocol::{Dragon, Snapshot};
 use render::Line;
 
@@ -28,8 +29,14 @@ pub struct Duel {
     /// The player has looked at an opponent on purpose, and has dodged.
     looked: bool,
     dodged: bool,
+    /// The same for getting free of claws, and for biting whoever it holds from behind.
+    freed: bool,
+    chewed: bool,
     /// What it has read about these two in this fight.
     told: [bool; 2],
+    /// Whether it has read what to do in this hold.
+    gripped: bool,
+    jerked: u32,
     /// How hard the camera shakes right now, from 0 to 1.
     pub shake: f32,
 }
@@ -63,6 +70,26 @@ impl Duel {
         }
     }
 
+    /// Says how to get free, or what to do from behind, until the player has done that once. `dodge` and `bite` are what
+    /// is written on the keys for that.
+    pub fn wrestles(&mut self, clinch: Option<Clinch>, dodge: Option<&str>, bite: Option<&str>) {
+        let Some(clinch) = clinch else {
+            self.gripped = false;
+            return;
+        };
+        self.freed |= !clinch.holds && clinch.jerks > self.jerked;
+        self.jerked = clinch.jerks;
+        let (key, word, known) = match (clinch.holds, clinch.side) {
+            (true, Side::Back) => (bite, "BITE AWAY", self.chewed),
+            (true, Side::Front) => return,
+            (false, _) => (dodge, "BREAK FREE", self.freed),
+        };
+        if let Some(key) = key.filter(|_| !self.gripped && !known) {
+            self.gripped = true;
+            self.word = Some(Word { about: key.into(), word, since: 0.0, stays: 3.0 * STAYS });
+        }
+    }
+
     /// The player knows how to dodge.
     pub fn dodges(&mut self) {
         self.dodged = true;
@@ -81,6 +108,7 @@ impl Duel {
             word.since += seconds;
         }
         self.word.take_if(|word| word.since > word.stays + GOES);
+        self.chewed |= me.is_some_and(|me| me.fight.bite == Bite::Lunges && me.fight.clinch.is_some_and(|clinch| clinch.holds));
         for (side, dragon) in [me, foe].into_iter().enumerate() {
             let Some(dragon) = dragon else {
                 self.seen[side] = None;
@@ -133,7 +161,6 @@ mod tests {
 
     use dragon_core::TICK;
     use protocol::Steer;
-    use protocol::combat::Bite;
 
     use super::*;
     use crate::eye::{Eye, Followed};

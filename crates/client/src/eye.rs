@@ -6,9 +6,11 @@ use dragon_core::smoothstep;
 use flight::Limb;
 use flight::anatomy::size_of;
 use glam::{DVec3, Vec3};
-use protocol::{Dragon, Mode};
+use protocol::combat::Side;
+use protocol::{Dragon, Mode, Snapshot};
 use render::Camera;
 use world::island::Island;
+use world::wind::sun;
 
 const STEEP: f32 = 1.5;
 
@@ -26,6 +28,16 @@ const GLANCES: [f32; 2] = [0.62, 0.98];
 /// dragon. And how quickly it swings back, in radians per second, and how soon that is over.
 const THROWN: [f32; 3] = [0.075, 0.085, 0.55];
 const SWINGS: (f32, f32) = (13.0, 0.38);
+/// How far it goes to the side while the dragon hangs on the back of another one, and while two wrestle on the ground, in
+/// radians, or its own back would hide all of that. How many sizes it backs off for a rider in the air, for all others
+/// there, and on the ground, and how much more for a bigger one, as a power of how much bigger that one is. How far it goes
+/// to the middle between the two, and how quickly.
+const BESIDE: [f32; 2] = [1.10, 0.92];
+const BACKS: [f64; 3] = [-0.5, 5.5, 5.0];
+const BIGGER: f64 = 0.6;
+const BETWEEN: f64 = 0.45;
+const COMES: f32 = 2.6;
+
 /// The hardest shaking.
 const ROUGH: f32 = 1.5;
 
@@ -97,6 +109,11 @@ pub struct Eye {
     /// What holds it and for how long, and whether the player looks somewhere else.
     held_by: Option<(Limb, f32, bool)>,
     side: f32,
+    /// Whom the dragon holds or is held by: the way to that one, how far the camera goes to the side for that, how many sizes
+    /// it backs off and how many times as far for a bigger one, and how much of all that shows, from 0 to 1.
+    other: Option<(DVec3, f32, [f64; 2])>,
+    between: DVec3,
+    wrestles: f32,
 }
 
 impl Eye {
@@ -126,12 +143,44 @@ impl Eye {
             glance: [0.0; 2],
             held_by: None,
             side: 1.0,
+            other: None,
+            between: DVec3::ZERO,
+            wrestles: 0.0,
         }
     }
 
     /// Someone it should keep in view, and how hard it shakes, from 0 to 1.
     pub fn watch(&mut self, foe: Option<DVec3>, shake: f32) {
         (self.foe, self.shake) = (foe, shake);
+    }
+
+    /// While dragons hold each other, it shows both of them from the side. The dragon still goes where the player aims.
+    pub fn wrestle(&mut self, me: Option<&Dragon>, shown: &Snapshot, seconds: f32) {
+        let clinch = me.and_then(|me| Some((me, me.fight.clinch?)));
+        self.other = clinch.and_then(|(me, clinch)| {
+            let other = shown.dragons.iter().find(|dragon| dragon.id == clinch.with)?;
+            let flies = me.pose.mode == Mode::Air;
+            let (side, backs) = match (clinch.side, clinch.holds, flies) {
+                (Side::Back, true, true) => (BESIDE[0], BACKS[0]),
+                (Side::Back, true, false) => (BESIDE[0], BACKS[2]),
+                (Side::Front, _, false) => (BESIDE[1], BACKS[2]),
+                (_, _, true) => (0.0, BACKS[1]),
+                _ => (0.0, BACKS[2]),
+            };
+            if self.wrestles < 0.05 {
+                // To the side where it already is, or else to the one on which the sun shines.
+                let sun = sun(shown.hour);
+                let lights = sun.x * self.yaw.cos() + sun.z * self.yaw.sin();
+                self.side = if self.glance[0].abs() > 0.1 { self.glance[0].signum() } else { -lights.signum() };
+            }
+            let bigger = f64::from(size_of(other.mass) / size_of(me.mass)).max(1.0).powf(BIGGER);
+            let ahead = |dragon: &Dragon| dragon.pose.position + (dragon.pose.ahead() * 1.5 * size_of(dragon.mass)).as_dvec3();
+            Some((ahead(other) - ahead(me), side, [backs, bigger]))
+        });
+        let ease = 1.0 - (-COMES * seconds).exp();
+        self.wrestles += (f32::from(self.other.is_some()) - self.wrestles) * ease;
+        let between = self.other.map_or(DVec3::ZERO, |other| other.0 * BETWEEN);
+        self.between += (between - self.between) * f64::from(ease);
     }
 
     /// The dragon hits something, which pushes it that way, or slides over it if there is no way. `hard` goes from 0
@@ -277,7 +326,11 @@ impl Eye {
         let shows = self.held_by.is_some_and(|(_, time, moved)| !moved && (time < 2.6 * slow || swallows));
         let shows = shows && self.free.is_none() && self.held.is_none();
         let far = GLANCES[usize::from(held.is_some_and(|(limb, _)| limb == Limb::Jaws))];
-        let aim = if shows { far * self.side } else { 0.0 };
+        let aim = match self.other.filter(|_| self.free.is_none() && self.held.is_none()) {
+            Some((_, side, _)) => side * self.side,
+            None if shows => far * self.side,
+            None => 0.0,
+        };
         let quick = if self.rests < 0.3 { 4.0 } else { 2.0 } / slow;
         let [at, speed] = &mut self.glance;
         *speed += (quick * quick * (aim - *at) - 2.0 * quick * *speed) * seconds.min(0.05);
@@ -321,7 +374,8 @@ impl Eye {
         // It backs off so both fit into the picture, but never turns by itself.
         let near = self.foe.map_or(f32::MAX, |foe| (foe - dragon.at).length() as f32 / dragon.size);
         self.backs += (5.0 * f64::from(smoothstep(40.0, 14.0, near)) - self.backs) * ease(0.9);
-        let aim = if dragon.flies { 13.5 - 2.0 * f64::from(rush) } else { 9.5 } + self.backs;
+        let [backs, bigger] = self.other.map_or([self.backs, 1.0], |(_, _, backs)| backs);
+        let aim = (if dragon.flies { 13.5 - 2.0 * f64::from(rush) } else { 9.5 } + backs) * bigger;
         self.distance += (aim - self.distance) * f64::from(slow);
 
         let back = -self.ahead().as_dvec3();
@@ -336,7 +390,7 @@ impl Eye {
             }
         }
         self.jolted = (self.jolted - (2.0 * self.jolted + 0.12) * seconds as f32).max(0.0);
-        let target = self.place + DVec3::Y * (0.9 * size) + self.pushed[0].as_dvec3() * size;
+        let target = self.place + DVec3::Y * (0.9 * size) + self.pushed[0].as_dvec3() * size + self.between;
         // Something solid behind the dragon pushes the camera closer.
         let caved = island.in_cave(target);
         let clear = 0.12 + 0.2 * size;
@@ -345,7 +399,7 @@ impl Eye {
             let below_ground = p.y < f64::from(island.height(p.x, p.z)) + clear;
             if caved && below_ground { island.info.cave.air(p) > -clear as f32 } else { p.y < island.floor(p + DVec3::Y * clear) + clear }
         };
-        let far = self.distance * size * self.zoom * f64::from(1.0 - 0.25 * self.shows());
+        let far = self.distance * size * self.zoom * f64::from(1.0 - 0.25 * self.shows() * (1.0 - self.wrestles));
         let free = (1..=40).map(|i| f64::from(i) / 40.0).take_while(|&share| !blocked(far * share)).last().unwrap_or(0.06);
         // Closer at once, and back slowly.
         self.room = if free < self.room { free } else { self.room + (free - self.room) * ease(3.0) };

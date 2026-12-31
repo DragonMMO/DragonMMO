@@ -12,13 +12,15 @@ use std::cell::OnceCell;
 use bevy_ecs::prelude::*;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
+use flight::grapple::line;
 use flight::strike::{Piece, REACHES, closest};
-use flight::{Anatomy, Dragon, Intent, Mark, Mode, Part, Throw};
-use protocol::combat::{self, Bite, Blow};
+use flight::{Dragon, Intent, Mark, Mode, Part, Throw};
+use protocol::combat::{self, Bite, Blow, Clinch};
 use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, Jet, Spray};
 use crate::fireball::Hurling;
+use crate::grapple::{self, Grappling, Grip};
 use crate::{Body, Clock, Id, Wish};
 
 pub(crate) const HEALTH: f32 = 100.0;
@@ -29,8 +31,8 @@ pub(crate) const LONG: f32 = 8.5;
 /// How far away someone still counts as whom it fights, in sizes, and from where on its eyes go there.
 const LEAVES: f32 = 400.0;
 const WATCHES: f32 = 45.0;
-/// So many pieces of a body are its trunk, from the hips on, and it is so thick, in sizes. Others stay out of it.
-const TRUNK: (usize, f32) = (3, 0.62);
+/// How thick a trunk is, in sizes. Others stay out of it.
+const TRUNK: f32 = 0.62;
 /// How far from its hips all of a trunk is, in sizes.
 const NEAR: f32 = 3.5;
 /// Two that are inside each other glide apart by this share of that in a tick, and neither moves more than so many
@@ -52,6 +54,7 @@ pub struct Rules {
     pub bite: Biting,
     pub fire: Burning,
     pub fireball: Hurling,
+    pub grapple: Grappling,
     pub crash: Crashing,
     pub weight: f32,
     pub limits: (f32, f32),
@@ -191,7 +194,14 @@ impl Fighter {
         self.calm
     }
 
-    pub fn shown(&self, rules: &Rules, dragon: &Dragon, anatomy: &Anatomy, breath: &Breath, least: f32) -> combat::Fight {
+    pub fn shown(
+        &self,
+        rules: &Rules,
+        Body { dragon, anatomy, .. }: &Body,
+        breath: &Breath,
+        least: f32,
+        clinch: Option<Clinch>,
+    ) -> combat::Fight {
         let fight = &dragon.fight;
         let bite = match (fight.winds(), fight.lunges()) {
             (true, _) => Bite::Winds,
@@ -205,7 +215,7 @@ impl Fighter {
         let costs = if breath.recharging(least) { rules.fireball.costs.max(least) } else { rules.fireball.costs };
         let loads = fight.hurl.ready(rules.fireball.again).min(breath.reserve / costs.max(1e-3));
         let (burns, snaps) = (self.burns > 0.0, fight.snaps());
-        combat::Fight { life, beaten, burns, bite, ready, snaps, rested, hurls, loads, foe, calls, blow }
+        combat::Fight { life, beaten, burns, bite, ready, snaps, rested, hurls, loads, foe, calls, blow, clinch }
     }
 
     /// Something hits a part of it at a place, from the position of the dragon.
@@ -299,11 +309,11 @@ fn mark(rules: &Rules, own: &Shape, look: Vec3, shapes: &[Shape]) -> Option<Mark
 }
 
 /// What the jaws of a dragon close around right now. Whoever dodges at the right moment is not among that.
-fn bitten(rules: &Rules, own: &Shape, shapes: &[Shape]) -> Option<Target> {
+fn bitten(rules: &Rules, own: &Shape, shapes: &[Shape], held: bool) -> Option<Target> {
     let Body { anatomy, dragon, .. } = own.body;
     let throat = dragon.throat(anatomy);
     let jaws = (dragon.jaws(anatomy) - throat).as_vec3a();
-    nearest(own, throat, [jaws * 0.7, jaws], rules.bite.wide, shapes.iter().filter(|shape| !shape.slips))
+    nearest(own, throat, [jaws * 0.7, jaws], rules.bite.wide, shapes.iter().filter(|shape| held || !shape.slips))
 }
 
 /// The skin that is closest to a line, and no farther from it than `wide` sizes. The line is seen from the throat.
@@ -336,16 +346,24 @@ fn look(wish: &Wish, dragon: &Dragon) -> Vec3 {
 }
 
 /// Turns wishes into what the flight code needs to know: where the jaws go, and whom to look at.
-pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, &Id, &Wish, &Body, &Breath, &mut Fighter)>) {
-    let mut shapes: Vec<_> = all.iter().map(|(entity, id, _, body, _, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
+pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, &Id, &Wish, &Body, &Breath, &Grip, &mut Fighter)>) {
+    let mut shapes: Vec<_> =
+        all.iter().map(|(entity, id, _, body, _, _, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
     shapes.sort_by_key(|shape| shape.id);
     let mut intents = Vec::with_capacity(shapes.len());
     for own in &shapes {
-        let Ok((_, _, wish, body, breath, fighter)) = all.get(own.entity) else { continue };
+        let Ok((_, _, wish, body, breath, grip, fighter)) = all.get(own.entity) else { continue };
         let Body { anatomy, dragon, .. } = body;
         let look = look(wish, dragon);
-        let bite = (fighter.bite || fighter.tapped) && !fighter.beaten;
-        let mark = if bite || dragon.fight.winds() || dragon.fight.lunges() { mark(&rules, own, look, &shapes) } else { None };
+        // Nobody reaches whoever is on its back.
+        let bite = (fighter.bite || fighter.tapped) && !fighter.beaten && !grip.carries();
+        let with = grip.with().and_then(|with| shapes.iter().find(|shape| shape.id == with));
+        let mark = match with {
+            _ if !(bite || dragon.fight.winds() || dragon.fight.lunges()) => None,
+            Some(other) => grapple::mark(other, dragon.fight.bites(), own.body.anatomy.size),
+            None => mark(&rules, own, look, &shapes),
+        };
+        let pause = if grip.rides() { rules.grapple.again } else { rules.bite.again };
         let foe = fighter.foe.and_then(|foe| shapes.iter().find(|shape| shape.id == foe));
         let off = foe.map(|foe| (foe.body.dragon.position - dragon.position).as_vec3());
         let off = off.filter(|off| off.length() < LEAVES * anatomy.size);
@@ -356,11 +374,11 @@ pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, 
         // It needs enough fire for the smallest one. When nothing is left, that is all, and the ball flies.
         let Hurling { charges, least, again, costs, .. } = rules.fireball;
         let loaded = breath.reserve >= if throwing { 1e-4 } else { costs * least } && (throwing || !breath.recharging(spray.least));
-        let hurl = fighter.hurl.filter(|_| fighter.charges && !fighter.beaten && loaded);
+        let hurl = fighter.hurl.filter(|_| fighter.charges && !fighter.beaten && loaded && grip.with().is_none());
         // The small have less to fill, and are quicker at everything.
         let charges = charges * anatomy.growth.sqrt();
         let throw = hurl.map(|at| Throw { way: (at - dragon.throat(anatomy)).as_vec3(), charges, least, again });
-        let intent = Intent { bite, again: rules.bite.again, snap: fighter.snap, aim: look, mark, watches, hurl: throw };
+        let intent = Intent { bite, again: pause, snap: fighter.snap, aim: look, mark, watches, hurl: throw };
         let early = (0.01..EARLY).contains(&dragon.fight.waits());
         intents.push((own.entity, intent, off.is_some(), early));
     }
@@ -376,8 +394,8 @@ pub(crate) fn aim(rules: Res<Rules>, spray: Res<Spray>, mut all: Query<(Entity, 
     }
 }
 
-/// Jaws close, and nobody stays inside somebody else.
-pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &mut Fighter)>) {
+/// Jaws close, and nobody stays inside somebody else, but for those who hold each other.
+pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &Grip, &mut Body, &mut Fighter)>) {
     for (.., mut body, mut fighter) in &mut all {
         if fighter.beaten && body.dragon.fight.hurl.holds() {
             let Body { anatomy, dragon, .. } = &mut *body;
@@ -389,14 +407,23 @@ pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &m
         fighter.hurt(harm.min(left));
     }
     let bites = {
-        let mut shapes: Vec<_> = all.iter().map(|(entity, id, body, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
+        let mut shapes: Vec<_> = all.iter().map(|(entity, id, _, body, fighter)| Shape::new(entity, id.0, body, fighter.beaten)).collect();
         // In a fixed order, or a save would decide who is first.
         shapes.sort_by_key(|shape| shape.id);
         let bites = shapes.iter().filter(|own| own.body.dragon.fight.snaps_shut(&own.body.anatomy) && !own.beaten);
-        let bites = bites.filter_map(|own| Some((own.entity, own.id, own.body.anatomy.mass, bitten(&rules, own, &shapes)?)));
+        let bites = bites.filter_map(|own| {
+            let grip = all.get(own.entity).ok()?.2;
+            let target = match grip.with().and_then(|with| shapes.iter().find(|shape| shape.id == with)) {
+                // Whoever has hold of somebody doesn't miss, and nobody slips away there.
+                Some(other) => bitten(&rules, own, std::slice::from_ref(other), true)?,
+                None => bitten(&rules, own, &shapes, false)?,
+            };
+            let share = if grip.rides() { rules.grapple.harm } else { 1.0 };
+            Some((own.entity, own.id, (own.body.anatomy.mass, share), target))
+        });
         bites.collect::<Vec<_>>()
     };
-    for (entity, id, mass, target) in bites {
+    for (entity, id, (mass, share), target) in bites {
         if let Ok((.., mut body, mut fighter)) = all.get_mut(entity) {
             let Body { anatomy, dragon, .. } = &mut *body;
             dragon.fight.lands(anatomy);
@@ -404,7 +431,7 @@ pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &m
         }
         let Ok((.., mut body, mut fighter)) = all.get_mut(target.entity) else { continue };
         let Body { anatomy, dragon, .. } = &mut *body;
-        let harm = rules.harm(rules.bite.damage * rules.soft(target.part), mass, anatomy.mass);
+        let harm = rules.harm(rules.bite.damage * share * rules.soft(target.part), mass, anatomy.mass);
         let at = (target.at - dragon.position).as_vec3();
         let places = dragon.places(anatomy);
         let way = (places.at[target.piece] - Vec3A::from(at)).normalize_or(Vec3A::Y);
@@ -416,19 +443,25 @@ pub(crate) fn meet(rules: Res<Rules>, mut all: Query<(Entity, &Id, &mut Body, &m
 
 /// Trunks that are inside each other glide apart, and the lighter one moves more. That only moves them a
 /// little. It hurts nobody, and changes neither where they fly nor how fast.
-fn keep_apart(all: &mut Query<(Entity, &Id, &mut Body, &mut Fighter)>) {
+fn keep_apart(all: &mut Query<(Entity, &Id, &Grip, &mut Body, &mut Fighter)>) {
+    let trunk = |body: &Body| line(&body.anatomy, &body.dragon.places(&body.anatomy));
     let moves = {
-        let mut bodies: Vec<_> = all.iter().map(|(entity, id, body, _)| (entity, id.0, body, OnceCell::new())).collect();
-        bodies.sort_by_key(|(_, id, ..)| *id);
+        let mut bodies: Vec<_> =
+            all.iter().map(|(entity, id, grip, body, _)| (entity, (id.0, grip.with()), body, OnceCell::new())).collect();
+        bodies.sort_by_key(|(_, (id, _), ..)| *id);
         let mut moves: Vec<_> = bodies.iter().map(|(entity, ..)| (*entity, Vec3A::ZERO)).collect();
-        for (j, (_, _, b, theirs)) in bodies.iter().enumerate() {
-            for (i, (_, _, a, own)) in bodies[..j].iter().enumerate() {
+        for (j, (_, (_, with), b, theirs)) in bodies.iter().enumerate() {
+            for (i, (_, (id, _), a, own)) in bodies[..j].iter().enumerate() {
+                if *with == Some(*id) {
+                    // Their claws keep them where they are.
+                    continue;
+                }
                 let off = (b.dragon.position - a.dragon.position).as_vec3a();
                 if off.length() > NEAR * (a.anatomy.size + b.anatomy.size) {
                     continue;
                 }
                 let (own, theirs) = (own.get_or_init(|| trunk(a)), theirs.get_or_init(|| trunk(b)));
-                let thick = TRUNK.1 * (a.anatomy.size + b.anatomy.size);
+                let thick = TRUNK * (a.anatomy.size + b.anatomy.size);
                 let pairs = own.windows(2).flat_map(|own| theirs.windows(2).map(move |theirs| (own, theirs)));
                 let gaps = pairs.map(|(own, theirs)| closest([own[0], own[1]], [off + theirs[0], off + theirs[1]]));
                 let near = gaps.min_by(|(a, b), (c, d)| a.distance_squared(*b).total_cmp(&c.distance_squared(*d)));
@@ -453,16 +486,6 @@ fn keep_apart(all: &mut Query<(Entity, &Id, &mut Body, &mut Fighter)>) {
             body.dragon.position += moved.clamp_length_max(GLIDES).as_dvec3();
         }
     }
-}
-
-/// The line through a trunk as it bends right now, from the position of the dragon.
-fn trunk(Body { anatomy, dragon, .. }: &Body) -> [Vec3A; TRUNK.0 + 1] {
-    let places = dragon.places(anatomy);
-    let end = |i: usize, way: f32| {
-        let tube = &anatomy.tubes[i];
-        places.point(tube.body, tube.middle + tube.along * (0.5 * way * tube.length))
-    };
-    std::array::from_fn(|i| if i == 0 { end(0, -1.0) } else { end(i - 1, 1.0) })
 }
 
 /// How much of a jet hits somebody, from 0 to 1.

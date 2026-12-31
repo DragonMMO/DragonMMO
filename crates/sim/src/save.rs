@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use super::burn::Fire;
 use super::fireball::Fireballs;
-use super::{Body, Breath, Clock, Fighter, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Trout, Wish};
+use super::{Body, Breath, Clock, Fighter, Grip, Hunt, Id, Needs, NextId, Pilot, Rival, Sheep, Simulation, Thirst, Trout, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 20;
+const VERSION: u32 = 21;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -37,6 +37,7 @@ struct Dragon {
     needs: Needs,
     thirst: Thirst,
     fighter: Fighter,
+    grip: Grip,
     mind: Option<Rival>,
 }
 
@@ -90,10 +91,10 @@ impl Save {
 impl Simulation {
     pub fn save(&mut self) -> Save {
         let mut all =
-            self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, (&Breath, &Hunt, &Needs, &Thirst), &Fighter, Option<&Rival>)>();
+            self.world.query::<(&Id, Option<&Pilot>, &Wish, &Body, (&Breath, &Hunt, &Needs, &Thirst), (&Fighter, &Grip), Option<&Rival>)>();
         let mut dragons: Vec<Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, wish, body, (breath, hunt, needs, thirst), fighter, mind)| Dragon {
+            .map(|(id, pilot, wish, body, (breath, hunt, needs, thirst), (fighter, grip), mind)| Dragon {
                 id: id.0,
                 pilot: pilot.map(|pilot| pilot.0),
                 wish: wish.0,
@@ -105,6 +106,7 @@ impl Simulation {
                 needs: needs.clone(),
                 thirst: thirst.clone(),
                 fighter: fighter.clone(),
+                grip: grip.clone(),
                 mind: mind.cloned(),
             })
             .collect();
@@ -133,8 +135,9 @@ impl Simulation {
         self.world.insert_resource(save.balls.clone());
         for dragon in &save.dragons {
             let body = Body { anatomy: Anatomy::new(dragon.mass), dragon: dragon.state.clone(), style: dragon.style };
-            let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone(), dragon.thirst.clone(), dragon.fighter.clone());
-            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, own));
+            let own = (dragon.breath.clone(), dragon.hunt.clone(), dragon.needs.clone(), dragon.thirst.clone());
+            let fights = (dragon.fighter.clone(), dragon.grip.clone());
+            let mut new = self.world.spawn((Id(dragon.id), Wish(dragon.wish), body, own, fights));
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
             }

@@ -174,6 +174,32 @@ impl Legs {
         }
     }
 
+    /// One foot stands at a place on the ground, and takes a step when it is too far from there. That is how far it may
+    /// be, how many seconds a step takes, and how high it goes.
+    pub(crate) fn stands(&mut self, leg: usize, aim: DVec3, up: Vec3, [strays, long, high]: [f32; 3], dt: f32) {
+        // One stays down while the other one steps.
+        let free = self.feet[leg ^ 1].planted;
+        let foot = &mut self.feet[leg];
+        if foot.planted {
+            if (foot.at - aim).with_y(0.0).length() < f64::from(strays) || !free {
+                foot.up = foot.up.lerp(up, 0.1).normalize_or(Vec3::Y);
+                return;
+            }
+            foot.planted = false;
+            (foot.from, foot.step) = (foot.at, 0.0);
+        } else if foot.step >= 1.0 {
+            // It comes out of the air.
+            (foot.from, foot.step) = (foot.at, 0.0);
+        }
+        foot.step = (foot.step + dt / long).min(1.0);
+        let t = smoothstep(0.0, 1.0, foot.step);
+        foot.at = foot.from.lerp(aim, f64::from(t)) + DVec3::Y * f64::from(high * (std::f32::consts::PI * foot.step).sin());
+        foot.up = foot.up.lerp(up, 0.2).normalize_or(Vec3::Y);
+        if foot.step >= 1.0 {
+            (foot.planted, foot.trust) = (true, 1.0);
+        }
+    }
+
     pub fn release(&mut self) {
         for foot in &mut self.feet {
             foot.planted = false;

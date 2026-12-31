@@ -141,6 +141,39 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
     assert!(fights.iter().all(|fight| fight.4 < 17.0), "nobody tumbles so fast");
 }
 
+/// Opponents use their claws as players do: they hold on, bite, let go in time, and throw themselves about to get free.
+#[test]
+fn opponents_grab_each_other_and_struggle() {
+    let fight = |seed: u32| {
+        let mut sim = alone(ADULT, 120.0 + 10.0 * f64::from(seed)).alone();
+        (0..seed).for_each(|_| order(&mut sim, &[]));
+        order(&mut sim, &[Command::Duel(Some(ADULT)), Command::Auto(true)]);
+        let (mut holds, mut jerks, mut tired) = (0, 0, 0);
+        let mut old = sim.snapshot();
+        for _ in 0..60 * 60 {
+            order(&mut sim, &[]);
+            let now = sim.snapshot();
+            let (Some(pair), Some(before)) = (both(&now), both(&old)) else { break };
+            for (now, old) in pair.into_iter().zip(before) {
+                let count = |dragon: &Dragon| dragon.fight.clinch.map_or(0, |clinch| clinch.jerks);
+                holds += u32::from(now.fight.clinch.is_some_and(|clinch| clinch.holds) && old.fight.clinch.is_none());
+                jerks += u32::from(old.fight.clinch.is_some() && count(now) > count(old));
+                tired += u32::from(now.fight.clinch.is_some_and(|clinch| clinch.holds) && now.reserve <= 0.0);
+            }
+            old = now;
+        }
+        [holds, jerks, tired]
+    };
+    let all: Vec<_> = std::thread::scope(|scope| {
+        let running: Vec<_> = (0..8).map(|seed| scope.spawn(move || fight(seed))).collect();
+        running.into_iter().map(|fight| fight.join().unwrap()).collect()
+    });
+    let sum = |i: usize| all.iter().map(|fight| fight[i]).sum::<u32>();
+    println!("{} holds, {} jerks", sum(0), sum(1));
+    assert!(sum(0) >= 8 && sum(1) >= 4, "{all:?}");
+    assert_eq!(sum(2), 0, "they let go before they have no strength left");
+}
+
 /// Whoever wants to leave a fight with an equal one can do that.
 #[test]
 fn an_adult_that_flees_from_an_adult_gets_away() {

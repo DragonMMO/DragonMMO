@@ -459,6 +459,7 @@ impl Playing {
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, seconds as f32);
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
+        self.eye.wrestle(me, &shown, seconds as f32);
         self.game.felt.drain(..).for_each(|felt| self.eye.feel(felt.way, felt.hard));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
@@ -475,6 +476,8 @@ impl Playing {
         let near = target.is_some_and(|target| target.far < 40.0);
         let dodge = keys::key_of(&self.moves, Ability::Dodge);
         self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
+        let clinch = me.and_then(|me| me.fight.clinch);
+        self.duel.wrestles(clinch, dodge, keys::key_of(&self.moves, Ability::Bite));
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         self.game.throws(&shown, &dragons);

@@ -16,6 +16,8 @@ use flight::{Anatomy, Dragon, Mode, Steer, Wary};
 use serde::{Deserialize, Serialize};
 
 use crate::combat::Fighter;
+use crate::grapple::Grip;
+use crate::hunt::Hunt;
 use crate::place::Place;
 use crate::{Body, Id, Land, Wish};
 
@@ -50,6 +52,11 @@ pub struct Minds {
     pub stays: f32,
     pub bites: f32,
     pub dodges: f32,
+    pub grabs: (f32, f32),
+    pub holds: f32,
+    pub drops: f32,
+    pub nerve: f32,
+    pub jerks: f32,
     pub flees: f32,
     pub gone: f64,
 }
@@ -116,6 +123,10 @@ pub(crate) struct Rival {
     takes: Option<bool>,
     /// Seconds until it dodges the bite that it sees coming, once it has decided that.
     dodge: Option<f32>,
+    /// Whether it wants to grab the other one that is so close, once it has decided that.
+    grabs: Option<bool>,
+    /// Seconds until it bites or jerks while they hold each other.
+    jerks: f32,
     /// It never comes back, and is gone when it is far enough away.
     leaves: bool,
     /// Whether it stays when nobody is left to fight.
@@ -146,6 +157,8 @@ impl Rival {
             side: 1.0,
             takes: None,
             dodge: None,
+            grabs: None,
+            jerks: 0.0,
             leaves: false,
             stays,
             luck: ((seed ^ (seed >> 32)) as u32).wrapping_mul(0x9e37_79b9) | 1,
@@ -234,14 +247,14 @@ pub(crate) fn think(
     minds: Res<Minds>,
     land: Res<Land>,
     mut commands: Commands,
-    mut all: Query<(Entity, &Id, &Body, &mut Wish, &mut Fighter, Option<&mut Rival>)>,
+    mut all: Query<(Entity, &Id, &Body, &mut Wish, &mut Fighter, (&Grip, &mut Hunt), Option<&mut Rival>)>,
 ) {
     if all.iter().all(|(.., mind)| mind.is_none()) {
         return;
     }
     let mut others: Vec<(EntityId, Seen, bool)> = all
         .iter()
-        .map(|(_, id, body, wish, fighter, mind)| {
+        .map(|(_, id, body, wish, fighter, _, mind)| {
             let dragon = &body.dragon;
             let flies = dragon.mode == Mode::Air;
             let (at, winds) = (dragon.throat(&body.anatomy), dragon.fight.winds() || dragon.fight.lunges());
@@ -254,7 +267,7 @@ pub(crate) fn think(
         .collect();
     others.sort_by_key(|(id, ..)| *id);
     let mut found: Vec<(EntityId, EntityId)> = Vec::new();
-    for (entity, id, body, mut wish, mut fighter, mind) in &mut all {
+    for (entity, id, body, mut wish, mut fighter, (grip, mut hunt), mind) in &mut all {
         let Some(mut mind) = mind else { continue };
         let Body { anatomy, dragon, .. } = body;
         let place = dragon.throat(anatomy);
@@ -283,6 +296,7 @@ pub(crate) fn think(
             wish.0 = Steer { aim: circles + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
             mind.wary.past(dragon, anatomy, &around, &mut wish.0);
             fighter.press(false);
+            hunt.press(false);
             continue;
         };
         if fighter.foe != Some(foe) {
@@ -296,12 +310,17 @@ pub(crate) fn think(
         while mind.seen.len() > late + 1 {
             mind.seen.pop_front();
         }
+        if grip.with().is_some() {
+            hunt.press(mind.clinches(&minds, anatomy, dragon, grip, &mut wish.0, &mut fighter));
+            continue;
+        }
         mind.fly(&minds, anatomy, dragon, &mut wish.0, &mut fighter);
+        hunt.press(mind.wants(&minds, dragon, grip, &seen));
         mind.wary.past(dragon, anatomy, &around, &mut wish.0);
     }
     // Whoever is hunted notices that.
     found.sort_unstable();
-    for (_, id, _, _, mut fighter, _) in &mut all {
+    for (_, id, _, _, mut fighter, ..) in &mut all {
         if fighter.foe.is_none()
             && let Some((_, by)) = found.iter().find(|(foe, _)| *foe == id.0)
         {
@@ -354,6 +373,65 @@ impl Rival {
 
         *wish = self.steer(minds, dragon, &view, (unit, size));
         self.strike(minds, dragon, fighter, &view, &old, wish, pace, size);
+    }
+
+    /// Whether it grabs the other one, now that this is close enough. It decides that only once each time.
+    fn wants(&mut self, minds: &Minds, dragon: &Dragon, grip: &Grip, seen: &Seen) -> bool {
+        self.jerks = minds.reacts;
+        let fights = matches!(self.plan, Plan::Dive | Plan::Press | Plan::Round) && !seen.down && !self.leaves;
+        if grip.near.is_none() || grip.near != self.foe || !fights || dragon.reserve < minds.holds {
+            self.grabs = None;
+            return false;
+        }
+        let behind = seen.ahead.dot(dragon.ahead()) > 0.3;
+        let chance = if behind { minds.grabs.0 } else { minds.grabs.1 };
+        let luck = self.luck();
+        *self.grabs.get_or_insert(luck < chance)
+    }
+
+    /// What it does while the two hold each other. Says whether it goes on holding.
+    fn clinches(
+        &mut self,
+        minds: &Minds,
+        anatomy: &Anatomy,
+        dragon: &Dragon,
+        grip: &Grip,
+        wish: &mut Steer,
+        fighter: &mut Fighter,
+    ) -> bool {
+        let dt = TICK as f32;
+        (self.grabs, self.takes, self.dodge) = (None, None, None);
+        self.since += dt;
+        self.jerks -= dt;
+        let flies = dragon.mode == Mode::Air;
+        let high = dragon.above * anatomy.span / anatomy.size;
+        let ahead = dragon.velocity.with_y(0.0).normalize_or(dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
+        // Up and away from the land, and whoever stands pushes.
+        let up = if flies { smoothstep(2.0 * minds.nerve, 0.5 * minds.nerve, high) } else { 0.0 };
+        let circles = Quat::from_rotation_y(0.7 * self.side) * ahead;
+        *wish = Steer {
+            aim: circles + Vec3::Y * 0.3 * up,
+            walk: if flies { Vec3::ZERO } else { circles },
+            ahead: 0.6,
+            up,
+            ..Default::default()
+        };
+        fighter.press(self.jerks <= 0.0 && !grip.carries());
+        if !grip.holds() {
+            // It throws itself to one side and then to the other one.
+            if self.jerks <= 0.0 && dragon.fight.snaps() {
+                self.side = -self.side;
+                fighter.snap(dragon.turn * Vec3::X * self.side + Vec3::Y * (0.6 * self.luck() - 0.2));
+                self.jerks = minds.jerks * (0.6 + 0.8 * self.luck());
+            }
+            self.plans(Plan::Break);
+            return false;
+        }
+        self.plans(Plan::Press);
+        self.close = 0.0;
+        // Falling into the ground together hurts both.
+        let falls = flies && high < minds.nerve * smoothstep(0.0, 5.0, -dragon.velocity.y / unit(anatomy)).max(0.12);
+        !(fighter.beaten || falls || grip.rides() && dragon.reserve < minds.drops)
     }
 
     /// What suits this moment.

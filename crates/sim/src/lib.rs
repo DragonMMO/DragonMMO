@@ -8,6 +8,7 @@ mod burn;
 pub mod combat;
 mod drink;
 pub mod fireball;
+pub mod grapple;
 pub mod hunt;
 pub mod minds;
 pub mod needs;
@@ -39,6 +40,7 @@ pub use breath::Spray;
 use combat::{Fighter, Rules};
 use drink::Thirst;
 use fireball::Fireballs;
+use grapple::Grip;
 use hunt::Hunt;
 use minds::{Minds, Rival};
 use needs::{Diet, Needs};
@@ -121,8 +123,8 @@ impl Simulation {
         world.insert_resource(Fireballs::default());
         world.insert_resource(Waters::default());
         let mut schedule = Schedule::default();
-        let lives = (pass_time, scout, needs::live, minds::think, hunt::choose, drink::choose, combat::aim);
-        let moves = (fly, combat::meet, breath::breathe, fireball::hurl, combat::scorch, burn::burn, hunt::roast);
+        let lives = (pass_time, scout, needs::live, minds::think, grapple::choose, hunt::choose, drink::choose, combat::aim);
+        let moves = (fly, grapple::wrestle, combat::meet, breath::breathe, fireball::hurl, combat::scorch, burn::burn, hunt::roast);
         schedule.add_systems((lives.chain(), moves.chain(), sheep::graze, hunt::grab, sheep::restock, trout::swim).chain());
         let mut simulation = Self { world, schedule };
         simulation.tune(numbers);
@@ -259,7 +261,7 @@ impl Simulation {
         *id += 1;
         let body = Body { anatomy, dragon, style: Style::default() };
         let needs = Needs::new(self.world.resource::<Diet>());
-        let own = (Breath::default(), Hunt::default(), needs, Thirst::default(), Fighter::default());
+        let own = (Breath::default(), Hunt::default(), needs, Thirst::default(), Fighter::default(), Grip::default());
         (self.world.spawn((Id(new), Wish::default(), body, own)).id(), new)
     }
 
@@ -323,7 +325,10 @@ impl Simulation {
         let clock = self.world.resource::<Clock>().clone();
         let rules = self.world.resource::<Rules>().clone();
         let least = self.world.resource::<Spray>().least;
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, (&Needs, &Thirst), &Fighter)>();
+        // Whoever is held shows the same as whoever holds it.
+        let mut all = self.world.query::<(&Body, &Grip)>();
+        let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&rules, &body.dragon)).collect();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &Breath, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
         let pose = |body: &Body, thirst: &Thirst| {
             let mut pose = body.dragon.pose();
             thirst.drink.show(&mut pose);
@@ -331,7 +336,7 @@ impl Simulation {
         };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, (needs, thirst), fighter)| protocol::Dragon {
+            .map(|(id, pilot, body, breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: pose(body, thirst),
@@ -351,7 +356,7 @@ impl Simulation {
                 drinks: thirst.drinks,
                 fed: needs.fed,
                 water: needs.water,
-                fight: fighter.shown(&rules, &body.dragon, &body.anatomy, breath, least),
+                fight: fighter.shown(&rules, body, breath, least, grip.shown(id.0, &holds, &rules, &body.dragon)),
                 style: body.style,
             })
             .collect();
@@ -417,13 +422,19 @@ fn scout(land: Res<Land>, clock: Res<Clock>, all: Query<&Body>) {
 /// Every dragon does what its muscles, the air and the ground make of its wish.
 fn fly(
     (land, clock): (Res<Land>, Res<Clock>),
-    (reflexes, looks, diet): (Res<Reflexes>, Res<Looks>, Res<Diet>),
-    mut all: Query<(&Wish, &Hunt, &Needs, &Fighter, &mut Thirst, &mut Body)>,
+    (reflexes, looks, diet, rules): (Res<Reflexes>, Res<Looks>, Res<Diet>, Res<Rules>),
+    mut all: Query<(&Wish, &Hunt, &Needs, &Fighter, &Grip, &mut Thirst, &mut Body)>,
 ) {
-    all.par_iter_mut().for_each(|(wish, hunt, needs, fighter, mut thirst, mut body)| {
+    all.par_iter_mut().for_each(|(wish, hunt, needs, fighter, grip, mut thirst, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+        if grip.moved() {
+            // Whoever holds somebody moves with that one, and after it.
+            return dragon.fights(anatomy, &fighter.intent);
+        }
         let mut goal = wish.0.goal(dragon, anatomy);
+        grip.bend(&rules, dragon, anatomy, &mut goal);
+        dragon.bears(anatomy, grip.weight());
         dragon.hunt(anatomy, &place, hunt.hunts, hunt.aim.as_ref(), &mut goal);
         if thirst.drinks || thirst.drink.busy() {
             let pool = thirst.spot.filter(|_| thirst.drinks);

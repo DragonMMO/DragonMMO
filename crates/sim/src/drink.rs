@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::breath::Breath;
 use crate::combat::Fighter;
+use crate::grapple::Grip;
 use crate::hunt::Hunt;
 use crate::needs::Needs;
 use crate::place::Place;
@@ -89,9 +90,11 @@ fn find(place: &Place, anatomy: &Anatomy, dragon: &Dragon, view: Vec3) -> Option
     found.into_iter().take(5).find_map(seen)
 }
 
+type Drinker<'a> = (&'a Wish, &'a Body, &'a Breath, &'a Needs, (&'a Fighter, &'a Grip), &'a mut Hunt, &'a mut Thirst);
+
 /// Every thirsty dragon looks for water, and drinks if its player wants that.
-pub(crate) fn choose(land: Res<Land>, mut all: Query<(&Wish, &Body, &Breath, &Needs, &Fighter, &mut Hunt, &mut Thirst)>) {
-    for (wish, body, breath, needs, fighter, mut hunt, mut thirst) in &mut all {
+pub(crate) fn choose(land: Res<Land>, mut all: Query<Drinker>) {
+    for (wish, body, breath, needs, (fighter, grip), mut hunt, mut thirst) in &mut all {
         let thirst = &mut *thirst;
         let Body { anatomy, dragon, style } = body;
         thirst.wait -= TICK as f32;
@@ -99,7 +102,9 @@ pub(crate) fn choose(land: Res<Land>, mut all: Query<(&Wish, &Body, &Breath, &Ne
         let leaves = steer.walk.length() > 0.1 || steer.up > 0.1;
         let caved = land.island.in_cave(dragon.position);
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb)) || dragon.grasp.reaches();
-        let fights = dragon.fight.winds() || dragon.fight.lunges() || fighter.calm() < SCARED;
+        // Another dragon that it could grab comes first too.
+        let grabs = grip.with().is_some() || grip.near.is_some() && !thirst.drinks;
+        let fights = dragon.fight.winds() || dragon.fight.lunges() || fighter.calm() < SCARED || grabs;
         if *style != Style::Poses || dragon.mode == Mode::Air || holds || caved || breath.wish || hunt.hunts || fights {
             (thirst.spot, thirst.drinks, thirst.wait) = (None, false, 0.0);
             continue;

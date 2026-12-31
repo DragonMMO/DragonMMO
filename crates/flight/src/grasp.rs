@@ -168,6 +168,9 @@ pub struct Grasp {
     jaws: Option<[Vec3; 2]>,
     /// Whether its claws are open to catch something.
     open: bool,
+    /// The way from its position to another dragon that it is about to grab.
+    #[serde(skip)]
+    pub grabs: Option<Vec3>,
     /// How many sizes it is below the way that it flies, to get at something, and how fast that grows in its pace.
     dip: [f32; 2],
     /// Where its eyes go instead of where it flies.

@@ -12,6 +12,7 @@ use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Rings, Scene};
 use rig::cast::{Cast, Shown};
+use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
 use rig::{Motion, Rig, blast};
 use sim::breath::{Jets, Mouth, OPEN};
@@ -52,6 +53,7 @@ pub struct Game {
     pub rings: Rings,
     /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
     crashes: Crashes,
+    clashes: Clashes,
     pub dust: render::Dust,
     pub felt: Vec<Felt>,
     /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
@@ -134,6 +136,7 @@ impl Game {
             burns: Burns::default(),
             rings: Rings::default(),
             crashes: Crashes::default(),
+            clashes: Clashes::default(),
             dust: render::Dust::default(),
             felt: Vec::new(),
             balls: render::Balls::default(),
@@ -252,9 +255,12 @@ impl Game {
         let (now, time) = (&self.new, self.new.time);
         let mut puffs = Vec::new();
         self.crashes.keep(&now.dragons);
+        self.clashes.keep(&now.dragons);
         for dragon in &now.dragons {
             let felt = self.crashes.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
-            self.felt.extend(felt.filter(|_| dragon.player == Some(ME)));
+            let with = dragon.fight.clinch.and_then(|clinch| now.dragons.iter().find(|other| other.id == clinch.with));
+            let pulled = self.clashes.follow((&self.scene.island, &self.land.trunks), dragon, with, &mut puffs);
+            self.felt.extend(felt.into_iter().chain(pulled).filter(|_| dragon.player == Some(ME)));
         }
         self.dust.pass(time);
         for puff in puffs {

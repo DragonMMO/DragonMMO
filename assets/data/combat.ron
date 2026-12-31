@@ -33,6 +33,25 @@
         kindles: 297.0, // grass burns from here on. Tests say 130 to 300
     ),
 
+    // Grabbing another dragon. The key has to stay down for that.
+    grapple: (
+        reach: (2.1, 3.4),  // sizes from the chest to the skin of the other one, in the air, and on the ground, where it leaps at it
+        shows: 12.0,        // so close, the key shows on the other one
+        least: 0.15,        // the share of its strength that it needs to take hold
+        // From behind.
+        drains: 0.13,       // the share of its strength that this costs in each second. More, if the other one is heavier
+        again: 0.0,         // seconds from one bite to the next. With none, they come as fast as jaws move
+        harm: 0.4,          // the share of a bite's damage that each of those does
+        // Face to face.
+        lasts: 6.0,         // seconds until they come apart by themselves
+        // Whoever dodges in a hold costs the other one so much strength from behind, and tears so much of a hold face to face.
+        tears: (0.14, 0.35),
+        rests: 3.0,         // seconds until somebody can grab again
+        spares: 2.5,        // and until somebody else can grab the one who got free
+        slows: 0.8,         // the share of its speed that it keeps with somebody of its own weight on its back
+        sinks: 0.8,         // and how fast it sinks under one of its own weight, in units
+    ),
+
     // Whoever flies into something hurts itself. Speeds are in units of the dragon, which cruises at 8.6 of them and
     // dives with up to 24. A crash alone never takes the last of its health.
     crash: (

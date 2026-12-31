@@ -4,7 +4,7 @@ use dragon_core::{TICK, lerp, smoothstep};
 use flight::Anatomy;
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
-use protocol::combat::Bite;
+use protocol::combat::{Bite, Side};
 use protocol::{Dragon, Limb, Mode, Snapshot};
 use sim::breath::OPEN;
 use world::island::Island;
@@ -57,7 +57,13 @@ fn feet_down(dragon: &Dragon) -> bool {
 
 /// The paws that touch down now. Those which do that together share the weight of the same stride.
 fn steps(events: &mut Events, body: &Body, island: &Island, old: &Dragon, now: &Dragon, run: f32) {
-    let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
+    // Claws in the skin of another dragon make no sound on the ground.
+    let first = match now.fight.clinch {
+        Some(_) if now.pose.mode == Mode::Air => return,
+        Some(clinch) if clinch.holds || clinch.side == Side::Front => 2,
+        _ => 0,
+    };
+    let steps = now.pose.feet.iter().enumerate().skip(first).filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
     let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (steps.clone().count().max(1) as f32).sqrt();
     for (leg, foot) in steps {
         let cue = surface(island, now.pose.position + foot.at.as_dvec3());
@@ -360,6 +366,24 @@ impl Track {
         }
         if fight.calls > before.calls {
             self.call(events, now, time);
+        }
+        match (before.clinch, fight.clinch) {
+            // Claws catch, and two bodies hit each other.
+            (None, Some(clinch)) => {
+                body.play(events, Cue::Strike, if clinch.holds { 0.62 } else { 0.40 });
+                body.play(events, Cue::Land, 0.42);
+                self.grunt(events, body, time, 0.40);
+            }
+            (Some(old), Some(new)) if new.jerks > old.jerks => {
+                body.play(events, Cue::Strain, 0.42);
+                self.quiet_until = self.quiet_until.min(time);
+                self.grunt(events, body, time, 0.46);
+            }
+            (Some(_), None) => {
+                body.play(events, Cue::Release, 0.30);
+                body.play(events, Cue::Stroke, 0.55);
+            }
+            _ => {}
         }
     }
 
