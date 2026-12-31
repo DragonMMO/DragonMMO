@@ -41,9 +41,20 @@ pub struct Crown {
 impl Crown {
     /// How far out a point is, as a share of the way from the middle to the edge.
     pub fn out(&self, p: Vec3) -> f32 {
+        let (off, high) = self.off(p);
+        (off.length() / self.radius).hypot(high)
+    }
+
+    /// Whether a point is inside, which is quick to say if it is not.
+    pub fn holds(&self, p: Vec3) -> bool {
+        let (off, high) = self.off(p);
+        high.abs() < 1.0 && off.length_squared() < self.radius * self.radius * 1.001 && self.out(p) < 1.0
+    }
+
+    /// How far a point is from the trunk, and how high above the middle as a share of the way to the top.
+    fn off(&self, p: Vec3) -> (Vec2, f32) {
         let up = p.y - self.foot.y;
-        let off = Vec2::new(p.x - self.foot.x, p.z - self.foot.z) - self.lean * up;
-        (off.length() / self.radius).hypot((up / self.height - 0.60) / 0.42)
+        (Vec2::new(p.x - self.foot.x, p.z - self.foot.z) - self.lean * up, (up / self.height - 0.60) / 0.42)
     }
 }
 
@@ -110,7 +121,7 @@ impl Trunks {
         Self { trunks: Sorted::new(trunks, |trunk| trunk.at), crowns: Sorted::new(crowns, |crown| crown.foot) }
     }
 
-    /// All crowns around a point. Ask [`Crown::out`] whether it is inside.
+    /// All crowns around a point. Ask [`Crown::holds`] whether it is inside.
     pub fn crowns(&self, p: DVec3) -> impl Iterator<Item = &Crown> {
         self.crowns.around(p.as_vec3(), WIDE)
     }
@@ -170,6 +181,10 @@ impl Trunks {
                 continue;
             }
             let off = Vec2::new(p.x - trunk.at.x, p.z - trunk.at.z) - trunk.lean * up;
+            // Most are out of reach.
+            if off.length_squared() > (NEAR + THICK) * (NEAR + THICK) {
+                continue;
+            }
             let middle = off.length();
             let far = middle - trunk.radius * (1.0 - up.max(0.0) / trunk.height);
             if far < nearest.map_or(NEAR, |(far, _)| far) {

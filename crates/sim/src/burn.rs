@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::prelude::*;
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use world::burns::{Burns, HOTTEST, Lit, Square, Tree};
 use world::noise::cell;
@@ -78,13 +79,13 @@ impl Fire {
         // Low branches catch fire from the grass.
         if heat >= 4 && cell::<1>(square.0 as i32, 9, 4711)[0] < 0.08 {
             let above = DVec3::new(x, f64::from(land.island.height(x, z)) + 2.0, z);
-            self.warm(land, spray, above, spray.kindles * 0.5, tick);
+            self.warm(land, spray, crowns(land, above), above, spray.kindles * 0.5, tick);
         }
     }
 
-    /// Trees around a point get so many seconds nearer to burning, or burn on from there.
-    fn warm(&mut self, land: &Land, spray: &Spray, p: DVec3, seconds: f32, tick: u64) {
-        for crown in land.trunks.crowns(p).filter(|crown| crown.out(p.as_vec3()) < 1.0) {
+    /// Trees whose crown a point is in get so many seconds nearer to burning, or burn on from there.
+    fn warm<'a>(&mut self, land: &Land, spray: &Spray, crowns: impl Iterator<Item = &'a Crown>, p: DVec3, seconds: f32, tick: u64) {
+        for crown in crowns {
             if self.burns.tree(crown.tree).is_none() {
                 let warm = self.warm.entry(crown.tree).or_default();
                 *warm += seconds;
@@ -115,11 +116,8 @@ impl Fire {
         }
     }
 
-    /// What one drop does to what is around it. `number` belongs to it in this tick.
+    /// What one drop does to what is below it. `number` belongs to it in this tick.
     fn touch(&mut self, land: &Land, spray: &Spray, drop: &Drop, size: f32, number: i32, tick: u64) {
-        if land.island.in_cave(drop.at) {
-            return;
-        }
         let wide = (0.3 + 1.6 * drop.age) * size;
         let above = (drop.at.y - f64::from(land.island.height(drop.at.x, drop.at.z))) as f32;
         if above < 0.2 + 0.6 * wide {
@@ -132,11 +130,12 @@ impl Fire {
                 }
             }
         }
-        // Trees rise above the ground, and most of a jet on a meadow has none around it.
-        if drop.age > 0.05 {
-            self.warm(land, spray, drop.at, TURNS as f32 / 60.0, tick);
-        }
     }
+}
+
+/// The crowns that a point is in.
+fn crowns(land: &Land, p: DVec3) -> impl Iterator<Item = &Crown> {
+    land.trunks.crowns(p).filter(move |crown| crown.holds(p.as_vec3()))
 }
 
 /// Fire creeps on, and drops light what they touch.
@@ -158,9 +157,21 @@ pub(crate) fn burn(land: Res<Land>, spray: Res<Spray>, clock: Res<Clock>, mut fi
         .filter(|dragon| !dragon.2.is_empty())
         .collect();
     dragons.sort_by_key(|dragon| dragon.0);
-    for (id, size, drops) in dragons {
-        for (i, drop) in drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(TURNS)) {
-            fire.touch(&land, &spray, drop, size, (id.0 as i32) << 12 | i as i32, tick);
+    // Where trees are never changes, so all dragons can look at once.
+    let look = |(i, drop): (usize, &Drop)| {
+        // Most of a jet on a meadow has no tree around it.
+        let around = (drop.age > 0.05).then(|| crowns(&land, drop.at)).into_iter().flatten().collect();
+        (i, *drop, around)
+    };
+    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<&Crown>)> {
+        let turn = drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(TURNS));
+        turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).map(look).collect()
+    };
+    let touches: Vec<_> = dragons.par_iter().with_min_len(4).map(|(.., drops)| touches(drops)).collect();
+    for ((id, size, _), touches) in dragons.into_iter().zip(touches) {
+        for (i, drop, around) in touches {
+            fire.touch(&land, &spray, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
+            fire.warm(&land, &spray, around.into_iter(), drop.at, TURNS as f32 / 60.0, tick);
         }
     }
     fire.burns.cool(tick);

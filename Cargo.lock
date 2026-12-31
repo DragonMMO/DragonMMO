@@ -511,6 +511,7 @@ dependencies = [
  "png",
  "postcard",
  "protocol",
+ "rayon",
  "render",
  "rig",
  "rtrb",
@@ -2348,6 +2349,7 @@ dependencies = [
  "glam 0.34.4",
  "postcard",
  "protocol",
+ "rayon",
  "serde",
  "world",
 ]

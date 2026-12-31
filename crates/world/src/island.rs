@@ -103,6 +103,10 @@ pub struct Island {
     pub ground: Vec<Ground>,
     pub water: Vec<f32>,
     pub objects: Vec<Object>,
+    /// The bounds of each crag and of all of them, and how far the cave reaches from its mouth, squared.
+    crag_bounds: Vec<[DVec3; 2]>,
+    all_crags: [DVec3; 2],
+    cave_reach: f64,
 }
 
 impl Island {
@@ -152,7 +156,13 @@ impl Island {
             }
         });
         let objects = tiles.iter().flat_map(|tile| &tile.objects).copied().collect();
-        Self { info, heights, rocks, ground, water, objects }
+        let crag_bounds: Vec<_> = info.crags.iter().map(Crag::bounds).collect();
+        let all_crags = [
+            crag_bounds.iter().fold(DVec3::MAX, |low, one| low.min(one[0])),
+            crag_bounds.iter().fold(DVec3::MIN, |high, one| high.max(one[1])),
+        ];
+        let cave_reach = info.cave.reach().powi(2);
+        Self { info, heights, rocks, ground, water, objects, crag_bounds, all_crags, cave_reach }
     }
 
     /// Whether a position is on the map.
@@ -214,18 +224,36 @@ impl Island {
 
     /// The level of still water at a position, if there is water above the ground.
     pub fn water(&self, x: f64, z: f64) -> Option<f32> {
+        self.water_above(x, z, || self.height(x, z))
+    }
+
+    /// [`Self::height`] and [`Self::water`] at once.
+    pub fn height_and_water(&self, x: f64, z: f64) -> (f32, Option<f32>) {
+        let height = self.height(x, z);
+        (height, self.water_above(x, z, || height))
+    }
+
+    fn water_above(&self, x: f64, z: f64, height: impl FnOnce() -> f32) -> Option<f32> {
         if !Self::covers(x, z) {
             return Some(0.0);
         }
         let at = |x: f64| (((x + f64::from(HALF)) / 2.0).round() as usize).min(LEVEL_SIDE - 1);
         let level = self.water[at(z) * LEVEL_SIDE + at(x)];
-        (level > DRY && level > self.height(x, z)).then_some(level)
+        (level > DRY && level > height()).then_some(level)
+    }
+
+    /// The crags whose bounds reach over or under a point, and those bounds.
+    pub fn crags_at(&self, x: f64, z: f64) -> impl Iterator<Item = (&Crag, &[DVec3; 2])> {
+        let over = move |[low, high]: &[DVec3; 2]| x >= low.x && z >= low.z && x <= high.x && z <= high.z;
+        // Hardly any place has one.
+        let count = if over(&self.all_crags) { self.crag_bounds.len() } else { 0 };
+        self.info.crags[..count].iter().zip(&self.crag_bounds).filter(move |(_, bounds)| over(bounds))
     }
 
     /// Whether a point is in the air of the cave.
     pub fn in_cave(&self, p: DVec3) -> bool {
         let cave = &self.info.cave;
-        p.distance_squared(cave.mouth) < cave.reach().powi(2) && cave.air(p) < 0.0
+        p.distance_squared(cave.mouth) < self.cave_reach && cave.air(p) < 0.0
     }
 
     /// The height of what one would land on below a point, which is the floor of the cave there.
@@ -233,9 +261,13 @@ impl Island {
         if self.in_cave(p) {
             return self.info.cave.floor(p);
         }
-        let ground = f64::from(self.height(p.x, p.z));
-        let crags = self.info.crags.iter().filter_map(|crag| crag.floor(p));
-        crags.fold(ground, f64::max)
+        self.floor_above(p, self.height(p.x, p.z))
+    }
+
+    /// The same outside of the cave, for whoever knows the [`Self::height`] there.
+    pub fn floor_above(&self, p: DVec3, height: f32) -> f64 {
+        let crags = self.crags_at(p.x, p.z).filter_map(|(crag, _)| crag.floor(p));
+        crags.fold(f64::from(height), f64::max)
     }
 
     /// Whether the ground is between two points. Crags and trees don't count.

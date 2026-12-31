@@ -13,7 +13,7 @@ use world::tile::Object;
 use world::wind::{Weather, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, SKIN};
+use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN};
 use crate::bare::{self, Bare};
 use crate::burn::{self, Burning};
 use crate::fire::{self, Fire, Fires};
@@ -21,7 +21,7 @@ use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
 use crate::pace::Pace;
-use crate::shader::{Bound, Builder, Compute, Draw, Look, group};
+use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps, group};
 use crate::sky;
 use crate::solids::{self, POINT};
 use crate::streams::PUFF;
@@ -31,7 +31,7 @@ use crate::water::{self, RIPPLE, WAVES};
 /// Columns, rows and slices of the haze in front of the camera.
 const AIR: [u32; 3] = [48, 96, 32];
 const NEAR: f32 = 0.08;
-const VIEWS: usize = 5;
+pub(crate) const VIEWS: usize = 5;
 /// Lists of what to draw: one for each view, and one for what the camera sees changing its detail.
 const LISTS: usize = 6;
 const CHANGING: usize = 5;
@@ -165,11 +165,13 @@ struct Globals {
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct View {
-    sides: [Vec4; 5],
-    pixels: f32,
+pub(crate) struct View {
+    pub sides: [Vec4; 5],
+    /// Pixels of something as large as its distance, or of a metre in shadows.
+    pub pixels: f32,
     density: f32,
-    smallest: f32,
+    /// Smaller things are left out, in pixels.
+    pub smallest: f32,
     pictures: f32,
 }
 
@@ -645,8 +647,8 @@ impl Renderer {
         let island = &*scene.island;
         let land = Land::load(&gpu, assets, island, &scene.nature)?;
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
-        let dragons = Animals::load(&gpu, assets, "dragon")?;
-        let sheep = Animals::load(&gpu, assets, "sheep")?;
+        let dragons = Animals::load(&gpu, assets, "dragon", &DRAGON_OFF)?;
+        let sheep = Animals::load(&gpu, assets, "sheep", &SHEEP_OFF)?;
 
         let object_count = island.objects.len() as u32;
         let room = u64::from(object_count + PLANTS);
@@ -1024,7 +1026,7 @@ impl Renderer {
         [
             ("dragons", self.dragons.room()),
             ("sheep", self.sheep.room()),
-            ("breaths", [self.fires.wanted, usize::from(self.fires.burns)]),
+            ("breaths", [self.fires.wanted, self.fires.wanted.min(self.burning.jets.count + usize::from(self.fires.burns))]),
             ("burning land", pages),
             ("flames, smoke", boxes),
         ]
@@ -1151,7 +1153,7 @@ impl Renderer {
         // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
         let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
         self.detail_scale = self.pace.scale() + behind * 0.9;
-        self.burning.show(&self.gpu, frame, &self.island, &self.fires.lamps);
+        self.burning.keep(&self.gpu, frame, &self.island);
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
         let blowing = weather.blowing();
@@ -1263,70 +1265,61 @@ impl Renderer {
             })
             .collect();
         self.gpu.write(&self.bodies, &instances);
-        self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some());
-        self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some());
+        self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some(), &views);
+        self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
         self.fires.show(&self.gpu, frame, &self.island, (frame.time - last_time) as f32);
+        self.burning.show(&self.gpu, frame, &self.island, &views[0], self.fires.owner(), &self.fires.lamps);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
         let targets = &self.targets;
         let shared = &self.shared;
-        let run = |encoder: &mut wgpu::CommandEncoder, program: &Compute, bound: &[&dyn Bound], immediates: &[u8], groups: [u32; 3]| {
-            let group = group(gpu, &program.layout, bound);
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&program.pipeline);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            if !immediates.is_empty() {
-                pass.set_immediates(0, immediates);
-            }
-            pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
-        };
+        let steps = &mut Steps::new(gpu, shared, encoder);
         let tiles = |size: [u32; 2]| [size[0].div_ceil(8), size[1].div_ceil(8), 1];
 
         // Sky.
         if self.air_haze != weather.haze {
-            run(encoder, &programs.transmittance, &[&self.transmittance], &[], tiles([256, 64]));
-            run(encoder, &programs.scatter, &[&self.transmittance, &self.scatter], &[], tiles([32, 32]));
-            run(encoder, &programs.cloud_noise, &[&self.cloud_lumps], &[], [32; 3]);
+            steps.run(&programs.transmittance, &[&self.transmittance], &[], tiles([256, 64]));
+            steps.run(&programs.scatter, &[&self.transmittance, &self.scatter], &[], tiles([32, 32]));
+            steps.run(&programs.cloud_noise, &[&self.cloud_lumps], &[], [32; 3]);
             self.air_haze = weather.haze;
         }
         let jumped = (frame.hour - self.shaded_hour).abs() > 0.15;
         let rows = if jumped { SHADE } else { SHADE_ROWS };
         self.shaded_hour = frame.hour;
         let from = if jumped { 0 } else { self.shade_row };
-        run(encoder, &programs.shade, &[&self.shade], bytemuck::bytes_of(&from), tiles([SHADE, rows]));
+        steps.run(&programs.shade, &[&self.shade], bytemuck::bytes_of(&from), tiles([SHADE, rows]));
         self.shade_row = (from + rows) % SHADE;
-        run(encoder, &programs.view, &[&self.transmittance, &self.scatter, &self.sky], &[], tiles([256, 128]));
-        run(encoder, &programs.air, &[&self.transmittance, &self.scatter, &self.shade, &self.air], &[], tiles([AIR[0], AIR[1]]));
-        run(encoder, &programs.ambient, &[&self.sky, &self.ambient], &[], [1, 1, 1]);
+        steps.run(&programs.view, &[&self.transmittance, &self.scatter, &self.sky], &[], tiles([256, 128]));
+        steps.run(&programs.air, &[&self.transmittance, &self.scatter, &self.shade, &self.air], &[], tiles([AIR[0], AIR[1]]));
+        steps.run(&programs.ambient, &[&self.sky, &self.ambient], &[], [1, 1, 1]);
         // Clouds drift slowly, so their map and their shadows take turns.
         let turn = self.shade_row / SHADE_ROWS % 4;
         if jumped || turn == 0 {
-            run(encoder, &programs.cloud_map, &[&self.cloud_map], &[], tiles([512; 2]));
+            steps.run(&programs.cloud_map, &[&self.cloud_map], &[], tiles([512; 2]));
         }
         if jumped || turn == 2 {
-            run(encoder, &programs.cloud_shade, &[&self.cloud_map, &self.cloud_lumps, &self.cloud_shade], &[], tiles([512; 2]));
+            steps.run(&programs.cloud_shade, &[&self.cloud_map, &self.cloud_lumps, &self.cloud_shade], &[], tiles([512; 2]));
         }
-        self.timers.mark(encoder, "sky");
-        self.fires.burn(encoder, &programs.fire, &run);
-        self.burning.burn(encoder, &programs.burn, &run);
+        self.timers.mark(steps.encoder(), "sky");
+        self.fires.burn(steps, &programs.fire);
+        self.burning.burn(steps, &programs.burn);
         if self.burning.has_trees() {
             let lists: [&dyn Bound; 2] = [&self.objects, &self.visible];
-            self.bare.take(gpu, encoder, &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
+            self.bare.take(gpu, steps.encoder(), &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
         }
-        self.timers.mark(encoder, "fire");
+        self.timers.mark(steps.encoder(), "fire");
 
         // Waves.
         let level = &self.wave_mips[0][0];
         let bound: [&dyn Bound; 4] = [&self.spectrum, &self.waves, &self.wave_shift, level];
-        run(encoder, &programs.wave_rows, &bound, &[], [WAVES, water::CASCADES, 1]);
-        run(encoder, &programs.wave_columns, &bound, &[], [WAVES, water::CASCADES, 1]);
+        steps.run(&programs.wave_rows, &bound, &[], [WAVES, water::CASCADES, 1]);
+        steps.run(&programs.wave_columns, &bound, &[], [WAVES, water::CASCADES, 1]);
         for (i, [large, small]) in self.wave_mips.iter().enumerate() {
             let [x, y, _] = tiles([WAVES >> (i + 1); 2]);
-            run(encoder, &programs.halve, &[large, small], &[], [x, y, water::CASCADES]);
+            steps.run(&programs.halve, &[large, small], &[], [x, y, water::CASCADES]);
         }
-        self.timers.mark(encoder, "waves");
+        self.timers.mark(steps.encoder(), "waves");
 
         // Depth of the land, which hides things behind it.
         let land_group = group(gpu, &programs.land.layout, &[&self.hole, &self.hole_area]);
@@ -1343,51 +1336,43 @@ impl Renderer {
             pass.draw_indexed(0..self.land.index_count, 0, range);
         };
         {
-            let mut pass = begin(encoder, "land depth", &[], Some((&targets.depth.view, clear)));
+            let mut pass = begin(steps.encoder(), "land depth", &[], Some((&targets.depth.view, clear)));
             draw_land(&mut pass, &programs.land_depth, 0..around_hole.start, None);
             draw_land(&mut pass, &programs.land_depth_hole, around_hole.clone(), None);
         }
         let half = targets.pyramid.size();
-        run(encoder, &programs.pyramid_first, &[&targets.depth, &targets.pyramid_mips[0]], &[], tiles(half));
+        steps.run(&programs.pyramid_first, &[&targets.depth, &targets.pyramid_mips[0]], &[], tiles(half));
         for i in 1..targets.pyramid_mips.len() {
             let size = half.map(|x| (x >> i).max(1));
-            run(encoder, &programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
+            steps.run(&programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
         }
-        self.timers.mark(encoder, "land depth");
+        self.timers.mark(steps.encoder(), "land depth");
 
         // Small plants around the camera, and then everything that a view sees.
-        encoder.clear_buffer(&self.strewn, 0, None);
+        steps.encoder().clear_buffer(&self.strewn, 0, None);
         for (tall, square, reach) in [(0u32, 0.95f32, self.settings.plants), (1, 1.7, self.settings.plants * 2.4)] {
             let side = ((2.0 * reach / square) as u32 + 2).next_multiple_of(8);
             let range = [self.object_count, PLANTS, side, tall, square.to_bits(), reach.to_bits()];
             let bound: [&dyn Bound; 4] = [&self.views, &self.objects, &self.strewn, &self.library.plants];
-            run(encoder, &programs.strew, &bound, bytemuck::bytes_of(&range), [side / 8, side / 8, 1]);
+            steps.run(&programs.strew, &bound, bytemuck::bytes_of(&range), [side / 8, side / 8, 1]);
         }
         let bound: [&dyn Bound; 4] = [&self.views, &self.objects, &self.strewn, &self.library.plants];
-        run(encoder, &programs.strewn, &bound, bytemuck::bytes_of(&[self.object_count, PLANTS, 0, 0, 0, 0]), [1, 1, 1]);
+        steps.run(&programs.strewn, &bound, bytemuck::bytes_of(&[self.object_count, PLANTS, 0, 0, 0, 0]), [1, 1, 1]);
         // Blades of grass: squares of land first, and then each blade in them.
-        encoder.clear_buffer(&self.grass_groups, 0, None);
-        encoder.clear_buffer(&self.grass_draws, 0, None);
+        steps.encoder().clear_buffer(&self.grass_groups, 0, None);
+        steps.encoder().clear_buffer(&self.grass_draws, 0, None);
         let side = ((2.0 * self.settings.grass / 4.0) as u32 + 2).next_multiple_of(8);
         let range = [side, self.settings.thick.to_bits()];
         let bound: [&dyn Bound; 4] = [&self.views, &self.grass_cells, &self.grass_groups, &targets.pyramid];
-        run(encoder, &programs.grass_cells, &bound, bytemuck::bytes_of(&range), [side / 8, side / 8, 1]);
-        run(encoder, &programs.grass_groups, &bound, bytemuck::bytes_of(&range), [1, 1, 1]);
+        steps.run(&programs.grass_cells, &bound, bytemuck::bytes_of(&range), [side / 8, side / 8, 1]);
+        steps.run(&programs.grass_groups, &bound, bytemuck::bytes_of(&range), [1, 1, 1]);
         let bound: [&dyn Bound; 4] = [&self.views, &self.grass_cells, &self.grass_blades, &self.grass_draws];
-        {
-            let group = group(gpu, &programs.grass_blades.layout, &bound);
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&programs.grass_blades.pipeline);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            pass.set_immediates(0, bytemuck::bytes_of(&range));
-            pass.dispatch_workgroups_indirect(&self.grass_groups, 0);
-        }
-        run(encoder, &programs.grass_draws, &bound, bytemuck::bytes_of(&range), [1, 1, 1]);
-        self.timers.mark(encoder, "strew plants");
+        steps.run_counted(&programs.grass_blades, &bound, bytemuck::bytes_of(&range), (&self.grass_groups, 0));
+        steps.run(&programs.grass_draws, &bound, bytemuck::bytes_of(&range), [1, 1, 1]);
+        self.timers.mark(steps.encoder(), "strew plants");
 
-        encoder.clear_buffer(&self.counts, 0, None);
-        encoder.clear_buffer(&self.totals, 0, None);
+        steps.encoder().clear_buffer(&self.counts, 0, None);
+        steps.encoder().clear_buffer(&self.totals, 0, None);
         let room = self.object_count + PLANTS;
         let library = &self.library;
         let bound: [&dyn Bound; 14] = [
@@ -1408,31 +1393,16 @@ impl Renderer {
         ];
         let pictures = library.batch_count as u32;
         let range = [0, 0, room, pictures];
-        run(encoder, &programs.find, &bound, bytemuck::bytes_of(&range), [near.len() as u32, 1, 1]);
-        {
-            // The number of plants is only known to the card, and one buffer can't be both an
-            // argument and written, so this is a pass of its own.
-            let group = group(gpu, &programs.find.layout, &bound);
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&programs.find.pipeline);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            pass.set_immediates(0, bytemuck::bytes_of(&[self.object_count, 1, room, pictures]));
-            pass.dispatch_workgroups_indirect(&self.strewn, 0);
+        steps.run(&programs.find, &bound, bytemuck::bytes_of(&range), [near.len() as u32, 1, 1]);
+        // The number of plants is only known to the card.
+        steps.run_counted(&programs.find, &bound, bytemuck::bytes_of(&[self.object_count, 1, room, pictures]), (&self.strewn, 0));
+        steps.run(&programs.order, &bound, bytemuck::bytes_of(&range), [LISTS as u32, 1, 1]);
+        let bound: [&dyn Bound; 4] = [&self.found, &self.totals, &self.counts, &self.visible];
+        for view in 0..LISTS as u32 {
+            let counted = (&self.totals, u64::from(view) * 32);
+            steps.run_counted(&programs.settle, &bound, bytemuck::bytes_of(&[view, room]), counted);
         }
-        run(encoder, &programs.order, &bound, bytemuck::bytes_of(&range), [LISTS as u32, 1, 1]);
-        {
-            let group = group(gpu, &programs.settle.layout, &[&self.found, &self.totals, &self.counts, &self.visible]);
-            let mut pass = encoder.begin_compute_pass(&Default::default());
-            pass.set_pipeline(&programs.settle.pipeline);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            for view in 0..LISTS as u32 {
-                pass.set_immediates(0, bytemuck::bytes_of(&[view, room]));
-                pass.dispatch_workgroups_indirect(&self.totals, u64::from(view) * 32);
-            }
-        }
-        self.timers.mark(encoder, "cull");
+        self.timers.mark(steps.encoder(), "cull");
 
         let nature_group = group(gpu, &programs.nature.layout, &[&self.objects, &library.batches, &self.visible]);
         let draw_nature = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
@@ -1475,30 +1445,30 @@ impl Renderer {
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
         let sheep_groups = self.sheep.groups(gpu, &programs.dragon);
-        let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: u32| {
+        let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
-            pass.set_immediates(0, bytemuck::bytes_of(&view));
-            self.dragons.draw(pass, &dragon_groups);
-            self.sheep.draw(pass, &sheep_groups);
+            pass.set_immediates(0, bytemuck::bytes_of(&(view as u32).saturating_sub(1)));
+            self.dragons.draw(pass, &dragon_groups, view);
+            self.sheep.draw(pass, &sheep_groups, view);
         };
 
         // Shadows.
         for i in (0..CASCADES).filter(|&i| fresh_maps[i]) {
-            let mut pass = begin(encoder, "shadows", &[], Some((&self.shadow_layers[i], clear)));
+            let mut pass = begin(steps.encoder(), "shadows", &[], Some((&self.shadow_layers[i], clear)));
             draw_land(&mut pass, &programs.land_shadow, ranges[i + 1].clone(), Some(i as u32));
             draw_nature(&mut pass, &programs.nature_shadow, i + 1);
             draw_far(&mut pass, &programs.far_trees_shadow, i + 1);
             draw_solids(&mut pass, &programs.solid_shadow, Some(i as u32));
-            draw_animals(&mut pass, &programs.dragon_shadow, i as u32);
+            draw_animals(&mut pass, &programs.dragon_shadow, i + 1);
         }
-        self.timers.mark(encoder, "shadows");
+        self.timers.mark(steps.encoder(), "shadows");
 
         // Surfaces.
         {
             let colors: Vec<_> = targets.gbuffer.iter().map(|texture| &texture.view).collect();
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
-            let mut pass = begin(encoder, "surfaces", &colors, Some((&targets.depth.view, keep)));
+            let mut pass = begin(steps.encoder(), "surfaces", &colors, Some((&targets.depth.view, keep)));
             draw_solids(&mut pass, &programs.solid, None);
             draw_animals(&mut pass, &programs.dragon, 0);
             draw_nature(&mut pass, &programs.nature, 0);
@@ -1506,11 +1476,11 @@ impl Renderer {
             draw_nature(&mut pass, &programs.nature_changing, CHANGING);
             draw_far(&mut pass, &programs.far_trees, CHANGING);
         }
-        self.timers.mark(encoder, "nature");
+        self.timers.mark(steps.encoder(), "nature");
         {
             let colors: Vec<_> = targets.gbuffer.iter().map(|texture| &texture.view).collect();
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
-            let mut pass = begin_with(encoder, "grass", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
+            let mut pass = begin_with(steps.encoder(), "grass", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
             pass.set_pipeline(&programs.grass.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group(gpu, &programs.grass.layout, &[&self.grass_blades]), &[]);
@@ -1519,25 +1489,25 @@ impl Renderer {
                 pass.draw_indexed_indirect(&self.grass_draws, i * 20);
             }
         }
-        self.timers.mark(encoder, "grass");
+        self.timers.mark(steps.encoder(), "grass");
         {
             let colors: Vec<_> = targets.gbuffer.iter().map(|texture| &texture.view).collect();
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
-            let mut pass = begin_with(encoder, "land", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
+            let mut pass = begin_with(steps.encoder(), "land", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
             draw_land(&mut pass, &programs.land, ranges[0].clone(), None);
         }
-        self.timers.mark(encoder, "land");
+        self.timers.mark(steps.encoder(), "land");
 
         // Dark corners.
         // The pyramid was made of the land alone. Now everything solid is there.
-        run(encoder, &programs.pyramid_first, &[&targets.depth, &targets.pyramid_mips[0]], &[], tiles(half));
+        steps.run(&programs.pyramid_first, &[&targets.depth, &targets.pyramid_mips[0]], &[], tiles(half));
         for i in 1..5.min(targets.pyramid_mips.len()) {
             let size = half.map(|x| (x >> i).max(1));
-            run(encoder, &programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
+            steps.run(&programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
         }
-        run(encoder, &programs.corners, &[&targets.pyramid, &targets.gbuffer[1], &targets.corners[0]], &[], tiles(half));
-        run(encoder, &programs.corners_blur, &[&targets.corners[0], &targets.corners[1]], &[], tiles(half));
-        self.timers.mark(encoder, "corners");
+        steps.run(&programs.corners, &[&targets.pyramid, &targets.gbuffer[1], &targets.corners[0]], &[], tiles(half));
+        steps.run(&programs.corners_blur, &[&targets.corners[0], &targets.corners[1]], &[], tiles(half));
+        self.timers.mark(steps.encoder(), "corners");
 
         // Light.
         let fill = |encoder: &mut wgpu::CommandEncoder, program: &Draw, bound: &[&dyn Bound], to: &wgpu::TextureView| {
@@ -1561,12 +1531,12 @@ impl Renderer {
             &self.ambient,
             &self.fires.lamps,
         ];
-        fill(encoder, &programs.lighting, &bound, &targets.light.view);
-        self.timers.mark(encoder, "lighting");
+        fill(steps.encoder(), &programs.lighting, &bound, &targets.light.view);
+        self.timers.mark(steps.encoder(), "lighting");
 
         // Water, which shows what is behind it.
         for (from, to) in [(&targets.light, &targets.behind), (&targets.depth, &targets.depth_behind)] {
-            encoder.copy_texture_to_texture(from.texture.as_image_copy(), to.texture.as_image_copy(), from.texture.size());
+            steps.encoder().copy_texture_to_texture(from.texture.as_image_copy(), to.texture.as_image_copy(), from.texture.size());
         }
         {
             let bound: [&dyn Bound; 12] = [
@@ -1586,7 +1556,7 @@ impl Renderer {
             let group = group(gpu, &programs.sea.layout, &bound);
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
             let colors = [&targets.light.view, &targets.gbuffer[2].view];
-            let mut pass = begin_with(encoder, "water", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
+            let mut pass = begin_with(steps.encoder(), "water", &colors, wgpu::LoadOp::Load, Some((&targets.depth.view, keep)));
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.set_pipeline(&programs.sea.pipeline);
@@ -1602,14 +1572,15 @@ impl Renderer {
             let bound: [&dyn Bound; 6] =
                 [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient];
             let group = group(gpu, &programs.mist.layout, &bound);
-            let mut pass = begin_with(encoder, "mist", &[&targets.light.view], wgpu::LoadOp::Load, Some((&targets.depth.view, None)));
+            let mut pass =
+                begin_with(steps.encoder(), "mist", &[&targets.light.view], wgpu::LoadOp::Load, Some((&targets.depth.view, None)));
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.set_pipeline(&programs.mist.pipeline);
             pass.set_vertex_buffer(0, self.spray.slice(..));
             pass.draw(0..6, 0..self.spray_count);
         }
-        self.timers.mark(encoder, "water");
+        self.timers.mark(steps.encoder(), "water");
 
         // Clouds.
         let bound: [&dyn Bound; 10] = [
@@ -1624,29 +1595,29 @@ impl Renderer {
             &targets.clouds[now],
             &targets.cloud_far[now],
         ];
-        run(encoder, &programs.clouds, &bound, bytemuck::bytes_of(&fresh), tiles(half));
+        steps.run(&programs.clouds, &bound, bytemuck::bytes_of(&fresh), tiles(half));
         {
             let group = group(gpu, &programs.clouds_over.layout, &[&targets.clouds[now], &targets.cloud_far[now], &targets.depth]);
-            let mut pass = begin_with(encoder, "clouds", &[&targets.light.view], wgpu::LoadOp::Load, None);
+            let mut pass = begin_with(steps.encoder(), "clouds", &[&targets.light.view], wgpu::LoadOp::Load, None);
             pass.set_pipeline(&programs.clouds_over.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.timers.mark(encoder, "clouds");
+        self.timers.mark(steps.encoder(), "clouds");
 
         // Fire.
         if self.fires.burns {
             let around: [&dyn Bound; 6] = [&targets.depth, &self.shade, &self.cloud_shade, &self.shadow_maps, &self.air, &self.ambient];
-            self.fires.draw(encoder, &programs.fire, &around, &targets.fire, &run);
+            self.fires.draw(steps, &programs.fire, &around, &targets.fire);
         }
         // What it set on fire, behind it.
         if self.burning.burns() {
             let load = if self.fires.burns { wgpu::LoadOp::Load } else { wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT) };
-            let (program, [boxes, map], [corners, count]) = self.burning.flames(&programs.burn);
-            let group =
-                group(gpu, &program.layout, &[boxes, map, &self.fires.noise, &targets.depth, &self.air, &self.ambient, &self.exposure]);
-            let mut pass = begin_with(encoder, "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
+            let (program, [boxes, jets, map], [corners, count]) = self.burning.flames(&programs.burn);
+            let bound: [&dyn Bound; 8] = [boxes, map, &self.fires.noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
+            let group = group(gpu, &program.layout, &bound);
+            let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
@@ -1666,34 +1637,34 @@ impl Renderer {
                 &self.exposure,
             ];
             let group = group(gpu, &program.layout, &bound);
-            let mut pass = begin_with(encoder, "flames", &[&targets.light.view], wgpu::LoadOp::Load, None);
+            let mut pass = begin_with(steps.encoder(), "flames", &[&targets.light.view], wgpu::LoadOp::Load, None);
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
             if self.burning.burns() {
-                let (program, [boxes, map], [corners, count]) = self.burning.sparks(&programs.burn);
-                let group = crate::shader::group(gpu, &program.layout, &[boxes, map, &targets.depth]);
+                let (program, [boxes, map, places], [corners, count]) = self.burning.sparks(&programs.burn);
+                let group = crate::shader::group(gpu, &program.layout, &[boxes, map, places, &targets.depth]);
                 pass.set_pipeline(&program.pipeline);
                 pass.set_bind_group(1, &group, &[]);
+                pass.set_immediates(0, bytemuck::bytes_of(&self.burning.sparkling_trees()));
                 pass.draw(0..corners, 0..count);
             }
         }
-        self.timers.mark(encoder, "flames");
+        self.timers.mark(steps.encoder(), "flames");
 
         // Many frames become one.
         let flames = if burns { &targets.fire[1] } else { &self.empty };
         let bound: [&dyn Bound; 6] =
             [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now], flames];
-        run(encoder, &programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
-        self.timers.mark(encoder, "anti-aliasing");
+        steps.run(&programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
+        self.timers.mark(steps.encoder(), "anti-aliasing");
 
         // Glow and exposure.
         let whole = &targets.history[now];
         for i in 0..GLOW_STEPS as usize {
             let from = if i == 0 { whole } else { &targets.glow[i - 1] };
-            run(
-                encoder,
+            steps.run(
                 &programs.bloom_down,
                 &[from, &targets.glow[i]],
                 bytemuck::bytes_of(&u32::from(i == 0)),
@@ -1702,27 +1673,27 @@ impl Renderer {
         }
         for i in (0..GLOW_STEPS as usize - 1).rev() {
             let small = if i == GLOW_STEPS as usize - 2 { &targets.glow[i + 1] } else { &targets.glow_up[i + 1] };
-            run(encoder, &programs.bloom_up, &[small, &targets.glow[i], &targets.glow_up[i]], &[], tiles(targets.glow_up[i].size()));
+            steps.run(&programs.bloom_up, &[small, &targets.glow[i], &targets.glow_up[i]], &[], tiles(targets.glow_up[i].size()));
         }
         let small = &targets.glow[2];
         let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.fires.lamps];
-        run(encoder, &programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
-        run(encoder, &programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
-        fill(encoder, &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
+        steps.run(&programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
+        steps.run(&programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
+        fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
 
         let letters = self.letters.lay_out(gpu, overlay, frame.signs, frame.text);
         let count = letters.len().min(8192);
         if count > 0 {
             gpu.write(&self.letter_buffer, &letters[..count]);
             let group = group(gpu, &programs.text.layout, &[&self.letters.texture, &self.letters.icons]);
-            let mut pass = begin_with(encoder, "text", &[screen], wgpu::LoadOp::Load, None);
+            let mut pass = begin_with(steps.encoder(), "text", &[screen], wgpu::LoadOp::Load, None);
             pass.set_pipeline(&programs.text.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.set_vertex_buffer(0, self.letter_buffer.slice(..));
             pass.draw(0..6, 0..count as u32);
         }
-        self.timers.mark(encoder, "glow, display");
+        self.timers.mark(steps.encoder(), "glow, display");
         self.last = Some(Last { steady, eye: camera.eye, time: frame.time });
     }
 }

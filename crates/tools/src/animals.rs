@@ -25,8 +25,9 @@ pub struct Animal {
     pupils: [f32; 2],
     /// How long the young one in the art is, compared with an adult.
     small: f32,
-    /// How many triangles to keep for each greater distance.
+    /// How many triangles to keep for each greater distance, and how much more to keep where it bends.
     levels: &'static [usize],
+    bends: f64,
 }
 
 pub const DRAGON: Animal = Animal {
@@ -36,7 +37,8 @@ pub const DRAGON: Animal = Animal {
     pupils: [0.036, 0.090],
     // It weighs 5 of 1000 kg.
     small: 0.170_998,
-    levels: &[],
+    levels: &[40000, 16000, 6000, 2000],
+    bends: 0.1,
 };
 
 pub const SHEEP: Animal = Animal {
@@ -46,6 +48,7 @@ pub const SHEEP: Animal = Animal {
     pupils: [0.0; 2],
     small: rig::sheep::LAMB,
     levels: &[5000, 1500, 400],
+    bends: 0.0,
 };
 
 /// Words with a line between them, without the empty ones.
@@ -68,7 +71,7 @@ pub fn make(animal: &Animal, art: &Path, assets: &Path) -> Result<(), Box<dyn Er
         (bone.female, bone.young) = (female.at, young.at / animal.small);
     }
     let triangles = skin.indices.len() / 3;
-    simpler::add(&mut skin, animal.levels);
+    simpler::add(&mut skin, animal.levels, animal.bends);
     let path = assets.join("models").join(animal.name).with_extension("skin");
     fs::write(&path, skin.to_bytes())?;
     println!("{}: {} bones, {} corners, {triangles} triangles", path.display(), skin.bones.len(), skin.corners.len());

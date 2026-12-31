@@ -1,4 +1,5 @@
 //use burnt
+//use boxes
 // How high flames stand on each square of the pages that burn now, and how high the ground is there.
 
 // The first square of a page as x and z, its place in `burn_marks`, and the height that others count from.
@@ -22,6 +23,6 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: 
         tall = (0.5 + 2.1 * one.heat) * (0.55 + 0.9 * tufts.r)
             * smoothstep(0.0, 0.7, one.age) * (1.0 - smoothstep(0.35 * lasts, lasts, one.age));
     }
-    let at = vec2u(group.z % 8u, group.z / 8u) * 66u + id.xy;
+    let at = vec2u(group.z % MAP_ROW, group.z / MAP_ROW) * 66u + id.xy;
     textureStore(to, at, vec4f(ground - page.w, tall, one.heat, 0.0));
 }

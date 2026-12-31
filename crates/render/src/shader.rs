@@ -329,6 +329,59 @@ pub fn group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, bound: &[&dyn Bound]) ->
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout, entries: &entries })
 }
 
+/// Runs programs one after the other. All of them share a pass until something else needs the encoder, because
+/// each pass costs time.
+pub struct Steps<'a> {
+    gpu: &'a Gpu,
+    /// What all programs are bound to.
+    shared: &'a wgpu::BindGroup,
+    encoder: &'a mut wgpu::CommandEncoder,
+    pass: Option<wgpu::ComputePass<'static>>,
+}
+
+impl<'a> Steps<'a> {
+    pub fn new(gpu: &'a Gpu, shared: &'a wgpu::BindGroup, encoder: &'a mut wgpu::CommandEncoder) -> Self {
+        Self { gpu, shared, encoder, pass: None }
+    }
+
+    /// Ends the pass, so that the encoder can do something else.
+    pub fn encoder(&mut self) -> &mut wgpu::CommandEncoder {
+        self.pass = None;
+        self.encoder
+    }
+
+    /// `own` is what only this program is bound to.
+    fn begin(&mut self, program: &Compute, own: &[&dyn Bound], immediates: &[u8]) -> &mut wgpu::ComputePass<'static> {
+        let pass = self.pass.get_or_insert_with(|| {
+            let mut pass = self.encoder.begin_compute_pass(&Default::default()).forget_lifetime();
+            pass.set_bind_group(0, self.shared, &[]);
+            pass
+        });
+        pass.set_pipeline(&program.pipeline);
+        pass.set_bind_group(1, &group(self.gpu, &program.layout, own), &[]);
+        if !immediates.is_empty() {
+            pass.set_immediates(0, immediates);
+        }
+        pass
+    }
+
+    pub fn run(&mut self, program: &Compute, own: &[&dyn Bound], immediates: &[u8], [x, y, z]: [u32; 3]) {
+        self.begin(program, own, immediates).dispatch_workgroups(x, y, z);
+    }
+
+    /// The number of groups is in a buffer, so many bytes after its beginning.
+    pub fn run_counted(&mut self, program: &Compute, own: &[&dyn Bound], immediates: &[u8], (groups, at): (&wgpu::Buffer, u64)) {
+        self.begin(program, own, immediates).dispatch_workgroups_indirect(groups, at);
+    }
+
+    /// Runs the last program again with other immediates.
+    pub fn again(&mut self, immediates: &[u8], [x, y, z]: [u32; 3]) {
+        let pass = self.pass.as_mut().expect("a program that ran before");
+        pass.set_immediates(0, immediates);
+        pass.dispatch_workgroups(x, y, z);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

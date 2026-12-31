@@ -9,19 +9,24 @@ use std::collections::{BinaryHeap, HashMap};
 use glam::{DMat3, DVec3, Vec3};
 use world::skin::{Part, Skin};
 
-/// Adds parts with about so many triangles. It works on models with one material.
-pub fn add(skin: &mut Skin, levels: &[usize]) {
+/// Adds parts with about so many triangles for each level. The more `bends` is, the longer edges stay whose ends
+/// follow different bones: they may be flat at rest and not in a pose.
+pub fn add(skin: &mut Skin, levels: &[usize], bends: f64) {
     if levels.is_empty() {
         return;
     }
-    assert_eq!(skin.parts.len(), 1, "the edges between materials would tear");
-    let mut mesh = Mesh::new(skin);
+    // A place where two materials meet has a corner for each, as one on a seam has, so nothing tears there.
+    let materials: Vec<u32> = skin.parts.iter().flat_map(|part| std::iter::repeat_n(part.material, part.count as usize / 3)).collect();
+    let mut mesh = Mesh::new(skin, bends);
+    assert_eq!(materials.len(), mesh.triangles.len(), "parts follow each other");
     for &triangles in levels {
         mesh.shrink(triangles);
-        let indices = mesh.triangles.iter().flatten().flatten().copied();
-        let first = skin.indices.len() as u32;
-        skin.indices.extend(indices);
-        skin.parts.push(Part { material: 0, first, count: skin.indices.len() as u32 - first });
+        for material in 0..skin.materials.len().max(1) as u32 {
+            let own = mesh.triangles.iter().zip(&materials).filter(|(_, own)| **own == material);
+            let first = skin.indices.len() as u32;
+            skin.indices.extend(own.filter_map(|(triangle, _)| *triangle).flatten());
+            skin.parts.push(Part { material, first, count: skin.indices.len() as u32 - first });
+        }
     }
 }
 
@@ -62,12 +67,17 @@ struct Mesh {
     around: Vec<Vec<u32>>,
     /// Counts the changes of each place, so that old plans are known.
     changes: Vec<u32>,
+    /// The bones that each place follows, and how much.
+    bones: Vec<[(u8, f32); 4]>,
+    /// See [`add`].
+    bends: f64,
 }
 
 impl Mesh {
-    fn new(skin: &Skin) -> Self {
+    fn new(skin: &Skin, bends: f64) -> Self {
         let mut places = HashMap::new();
         let mut at = Vec::new();
+        let mut bones = Vec::new();
         let mut place = Vec::new();
         for ((male, female), young) in skin.corners.iter().zip(&skin.female).zip(&skin.young) {
             let shapes = [male.position, female.position, young.position];
@@ -75,6 +85,7 @@ impl Mesh {
             let key = shapes.map(|p| p.map(|x| (x + 0.0).to_bits()));
             place.push(*places.entry(key).or_insert_with(|| {
                 at.push(shapes.map(|p| Vec3::from(p).as_dvec3()));
+                bones.push([0, 1, 2, 3].map(|i| (male.bones[i], f32::from(male.weights[i]) / 255.0)));
                 at.len() as u32 - 1
             }));
         }
@@ -84,6 +95,8 @@ impl Mesh {
             around: vec![Vec::new(); at.len()],
             changes: vec![0; at.len()],
             at,
+            bones,
+            bends,
             triangles: skin.indices.as_chunks::<3>().0.iter().map(|&t| Some(t)).collect(),
         };
         let mut edges: HashMap<[u32; 2], (u32, u32)> = HashMap::new();
@@ -128,7 +141,25 @@ impl Mesh {
     fn cost(&self, from: u32, to: u32) -> f64 {
         let at = self.at[to as usize];
         let both = self.planes[from as usize].iter().zip(&self.planes[to as usize]).zip(at);
-        both.map(|((a, b), at)| a.far(at) + b.far(at)).sum::<f64>().max(0.0)
+        both.map(|((a, b), at)| a.far(at) + b.far(at)).sum::<f64>().max(0.0) + self.bent(from, to)
+    }
+
+    /// What it costs that both ends of an edge follow different bones.
+    fn bent(&self, from: u32, to: u32) -> f64 {
+        if self.bends == 0.0 {
+            return 0.0;
+        }
+        let [a, b] = [from, to].map(|place| &self.bones[place as usize]);
+        let share = |of: &[(u8, f32); 4], bone: u8| of.iter().filter(|(own, _)| *own == bone).map(|(_, much)| much).sum::<f32>();
+        // From 0 to 1, if none of the bones is the same.
+        let apart = 1.0 - a.iter().map(|&(bone, much)| much.min(share(b, bone))).sum::<f32>();
+        let far = self.at[from as usize][0].distance(self.at[to as usize][0]) * f64::from(apart.max(0.0)) * self.bends;
+        far * far * self.weight(from)
+    }
+
+    /// The triangles that count for a place.
+    fn weight(&self, place: u32) -> f64 {
+        self.planes[place as usize].iter().map(|planes| planes.a.x_axis.x + planes.a.y_axis.y + planes.a.z_axis.z).sum()
     }
 
     /// The corners that `from` has now and those of `to` that take their place, if the edge between them can shrink
@@ -274,7 +305,7 @@ mod tests {
     fn a_ball_stays_a_closed_ball() {
         let mut skin = ball(48, 24);
         let full = skin.indices.len();
-        add(&mut skin, &[800, 200]);
+        add(&mut skin, &[800, 200], 0.0);
         assert_eq!(skin.parts.len(), 3);
         for part in &skin.parts[1..] {
             let indices = &skin.indices[part.first as usize..][..part.count as usize];

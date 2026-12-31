@@ -16,6 +16,7 @@ rig.workspace = true
 sim.workspace = true
 world.workspace = true
 glam.workspace = true
+rayon.workspace = true
 serde.workspace = true
 winit = "0.30.13"
 claxon = "0.4.3"

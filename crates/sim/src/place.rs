@@ -14,6 +14,15 @@ pub struct Place<'a> {
 }
 
 impl Place<'_> {
+    /// The height of the floor and the level of the water at a point.
+    pub fn floor_and_water(&self, p: DVec3) -> (f64, Option<f64>) {
+        if self.caved || self.island.in_cave(p) {
+            return (self.island.floor(p), self.water(p));
+        }
+        let (height, water) = self.island.height_and_water(p.x, p.z);
+        (self.island.floor_above(p, height), water.map(f64::from))
+    }
+
     /// Somewhere in the air of the cave, if a point lies in the rock around it.
     fn inside(&self, p: DVec3) -> DVec3 {
         let rock = |p: DVec3| !self.island.in_cave(p) && f64::from(self.island.height(p.x, p.z)) > p.y + 0.5;
@@ -70,9 +79,8 @@ impl Around for Place<'_> {
             let open = f64::from(self.island.height(behind.x, behind.z)) < behind.y;
             return (!open).then_some((far, out));
         }
-        for crag in &self.island.info.crags {
-            let [low, high] = crag.bounds();
-            if p.cmplt(low).any() || p.cmpgt(high).any() {
+        for (crag, [low, high]) in self.island.crags_at(p.x, p.z) {
+            if p.y < low.y || p.y > high.y {
                 continue;
             }
             let far = crag.rock(p);

@@ -26,7 +26,7 @@ Only the scripts in `build/` and one picture are in Git. `cargo run --release -p
 
 At the adult's scale, the hips, spine, legs and wings keep the same joints at every age. Only the neck, tail, head and toes change.
 
-The game does this itself: `tools dragon` packs both models into one file. Its weights run from 625 to 4913 kg instead, and `young` in `crates/flight/src/anatomy.rs` bends `g` so that its juvenile and subadult look like the ones here.
+The game does this itself: `tools dragon` packs both models into one file, with four simpler levels of 40,000 to 2,000 triangles for dragons farther away. Its weights run from 625 to 4913 kg instead, and `young` in `crates/flight/src/anatomy.rs` bends `g` so that its juvenile and subadult look like the ones here.
 
 To grow a female, use `DragonFemale.glb` and its textures as the adult in the same steps. She keeps the male's hip, spine, leg and wing joints, so his animations work on her. In the game, `female` in `render::Dragon` and `Rig::bones` chooses her. So far only the lookout does.
 

@@ -2,7 +2,7 @@
 //! and burns it: it flows around things, rises, whirls and cools. The drops of burning liquid come from
 //! outside, and they decide where the fire goes. All of this costs nothing while nobody breathes.
 //!
-//! There is one block, so only the nearest dragon that breathes has a fire.
+//! There is one block, for the nearest dragon that breathes. All others have the simpler fire of `jets.rs`.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Mat3, Mat4, Vec3, Vec4};
@@ -10,7 +10,7 @@ use world::island::Island;
 
 use crate::frame::Frame;
 use crate::gpu::{Gpu, HDR, Texture};
-use crate::shader::{Bound, Builder, Compute, Draw, Look};
+use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps};
 
 /// Fire of one dragon.
 #[derive(Clone, Debug)]
@@ -48,11 +48,15 @@ pub struct Solid {
 /// Metres of the block along the jet of an adult.
 const LONG: f32 = 56.0;
 /// Metres per second of the jet of an adult.
-const SPEED: f32 = 46.0;
+pub(crate) const SPEED: f32 = 46.0;
 /// Seconds that a drop of an adult burns.
-const BURNS: f32 = 1.5;
+pub(crate) const BURNS: f32 = 1.5;
 /// Seconds that it takes until the last smoke is gone.
 const FADES: f32 = 3.0;
+/// The block goes to another dragon in the middle of its breath if that one is so much nearer, but not within
+/// these seconds.
+const NEARER: f64 = 0.6;
+const KEEPS: f32 = 1.0;
 const MOST_DROPS: usize = 512;
 const MOST_SOLIDS: usize = 24;
 /// Side of the map of the ground in metres. It is larger than the block, so it lasts for a while.
@@ -220,6 +224,9 @@ pub(crate) struct Fires {
     relief_at: Option<([i32; 2], bool)>,
     /// Whose fire it is.
     id: Option<u64>,
+    /// Seconds since it got the block, and whether it had breathed for a while before.
+    taken: f32,
+    late: bool,
     block: Block,
     /// The middle of the jet as the block follows it: where it begins, its way, and how far it is moved back.
     begin: DVec3,
@@ -244,9 +251,6 @@ pub(crate) struct Fires {
     pub wanted: usize,
 }
 
-/// Runs a program: what it is bound to, its immediates, and its groups.
-pub(crate) type Run<'a> = dyn Fn(&mut wgpu::CommandEncoder, &Compute, &[&dyn Bound], &[u8], [u32; 3]) + 'a;
-
 impl Fires {
     pub fn new(gpu: &Gpu, long: u32) -> Self {
         use wgpu::{BufferUsages as B, TextureUsages as U};
@@ -268,6 +272,8 @@ impl Fires {
             relief: gpu.texture("fire ground", [RELIEF as u32; 2], wgpu::TextureFormat::R32Float, U::COPY_DST),
             relief_at: None,
             id: None,
+            taken: 0.0,
+            late: false,
             block: Block { corner: DVec3::ZERO, turn: Mat3::IDENTITY, scale: 1.0 },
             begin: DVec3::ZERO,
             ahead: Vec3::X,
@@ -301,19 +307,26 @@ impl Fires {
         self.wanted = frame.fires.iter().filter(alive).count();
         let far = |fire: &&Fire| fire.mouth.distance_squared(frame.camera.eye);
         let own = frame.fires.iter().filter(alive).find(|fire| Some(fire.id) == self.id);
+        let nearest = frame.fires.iter().filter(alive).min_by(|a, b| far(a).total_cmp(&far(b)));
         // A fire that is almost out makes room for a new one.
-        let new = || frame.fires.iter().filter(alive).filter(|_| self.rest <= FADES * 0.5).min_by(|a, b| far(a).total_cmp(&far(b)));
-        let fire = own.or_else(new);
+        let fire = match (own, nearest) {
+            (Some(own), Some(new)) if self.taken > KEEPS && far(&new) < far(&own) * NEARER * NEARER => Some(new),
+            (None, new) if self.rest <= FADES * 0.5 => new,
+            _ => own,
+        };
+        self.taken += seconds;
         if let Some(fire) = fire {
             if self.id != Some(fire.id) || self.rest <= 0.0 {
                 self.id = Some(fire.id);
+                self.taken = 0.0;
+                self.late = fire.drops[0].age > 0.2;
                 self.fresh = true;
                 self.waited = 0.0;
                 self.block.scale = fire.size;
                 self.begin = fire.mouth;
                 self.back = 0.0;
                 self.ahead = direction(fire).unwrap_or(self.ahead);
-                (self.jet, self.stream) = (self.ahead, [0.0; 2]);
+                (self.jet, self.stream) = (self.ahead, [0.0, if self.late { 100.0 } else { 0.0 }]);
             }
             self.rest = FADES;
         }
@@ -397,6 +410,12 @@ impl Fires {
         gpu.write(&self.about, &[about]);
         let middle = block.to_world().transform_point3(self.size() / 2.0);
         gpu.write(&self.lamps, &[middle.extend(260.0 * scale)]);
+    }
+
+    /// The dragon whose fire is in the block, and how much of it `jets.rs` still has to draw until the gas is there.
+    pub fn owner(&self) -> Option<(u64, f32)> {
+        let left = if self.late { 1.0 - smoothstep(0.1, 0.5, self.taken) } else { 0.0 };
+        self.id.map(|id| (id, left))
     }
 
     /// Metres of the block, before it is scaled.
@@ -497,9 +516,9 @@ impl Fires {
     }
 
     /// Lets the fire burn, if it is time for a step.
-    pub fn burn(&mut self, encoder: &mut wgpu::CommandEncoder, programs: &Programs, run: &Run) {
+    pub fn burn(&mut self, steps: &mut Steps, programs: &Programs) {
         if !self.noisy {
-            run(encoder, &programs.noise, &[&self.noise], &[], [NOISE / 4; 3]);
+            steps.run(&programs.noise, &[&self.noise], &[], [NOISE / 4; 3]);
             self.noisy = true;
         }
         if !self.steps {
@@ -510,32 +529,33 @@ impl Fires {
         let new = 1 - old;
         let all = cells.count.map(|n| n / 4);
         let few = all.map(|n| n.div_ceil(4));
-        let run = |encoder: &mut wgpu::CommandEncoder, program: &Compute, own: &[&dyn Bound], immediates: &[u8], groups: [u32; 3]| {
+        let run = |steps: &mut Steps, program: &Compute, own: &[&dyn Bound], immediates: &[u8], groups: [u32; 3]| {
             let mut bound: Vec<&dyn Bound> = vec![about, drops, slices];
             bound.extend(own);
-            run(encoder, program, &bound, immediates, groups);
+            steps.run(program, &bound, immediates, groups);
         };
-        run(encoder, &programs.solid, &[relief, &cells.solid], &[], all);
-        run(encoder, &programs.curl, &[&cells.velocity[old], &cells.whirls], &[], all);
+        run(steps, &programs.solid, &[relief, &cells.solid], &[], all);
+        run(steps, &programs.curl, &[&cells.velocity[old], &cells.whirls], &[], all);
         let bound: [&dyn Bound; 7] =
             [&cells.velocity[old], &cells.state[old], &cells.whirls, &cells.solid, noise, &cells.moved, &cells.state[new]];
-        run(encoder, &programs.flow, &bound, &[], all);
+        run(steps, &programs.flow, &bound, &[], all);
         let bound: [&dyn Bound; 5] = [&cells.moved, &cells.state[new], &cells.solid, &cells.split, &cells.pressure];
-        run(encoder, &programs.split, &bound, &[], all);
-        for i in 0..ROUNDS * 2 {
-            let groups = [all[0].div_ceil(2), all[1], all[2]];
-            run(encoder, &programs.press, &[&cells.split, &cells.pressure], bytemuck::bytes_of(&(i % 2)), groups);
+        run(steps, &programs.split, &bound, &[], all);
+        let half = [all[0].div_ceil(2), all[1], all[2]];
+        run(steps, &programs.press, &[&cells.split, &cells.pressure], bytemuck::bytes_of(&0u32), half);
+        for i in 1..ROUNDS * 2 {
+            steps.again(bytemuck::bytes_of(&(i % 2)), half);
         }
-        run(encoder, &programs.push, &[&cells.moved, &cells.split, &cells.pressure, &cells.velocity[new]], &[], all);
-        run(encoder, &programs.gather, &[&cells.state[new], &cells.coarse], &[], few);
-        run(encoder, &programs.lamps, &[&cells.coarse, lamps], &[], [LAMPS, 1, 1]);
-        run(encoder, &programs.fill, &[lamps, &cells.filled], &[], few);
+        run(steps, &programs.push, &[&cells.moved, &cells.split, &cells.pressure, &cells.velocity[new]], &[], all);
+        run(steps, &programs.gather, &[&cells.state[new], &cells.coarse], &[], few);
+        run(steps, &programs.lamps, &[&cells.coarse, lamps], &[], [LAMPS, 1, 1]);
+        run(steps, &programs.fill, &[lamps, &cells.filled], &[], few);
         self.newer = new;
         self.fresh = false;
     }
 
     /// Draws the fire at half the size of the picture: its light, and how it moves.
-    pub fn draw(&self, encoder: &mut wgpu::CommandEncoder, programs: &Programs, around: &[&dyn Bound; 6], to: &[Texture; 2], run: &Run) {
+    pub fn draw(&self, steps: &mut Steps, programs: &Programs, around: &[&dyn Bound; 6], to: &[Texture; 2]) {
         let cells = &self.cells;
         let mut bound: Vec<&dyn Bound> = vec![&self.about, &self.drops, &self.slices];
         let own: [&dyn Bound; 5] = [&cells.velocity[self.newer], &cells.state[self.newer], &cells.coarse, &cells.filled, &self.noise];
@@ -543,7 +563,7 @@ impl Fires {
         bound.extend(around);
         bound.extend([&to[0] as &dyn Bound, &to[1]]);
         let [width, height] = to[0].size();
-        run(encoder, &programs.march, &bound, &[], [width.div_ceil(8), height.div_ceil(8), 1]);
+        steps.run(&programs.march, &bound, &[], [width.div_ceil(8), height.div_ceil(8), 1]);
     }
 }
 

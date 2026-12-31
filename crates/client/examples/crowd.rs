@@ -8,6 +8,8 @@
 //! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
 //! back, and `behind` shows all dragons instead. Without words, 1, 64 and 128 dragons fly on High. Each run takes
 //! half a minute. Let nothing else run meanwhile.
+//!
+//! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
 
 #[allow(unused)]
 #[path = "../src/eye.rs"]
@@ -16,6 +18,9 @@ mod eye;
 #[path = "../src/game.rs"]
 mod game;
 #[allow(unused)]
+#[path = "../src/keys.rs"]
+mod keys;
+#[allow(unused)]
 #[path = "../src/link.rs"]
 mod link;
 #[path = "../../tools/src/picture.rs"]
@@ -23,6 +28,8 @@ mod picture;
 #[allow(unused)]
 #[path = "../src/sound/mod.rs"]
 mod sound;
+#[path = "crowd/window.rs"]
+mod window;
 
 use std::error::Error;
 use std::ops::Range;
@@ -52,7 +59,7 @@ const START: [f64; 2] = [-2240.0, 2740.0];
 const ROW: usize = 16;
 const APART: [f64; 2] = [30.0, 26.0];
 /// Metres per second.
-const PACE: f64 = 36.0;
+const PACE: f64 = 33.0;
 /// Metres above the trees: at first, and at the end of the dive in which they begin to breathe.
 const ABOVE: [f64; 2] = [42.0, 5.0];
 
@@ -134,7 +141,7 @@ fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize) -> Vec
         say(Command::Steer(Steer {
             aim: aim.normalize().as_vec3(),
             walk: Vec3::ZERO,
-            ahead: (0.5 + late / 12.0).clamp(-1.0, 1.0) as f32,
+            ahead: (0.94 + late / 24.0).clamp(0.2, 1.0) as f32,
             up: 0.0,
             burst: late > 10.0 || low > 12.0,
         }));
@@ -323,7 +330,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let (mut counts, mut qualities, mut folder, mut draws) = (Vec::new(), Vec::new(), None, true);
+    let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
     let mut view = View::Player;
     for word in std::env::args().skip(1) {
         match word.as_str() {
@@ -331,16 +338,25 @@ fn main() -> Result<(), Box<dyn Error>> {
             "medium" => qualities.push(Quality::Medium),
             "high" => qualities.push(Quality::High),
             "server" => draws = false,
+            "window" => shows = true,
             "behind" => view = View::All,
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("threads", threads)) => {
                     let threads = threads.parse()?;
                     ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(threads).build());
+                    rayon::ThreadPoolBuilder::new().num_threads(threads).build_global()?;
                 }
                 _ => counts.push(word.parse::<usize>()?.max(1)),
             },
         }
+    }
+    let island = Arc::new(Island::load(Path::new("assets/island"))?);
+    let trunks = Arc::new(Trunks::new(&island, &world::read_text("assets/data/nature.ron")?));
+    let land = Land { island, trunks };
+    if shows {
+        let (assets, count, quality) = (Path::new("assets"), counts.last().copied().unwrap_or(128), qualities.last().copied());
+        return window::open(window::Wish { assets, land: &land, count, quality: quality.unwrap_or(Quality::High), view });
     }
     if counts.is_empty() {
         counts = vec![1, 64, 128];
@@ -348,9 +364,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     if qualities.is_empty() {
         qualities.push(Quality::High);
     }
-    let island = Arc::new(Island::load(Path::new("assets/island"))?);
-    let trunks = Arc::new(Trunks::new(&island, &world::read_text("assets/data/nature.ron")?));
-    let land = Land { island, trunks };
     println!("Each phase has the usual number, and the one of the slowest twentieth.");
     for count in counts {
         let sent = serve(&land, count)?;

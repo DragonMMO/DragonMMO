@@ -1,6 +1,9 @@
 //! Animals: models with bones, one for all dragons and one for all sheep. The card moves its corners with
 //! their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
 //! sex by age.
+//!
+//! All that look the same are one draw, however many there are. Each view only gets those that it sees, and
+//! simpler shapes of the ones that are far away.
 
 use std::collections::HashMap;
 use std::io;
@@ -8,10 +11,11 @@ use std::ops::Range;
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Affine3A, DVec3, Vec3, Vec4};
+use glam::{Affine3A, DVec3, Vec3, Vec3A, Vec4};
 use world::skin::{Corner, Pictures, Shape, Skin};
 use world::texture::Packed;
 
+use crate::frame::{VIEWS, View};
 use crate::gpu::{Gpu, Texture};
 use crate::nature::upload;
 use crate::shader::{Draw, group};
@@ -30,8 +34,11 @@ pub const SKIN: [Option<wgpu::VertexBufferLayout>; 2] = [
 ];
 /// So many are drawn of each kind. A server has up to 128 dragons, and the lookout has some of its own.
 const MOST: usize = 160;
-/// Metres from the eye to where the next simpler shape begins, if the model has one.
-const SIMPLER: [f64; 3] = [16.0, 40.0, 110.0];
+/// How far most of the surface of each simpler shape of a model is off, in metres.
+pub const DRAGON_OFF: [f32; 4] = [0.018, 0.048, 0.10, 0.18];
+pub const SHEEP_OFF: [f32; 3] = [0.010, 0.025, 0.069];
+/// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
+const PIXELS: [f32; 2] = [0.62, 0.68];
 
 /// A dragon or a sheep to draw.
 #[derive(Clone, Debug)]
@@ -48,24 +55,43 @@ pub struct Animal {
     pub bones: Vec<Affine3A>,
 }
 
-/// Rows of the matrices from the model to metres relative to the eye, now and in the last frame.
+/// Rows of the matrix from the model to metres around the animal.
+type Bone = [Vec4; 3];
+
+/// One animal as `dragon.wgsl` reads it.
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
-struct Bone {
-    now: [Vec4; 3],
-    before: [Vec4; 3],
+struct Body {
+    /// From the eye to it, and its first bone. Then the same in the last frame.
+    away: Vec3,
+    bones: u32,
+    away_before: Vec3,
+    bones_before: u32,
+    young: f32,
+    toasted: f32,
+    unused: [f32; 2],
 }
 
-/// How one looks in this frame.
-struct Look {
-    young: f32,
+/// What the last frame showed of one, for motion: where it was, the place of its bones, and its shape in each view.
+struct Last {
+    at: DVec3,
+    bones: u32,
+    levels: [u8; VIEWS],
+}
+
+/// Animals that one draw shows: their sex, their shape, and their places in the list.
+struct Same {
     female: bool,
-    toasted: f32,
     level: usize,
+    places: Range<u32>,
 }
 
 pub struct Animals {
-    bones_each: usize,
+    /// Where each bone starts while the model is at rest.
+    joints: Vec<Vec3A>,
+    /// The farthest that anything is from a bone that it follows, in metres of the model.
+    flesh: f32,
+    off: &'static [f32],
     /// For males and for females.
     corners: [wgpu::Buffer; 2],
     young: wgpu::Buffer,
@@ -76,17 +102,21 @@ pub struct Animals {
     materials: Vec<[[Texture; 3]; 3]>,
     /// See [`world::skin::Material::pupils`].
     pupils: Vec<[f32; 2]>,
+    /// The bones of this frame and of the last one take turns in the two halves.
     bones: wgpu::Buffer,
-    looks: Vec<Look>,
-    /// How many there were to draw in this frame, also those without room.
-    wanted: usize,
-    /// What the last frame showed, for motion.
-    last: HashMap<u64, (DVec3, Vec<Affine3A>)>,
+    half: usize,
+    bodies: wgpu::Buffer,
+    /// The places of the bodies that each view shows.
+    lists: wgpu::Buffer,
+    views: [Vec<Same>; VIEWS],
+    /// How many there were to draw in this frame, and how many had room.
+    count: [usize; 2],
+    last: HashMap<u64, Last>,
 }
 
 impl Animals {
-    /// `name` is that of the model.
-    pub fn load(gpu: &Gpu, assets: &Path, name: &str) -> io::Result<Self> {
+    /// `name` is that of the model, and `off` belongs to its simpler shapes.
+    pub fn load(gpu: &Gpu, assets: &Path, name: &str, off: &'static [f32]) -> io::Result<Self> {
         let skin = Skin::load(assets.join("models").join(name).with_extension("skin"))?;
         let plain = |color: [u8; 4]| {
             let texture = gpu.texture("plain", [1, 1], wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureUsages::COPY_DST);
@@ -108,8 +138,11 @@ impl Animals {
         let females: Vec<Corner> = (skin.corners.iter().zip(&skin.female))
             .map(|(corner, female)| Corner { position: female.position, normal: female.normal, ..*corner })
             .collect();
+        let joints: Vec<Vec3A> = skin.bones.iter().map(|bone| bone.at.into()).collect();
+        let from_bone = |corner: &Corner| joints[usize::from(corner.bones[0])].distance(Vec3::from(corner.position).into());
         Ok(Self {
-            bones_each: skin.bones.len(),
+            flesh: skin.corners.iter().map(from_bone).fold(0.0, f32::max),
+            off,
             corners: [
                 gpu.filled(name, &skin.corners, wgpu::BufferUsages::VERTEX),
                 gpu.filled("females", &females, wgpu::BufferUsages::VERTEX),
@@ -124,71 +157,121 @@ impl Animals {
                 .collect(),
             materials,
             pupils: skin.materials.iter().map(|material| material.pupils).collect(),
-            bones: gpu.buffer("bones", (MOST * skin.bones.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
-            looks: Vec::new(),
-            wanted: 0,
+            bones: gpu.buffer("bones", (2 * MOST * joints.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
+            half: 0,
+            bodies: gpu.buffer("animals", (MOST * size_of::<Body>()) as u64, wgpu::BufferUsages::STORAGE),
+            lists: gpu.buffer("animals in view", (VIEWS * MOST * 4) as u64, wgpu::BufferUsages::STORAGE),
+            views: Default::default(),
+            count: [0; 2],
             last: HashMap::new(),
+            joints,
         })
     }
 
-    /// Takes the ones of this frame. Without `moving` they stood still since the last one.
-    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], eye: DVec3, moving: bool) {
-        let mut all = Vec::with_capacity(animals.len().min(MOST) * self.bones_each);
-        let mut seen = HashMap::new();
-        self.looks.clear();
-        self.wanted = animals.len();
-        for animal in animals.iter().filter(|animal| animal.bones.len() == self.bones_each).take(MOST) {
-            let rows = |at: DVec3, bone: &Affine3A| {
-                let away = (at - eye).as_vec3() + Vec3::from(bone.translation);
-                let m = bone.matrix3;
-                [0, 1, 2].map(|i| Vec4::new(m.x_axis[i], m.y_axis[i], m.z_axis[i], away[i]))
-            };
-            let old = self.last.get(&animal.id).filter(|_| moving);
-            let (old_at, old_bones) = old.map_or((animal.at, &animal.bones), |(at, bones)| (*at, bones));
-            all.extend(animal.bones.iter().zip(old_bones).map(|(now, old)| Bone { now: rows(animal.at, now), before: rows(old_at, old) }));
-            seen.insert(animal.id, (animal.at, animal.bones.clone()));
-            let far = animal.at.distance(eye);
-            let level = SIMPLER.iter().filter(|&&from| far > from).count().min(self.levels.len() - 1);
-            self.looks.push(Look { young: animal.young, female: animal.female, toasted: animal.toasted, level });
+    /// Takes the ones of this frame, and chooses those that each view shows. Without `moving` they stood still
+    /// since the last one.
+    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], eye: DVec3, moving: bool, views: &[View]) {
+        let each = self.joints.len();
+        self.count[0] = animals.len();
+        // The nearest ones first, because they hide what is behind them.
+        let mut animals: Vec<(f64, &Animal)> =
+            animals.iter().filter(|animal| animal.bones.len() == each).map(|animal| (animal.at.distance_squared(eye), animal)).collect();
+        animals.sort_by(|a, b| a.0.total_cmp(&b.0));
+        animals.truncate(MOST);
+        self.count[1] = animals.len();
+        self.half = 1 - self.half;
+        let first = self.half * MOST * each;
+        let mut bones: Vec<Bone> = Vec::with_capacity(animals.len() * each);
+        let mut bodies = Vec::with_capacity(animals.len());
+        let mut seen = HashMap::with_capacity(animals.len());
+        let mut wanted: [Vec<(bool, u8, u32)>; VIEWS] = Default::default();
+        for (place, (_, animal)) in animals.into_iter().enumerate() {
+            let own = (first + bones.len()) as u32;
+            let (mut low, mut high) = (Vec3A::MAX, Vec3A::MIN);
+            for (bone, joint) in animal.bones.iter().zip(&self.joints) {
+                let (m, at) = (bone.matrix3, bone.translation);
+                bones.push([0, 1, 2].map(|i| Vec4::new(m.x_axis[i], m.y_axis[i], m.z_axis[i], at[i])));
+                let joint = bone.transform_point3a(*joint);
+                (low, high) = (low.min(joint), high.max(joint));
+            }
+            let away = (animal.at - eye).as_vec3();
+            let size = animal.bones.first().map_or(1.0, |bone| bone.matrix3.y_axis.length());
+            let middle = away + Vec3::from((low + high) / 2.0);
+            let radius = (high - low).length() / 2.0 + self.flesh * size * 1.1;
+            let old = self.last.get(&animal.id);
+            let mut levels = [0; VIEWS];
+            for (i, view) in views.iter().enumerate().take(VIEWS) {
+                // Pixels of a metre. The light has no distance.
+                let metre = view.pixels / if i == 0 { (middle.length() - radius).max(0.5) } else { 1.0 };
+                let inside = view.sides.iter().all(|side| side.dot(middle.extend(1.0)) > -radius);
+                if !inside || 2.0 * radius * metre < view.smallest {
+                    continue;
+                }
+                let before = old.map_or(0, |old| old.levels[i]);
+                let fits = |(level, off): &(u8, &f32)| **off * size * metre < PIXELS[usize::from(*level <= before)];
+                let level = (1..).zip(self.off).take(self.levels.len() - 1).take_while(fits).last().map_or(0, |(level, _)| level);
+                levels[i] = level;
+                wanted[i].push((animal.female, level, place as u32));
+            }
+            let still = Last { at: animal.at, bones: own, levels };
+            let before = old.filter(|_| moving).unwrap_or(&still);
+            bodies.push(Body {
+                away,
+                bones: own,
+                away_before: (before.at - eye).as_vec3(),
+                bones_before: before.bones,
+                young: animal.young,
+                toasted: animal.toasted,
+                unused: [0.0; 2],
+            });
+            seen.insert(animal.id, still);
         }
         self.last = seen;
-        if !all.is_empty() {
-            gpu.write(&self.bones, &all);
+        let mut list: Vec<u32> = Vec::new();
+        for (view, mut wanted) in self.views.iter_mut().zip(wanted) {
+            // This keeps the order of those that look the same.
+            wanted.sort_by_key(|&(female, level, _)| (female, level));
+            view.clear();
+            for same in wanted.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+                let start = list.len() as u32;
+                list.extend(same.iter().map(|one| one.2));
+                view.push(Same { female: same[0].0, level: same[0].1.into(), places: start..list.len() as u32 });
+            }
         }
+        gpu.write_at(&self.bones, (first * size_of::<Bone>()) as u64, &bones);
+        gpu.write(&self.bodies, &bodies);
+        gpu.write(&self.lists, &list);
     }
 
-    /// How many there were to draw, and how many are drawn.
+    /// How many there were to draw, and how many had room.
     pub fn room(&self) -> [usize; 2] {
-        [self.wanted, self.looks.len()]
+        self.count
     }
 
     /// For each material the one of males and the one of females.
     pub fn groups(&self, gpu: &Gpu, program: &Draw) -> Vec<[wgpu::BindGroup; 2]> {
-        let of = |[a, b, c]: &[Texture; 3], [d, e, f]: &[Texture; 3]| group(gpu, &program.layout, &[&self.bones, a, b, c, d, e, f]);
+        let of = |[a, b, c]: &[Texture; 3], [d, e, f]: &[Texture; 3]| {
+            group(gpu, &program.layout, &[&self.bones, &self.bodies, &self.lists, a, b, c, d, e, f])
+        };
         self.materials.iter().map(|[male, female, young]| [of(male, young), of(female, young)]).collect()
     }
 
-    /// The pipeline, group 0 and the view are set by whoever calls this.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass, groups: &[[wgpu::BindGroup; 2]]) {
-        if self.looks.is_empty() {
+    /// Draws what one view shows: 0 for the camera, and then the shadows. The pipeline, group 0 and the number of
+    /// the shadow are set by whoever calls this.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass, groups: &[[wgpu::BindGroup; 2]], view: usize) {
+        if self.views[view].is_empty() {
             return;
         }
         pass.set_vertex_buffer(1, self.young.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for sex in [false, true] {
-            let mut some = self.looks.iter().enumerate().filter(|(_, look)| look.female == sex).peekable();
-            if some.peek().is_none() {
-                continue;
-            }
-            pass.set_vertex_buffer(0, self.corners[usize::from(sex)].slice(..));
+        for some in self.views[view].chunk_by(|a, b| a.female == b.female) {
+            let sex = usize::from(some[0].female);
+            pass.set_vertex_buffer(0, self.corners[sex].slice(..));
             for (material, groups) in groups.iter().enumerate() {
-                pass.set_bind_group(1, &groups[usize::from(sex)], &[]);
-                let [grown, young] = self.pupils[material];
-                for (i, look) in some.clone() {
-                    pass.set_immediates(4, bytemuck::bytes_of(&[look.young, grown, young, look.toasted]));
-                    // The number of the instance is that of the first bone.
-                    let first = (i * self.bones_each) as u32;
-                    pass.draw_indexed(self.levels[look.level][material].clone(), 0, first..first + 1);
+                pass.set_bind_group(1, &groups[sex], &[]);
+                pass.set_immediates(4, bytemuck::bytes_of(&self.pupils[material]));
+                for same in some {
+                    pass.draw_indexed(self.levels[same.level][material].clone(), 0, same.places.clone());
                 }
             }
         }

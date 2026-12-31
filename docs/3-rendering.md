@@ -95,21 +95,22 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 ### A crowd of 128
 
-A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. It runs the code of the game without its window, and also says what the renderer had no room for. These are frames of the player in the last row on High at 1080p, on an RTX 5090 with the processor held to 6 cores, 30 December 2026. The second number is the slowest twentieth.
+A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead. These are frames of the player in the last row on High at 1080p, on an RTX 5090 with the processor held to 6 cores, 30 December 2026. The second number is the slowest twentieth.
 
-| Milliseconds while all breathe | 1 dragon | 128 dragons |
+| Milliseconds while all 128 breathe | At first | Now |
 |---|---|---|
-| **Processor, whole frame** | 2.2 and 2.7 | **21.4 and 24.6** |
-| Simulation tick (budget: 4) | 0.2 and 0.2 | 5.1 and 6.0 |
-| Drops of all breaths, made again by the client | 0.1 and 0.1 | 9.9 and 10.4 |
-| Preparing the picture | 1.6 and 1.9 | 4.0 and 6.1 |
-| **Card, whole frame** | 4.0 and 4.7 | **6.6 and 8.8** |
+| **Processor, whole frame** | 22.4 and 26.0 | **7.5 and 8.6** |
+| Simulation tick (budget: 4) | 5.3 and 6.3 | 2.6 and 3.5 |
+| Drops of all breaths, made again by the client | 9.9 and 10.4 | 1.3 and 1.6 |
+| Preparing the picture | 4.7 and 6.7 | 2.2 and 2.9 |
+| **Card, whole frame** | 6.7 and 8.6 | **4.8 and 6.4** |
 
-So a full server doesn't hold 60 frames per second yet, and more cores don't help: the client makes the drops on one thread. What else it shows:
+So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 7.4 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
 
-- **Only one of the 128 breaths is drawn.** One costs the card about 0.3 ms in a usual frame, so 128 of the same kind are no way out.
-- **Flames have too little room.** 187 pages of land burned at once and 64 have a place. 5,751 boxes of flames and smoke were wanted and 2,048 are drawn. Pages without a place show the flames of another one.
-- **Dragons have one level of detail**, also in the shadows far away. 127 more of them add about 2.5 ms on the card.
+- **All 128 breaths are drawn.** [One of them](#fire) is gas that moves, and the others are simpler jets.
+- **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
+- **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
+- **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
 - **A snapshot has 51 kB.** Sent whole 60 times a second, that is 25 Mbit/s for each player and 3 Gbit/s for the server.
 
 ## How it works
@@ -133,7 +134,9 @@ Working today: land, forest and grass, sun shadows, ambient occlusion, atmospher
 - **Sixteen lamps along the fire** light land, water and animals. They cast no shadows.
 - **It is drawn at half the size.** Curls that are smaller than a cell come from noise that rides on the gas.
 - **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
-- **Only the nearest dragon that breathes has a fire.** More of them need more blocks, or smaller ones.
+- **Only the nearest breath gets the block.** `jets.rs` draws all others as a chain of round, tapered pieces along the drops, with flames made from noise. That is far cheaper and looks much the same from some distance, but such a jet doesn't flow around things. When the block moves to a nearer dragon in the middle of its breath, that jet fades into gas within half a second.
+- **A jet must not flicker.** Its flames move along it at half the speed of the drops, and the noise turns with the jet. Its pieces slide along it and none comes or goes. Never multiply a direction by a distance that keeps growing: the slightest tremble of the head then throws all flames about.
+- **Three lamps fly with each of the other jets.** Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. A lamp that has to make room fades first.
 
 `tools film <folder> 4913 fire` shows it as a strip of pictures.
 
@@ -143,7 +146,7 @@ The land has a map with a square for each half metre. A square only stores when 
 
 - **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `burn.rs` in `sim` and `breath.ron` have the numbers.
 - **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
-- **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 2048 boxes, the nearest first.
+- **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
 - **Sixteen more lamps** stand where it burns most. They cast no shadows either.
 

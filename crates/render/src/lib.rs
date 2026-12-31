@@ -6,6 +6,7 @@ mod burn;
 mod fire;
 mod frame;
 mod gpu;
+mod jets;
 mod land;
 mod nature;
 mod pace;

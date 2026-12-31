@@ -8,6 +8,7 @@ use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
 use flight::{Anatomy, Mind};
 use glam::DVec3;
 use protocol::{Command, Order, Snapshot, Steer};
+use rayon::prelude::*;
 use render::Scene;
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
@@ -174,21 +175,28 @@ impl Game {
 
     /// The dragons to draw. The first number says how much time passed.
     pub fn dragons(&mut self, seconds: f32, shown: &Snapshot) -> Vec<render::Animal> {
-        self.shown.retain(|id, _| shown.dragons.iter().any(|dragon| dragon.id == *id));
-        let bones = |dragon: &protocol::Dragon| {
-            let new = || (Anatomy::new(dragon.mass), Motion::default());
-            let own = self.shown.entry(dragon.id).or_insert_with(new);
-            if own.0.mass != dragon.mass {
-                *own = new();
-            }
-            own.1.call(self.sounds.mouth(dragon.id, shown.time).max(dragon.breath.length()));
+        let mut old = std::mem::take(&mut self.shown);
+        let own = |dragon: &protocol::Dragon| {
+            let known = old.remove(&dragon.id).filter(|own| own.0.mass == dragon.mass);
+            known.unwrap_or_else(|| (Anatomy::new(dragon.mass), Motion::default()))
+        };
+        let mut all: Vec<_> = shown.dragons.iter().map(own).collect();
+        let (rig, sounds) = (&self.rig, &self.sounds);
+        // No dragon needs to know how another one moves.
+        let bones = |(dragon, own): (&protocol::Dragon, &mut (Anatomy, Motion))| {
+            own.1.call(sounds.mouth(dragon.id, shown.time).max(dragon.breath.length()));
             own.1.breathe(dragon.breath);
             let before = own.1.breathing().0;
-            let bones = self.rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
-            self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
-            render::Animal { id: dragon.id.0, at: dragon.pose.position, young: own.0.young(), female: false, toasted: 0.0, bones }
+            let bones = rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
+            let young = own.0.young();
+            (render::Animal { id: dragon.id.0, at: dragon.pose.position, young, female: false, toasted: 0.0, bones }, before)
         };
-        shown.dragons.iter().map(bones).collect()
+        let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&mut all).with_min_len(4).map(bones).unzip();
+        for ((dragon, own), before) in shown.dragons.iter().zip(&all).zip(before) {
+            self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
+        }
+        self.shown = shown.dragons.iter().map(|dragon| dragon.id).zip(all).collect();
+        animals
     }
 
     /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
@@ -220,18 +228,17 @@ impl Game {
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
     pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
-        let mut fires = Vec::new();
-        for (dragon, own) in shown.dragons.iter().zip(drawn) {
-            let Some((anatomy, _)) = self.shown.get(&dragon.id) else { continue };
+        let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
+            let (anatomy, _) = self.shown.get(&dragon.id)?;
             let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
             let drops = self.jets.shown(&self.spray, dragon, before, mouth);
-            let Some(end) = drops.first() else { continue };
+            let end = drops.first()?;
             // Its own head would be in the way.
             let trunk = self.rig.trunk(anatomy, &own.bones);
             let body = trunk[1..].iter().map(|(ends, radii)| (ends.map(|end| own.at + end.as_dvec3()), *radii));
             let trees = self.land.trunks.along(mouth, end.at, 14.0 * anatomy.growth);
             let solids = body.chain(trees).map(|(ends, radii)| render::Solid { ends, radii }).collect();
-            fires.push(render::Fire {
+            Some(render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
@@ -239,9 +246,9 @@ impl Game {
                 on: dragon.breath.length() >= OPEN,
                 drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
                 solids,
-            });
-        }
-        fires
+            })
+        };
+        shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
     }
 
     /// Reads the numbers in the data files again.

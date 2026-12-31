@@ -12,6 +12,7 @@ use dragon_core::{EntityId, TICK, smoothstep};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
 use flight::{Anatomy, Around, Pose};
 use protocol::Snapshot;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::place::Place;
@@ -115,11 +116,14 @@ impl Jet {
         let pace = anatomy.growth.sqrt();
         let caved = land.island.in_cave(mouth.at);
         let place = Place { island: &land.island, trunks: &land.trunks, at: mouth.at, caved };
+        let slows = (-spray.drag / pace * dt).exp();
+        // Twice in a tick, so half of it each time.
+        let slides = (-spray.slides / pace * dt).exp().sqrt();
         for drop in &mut self.drops {
             drop.age += dt / (spray.burns * pace);
             drop.velocity.y -= GRAVITY * dt;
-            drop.velocity *= (-spray.drag / pace * dt).exp();
-            drop.fly(&place, 0.17 * anatomy.size, (-spray.slides / pace * dt).exp(), dt);
+            drop.velocity *= slows;
+            drop.fly(&place, 0.17 * anatomy.size, slides, dt);
         }
         self.drops.retain(|drop| drop.age < 1.0);
 
@@ -154,8 +158,9 @@ impl Drop {
             {
                 self.touch((out * (room - far)).as_dvec3(), out, slides);
             }
-            let water = place.water(self.at).unwrap_or(f64::MIN);
-            let floor = place.island.floor(self.at).max(water) + f64::from(room);
+            let (floor, water) = place.floor_and_water(self.at);
+            let water = water.unwrap_or(f64::MIN);
+            let floor = floor.max(water) + f64::from(room);
             if self.at.y < floor {
                 let up = if water + f64::from(room) >= floor { Vec3::Y } else { place.floor(self.at).up };
                 self.touch(DVec3::Y * (floor - self.at.y), up, slides);
@@ -166,7 +171,7 @@ impl Drop {
     fn touch(&mut self, back: DVec3, out: Vec3, slides: f32) {
         self.at += back;
         self.velocity -= out * self.velocity.dot(out).min(0.0);
-        self.velocity *= slides.sqrt();
+        self.velocity *= slides;
     }
 }
 
@@ -177,17 +182,22 @@ pub struct Jets(HashMap<EntityId, (Anatomy, Jet)>);
 impl Jets {
     /// Call it once for each snapshot, in their order.
     pub fn follow(&mut self, spray: &Spray, land: &Land, now: &Snapshot) {
-        self.0.retain(|id, _| now.dragons.iter().any(|dragon| dragon.id == *id));
+        let all: HashMap<EntityId, &protocol::Dragon> = now.dragons.iter().map(|dragon| (dragon.id, dragon)).collect();
+        self.0.retain(|id, _| all.contains_key(id));
         for dragon in &now.dragons {
-            let new = || (Anatomy::new(dragon.mass), Jet::default());
-            let (anatomy, jet) = self.0.entry(dragon.id).or_insert_with(new);
-            if anatomy.mass != dragon.mass {
-                *anatomy = Anatomy::new(dragon.mass);
-            }
-            if !jet.drops.is_empty() || dragon.breath != Vec3::ZERO {
-                jet.step(spray, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
+            let own = self.0.entry(dragon.id).or_insert_with(|| (Anatomy::new(dragon.mass), Jet::default()));
+            if own.0.mass != dragon.mass {
+                own.0 = Anatomy::new(dragon.mass);
             }
         }
+        let mut alive: Vec<(&protocol::Dragon, &Anatomy, &mut Jet)> = (self.0.iter_mut())
+            .map(|(id, (anatomy, jet))| (all[id], &*anatomy, jet))
+            .filter(|(dragon, _, jet)| !jet.drops.is_empty() || dragon.breath != Vec3::ZERO)
+            .collect();
+        // Each jet only depends on its own dragon.
+        alive.par_iter_mut().with_min_len(4).for_each(|(dragon, anatomy, jet)| {
+            jet.step(spray, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
+        });
     }
 
     pub fn of(&self, id: EntityId) -> &[Drop] {

@@ -25,7 +25,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 
 | Need | Waits for |
 |---|---|
-| **60 frames per second with 128 dragons.** The [crowd test](docs/3-rendering.md#a-crowd-of-128) shows what is too slow, and that only one breath is drawn | |
+| **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them. Run the crowd test on a card like the RTX 4060 | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 5 and 8 |
 | Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
@@ -40,7 +40,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 |---|---|---|---|
 | 0 | Skeleton | **Done** | |
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
-| 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about four minutes, with one glide to rest (need 3) |
+| 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about two minutes (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
 | 4 | Life | **Begun** | Growth, other needs, abilities, fish, rival, nest. Saves, all ages, flocks of sheep, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
@@ -55,7 +55,7 @@ Small things that are known and may be a good start:
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - The female model only stands at the lookout. Nobody can play her.
-- In a test of 678 dives all over the island, 3 ended in a crash at high speed.
+- In a test of 672 dives all over the island, 5 hit something.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.
 
 ## Keeping this page true

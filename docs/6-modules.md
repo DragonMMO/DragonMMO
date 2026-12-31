@@ -35,7 +35,7 @@ These need design as much as code. The homes are proposals.
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
 | **HUD, menus and guidance** | `client/src/hotbar.rs`, `hints.rs` and `marks.rs` | `render/src/text.rs` draws pictures, symbols and text | Menus and guidance. [Style](8-style.md#ui) says how it looks |
-| **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs), and what it burns in [burn.rs](../crates/render/src/burn.rs) | Events in snapshots | Steam, spray and dust, blood or none |
+| **Particles and effects** | `render/src/effects.rs`. Fire is in [fire.rs](../crates/render/src/fire.rs) and [jets.rs](../crates/render/src/jets.rs), and what it burns in [burn.rs](../crates/render/src/burn.rs) | Events in snapshots | Steam, spray and dust, blood or none |
 | **Online play** | a new crate `server` | Everything above keeps to the message rule | After the demo |
 
 ## Contracts

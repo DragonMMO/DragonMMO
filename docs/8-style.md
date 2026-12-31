@@ -92,13 +92,13 @@ The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not e
 
 | Kind | Triangles up close | Detail levels | Bones | Textures in the game |
 |---|---|---|---|---|
-| Dragons | 100,000 | 1 for now | 120 | 2048 for each large part, 1024 or less for small ones |
+| Dragons | 100,000 | 5 | 120 | 2048 for each large part, 1024 or less for small ones |
 | Animals from the size of a sheep | 20,000 | 4 | 40 | One set of 1024 |
 | Small animals, such as fish and birds | 4,000 | 3 | 16 | One set of 512 |
 | Objects up to the size of a boulder | 25,000 | 5 | | One set of 1024, or the shared rock |
 
 - The limits for dragons, sheep and boulders follow from the ones we have. Those for small animals are a first proposal.
-- `tools sheep` makes the simpler levels of an animal by itself, from the full model.
+- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model.
 - Each level has about a quarter of the triangles of the one before, and the same outline and colours.
 - At most 4 bones for each vertex. As few materials as possible, one for most animals.
 

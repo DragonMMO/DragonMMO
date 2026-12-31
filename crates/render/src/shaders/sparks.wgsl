@@ -6,9 +6,15 @@
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
 @group(1) @binding(1) var flame_map: texture_2d<f32>;
-@group(1) @binding(2) var depth_map: texture_depth_2d;
+// The boxes with sparks: first trees, and then land.
+@group(1) @binding(2) var<storage, read> sparkling: array<u32>;
+@group(1) @binding(3) var depth_map: texture_depth_2d;
 
-const EACH: u32 = 40u;
+// How many of them are trees.
+var<immediate> trees: u32;
+
+// Sparks of a tree and of a box of land.
+const EACH: vec2u = vec2u(40u, 9u);
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -40,13 +46,14 @@ fn flown(s: Spark, t: f32) -> vec3f {
 @vertex
 fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u32) -> Seen {
     let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
-    let box = boxes[which / EACH];
-    let number = which % EACH;
+    let tree = which < trees * EACH.x;
+    let own = select(which - trees * EACH.x, which, tree);
+    let each = select(EACH.y, EACH.x, tree);
+    let box = boxes[sparkling[select(trees, 0u, tree) + own / each]];
+    let number = own % each;
     // The same box must have the same sparks in every frame, whatever its place in the list.
-    let key = bitcast<vec3u>(vec3i(floor(select(box.low, box.a.xyz, box.page == TREE) * 4.0)));
+    let key = bitcast<vec3u>(vec3i(floor(select(box.low, box.a.xyz, tree) * 4.0)));
     var luck = random3(key ^ vec3u(number * 7919u, number, number * 31u));
-    let tree = box.page == TREE;
-    if box.page == SMOKE || !tree && number >= 9u { return nothing; }
     let falls = tree && luck.x > 0.55;
     let life = select(0.9 + 1.7 * luck.y, 2.6 + 2.0 * luck.y, falls);
     let turns = g.time / life + luck.z * 7.0;
@@ -65,9 +72,8 @@ fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u3
         let age = box.b.w - t - far / PACE;
         if far > box.c.x || far < box.c.y || age < 0.2 || age > 2.6 { return nothing; }
     } else {
-        let p = box.low.xz + luck.xy * 4.0;
-        let at = ((p + HALF_LAND) * 2.0 - box.a.xy + 1.0 + vec2f(vec2u(box.page % 8u, box.page / 8u) * 66u)) / 528.0;
-        let here = textureSampleLevel(flame_map, smooth_clamp, at, 0.0);
+        let p = mix(box.low.xz, box.high.xz, luck.xy);
+        let here = textureSampleLevel(flame_map, smooth_clamp, on_map(box.page, box.a.xy, p), 0.0);
         spark.start = vec3f(p.x, box.a.w + here.x + here.y * (0.3 + 0.5 * more.x), p.y);
         strong = smoothstep(0.25, 0.9, here.y);
     }
