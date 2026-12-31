@@ -1,16 +1,30 @@
 # Ember & Sky ability paintings
 
-[The sheet](../../assets/ui/abilities.png) contains the three active paintings in hotbar order. The client draws labels, frames and meters separately. Empty slots have no artwork.
+[The sheet](../../assets/ui/abilities.png) holds six 192 × 192 paintings in one row. The game uses fire breath, fireball, bite, dodge and roar. Grab stays in the third cell for reference. The client draws the frames, meters and key labels separately, including labels for empty slots.
 
-![Fire breath, fireball and grab](../../assets/ui/abilities.png)
+![Fire breath, fireball, grab, bite, dodge and roar](../../assets/ui/abilities.png)
 
-The game uses a 576 × 192 RGBA PNG. The first and second tiles of the original six-tile sheet supply fire breath and grab. The fireball was made separately with the built-in OpenAI image generation tool, using that sheet as a style reference. Pack the 576 × 384 source sheet and the new painting from the repository root with this command.
+The original six-tile sheet supplied fire breath and grab. The built-in OpenAI image generation tool made fireball separately, then bite and dodge together using the three-tile sheet as a style reference. Roar used the five-tile sheet as its reference. To build the 1152 × 192 RGBA sheet from the original 576 × 384 sheet and the three additions, run the following command from the repository root.
 
 ```
-ffmpeg -i sheet.png -i fireball.png -filter_complex "[0:v]crop=192:192:0:0[breath];[0:v]crop=192:192:192:0[grab];[1:v]scale=192:192:flags=lanczos,format=rgba[ball];[breath][ball][grab]hstack=inputs=3,format=rgba" -frames:v 1 -compression_level 9 assets/ui/abilities.png
+ffmpeg -i sheet.png -i fireball.png -i bite-dodge.png -i roar.png -filter_complex "[0:v]crop=192:192:0:0[breath];[0:v]crop=192:192:192:0[grab];[1:v]scale=192:192:flags=lanczos,format=rgba[ball];[2:v]scale=384:192:flags=lanczos,format=rgba[pair];[3:v]scale=192:192:flags=lanczos,format=rgba[roar];[breath][ball][grab][pair][roar]hstack=inputs=5,format=rgba" -frames:v 1 -compression_level 9 assets/ui/abilities.png
 ```
 
 The small meter symbols come from [make.py](make.py). Run `python art/symbols/make.py` from the root after changing the outlines.
+
+## Roar prompt
+
+```text
+Paint ONE square full-bleed game ability icon for ROAR. The attached horizontal DragonMMO ability sheet is a style and dragon reference only. Output just one painting. Match the rich painterly fantasy rendering, bold natural anatomy, dramatic dark outlines and brilliant highlights of those game icons. A regal mature forest-green dragon with swept ivory horns, golden eye and gold plated throat throws its head back and roars powerfully toward the UPPER LEFT. Show a large clear side profile, jaws thrown wide, silhouette of the arched neck sweeping from the LOWER RIGHT, crest flowing off the right edge. TWO boldly readable concentric crescents of luminous white-lilac sound energy radiate outward from the open mouth into the open space on the left, like ripples in the air. The arcs are separated, tapering and curved, with a violet glow. Deep royal purple and violet stormy backdrop, lavender rim light on the green scales. Read instantly at 48 pixels, strong graphic composition and large shapes. Keep lower left corner quiet for the game's key overlay. No fire or breath beam, no extra dragons, no lettering, no UI, no frame, no divider, no grid, no text.
+```
+
+## Bite and dodge prompt
+
+```text
+Paint a new two-tile ability sheet for DragonMMO. The attached three-tile sheet is the style and dragon design reference only. Output a 2:1 wide image of precisely TWO equal SQUARE paintings touching at the exact center, full bleed, no divider, gutters, frames, logos, text, symbols or UI. Match the bold naturalistic painted fantasy game art, deep shadows, bright rim light and dark forest-green dragon with ivory horns and a fierce golden eye. Each action must read instantly at 48 pixels. Keep the main action clear of the lower left corner of each square.
+LEFT square BITE: extreme closeup of snapping dragon jaws. The green dragon lunges from the left in three-quarter view toward the right and slightly toward viewer, huge curved ivory fangs on the upper and lower jaws closing around a dark burgundy gap. Strong contrasting crescent rows of bright triangular teeth dominate the center of the icon, visible eye at upper left. Crimson and dark wine red background, a few sharp slashes of red light. No fire, no victim, no blood.
+RIGHT square DODGE: dynamic diagonal evasive swerve. A sleek green dragon's head in profile with mouth tightly closed and swept-back horns, golden eye, neck sharply banking up to the RIGHT out of the way, filling the square. Sweeping luminous icy white and turquoise curved wind trails arc up from the left behind and around the head, a faint ghosted blue afterimage behind it indicating rapid sideways displacement. Electric cyan against midnight cobalt blue. Strong clean silhouette, no fire, no open mouth.
+```
 
 ## Fireball prompt
 

@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         // It comes after a moment, to where the player looks.
         sim.step(&[order(Command::Steer(Steer { aim: eye.aim(0.0), ..Default::default() }))]);
     } else {
-        // The player holds the right button, and looks at the opponent.
+        // The player holds the key for looking around, and looks at the opponent.
         eye.look_around(true);
         sim.step(&[order(Command::Auto(true))]);
     }
@@ -110,7 +110,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let foe = duel::Duel::foe(me, &shown);
         let followed = eye::Followed::new(me);
         duel.follow(me, foe, TICK as f32);
-        let states = me.map(|me| (me, abilities::states(me, &shown, None, 1.0)));
+        let states = me.map(|me| (me, abilities::states(me, &shown, &keys::MOVES, None, 1.0)));
         bar.follow(states.as_ref(), TICK as f32);
         eye.watch(foe.map(|foe| foe.pose.position), duel.shake);
         eye.follow(None, &followed, TICK as f32);
@@ -118,7 +118,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let target = arrow::Target::new(me, foe);
         arrow.follow(&camera, SIZE[0] as f32 / SIZE[1] as f32, target, TICK as f32);
         let flies = me.is_some_and(|me| me.pose.mode == protocol::Mode::Air);
-        duel.hint(arrow.lost(), eye.looks_around(), flies && target.is_some_and(|target| target.far < 40.0));
+        let near = target.is_some_and(|target| target.far < 40.0);
+        duel.hint(arrow.lost(), eye.looks_around(), flies && near, keys::key_of(&keys::MOVES, keys::Ability::Dodge));
         // Somebody reads that, and does it.
         if place.is_some() && tick == 11 * 60 {
             eye.look_around(true);
@@ -131,7 +132,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             })
             .collect();
         let size = SIZE.map(|side| side as f32);
-        bar.draw(size, states.as_ref(), &keys::Held::default(), None, false);
+        bar.draw(size, states.as_ref(), None);
         let (arrows, health) = arrow.draw(size);
         let signs = [&bar.signs[..], &arrows].concat();
         let tiles = [&bar.tiles[..], &health].concat();

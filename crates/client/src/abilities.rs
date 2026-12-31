@@ -5,7 +5,7 @@ use flight::strike::{AGAIN, COSTS, SLIPS};
 use protocol::combat::Bite;
 use protocol::{Dragon, Limb, Mode, Snapshot};
 
-use crate::keys::{ABILITIES, Ability};
+use crate::keys::{Ability, Moves, SLOTS};
 
 /// How near somebody has to be before a bite makes sense, in sizes of the dragon that bites.
 const NEAR: f32 = 8.0;
@@ -25,7 +25,8 @@ pub struct State {
     pub full: f32,
 }
 
-pub type States = [State; ABILITIES.len()];
+/// What is in each slot, and how that is doing.
+pub type States = [Option<(Ability, State)>; SLOTS.len()];
 
 fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> State {
     let fight = &me.fight;
@@ -44,6 +45,7 @@ fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bo
         Ability::Fire => {
             State { can: !me.recharging && me.pose.mode != Mode::Water, on: me.breath.length() > 0.05, calls: false, full: me.fuel }
         }
+        Ability::Fireball => State { can: !me.recharging, on: false, calls: false, full: 1.0 },
         Ability::Dodge => State {
             can: me.pose.mode == Mode::Air && me.reserve >= COSTS,
             // It shows for as long as no jaws catch the dragon.
@@ -57,20 +59,14 @@ fn state(ability: Ability, me: &Dragon, shown: &Snapshot, held: Option<(Limb, bo
             }),
             full: fight.rested,
         },
-        Ability::Catch => {
-            let eats = held.is_some_and(|(_, eats)| eats);
-            let near = me.prey.is_some() || me.pool.is_some();
-            State { can: near || held.is_some(), on: me.hunts || eats || me.drinks, calls: near || held.is_some(), full: 1.0 }
-        }
-        Ability::Drop => State { can: held.is_some(), on: false, calls: held.is_some(), full: 1.0 },
         Ability::Roar => State { can: true, on: voice < 0.5, calls: false, full: voice },
     }
 }
 
-/// All of them, in the order of [`ABILITIES`]. `held` is the limb that holds a sheep, and whether that is being
-/// eaten. `voice` says how ready the dragon is to roar again.
-pub fn states(me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> States {
-    ABILITIES.map(|(ability, _)| state(ability, me, shown, held, voice))
+/// All moves, in the order of their slots. `held` is the limb that holds a sheep, and whether that is being eaten.
+/// `voice` says how ready the dragon is to roar again.
+pub fn states(me: &Dragon, shown: &Snapshot, moves: &Moves, held: Option<(Limb, bool)>, voice: f32) -> States {
+    moves.map(|ability| ability.map(|ability| (ability, state(ability, me, shown, held, voice))))
 }
 
 #[cfg(test)]
@@ -82,6 +78,7 @@ mod tests {
 
     use super::*;
     use crate::game::Game;
+    use crate::keys::{MOVES, Tap, Wish};
 
     fn game() -> Game {
         Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
@@ -90,7 +87,7 @@ mod tests {
     fn now(game: &Game, shown: &Snapshot) -> States {
         let me = game.me(shown).unwrap();
         let held = shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id));
-        states(me, shown, held, game.sounds.voice(me.id, shown.time))
+        states(me, shown, &MOVES, held, game.sounds.voice(me.id, shown.time))
     }
 
     /// The clock never catches up on more than a few ticks at once.
@@ -102,10 +99,9 @@ mod tests {
         (0..ticks).for_each(|_| drop(game.pass(TICK)));
     }
 
-    const FIRE: usize = 0;
-    const DODGE: usize = 2;
-    const CATCH: usize = 3;
-    const DROP: usize = 4;
+    fn of(states: &States, ability: Ability) -> State {
+        states.iter().flatten().find(|(own, _)| *own == ability).unwrap().1
+    }
 
     /// It never says that something works if it doesn't, or the other way round.
     #[test]
@@ -113,19 +109,19 @@ mod tests {
         let mut game = game();
         let shown = wait(&mut game, 0.5);
         let on_the_ground = now(&game, &shown);
-        assert!(!on_the_ground[DODGE].can && !on_the_ground[DROP].can, "it stands in the nest");
-        assert!(on_the_ground.iter().all(|state| state.full == 1.0 && !state.on));
+        assert!(!of(&on_the_ground, Ability::Dodge).can, "it stands in the nest");
+        assert!(on_the_ground.iter().flatten().all(|(_, state)| state.full == 1.0 && !state.on));
 
         let cliffs = game.scene.island.place("cliffs").unwrap();
         game.send(Command::Move(cliffs));
         let shown = wait(&mut game, 1.0);
-        assert!(now(&game, &shown)[DODGE].can, "it flies");
+        assert!(of(&now(&game, &shown), Ability::Dodge).can, "it flies");
         game.send(Command::Snap(glam::Vec3::X));
         let shown = wait(&mut game, 0.1);
-        let dodge = now(&game, &shown)[DODGE];
+        let dodge = of(&now(&game, &shown), Ability::Dodge);
         assert!(dodge.on && dodge.full < 0.25, "{dodge:?}");
         let shown = wait(&mut game, 3.0);
-        let dodge = now(&game, &shown)[DODGE];
+        let dodge = of(&now(&game, &shown), Ability::Dodge);
         assert!(!dodge.on && dodge.full == 1.0, "{dodge:?}");
 
         // It breathes until nothing is left. Then the slot is dim until there is enough again.
@@ -133,7 +129,7 @@ mod tests {
         let mut last = 1.0;
         for _ in 0..60 * 20 {
             let shown = game.pass(TICK);
-            let fire = now(&game, &shown)[FIRE];
+            let fire = of(&now(&game, &shown), Ability::Fire);
             if !fire.can {
                 break;
             }
@@ -144,15 +140,15 @@ mod tests {
         game.breathe(false);
         assert!((0..60 * 60).any(|_| {
             let shown = game.pass(TICK);
-            now(&game, &shown)[FIRE].can
+            of(&now(&game, &shown), Ability::Fire).can
         }));
     }
 
     /// The slot of the dodge is lit before each bite that lands, and early enough.
     #[test]
     fn it_warns_of_every_bite() {
-        let (mut bites, mut lit) = (0, 0);
-        for wait in 1..=8 {
+        let fight = |wait: u32| {
+            let (mut bites, mut lit) = (0, 0);
             let mut game = game();
             game.send(Command::Move(game.scene.island.place("meadow").unwrap() + glam::DVec3::Y * 120.0));
             wait_ticks(&mut game, 7 * wait);
@@ -168,29 +164,36 @@ mod tests {
                     lit += u32::from(warned >= 15);
                     count = taken;
                 }
-                warned = if now(&game, &shown)[DODGE].calls { warned + 1 } else { 0 };
+                warned = if of(&now(&game, &shown), Ability::Dodge).calls { warned + 1 } else { 0 };
             }
-        }
+            [lit, bites]
+        };
+        let fights: Vec<_> = std::thread::scope(|scope| {
+            let running: Vec<_> = (1..=10).map(|wait| scope.spawn(move || fight(wait))).collect();
+            running.into_iter().map(|fight| fight.join().unwrap()).collect()
+        });
+        let [lit, bites] = [0, 1].map(|i| fights.iter().map(|fight| fight[i]).sum::<u32>());
         println!("{lit} of {bites} bites were seen coming for a quarter of a second or more");
         assert!(bites >= 10 && 10 * lit >= 9 * bites, "{lit} of {bites}");
     }
 
-    #[test]
-    fn a_sheep_in_reach_lights_the_slot_and_a_caught_one_can_be_dropped() {
+    /// Flies over the sheep until it has caught one and carries it.
+    fn caught() -> Game {
         let mut game = game();
         let shown = game.pass(0.1);
-        assert!(!now(&game, &shown)[CATCH].calls, "no sheep are in the nest");
+        assert!(game.me(&shown).unwrap().prey.is_none(), "no sheep are in the nest");
         let sheep = shown.sheep[0].middle();
         game.send(Command::Move(sheep + glam::DVec3::new(0.0, 60.0, 170.0)));
-        let (mut lit, mut past) = (false, false);
+        let (mut seen, mut past) = (false, false);
         for _ in 0..60 * 60 {
             let shown = game.pass(TICK);
             let me = game.me(&shown).unwrap();
-            let slots = now(&game, &shown);
-            lit |= slots[CATCH].calls && !slots[DROP].can;
-            if slots[DROP].can {
-                assert!(lit && slots[CATCH].can);
-                return;
+            seen |= me.prey.is_some();
+            if holds(&game, &shown).is_some() {
+                assert!(seen);
+                game.hunt(false);
+                wait_ticks(&mut game, 10);
+                return game;
             }
             let near = shown
                 .sheep
@@ -203,8 +206,45 @@ mod tests {
             past = if past { to.length() < 100.0 && off > 0.3 } else { off > 0.6 && to.length() < 60.0 };
             let aim = if past { flat.normalize().with_y(0.1) } else { to }.normalize();
             game.steer(Steer { aim, ahead: 1.0, ..Default::default() });
-            game.hunt(lit);
+            game.hunt(seen);
         }
-        panic!("it caught nothing, and the slot was lit: {lit}");
+        panic!("it caught nothing, and there was something to catch: {seen}");
+    }
+
+    fn holds(game: &Game, shown: &Snapshot) -> Option<(Limb, bool)> {
+        let me = game.me(shown).unwrap();
+        shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id))
+    }
+
+    /// Presses the key for so many ticks, as the window does, and says what becomes of the sheep.
+    fn presses(ticks: u32) -> &'static str {
+        let mut game = caught();
+        let mut tap = Tap::default();
+        let mut shown = game.pass(0.0);
+        let me = game.me(&shown).unwrap().id;
+        let id = shown.sheep.iter().find(|sheep| sheep.held_by(me).is_some()).unwrap().id;
+        // A meal takes a while: it goes from the paw to the jaws first.
+        for tick in 0..60 * 12 {
+            let carries = holds(&game, &shown).is_some();
+            let press = if tick == 0 || tick == ticks { tap.press(tick == 0, carries) } else { None };
+            match press.or(tap.follow(carries, TICK as f32)) {
+                Some(Wish::Hunt(on)) => game.hunt(on),
+                Some(Wish::Drop) => game.send(Command::Drop),
+                None => {}
+            }
+            shown = game.pass(TICK);
+            match shown.sheep.iter().find(|sheep| sheep.id == id) {
+                None => return "eaten",
+                Some(sheep) if sheep.held_by(me).is_none() => return "dropped",
+                _ => {}
+            }
+        }
+        "carried"
+    }
+
+    #[test]
+    fn a_tap_drops_what_it_carries_and_holding_the_key_eats_it() {
+        let ends = std::thread::scope(|scope| [6, 60].map(|ticks| scope.spawn(move || presses(ticks))).map(|one| one.join().unwrap()));
+        assert_eq!(ends, ["dropped", "eaten"]);
     }
 }

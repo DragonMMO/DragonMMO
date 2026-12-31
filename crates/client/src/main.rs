@@ -20,7 +20,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use flight::anatomy::SCALE;
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Steer, Style};
 use render::{Frame, Line, Quality, Renderer};
@@ -37,7 +36,7 @@ use eye::{Eye, Followed};
 use game::Game;
 use hints::Hints;
 use hotbar::Hotbar;
-use keys::{Ability, Button, Dodge, Held};
+use keys::{Ability, Button, Dodge, Held, Moves, Tap, Wish};
 use marks::Marks;
 use pools::Pools;
 use sound::{Audio, Cue};
@@ -79,6 +78,9 @@ struct Playing {
     audio: Audio,
     eye: Eye,
     held: Held,
+    /// Which move is in each slot of the bar.
+    moves: Moves,
+    tap: Tap,
     dodge: Dodge,
     hints: Hints,
     hotbar: Hotbar,
@@ -91,6 +93,8 @@ struct Playing {
     looking: bool,
     /// Whether the dragon was in the air in the last picture.
     flies: bool,
+    /// Whether it had a sheep in its claws or jaws then.
+    carries: bool,
     help: bool,
     numbers: bool,
     waits: bool,
@@ -135,13 +139,11 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } if !playing.looking => {
                 playing.look(true);
             }
-            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
-                for (ability, _) in keys::ABILITIES.iter().filter(|(_, button)| *button == Button::Left) {
-                    playing.does(*ability, state == ElementState::Pressed);
+            WindowEvent::MouseInput { state, button, .. } => {
+                let down = state == ElementState::Pressed;
+                if playing.looking || !down {
+                    playing.slot(Button::Mouse(button), down);
                 }
-            }
-            WindowEvent::MouseInput { state, button: MouseButton::Right, .. } => {
-                playing.eye.look_around(state == ElementState::Pressed);
             }
             WindowEvent::MouseWheel { delta, .. } => playing.eye.wheel(match delta {
                 MouseScrollDelta::LineDelta(_, y) => y.into(),
@@ -154,10 +156,12 @@ impl ApplicationHandler for App {
                 if event.repeat {
                     return;
                 }
-                if let Some(ability) = keys::ability(key) {
-                    playing.does(ability, down);
-                } else if down {
-                    playing.press(key);
+                match key {
+                    keys::USE => playing.uses(down),
+                    keys::LOOK => playing.eye.look_around(down),
+                    _ if playing.slot(Button::Key(key), down) => {}
+                    _ if down => playing.press(key),
+                    _ => {}
                 }
             }
             WindowEvent::RedrawRequested => playing.frame(),
@@ -197,6 +201,8 @@ impl Playing {
             audio,
             eye: Eye::new(out.x.atan2(-out.z)),
             held: Held::default(),
+            moves: keys::MOVES,
+            tap: Tap::default(),
             dodge: Dodge::default(),
             hints: Hints::default(),
             hotbar: Hotbar::default(),
@@ -208,6 +214,7 @@ impl Playing {
             quality,
             looking: false,
             flies: false,
+            carries: false,
             help: false,
             numbers: false,
             waits: true,
@@ -236,35 +243,52 @@ impl Playing {
         self.note = Some((note.into(), Instant::now() + std::time::Duration::from_secs(6)));
     }
 
-    /// The key of an ability goes down or up.
+    /// The key of a slot goes down or up. Says whether there is such a slot.
+    fn slot(&mut self, button: Button, down: bool) -> bool {
+        let Some(slot) = keys::slot(button) else { return false };
+        if let Some(ability) = self.moves[slot] {
+            self.does(ability, down);
+        }
+        true
+    }
+
     fn does(&mut self, ability: Ability, down: bool) {
         // The free camera has other uses for these, but one can look at the fire from everywhere.
-        let away = self.eye.free.is_some() && matches!(ability, Ability::Bite | Ability::Dodge | Ability::Catch);
+        let away = self.eye.free.is_some() && matches!(ability, Ability::Bite | Ability::Dodge);
         let down = down && !away;
         match ability {
             Ability::Bite => self.game.bite(down),
             Ability::Fire => self.game.breathe(down),
-            Ability::Catch => self.game.hunt(down),
             Ability::Dodge if down && self.flies => self.dodge.press(),
-            Ability::Drop if down => self.game.send(Command::Drop),
             Ability::Roar if down => self.game.call(),
             _ => {}
         }
     }
 
-    /// Lets go of the keys of all abilities.
-    fn let_go(&mut self) {
-        for (ability, _) in keys::ABILITIES {
-            self.does(ability, false);
+    /// The key for what is in the world goes down or up.
+    fn uses(&mut self, down: bool) {
+        let wish = self.tap.press(down && self.eye.free.is_none(), self.carries);
+        self.wishes(wish);
+    }
+
+    fn wishes(&mut self, wish: Option<Wish>) {
+        match wish {
+            Some(Wish::Hunt(on)) => self.game.hunt(on),
+            Some(Wish::Drop) => self.game.send(Command::Drop),
+            None => {}
         }
     }
 
-    fn press(&mut self, key: KeyCode) {
-        if let Some((_, place)) = keys::PLACES.iter().find(|(code, _)| *code == key) {
-            self.go(place);
-            self.game.sounds.ui(Cue::On);
-            return;
+    /// Lets go of all keys of the dragon.
+    fn let_go(&mut self) {
+        for ability in self.moves.into_iter().flatten() {
+            self.does(ability, false);
         }
+        self.tap.clear();
+        self.game.hunt(false);
+    }
+
+    fn press(&mut self, key: KeyCode) {
         match key {
             KeyCode::Escape => {
                 self.let_go();
@@ -386,35 +410,6 @@ impl Playing {
         self.eye.look(&Followed::new(self.game.me(&shown)), &self.game.scene.island, 0.0).eye
     }
 
-    /// Goes to a place of the island at once.
-    fn go(&mut self, name: &str) {
-        let island = self.game.scene.island.clone();
-        let Some(place) = island.place(name) else { return };
-        self.renderer.cut();
-        if name == "lookout" {
-            // One exact view at one hour. The dragon waits behind the camera.
-            let view = &island.info.lookout;
-            (self.eye.yaw, self.eye.pitch, self.eye.free) = (view.yaw, view.pitch, Some(view.eye));
-            self.eye.pace = 4.0;
-            self.game.send(Command::SetHour(view.hour));
-            let back = -self.eye.ahead().with_y(0.0).normalize().as_dvec3();
-            self.game.send(Command::Move(view.eye + back * f64::from(4.0 * SCALE)));
-            return;
-        }
-        self.eye.free = None;
-        // The nest and the air in front of the cliffs look at each other.
-        let other = match name {
-            "nest" => island.place("cliffs"),
-            "cliffs" => island.place("nest"),
-            _ => None,
-        };
-        if let Some(way) = other.map(|other| other - place) {
-            (self.eye.yaw, self.eye.pitch) = (way.x.atan2(-way.z) as f32, -0.12);
-        }
-        let floor = island.floor(place + DVec3::Y) + 1.0;
-        self.game.send(Command::Move(place.with_y(place.y.max(floor))));
-    }
-
     fn frame(&mut self) {
         let now = Instant::now();
         let seconds = now.duration_since(self.last).as_secs_f64();
@@ -440,6 +435,8 @@ impl Playing {
             self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up));
             self.duel.dodges();
         }
+        let held_on = self.tap.follow(self.carries, seconds as f32);
+        self.wishes(held_on);
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
@@ -452,6 +449,7 @@ impl Playing {
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
+        self.carries = held.is_some();
         self.eye.glance(held, &followed, seconds as f32);
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
         let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
@@ -461,7 +459,8 @@ impl Playing {
         let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
         self.arrow.follow(&camera, width / height, target, seconds as f32);
         let near = target.is_some_and(|target| target.far < 40.0);
-        self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies);
+        let dodge = keys::key_of(&self.moves, Ability::Dodge);
+        self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
         let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
@@ -474,9 +473,9 @@ impl Playing {
         self.pools.follow(steers, |at| island.hides(camera.eye, at), seconds as f32);
         let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
         self.pools.draw(&camera, [width, height], &mut signs, &mut text);
-        let states = steers.map(|me| (me, abilities::states(me, &shown, held, voice)));
+        let states = steers.map(|me| (me, abilities::states(me, &shown, &self.moves, held, voice)));
         self.hotbar.follow(states.as_ref(), seconds as f32);
-        self.hotbar.draw([width, height], states.as_ref(), &self.held, self.cursor, held.is_some());
+        self.hotbar.draw([width, height], states.as_ref(), self.cursor);
         let arrow = self.arrow.draw([width, height]);
         signs.extend(self.hotbar.signs.drain(..).chain(arrow.0));
         let tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
@@ -543,8 +542,8 @@ impl Playing {
         }
         if self.help {
             add(String::new(), WHITE);
-            for line in keys::HELP {
-                add((*line).into(), WHITE);
+            for line in keys::help(&self.moves) {
+                add(line, WHITE);
             }
         }
         let size = self.window.inner_size();

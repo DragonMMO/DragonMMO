@@ -68,9 +68,16 @@ fn fragment(seen: Seen) -> @location(0) vec4f {
         let edge = length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - radius;
         var color = seen.color;
         if seen.kind == 3u {
-            // Stay inside one painting, even at the edge of a slot.
-            let uv = (seen.at + mix(vec2f(0.01), vec2f(0.99), seen.local)) / vec2f(3.0, 1.0);
-            color *= textureSampleLevel(icons, smooth_clamp, uv, 0.0);
+            // A painting has up to four times as many texels as pixels here, so one sample would skip some of them.
+            let grid = vec2f(textureDimensions(icons)) / 192.0;
+            var paint = vec4f(0.0);
+            for (var i = 0; i < 4; i++) {
+                let part = (vec2f(f32(i & 1), f32(i >> 1)) - 0.5) * 0.5 / seen.shape.xy;
+                // Stay inside one painting, even at the edge of a slot.
+                let uv = (seen.at + mix(vec2f(0.01), vec2f(0.99), saturate(seen.local + part))) / grid;
+                paint += 0.25 * textureSampleLevel(icons, smooth_clamp, uv, 0.0);
+            }
+            color *= paint;
         }
         return vec4f(color.rgb, color.a * clamp(0.5 - edge, 0.0, 1.0));
     }

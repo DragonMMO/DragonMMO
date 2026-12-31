@@ -63,7 +63,7 @@ Numbers to tune go into a `.ron` file that F5 reads again. Good examples are `so
 
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
-- **Ember & Sky** stays at the bottom while the player controls the dragon. Six frames hold paintings for fire breath, fireball and grab, symbols for bite and dodge until those are painted, and an empty slot. Only occupied slots show key labels. A slot is dim if its ability can't work now, fills up while it rests, and has an amber edge if it is worth it right here. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
+- **Ember & Sky** stays at the bottom while the player controls the dragon. It has eight slots, four on each half. Dodge, fire breath, bite, roar and fireball each have a painting. Three slots are still empty. A slot is 60 pixels wide. Each slot always shows its key at full brightness, even when empty. A slot is dim if its ability can't work now, fills up while it rests, and has an amber edge if it is worth it right here. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
 - **Keep the middle free.** Contextual hints appear above the hotbar for a few seconds. A place name may be large, for a few seconds.
 - **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera. The same key stands on the water where a thirsty dragon could drink, and goes away while it does.
 - **Nobody has to search for an opponent.** An amber arrow at the edge points to one outside of the picture, and a small one hangs above it while it is far away.
@@ -81,7 +81,7 @@ These sizes are for a screen 1080 pixels high, and scale with the height.
 | | |
 |---|---|
 | Font | Rubik, weight 450 for text, 600 to 700 for titles |
-| Text sizes | Place names 76, titles 64, menu entries 34, lists 25, keys 20 to 24. Nothing under 17 |
+| Text sizes | Place names 76, titles 64, menu entries 34, lists 25, keys 20 to 24. Nothing under 17, except the keys on the hotbar with 13 |
 | Distance from the edge | At least 40, with 120 on the left for menus. The hotbar slots sit 32 pixels above the bottom (3% of screen height). |
 | Text | Warm white `#F7F4EB`. 66% opacity if it isn't selected, 24% for the empty part of a bar |
 | Accent | Amber `#FFB52E`, which stands out from sea, sky and forest |

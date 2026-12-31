@@ -22,6 +22,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Platforms | Windows and Linux |
 | Look | [Realistic](8-style.md), like a wildlife film with dragons in it |
 | UI | [Clean and out of the way](8-style.md#ui). What the world can tell, the screen leaves out, so no compass, speed or height |
+| Ability slots | Eight, each with a key that never changes: both mouse buttons, Q, R and 1 to 4, as most online games have it. Moves will be able to change places. E is for what is in the world, so no slot has it |
 | Making assets | New models come from Opus 5.6 with Python scripts for Blender, new sounds from Astra 6.3. Whoever has no access [asks on Discord](https://discord.gg/9RkuZuSSH) |
 | Assets | [No third-party assets](../CREDITS.md#the-rule), whatever their licence. Everything is made for this project. Fonts with an open licence and code libraries are allowed |
 | Large assets | Not in Git. They are [packs in a release](../CONTRIBUTING.md#large-assets), and `assets/packs.ron` says which ones fit the code |

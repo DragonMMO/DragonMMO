@@ -392,8 +392,8 @@ impl Letters {
         let file = std::fs::File::open(assets.join("ui/abilities.png"))?;
         let mut reader = png::Decoder::new(io::BufReader::new(file)).read_info().map_err(io::Error::other)?;
         let info = reader.info();
-        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight || info.size() != (576, 192) {
-            return Err(io::Error::other("ui/abilities.png must be a 576 by 192 RGBA8 sheet"));
+        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight || info.size() != (1152, 192) {
+            return Err(io::Error::other("ui/abilities.png must be a 1152 by 192 RGBA8 sheet"));
         }
         let size = [info.width, info.height];
         let mut bytes = vec![0; (size[0] * size[1] * 4) as usize];

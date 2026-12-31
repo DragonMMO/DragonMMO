@@ -70,50 +70,6 @@ def path(text):
     return out
 
 
-def move(cmds, f):
-    return [(c, *[v for k in range(0, len(a), 2) for v in f(a[k], a[k + 1])]) for c, *a in cmds]
-
-
-def turn(cmds, degrees, scale=1, dx=0, dy=0):
-    co, si = (f(math.radians(degrees)) * scale for f in (math.cos, math.sin))
-    return move(cmds, lambda x, y: (50 + dx + (x - 50) * co - (y - 50) * si, 50 + dy + (x - 50) * si + (y - 50) * co))
-
-
-def smooth(points):
-    """A soft line through all points."""
-    out = [("M", *points[0])]
-    for i in range(len(points) - 1):
-        a, b, c, d = points[max(i - 1, 0)], points[i], points[i + 1], points[min(i + 2, len(points) - 1)]
-        out.append(("C", b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, *c))
-    return out
-
-
-def claw(p0, p1, p2, p3, thick, thin=1.2):
-    """A bent stroke that gets thinner."""
-    left, right = [], []
-    for i in range(9):
-        t, u = i / 8, 1 - i / 8
-        x, y = (u**3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t**3 * p3[k] for k in (0, 1))
-        dx, dy = (3 * u * u * (p1[k] - p0[k]) + 6 * u * t * (p2[k] - p1[k]) + 3 * t * t * (p3[k] - p2[k]) for k in (0, 1))
-        w = (thick + (thin - thick) * t**1.3) / 2 / math.hypot(dx, dy)
-        left.append((x - dy * w, y + dx * w))
-        right.append((x + dy * w, y - dx * w))
-    return solid(smooth(left) + [("L", *right[-1])] + smooth(right[::-1])[1:])
-
-
-def arc(cx, cy, r, start, end, w, hole=False):
-    """A piece of a ring with round ends. Angles in degrees."""
-    at = lambda r, a: (cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
-    out = [at(r + w / 2, start + (end - start) * i / 6) for i in range(7)]
-    inner = [at(r - w / 2, end + (start - end) * i / 6) for i in range(7)]
-
-    def cap(a, b, angle, way):
-        x, y = -math.sin(math.radians(angle)) * w * 0.62 * way, math.cos(math.radians(angle)) * w * 0.62 * way
-        return ("C", a[0] + x, a[1] + y, b[0] + x, b[1] + y, *b)
-
-    return solid(smooth(out) + [cap(out[-1], inner[0], end, 1)] + smooth(inner)[1:] + [cap(inner[-1], out[0], start, -1)], hole)
-
-
 def box(left, top, right, bottom, r, hole=False):
     """A rectangle with round corners."""
     k = r * 0.45
@@ -121,29 +77,6 @@ def box(left, top, right, bottom, r, hole=False):
                       f"L {right} {bottom - r} C {right} {bottom - k} {right - k} {bottom} {right - r} {bottom} "
                       f"L {left + r} {bottom} C {left + k} {bottom} {left} {bottom - k} {left} {bottom - r} "
                       f"L {left} {top + r} C {left} {top + k} {left + k} {top} {left + r} {top}"), hole)
-
-
-def jaws():
-    out = []
-    upper = [(14, 33, 11, 17), (28, 26.5, 12, 20), (42.5, 23, 11, 15), (57.5, 23, 11, 15), (72, 26.5, 12, 20), (86, 33, 11, 17)]
-    lower = [(21, 29, 11, 15), (35.5, 24.5, 11, 15), (50, 23, 12, 18), (64.5, 24.5, 11, 15), (79, 29, 11, 15)]
-    for teeth, f in ((upper, lambda x, y: (x, y)), (lower, lambda x, y: (x, 100 - y))):
-        gum = path("M 6 44 C 8 20 30 8 50 8 C 70 8 92 20 94 44 C 84 31 68 25 50 25 C 32 25 16 31 6 44")
-        out.append(solid(move(gum, f)))
-        for x, y, w, h in teeth:
-            tip = x + (50 - x) * 0.10
-            tooth = [("M", x - w / 2, y), ("Q", x - w * 0.32, y + h * 0.6, tip, y + h), ("Q", x + w * 0.32, y + h * 0.6, x + w / 2, y), ("L", x, y - 5)]
-            out.append(solid(move(tooth, f)))
-    return out
-
-
-def dodge():
-    """A dragon from above that throws itself aside."""
-    half = path("M 50 2 C 52.5 3 54 7 54.5 11 L 58 15 L 55 16.5 C 54 20 54 24 55.5 29 C 63 29 69 25 74 17 L 76 14 L 78 18 "
-                "C 88 25 95 37 99 54 C 93 49 87 48 82 51 C 81 57 79 60 77 64 C 73 57 69 54 65 54 C 62 57 60 60 59 64 "
-                "C 56 60 55.5 60 55 62 C 54 72 53 80 52 86 L 55 91 L 50 98")
-    whole = solid(half + back(move(half, lambda x, y: (100 - x, y)))[1:])
-    return [turn(whole, 32, 0.86, 9, -3), claw((21, 44), (16, 52), (15, 62), (18, 73), 7, 3), claw((6, 50), (1.5, 58), (1.5, 67), (4.5, 76), 6.5, 3)]
 
 
 def puffs(x, y, wide, high, count, out):
@@ -184,8 +117,6 @@ SYMBOLS = [
     ("HEART", "Health.", [solid(path(
         "M 50 94 C 36 80 0 56 0 31 C 0 4 32 -5 50 17 C 68 -5 100 4 100 31 C 100 56 64 80 50 94"))]),
     ("GLINT", "Light on the heart.", [solid(path("M 12 35 Q 15 9 37 18 Q 22 18 12 35"))]),
-    ("BITE", "", jaws()),
-    ("DODGE", "", dodge()),
     ("ARROW", "Points up.", [solid([("M", 50, 5), ("L", 83, 83), ("Q", 50, 62, 17, 83)])]),
 ]
 

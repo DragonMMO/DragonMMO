@@ -120,8 +120,8 @@ impl Hints {
             lines.push(line(y, small, AMBER, key));
             lines.push(line(y + 1.25 * small, large, WHITE, word));
         };
-        add(&self.carry, -70.0, "E", "EAT");
-        add(&self.carry, 70.0, "Q", "DROP");
+        add(&self.carry, -70.0, "HOLD E", "EAT");
+        add(&self.carry, 70.0, "TAP E", "DROP");
         if self.hungry.share > 0.0 {
             let size = (24.0 * scale).max(least).round();
             let bottom = if width < 620.0 { hotbar_top - 3.5 * size } else { height - 40.0 * scale };

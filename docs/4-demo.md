@@ -45,7 +45,7 @@ Proposed:
 
 - Health
 - Growth by eating
-- Four ability slots: bite, claws, tail and breath
+- Claws, tail and fireball, for the slots of the hotbar that do nothing yet, and a way to arrange the moves
 - A nest where you rest, save and respawn
 - Fish as food, and one more kind of AI: a rival dragon
 

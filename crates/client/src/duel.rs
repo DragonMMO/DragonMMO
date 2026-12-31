@@ -13,7 +13,7 @@ const GOES: f32 = 0.8;
 
 /// A word and what it is about.
 struct Word {
-    about: &'static str,
+    about: String,
     word: &'static str,
     since: f32,
     /// Seconds until it fades.
@@ -25,7 +25,7 @@ pub struct Duel {
     /// The bites that the player and the opponent took, and whether they gave up, as far as it has seen that.
     seen: [Option<(EntityId, u32, bool)>; 2],
     word: Option<Word>,
-    /// The player has looked at an opponent with the right button, and has dodged.
+    /// The player has looked at an opponent on purpose, and has dodged.
     looked: bool,
     dodged: bool,
     /// What it has read about these two in this fight.
@@ -43,23 +43,23 @@ impl Duel {
             _ => "IS GONE",
         };
         self.told = [false; 2];
-        self.word = Some(Word { about: "OPPONENT", word, since: 0.0, stays: 2.0 * STAYS });
+        self.word = Some(Word { about: "OPPONENT".into(), word, since: 0.0, stays: 2.0 * STAYS });
     }
 
     /// Says how to find an opponent that is outside of the picture, until the player has done that once, and how to
-    /// dodge while `flies` says that one can.
-    pub fn hint(&mut self, lost: bool, looks: bool, flies: bool) {
+    /// dodge while `flies` says that one can. `dodge` is what is written on the key for that.
+    pub fn hint(&mut self, lost: bool, looks: bool, flies: bool, dodge: Option<&str>) {
         self.looked |= looks;
-        let mut tell = |told: &mut bool, about: &'static str, word: &'static str| {
+        let mut tell = |told: &mut bool, about: String, word: &'static str| {
             if !*told && self.word.is_none() {
                 *told = true;
                 self.word = Some(Word { about, word, since: 0.0, stays: 3.0 * STAYS });
             }
         };
         if lost && !self.looked {
-            tell(&mut self.told[0], "HOLD THE RIGHT BUTTON", "LOOK AT IT");
-        } else if flies && !self.dodged {
-            tell(&mut self.told[1], "X WITH A OR D", "DODGE ITS BITE");
+            tell(&mut self.told[0], "HOLD LEFT ALT".into(), "LOOK AT IT");
+        } else if let Some(key) = dodge.filter(|_| flies && !self.dodged) {
+            tell(&mut self.told[1], format!("{key} WITH A OR D"), "DODGE ITS BITE");
         }
     }
 
@@ -101,7 +101,7 @@ impl Duel {
             }
             if dragon.fight.beaten && !beaten {
                 let (about, word) = [("YOU", "GIVE UP"), ("OPPONENT", "GIVES UP")][side];
-                self.word = Some(Word { about, word, since: 0.0, stays: 1.5 * STAYS });
+                self.word = Some(Word { about: about.into(), word, since: 0.0, stays: 1.5 * STAYS });
             }
         }
     }
@@ -122,7 +122,7 @@ impl Duel {
             text: text.into(),
         };
         // Twice, for a stronger shadow.
-        let both = [line(y, small, AMBER, word.about), line(y + 1.25 * small, large, WHITE, word.word)];
+        let both = [line(y, small, AMBER, &word.about), line(y + 1.25 * small, large, WHITE, word.word)];
         [both.clone(), both].concat()
     }
 }

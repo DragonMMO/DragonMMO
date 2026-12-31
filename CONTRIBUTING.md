@@ -77,7 +77,7 @@ F1 shows all keys. These help most while you work:
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
 | F2 | Low, Medium, High |
-| P, and 1 to 8 | Free camera, and places on the island |
+| P | Free camera, to get to any place on the island |
 | [ and ], T and G | Age, and hour of the day |
 
 ## Tools
@@ -110,4 +110,4 @@ cargo run --release -p trainer -- exam
 
 The first line takes 20 minutes on a fast processor and writes `assets/data/flight.mind`. It goes on from `crates/trainer/progress.bin`, so keep that file: without it they start as beginners. The second one prints how well they fly.
 
-The key poses need no training. They are in `assets/data/poses.ron`, and the five posed dragons at the lookout (key 7) in `assets/data/lookout.ron`. F5 reads both again.
+The key poses need no training. They are in `assets/data/poses.ron`, and the five posed dragons at the lookout in `assets/data/lookout.ron`. F5 reads both again, and `tools shots <folder> lookout` takes a picture of them.

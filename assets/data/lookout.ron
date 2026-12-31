@@ -1,4 +1,4 @@
-// The family at the lookout (key 7). Each dragon holds the pose that is written here and breathes.
+// The family at the lookout. Each dragon holds the pose that is written here and breathes.
 // What the numbers mean: `Stance` in crates/rig/src/cast.rs. In the game, F5 reads this file again.
 [
     (

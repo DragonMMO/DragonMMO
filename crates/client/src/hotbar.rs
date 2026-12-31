@@ -1,13 +1,13 @@
-//! Ember & Sky. The two reserves belong to the dragon, independently of the six slots. A slot is dim if its action
-//! can't work now, fills up again after it was used, and gets an amber edge if it is worth it right here.
+//! Ember & Sky. The two reserves belong to the dragon, independently of the slots. A slot is dim if its action
+//! can't work now, fills up again after it was used, and gets an amber edge if it is worth it right here. All slots
+//! show their keys, also the empty ones, because those never change.
 use protocol::Dragon;
 use render::{Line, Sign, Tile};
-use winit::keyboard::KeyCode;
 
 use crate::abilities::{State, States};
 use crate::health::Health;
 use crate::hints::AMBER;
-use crate::keys::{ABILITIES, Ability, Button, Held};
+use crate::keys::{Ability, SLOTS};
 use crate::symbols;
 
 type Color = [f32; 4];
@@ -20,72 +20,35 @@ const FOOD: Color = [1.0, 0.70, 0.25, 1.0];
 const WATER: Color = [0.21, 0.74, 1.0, 1.0];
 const LOW: Color = [1.0, 0.098, 0.035, 1.0];
 
-/// What a slot is for.
-#[derive(Clone, Copy, PartialEq)]
-enum Action {
-    Of(Ability),
-    /// Only its painting exists so far.
-    Fireball,
-}
-
-/// What it shows: a place on the sheet of paintings, or a symbol on a colour until somebody paints it.
-#[derive(Clone, Copy)]
-enum Picture {
-    Painting(u8),
-    Symbol(&'static str, Color),
-}
-
-const SLOTS: usize = 6;
-/// The other slots are empty.
-const ACTIONS: [(Action, Picture); 5] = [
-    (Action::Of(Ability::Fire), Picture::Painting(0)),
-    (Action::Fireball, Picture::Painting(1)),
-    (Action::Of(Ability::Catch), Picture::Painting(2)),
-    (Action::Of(Ability::Bite), Picture::Symbol(symbols::BITE, [0.13, 0.010, 0.006, 1.0])),
-    (Action::Of(Ability::Dodge), Picture::Symbol(symbols::DODGE, [0.008, 0.050, 0.095, 1.0])),
-];
-
-impl Action {
-    /// What is written on its key, and how wide that is.
-    fn key(self) -> (&'static str, f32) {
-        let on = |(own, _): &&(Ability, Button)| self == Self::Of(*own);
-        match ABILITIES.iter().find(on) {
-            Some((_, Button::Key(_, text))) => (text, 1.54),
-            Some((_, Button::Left)) => ("LMB", 2.68),
-            None => ("RMB", 2.68),
-        }
-    }
-
-    fn state(self, me: &Dragon, states: &States) -> State {
-        let state = ABILITIES.iter().zip(states).find(|((own, _), _)| self == Self::Of(*own)).map(|(_, state)| *state);
-        match (self, state) {
-            // The charge of both is above the slots.
-            (Self::Of(Ability::Fire), Some(state)) => State { full: 1.0, ..state },
-            // The key works everywhere, and sheep far away have a symbol of their own.
-            (Self::Of(Ability::Catch), Some(state)) => State { can: true, ..state },
-            (_, Some(state)) => state,
-            (_, None) => State { can: !me.recharging, on: false, calls: false, full: 1.0 },
-        }
-    }
-
-    fn name(self, me: &Dragon, carrying: bool) -> &'static str {
+impl Ability {
+    /// Column on the ability sheet. The unused grab painting occupies column 2.
+    fn painting(self) -> u8 {
         match self {
-            Self::Of(Ability::Fire) | Self::Fireball if me.recharging => "Recharging",
-            Self::Of(Ability::Fire) => "Fire breath",
+            Self::Fire => 0,
+            Self::Fireball => 1,
+            Self::Bite => 3,
+            Self::Dodge => 4,
+            Self::Roar => 5,
+        }
+    }
+
+    fn name(self, me: &Dragon) -> &'static str {
+        match self {
+            Self::Fire | Self::Fireball if me.recharging => "Recharging",
+            Self::Fire => "Fire breath",
             Self::Fireball => "Fireball",
-            Self::Of(Ability::Catch) if carrying => "Eat",
-            Self::Of(Ability::Catch) if me.pool.is_some() => "Hold to drink",
-            Self::Of(Ability::Catch) => "Hold to grab",
-            Self::Of(Ability::Bite) => "Bite",
-            Self::Of(Ability::Dodge) => "Dodge with A or D",
-            Self::Of(_) => "",
+            Self::Bite => "Bite",
+            Self::Dodge => "Dodge with A or D",
+            Self::Roar => "Roar",
         }
     }
 }
 
 /// Coordinates in slot widths, relative to the centre of the row.
 const GAP: f32 = 0.127;
-const HALF: f32 = 3.0 + 2.0 * GAP + 0.5 * (GAP + 0.21);
+/// Between the two halves, on top of that.
+const APART: f32 = 0.21;
+const HALF: f32 = 0.5 * (SLOTS.len() as f32 * (1.0 + GAP) + APART);
 const DIAL: f32 = HALF + 0.76;
 const TOP: f32 = -0.5 - 0.18 - 0.21;
 /// Centre of the scales, above the two meters. Keep their space free when they fade.
@@ -102,7 +65,18 @@ pub struct Hotbar {
     pub top: f32,
     health: Health,
     /// How much each slot calls for its key.
-    calls: [f32; ACTIONS.len()],
+    calls: [f32; SLOTS.len()],
+}
+
+/// How wide a slot is on a screen of so many pixels. All else on the bar follows from it.
+fn side([width, height]: [f32; 2]) -> f32 {
+    (height / 18.0).max(36.0).min(width / 12.0).min(height / 5.0).floor()
+}
+
+/// Where the middle of a slot is.
+fn across(i: usize) -> f32 {
+    let from_middle = i as f32 - 0.5 * (SLOTS.len() - 1) as f32;
+    from_middle * (1.0 + GAP) + 0.5 * APART * from_middle.signum()
 }
 
 fn square([x, y]: [f32; 2], side: f32) -> [f32; 4] {
@@ -141,12 +115,10 @@ impl Hotbar {
         self.tiles.push(Tile::plate(area, radius, DARK));
     }
 
-    fn slot(&mut self, at: [f32; 2], side: f32, i: usize, state: State) {
-        let size = (side * 0.224).round().max(11.0).min(side * 0.26);
+    fn slot(&mut self, at: [f32; 2], side: f32, ability: Ability, state: State, calls: f32) {
         let edge = (side * 0.018).max(1.0);
         let radius = side * 0.072;
         let area = square(at, side);
-        let calls = self.calls[i];
         if calls > 0.0 {
             let [r, g, b] = AMBER;
             self.tiles.push(Tile::plate(expand(area, edge * 4.5), radius + edge * 4.5, [r, g, b, 0.9 * calls]));
@@ -154,29 +126,22 @@ impl Hotbar {
         self.frame(area, radius, if state.on { IVORY } else { GOLD }, edge);
         let light = if state.can { 1.0 } else { 0.24 };
         let inner = expand(area, -edge);
-        let (action, picture) = ACTIONS[i];
-        match picture {
-            Picture::Painting(cell) => self.tiles.push(Tile::icon(inner, radius - edge, [cell, 0], [light, light, light, 1.0])),
-            Picture::Symbol(path, [r, g, b, _]) => {
-                // Lighter in the middle, as the paintings are.
-                self.tiles.push(Tile::plate(inner, radius - edge, [r * light, g * light, b * light, 1.0]));
-                let glow = [r, g, b].map(|part| 2.2 * light * part);
-                self.tiles.push(Tile::plate(square(at, side * 0.80), side * 0.40, [glow[0], glow[1], glow[2], 0.55]));
-                self.symbol([at[0], at[1] - 0.06 * side], side * 0.66, path, IVORY.map(|part| part * light.max(0.4)));
-            }
-        }
-        // What still has to rest is dark, from the top.
-        if state.full < 1.0 {
+        self.tiles.push(Tile::icon(inner, radius - edge, [ability.painting(), 0], [light, light, light, 1.0]));
+        // What still has to rest is dark, from the top. The bar above says how much fire is left.
+        if state.full < 1.0 && ability != Ability::Fire {
             let [x, y, w, h] = inner;
             self.tiles.push(Tile::plate([x, y, w, (h * (1.0 - state.full.max(0.0))).round()], 0.0, [0.0, 0.0, 0.0, 0.68]));
         }
-        let (key, letters) = action.key();
-        let wide = (size * letters).round().min(side);
+    }
+
+    /// The key of a slot, in its lower left corner.
+    fn key(&mut self, [left, top, side, _]: [f32; 4], key: &str, on: bool) {
+        let [plate, letters] = if on { [IVORY, DARK] } else { [DARK, IVORY] };
+        let size = (side * 0.224).round().max(11.0).min(side * 0.26);
+        let wide = (size * if key.len() > 1 { 2.68 } else { 1.54 }).round().min(side);
         let high = (size * 1.36).round();
-        let [left, top, ..] = area;
-        let badge = [left, top + side - high, wide, high];
-        self.tiles.push(Tile::plate(badge, radius * 0.85, if state.on { IVORY } else { DARK }));
-        self.label([left + wide * 0.5, top + side - high * 0.5], size, key, if state.on { DARK } else { IVORY });
+        self.tiles.push(Tile::plate([left, top + side - high, wide, high], side * 0.061, plate));
+        self.label([left + wide * 0.5, top + side - high * 0.5], size, key, letters);
     }
 
     fn dial(&mut self, at: [f32; 2], side: f32, value: f32, icon: &'static str, color: Color) {
@@ -248,21 +213,21 @@ impl Hotbar {
         // Only in a fight, or while something hurts.
         let life = dragon.map(|(me, _)| &me.fight).filter(|fight| fight.life < 0.995 || fight.foe.is_some());
         self.health.follow(life.map(|fight| fight.life), seconds);
-        for (calls, (action, _)) in self.calls.iter_mut().zip(ACTIONS) {
-            let on = dragon.map(|(me, states)| action.state(me, states)).is_some_and(|state| state.calls && state.can);
+        for (i, calls) in self.calls.iter_mut().enumerate() {
+            let on = dragon.and_then(|(_, states)| states[i]).is_some_and(|(_, state)| state.calls && state.can);
             *calls = (*calls + if on { seconds } else { -seconds } / 0.12).clamp(0.0, 1.0);
         }
     }
 
     /// Hidden alongside the world markers when using the free camera.
-    pub fn draw(&mut self, screen: [f32; 2], dragon: Option<&(&Dragon, States)>, keys: &Held, cursor: Option<[f32; 2]>, carrying: bool) {
+    pub fn draw(&mut self, screen: [f32; 2], dragon: Option<&(&Dragon, States)>, cursor: Option<[f32; 2]>) {
         self.tiles.clear();
         self.signs.clear();
         self.lines.clear();
         self.top = screen[1];
         let Some((me, states)) = dragon else { return };
         let [width, height] = screen;
-        let s = (height / 10.8).max(44.0).min(width / 9.7).min(height / 5.0).floor();
+        let s = side(screen);
         if s < 20.0 {
             return;
         }
@@ -273,20 +238,21 @@ impl Hotbar {
         self.scales(at(0.0, HEALTH), s);
         self.top = at(0.0, HEALTH - 0.35)[1] - 3.0;
         let mut hover = None;
-        for i in 0..SLOTS {
-            let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
-            let centre = at(dx, 0.0);
-            let Some((action, _)) = ACTIONS.get(i) else {
-                self.frame(square(centre, s), s * 0.072, [0.26, 0.19, 0.10, 0.85], (s * 0.018).max(1.0));
-                continue;
+        for (i, (slot, (_, key))) in states.iter().zip(SLOTS).enumerate() {
+            let centre = at(across(i), 0.0);
+            let area = square(centre, s);
+            let on = if let Some((ability, mut state)) = *slot {
+                if over(centre, 0.5, 0.5) {
+                    hover = Some(ability.name(me));
+                    state.on = true;
+                }
+                self.slot(centre, s, ability, state, self.calls[i]);
+                state.on
+            } else {
+                self.frame(area, s * 0.072, [0.26, 0.19, 0.10, 0.85], (s * 0.018).max(1.0));
+                false
             };
-            let mut state = action.state(me, states);
-            state.on |= *action == Action::Of(Ability::Catch) && keys.down(KeyCode::KeyE);
-            if over(centre, 0.5, 0.5) {
-                hover = Some(action.name(me, carrying));
-                state.on = true;
-            }
-            self.slot(centre, s, i, state);
+            self.key(area, key, on);
         }
         self.symbol([x, y], s * 0.17, symbols::DIAMOND, IVORY);
         for (sign, dial, amount, icon, tint, name, reserve) in [
@@ -319,46 +285,53 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::abilities::states;
     use crate::game::Game;
+    use crate::keys::{MOVES, Moves};
 
     fn game() -> Game {
         Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
     }
 
+    const KEYS: [&str; 8] = ["LMB", "RMB", "Q", "R", "1", "2", "3", "4"];
+
+    fn texts(bar: &Hotbar) -> Vec<&str> {
+        bar.lines.iter().map(|line| line.text.as_str()).collect()
+    }
+
     #[test]
-    fn five_actions_an_empty_slot_four_resources_and_a_clear_free_camera() {
+    fn five_moves_three_empty_slots_four_resources_and_a_clear_free_camera() {
         let mut game = game();
         let shown = game.pass(0.1);
         let me = game.me(&shown).unwrap();
-        let me = Some((me, crate::abilities::states(me, &shown, None, 1.0)));
+        let me = Some((me, states(me, &shown, &MOVES, None, 1.0)));
         let me = me.as_ref();
         let mut bar = Hotbar::default();
-        let keys = Held::default();
         for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
-            bar.draw(size, me, &keys, None, false);
-            assert_eq!(bar.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), ["LMB", "RMB", "E", "F", "X"]);
-            assert_eq!(bar.signs.len(), 7);
+            bar.draw(size, me, None);
+            assert_eq!(texts(&bar), KEYS);
+            assert_eq!(bar.signs.len(), 5);
             let flame = bar.signs.iter().find(|s| s.path == symbols::FLAME).unwrap();
             let centre = flame.at[1] + 0.5 * flame.size;
-            let side = (size[1] / 10.8_f32).max(44.0).min(size[0] / 9.7).floor();
+            let side = side(size);
             let slot_top = (1.0 - BOTTOM) * size[1] - side;
             assert!((slot_top - centre - 0.39 * side).abs() < 2.0);
             for sign in &bar.signs {
                 assert!((0..2).all(|i| sign.at[i] > 0.0 && sign.at[i] + sign.size < size[i]));
             }
-            for (i, name) in ["Fire breath", "Fireball", "Hold to grab", "Bite", "Dodge with A or D", ""].iter().enumerate() {
-                let dx = (i as f32 - 2.5) * (1.0 + GAP) + if i < 3 { -0.105 } else { 0.105 };
-                let cursor = [size[0] * 0.5 + side * dx, slot_top + 0.5 * side];
-                bar.draw(size, me, &keys, Some(cursor), false);
-                assert_eq!(bar.lines.get(5).map_or("", |line| line.text.as_str()), *name);
+            let names = ["Dodge with A or D", "Fire breath", "Bite", "Roar", "Fireball", "", "", ""];
+            for (i, name) in names.iter().enumerate() {
+                let cursor = [size[0] * 0.5 + side * across(i), slot_top + 0.5 * side];
+                bar.draw(size, me, Some(cursor));
+                assert_eq!(bar.lines.get(8).map_or("", |line| line.text.as_str()), *name);
             }
             let food = bar.signs.iter().find(|s| s.path == symbols::MEAT).unwrap();
-            bar.draw(size, me, &keys, Some(food.at.map(|p| p + food.size * 0.5)), false);
+            bar.draw(size, me, Some(food.at.map(|p| p + food.size * 0.5)));
             assert_eq!(bar.lines.last().unwrap().text, "Food");
             let water = bar.signs.iter().find(|s| s.path == symbols::DROP).unwrap();
-            bar.draw(size, me, &keys, Some(water.at.map(|p| p + water.size * 0.5)), false);
+            bar.draw(size, me, Some(water.at.map(|p| p + water.size * 0.5)));
             assert_eq!(bar.lines.last().unwrap().text, "Water");
-            bar.draw(size, None, &keys, None, false);
+            bar.draw(size, None, None);
             assert!(bar.tiles.is_empty() && bar.lines.is_empty() && bar.signs.is_empty());
         }
     }
@@ -368,14 +341,14 @@ mod tests {
         let mut game = game();
         let shown = game.pass(0.1);
         let mut me = game.me(&shown).unwrap().clone();
-        let moves = crate::abilities::states(&me, &shown, None, 1.0);
+        let moves = states(&me, &shown, &MOVES, None, 1.0);
         for size in [[320.0, 240.0], [1280.0, 720.0], [1920.0, 1080.0], [3840.0, 2160.0]] {
             let mut bar = Hotbar::default();
             let mut draw = |life, dt| {
                 me.fight.life = life;
                 let player = (&me, moves);
                 bar.follow(Some(&player), dt);
-                bar.draw(size, Some(&player), &Held::default(), None, false);
+                bar.draw(size, Some(&player), None);
                 let heart = bar.signs.iter().find(|sign| sign.path == symbols::HEART);
                 if let Some(heart) = heart {
                     assert!(heart.at[1] > bar.top && heart.at[1] + heart.size < bar.lines[0].at[1]);
@@ -387,6 +360,32 @@ mod tests {
             assert_eq!(draw(0.65, 0.2), (hidden.0 + 10, true, hidden.2, hidden.3));
             assert_eq!(draw(1.0, 0.7), hidden);
         }
+    }
+
+    #[test]
+    fn slots_keep_their_keys_when_moves_change_places() {
+        let mut game = game();
+        let shown = game.pass(0.1);
+        let me = game.me(&shown).unwrap();
+        let mut bar = Hotbar::default();
+        let screen = [1920.0, 1080.0];
+        let mut check = |moves: &Moves, i: usize, name: Option<&str>| {
+            let cursor = [960.0 + side(screen) * across(i), (1.0 - BOTTOM) * screen[1] - side(screen) * 0.5];
+            bar.draw(screen, Some(&(me, states(me, &shown, moves, None, 1.0))), Some(cursor));
+            assert_eq!(&texts(&bar)[..KEYS.len()], KEYS);
+            assert_eq!(bar.lines.get(KEYS.len()).map(|line| line.text.as_str()), name);
+            for (line, slot) in bar.lines.iter().zip(moves) {
+                if slot.is_none() {
+                    assert_eq!(line.color, IVORY);
+                }
+            }
+        };
+        let mut moves = MOVES;
+        check(&moves, 2, Some("Bite"));
+        moves.swap(2, 7);
+        check(&moves, 2, None);
+        check(&moves, 7, Some("Bite"));
+        check(&[None; SLOTS.len()], 7, None);
     }
 
     #[test]
@@ -418,10 +417,10 @@ mod tests {
             if i < 158 {
                 continue;
             }
-            let me = me.map(|me| (me, crate::abilities::states(me, &shown, None, 1.0)));
+            let me = me.map(|me| (me, states(me, &shown, &MOVES, None, 1.0)));
             // Show a fresh bite and a partly filled scale in the preview.
             bar.health.follow(Some(if i < 190 { 0.8 } else { 0.65 }), 1.0 / 60.0);
-            bar.draw(size.map(|n| n as f32), me.as_ref(), &Held::default(), None, false);
+            bar.draw(size.map(|n| n as f32), me.as_ref(), None);
             let frame = Frame {
                 camera,
                 hour: 11.0,

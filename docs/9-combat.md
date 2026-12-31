@@ -27,13 +27,13 @@ So the physics would have fit. The first three reasons count more.
 
 | Attack | Damage | How it works |
 |---|---|---|
-| **Bite**, F | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
-| **Fire breath**, left button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. Water puts out the flames |
+| **Bite**, Q | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
+| **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. Water puts out the flames |
 
 - **Everybody has 100 health**, large or small.
 - **Weight counts, within limits.** A bite does the square root of the ratio of both weights, but at least 0.4 times and at most 2.5 times its damage. So three bites to the body are enough for an adult to beat a hatchling, and a hatchling needs 17 to beat an adult.
 - **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5.
-- **The dodge**, X, is a hard wingbeat to where A, D, Space or Ctrl point. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
+- **Dodge** with the left mouse button. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
 - **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
 - **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
@@ -45,7 +45,7 @@ All numbers are in `assets/data/combat.ron`, and F5 reads them again.
 
 An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire yet. How it thinks is in `assets/data/minds.ron`.
 
-`O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and the right button looks there.
+`O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
 ### What fights look like in numbers
 
@@ -85,8 +85,8 @@ Suggestions, in this order. None of them is decided.
 | Should a hatchling be able to beat an adult? | Not now. Raising `limits` and lowering `weight` changes that |
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
-| Which keys for claws and tail? | The middle button and Q, if dropping prey moves. The hotbar has one free slot |
-| Should the bite be on a mouse button? | It is on F, because fire breath and the coming fireball have both. All keys are in `keys.rs` |
+| Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |
+| Why put dodge on the left mouse button? | It leaves the fingers on A and D free to choose the direction. The moves in their slots are in `keys.rs` |
 | How much harm does a fireball do? | Only its place on the hotbar exists. Like all attacks it needs a damage, a reach and a cooldown |
 
 ## Where it is
@@ -98,5 +98,5 @@ Suggestions, in this order. None of them is decided.
 | Minds of opponents | `sim/src/minds.rs`, `assets/data/minds.ron` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
-| What works right now, and the slots that show it | `abilities.rs` and `hotbar.rs` in `client/src` |
+| Keys, moves in their slots, what works right now, and how that looks | `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
 | Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `flight/tests/strike.rs` |
