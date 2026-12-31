@@ -428,6 +428,7 @@ mod tests {
                 weather: &game.weather,
                 dragons: &dragons,
                 sheep: &[],
+                deer: &[],
                 trout: &[],
                 fires: &[],
                 burns: None,

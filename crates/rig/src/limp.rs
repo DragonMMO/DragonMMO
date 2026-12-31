@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 
 use dragon_core::glam::{Quat, Vec3};
 use dragon_core::{lerp, smoothstep};
-use protocol::sheep::{MIDDLE, Sheep};
+use protocol::sheep::Sheep;
 
 use crate::Spring;
 use crate::sheep::{Form, NECK, Placed, Rig, waver};
@@ -119,6 +119,7 @@ impl Rig {
         for i in 0..8 {
             down[i] = lerp(HANGS[i], LIVES[i], lives).to_radians();
             if i >= NECK {
+                down[i] += form.higher[i];
                 let share = [0.25, 0.5, 0.8, 1.0][i - NECK];
                 down[i] += share * (0.8 * neck[0] + 0.16 * wild * kick(1));
                 right[i] = share * (0.7 * neck[1] + 0.35 * wild * kick(3));
@@ -132,7 +133,7 @@ impl Rig {
             let straight = smoothstep(0.0, 0.18, own.gone);
             for i in 0..8 {
                 // Along the throat, as far as the neck of a sheep gets straight.
-                let along = [0.0, 0.0, 0.0, 0.0, 28.0, 36.0, 40.0, -30.0f32][i].to_radians();
+                let along = [0.0, 0.0, 0.0, 0.0, 28.0, 36.0, 40.0, -30.0f32][i].to_radians() + if i >= NECK { form.higher[i] } else { 0.0 };
                 (down[i], right[i]) = (lerp(down[i], along, straight), lerp(right[i], 0.0, straight));
             }
         }
@@ -178,7 +179,7 @@ impl Rig {
             placed[i] = Placed { turn, at };
         }
         if own.gone > 0.0 {
-            let axis = Vec3::Y * (MIDDLE * size);
+            let axis = Vec3::Y * form.middle;
             // A leg goes in with its hip.
             for leg in &self.legs {
                 let hip = placed[leg[0]].at;

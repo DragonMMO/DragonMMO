@@ -13,8 +13,8 @@ const HELP: [&[&str]; 2] = [
     &[
         "Mouse\twhere to go (click to start, Esc to stop)",
         "Left Alt\tlook around, or at your opponent, and fly on as before",
-        "E in the air\thold and fly low over a sheep to grab it, keep holding to eat it, release to carry it",
-        "E with a sheep\thold to eat it, tap to drop it or to toss it up",
+        "E in the air\thold and fly low over a sheep or a deer to grab it, keep holding to eat it, release to carry it",
+        "E with a catch\thold to eat it, tap to drop it or to toss it up",
         "E at a lake or river\thold to drink",
         "Moves, in the slots of the bar",
     ],

@@ -2,7 +2,7 @@
 
 *Updated on 31 December 2026*
 
-**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges and fire. Growing is not built, and most of its design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges and fire. Growing is not built, and most of its design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -43,7 +43,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about two minutes (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, flocks of sheep, trout, hunger and hunting exist |
+| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, flocks of sheep, herds of deer, trout, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps

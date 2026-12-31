@@ -14,7 +14,7 @@ use flight::anatomy::GRAVITY;
 use flight::grasp::{AIR, throw};
 use flight::pilot::unit;
 use flight::{Anatomy, Around, Dragon, Limb, Mode, Prey, Style};
-use protocol::sheep::{Doing, Kind, MIDDLE, THICK};
+use protocol::sheep::{Doing, Kind};
 use serde::{Deserialize, Serialize};
 
 use crate::breath::{Breath, OPEN};
@@ -49,6 +49,7 @@ pub struct Hunting {
     pub ram: f32,
     pub ewe: f32,
     pub lamb: f32,
+    pub deer: f32,
     pub struggles: f32,
     pub deadly: f32,
     pub roasts: f32,
@@ -62,6 +63,7 @@ impl Hunting {
             Kind::Ram => self.ram,
             Kind::Ewe => self.ewe,
             Kind::Lamb => self.lamb,
+            Kind::Deer => self.deer,
         }
     }
 }
@@ -205,7 +207,7 @@ impl Sheep {
     /// From between its feet to the middle of its trunk.
     fn above(&self) -> DVec3 {
         let turn = self.loose.as_ref().map_or(Quat::IDENTITY, |loose| loose.turn);
-        (turn * Vec3::Y * (MIDDLE * self.size())).as_dvec3()
+        (turn * Vec3::Y * self.kind.middle()).as_dvec3()
     }
 
     pub fn middle(&self) -> DVec3 {
@@ -234,7 +236,7 @@ impl Sheep {
             at,
             velocity: self.moves(),
             falls: self.falls(),
-            thick: THICK * self.size(),
+            thick: self.kind.thick(),
             mass: hunting.weighs(self.kind),
             ground: if wet { Vec3::Y } else { land.island.normal(at.x, at.z) },
         }
@@ -244,7 +246,7 @@ impl Sheep {
     fn hang(&mut self, hunting: &Hunting, dragon: &Dragon, anatomy: &Anatomy) {
         let (size, dt) = (self.size(), TICK as f32);
         let before = self.middle();
-        let above = MIDDLE * size;
+        let above = self.kind.middle();
         let Some(loose) = &mut self.loose else { return };
         let Some((_, limb)) = loose.held else { return };
         let (at, turn) = dragon.hold(anatomy, limb);
@@ -256,7 +258,7 @@ impl Sheep {
         // It slides to where it hangs well, and on into the throat.
         let rest = match limb {
             Limb::Jaws => Vec3::Z * LONG * size * (1.0 * gone - 0.25 * turned),
-            _ => Vec3::NEG_Y * (0.8 * THICK * size),
+            _ => Vec3::NEG_Y * (0.8 * self.kind.thick()),
         };
         loose.off += (rest - loose.off) * (1.0 - (-7.0 * dt / anatomy.pace).exp());
         let middle = dragon.position + (at + turn * loose.off).as_dvec3();
@@ -294,7 +296,7 @@ impl Sheep {
         loose.velocity.y -= GRAVITY * dt;
         loose.velocity *= 1.0 - AIR * loose.velocity.length() * dt;
         p += (loose.velocity * dt).as_dvec3();
-        let thick = THICK * size;
+        let thick = self.kind.thick();
         if let Some((far, out)) = place.wall(p)
             && far < thick
         {
@@ -309,7 +311,7 @@ impl Sheep {
         let stands = (loose.turn * Vec3::Y).dot(up);
         let high = match water {
             Some(_) => 0.2 * thick,
-            None => lerp(thick, MIDDLE * size, stands.max(0.0).powi(2)),
+            None => lerp(thick, self.kind.middle(), stands.max(0.0).powi(2)),
         };
         if p.y < level + f64::from(high) {
             p.y = level + f64::from(high);
@@ -340,7 +342,7 @@ impl Sheep {
             loose.spin *= 1.0 - 0.3 * dt;
             loose.roll();
         }
-        self.position = p - (loose.turn * Vec3::Y * (MIDDLE * size)).as_dvec3();
+        self.position = p - (loose.turn * Vec3::Y * self.kind.middle()).as_dvec3();
     }
 }
 

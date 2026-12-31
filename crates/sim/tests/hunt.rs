@@ -7,7 +7,7 @@ use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
-use protocol::sheep::Doing;
+use protocol::sheep::{Doing, Kind};
 use protocol::{Command, Dragon, Limb, Mode, Order, Sheep, Snapshot, Steer};
 use sim::needs::Diet;
 use sim::sheep::Flock;
@@ -176,6 +176,39 @@ fn one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight() {
             assert_eq!(play.now.sheep.len(), count - 1);
             // The same press doesn't go for the next one.
             assert!(!play.me().hunts);
+        }
+    });
+}
+
+#[test]
+fn deer_are_caught_like_sheep_and_fill_more() {
+    let catch = |play: &mut Play| {
+        play.watch();
+        play.step(Some(Command::Hunt(true)));
+        let caught = play.until(40.0, "a catch", |play| play.held().is_some());
+        let (deer, limb) = play.held().map(|(deer, limb)| (deer.clone(), limb)).unwrap();
+        assert_eq!(deer.kind, Kind::Deer);
+        play.watches = None;
+        play.steer.aim = play.steer.aim.with_y(0.0).normalize().with_y(0.25).normalize();
+        let fed = play.me().fed;
+        play.until(12.0, "a meal", |play| play.sheep(deer.id).is_none());
+        println!("{:.0} kg: caught after {caught:.1} s with {limb:?}, fills {:.2}", play.me().mass, play.me().fed - fed);
+        (limb, play.me().fed - fed)
+    };
+    each(|mass| {
+        // From the air above an open meadow, because these players don't look out for trees.
+        let mut play = Play::with(mass, 170.0, 60.0, |flocks| vec![Flock { rams: 0, ewes: 0, lambs: 0, deer: 5, ..flocks[2].clone() }]);
+        play.steer.ahead = 1.0;
+        play.wait(0.5);
+        let (limb, fills) = catch(&mut play);
+        assert_ne!(limb, Limb::Jaws);
+        // More than the heaviest sheep, for whoever has room for it.
+        let numbers = Numbers::read(&assets().join("data")).unwrap();
+        let ram = numbers.hunting.ram * numbers.diet.raw / (numbers.diet.holds * mass);
+        assert!(fills > (1.1 * ram).min(0.6), "a ram fills {ram:.2}");
+        // On foot, wherever a herd lives.
+        for herd in (0..numbers.flocks.flocks.len()).filter(|&i| numbers.flocks.flocks[i].deer > 0) {
+            assert_eq!(catch(&mut Play::new(mass, herd, 24.0, 0.5)).0, Limb::Jaws);
         }
     });
 }

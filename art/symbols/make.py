@@ -96,10 +96,40 @@ def sheep():
     return [puffs(60, 42, 29, 20, 9, 0.62), *legs, solid(head)]
 
 
+def stroke(points, wide):
+    """A line that gets thinner from `wide[0]` to `wide[1]`, with a round start and end."""
+    left, right = [], []
+    for i, (x, y) in enumerate(points):
+        (ax, ay), (bx, by) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)]
+        long = math.hypot(bx - ax, by - ay)
+        half = (wide[0] + (wide[1] - wide[0]) * i / (len(points) - 1)) / 2
+        dx, dy = -(by - ay) / long * half, (bx - ax) / long * half
+        left.append((x + dx, y + dy))
+        right.append((x - dx, y - dy))
+    around = left + right[::-1]
+    middle = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    cmds = [("M", *middle(around[-1], around[0]))]
+    for a, b in zip(around, around[1:] + around[:1]):
+        cmds.append(("Q", *a, *middle(a, b)))
+    return solid(cmds)
+
+
+def deer():
+    """Its head from the front, because the horns that bend down and ahead tell it from a sheep."""
+    face = path("M 50 97 C 43 97 40 92 39.5 86 C 38 74 33 66 33 55 C 33 46 40 42 50 42 C 60 42 67 46 67 55 C 67 66 62 74 60.5 86 C 60 92 57 97 50 97")
+    ear = path("M 35 52 C 27 54 17 51 13 41 C 23 38 33 41 37 47")
+    horn = [(44, 45), (41, 32), (33, 20), (20, 16), (9, 24), (5, 38), (8, 52), (16, 60)]
+    tips = [[(30, 19), (30, 10), (34, 2)], [(16, 18), (12, 10), (12, 3)]]
+    half = [solid(ear), stroke(horn, (10, 5)), *(stroke(tip, (7, 3)) for tip in tips)]
+    other = [solid([(c, *(100 - v if i % 2 == 0 else v for i, v in enumerate(a))) for c, *a in cmds]) for cmds in half]
+    return [solid(face), *half, *other]
+
+
 SYMBOLS = [
     ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
     ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
     ("SHEEP", "", sheep()),
+    ("DEER", "", deer()),
     ("FLAME", "Element charge.", [solid(path(
         "M 41 95 C 10 84 8 55 25 36 Q 23 52 35 55 C 24 33 56 23 44 1 "
         "C 68 15 69 32 62 48 Q 77 41 76 24 C 102 58 84 89 58 95 "

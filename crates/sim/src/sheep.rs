@@ -1,4 +1,4 @@
-//! Sheep live in flocks. They graze, stay together, look up at dragons, and run from those that come too
+//! Sheep live in flocks, and deer in smaller ones just like them. They graze, stay together, look up at dragons, and run from those that come too
 //! close. What happens to one that a dragon catches is in [`crate::hunt`].
 
 use std::f32::consts::{PI, TAU};
@@ -35,9 +35,14 @@ pub struct Flock {
     /// Metres to the east and to the south.
     pub at: (f64, f64),
     pub roam: f64,
+    #[serde(default)]
     pub rams: u32,
+    #[serde(default)]
     pub ewes: u32,
+    #[serde(default)]
     pub lambs: u32,
+    #[serde(default)]
+    pub deer: u32,
 }
 
 /// The numbers in `assets/data/sheep.ron`.
@@ -210,14 +215,15 @@ fn appear(land: &Land, flocks: &Flocks, flock: u32, kind: Kind, wide: f64, taken
 pub(crate) fn settle(world: &mut World) {
     let (land, flocks) = (world.resource::<Land>().clone(), world.resource::<Flocks>().clone());
     for (number, flock) in (0..).zip(&flocks.flocks) {
-        let count = flock.rams + flock.ewes + flock.lambs;
+        let count = flock.rams + flock.ewes + flock.lambs + flock.deer;
         let wide = (f64::from(count).sqrt() * 4.5).min(flock.roam);
         let mut taken: Vec<DVec2> = Vec::new();
         for i in 0..count {
             let kind = match i {
                 i if i < flock.ewes => Kind::Ewe,
                 i if i < flock.ewes + flock.rams => Kind::Ram,
-                _ => Kind::Lamb,
+                i if i < flock.ewes + flock.rams + flock.lambs => Kind::Lamb,
+                _ => Kind::Deer,
             };
             // There may be no room for more.
             let new = appear(&land, &flocks, number, kind, wide, &taken, (number * 1000 + i) as i32);
@@ -250,7 +256,7 @@ pub(crate) fn restock(
         }
         let own = || all.iter().filter(|sheep| sheep.flock == number && sheep.loose.is_none());
         let has = |kind: Kind| own().filter(|sheep| sheep.kind == kind).count() as u32;
-        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams)];
+        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams), (Kind::Deer, flock.deer)];
         let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
         let taken: Vec<DVec2> = own().map(|sheep| sheep.position.xz()).collect();
         if let Some(sheep) = appear(&land, &flocks, number, kind, flock.roam, &taken, clock.tick as i32) {

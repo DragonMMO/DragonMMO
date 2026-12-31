@@ -88,7 +88,8 @@ fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
         let flock = &flocks().flocks[number];
         let first = sim.snapshot().sheep;
         let count = |kind| first.iter().filter(|sheep| sheep.kind == kind).count() as u32;
-        assert_eq!([count(Kind::Ram), count(Kind::Ewe), count(Kind::Lamb)], [flock.rams, flock.ewes, flock.lambs]);
+        let kinds = [Kind::Ram, Kind::Ewe, Kind::Lamb, Kind::Deer].map(count);
+        assert_eq!(kinds, [flock.rams, flock.ewes, flock.lambs, flock.deer]);
         let (mut grazing, mut seen) = (0, 0);
         for tick in 0..6 * 60 * 60 {
             sim.step(&[]);
@@ -202,6 +203,33 @@ fn a_chased_flock_stays_on_dry_ground() {
         assert!(inside * 50 < seen);
         assert!(fastest > 8.0 && fastest <= flocks().run + 0.01);
     });
+}
+
+#[test]
+fn a_save_from_before_there_were_deer_gets_them() {
+    let begin = |flocks: Flocks| {
+        let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).unwrap();
+        let mut numbers = Numbers::read(&assets().join("data")).unwrap();
+        numbers.hunting.returns = 2.0;
+        Simulation::new(land(), Reflexes(Arc::new(mind)), Numbers { flocks, ..numbers })
+    };
+    let all = flocks();
+    // The sheep come first in the list, so that they keep their numbers.
+    let old: Vec<_> = all.flocks.iter().take_while(|flock| flock.deer == 0).cloned().collect();
+    let deer: u32 = all.flocks.iter().skip(old.len()).map(|flock| flock.deer).sum();
+    let mut before = begin(Flocks { flocks: old, ..flocks() });
+    before.step(&[]);
+    let save = Save::from_bytes(&before.save().to_bytes()).unwrap();
+    let mut after = begin(all);
+    after.load(&save);
+    let sheep = before.snapshot().sheep;
+    assert_eq!(after.snapshot().sheep, sheep);
+    // Every herd gets one after the other.
+    (0..15 * 60).for_each(|_| after.step(&[]));
+    let now = after.snapshot().sheep;
+    let count = now.iter().filter(|sheep| sheep.kind == Kind::Deer).count();
+    assert_eq!((count, now.len()), (deer as usize, sheep.len() + deer as usize));
+    stands_well(&now, 0);
 }
 
 #[test]

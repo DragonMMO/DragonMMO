@@ -8,6 +8,7 @@ use std::sync::Arc;
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3};
+use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Frame, Renderer};
 use rig::{Motion, Rig};
@@ -788,10 +789,10 @@ fn record(simulation: &mut Simulation, scene: &Scene, turned: Quat, slow: f32) -
     }
 }
 
-/// The sheep near the camera, as the game draws them.
+/// The sheep and the deer near the camera, as the game draws them.
 #[allow(clippy::too_many_arguments)]
 fn flocks(
-    own: &rig::sheep::Rig,
+    own: &rig::sheep::Rigs,
     rig: &Rig,
     anatomy: &Anatomy,
     now: &Snapshot,
@@ -800,14 +801,15 @@ fn flocks(
     motions: &mut HashMap<EntityId, rig::sheep::Motion>,
     eye: DVec3,
     floor: impl Fn(DVec3) -> f64,
-) -> Vec<render::Animal> {
+) -> [Vec<render::Animal>; 2] {
     let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
-    let show = |sheep: &protocol::Sheep| {
+    let mut show = |sheep: &protocol::Sheep| {
         let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
         let held = limb.map(|limb| rig.hold(anatomy, bones, limb) - dragon.pose.hold(anatomy, limb).0);
-        shots::drawn(own.show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
+        shots::drawn(own.of(sheep.kind).show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
     };
-    near.map(show).collect()
+    let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
+    [sheep, deer].map(|all| all.into_iter().map(&mut show).collect())
 }
 
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
@@ -815,14 +817,20 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let weather: Weather = world::read_text("assets/data/weather.ron")?;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let rig = Rig::new(&skin.bones)?;
-    let sheep_rig = rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?;
+    let sheep_rig = rig::sheep::Rigs::load(Path::new("assets/models"))?;
     let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let numbers = Numbers::read(Path::new("assets/data"))?;
+    let mut numbers = Numbers::read(Path::new("assets/data"))?;
+    // The word "deer" lets it hunt those on the same open meadows, instead of sheep.
+    let deer = names.iter().any(|name| name == "deer");
+    numbers.flocks.flocks.retain(|flock| flock.deer == 0);
+    if deer {
+        numbers.flocks.flocks.iter_mut().for_each(|flock| (flock.rams, flock.ewes, flock.lambs, flock.deer) = (0, 0, 0, 5));
+    }
     let spray = numbers.spray.clone();
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
-    let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();
+    let names: Vec<_> = names.iter().filter(|name| !["reflexes", "deer"].contains(&name.as_str())).collect();
     let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), &scene, render::Quality::High.into())?;
     let anatomy = Anatomy::new(mass);
     let slow = anatomy.size.sqrt();
@@ -961,7 +969,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
             let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray);
-            let sheep = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
+            let [sheep, deer] = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
             let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
             let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
             let trout: Vec<_> = near
@@ -981,6 +989,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 weather: &weather,
                 dragons: &dragons,
                 sheep: &sheep,
+                deer: &deer,
                 trout: &trout,
                 fires: &fires,
                 burns: Some(&burns),

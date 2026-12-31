@@ -203,6 +203,13 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     assert!(hear(&shown, eye).is_empty());
     shown.time = 45.0;
     assert!(hear(&shown, eye + DVec3::Z * 160.0).is_empty());
+    // Deer have no voice yet, but one hears them eat.
+    for s in &mut shown.sheep {
+        s.kind = Kind::Deer;
+        s.doing = Doing::Graze;
+    }
+    shown.time = 60.0;
+    assert_eq!(hear(&shown, eye), [Cue::Graze]);
 }
 
 #[test]

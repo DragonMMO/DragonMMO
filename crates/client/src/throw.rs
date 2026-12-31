@@ -16,7 +16,7 @@ const FAR: f64 = 500.0;
 const SKY: f64 = 160.0;
 /// Radians from that way in which somebody counts.
 const NEAR: f32 = 0.25;
-/// Metres above the back of a dragon, and above the feet of a sheep.
+/// Metres above the back of a dragon, and above the feet of a sheep or a deer.
 const MIDDLE: f64 = 0.5;
 
 /// Whether something solid or water is at a place, or leaves.

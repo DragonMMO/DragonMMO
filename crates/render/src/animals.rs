@@ -1,5 +1,5 @@
-//! Animals: models with bones, one for all dragons, one for all sheep and one for all trout. The card moves its corners with
-//! their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
+//! Animals: models with bones, one each for all dragons, all sheep, all deer and all trout. The card moves its corners
+//! with their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
 //! sex by age.
 //!
 //! All that look the same are one draw, however many there are. Each view only gets those that it sees, and
@@ -37,11 +37,13 @@ const MOST: usize = 160;
 /// How far most of the surface of each simpler shape of a model is off, in metres.
 pub const DRAGON_OFF: [f32; 4] = [0.018, 0.048, 0.10, 0.18];
 pub const SHEEP_OFF: [f32; 3] = [0.010, 0.025, 0.069];
+/// These are a third of that off, but the thin legs and antlers of deer show it as much as a fleece does.
+pub const DEER_OFF: [f32; 3] = [0.010, 0.025, 0.069];
 pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
 /// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
 const PIXELS: [f32; 2] = [0.62, 0.68];
 
-/// A dragon, a sheep or a trout to draw.
+/// A dragon, a sheep, a deer or a trout to draw.
 #[derive(Clone, Debug)]
 pub struct Animal {
     /// Stays the same from frame to frame.

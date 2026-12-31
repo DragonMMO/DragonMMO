@@ -27,9 +27,9 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 |---|---|
 | Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Health and growing up by eating |
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and other dragons with a mind of their own |
-| Flocks of sheep that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail and what losing a fight costs |
+| Flocks of sheep and small herds of deer that graze, look up and run from dragons. Trout in the lake and the river that rise, jump and dart away | Claws, tail and what losing a fight costs |
 | A first try at fighting: call an opponent, bite, dodge, burn, and charge fireballs that burst | |
-| Hunger, hunting sheep, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
+| Hunger, hunting sheep and deer, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
 | Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
 | Fire breath that bends with the head, lights what is around it and leaves black smoke. It burns grass and the leaves of trees | |
 | Sound for movement, voice and places | |
@@ -69,7 +69,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/needs.rs` | Food and water work, growth is open |
 | Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
-| Animals and hunting | `art/sheep`, `art/trout`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
+| Animals and hunting | `art/sheep`, `art/deer`, `art/trout`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep and herds of deer live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
 | Rival dragons | `crates/sim/src/minds.rs`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
@@ -106,9 +106,9 @@ cargo run --release -p tools -- fetch
 cargo run --release
 ```
 
-Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes until it stays in place, A and D turn and fly to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon glides on, or stays in place once you have braked, and Shift makes it faster. Near a flock of sheep a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. Hold 1 to charge a fireball, and let go to throw it at what is right above your dragon in the picture. A longer charge makes a larger one. O calls an opponent. Press Q to bite, or left-click while holding A or D to dodge sideways. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
+Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes until it stays in place, A and D turn and fly to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon glides on, or stays in place once you have braked, and Shift makes it faster. Near a flock of sheep or a herd of deer a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep or a deer to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. Hold 1 to charge a fireball, and let go to throw it at what is right above your dragon in the picture. A longer charge makes a larger one. O calls an opponent. Press Q to bite, or left-click while holding A or D to dodge sideways. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
 
-**Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep to fill the first. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
+**Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep or deer to fill the first. A deer fills more. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 
 The first build takes a few minutes. After each `git pull`, do step 3 again: it gets only what has changed.
 
@@ -130,6 +130,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |
 | [Sheep model](art/sheep/README.md) | Files, poses and how to rebuild it |
+| [Deer model](art/deer/README.md) | Files, where it comes from and what the game does with it |
 | [Trout model](art/trout/README.md) | Files, where it comes from and how it moves |
 | [Credits](CREDITS.md) | Where every asset comes from, and libraries |
 

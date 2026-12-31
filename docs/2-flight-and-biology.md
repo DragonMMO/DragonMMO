@@ -151,7 +151,7 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 
 ### Hunger
 
-A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult, and less than half of one for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
+A belly holds 4.5% of the dragon's own weight. That is three sheep or two deer for an adult, and less than half a sheep for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
