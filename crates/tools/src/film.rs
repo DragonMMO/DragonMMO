@@ -244,6 +244,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let rig = Rig::new(&skin.bones)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
     let poses = world::read_text::<Poses>("assets/data/poses.ron")?.check()?;
+    let flocks: sim::Flocks = world::read_text("assets/data/sheep.ron")?;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     let names: Vec<_> = names.iter().filter(|name| *name != "reflexes").collect();
@@ -254,7 +255,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
         let land = Land { island: scene.island.clone(), trunks };
         let start = sim::Start { mass, place: "nest".into() };
-        let mut simulation = Simulation::new(land, weather.clone(), mind.clone(), poses.clone(), start);
+        let mut simulation = Simulation::new(land, weather.clone(), mind.clone(), poses.clone(), start, flocks.clone());
         let order = |command| Order { player: ME, command };
         let place = scene.island.place(scene_now.place).ok_or("no such place")?;
         let place = if scene_now.name == "swim" { deep(&scene.island, place, 2.5 * anatomy.size).ok_or("no deep water")? } else { place };
@@ -295,8 +296,16 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             eye.y = eye.y.max(scene.island.floor(eye + DVec3::Y * 5.0) + 0.4 * f64::from(anatomy.size));
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
-            let dragons = [render::Dragon { id: 1, at: pose.position, young: anatomy.young(), female: false, bones }];
-            renderer.draw(&Frame { camera, hour: snapshot.hour, time: snapshot.time, weather: &weather, dragons: &dragons, text: &[] });
+            let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, bones }];
+            renderer.draw(&Frame {
+                camera,
+                hour: snapshot.hour,
+                time: snapshot.time,
+                weather: &weather,
+                dragons: &dragons,
+                sheep: &[],
+                text: &[],
+            });
             if tick >= first && shown < count && tick - first >= shown * (ticks - first) / (count - 1) {
                 let (_, pixels) = renderer.picture();
                 let (left, top) = (shown % ACROSS * width, shown / ACROSS * height);

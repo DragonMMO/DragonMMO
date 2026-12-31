@@ -5,10 +5,10 @@ use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Steer, Style};
 use serde::{Deserialize, Serialize};
 
-use super::{Body, Clock, Id, NextId, Pilot, Simulation, Wish};
+use super::{Body, Clock, Id, NextId, Pilot, Sheep, Simulation, Wish};
 
 /// Raise it whenever [`Save`] changes.
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Save {
@@ -16,6 +16,7 @@ pub struct Save {
     clock: Clock,
     next: u64,
     dragons: Vec<Dragon>,
+    sheep: Vec<(EntityId, Sheep)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,7 +76,11 @@ impl Simulation {
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
-        Save { version: VERSION, clock: self.world.resource::<Clock>().clone(), next: self.world.resource::<NextId>().0, dragons }
+        let mut all = self.world.query::<(&Id, &Sheep)>();
+        let mut sheep: Vec<_> = all.iter(&self.world).map(|(id, sheep)| (id.0, sheep.clone())).collect();
+        sheep.sort_by_key(|(id, _)| *id);
+        let next = self.world.resource::<NextId>().0;
+        Save { version: VERSION, clock: self.world.resource::<Clock>().clone(), next, dragons, sheep }
     }
 
     /// Puts everything back as it was.
@@ -92,6 +97,9 @@ impl Simulation {
             if let Some(pilot) = dragon.pilot {
                 new.insert(Pilot(pilot));
             }
+        }
+        for (id, sheep) in &save.sheep {
+            self.world.spawn((Id(*id), sheep.clone()));
         }
     }
 }

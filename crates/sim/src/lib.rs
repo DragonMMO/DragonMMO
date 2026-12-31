@@ -5,6 +5,7 @@
 
 mod place;
 mod save;
+pub mod sheep;
 
 use std::sync::Arc;
 
@@ -21,6 +22,8 @@ use world::wind::Weather;
 
 use place::Place;
 pub use save::{Save, SaveError};
+pub use sheep::Flocks;
+use sheep::Sheep;
 
 /// The numbers in `assets/data/dragon.ron`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Resource)]
@@ -83,7 +86,7 @@ pub struct Simulation {
 }
 
 impl Simulation {
-    pub fn new(land: Land, weather: Weather, reflexes: Reflexes, poses: Poses, start: Start) -> Self {
+    pub fn new(land: Land, weather: Weather, reflexes: Reflexes, poses: Poses, start: Start, flocks: Flocks) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
         world.insert_resource(Clock { tick: 0, hour: weather.hour.into() });
@@ -91,17 +94,20 @@ impl Simulation {
         world.insert_resource(reflexes);
         world.insert_resource(Looks(poses));
         world.insert_resource(start);
+        world.insert_resource(flocks);
         world.insert_resource(NextId(1));
+        sheep::settle(&mut world);
         let mut schedule = Schedule::default();
-        schedule.add_systems((pass_time, fly).chain());
+        schedule.add_systems((pass_time, fly, sheep::graze).chain());
         Self { world, schedule }
     }
 
     /// Takes changed numbers from the data files.
-    pub fn tune(&mut self, weather: Weather, poses: Poses, start: Start) {
+    pub fn tune(&mut self, weather: Weather, poses: Poses, start: Start, flocks: Flocks) {
         self.world.insert_resource(Sky(weather));
         self.world.insert_resource(Looks(poses));
         self.world.insert_resource(start);
+        self.world.insert_resource(flocks);
     }
 
     /// Follows the orders and goes one tick on.
@@ -182,7 +188,10 @@ impl Simulation {
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons }
+        let mut all = self.world.query::<(&Id, &Sheep)>();
+        let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(|(id, sheep)| sheep.shown(id.0)).collect();
+        sheep.sort_by_key(|sheep| sheep.id);
+        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep }
     }
 }
 

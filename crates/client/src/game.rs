@@ -11,7 +11,7 @@ use protocol::{Command, Order, Snapshot, Steer};
 use render::Scene;
 use rig::cast::{Cast, Shown};
 use rig::{Motion, Rig};
-use sim::{Land, Reflexes, Save, Simulation, Start};
+use sim::{Flocks, Land, Reflexes, Save, Simulation, Start};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -37,17 +37,27 @@ pub struct Game {
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
+    sheep: rig::sheep::Rig,
+    /// What is left of the last picture of each sheep.
+    flocks: HashMap<EntityId, rig::sheep::Motion>,
     /// The family at the lookout.
     family: Cast,
     /// Milliseconds that the last ticks took.
     pub tick_time: f64,
 }
 
-fn numbers(assets: &Path) -> std::io::Result<(Weather, Poses, Start)> {
+fn numbers(assets: &Path) -> std::io::Result<(Weather, Poses, Start, Flocks)> {
     let data = assets.join("data");
     let poses: Poses = world::read_text(data.join("poses.ron"))?;
     let poses = poses.check().map_err(std::io::Error::other)?;
-    Ok((world::read_text(data.join("weather.ron"))?, poses, world::read_text(data.join("dragon.ron"))?))
+    let (weather, start) = (world::read_text(data.join("weather.ron"))?, world::read_text(data.join("dragon.ron"))?);
+    Ok((weather, poses, start, world::read_text(data.join("sheep.ron"))?))
+}
+
+/// As the renderer wants it.
+fn drawn(shown: Shown) -> render::Animal {
+    let Shown { id, at, young, female, bones } = shown;
+    render::Animal { id, at, young, female, bones }
 }
 
 fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
@@ -56,15 +66,16 @@ fn family(assets: &Path, island: &Island) -> std::io::Result<Cast> {
 
 impl Game {
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let (weather, poses, start) = numbers(assets)?;
+        let (weather, poses, start, flocks) = numbers(assets)?;
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(world::read_text(assets.join("data/nature.ron"))?);
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let family = family(assets, &island)?;
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
+        let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land, weather.clone(), mind, poses, start);
+        let mut simulation = Simulation::new(land, weather.clone(), mind, poses, start, flocks);
         let new = simulation.snapshot();
         let mut game = Self {
             assets: assets.into(),
@@ -79,6 +90,8 @@ impl Game {
             sent: None,
             rig,
             shown: HashMap::new(),
+            sheep,
+            flocks: HashMap::new(),
             family,
             tick_time: 0.0,
         };
@@ -129,7 +142,7 @@ impl Game {
     }
 
     /// The dragons to draw. The first number says how much time passed.
-    pub fn dragons(&mut self, seconds: f32, shown: &Snapshot) -> Vec<render::Dragon> {
+    pub fn dragons(&mut self, seconds: f32, shown: &Snapshot) -> Vec<render::Animal> {
         self.shown.retain(|id, _| shown.dragons.iter().any(|dragon| dragon.id == *id));
         let bones = |dragon: &protocol::Dragon| {
             let new = || (Anatomy::new(dragon.mass), Motion::default());
@@ -141,22 +154,33 @@ impl Game {
             let before = own.1.breathing().0;
             let bones = self.rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
-            render::Dragon { id: dragon.id.0, at: dragon.pose.position, young: own.0.young(), female: false, bones }
+            render::Animal { id: dragon.id.0, at: dragon.pose.position, young: own.0.young(), female: false, bones }
         };
         shown.dragons.iter().map(bones).collect()
     }
 
     /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
-    pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Dragon> {
-        let drawn = |Shown { id, at, young, female, bones }| render::Dragon { id, at, young, female, bones };
+    pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Animal> {
         self.family.show(&self.rig, eye, seconds).into_iter().map(drawn)
+    }
+
+    /// The sheep that are near enough to see.
+    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, eye: DVec3) -> Vec<render::Animal> {
+        let near: Vec<_> = shown.sheep.iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN).collect();
+        self.flocks.retain(|id, _| near.iter().any(|sheep| sheep.id == *id));
+        let island = &self.scene.island;
+        let show = |sheep: &protocol::Sheep| {
+            let motion = self.flocks.entry(sheep.id).or_default();
+            drawn(self.sheep.show(sheep, motion, seconds, |p| island.floor(p)))
+        };
+        near.into_iter().map(show).collect()
     }
 
     /// Reads the numbers in the data files again.
     pub fn reload(&mut self) -> std::io::Result<()> {
-        let (weather, poses, start) = numbers(&self.assets)?;
+        let (weather, poses, start, flocks) = numbers(&self.assets)?;
         self.family = family(&self.assets, &self.scene.island)?;
-        self.simulation.tune(weather.clone(), poses, start);
+        self.simulation.tune(weather.clone(), poses, start, flocks);
         self.weather = weather;
         Ok(())
     }

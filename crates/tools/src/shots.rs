@@ -1,15 +1,21 @@
 //! Pictures of places on the island, drawn without a window.
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
+use dragon_core::{EntityId, TICK};
+use flight::{Mind, Poses};
 use glam::DVec3;
+use protocol::Sheep;
 use render::{Camera, Frame, Renderer, Scene, Settings};
 use rig::Rig;
 use rig::cast::{Cast, Shown};
+use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
+use world::trunks::Trunks;
 use world::wind::Weather;
 
 use crate::picture;
@@ -45,10 +51,43 @@ fn spot(island: &Island, what: &str) -> Result<(Camera, Option<f32>), Box<dyn Er
     Ok((turned, numbers.get(5).map(|&hour| hour as f32)))
 }
 
-/// One of the family at the lookout, as the renderer wants it.
-fn drawn(shown: Shown) -> render::Dragon {
+/// One of the family at the lookout or of a flock, as the renderer wants it.
+fn drawn(shown: Shown) -> render::Animal {
     let Shown { id, at, young, female, bones } = shown;
-    render::Dragon { id, at, young, female, bones }
+    render::Animal { id, at, young, female, bones }
+}
+
+/// The sheep of the island, without a dragon that frightens them.
+struct Flocks {
+    simulation: Simulation,
+    rig: rig::sheep::Rig,
+    motions: HashMap<EntityId, rig::sheep::Motion>,
+}
+
+impl Flocks {
+    fn new(scene: &Scene, weather: &Weather) -> Result<Self, Box<dyn Error>> {
+        let data = Path::new("assets/data");
+        let land = Land { island: scene.island.clone(), trunks: Arc::new(Trunks::new(&scene.island, &scene.nature)) };
+        let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
+        let poses = world::read_text::<Poses>(data.join("poses.ron"))?.check()?;
+        let (start, flocks) = (world::read_text(data.join("dragon.ron"))?, world::read_text(data.join("sheep.ron"))?);
+        Ok(Self {
+            simulation: Simulation::new(land, weather.clone(), mind, poses, start, flocks),
+            rig: rig::sheep::Rig::new(&Skin::load("assets/models/sheep.skin")?)?,
+            motions: HashMap::new(),
+        })
+    }
+
+    /// One tick later.
+    fn show(&mut self, island: &Island, eye: DVec3) -> Vec<render::Animal> {
+        self.simulation.step(&[]);
+        let near = self.simulation.snapshot().sheep.into_iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN);
+        let show = |sheep: Sheep| {
+            let motion = self.motions.entry(sheep.id).or_default();
+            drawn(self.rig.show(&sheep, motion, TICK as f32, |p| island.floor(p)))
+        };
+        near.map(show).collect()
+    }
 }
 
 pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings) -> Result<(), Box<dyn Error>> {
@@ -58,6 +97,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
     let mut renderer = Renderer::for_pictures(size, Path::new("assets"), &scene, settings)?;
     println!("{}, ready after {:.1} s", renderer.card(), start.elapsed().as_secs_f32());
     let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
+    let mut flocks = Flocks::new(&scene, &weather)?;
     let mut cast = Cast::new(world::read_text("assets/data/lookout.ron")?, &scene.island);
     let mut time = 100.0;
     for what in spots {
@@ -68,7 +108,8 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             time += 1.0 / 60.0;
             let hour = hour.unwrap_or(weather.hour);
             let dragons: Vec<_> = cast.show(&rig, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
-            renderer.draw(&Frame { camera, hour, time, weather: &weather, dragons: &dragons, text: &[] });
+            let sheep = flocks.show(&scene.island, camera.eye);
+            renderer.draw(&Frame { camera, hour, time, weather: &weather, dragons: &dragons, sheep: &sheep, text: &[] });
         }
         let ([width, height], pixels) = renderer.picture();
         let path = folder.join(format!("{name}.png"));

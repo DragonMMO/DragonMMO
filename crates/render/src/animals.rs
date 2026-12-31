@@ -1,8 +1,10 @@
-//! Dragons: a model with bones. The card moves its corners with their bones in every frame, and blends
-//! the shapes and pictures of a hatchling and an adult of either sex by age.
+//! Animals: models with bones, one for all dragons and one for all sheep. The card moves its corners with
+//! their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
+//! sex by age.
 
 use std::collections::HashMap;
 use std::io;
+use std::ops::Range;
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
@@ -26,15 +28,18 @@ pub const SKIN: [Option<wgpu::VertexBufferLayout>; 2] = [
         attributes: &wgpu::vertex_attr_array![5 => Float32x3, 6 => Snorm16x2],
     }),
 ];
+/// So many are drawn of each kind.
 const MOST: usize = 64;
+/// Metres from the eye to where the next simpler shape begins, if the model has one.
+const SIMPLER: [f64; 3] = [16.0, 40.0, 110.0];
 
-/// A dragon to draw.
+/// A dragon or a sheep to draw.
 #[derive(Clone, Debug)]
-pub struct Dragon {
+pub struct Animal {
     /// Stays the same from frame to frame.
     pub id: u64,
     pub at: DVec3,
-    /// 1 for the shape of a hatchling, and 0 for that of an adult.
+    /// 1 for the shape of a hatchling or a lamb, and 0 for that of an adult.
     pub young: f32,
     pub female: bool,
     /// From the model at rest to metres around `at`, for each bone of the model.
@@ -49,32 +54,35 @@ struct Bone {
     before: [Vec4; 3],
 }
 
-struct Part {
-    material: usize,
-    indices: std::ops::Range<u32>,
+/// How one looks in this frame.
+struct Look {
+    young: f32,
+    female: bool,
+    level: usize,
 }
 
-pub struct Dragons {
+pub struct Animals {
     bones_each: usize,
     /// For males and for females.
     corners: [wgpu::Buffer; 2],
     young: wgpu::Buffer,
     indices: wgpu::Buffer,
-    parts: Vec<Part>,
-    /// Colour, normal and surface of each material: for males, females and hatchlings.
+    /// Indices of each material, for the full shape and for each simpler one.
+    levels: Vec<Vec<Range<u32>>>,
+    /// Colour, normal and surface of each material: for males, females and young ones.
     materials: Vec<[[Texture; 3]; 3]>,
     /// See [`world::skin::Material::pupils`].
     pupils: Vec<[f32; 2]>,
     bones: wgpu::Buffer,
-    /// How young each dragon of this frame is, and whether it is a female.
-    looks: Vec<(f32, bool)>,
+    looks: Vec<Look>,
     /// What the last frame showed, for motion.
     last: HashMap<u64, (DVec3, Vec<Affine3A>)>,
 }
 
-impl Dragons {
-    pub fn load(gpu: &Gpu, assets: &Path) -> io::Result<Self> {
-        let skin = Skin::load(assets.join("models/dragon.skin"))?;
+impl Animals {
+    /// `name` is that of the model.
+    pub fn load(gpu: &Gpu, assets: &Path, name: &str) -> io::Result<Self> {
+        let skin = Skin::load(assets.join("models").join(name).with_extension("skin"))?;
         let plain = |color: [u8; 4]| {
             let texture = gpu.texture("plain", [1, 1], wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureUsages::COPY_DST);
             gpu.upload(&texture.texture, 0, 0, [1, 1], &color);
@@ -98,38 +106,43 @@ impl Dragons {
         Ok(Self {
             bones_each: skin.bones.len(),
             corners: [
-                gpu.filled("dragon", &skin.corners, wgpu::BufferUsages::VERTEX),
-                gpu.filled("female dragon", &females, wgpu::BufferUsages::VERTEX),
+                gpu.filled(name, &skin.corners, wgpu::BufferUsages::VERTEX),
+                gpu.filled("females", &females, wgpu::BufferUsages::VERTEX),
             ],
-            young: gpu.filled("young dragon", &skin.young, wgpu::BufferUsages::VERTEX),
-            indices: gpu.filled("dragon", &skin.indices, wgpu::BufferUsages::INDEX),
-            parts: (skin.parts.iter())
-                .map(|part| Part { material: part.material as usize, indices: part.first..part.first + part.count })
+            young: gpu.filled("young ones", &skin.young, wgpu::BufferUsages::VERTEX),
+            indices: gpu.filled(name, &skin.indices, wgpu::BufferUsages::INDEX),
+            levels: (skin.parts.chunks(skin.materials.len().max(1)))
+                .map(|parts| {
+                    let of = |material: usize| parts.iter().find(|part| part.material as usize == material);
+                    (0..skin.materials.len()).map(|i| of(i).map_or(0..0, |part| part.first..part.first + part.count)).collect()
+                })
                 .collect(),
             materials,
             pupils: skin.materials.iter().map(|material| material.pupils).collect(),
-            bones: gpu.buffer("dragon bones", (MOST * skin.bones.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
+            bones: gpu.buffer("bones", (MOST * skin.bones.len() * size_of::<Bone>()) as u64, wgpu::BufferUsages::STORAGE),
             looks: Vec::new(),
             last: HashMap::new(),
         })
     }
 
-    /// Takes the dragons of this frame. Without `moving` they stood still since the last one.
-    pub fn show(&mut self, gpu: &Gpu, dragons: &[Dragon], eye: DVec3, moving: bool) {
-        let mut all = Vec::with_capacity(dragons.len() * self.bones_each);
+    /// Takes the ones of this frame. Without `moving` they stood still since the last one.
+    pub fn show(&mut self, gpu: &Gpu, animals: &[Animal], eye: DVec3, moving: bool) {
+        let mut all = Vec::with_capacity(animals.len().min(MOST) * self.bones_each);
         let mut seen = HashMap::new();
         self.looks.clear();
-        for dragon in dragons.iter().filter(|dragon| dragon.bones.len() == self.bones_each).take(MOST) {
+        for animal in animals.iter().filter(|animal| animal.bones.len() == self.bones_each).take(MOST) {
             let rows = |at: DVec3, bone: &Affine3A| {
                 let away = (at - eye).as_vec3() + Vec3::from(bone.translation);
                 let m = bone.matrix3;
                 [0, 1, 2].map(|i| Vec4::new(m.x_axis[i], m.y_axis[i], m.z_axis[i], away[i]))
             };
-            let old = self.last.get(&dragon.id).filter(|_| moving);
-            let (old_at, old_bones) = old.map_or((dragon.at, &dragon.bones), |(at, bones)| (*at, bones));
-            all.extend(dragon.bones.iter().zip(old_bones).map(|(now, old)| Bone { now: rows(dragon.at, now), before: rows(old_at, old) }));
-            seen.insert(dragon.id, (dragon.at, dragon.bones.clone()));
-            self.looks.push((dragon.young, dragon.female));
+            let old = self.last.get(&animal.id).filter(|_| moving);
+            let (old_at, old_bones) = old.map_or((animal.at, &animal.bones), |(at, bones)| (*at, bones));
+            all.extend(animal.bones.iter().zip(old_bones).map(|(now, old)| Bone { now: rows(animal.at, now), before: rows(old_at, old) }));
+            seen.insert(animal.id, (animal.at, animal.bones.clone()));
+            let far = animal.at.distance(eye);
+            let level = SIMPLER.iter().filter(|&&from| far > from).count().min(self.levels.len() - 1);
+            self.looks.push(Look { young: animal.young, female: animal.female, level });
         }
         self.last = seen;
         if !all.is_empty() {
@@ -151,19 +164,19 @@ impl Dragons {
         pass.set_vertex_buffer(1, self.young.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for sex in [false, true] {
-            let mut some = self.looks.iter().enumerate().filter(|(_, look)| look.1 == sex).peekable();
+            let mut some = self.looks.iter().enumerate().filter(|(_, look)| look.female == sex).peekable();
             if some.peek().is_none() {
                 continue;
             }
             pass.set_vertex_buffer(0, self.corners[usize::from(sex)].slice(..));
-            for part in &self.parts {
-                pass.set_bind_group(1, &groups[part.material][usize::from(sex)], &[]);
-                let [grown, young] = self.pupils[part.material];
-                for (i, &(age, _)) in some.clone() {
-                    pass.set_immediates(4, bytemuck::bytes_of(&[age, grown, young]));
+            for (material, groups) in groups.iter().enumerate() {
+                pass.set_bind_group(1, &groups[usize::from(sex)], &[]);
+                let [grown, young] = self.pupils[material];
+                for (i, look) in some.clone() {
+                    pass.set_immediates(4, bytemuck::bytes_of(&[look.young, grown, young]));
                     // The number of the instance is that of the first bone.
                     let first = (i * self.bones_each) as u32;
-                    pass.draw_indexed(part.indices.clone(), 0, first..first + 1);
+                    pass.draw_indexed(self.levels[look.level][material].clone(), 0, first..first + 1);
                 }
             }
         }

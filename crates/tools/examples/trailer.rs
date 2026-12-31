@@ -438,7 +438,7 @@ fn main() -> Result<()> {
                     player.body.velocity.length(),
                     pose.feet.map(|f| u32::from(f.down > 0.5)).iter().sum::<u32>(),
                 ));
-                dragons.push(render::Dragon {
+                dragons.push(render::Animal {
                     id: i as u64 + 1,
                     at: pose.position,
                     young: player.anatomy.young(),
@@ -483,7 +483,7 @@ fn main() -> Result<()> {
             if scout && take {
                 renderer.cut();
             }
-            let frame = Frame { camera, hour, time: 100. + f64::from(t), weather: &weather, dragons: &dragons, text: &[] };
+            let frame = Frame { camera, hour, time: 100. + f64::from(t), weather: &weather, dragons: &dragons, sheep: &[], text: &[] };
             for _ in 0..if scout && take {
                 20
             } else if tick == -before {

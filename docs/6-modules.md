@@ -10,6 +10,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 |---|---|---|---|
 | **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
+| **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, `sheep.ron`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
 | **Island and world data** | `crates/world`, `crates/tools/src/island`, `assets/island` | `Island` answers: height, floor, water, ground, named places | `cargo test --release -p world`, `tools island` |
 | **Plants, rocks and ground** | `rocks`, `flowers`, `twigs`, `textures` and `portraits` in `crates/tools/src`, `assets/models`, `assets/textures`, `nature.ron` | File formats in `world`, and the order of the list in `nature.ron` | `tools models`, `tools shots` |
 | **Rendering** | `crates/render` with its shaders | Gets a `Scene` once and a `Frame` for each picture. Knows nothing of the simulation | `cargo test --release -p render`, `tools shots`, `speed`, `pops` |
@@ -28,7 +29,7 @@ These need design as much as code. The homes are proposals.
 |---|---|---|---|
 | **Needs and growth** | `sim/src/needs.rs`, `assets/data/needs.ron` | Effort and mass from flight, water from the island | Which needs, how fast one grows, what starving does |
 | **Abilities and combat** | `sim/src/abilities.rs`, `abilities.ron` | Poses for bites and swipes, sounds, effects | Which abilities, how a fight in the air works |
-| **Animals** | `sim/src/animals.rs`, `animals.ron`, models in `art/`, so far [sheep](../art/sheep/README.md) | A model and a rig of their own, places to live | Which species, how clever they are |
+| **Fish and other animals** | A file of their own in `protocol`, `sim` and `rig`, like the sheep. Models in `art/` | A model and a rig of their own, places to live | Which species, how clever they are |
 | **Rival dragons** | `sim/src/rival.rs` | Only a mind that sends `Steer`. The body exists | What it wants, when it attacks |
 | **Nest, death and return** | `sim/src/nest.rs` | Saves, the nest cave | What dying costs |
 | **HUD, menus and guidance** | `client/src/ui/` | Drawing of shapes and pictures in `render`, which has only text now | How much to show at all |

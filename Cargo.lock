@@ -2165,6 +2165,7 @@ version = "0.1.0"
 dependencies = [
  "dragon_core",
  "flight",
+ "protocol",
  "serde",
  "world",
 ]

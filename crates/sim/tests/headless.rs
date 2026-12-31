@@ -55,7 +55,8 @@ fn begin(start: Start) -> Simulation {
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
     let poses = world::read_text(assets().join("data/poses.ron")).unwrap();
-    Simulation::new(land(), weather(), reflexes, poses, start)
+    let flocks = world::read_text(assets().join("data/sheep.ron")).unwrap();
+    Simulation::new(land(), weather(), reflexes, poses, start, flocks)
 }
 
 fn order(player: u32, command: Command) -> Order {

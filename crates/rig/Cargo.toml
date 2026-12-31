@@ -10,5 +10,6 @@ publish.workspace = true
 [dependencies]
 dragon_core.workspace = true
 flight.workspace = true
+protocol.workspace = true
 serde.workspace = true
 world.workspace = true

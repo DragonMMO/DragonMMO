@@ -12,7 +12,7 @@ use world::tile::Object;
 use world::wind::{Weather, sun};
 
 use crate::Settings;
-use crate::dragons::{Dragon, Dragons, SKIN};
+use crate::animals::{Animal, Animals, SKIN};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
@@ -92,7 +92,8 @@ pub struct Frame<'a> {
     /// Seconds that never start again.
     pub time: f64,
     pub weather: &'a Weather,
-    pub dragons: &'a [Dragon],
+    pub dragons: &'a [Animal],
+    pub sheep: &'a [Animal],
     pub text: &'a [Line],
 }
 
@@ -456,7 +457,8 @@ pub struct Renderer {
     grass_draws: wgpu::Buffer,
     grass_indices: wgpu::Buffer,
     bodies: wgpu::Buffer,
-    dragons: Dragons,
+    dragons: Animals,
+    sheep: Animals,
     hole: Texture,
     hole_area: wgpu::Buffer,
     /// Corner and side of the map of the hole.
@@ -609,7 +611,8 @@ impl Renderer {
         let island = &*scene.island;
         let land = Land::load(&gpu, assets, island, &scene.nature)?;
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
-        let dragons = Dragons::load(&gpu, assets)?;
+        let dragons = Animals::load(&gpu, assets, "dragon")?;
+        let sheep = Animals::load(&gpu, assets, "sheep")?;
 
         let object_count = island.objects.len() as u32;
         let room = u64::from(object_count + PLANTS);
@@ -741,6 +744,7 @@ impl Renderer {
             object_count,
             fixed,
             dragons,
+            sheep,
             hole,
             shadow_maps,
             shadow_layers,
@@ -1198,6 +1202,7 @@ impl Renderer {
             .collect();
         self.gpu.write(&self.bodies, &instances);
         self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some());
+        self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some());
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1398,11 +1403,13 @@ impl Renderer {
             }
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
-        let draw_dragons = |pass: &mut wgpu::RenderPass, program: &Draw, view: u32| {
+        let sheep_groups = self.sheep.groups(gpu, &programs.dragon);
+        let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: u32| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_immediates(0, bytemuck::bytes_of(&view));
             self.dragons.draw(pass, &dragon_groups);
+            self.sheep.draw(pass, &sheep_groups);
         };
 
         // Shadows.
@@ -1412,7 +1419,7 @@ impl Renderer {
             draw_nature(&mut pass, &programs.nature_shadow, i + 1);
             draw_far(&mut pass, &programs.far_trees_shadow, i + 1);
             draw_solids(&mut pass, &programs.solid_shadow, Some(i as u32));
-            draw_dragons(&mut pass, &programs.dragon_shadow, i as u32);
+            draw_animals(&mut pass, &programs.dragon_shadow, i as u32);
         }
         self.timers.mark(encoder, "shadows");
 
@@ -1422,7 +1429,7 @@ impl Renderer {
             let keep = Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store });
             let mut pass = begin(encoder, "surfaces", &colors, Some((&targets.depth.view, keep)));
             draw_solids(&mut pass, &programs.solid, None);
-            draw_dragons(&mut pass, &programs.dragon, 0);
+            draw_animals(&mut pass, &programs.dragon, 0);
             draw_nature(&mut pass, &programs.nature, 0);
             draw_far(&mut pass, &programs.far_trees, 0);
             draw_nature(&mut pass, &programs.nature_changing, CHANGING);

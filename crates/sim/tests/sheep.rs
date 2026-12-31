@@ -1,0 +1,225 @@
+//! Flocks of sheep without a window, on the real island.
+
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
+
+use dragon_core::PlayerId;
+use dragon_core::glam::{DVec2, DVec3, Vec3Swizzles};
+use flight::Mind;
+use flight::anatomy::ADULT;
+use protocol::sheep::{Doing, Kind, Sheep};
+use protocol::{Command, Order};
+use sim::{Flocks, Land, Reflexes, Save, Simulation, Start};
+use world::island::Island;
+use world::trunks::Trunks;
+
+fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    world::read_text(assets().join("data").join(name)).unwrap()
+}
+
+fn assets() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
+}
+
+fn land() -> Land {
+    static LAND: OnceLock<Land> = OnceLock::new();
+    let land = LAND.get_or_init(|| {
+        let island = Arc::new(Island::load(&assets().join("island")).expect("make it with `tools island`"));
+        Land { trunks: Arc::new(Trunks::new(&island, &read("nature.ron"))), island }
+    });
+    land.clone()
+}
+
+fn flocks() -> Flocks {
+    read("sheep.ron")
+}
+
+/// Only with one of the flocks.
+fn begin(number: usize) -> Simulation {
+    let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
+    let flocks = Flocks { flocks: vec![flocks().flocks[number].clone()], ..flocks() };
+    let start = Start { mass: ADULT, place: "nest".into() };
+    Simulation::new(land(), read("weather.ron"), Reflexes(Arc::new(mind)), read("poses.ron"), start, flocks)
+}
+
+fn order(command: Command) -> Order {
+    Order { player: PlayerId(1), command }
+}
+
+fn middle(all: &[Sheep]) -> DVec2 {
+    all.iter().map(|sheep| sheep.position.xz()).sum::<DVec2>() / all.len() as f64
+}
+
+/// Runs a test on every flock at the same time.
+fn each(test: impl Fn(usize) + Sync) {
+    std::thread::scope(|s| {
+        (0..flocks().flocks.len()).for_each(|number| {
+            _ = s.spawn({
+                let test = &test;
+                move || test(number)
+            })
+        })
+    });
+}
+
+/// On dry ground and beside all trunks.
+fn stands_well(all: &[Sheep], who: usize) {
+    let Land { island, trunks } = land();
+    for sheep in all {
+        let p = sheep.position;
+        assert!((p.y - island.floor(p + DVec3::Y)).abs() < 0.01, "flock {who}: {p} is not on the ground");
+        let deep = island.water(p.x, p.z).map_or(0.0, |level| f64::from(level) - p.y);
+        assert!(deep < 0.2, "flock {who}: {p} is {deep:.1} m under water");
+        assert!(trunks.near(p + DVec3::Y * 0.5).is_none_or(|(far, _)| far > 0.0), "flock {who}: {p} is in a tree");
+    }
+}
+
+/// How many sheep are partly inside another one.
+fn overlap(all: &[Sheep]) -> usize {
+    let near = |a: &Sheep| all.iter().any(|b| a.id != b.id && a.position.distance(b.position) < 0.4);
+    all.iter().filter(|sheep| near(sheep)).count()
+}
+
+#[test]
+fn a_flock_grazes_in_peace_and_stays_on_its_pasture() {
+    each(|number| {
+        let mut sim = begin(number);
+        let flock = &flocks().flocks[number];
+        let first = sim.snapshot().sheep;
+        let count = |kind| first.iter().filter(|sheep| sheep.kind == kind).count() as u32;
+        assert_eq!([count(Kind::Ram), count(Kind::Ewe), count(Kind::Lamb)], [flock.rams, flock.ewes, flock.lambs]);
+        let (mut grazing, mut seen) = (0, 0);
+        for tick in 0..6 * 60 * 60 {
+            sim.step(&[]);
+            if tick % 60 == 0 {
+                let now = sim.snapshot().sheep;
+                stands_well(&now, number);
+                assert_eq!(overlap(&now), 0, "flock {number}");
+                for sheep in &now {
+                    let away = sheep.position.xz().distance(DVec2::from(flock.at));
+                    assert!(away < flock.roam + 6.0, "flock {number}: one is {away:.0} m away");
+                    assert!(sheep.pace < 3.0 && sheep.doing != Doing::Flee);
+                    grazing += u32::from(sheep.doing == Doing::Graze);
+                    seen += 1;
+                }
+            }
+        }
+        let last = sim.snapshot().sheep;
+        let moved = first.iter().zip(&last).filter(|(a, b)| a.position.distance(b.position) > 4.0).count();
+        let share = f64::from(grazing) / f64::from(seen);
+        println!("flock {number}: grazes {:.0} % of the time, {moved} of {} are elsewhere", share * 100.0, last.len());
+        assert!((0.5..0.95).contains(&share) && moved * 2 > last.len());
+    });
+}
+
+#[test]
+fn a_flock_looks_up_at_a_dragon_runs_from_it_and_comes_back() {
+    each(|number| {
+        let mut sim = begin(number);
+        let at = middle(&sim.snapshot().sheep);
+        // First it sits at a distance.
+        let there = |far: f64| {
+            let ways = (0..24).map(|i| at + DVec2::from_angle(f64::from(i) * 0.26) * far);
+            let dry = |p: &DVec2| land().island.water(p.x, p.y).is_none();
+            let p = ways.into_iter().find(dry).expect("dry ground");
+            DVec3::new(p.x, f64::from(land().island.height(p.x, p.y)) + 1.0, p.y)
+        };
+        sim.step(&[order(Command::Join)]);
+        sim.step(&[order(Command::Move(there(170.0)))]);
+        let mut looked = 0;
+        for _ in 0..12 * 60 {
+            sim.step(&[]);
+            let now = sim.snapshot().sheep;
+            looked = looked.max(now.iter().filter(|sheep| sheep.doing == Doing::Watch && sheep.gaze.length() > 0.9).count());
+            assert!(now.iter().all(|sheep| sheep.doing != Doing::Flee), "flock {number} runs from a dragon that only sits there");
+        }
+        let count = sim.snapshot().sheep.len();
+        assert!(looked * 2 > count, "flock {number}: only {looked} of {count} looked up");
+
+        // Then it lands beside them.
+        let near = there(45.0);
+        let away = |all: &[Sheep]| all.iter().map(|sheep| sheep.position.distance(near)).fold(f64::MAX, f64::min);
+        sim.step(&[order(Command::Move(near))]);
+        for _ in 0..2 * 60 {
+            sim.step(&[]);
+        }
+        let now = sim.snapshot().sheep;
+        assert!(now.iter().all(|sheep| sheep.doing == Doing::Flee), "flock {number}: some don't care");
+        for _ in 0..13 * 60 {
+            sim.step(&[]);
+            stands_well(&sim.snapshot().sheep, number);
+        }
+        let now = sim.snapshot().sheep;
+        let wide = now.iter().map(|sheep| sheep.position.xz().distance(middle(&now))).fold(0.0, f64::max);
+        println!("flock {number}: after 15 s the nearest is {:.0} m away, and they are {wide:.0} m around their middle", away(&now));
+        assert!(away(&now) > 75.0, "flock {number}: one is still {:.0} m from the dragon", away(&now));
+
+        // And it leaves.
+        sim.step(&[order(Command::Leave)]);
+        let (home, roam) = (DVec2::from(flocks().flocks[number].at), flocks().flocks[number].roam);
+        let mut minutes = 0;
+        loop {
+            (0..60 * 60).for_each(|_| sim.step(&[]));
+            minutes += 1;
+            let now = sim.snapshot().sheep;
+            stands_well(&now, number);
+            let back = now.iter().filter(|sheep| sheep.position.xz().distance(home) < roam + 6.0).count();
+            if back == now.len() {
+                break;
+            }
+            let lost: Vec<_> = now.iter().filter(|sheep| sheep.position.xz().distance(home) >= roam + 6.0).map(|s| s.position).collect();
+            assert!(minutes < 12, "flock {number}: only {back} of {} are back, lost: {lost:.0?}", now.len());
+        }
+        println!("flock {number}: all are back after {minutes} minutes");
+    });
+}
+
+#[test]
+fn a_chased_flock_stays_on_dry_ground() {
+    each(|number| {
+        let mut sim = begin(number);
+        sim.step(&[order(Command::Join)]);
+        let (mut fastest, mut inside, mut seen) = (0.0f32, 0, 0);
+        for tick in 0..90 * 60 {
+            let all = sim.snapshot().sheep;
+            if tick % 180 == 0 {
+                // Always from another side.
+                let p = middle(&all) + DVec2::from_angle(f64::from(tick / 180) * 2.4) * 30.0;
+                let at = DVec3::new(p.x, f64::from(land().island.height(p.x, p.y).max(0.0)) + 25.0, p.y);
+                sim.step(&[order(Command::Move(at))]);
+            } else {
+                sim.step(&[]);
+            }
+            if tick % 10 == 0 {
+                stands_well(&all, number);
+                inside += overlap(&all);
+                seen += all.len();
+            }
+            fastest = all.iter().map(|sheep| sheep.pace).fold(fastest, f32::max);
+        }
+        println!("flock {number}: the fastest ran {fastest:.1} m/s, and {inside} of {seen} times two were in the same place");
+        assert!(inside * 50 < seen);
+        assert!(fastest > 8.0 && fastest <= flocks().run + 0.01);
+    });
+}
+
+#[test]
+fn a_save_in_the_middle_of_a_flight_continues_exactly() {
+    let mut sim = begin(0);
+    let at = middle(&sim.snapshot().sheep);
+    sim.step(&[order(Command::Join)]);
+    let high = f64::from(land().island.height(at.x, at.y)) + 20.0;
+    sim.step(&[order(Command::Move(DVec3::new(at.x + 20.0, high, at.y)))]);
+    (0..100).for_each(|_| sim.step(&[]));
+    assert!(sim.snapshot().sheep.iter().any(|sheep| sheep.doing == Doing::Flee));
+    let bytes = sim.save().to_bytes();
+    // Another world forgets its own flock.
+    let mut other = begin(0);
+    (0..500).for_each(|_| other.step(&[]));
+    other.load(&Save::from_bytes(&bytes).unwrap());
+    for _ in 0..1200 {
+        sim.step(&[]);
+        other.step(&[]);
+        assert_eq!(sim.snapshot().sheep, other.snapshot().sheep);
+    }
+}

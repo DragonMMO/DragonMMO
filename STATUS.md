@@ -2,7 +2,7 @@
 
 *Updated on 30 December 2026*
 
-**You can be a dragon and fly around a whole island, but there is nothing to do there yet.** Movement, landscape and sound are built. Eating, growing, fighting and other animals are not, and most of their design is open.
+**You can be a dragon and fly around a whole island, but there is nothing to do there yet.** Movement, landscape, sound and flocks of sheep are built. Eating, growing and fighting are not, and most of their design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -27,7 +27,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 |---|---|
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build needs and growth | 5 and 8 |
-| The first animal, probably fish: model in our [style](docs/8-style.md), movement and a simple mind | 5 |
+| Fish: model in our [style](docs/8-style.md), movement and a simple mind. The [sheep](docs/6-modules.md#running-today) show how | 5 |
 | Decide how dragons fight, then build the first ability | 5, but only for the building |
 | A HUD and menus, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 
@@ -41,7 +41,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about four minutes, with one glide to rest (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Not begun** | Needs, growth, abilities, fish, herd, rival, nest. Saves and all ages exist |
+| 4 | Life | **Begun** | Needs, growth, abilities, fish, rival, nest. Saves, all ages and flocks of sheep exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps

@@ -1,6 +1,6 @@
 //use shared
 //use surface
-// Dragons: skin that follows bones. The young are a blend of a hatchling and an adult.
+// Dragons and sheep: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
 
 struct Bone {
     // Rows of the matrices from the model to metres relative to the eye, now and in the last frame.

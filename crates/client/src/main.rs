@@ -358,6 +358,7 @@ impl Playing {
         let camera = self.eye.look(&Followed::new(me), &self.game.scene.island, seconds);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some());
         dragons.extend(self.game.family(seconds as f32, camera.eye));
+        let sheep = self.game.sheep(seconds as f32, &shown, camera.eye);
         let text = self.text(&shown);
         self.window.pre_present_notify();
         self.renderer.draw(&Frame {
@@ -366,6 +367,7 @@ impl Playing {
             time: shown.time,
             weather: &self.game.weather,
             dragons: &dragons,
+            sheep: &sheep,
             text: &text,
         });
     }

@@ -2,7 +2,7 @@
 
 Food for dragons: a ewe, a ram with curled horns, and a lamb. Each is one mesh with one material, 16,092 triangles, 32 bones and at most 4 bones per vertex. They have their real size: the ewe is 1.3 m long and 0.98 m high, the ram slightly larger, the lamb 0.61 m long and 0.55 m high. Beside the dragon's *model*, which the game draws 1.7 times larger, make them 1.7 times smaller.
 
-The game doesn't use them yet. There are no walking or running animations and no simpler versions for a distance.
+`cargo run --release -p tools -- sheep` turns them into the files that the game loads, with three simpler shapes for a distance. Walking, grazing and running are code, in [the rig](../../crates/rig/src/sheep.rs). The poses in `Sheep.blend` were only a guide for it.
 
 Only the scripts in `build/` are in Git. `cargo run --release -p tools -- fetch sheep` gets the other files, and the command at the end makes them again. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 

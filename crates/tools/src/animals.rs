@@ -44,7 +44,7 @@ pub const SHEEP: Animal = Animal {
     kinds: [("SheepRam", "sheep_ram"), ("Sheep", "sheep"), ("SheepLamb", "sheep_lamb")],
     materials: &[("", "", 1024)],
     pupils: [0.0; 2],
-    small: 0.56,
+    small: rig::sheep::LAMB,
     levels: &[5000, 1500, 400],
 };
 

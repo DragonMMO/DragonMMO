@@ -1,6 +1,6 @@
 //! Everything that touches the graphics card. Nothing else in the project knows about wgpu.
 
-mod dragons;
+mod animals;
 mod frame;
 mod gpu;
 mod land;
@@ -13,7 +13,7 @@ mod streams;
 mod text;
 mod water;
 
-pub use dragons::Dragon;
+pub use animals::Animal;
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
 pub use text::Line;

@@ -34,7 +34,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
 | Needs | Health, burst, energy and water. Only burst exists | [Biology](2-flight-and-biology.md#body) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
-| Other life | Fish, a grazing herd and one rival dragon | [Demo](4-demo.md#in-the-demo) |
+| Other life | Flocks of sheep as food for dragons, which exist, and fish and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
 | Music | None, only a natural soundscape | [Sound](5-sound.md) |
