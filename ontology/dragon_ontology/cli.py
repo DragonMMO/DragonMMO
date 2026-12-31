@@ -16,6 +16,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from . import code, game, knobs, pages, release, replay, rust, scaffold, sides, structure, watch
@@ -63,8 +64,10 @@ def stale(files: dict[str, str]) -> list[str]:
 
 
 def target() -> Path:
-    """Where Cargo builds. A relative path counts from the root, because Cargo runs there."""
-    return (ROOT / (os.environ.get("CARGO_TARGET_DIR") or "target")).resolve()
+    """Where Cargo builds, see .cargo/config.toml. A relative path counts from the root, because Cargo runs there."""
+    local = ROOT / ".cargo/local.toml"
+    own = tomllib.loads(local.read_text(encoding="utf-8")) if local.is_file() else {}
+    return (ROOT / (os.environ.get("CARGO_TARGET_DIR") or own.get("build", {}).get("target-dir") or "target")).resolve()
 
 
 def try_contracts(files: dict[str, str]) -> str | None:

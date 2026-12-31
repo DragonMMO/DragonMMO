@@ -101,7 +101,7 @@ Click to start. The mouse says where to go, W A S D walk, and Space leaps into t
 
 **Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Three slots are still empty. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep or deer to fill the first. A deer fills more. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 
-The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Set `CARGO_TARGET_DIR` to have it somewhere else, and keep it out of synced folders such as OneDrive. After each `git pull`, do step 2 again: it gets only what has changed.
+The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Keep it out of synced folders such as OneDrive: [.cargo/config.toml](.cargo/config.toml) says how to put it somewhere else. After each `git pull`, do step 2 again: it gets only what has changed.
 
 To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 

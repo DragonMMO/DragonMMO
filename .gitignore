@@ -1,5 +1,6 @@
-# Build output, unless the variable CARGO_TARGET_DIR names another folder.
+# Build output, and the setting that puts it somewhere else on this PC.
 /target/
+/.cargo/local.toml
 
 # What Python keeps for itself.
 /ontology/.venv/

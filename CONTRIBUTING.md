@@ -11,7 +11,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 ## Set up
 
 1. Install [Rust](https://rustup.rs). The right version comes by itself (`rust-toolchain.toml`). On Linux, also install `pkg-config` and the ALSA development files.
-2. Keep the repository out of synced folders such as OneDrive: the build output in `target` grows to many gigabytes. The variable `CARGO_TARGET_DIR` puts it somewhere else.
+2. Keep the repository out of synced folders such as OneDrive: the build output in `target` grows to many gigabytes. [.cargo/config.toml](.cargo/config.toml) says how to put it somewhere else.
 3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 880 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
