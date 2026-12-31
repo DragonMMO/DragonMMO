@@ -6,7 +6,7 @@ DragonEntity.BreathReserve { fuel: f32, ranDry: bool, flame: dragon_core::glam::
 DragonEntity.Jet { crate::breath::Jet }
 DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
 DragonEntity.Needs { fed: f32, water: f32 }
-DragonEntity.Pilot { crate::Pilot }
+maybe DragonEntity.Pilot { crate::Pilot }
 SheepEntity.Id { crate::Id }
 SheepEntity.SheepIs { isKind: protocol::sheep::Kind, flock: u32 }
 SheepEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }

@@ -276,6 +276,7 @@ impl Game {
     pub fn tune(&mut self, defs: Definitions) {
         self.family = family(&defs, &self.scene.island);
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
+        self.sounds.tune(defs.fire_breath.opens_at);
         self.simulation.tune(defs.clone());
         self.numbers = defs;
     }

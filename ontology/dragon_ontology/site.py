@@ -18,7 +18,6 @@ from .rust import held_type, is_built, is_for_tools, o_term, parts_of, plural, s
 SITE = "docs/site/index.html"
 TEMPLATE = Path(__file__).with_name("site_template.html")
 MARK = "@@FACTS@@"
-REPOSITORY = "https://github.com/hmatt1/DragonMMO/blob/main/"
 # What a system says about others, and what the page calls that.
 TOUCHES = {
     "uses": "uses",
@@ -198,7 +197,7 @@ def as_script(said: dict[str, list[Any]]) -> str:
     """JSON that nothing can end early inside a script tag. Each fact has a line of its own, so that Git shows what changed."""
     lists = [
         f'"{name}": [\n' + ",\n".join(json.dumps(fact, ensure_ascii=False, separators=(",", ":")) for fact in listed) + "\n]"
-        for name, listed in {"repository": [REPOSITORY], **said}.items()
+        for name, listed in said.items()
     ]
     return ("{\n" + ",\n".join(lists) + "\n}").replace("<", "\\u003c")
 

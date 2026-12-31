@@ -91,6 +91,12 @@ impl Marks {
         Self { rules, all: Vec::new() }
     }
 
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, rules: FlockMark) {
+        self.rules = rules;
+    }
+
     /// Lets time pass. `me` is the dragon of the player, if they look at the world through its camera. `hidden`
     /// says whether land is in front of a place.
     // fixed: how long symbols take to come, to go and to turn into a key

@@ -11,7 +11,7 @@ pub struct ToolDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "237479fe6ebef144";
+pub const FINGERPRINT: &str = "2251505b63174833";
 
 /// What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0
 /// to 1. Speeds are in metres per second. MealsToFill counts sheep, ToastedFillsMore is how many times as much, and
@@ -21,6 +21,7 @@ pub enum BalanceMeasure {
     AirCatchSeconds,
     AirCatchShare,
     FootCatchSeconds,
+    FootCatchShare,
     MealsToFill,
     BellyMinutes,
     ToastSeconds,
@@ -39,10 +40,11 @@ pub enum BalanceMeasure {
 
 #[allow(dead_code)]
 impl BalanceMeasure {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::AirCatchSeconds,
         Self::AirCatchShare,
         Self::FootCatchSeconds,
+        Self::FootCatchShare,
         Self::MealsToFill,
         Self::BellyMinutes,
         Self::ToastSeconds,

@@ -62,7 +62,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | --- | --- | --- | --- | --- |
 | **Age** | [data/world.jsonld](ontology/data/world.jsonld) | 7 | An age that a developer can try, from the youngest to the oldest. | the client |
 | **Aiming** | [data/aiming.jsonld](ontology/data/aiming.jsonld) | 1 | How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this. | choose, breathe |
-| **BalanceTarget** | [data/tools.jsonld](ontology/data/tools.jsonld) | 59 | How much of something is right for the game. The balance runs play the simulation and compare. | the balance runs |
+| **BalanceTarget** | [data/tools.jsonld](ontology/data/tools.jsonld) | 63 | How much of something is right for the game. The balance runs play the simulation and compare. | the balance runs |
 | **CameraFeel** | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
 | **Diet** | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |

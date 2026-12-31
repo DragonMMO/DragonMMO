@@ -28,7 +28,7 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/sim/tests/hunt.rs::it_strikes_on_foot_tosses_and_catches_again`.
    - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight`.
 9. **The number of a tree or a rock never changes, and new ones go to the end.** *Why:* The files of the island name them by it. With other numbers, pines would turn into boulders.
-   - A check: The numbers of trees and rocks go from nothing on without a gap, in the order of the list. (`check_scenery_numbers`)
+   - A check: The numbers of trees and rocks go from nothing on without a gap, and those of the last build stay as they were. (`check_scenery_numbers`)
 10. **The hotbar promises nothing: a slot does something, says in the data what is missing, or is empty.**
    - A shape: A slot with a name and a key does something or says what is planned, and an empty slot has none of these. (`SlotRule`)
 11. **One key has one meaning in each situation, and whatever a key can do has a key.**
@@ -45,12 +45,12 @@ The build writes nothing while anything is wrong. What it writes is never change
    - The schema: Every number has a unit and says what more of it means, and nothing else does. (`check_numbers`)
 2. **Every number of a definition has a least and a most.** *Why:* A typing error is caught, and the tune panel knows how far it can go.
    - A check: Every number in a definition has a least and a most, from its shape or its unit, for the tune panel and for typing errors. (`check_ranges`)
-3. **Numbers that someone may want to tune are in the data. One that stays in converted code says why.**
-   - A check: A number in converted code says why it isn't in the data: `// fixed: why` on its line, above it, or above its function. (`check_loose_numbers`)
+3. **Numbers that someone may want to tune are in the data. One with a fraction that stays in converted code says why.** *Why:* Whole numbers aren't checked, because most of them only count something.
+   - A check: A number with a fraction in converted code says why it isn't in the data: `// fixed: why` on or above its line or function. (`check_loose_numbers`)
 4. **What is fixed, what changes and what changes it are different things. Definitions never change while the game runs.**
    - The schema: What is fixed, what changes and what changes it never mix: no class descends from two of the roots. (`check_roots`)
-5. **Everything that is declared is used, or says in keptFor what will use it.**
-   - A check: The game's code names every definition and every field that it gets, and what only the build gets is referred to. (`check_nothing_is_unused`)
+5. **Everything that is declared is used, or says in keptFor what will use it.** *Why:* The build only knows names. A field that is called like one that the code reads elsewhere passes, so look yourself when you delete code.
+   - A check: The game's code names every definition and reads a field of the name of each field, and something refers to what is for the build. (`check_nothing_is_unused`)
 
 ## Systems
 
@@ -71,8 +71,9 @@ The build writes nothing while anything is wrong. What it writes is never change
 
 ## Saves
 
-1. **When what a save holds changes, its version goes up.** *Why:* The bytes have no names in them, so an old save would be read as nonsense.
+1. **When what a save holds changes, its version goes up.** *Why:* The bytes have no names in them, so an old save would be read as nonsense. Nobody notices if two numbers of the same size change places inside a type that is written by hand.
    - A check: When what a save holds changes, its version goes up. The file with the last layout is written by the build. (`check_save_layout`)
+   - A test: `crates/sim/tests/headless.rs::a_save_is_as_long_as_its_version_was`.
 2. **A world goes on after a save as if nothing had happened, also in the middle of a hunt, a flight or a breath.**
    - A test: `crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly`.
    - A test: `crates/sim/tests/headless.rs::a_save_continues_exactly`.
@@ -81,5 +82,5 @@ The build writes nothing while anything is wrong. What it writes is never change
 
 ## Releases
 
-1. **What is only for testing never ships: orders that change the world at once, and tools of developers.**
+1. **A build for others has no keys, panels or help for testing, and never sends an order that is only for testing.** *Why:* The simulation still understands these orders. A server has to refuse them from players.
    - A check: Keys for testing are only in builds for developers, and only the files of that feature send orders that are for testing. (`check_testing_stays_out`)

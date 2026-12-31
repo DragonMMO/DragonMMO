@@ -32,7 +32,7 @@ pub const MEASURED: &[Measured] = &[
     // This takes the longest, so it begins first.
     (&[RegrowMinutes, MeadowFeedsMinutes, MeadowFeedsAdults], flocks),
     (&[AirCatchSeconds, AirCatchShare], air_catches),
-    (&[FootCatchSeconds], foot_catches),
+    (&[FootCatchSeconds, FootCatchShare], foot_catches),
     (&[MealsToFill], meals_to_fill),
     (&[BellyMinutes], belly_minutes),
     (&[ToastSeconds, ToastedFillsMore], toasting),
@@ -58,8 +58,11 @@ fn mass(age: TargetAge) -> f32 {
     }
 }
 
-/// The large flock on the meadow, by its place in the list.
-const MEADOW: usize = 2;
+/// The largest flock, which is the one on the meadow, by its place in the list.
+fn largest(world: &World) -> usize {
+    let count = |i: &usize| world.numbers.flocks[*i].rams + world.numbers.flocks[*i].ewes + world.numbers.flocks[*i].lambs;
+    (0..world.numbers.flocks.len()).max_by_key(count).expect("there are flocks")
+}
 
 /// How many tries run now, in all measures together.
 static RUNNING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
@@ -128,9 +131,14 @@ fn air_catches(world: &World) -> Vec<Value> {
         let mut play = Play::new(world, mass, with(world, vec![flock]), |_| world.above(at.x, at.z, 60.0));
         play.hunt(true, 60.0).unwrap_or(f32::INFINITY)
     });
-    let share = |tries: &[f32]| tries.iter().filter(|seconds| seconds.is_finite()).count() as f32 / tries.len() as f32;
-    let shares = all.iter().map(|(age, tries)| (*age, vec![share(tries)])).collect();
-    [values(AirCatchSeconds, all), values(AirCatchShare, shares)].into_iter().flatten().collect()
+    with_share(all, AirCatchSeconds, AirCatchShare)
+}
+
+/// How long it took, and how many of all tries worked.
+fn with_share(all: Vec<(TargetAge, Vec<f32>)>, seconds: BalanceMeasure, share: BalanceMeasure) -> Vec<Value> {
+    let worked = |tries: &[f32]| tries.iter().filter(|seconds| seconds.is_finite()).count() as f32 / tries.len() as f32;
+    let shares = all.iter().map(|(age, tries)| (*age, vec![worked(tries)])).collect();
+    [values(seconds, all), values(share, shares)].into_iter().flatten().collect()
 }
 
 /// Begins on its feet, 25 m from the nearest sheep.
@@ -143,7 +151,7 @@ fn foot_catches(world: &World) -> Vec<Value> {
         });
         play.hunt(false, 60.0).unwrap_or(f32::INFINITY)
     });
-    values(FootCatchSeconds, all)
+    with_share(all, FootCatchSeconds, FootCatchShare)
 }
 
 fn kilograms(world: &World, kind: Kind) -> f32 {
@@ -154,7 +162,7 @@ fn kilograms(world: &World, kind: Kind) -> f32 {
 /// counts that still fits.
 fn meals_to_fill(world: &World) -> Vec<Value> {
     let all = each(6, |mass, i| {
-        let flock = world.numbers.flocks[MEADOW];
+        let flock = world.numbers.flocks[largest(world)];
         let mut numbers = with(world, vec![flock]);
         numbers.diet.begins_fed = 0.0;
         let full = numbers.diet.belly_holds * mass / numbers.diet.raw_is_worth;
@@ -202,7 +210,7 @@ fn belly_minutes(world: &World) -> Vec<Value> {
 
 /// Looks at a sheep of the meadow that isn't afraid, and toasts it if it should. Gives how many seconds of breath that took.
 fn roast(world: &World, mass: f32, i: usize, kind: Kind, toasted: bool) -> Option<(Play, f32)> {
-    let mut numbers = with(world, vec![world.numbers.flocks[MEADOW]]);
+    let mut numbers = with(world, vec![world.numbers.flocks[largest(world)]]);
     numbers.diet.begins_fed = 0.0;
     // The sheep has to stand, so dragons don't frighten these. Only fire does.
     numbers.sheep_life.flee_metres = 0.5;
@@ -268,11 +276,13 @@ fn regrows(world: &World, flock: Flock) -> f32 {
 
 /// How long flocks need, and how many adults could always fly on what grows back on the meadow.
 fn flocks(world: &World) -> Vec<Value> {
-    let meadow = world.numbers.flocks[MEADOW];
+    let meadow = world.numbers.flocks[largest(world)];
     let meat: f32 = [(Kind::Ram, meadow.rams), (Kind::Ewe, meadow.ewes), (Kind::Lamb, meadow.lambs)]
         .iter()
         .map(|(kind, count)| *count as f32 * kilograms(world, *kind))
         .sum();
+    // One ewe stays, or nothing would grow back.
+    let meat = meat - kilograms(world, Kind::Ewe);
     // First come the flocks, and then the adults that eat and fly.
     let count = world.numbers.flocks.len();
     let mut tries = all_at_once(count + 3, |i| match i.checked_sub(count) {
@@ -280,7 +290,7 @@ fn flocks(world: &World) -> Vec<Value> {
         Some(i) => meal(world, ADULT, i, Kind::Ewe, false).map_or(0.0, |filled| meat * filled * belly(world, ADULT, i)),
     });
     let feeds = tries.split_off(count);
-    let adults: Vec<f32> = feeds.iter().map(|minutes| minutes / tries[MEADOW]).collect();
+    let adults: Vec<f32> = feeds.iter().map(|minutes| minutes / tries[largest(world)]).collect();
     vec![
         Value { measure: RegrowMinutes, age: None, tries },
         Value { measure: MeadowFeedsMinutes, age: Some(Adult), tries: feeds },
@@ -294,7 +304,7 @@ fn burns(world: &World, mass: f32, i: usize, creeps: bool) -> f32 {
     if !creeps {
         numbers.fire_spread.creep_chance = 0.0;
     }
-    let flock = world.numbers.flocks[MEADOW];
+    let flock = world.numbers.flocks[largest(world)];
     let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south) + way(i) * 30.0;
     let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 0.5));
     let aim = |turn: f32| Steer { aim: way(i).as_vec3().rotate_y(turn).with_y(-0.3).normalize(), ..Default::default() };
@@ -343,10 +353,11 @@ fn flying(world: &World) -> Vec<Value> {
         let (dives, from, high) = (play.me().velocity.length(), play.seconds(), play.me().pose.position.y);
         play.steer = level;
         // The same end of a dive as in the tests of `flight`: about 12 degrees down.
-        while play.me().velocity.normalize().y < -0.2 {
+        while play.me().velocity.normalize().y < -0.2 && play.seconds() - from < 20.0 {
             play.step(&[]);
         }
-        [flies, sprints, dives, play.seconds() - from, (high - play.me().pose.position.y) as f32]
+        let out = play.seconds() - from;
+        [flies, sprints, dives, if out < 20.0 { out } else { f32::INFINITY }, (high - play.me().pose.position.y) as f32]
     });
     let pick = |i: usize| all.iter().map(|(age, tries)| (*age, tries.iter().map(|all| all[i]).collect())).collect();
     let measures = [LevelSpeed, SprintSpeed, DiveSpeed, PullOutSeconds, PullOutMetres];

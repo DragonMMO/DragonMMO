@@ -11,6 +11,8 @@ from .model import Ontology, enforces
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
 HALF_MAP = 4096.0
+# Which tree or rock has which number, as the last build left it.
+TILE_NUMBERS = "ontology/tile-numbers.txt"
 
 
 @enforces("Game 5")
@@ -48,14 +50,29 @@ def check_no_system_knows_the_player(o: Ontology) -> list[str]:
     return [f"{o.at(s.name)} {key} Pilot, but dragons are all alike to a system" for s in o.systems() for key in keys if "Pilot" in s[key]]
 
 
+def tile_numbers(o: Ontology) -> str:
+    return "".join(f"{entry['tileNumber']} {entry.name}\n" for entry in o.all("Scenery"))
+
+
 @enforces("Game 9")
 def check_scenery_numbers(o: Ontology) -> list[str]:
-    """The numbers of trees and rocks go from nothing on without a gap, in the order of the list."""
+    """The numbers of trees and rocks go from nothing on without a gap, and those of the last build stay as they were."""
     entries = o.all("Scenery")
     wrong = [(place, entry) for place, entry in enumerate(entries) if entry["tileNumber"] != place]
-    return [
-        f"{o.at(entry.name)} has the tileNumber {entry['tileNumber']}, but its place in the list is {place}" for place, entry in wrong[:1]
-    ]
+    if wrong:
+        place, entry = wrong[0]
+        return [f"{o.at(entry.name)} has the tileNumber {entry['tileNumber']}, but its place in the list is {place}"]
+    path = o.root / TILE_NUMBERS
+    if not path.is_file():
+        return [f"{TILE_NUMBERS} is missing, and only it says which numbers the island uses: get it back from Git"]
+    now = [*tile_numbers(o).splitlines(), *[None] * len(entries)]
+    for before, after in zip(path.read_text(encoding="utf-8").splitlines(), now, strict=False):
+        if before != after:
+            return [
+                f"the files of the island know number {before}, but now it is {after or 'nothing'}. New ones go to the end. "
+                f"After `tools island` has made all tiles again, delete the lines in {TILE_NUMBERS} that no longer hold"
+            ]
+    return []
 
 
 def check_wingbeat(o: Ontology) -> list[str]:
@@ -96,6 +113,12 @@ FOR_DEVELOPERS = ("Go", "Later", "Earlier", "Younger", "Older", "Numbers", "Tran
 FOR_DEVELOPERS += ("Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
 DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
 TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle")
+ON_A_KEYBOARD = {"BracketLeft": "[", "BracketRight": "]"}
+
+
+def caption(key: str) -> str:
+    """What is written on a key: KeyT is T, and Digit1 is 1."""
+    return ON_A_KEYBOARD.get(key, key.removeprefix("Key").removeprefix("Digit"))
 
 
 @enforces("Release 1")
@@ -105,9 +128,16 @@ def check_testing_stays_out(o: Ontology) -> list[str]:
     for binding in o.all("KeyBinding"):
         if binding["does"] in FOR_DEVELOPERS and not binding["forDevelopers"]:
             problems.append(f"{o.at(binding.name)} does {binding['does']}, so it needs forDevelopers")
+    testing = {caption(key) for binding in o.all("KeyBinding") if binding["forDevelopers"] for key in binding["keys"]}
+    for line in o.all("HelpLine"):
+        told = sorted(testing & set(re.split(r"[\s,]+", line["aboutKeys"])))
+        if told and not line["helpsDevelopers"]:
+            problems.append(f"{o.at(line.name)} tells everyone about {told[0]}, which is only for testing, so it needs helpsDevelopers")
     for source in sources(o.root, "crates/client/src"):
         if source.path.startswith(DEVELOPER_FILES) or source.path.endswith("/tests.rs"):
             continue
+        if found := re.search(r"\bCommand::[*{]|\bCommand as \w+", source.game):
+            problems.append(f"{source.path} says `{found[0]}`, which hides what it sends: write Command:: and the name each time")
         for order in TEST_ORDERS:
             if re.search(rf"\bCommand::{order}\b", source.game):
                 problems.append(f"{source.path} sends Command::{order}, which is only for testing: that belongs in developer.rs")

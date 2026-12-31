@@ -51,6 +51,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("{:<20} {:<10} {:>9} {:>9}  {:<20} ok", "measure", "age", "median", "worst", "target");
     let mut problems = Vec::new();
+    if values.is_empty() {
+        problems.push(format!("no measure has \"{part}\" in its name"));
+    }
+    // A target that nothing measures would look as if it were met.
+    let measured: Vec<_> = values.iter().map(|value| (value.measure, value.age)).collect();
+    let missing = targets.iter().filter(|one| wanted(format!("{:?}", one.measure)) && !measured.contains(&(one.measure, one.age)));
+    problems.extend(missing.map(|one| format!("nothing measures {:?} for {:?}", one.measure, one.age)));
     for Value { measure, age, mut tries } in values {
         tries.sort_by(f32::total_cmp);
         let (value, worst) = (median(&tries), if less_is_better(measure) { tries[tries.len() - 1] } else { tries[0] });
@@ -78,8 +85,5 @@ fn main() -> Result<(), Box<dyn Error>> {
             if ok { "yes" } else { "NO" }
         );
     }
-    // A target that nothing measures would look as if it were met.
-    let measured = |target: &&targets::BalanceTarget| !MEASURED.iter().any(|(names, _)| names.contains(&target.measure));
-    problems.extend(targets.iter().filter(measured).map(|target| format!("nothing measures {:?}", target.measure)));
     if problems.is_empty() { Ok(()) } else { Err(format!("{} targets missed\n  {}", problems.len(), problems.join("\n  ")).into()) }
 }

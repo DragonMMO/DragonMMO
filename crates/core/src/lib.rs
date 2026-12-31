@@ -41,8 +41,11 @@ impl FixedClock {
     }
 }
 
-/// 0 up to `a`, 1 from `b` on, and smooth in between. `a` may be the larger one.
+/// 0 up to `a`, 1 from `b` on, and smooth in between. `a` may be the larger one. If both are the same, it is a step.
 pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    if a == b {
+        return f32::from(x >= b);
+    }
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -67,6 +70,12 @@ mod tests {
         }
         assert!((f64::from(steps) - time / TICK).abs() <= 1.0);
         assert!((0.0..=1.0).contains(&clock.blend()));
+    }
+
+    #[test]
+    fn a_smooth_step_without_a_width_is_a_step() {
+        assert_eq!([-1.0, 0.0, 1.0].map(|x| smoothstep(0.0, 0.0, x)), [0.0, 1.0, 1.0]);
+        assert_eq!([1.0, 1.5, 2.0].map(|x| smoothstep(2.0, 1.0, x)), [1.0, 0.5, 0.0]);
     }
 
     #[test]

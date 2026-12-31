@@ -78,7 +78,7 @@ What the game is made of is written down once, in `ontology/`, in formats that m
 
 - **Definitions are fixed**, and components hold only what changes. An entity is an id with components.
 - **Each system says what it reads and changes.** A test asks the compiled system what it can reach and compares. So the [site](https://hmatt1.github.io/DragonMMO/#systems) can show who changed something before a system sees it.
-- **The game doesn't know any of this.** At run time there are only plain Rust types and two text files.
+- **The game doesn't know any of this.** At run time there are only plain Rust types and two text files, and it refuses those if somebody changed them by hand.
 
 [AGENTS.md](../AGENTS.md) says where each kind of change goes.
 

@@ -25,7 +25,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "c6f9ecd2a0a4fe1d";
+pub const FINGERPRINT: &str = "bd317e00947f6936";
 
 /// Everything that a key can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -316,7 +316,7 @@ pub struct CameraFeel {
     pub glance_jaws: f32,
     /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
     /// the side for longer after a catch.
-    pub glance_seconds: f32,
+    pub catch_seconds: f32,
     /// How fast the free camera flies at first. With more of it, the free camera begins faster.
     pub free_speed: f64,
     /// How that changes with each step of the wheel. With more of it, the wheel changes the speed of the free camera

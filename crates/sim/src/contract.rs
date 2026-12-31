@@ -10,7 +10,7 @@ use bevy_ecs::component::ComponentId;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::{BoxedSystem, SystemAccess};
 
-use crate::births::{MayRemove, MaySpawn};
+use crate::births::{Kind, MayRemove, MaySpawn};
 
 /// What a system says that it touches, by the names of the types.
 pub(crate) struct Contract {
@@ -24,6 +24,8 @@ pub(crate) struct Contract {
     writes: Vec<ComponentId>,
     with: Vec<ComponentId>,
     without: Vec<ComponentId>,
+    /// Whether it may change something later than in its own turn, as spawning does.
+    defers: bool,
     exclusive: bool,
 }
 
@@ -42,6 +44,7 @@ impl Contract {
             writes: Vec::new(),
             with: Vec::new(),
             without: Vec::new(),
+            defers: false,
             exclusive: false,
         }
     }
@@ -86,12 +89,12 @@ impl Contract {
         self
     }
 
-    pub fn spawns<K: Send + Sync + 'static>(self) -> Self {
-        self.reads::<MaySpawn<K>>()
+    pub fn spawns<K: Kind>(self) -> Self {
+        Self { defers: true, ..self.reads::<MaySpawn<K>>() }
     }
 
-    pub fn removes<K: Send + Sync + 'static>(self) -> Self {
-        self.reads::<MayRemove<K>>()
+    pub fn removes<K: Kind>(self) -> Self {
+        Self { defers: true, ..self.reads::<MayRemove<K>>() }
     }
 
     /// In what the code differs from what the system says.
@@ -110,6 +113,8 @@ impl Contract {
             return vec![format!("{} can reach every component there is", self.name)];
         };
         let own = |id: &ComponentId| id.index() >= self.own;
+        // Whether an entity has something also says something about it.
+        let present: Vec<_> = all.archetypal().iter().filter(own).filter(|id| !touched.contains(*id)).collect();
         let changed: Vec<_> = changed.iter().filter(own).collect();
         let read: Vec<_> = touched.iter().filter(own).filter(|id| !changed.contains(id)).collect();
         let mut filters = [Vec::new(), Vec::new()];
@@ -117,8 +122,12 @@ impl Contract {
             filters[0].extend(query.with_filters().filter(own).filter(|id| !touched.contains(*id)));
             filters[1].extend(query.without_filters().filter(own));
         }
-        let [with, without] = filters;
+        let [mut with, without] = filters;
+        with.extend(present.into_iter().filter(|id| !without.contains(id)));
         let mut wrong = Vec::new();
+        if self.system.has_deferred() && !self.defers {
+            wrong.push(format!("{} changes something later than in its own turn, but doesn't say that it spawns or removes", self.name));
+        }
         for (how, said, found) in [
             ("reads", &self.reads, read),
             ("changes", &self.writes, changed),
@@ -159,6 +168,10 @@ mod tests {
 
     #[derive(Component)]
     struct Wool;
+    impl Kind for Wool {
+        type New = Wool;
+        type Mark = Wool;
+    }
     #[derive(Component)]
     struct Horns;
     #[derive(Resource)]
@@ -202,5 +215,26 @@ mod tests {
         fn lamb(_: crate::births::Spawner<Wool>) {}
         assert!(broken(lamb, |it| it).contains("but doesn't say so"));
         assert_eq!(broken(lamb, |it| it.spawns::<Wool>()), "");
+    }
+
+    #[test]
+    fn nobody_changes_or_asks_something_behind_the_scenes() {
+        fn later(_: ParallelCommands) {}
+        assert!(broken(later, |it| it).contains("changes something later"));
+        fn asks(_: Query<Has<Horns>>) {}
+        assert!(broken(asks, |it| it).contains("asks only for the presence of"));
+        assert_eq!(broken(asks, |it| it.only_with::<Horns>()), "");
+    }
+
+    #[test]
+    #[should_panic(expected = "may only take away what it says")]
+    fn nobody_takes_away_another_kind() {
+        fn cull(mut gone: crate::births::Remover<Wool>, all: Query<Entity>) {
+            all.iter().for_each(|entity| gone.remove(entity));
+        }
+        let mut world = World::new();
+        crate::births::permit::<Wool>(&mut world);
+        world.spawn(Horns);
+        world.run_system_cached(cull).unwrap();
     }
 }

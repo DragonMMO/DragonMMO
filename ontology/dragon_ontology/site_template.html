@@ -233,7 +233,10 @@ function kindOf(name) {
 const called = name => systems.has(name) ? systems.get(name).called : name;
 const link = (name, hash = name) => el("a", { href: to(hash), class: kindOf(name) }, called(name));
 const links = names => list(names.map(name => link(name)));
-const source = path => el("a", { href: facts.repository[0] + encodeURI(path) }, path);
+// On GitHub Pages the files are in the repository that the page belongs to. Anywhere else they are beside it.
+const owner = location.hostname.match(/^([\w-]+)\.github\.io$/), home = location.pathname.split("/")[1];
+const root = owner && home ? `https://github.com/${owner[1]}/${home}/blob/main/` : "../../";
+const source = path => el("a", { href: root + encodeURI(path) }, path);
 
 // How each relation sounds from the other side.
 const RELATIONS = {
@@ -517,9 +520,9 @@ function fileList() {
   }
   const runs = path => facts.systems.filter(system => system.file === path);
   return [
-    heading("Files", "Every source file and what it says about itself. The links go to GitHub."),
+    heading("Files", "Every source file and what it says about itself."),
     [...groups].map(([group, listed]) => [el("h2", null, group), el("ul", { class: "rows" }, listed.map(file => el("li", { id: file.path },
-      el("a", { href: facts.repository[0] + encodeURI(file.path) }, file.path.slice(group.length + 1)),
+      el("a", { href: root + encodeURI(file.path) }, file.path.slice(group.length + 1)),
       el("span", null, prose(file.help), runs(file.path).map(system => [" System: ", link(system.name), "."])))))]),
   ];
 }
@@ -679,9 +682,10 @@ function pick(step) {
 // ---- Which page to show ----
 
 const asks = () => { try { return decodeURI(location.hash.slice(1)); } catch { return location.hash.slice(1); } };
+const sought = () => { try { return decodeURIComponent(location.hash.slice(6)); } catch { return location.hash.slice(6); } };
 let last = "overview";
 function route(hash) {
-  if (hash.startsWith("find/")) return [null, "Search", () => results(decodeURIComponent(location.hash.slice(6)))];
+  if (hash.startsWith("find/")) return [null, "Search", () => results(sought())];
   if (hash.startsWith("graph/") && nodes.has(hash.slice(6))) return ["graph", `Around ${called(hash.slice(6))}`, () => graph(hash.slice(6))];
   if (Object.hasOwn(SECTIONS, hash)) return [hash, SECTIONS[hash][0], () => SECTIONS[hash][2]()];
   if (classes.has(hash)) return [{ Component: "entities", WorldState: "entities" }[classes.get(hash).root] || "definitions", hash, () => classPage(classes.get(hash))];
@@ -700,7 +704,7 @@ function open(moves) {
   const hash = asks() || "overview", searching = hash.startsWith("find/");
   const [section, title, make, place] = route(hash);
   if (!searching) { last = hash; find.value = ""; find.removeAttribute("aria-activedescendant"); }
-  else if (document.activeElement !== find) find.value = decodeURIComponent(location.hash.slice(6));
+  else if (document.activeElement !== find) find.value = sought();
   document.title = `${title} - DragonMMO`;
   nav.querySelectorAll("a").forEach(a => a.hash === `#${section}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   main.replaceChildren(...[make()].flat(Infinity).filter(one => one instanceof Node));

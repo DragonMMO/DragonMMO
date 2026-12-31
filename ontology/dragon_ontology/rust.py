@@ -147,7 +147,12 @@ def fingerprint(o: Ontology, client: bool, tools: bool = False) -> str:
     classes = definitions(o, client, tools)
     text = repr(
         [
-            (c.name, c.single, [(f.name, rust_type(f), f.choices, f.by_each) for f in c.fields.values() if said_in_game(f)])
+            (
+                c.name,
+                plural(o, c),
+                c.single,
+                [(f.rust_name, rust_type(f), f.choices, f.by_each) for f in c.fields.values() if said_in_game(f)],
+            )
             for c in [*classes, *parts_of(o, classes)]
         ]
     )
@@ -248,8 +253,16 @@ def ron_struct(o: Ontology, entry: Entry) -> str:
     return "(" + ", ".join(f"{f.rust_name}: {ron(o, entry[f.name], f)}" for f in entry.cls.fields.values() if said_in_game(f)) + ")"
 
 
+def content_sum(text: str) -> str:
+    """FNV-1a, which crates/defs/src/lib.rs works out again to notice a data file that was changed by hand."""
+    out = 0xCBF29CE484222325
+    for byte in text.encode():
+        out = (out ^ byte) * 0x100000001B3 % 2**64
+    return f"{out:016x}"
+
+
 def data_file(o: Ontology, client: bool, tools: bool = False) -> str:
-    out = [BY + "(", f'    fingerprint: "{fingerprint(o, client, tools)}",', "    definitions: ("]
+    out = ["    definitions: ("]
     for cls in definitions(o, client, tools):
         entries = o.all(cls.name)
         if cls.single:
@@ -261,7 +274,8 @@ def data_file(o: Ontology, client: bool, tools: bool = False) -> str:
             out.append(f"        {plural(o, cls)}: [")
             out += [f"            {ron_struct(o, entry)}," for entry in entries]
             out.append("        ],")
-    return "\n".join([*out, "    ),", ")"]) + "\n"
+    text = "\n".join([*out, "    ),", ")"]) + "\n"
+    return f'{BY}(\n    fingerprint: "{fingerprint(o, client, tools)}",\n    contents: "{content_sum(text)}",\n{text}'
 
 
 # ---- Components and systems ----
@@ -346,8 +360,9 @@ def save_layout(o: Ontology) -> str:
     for entity in o.entities.values():
         for name in [*entity.has, *entity.may_have]:
             cls = o.classes[name]
+            maybe = "maybe " if name in entity.may_have else ""
             fields = [f"{f.name}: {held_type(o, f)}" for f in cls.fields.values() if not f.transient]
-            lines.append(f"{entity.name}.{name} {{ {', '.join(fields) or cls.hand_written} }}")
+            lines.append(f"{maybe}{entity.name}.{name} {{ {', '.join(fields) or cls.hand_written} }}")
     states = [c for c in o.of_root("WorldState") if o._marked(c.uri, o_term("saved"))]
     lines += [
         f"{c.name} {{ {', '.join(f'{f.name}: {held_type(o, f)}' for f in c.fields.values() if not f.transient) or c.hand_written} }}"

@@ -200,7 +200,7 @@ impl Eye {
 
     /// How much of the way to the side it has gone, from 0 to 1.
     fn shows(&self) -> f32 {
-        (self.glance[0].abs() / self.feel.glance_paw).min(1.0)
+        if self.feel.glance_paw > 0.0 { (self.glance[0].abs() / self.feel.glance_paw).min(1.0) } else { 0.0 }
     }
 
     /// While the dragon catches and eats something, the camera drifts to that side of it. The dragon still goes
@@ -220,7 +220,7 @@ impl Eye {
             _ => {}
         }
         let swallows = held.is_some_and(|(_, swallows)| swallows);
-        let shows = self.held_by.is_some_and(|(_, time, moved)| !moved && (time < self.feel.glance_seconds * slow || swallows));
+        let shows = self.held_by.is_some_and(|(_, time, moved)| !moved && (time < self.feel.catch_seconds * slow || swallows));
         let shows = shows && self.free.is_none() && self.held.is_none();
         let far = if held.is_some_and(|(limb, _)| limb == Limb::Jaws) { self.feel.glance_jaws } else { self.feel.glance_paw };
         let aim = if shows { far * self.side } else { 0.0 };

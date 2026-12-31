@@ -66,7 +66,7 @@ Proposed splits, the most useful first. Each one is a task of its own, should ch
 | 3 | `client/src/main.rs` mixes the window and the text on screen. *Done:* keys are a table of actions, in the ontology | UI and controls | `ui` and `app` |
 | 4 | Sound is inside the client, and tied to its `Game` in one function | Sound and client | A crate `sound` that gets snapshots, island and camera |
 | 5 | The client, the tools and the tests each load the island, the reflexes and the rig in their own way. *Done:* numbers have one loader, `Definitions::read` | Whoever adds an asset | One loader that all of them use |
-| 6 | The dragon's body is constants in `anatomy.rs`, and the dragons of the lookout are in `rig` | Whoever adds a species | Decide first if there will be [more species](7-decisions.md#open) |
+| 6 | The dragon's body is constants in `anatomy.rs` | Whoever adds a species | Decide first if there will be [more species](7-decisions.md#open) |
 
 ## The shape of a gameplay feature
 

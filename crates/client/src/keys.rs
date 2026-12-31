@@ -82,6 +82,12 @@ impl Held {
         Self { keys, down: HashSet::new() }
     }
 
+    /// Goes on with what keys mean now.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, keys: Arc<Keys>) {
+        self.keys = keys;
+    }
+
     pub fn set(&mut self, key: KeyCode, down: bool) {
         if down {
             self.down.insert(key);

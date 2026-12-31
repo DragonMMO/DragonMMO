@@ -53,12 +53,14 @@ fn go(
             if far < 0.3 && route.trail.is_empty() {
                 mood.left = 0.0;
             }
-            let pace = if far > 25.0 || route.trail.len() > 4 { life.trot_speed } else { life.walk_speed * kind.walks_faster };
+            let pace = if far > life.trots_beyond || route.trail.len() > 4 { life.trot_speed } else { life.walk_speed * kind.walks_faster };
+            // fixed: it slows down over the last metres, and never quite stands before it is there
             (heading(to.as_vec2()), pace.min(0.25 + far), f64::from(far.clamp(0.5, 5.0)))
         }
         Doing::Flee => {
             let run = life.run_speed * kind.runs_faster;
-            (flight(life, stand, mood, mates, home), run * lerp(1.0, life.tired_speed, smoothstep(0.5, 1.0, mood.tired)), 16.0)
+            let tired = lerp(1.0, life.tired_speed, smoothstep(0.5, 1.0, mood.tired));
+            (flight(life, stand, mood, mates, home), run * tired, 16.0) // fixed: metres that it looks ahead for a free way
         }
     };
     if pace > 0.0 && looks {
@@ -85,7 +87,9 @@ fn go(
     for mate in mates {
         let off = here - mate.at;
         let apart = off.length();
-        if apart < life.touch_metres && apart > 1e-6 {
+        // fixed: from the same place there is no way apart
+        let beside = apart > 1e-6;
+        if apart < life.touch_metres && beside {
             push += off / apart * (life.touch_metres - apart) * life.push_speed;
         }
     }
@@ -96,12 +100,12 @@ fn go(
         step(land, from, here + way * TICK, steep)
     };
     if own + push != DVec2::ZERO {
-        // fixed: it stops within a few ticks, and gives up when it stands
         match there(own + push).or_else(|| there(own)) {
             Some(there) => stand.position = there,
             None => {
-                stand.pace *= 0.8;
+                stand.pace *= 0.8; // fixed: it stops within a few ticks
                 route.way = free(land, stand.position, wish, far.max(1.0), steep);
+                // fixed: it stands
                 if mood.doing == Doing::Walk && stand.pace < 0.1 {
                     mood.left = 0.0;
                 }

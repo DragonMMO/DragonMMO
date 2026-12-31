@@ -80,6 +80,7 @@
       "summary": "Sheep that see a dragon from afar, run together, and come back when it is gone.",
       "walkSpeed": 0.9,
       "trotSpeed": 2.4,
+      "trotsBeyond": 25.0,
       "runSpeed": 9.5,
       "tireSeconds": 16.0,
       "tiredSpeed": 0.55,

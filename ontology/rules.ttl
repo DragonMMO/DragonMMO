@@ -26,13 +26,15 @@ dragon:Ontology2 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 2 
     dragon:why "A typing error is caught, and the tune panel knows how far it can go." ;
     dragon:enforcedBy "Check" .
 dragon:Ontology3 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 3 ;
-    dragon:statement "Numbers that someone may want to tune are in the data. One that stays in converted code says why." ;
+    dragon:statement "Numbers that someone may want to tune are in the data. One with a fraction that stays in converted code says why." ;
+    dragon:why "Whole numbers aren't checked, because most of them only count something." ;
     dragon:enforcedBy "Check" .
 dragon:Ontology4 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 4 ;
     dragon:statement "What is fixed, what changes and what changes it are different things. Definitions never change while the game runs." ;
     dragon:enforcedBy "Schema" .
 dragon:Ontology5 a dragon:Rule ; dragon:group dragon:Ontology ; dragon:number 5 ;
     dragon:statement "Everything that is declared is used, or says in keptFor what will use it." ;
+    dragon:why "The build only knows names. A field that is called like one that the code reads elsewhere passes, so look yourself when you delete code." ;
     dragon:enforcedBy "Check" .
 
 dragon:Systems a dragon:RuleGroup ; dragon:number 3 ; dragon:title "Systems" .
@@ -57,8 +59,9 @@ dragon:Saves a dragon:RuleGroup ; dragon:number 4 ; dragon:title "Saves" .
 
 dragon:Saves1 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 1 ;
     dragon:statement "When what a save holds changes, its version goes up." ;
-    dragon:why "The bytes have no names in them, so an old save would be read as nonsense." ;
-    dragon:enforcedBy "Check" .
+    dragon:why "The bytes have no names in them, so an old save would be read as nonsense. Nobody notices if two numbers of the same size change places inside a type that is written by hand." ;
+    dragon:enforcedBy "Check" , "Test" ;
+    dragon:heldIn "crates/sim/tests/headless.rs::a_save_is_as_long_as_its_version_was" .
 
 dragon:Game3 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 3 ;
     dragon:statement "Fire goes on by itself only a little. What burns down is what a dragon wanted to burn." ;
@@ -117,7 +120,8 @@ dragon:Game11 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 11 ;
 dragon:Release a dragon:RuleGroup ; dragon:number 5 ; dragon:title "Releases" .
 
 dragon:Release1 a dragon:Rule ; dragon:group dragon:Release ; dragon:number 1 ;
-    dragon:statement "What is only for testing never ships: orders that change the world at once, and tools of developers." ;
+    dragon:statement "A build for others has no keys, panels or help for testing, and never sends an order that is only for testing." ;
+    dragon:why "The simulation still understands these orders. A server has to refuse them from players." ;
     dragon:enforcedBy "Check" .
 
 dragon:Game12 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 12 ;

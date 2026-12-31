@@ -63,6 +63,12 @@ impl Hints {
         Self::fresh(client.hint_times, defs.diet.hungry_below, defs.hunting.eats_after_seconds)
     }
 
+    /// Goes on with other numbers.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, client: &ClientDefinitions, defs: &Definitions) {
+        (self.times, self.hungry_below, self.eats_after) = (client.hint_times, defs.diet.hungry_below, defs.hunting.eats_after_seconds);
+    }
+
     fn fresh(times: HintTimes, hungry_below: f32, eats_after: f32) -> Self {
         // The first time counts as long ago.
         let new = || Hint { off: f32::MAX, ..Hint::default() };

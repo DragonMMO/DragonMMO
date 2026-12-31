@@ -11,7 +11,7 @@ dragon:Measured a dragon:Unit ; rdfs:comment "In the unit that the measure says.
 
 dragon:BalanceMeasure a rdfs:Datatype ;
     owl:oneOf (
-        "AirCatchSeconds" "AirCatchShare" "FootCatchSeconds"
+        "AirCatchSeconds" "AirCatchShare" "FootCatchSeconds" "FootCatchShare"
         "MealsToFill" "BellyMinutes" "ToastSeconds" "ToastedFillsMore"
         "RegrowMinutes" "MeadowFeedsMinutes" "MeadowFeedsAdults"
         "BurntSquareMetres" "CreptShare"

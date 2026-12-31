@@ -29,7 +29,7 @@ dragon:SheepLife a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheSheepLife" ;
     dragon:single true ;
-    dragon:fields ( dragon:walkSpeed dragon:trotSpeed dragon:runSpeed dragon:tireSeconds dragon:tiredSpeed dragon:restsSlower dragon:roomMetres dragon:touchMetres dragon:pushSpeed dragon:noticeMetres dragon:fleeMetres dragon:staysAfraid dragon:tiredAfraid dragon:expectSeconds dragon:calmFactor dragon:calmSeconds dragon:alarmMetres dragon:alarmChance dragon:lookUpChance dragon:usedLookUpChance dragon:usedToSeconds dragon:forgetSeconds dragon:grazeSeconds dragon:grazeSecondsMore dragon:glanceChance dragon:glanceSeconds dragon:glanceSecondsMore dragon:watchSeconds dragon:watchSecondsMore dragon:steerCalm dragon:steerFleeing dragon:startCalm dragon:startFleeing dragon:uphillCosts dragon:climbSlope dragon:climbSlopeAtMost dragon:staysTogether dragon:runsAlong dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds ) ;
+    dragon:fields ( dragon:walkSpeed dragon:trotSpeed dragon:trotsBeyond dragon:runSpeed dragon:tireSeconds dragon:tiredSpeed dragon:restsSlower dragon:roomMetres dragon:touchMetres dragon:pushSpeed dragon:noticeMetres dragon:fleeMetres dragon:staysAfraid dragon:tiredAfraid dragon:expectSeconds dragon:calmFactor dragon:calmSeconds dragon:alarmMetres dragon:alarmChance dragon:lookUpChance dragon:usedLookUpChance dragon:usedToSeconds dragon:forgetSeconds dragon:grazeSeconds dragon:grazeSecondsMore dragon:glanceChance dragon:glanceSeconds dragon:glanceSecondsMore dragon:watchSeconds dragon:watchSecondsMore dragon:steerCalm dragon:steerFleeing dragon:startCalm dragon:startFleeing dragon:uphillCosts dragon:climbSlope dragon:climbSlopeAtMost dragon:staysTogether dragon:runsAlong dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds ) ;
     rdfs:comment "How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may come closer, and faster ones seem nearer." .
 
 dragon:Carcass a owl:Class ;
@@ -262,6 +262,12 @@ dragon:glanceChance a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "sheep look around more often while they graze" ;
     rdfs:comment "How likely they look around after they grazed, although nothing is there." .
+
+dragon:trotsBeyond a owl:DatatypeProperty ;
+    rdfs:domain dragon:SheepLife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "sheep walk longer ways home without a hurry" ;
+    rdfs:comment "Farther than this from where it wants to be, a sheep trots." .
 
 dragon:glanceSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:SheepLife ;

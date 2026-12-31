@@ -301,7 +301,8 @@ impl Soar {
         let slope = to.y.clamp(-0.99, 0.99).asin();
         let late = wish.length() - speed;
         // The earth helps on the way down.
-        let along = (0.3 * late).clamp(-feel.brakes_hard, feel.pushes - 0.6 * sin);
+        // A weak dragon may not even hold its speed on a steep way up.
+        let along = (0.3 * late).clamp(-feel.brakes_hard, (feel.pushes - 0.6 * sin).max(-feel.brakes_hard));
         // Into a dive it throws itself, and out of a fast one it pulls at once.
         let dives = if goal.land { 0.0 } else { smoothstep(-0.25, -0.6, slope) * smoothstep(5.0, 6.5, speed) };
         // Whoever is about to take something from the ground pays attention.

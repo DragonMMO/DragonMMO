@@ -29,7 +29,7 @@ dragon:CameraFeelShape a sh:NodeShape ;
     sh:property [ sh:path dragon:helpTurnsMost ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:glancePaw ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.5 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:glanceJaws ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.5 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:glanceSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:catchSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:freeSpeed ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:freeStep ; sh:datatype xsd:double ; sh:minInclusive 1.01 ; sh:maxInclusive 3.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:freeFast ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] .

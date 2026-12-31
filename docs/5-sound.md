@@ -16,7 +16,7 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 | F3 | Show volume, mute and device status. |
 | F5 | Reload [the mix](../ontology/data/client/sound.jsonld) while playing, after a build of the ontology. F8 changes it at once. |
 
-The game remembers volume and mute in `DragonMMO/volume.txt` beside the world save. Losing focus fades the sound out unless `mute_unfocused` is false. A missing output device leaves the game playable. The client tries to reconnect every five seconds.
+The game remembers volume and mute in `DragonMMO/volume.txt` beside the world save. Losing focus fades the sound out unless `muteUnfocused` is false. A missing output device leaves the game playable. The client tries to reconnect every five seconds.
 
 ## What makes the sound change
 

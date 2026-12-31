@@ -21,7 +21,7 @@
       "helpTurnsMost": 1.7,
       "glancePaw": 0.62,
       "glanceJaws": 0.98,
-      "glanceSeconds": 2.6,
+      "catchSeconds": 2.6,
       "freeSpeed": 40.0,
       "freeStep": 1.25,
       "freeFast": 5.0

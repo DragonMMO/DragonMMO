@@ -103,7 +103,7 @@ Every tick, at 60 Hz:
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 
-**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `young` in `ontology/data/dragon/poses.jsonld`.
+**Age shows in how a dragon moves**, on key poses. The young take quick, high steps with a spring in them, hold head and tail up, turn and beat their wings faster, and look around when they stand. This fades as they grow, and adults move calmly and heavily. The numbers are under `TheYouth` in `ontology/data/dragon/poses.jsonld`.
 
 **Age also shows in the shape.** The young have a large head, short horns, neck and tail, and brighter colours. The game blends the hatchling and the adult of `art/dragon` by weight, so that a juvenile and a subadult look as they were made (`young` in `crates/flight/src/anatomy.rs`). Hips, spine, legs and wings are alike at every age, and the bodies that the simulation moves always have the shape of an adult.
 

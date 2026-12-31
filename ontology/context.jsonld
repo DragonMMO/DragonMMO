@@ -100,6 +100,9 @@
     "calmSeconds": {
       "@type": "xsd:double"
     },
+    "catchSeconds": {
+      "@type": "xsd:double"
+    },
     "catchesEarly": {
       "@type": "xsd:double"
     },
@@ -957,6 +960,9 @@
       "@type": "xsd:integer"
     },
     "trotSpeed": {
+      "@type": "xsd:double"
+    },
+    "trotsBeyond": {
       "@type": "xsd:double"
     },
     "turfBurns": {

@@ -19,8 +19,8 @@ concurrency:
 jobs:
   publish:
     name: Publish
-    # Another copy of the repository needs Pages switched on first, and its own address in site.py.
-    if: github.repository == 'hmatt1/DragonMMO'
+    # Does nothing until someone switches Pages on, with GitHub Actions as its source.
+    if: github.event.repository.has_pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages

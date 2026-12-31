@@ -97,6 +97,21 @@ fn the_same_commands_give_the_same_world() {
     assert_eq!(run(), run());
 }
 
+/// The build sees when a component changes that it has made. What is inside a type that is written by hand, such as the body of
+/// a dragon or a drop of fire, shows only here: a save with one more number in it is longer.
+#[test]
+fn a_save_is_as_long_as_its_version_was() {
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
+    numbers.flocks = vec![defs::Flock { rams: 0, ewes: 1, lambs: 0, ..numbers.flocks[0] }];
+    let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
+    let mut sim = Simulation::new(land(), mind, numbers);
+    sim.step(&[order(1, Command::Join), order(1, Command::Move(DVec3::new(0.0, 900.0, 0.0))), order(1, Command::Breathe(true))]);
+    (0..5).for_each(|_| sim.step(&[]));
+    let length = sim.save().to_bytes().len();
+    let why = "If what a save holds has changed, raise saveVersion in ontology/data/world.jsonld, and then write both numbers here";
+    assert_eq!((Save::VERSION, length), (14, 1521), "{why}");
+}
+
 #[test]
 fn a_save_continues_exactly() {
     let mut sim = simulation();

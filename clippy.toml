@@ -5,6 +5,9 @@ type-complexity-threshold = 1000
 disallowed-types = [
     { path = "bevy_ecs::system::Commands", reason = "use a Spawner or a Remover from births.rs, which show in the contract", allow-invalid = true },
     { path = "bevy_ecs::system::Local", reason = "it is in no save: put it into a component or a state of the world", allow-invalid = true },
+    { path = "bevy_ecs::system::ParallelCommands", reason = "use a Spawner or a Remover from births.rs, which show in the contract", allow-invalid = true },
+    { path = "bevy_ecs::system::Deferred", reason = "what it changes later shows nowhere", allow-invalid = true },
+    { path = "bevy_ecs::lifecycle::RemovedComponents", reason = "it remembers what it has seen, and that is in no save", allow-invalid = true },
     { path = "bevy_ecs::world::DeferredWorld", reason = "it can change anything", allow-invalid = true },
     { path = "bevy_ecs::world::EntityMut", reason = "it can change anything", allow-invalid = true },
     { path = "bevy_ecs::world::EntityRef", reason = "it can read anything", allow-invalid = true },

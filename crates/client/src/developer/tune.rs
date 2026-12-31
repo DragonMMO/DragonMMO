@@ -237,6 +237,116 @@ mod tests {
         assert!(before == (game, client), "a number didn't come back");
     }
 
+    type Knobs = Vec<(&'static Knob, f64)>;
+
+    /// Every number at both of its ends, and all numbers of a definition there at once.
+    #[test]
+    fn no_number_breaks_the_game() {
+        let mut cases: Vec<(String, Knobs)> = Vec::new();
+        for Group { entry, knobs } in GROUPS {
+            for most in [false, true] {
+                let end = |knob: &'static Knob| (knob, if most { knob.about.most } else { knob.about.least });
+                cases.extend(knobs.iter().map(|knob| (format!("{entry}.{} = {}", knob.field, end(knob).1), vec![end(knob)])));
+                cases.push((format!("{entry} with all at the {}", if most { "most" } else { "least" }), knobs.iter().map(end).collect()));
+            }
+        }
+        play(&cases);
+    }
+
+    /// Two numbers of one definition may meet where one alone does no harm, such as where something begins and where it ends.
+    #[test]
+    #[ignore = "takes minutes. Run it after a change to a formula or to a range"]
+    fn no_two_numbers_break_the_game() {
+        let mut cases: Vec<(String, Knobs)> = Vec::new();
+        for Group { entry, knobs } in GROUPS {
+            for (i, one) in knobs.iter().enumerate() {
+                for other in &knobs[i + 1..] {
+                    for [a, b] in [
+                        [one.about.least, other.about.least],
+                        [one.about.most, other.about.most],
+                        [one.about.least, other.about.most],
+                        [one.about.most, other.about.least],
+                    ] {
+                        cases.push((format!("{entry}.{} = {a} and {} = {b}", one.field, other.field), vec![(one, a), (other, b)]));
+                    }
+                }
+            }
+        }
+        play(&cases);
+    }
+
+    /// A dragon that climbs, breathes fire, hovers, dives at a flock and goes for a sheep, with other numbers in each case.
+    /// They may ruin the game, but they must never stop it, or leave something in a save that is no number.
+    fn play(cases: &[(String, Knobs)]) {
+        use crate::eye::{Eye, Followed};
+        use dragon_core::PlayerId;
+        use glam::{DVec3, Vec3};
+        use protocol::{Command, Order, Steer};
+        use rayon::prelude::*;
+        use sim::{Land, Reflexes, Simulation};
+
+        let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        let island = std::sync::Arc::new(world::island::Island::load(&assets.join("island")).unwrap());
+        let mind = Reflexes(std::sync::Arc::new(flight::Mind::load(assets.join("data/flight.mind")).unwrap()));
+        let (game, client) = read();
+        let trunks = world::trunks::Trunks::new(&island, &world::nature::Nature::new(&game));
+        let land = Land { island: island.clone(), trunks: std::sync::Arc::new(trunks) };
+        let send = |command| Order { player: PlayerId(1), command };
+        let aim = |x: f32, y: f32| Command::Steer(Steer { aim: Vec3::new(x, y, -1.0).normalize(), ahead: 1.0, ..Default::default() });
+        let begin = || {
+            let mut simulation = Simulation::new(land.clone(), mind.clone(), game.clone());
+            let flock = &game.flocks[2];
+            let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south + 45.0);
+            let high = f64::from(island.height(at.x, at.z)) + 14.0;
+            simulation.step(&[send(Command::Join), send(Command::Move(at.with_y(high))), send(aim(0.0, 0.0))]);
+            (0..30).for_each(|_| simulation.step(&[]));
+            let save = simulation.save();
+            (simulation, save)
+        };
+        let wrong: Vec<String> = cases
+            .par_iter()
+            .map_init(begin, |(simulation, save), (name, knobs)| {
+                let (mut game, mut client) = (game.clone(), client.clone());
+                knobs.iter().for_each(|(knob, end)| (knob.set)(&mut game, &mut client, *end));
+                let (feel, aiming) = (client.camera_feel, game.aiming);
+                let play = std::panic::AssertUnwindSafe(|| {
+                    simulation.load(save);
+                    simulation.tune(game);
+                    let mut eye = Eye::new(feel, aiming, 0.0);
+                    let mut said = String::new();
+                    for tick in 0..100 {
+                        let orders = match tick {
+                            0 => vec![send(aim(0.1, 0.8)), send(Command::Breathe(true))],
+                            25 => vec![send(Command::Steer(Steer { aim: Vec3::NEG_Z, ..Default::default() }))],
+                            60 => vec![send(aim(0.0, -0.3)), send(Command::Hunt(true))],
+                            _ => vec![],
+                        };
+                        simulation.step(&orders);
+                        let now = simulation.snapshot();
+                        let followed = Followed::new(now.of(PlayerId(1)));
+                        eye.glance(None, &followed, 1.0 / 60.0);
+                        let camera = eye.look(&followed, &island, 1.0 / 60.0);
+                        said = format!("{now:?} {} {} {} {}", camera.eye, camera.yaw, camera.pitch, camera.view);
+                        if said.contains("NaN") {
+                            return said;
+                        }
+                    }
+                    said + &format!("{:?}", simulation.save())
+                });
+                match std::panic::catch_unwind(play) {
+                    Ok(said) if said.contains("NaN") || said.contains("inf") => Some(format!("{name} gives what is no number")),
+                    Ok(_) => None,
+                    Err(_) => {
+                        (*simulation, *save) = begin();
+                        Some(format!("{name} stops the game"))
+                    }
+                }
+            })
+            .flatten()
+            .collect();
+        assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+    }
+
     #[test]
     fn changes_are_exported_as_the_data_has_them() {
         let (mut game, mut client) = read();

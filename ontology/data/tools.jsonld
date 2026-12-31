@@ -30,7 +30,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_AirCatchSecondsAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How soon a adult has a sheep in its paws that sees the flock 170 m away.",
+      "summary": "How soon an adult has a sheep in its paws that sees the flock 170 m away.",
       "measure": "AirCatchSeconds",
       "age": "Adult",
       "least": 4.0,
@@ -66,7 +66,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_AirCatchShareAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How many hunts of a adult from the air succeed within a minute.",
+      "summary": "How many hunts of an adult from the air succeed within a minute.",
       "measure": "AirCatchShare",
       "age": "Adult",
       "least": 0.9,
@@ -102,12 +102,48 @@
     },
     {
       "@id": "dragon:BalanceTarget_FootCatchSecondsAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How soon a adult on its feet has a sheep that was 25 m away.",
+      "summary": "How soon an adult on its feet has a sheep that was 25 m away.",
       "measure": "FootCatchSeconds",
       "age": "Adult",
       "least": 4.0,
       "most": 14.0,
       "targetBecause": "Measured on 2026-12-31 with a sensible margin: 15, 13, 8 and 7 s from the youngest to the oldest. No page of docs says it."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchShareHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a hatchling on its feet succeed within a minute.",
+      "measure": "FootCatchShare",
+      "age": "Hatchling",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep, also on foot. One try in ten may fail."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchShareJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a juvenile on its feet succeed within a minute.",
+      "measure": "FootCatchShare",
+      "age": "Juvenile",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep, also on foot. One try in ten may fail."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchShareSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of a subadult on its feet succeed within a minute.",
+      "measure": "FootCatchShare",
+      "age": "Subadult",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep, also on foot. One try in ten may fail."
+    },
+    {
+      "@id": "dragon:BalanceTarget_FootCatchShareAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How many hunts of an adult on its feet succeed within a minute.",
+      "measure": "FootCatchShare",
+      "age": "Adult",
+      "least": 0.9,
+      "most": 1.0,
+      "targetBecause": "Rule Game 8: a dragon of any age can catch a sheep, also on foot. One try in ten may fail."
     },
     {
       "@id": "dragon:BalanceTarget_MealsToFillHatchling", "@type": "dragon:BalanceTarget",
@@ -138,7 +174,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_MealsToFillAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How many raw sheep of the meadow a adult eats from empty to full.",
+      "summary": "How many raw sheep of the meadow an adult eats from empty to full.",
       "measure": "MealsToFill",
       "age": "Adult",
       "least": 3.0,
@@ -174,7 +210,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_BellyMinutesAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How long a adult can fly about on a full belly.",
+      "summary": "How long an adult can fly about on a full belly.",
       "measure": "BellyMinutes",
       "age": "Adult",
       "least": 12.0,
@@ -210,7 +246,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_ToastSecondsAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How long a adult breathes on a standing ewe until it is well done.",
+      "summary": "How long an adult breathes on a standing ewe until it is well done.",
       "measure": "ToastSeconds",
       "age": "Adult",
       "least": 0.5,
@@ -246,7 +282,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_ToastedFillsMoreAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How much more a lamb fills a adult that toasted it first.",
+      "summary": "How much more a lamb fills an adult that toasted it first.",
       "measure": "ToastedFillsMore",
       "age": "Adult",
       "least": 1.05,
@@ -308,7 +344,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_BurntSquareMetresAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How much dry grass a full breath of a adult burns, from one side to the other.",
+      "summary": "How much dry grass a full breath of an adult burns, from one side to the other.",
       "measure": "BurntSquareMetres",
       "age": "Adult",
       "least": 980.0,
@@ -344,7 +380,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_CreptShareAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How much of what a adult burned the fire took by itself.",
+      "summary": "How much of what an adult burned the fire took by itself.",
       "measure": "CreptShare",
       "age": "Adult",
       "least": 0.05,
@@ -380,7 +416,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_LevelSpeedAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How fast a adult flies level.",
+      "summary": "How fast an adult flies level.",
       "measure": "LevelSpeed",
       "age": "Adult",
       "least": 33.0,
@@ -416,7 +452,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_SprintSpeedAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How fast a adult flies level with all its strength.",
+      "summary": "How fast an adult flies level with all its strength.",
       "measure": "SprintSpeed",
       "age": "Adult",
       "least": 46.5,
@@ -452,7 +488,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_DiveSpeedAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How fast a adult dives at 60 degrees, without a sprint.",
+      "summary": "How fast an adult dives at 60 degrees, without a sprint.",
       "measure": "DiveSpeed",
       "age": "Adult",
       "least": 78.0,
@@ -488,7 +524,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_PullOutSecondsAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How long a adult needs to end a dive at 60 degrees and full speed.",
+      "summary": "How long an adult needs to end a dive at 60 degrees and full speed.",
       "measure": "PullOutSeconds",
       "age": "Adult",
       "least": 0.95,
@@ -524,7 +560,7 @@
     },
     {
       "@id": "dragon:BalanceTarget_PullOutMetresAdult", "@type": "dragon:BalanceTarget",
-      "summary": "How much height a adult loses while it ends a dive at 60 degrees and full speed.",
+      "summary": "How much height an adult loses while it ends a dive at 60 degrees and full speed.",
       "measure": "PullOutMetres",
       "age": "Adult",
       "least": 45.0,

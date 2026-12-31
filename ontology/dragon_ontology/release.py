@@ -12,7 +12,7 @@ MARKS = (b"Messages travel through", b"dragon-ontology apply", b"Flies on traine
 
 def git(root: Path, *command: str) -> str:
     done = subprocess.run(["git", *command], cwd=root, capture_output=True, text=True, encoding="utf-8")
-    return done.stdout.strip() if done.returncode == 0 else ""
+    return done.stdout.rstrip() if done.returncode == 0 else ""
 
 
 def state_problems(root: Path) -> list[str]:

@@ -153,6 +153,9 @@ impl Poses {
         // The build makes sure that there is one for each name, in their order.
         let key = |name: PoseName| Key::from(&defs.key_poses[name as usize].wings);
         let (beat, youth) = (&defs.wingbeat, &defs.youth);
+        let mut moments: Vec<_> = beat.moments.iter().map(|moment| Moment { at: moment.at, key: Key::from(&moment.wings) }).collect();
+        // While somebody tunes them, one may pass another.
+        moments.sort_by(|a, b| a.at.total_cmp(&b.at));
         Self {
             glide: key(PoseName::Glide),
             slow: key(PoseName::Slow),
@@ -167,7 +170,7 @@ impl Poses {
             folded: key(PoseName::Folded),
             ready: key(PoseName::Ready),
             halt: key(PoseName::Halt),
-            beat: beat.moments.iter().map(|moment| Moment { at: moment.at, key: Key::from(&moment.wings) }).collect(),
+            beat: moments,
             passes: beat.passes_at,
             gives: beat.gives,
             heaves: beat.heaves,
@@ -220,14 +223,15 @@ impl Poses {
             (self.beat[i].at + round as f32, self.beat[i].key.parts())
         };
         let [a, b, c, d] = [near(0), near(1), near(2), near(3)];
-        let long = c.0 - b.0;
+        let apart = |from: f32, to: f32| (to - from).max(1e-4);
+        let long = apart(b.0, c.0);
         let t = (at - b.0) / long;
         let (t2, t3) = (t * t, t * t * t);
         Key::of(std::array::from_fn(|i| {
             // How fast it changes at a moment, from the moments on both sides.
             let slope =
                 |p: f32, q: f32, r: f32, before: f32, after: f32| ((q - p) / before * after + (r - q) / after * before) / (before + after);
-            let (start, end) = (slope(a.1[i], b.1[i], c.1[i], b.0 - a.0, long), slope(b.1[i], c.1[i], d.1[i], long, d.0 - c.0));
+            let (start, end) = (slope(a.1[i], b.1[i], c.1[i], apart(a.0, b.0), long), slope(b.1[i], c.1[i], d.1[i], long, apart(c.0, d.0)));
             b.1[i] * (2.0 * t3 - 3.0 * t2 + 1.0) + c.1[i] * (3.0 * t2 - 2.0 * t3) + (start * (t3 - 2.0 * t2 + t) + end * (t3 - t2)) * long
         }))
     }

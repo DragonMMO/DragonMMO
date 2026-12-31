@@ -202,6 +202,12 @@ impl Sounds {
         Self { trunks, opens_at, tracks: HashMap::new(), events: Events::new(), flock: sheep::Flock::default(), bird: 7.5, cut: 0 }
     }
 
+    /// Goes on with another number.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
+    pub fn tune(&mut self, opens_at: f32) {
+        self.opens_at = opens_at;
+    }
+
     pub fn ui(&mut self, cue: Cue) {
         let gain = match cue {
             Cue::Saved | Cue::Loaded | Cue::Error => 0.18,

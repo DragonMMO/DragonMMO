@@ -5,15 +5,16 @@
 mod knobs;
 pub mod tune;
 
+use std::sync::Arc;
+
 use flight::Style;
 use flight::anatomy::{ADULT, SCALE};
 use glam::DVec3;
 use protocol::Command;
 
 use crate::Playing;
-use crate::hints::Hints;
 use crate::hotbar::Hotbar;
-use crate::marks::Marks;
+use crate::keys::Keys;
 use crate::sound::Cue;
 use crate::tuning::Action;
 
@@ -112,8 +113,8 @@ impl Playing {
         self.audio.mix(client.sound_mix);
         self.eye.feel = client.camera_feel;
         self.eye.aiming = numbers.aiming;
-        self.hints = Hints::new(client, numbers);
-        self.marks = Marks::new(client.flock_mark);
+        self.hints.tune(client, numbers);
+        self.marks.tune(client.flock_mark);
         self.hotbar = Hotbar::new(client);
     }
 
@@ -121,6 +122,8 @@ impl Playing {
     fn reload(&mut self) -> std::io::Result<&'static str> {
         let restart = self.game.reload()?;
         self.panel = self.panel.renewed(&self.game.numbers, &self.game.defs);
+        self.keys = Arc::new(Keys::new(&self.game.defs));
+        self.held.tune(self.keys.clone());
         self.refresh();
         Ok(if restart {
             "Reloaded. Trees, plants and the number of sheep only count after a restart"

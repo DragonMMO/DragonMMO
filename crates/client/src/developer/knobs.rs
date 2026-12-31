@@ -3796,6 +3796,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.sheep_life.trot_speed = x as f32,
             },
             Knob {
+                field: "trotsBeyond",
+                about: &TROTS_BEYOND,
+                get: |game, _| f64::from(game.sheep_life.trots_beyond),
+                set: |game, _, x| game.sheep_life.trots_beyond = x as f32,
+            },
+            Knob {
                 field: "runSpeed",
                 about: &RUN_SPEED,
                 get: |game, _| f64::from(game.sheep_life.run_speed),
@@ -4743,10 +4749,10 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.camera_feel.glance_jaws = x as f32,
             },
             Knob {
-                field: "glanceSeconds",
-                about: &GLANCE_SECONDS,
-                get: |_, client| f64::from(client.camera_feel.glance_seconds),
-                set: |_, client, x| client.camera_feel.glance_seconds = x as f32,
+                field: "catchSeconds",
+                about: &CATCH_SECONDS,
+                get: |_, client| f64::from(client.camera_feel.catch_seconds),
+                set: |_, client, x| client.camera_feel.catch_seconds = x as f32,
             },
             Knob {
                 field: "freeSpeed",
@@ -5429,7 +5435,7 @@ const TWIGS: About = About {
 };
 const TWIG_TICKS: About = About {
     unit: "Ticks",
-    least: 0.0,
+    least: 1.0,
     most: 6000.0,
     whole: true,
     short: true,
@@ -6272,6 +6278,15 @@ const TROT_SPEED: About = About {
     help: "How fast they go home.",
     more: "sheep are home sooner after they fled",
 };
+const TROTS_BEYOND: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "Farther than this from where it wants to be, a sheep trots.",
+    more: "sheep walk longer ways home without a hurry",
+};
 const RUN_SPEED: About = About {
     unit: "MetresPerSecond",
     least: 0.5,
@@ -6485,8 +6500,8 @@ const GLANCE_SECONDS: About = About {
     most: 600.0,
     whole: false,
     short: true,
-    help: "How long it stays there after a catch, for one of the size of the model.",
-    more: "the camera stays at the side for longer after a catch",
+    help: "The least time that this takes.",
+    more: "sheep look around for longer",
 };
 const GLANCE_SECONDS_MORE: About = About {
     unit: "Seconds",
@@ -6991,6 +7006,15 @@ const GLANCE_JAWS: About = About {
     short: true,
     help: "How far it goes to the side to show what the jaws eat.",
     more: "the camera shows a meal more from the side",
+};
+const CATCH_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it stays there after a catch, for one of the size of the model.",
+    more: "the camera stays at the side for longer after a catch",
 };
 const FREE_SPEED: About = About {
     unit: "MetresPerSecond",

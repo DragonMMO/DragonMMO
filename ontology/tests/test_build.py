@@ -122,6 +122,47 @@ VOCABULARY = {
         lambda c: c.edit(RULES, "::every_system_does_what_it_says", "::every_system_is_nice"),
         "every_system_is_nice, but there is no such test",
     ),
+    "a rule with a test that is ignored": Case(
+        lambda c: c.edit(
+            "crates/sim/src/contract.rs", "fn every_system_does_what_it_says", "#[ignore]\n    fn every_system_does_what_it_says"
+        ),
+        "every_system_does_what_it_says, but that test is ignored",
+    ),
+    "a rule with a test in a comment": Case(
+        lambda c: c.edit(
+            "crates/sim/src/contract.rs",
+            "#[test]\n    fn every_system_does_what_it_says",
+            "// #[test]\n    fn every_system_does_what_it_says",
+        ),
+        "every_system_does_what_it_says, but there is no such test",
+    ),
+    "a rule for nothing": Case(
+        lambda c: c.edit(SHAPES, "sh:targetClass dragon:Diet ;\n    dragon:enforces dragon:Game1", "dragon:enforces dragon:Game1"),
+        "ToastingPaysRule holds a rule but has no sh:targetClass",
+    ),
+    "one name for two things": Case(
+        lambda c: c.append(SCHEMA, 'dragon:walkSpeed rdfs:comment "How a dragon walks." .'), "walkSpeed is described twice"
+    ),
+    "a whole number below nothing": Case(
+        lambda c: (
+            c.edit(
+                "ontology/schema/dragon/fire.ttl",
+                "rdfs:range xsd:integer ;\n    dragon:unit dragon:Ticks",
+                "rdfs:range xsd:integer ;\n    dragon:unit dragon:Points",
+            ),
+            c.edit(
+                "ontology/shapes/dragon/fire.ttl",
+                "sh:datatype xsd:integer ; sh:minInclusive 1 ",
+                "sh:datatype xsd:integer ; sh:minInclusive -5 ",
+            ),
+        ),
+        "is a whole number, and those are never below 0 in Rust",
+        "check_ranges",
+    ),
+    "a default beyond the range": Case(
+        lambda c: c.edit(SCHEMA, 'dragon:moreMeans "it takes', 'dragon:defaultsTo 0.9 ; dragon:moreMeans "it takes'),
+        "bellyHolds can't default to 0.9",
+    ),
     "a shape for a rule that there isn't": Case(
         lambda c: c.edit(SHAPES, "dragon:enforces dragon:Game1", "dragon:enforces dragon:Game98"), "enforces Game 98, which is not a rule"
     ),
@@ -157,6 +198,9 @@ ENTRIES = {
     "starving": Case(lambda c: c.set("TheDiet", starvingStrength=0.05), "a dragon must still get its strength back", "NobodyStarvesRule"),
     "an exclusive system that says what it reads": Case(
         lambda c: c.set("System_Live", exclusiveBecause="It would like to."), "An exclusive system can't say what it touches"
+    ),
+    "an exclusive system that says what it uses": Case(
+        lambda c: c.set("System_Obey", uses=["dragon:Weather"]), "An exclusive system can't say what it touches"
     ),
 }
 
@@ -214,6 +258,20 @@ GAME = {
         "Scenery_PineOld1 has the tileNumber 1, but its place in the list is 0",
         "check_scenery_numbers",
     ),
+    "trees that change places": Case(
+        lambda c: c.edit("ontology/tile-numbers.txt", "0 Scenery_PineOld1", "0 Scenery_Boulder0"),
+        "the files of the island know number 0 Scenery_Boulder0, but now it is 0 Scenery_PineOld1",
+        "check_scenery_numbers",
+    ),
+    "a tree that is gone": Case(
+        lambda c: c.append("ontology/tile-numbers.txt", "98 Scenery_Oak"), "but now it is nothing", "check_scenery_numbers"
+    ),
+    "help for a key that others don't have": Case(
+        lambda c: c.set("HelpLine_Hour", helpsDevelopers=None), "HelpLine_Hour tells everyone about G", "check_testing_stays_out"
+    ),
+    "orders without their name": Case(
+        lambda c: c.append("crates/client/src/link.rs", "use protocol::Command::*;"), "which hides what it sends", "check_testing_stays_out"
+    ),
     "a wingbeat that goes back": Case(
         lambda c: c.edit("ontology/data/dragon/poses.jsonld", '"at": 0.58', '"at": 0.38'), "TheWingbeat goes from 0.44 back to 0.38"
     ),
@@ -266,6 +324,44 @@ CODE = {
         "has the number 1.37: put it in ontology/data",
         "check_loose_numbers",
     ),
+    "a loose number in another form": Case(
+        lambda c: c.edit(LIVE, "let work = 1.0 +", "let work = 3e-2 +"), "has the number 3e-2", "check_loose_numbers"
+    ),
+    "a loose number with its type": Case(
+        lambda c: c.edit(LIVE, "let work = 1.0 +", "let work = 7_f32 +"), "has the number 7", "check_loose_numbers"
+    ),
+    "a reason for a whole block": Case(
+        lambda c: c.append(
+            LIVE, "fn more(on: bool) -> f32 {\n    // fixed: only the line below\n    if on {\n        return 3.7;\n    }\n    0.0\n}"
+        ),
+        "has the number 3.7",
+        "check_loose_numbers",
+    ),
+    "a loose number after a test": Case(
+        lambda c: c.append(LIVE, "#[cfg(test)]\nmod early {\n    const FINE: f32 = 9.9;\n}\nconst LOOSE: f32 = 8.8;"),
+        "has the number 8.8",
+        "check_loose_numbers",
+    ),
+    "a system that could reach another": Case(
+        lambda c: c.edit(LIVE, "use bevy_ecs::prelude::*;", "use bevy_ecs::prelude::*;\nuse super::*;"),
+        "says `super`",
+        "check_system_files",
+    ),
+    "a system that something else runs": Case(
+        lambda c: c.append("crates/sim/src/needs.rs", "fn more() { crate::systems::live::run(); }"),
+        "needs.rs names systems::live, but only the schedule runs systems",
+        "check_system_files",
+    ),
+    "a window by another name": Case(
+        lambda c: c.append(
+            "crates/world/Cargo.toml", '[target."cfg(windows)".dependencies]\nscreen = { package = "winit", version = "1" }'
+        ),
+        "crates/world needs winit",
+        "check_sim_stands_alone",
+    ),
+    "a field that is only a word elsewhere": Case(
+        lambda c: c.edit(LIVE, "diet.fire_dries", "fire_dries()"), "nothing in the code reads Diet.fireDries", "check_nothing_is_unused"
+    ),
     "a system without a file": Case(lambda c: (c.root / LIVE).unlink(), "live.rs, but there is no such file", "check_system_files"),
     "a file without a system": Case(
         lambda c: c.append("crates/sim/src/systems/sleep.rs", "pub(crate) fn run() {}"),
@@ -312,10 +408,17 @@ def test_another_layout_of_saves_needs_a_new_version(copy: Copy) -> None:
     assert not any("a save holds" in problem for problem in copy.problems())
 
 
-def test_the_check_needs_the_last_layout_of_saves(monkeypatch: pytest.MonkeyPatch, copy: Copy) -> None:
-    monkeypatch.setattr(cli, "ROOT", copy.root)
-    (copy.root / "ontology/save-layout.txt").unlink()
-    assert "ontology/save-layout.txt" in cli.stale(cli.generate(load(copy.root)))
+def test_saves_in_another_order_need_a_new_version_too(copy: Copy) -> None:
+    path = copy.root / "ontology/save-layout.txt"
+    version, one, two, rest = path.read_text(encoding="utf-8").split("\n", 3)
+    path.write_text("\n".join([version, two, one, rest]), encoding="utf-8")
+    assert any("the same in another order" in problem for problem in copy.problems())
+
+
+@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt"])
+def test_what_the_last_build_left_has_to_be_there(copy: Copy, name: str) -> None:
+    (copy.root / "ontology" / name).unlink()
+    assert any(f"{name} is missing" in problem for problem in copy.problems())
 
 
 def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:

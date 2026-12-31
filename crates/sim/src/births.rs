@@ -8,39 +8,59 @@ use std::marker::PhantomData;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 
+use crate::Id;
+use crate::components::{SheepEntity, SheepIs};
+use crate::sheep::NewSheep;
+
+/// A kind of entity that systems may bring in or take away.
+pub(crate) trait Kind: Send + Sync + 'static {
+    /// All that a new one has.
+    type New: Bundle;
+    /// What only this kind has.
+    type Mark: Component;
+}
+
+impl Kind for SheepEntity {
+    type New = (Id, NewSheep);
+    type Mark = SheepIs;
+}
+
 /// Only there so that a system that asks for a [`Spawner`] or a [`Remover`] shows it.
 #[derive(Resource)]
-pub(crate) struct MaySpawn<K: Send + Sync + 'static>(PhantomData<K>);
+pub(crate) struct MaySpawn<K: Kind>(PhantomData<K>);
 #[derive(Resource)]
-pub(crate) struct MayRemove<K: Send + Sync + 'static>(PhantomData<K>);
+pub(crate) struct MayRemove<K: Kind>(PhantomData<K>);
 
-pub(crate) fn permit<K: Send + Sync + 'static>(world: &mut World) {
+pub(crate) fn permit<K: Kind>(world: &mut World) {
     world.insert_resource(MaySpawn::<K>(PhantomData));
     world.insert_resource(MayRemove::<K>(PhantomData));
 }
 
 /// Brings in entities of one kind. They are there when the next system begins.
 #[derive(SystemParam)]
-pub(crate) struct Spawner<'w, 's, K: Send + Sync + 'static> {
+pub(crate) struct Spawner<'w, 's, K: Kind> {
     commands: Commands<'w, 's>,
     _may: Res<'w, MaySpawn<K>>,
 }
 
-impl<K: Send + Sync + 'static> Spawner<'_, '_, K> {
-    pub fn spawn(&mut self, bundle: impl Bundle) {
-        self.commands.spawn(bundle);
+impl<K: Kind> Spawner<'_, '_, K> {
+    pub fn spawn(&mut self, new: K::New) {
+        self.commands.spawn(new);
     }
 }
 
 /// Takes entities of one kind away. They are gone when the next system begins.
 #[derive(SystemParam)]
-pub(crate) struct Remover<'w, 's, K: Send + Sync + 'static> {
+pub(crate) struct Remover<'w, 's, K: Kind> {
     commands: Commands<'w, 's>,
     _may: Res<'w, MayRemove<K>>,
 }
 
-impl<K: Send + Sync + 'static> Remover<'_, '_, K> {
+impl<K: Kind> Remover<'_, '_, K> {
     pub fn remove(&mut self, entity: Entity) {
-        self.commands.entity(entity).despawn();
+        self.commands.entity(entity).queue(|entity: EntityWorldMut| {
+            assert!(entity.contains::<K::Mark>(), "a system may only take away what it says");
+            entity.despawn();
+        });
     }
 }

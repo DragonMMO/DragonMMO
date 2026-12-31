@@ -38,6 +38,8 @@ def compare(root: Path, target: Path, version: str) -> tuple[bool, str]:
         return False, f"git doesn't know {version}"
     old = target / "replay" / "old"
     run(["git", "worktree", "remove", "--force", str(old)], root, target)
+    # What is left of one that was cut off. It is a copy of what is in Git.
+    shutil.rmtree(old, ignore_errors=True)
     made = run(["git", "worktree", "add", "--force", "--detach", str(old), version], root, target)
     if made.returncode:
         return False, made.stderr
@@ -47,6 +49,7 @@ def compare(root: Path, target: Path, version: str) -> tuple[bool, str]:
             if wrong := record(checkout, builds, island, to):
                 return False, wrong
         done = run(["cargo", "run", "--release", *RECORD, "--", "compare", str(before), str(now)], root, target / "replay-new")
-        return done.returncode == 0, done.stdout.strip()
+        same = done.returncode == 0
+        return same, done.stdout.strip() if same else "\n".join([done.stdout.strip(), done.stderr.strip()]).strip()
     finally:
         run(["git", "worktree", "remove", "--force", str(old)], root, target)

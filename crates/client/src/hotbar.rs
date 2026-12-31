@@ -79,7 +79,7 @@ impl Hotbar {
         self.frame(area, radius, if active { IVORY } else { GOLD }, edge);
         let tint = if dim { [0.24, 0.24, 0.24, 1.0] } else { [1.0; 4] };
         self.tiles.push(Tile::icon(expand(area, -edge), radius - edge, [i as u8, 0], tint));
-        let wide = (size * [2.68, 2.68, 1.54][i]).round().min(side);
+        let wide = (size * if key.len() > 1 { 2.68 } else { 1.54 }).round().min(side);
         let high = (size * 1.36).round();
         let [left, top, ..] = area;
         let badge = [left, top + side - high, wide, high];

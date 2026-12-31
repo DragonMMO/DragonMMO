@@ -12,7 +12,7 @@ dragon:CameraFeel a owl:Class ;
     dragon:idPrefix "TheCameraFeel" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:glancePaw dragon:glanceJaws dragon:glanceSeconds dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
+    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
     rdfs:comment "How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age." .
 
 dragon:mouseTurns a owl:DatatypeProperty ;
@@ -120,7 +120,7 @@ dragon:glanceJaws a owl:DatatypeProperty ;
     dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows a meal more from the side" ;
     rdfs:comment "How far it goes to the side to show what the jaws eat." .
 
-dragon:glanceSeconds a owl:DatatypeProperty ;
+dragon:catchSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:CameraFeel ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "the camera stays at the side for longer after a catch" ;

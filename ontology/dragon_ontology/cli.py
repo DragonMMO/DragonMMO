@@ -39,7 +39,8 @@ def generate(o: Ontology) -> dict[str, str]:
     """Every generated file, by its path from the root."""
     # Without the layout, nobody would notice that a save holds something else. So it is as needed as the others.
     layout = {structure.LAYOUT: f"{rust.save_version(o)}\n{rust.save_layout(o)}"} if o.one("SaveFormat") else {}
-    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o), **layout}
+    numbers = {game.TILE_NUMBERS: game.tile_numbers(o)}
+    return {**rust.generate(o), knobs.KNOBS: knobs.knobs(o), **pages.generate(o), **layout, **numbers}
 
 
 def stale(files: dict[str, str]) -> list[str]:
@@ -50,7 +51,8 @@ def stale(files: dict[str, str]) -> list[str]:
 
 
 def target() -> Path:
-    return Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+    """Where Cargo builds. A relative path counts from the root, because Cargo runs there."""
+    return (ROOT / (os.environ.get("CARGO_TARGET_DIR") or "target")).resolve()
 
 
 def try_contracts(files: dict[str, str]) -> str | None:
@@ -66,13 +68,26 @@ def try_contracts(files: dict[str, str]) -> str | None:
             shutil.copy2(source, copy / name)
     for path, content in files.items():
         write(copy / path, content)
-    command = ["cargo", "test", "--release", "-p", "sim", "--lib", "contract::"]
     env = {**os.environ, "CARGO_TARGET_DIR": str(target() / "ontology-try-build"), "CARGO_TERM_COLOR": "never"}
-    done = subprocess.run(command, cwd=copy, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if done.returncode == 0 and "test result: ok" in done.stdout and "running 0 tests" not in done.stdout:
+    for command, tests in (
+        # Everything that has generated code in it compiles, the data files fit, and systems keep to their contracts.
+        (["check", "-p", "client", "-p", "sim", "--all-targets"], False),
+        (["test", "-p", "defs", "--lib"], True),
+        (["test", "-p", "sim", "--lib", "contract::"], True),
+    ):
+        command = ["cargo", command[0], "--release", *command[1:]]
+        done = subprocess.run(command, cwd=copy, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        ran = "test result: ok" in done.stdout and "running 0 tests" not in done.stdout
+        if done.returncode or (tests and not ran):
+            break
+    else:
         return None
     lines = (done.stderr + "\n" + done.stdout).splitlines()
-    told = [line for line in lines if line.strip() and not line.lstrip().startswith(("Compiling", "Finished", "Running", "Downloaded"))]
+    told = [
+        line
+        for line in lines
+        if line.strip() and not line.lstrip().startswith(("Compiling", "Checking", "Finished", "Running", "Downloaded"))
+    ]
     return "\n".join(told[:80])
 
 
@@ -117,24 +132,28 @@ def build(check_only: bool) -> int:
 
 def apply(changes: Path) -> int:
     """Takes over what the tune panel exported, if all of it holds together."""
-    before: dict[Path, str] = {}
-    files: dict[Path, str] = {}
     try:
         files = knobs.tuned(load(ROOT), changes)
-        before = {path: path.read_text(encoding="utf-8") for path in files}
+    except OntologyError as error:
+        print(f"[FAIL] nothing was changed: {error}", file=sys.stderr)
+        return 1
+    before = {path: path.read_text(encoding="utf-8") for path in files}
+    done = False
+    try:
         for path, content in files.items():
             write(path, content)
-        problems = find_problems(load(ROOT))
-    except OntologyError as error:
-        problems = [str(error)]
-    if problems:
-        for path, content in before.items():
-            write(path, content)
-        print("[FAIL] nothing was changed:\n" + "\n".join(f"  - {problem}" for problem in problems), file=sys.stderr)
+        done = build(check_only=False) == 0
+    finally:
+        # Also after Ctrl+C, or when something else went wrong.
+        if not done:
+            for path, content in before.items():
+                write(path, content)
+            print("       so nothing was changed in ontology/data", file=sys.stderr)
+    if not done:
         return 1
     for path in files:
         print(f"  changed {path.relative_to(ROOT).as_posix()}")
-    return build(check_only=False)
+    return 0
 
 
 def ship() -> int:

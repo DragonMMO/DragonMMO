@@ -9,6 +9,7 @@ from pyshacl import validate as shacl_validate
 from rdflib import OWL, RDF, RDFS, SH, XSD, BNode, Literal, URIRef
 from rdflib.collection import Collection
 
+from .code import tokens
 from .model import ENFORCERS, D, Entry, Field, Ontology, enforces, label_of, name_of, with_rule
 from .rust import definitions, save_layout, save_version
 
@@ -32,6 +33,13 @@ def vocabulary(o: Ontology) -> list[URIRef]:
 def check_vocabulary(o: Ontology) -> list[str]:
     """Everything is explained and declared, and each property says what it is on and what it holds."""
     problems = [f"{name_of(term)} has no rdfs:comment" for term in vocabulary(o) if not o.comment(term)]
+    # Two files may have used the same name for two things. Then each would get the words of the other.
+    once = (RDFS.comment, RDFS.domain, RDFS.range, D.unit, D.moreMeans, D.defaultsTo)
+    problems += [
+        f"{name_of(term)} is described twice: give one of the two another name"
+        for term in vocabulary(o)
+        if any(len(set(o.schema.objects(term, what))) > 1 for what in once)
+    ]
     declared = set(vocabulary(o))
     for graph, where in ((o.schema, "schema"), (o.shapes, "shapes"), (o.rule_facts, "rules.ttl")):
         used = {p for p in graph.predicates() if str(p).startswith(str(D))}
@@ -98,6 +106,8 @@ def check_ranges(o: Ontology) -> list[str]:
                 continue
             if f.lowest is None or f.highest is None:
                 problems.append(f"{cls.name}.{f.name} needs sh:minInclusive and sh:maxInclusive in its shape")
+            elif f.range == "integer" and f.lowest < 0:
+                problems.append(f"{cls.name}.{f.name} is a whole number, and those are never below 0 in Rust")
             elif f.lowest >= f.highest:
                 problems.append(f"{cls.name}.{f.name} has nothing between its least and its most")
             elif f.unit and f.unit.lowest is not None and f.lowest < f.unit.lowest:
@@ -162,10 +172,12 @@ def check_defaults(o: Ontology) -> list[str]:
     problems = []
     for cls in o.classes.values():
         for f in (f for f in cls.fields.values() if f.default is not None):
-            fits = {"flag": type(f.default) is bool, "choice": f.default in f.choices, "number": type(f.default) in (int, float)}
-            if not fits.get(f.kind, False) or (
-                f.kind == "number" and f.lowest is not None and not f.lowest <= f.default <= (f.highest or f.default)
-            ):
+            whole = type(f.default) is int
+            number = whole or (type(f.default) is float and f.range != "integer")
+            fits = {"flag": type(f.default) is bool, "choice": f.default in f.choices, "number": number}
+            too_low = f.kind == "number" and number and f.lowest is not None and f.default < f.lowest
+            too_high = f.kind == "number" and number and f.highest is not None and f.default > f.highest
+            if not fits.get(f.kind, False) or too_low or too_high:
                 problems.append(f"{cls.name}.{f.name} can't default to {f.default}")
             if f.required:
                 problems.append(f"{cls.name}.{f.name} has a default, so its shape can't ask for it")
@@ -196,10 +208,16 @@ def check_rules(o: Ontology) -> list[str]:
         for test in rule.held_in:
             file, _, name = test.partition("::")
             path = o.root / file
-            if not path.is_file() or not re.search(
-                rf"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn {re.escape(name)}\(", path.read_text(encoding="utf-8")
-            ):
+            # Without comments and strings, so that a test that is only written about doesn't count.
+            code = tokens(path.read_text(encoding="utf-8"))[0] if path.is_file() else ""
+            found = re.search(rf"((?:#\[[^\]]*\]\s*)+)fn {re.escape(name)}\(", code)
+            if not found or "#[test]" not in found[1]:
                 problems.append(f"rule {rule.label} is heldIn {test}, but there is no such test")
+            elif "#[ignore" in found[1]:
+                problems.append(f"rule {rule.label} is heldIn {test}, but that test is ignored")
+    for shape in sorted(set(o.shapes.subjects(D.enforces, None)), key=str):
+        if o.shapes.value(shape, SH.targetClass) is None:
+            problems.append(f"{name_of(shape)} holds a rule but has no sh:targetClass, so it would never look at anything")
     for e in enforcers:
         rule = o.rules.get(e.rule)
         if rule is None:
@@ -362,8 +380,10 @@ def check_writers(o: Ontology) -> list[str]:
 def check_save_layout(o: Ontology) -> list[str]:
     """When what a save holds changes, its version goes up. The file with the last layout is written by the build."""
     path = o.root / LAYOUT
-    if not path.is_file() or not o.one("SaveFormat"):
+    if not o.one("SaveFormat"):
         return []
+    if not path.is_file():
+        return [f"{LAYOUT} is missing, and only it says what the last saves held: get it back from Git"]
     version, _, before = path.read_text(encoding="utf-8").partition("\n")
     now = save_version(o)
     if before == save_layout(o):
@@ -371,7 +391,8 @@ def check_save_layout(o: Ontology) -> list[str]:
     if now > int(version):
         return []
     changed = sorted(set(before.splitlines()) ^ set(save_layout(o).splitlines()))
-    return [f"a save holds something else than before ({changed[0]}), so SaveFormat.saveVersion must be more than {version}"]
+    what = changed[0] if changed else "the same in another order"
+    return [f"a save holds something else than before ({what}), so SaveFormat.saveVersion must be more than {version}"]
 
 
 CHECKS = [

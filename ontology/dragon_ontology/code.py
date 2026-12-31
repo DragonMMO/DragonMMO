@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import functools
 import re
+import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -59,6 +61,9 @@ def tokens(text: str) -> tuple[str, str]:
     return "".join(code), "".join(comments)
 
 
+FOR_TESTS = re.compile(r"^#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?(?:mod|fn|use|impl) [^{;]*[{;]", re.MULTILINE)
+
+
 @dataclass(frozen=True)
 class Source:
     path: str
@@ -74,8 +79,27 @@ class Source:
 
     @property
     def game(self) -> str:
-        """The code without its tests, which stand at the end of a file."""
-        return self.code.split("#[cfg(test)]\nmod ", 1)[0]
+        """The code without its tests. Every line stays where it was."""
+        code, left = self.code, []
+        end = 0
+        for found in re.finditer(
+            r"^#\[cfg\(test\)\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))? )?(?:mod|fn|use|impl) [^{;]*[{;]", code, re.MULTILINE
+        ):
+            if found.start() < end:
+                continue
+            left.append(code[end : found.start()])
+            end = found.end() if code[found.end() - 1] == ";" else closes(code, found.end())
+            left.append("\n" * code.count("\n", found.start(), end))
+        return "".join([*left, code[end:]])
+
+
+def closes(code: str, at: int) -> int:
+    """Where a block ends that has just begun."""
+    depth = 1
+    while depth and at < len(code):
+        depth += {"{": 1, "}": -1}.get(code[at], 0)
+        at += 1
+    return at
 
 
 def sources(root: Path, *folders: str) -> list[Source]:
@@ -90,17 +114,22 @@ def functions(code: str) -> list[tuple[int, int]]:
         opens = code.find("{", start.end())
         if opens < 0:
             continue
-        depth, at = 1, opens + 1
-        while depth and at < len(code):
-            depth += {"{": 1, "}": -1}.get(code[at], 0)
-            at += 1
-        found.append((code.count("\n", 0, start.start()), code.count("\n", 0, at)))
+        found.append((code.count("\n", 0, start.start()), code.count("\n", 0, closes(code, opens + 1))))
     return found
+
+
+# 1.5, 1.5e-3, 1e-3, 35. and 5_f32, but not the 0 in pair.0, the ends of 0..5, or 1.max(2).
+FRACTION = re.compile(
+    r"(?<![\w.])(?:\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d+)?|\d[\d_]*[eE][+-]?\d+"
+    r"|\d[\d_]*(?=_?f(?:32|64)\b)|\d[\d_]*\.(?![\w.]))"
+)
+# What a comment above it doesn't cover as a whole. Above a function it does.
+BLOCK = re.compile(r"\s*(?:\}\s*else\s*)?(?:unsafe |pub(?:\([^)]*\))? )*(?:if|for|while|loop|match|impl|mod|trait|else)\b")
 
 
 @enforces("Ontology 3")
 def check_loose_numbers(o: Ontology) -> list[str]:
-    """A number in converted code says why it isn't in the data: `// fixed: why` on its line, above it, or above its function."""
+    """A number with a fraction in converted code says why it isn't in the data: `// fixed: why` on or above its line or function."""
     problems = []
     for source in sources(o.root, "crates"):
         if source.path in GENERATED or not source.path.startswith(CONVERTED) or source.path.endswith("tests.rs"):
@@ -116,6 +145,8 @@ def check_loose_numbers(o: Ontology) -> list[str]:
             depth = 0
             for j in range(i + 1, len(lines)):
                 covered.add(j)
+                if BLOCK.match(lines[j]):
+                    break
                 depth += sum({"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(c, 0) for c in lines[j])
                 if lines[j].strip() and depth <= 0 and re.search(r"[;},]\s*$", lines[j]):
                     break
@@ -126,7 +157,7 @@ def check_loose_numbers(o: Ontology) -> list[str]:
                     covered |= set(range(first, last + 1))
                 above -= 1
         for i, line in enumerate(lines):
-            loose = [x for x in re.findall(r"(?<![\w.])\d[\d_]*\.\d+(?:e-?\d+)?", line) if float(x.replace("_", "")) not in PLAIN]
+            loose = [x for x in FRACTION.findall(line) if float(x.replace("_", "")) not in PLAIN]
             if loose and i not in covered:
                 problems.append(
                     f"{source.path}:{i + 1} has the number {loose[0]}: put it in ontology/data, or say why not with `// fixed: why`"
@@ -155,7 +186,20 @@ def check_system_files(o: Ontology) -> list[str]:
             problems.append(
                 f"{path} names the system {found[1]}. Systems never call each other: what both need goes into a module beside them"
             )
+        elif found := re.search(r"\b(?:super|systems)\b", source.game):
+            problems.append(f"{path} says `{found[0]}`, which could lead to another system: name what it needs by its path from `crate`")
+    for source in sources(o.root, "crates/sim/src"):
+        if source.path not in GENERATED and source.path not in files and (found := re.search(r"\bsystems::(\w+|[*{])", source.game)):
+            problems.append(f"{source.path} names systems::{found[1]}, but only the schedule runs systems")
     return problems
+
+
+def needed(root: Path, crate: str) -> Iterator[tuple[str, str]]:
+    """The crates that a crate needs, on any system: how it calls them, and what they are."""
+    manifest = tomllib.loads((root / "crates" / crate.removeprefix("dragon_") / "Cargo.toml").read_text(encoding="utf-8"))
+    for table in (manifest, *manifest.get("target", {}).values()):
+        for name, how in table.get("dependencies", {}).items():
+            yield name, how.get("package", name) if isinstance(how, dict) else name
 
 
 @enforces("Systems 4")
@@ -167,29 +211,41 @@ def check_sim_stands_alone(o: Ontology) -> list[str]:
         if crate in seen:
             continue
         seen.add(crate)
-        text = (o.root / "crates" / crate.removeprefix("dragon_") / "Cargo.toml").read_text(encoding="utf-8")
-        needs = re.search(r"^\[dependencies\]\n(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
-        names = re.findall(r"^([\w-]+)[ .]", needs[1] if needs else "", re.MULTILINE)
+        names = sorted({name for both in needed(o.root, crate) for name in both})
         problems += [f"crates/{crate} needs {name}, and sim needs crates/{crate}" for name in names if name in NEVER_IN_SIM]
         left += [name for name in names if (o.root / "crates" / name.removeprefix("dragon_") / "Cargo.toml").is_file()]
     return problems
 
 
-@functools.lru_cache(maxsize=2)
-def _read_names(root: Path) -> frozenset[str]:
-    code = " ".join(source.code for source in sources(root) if source.path not in GENERATED)
-    return frozenset(re.findall(r"[A-Za-z_]\w*", code))
+@functools.lru_cache(maxsize=4096)
+def names_read(code: str) -> tuple[frozenset[str], frozenset[str]]:
+    """All names in some code, and those that stand where a field is read: `.name`, or `name` in a pattern or a struct."""
+    fields = re.findall(r"\.\s*([a-z_]\w*)\b(?!\s*(?:\(|::))|[{,(]\s*([a-z_]\w*)\s*(?=[,:}])", code)
+    return frozenset(re.findall(r"[A-Za-z_]\w*", code)), frozenset(one or other for one, other in fields)
 
 
-def names_in_code(o: Ontology) -> frozenset[str]:
-    """Every name in the code that isn't generated."""
-    return _read_names(o.root)
+def for_the_game(path: str) -> bool:
+    return ("/src/" in path or path.startswith("crates/tools/")) and not path.startswith("crates/defs/")
+
+
+def code_for(o: Ontology, client: bool, tools: bool) -> tuple[frozenset[str], frozenset[str]]:
+    """What the code reads that gets these definitions, without tests and the tune panel, which has all of them."""
+
+    def counts(path: str) -> bool:
+        if path in GENERATED or path == "crates/client/src/developer/tune.rs":
+            return False
+        if tools:
+            return path.startswith("crates/sim/examples/balance/")
+        return path.startswith("crates/client/src/") if client else for_the_game(path)
+
+    read = [names_read(source.game) for source in sources(o.root) if counts(source.path) and not source.path.endswith("tests.rs")]
+    return frozenset().union(*(names for names, _ in read)), frozenset().union(*(fields for _, fields in read))
 
 
 @enforces("Ontology 5")
 def check_nothing_is_unused(o: Ontology) -> list[str]:
-    """The game's code names every definition and every field that it gets, and what only the build gets is referred to."""
-    problems, known = [], names_in_code(o)
+    """The game's code names every definition and reads a field of the name of each field, and something refers to what is for the build."""
+    problems = []
     referred = {
         name
         for entry in o.entries.values()
@@ -200,6 +256,7 @@ def check_nothing_is_unused(o: Ontology) -> list[str]:
     }
     for client, tools in ((False, False), (True, False), (False, True)):
         classes = definitions(o, client, tools)
+        known, fields = code_for(o, client, tools)
         for cls in classes:
             kept = all(entry["keptFor"] for entry in o.all(cls.name))
             name = snake(cls.name) if cls.single else plural(o, cls)
@@ -211,7 +268,7 @@ def check_nothing_is_unused(o: Ontology) -> list[str]:
             if cls.root == "Definition" and all(entry["keptFor"] for entry in o.all(cls.name)):
                 continue
             for f in cls.fields.values():
-                if said_in_game(f) and f.rust_name not in known:
+                if said_in_game(f) and f.rust_name not in fields:
                     problems.append(f"nothing in the code reads {cls.name}.{f.name}")
     for cls in o.of_root("Definition"):
         if is_built(o, cls) and not o._said(cls.uri, o_term("readBy")):

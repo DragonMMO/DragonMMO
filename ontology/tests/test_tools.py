@@ -60,6 +60,38 @@ def test_numbers_that_break_a_rule_change_nothing(
     assert before == {path: path.read_bytes() for path in (copy.root / "ontology/data").rglob("*.jsonld")}
 
 
+def test_a_build_that_fails_puts_the_numbers_back(copy: Copy, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also when the numbers are fine and the code isn't, or when somebody stops it."""
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    needs = copy.root / "ontology/data/dragon/needs.jsonld"
+    before = needs.read_bytes()
+    seen = []
+
+    def fails(check_only: bool) -> int:
+        seen.append(needs.read_bytes() != before)
+        return 1
+
+    def stops(check_only: bool) -> int:
+        seen.append(needs.read_bytes() != before)
+        raise KeyboardInterrupt
+
+    path = changes(copy, ("TheDiet", "rawIsWorth", 1.1))
+    monkeypatch.setattr(cli, "build", fails)
+    assert cli.apply(path) == 1
+    monkeypatch.setattr(cli, "build", stops)
+    with pytest.raises(KeyboardInterrupt):
+        cli.apply(path)
+    assert seen == [True, True] and needs.read_bytes() == before
+
+
+def test_cargo_builds_in_one_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    for said, wanted in (("", "target"), ("build/here", "build/here"), ("../beside", "../beside")):
+        monkeypatch.setenv("CARGO_TARGET_DIR", said)
+        assert cli.target() == (ROOT / wanted).resolve()
+    monkeypatch.delenv("CARGO_TARGET_DIR")
+    assert cli.target() == ROOT / "target"
+
+
 def test_a_file_that_the_panel_did_not_write_is_refused(copy: Copy) -> None:
     (copy.root / "tuned.json").write_text("[]", encoding="utf-8")
     with pytest.raises(OntologyError, match="is not a file that the tune panel wrote"):

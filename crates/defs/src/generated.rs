@@ -50,7 +50,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "94a0493c66b7a251";
+pub const FINGERPRINT: &str = "d5926f8a0ae179e9";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -656,6 +656,9 @@ pub struct SheepLife {
     pub walk_speed: f32,
     /// How fast they go home. With more of it, sheep are home sooner after they fled.
     pub trot_speed: f32,
+    /// Farther than this from where it wants to be, a sheep trots. With more of it, sheep walk longer ways home without
+    /// a hurry.
+    pub trots_beyond: f32,
     /// How fast they run from a dragon. With more of it, sheep are harder to catch.
     pub run_speed: f32,
     /// How long they can run until they are out of breath. With more of it, sheep run at full speed for longer.
@@ -713,8 +716,7 @@ pub struct SheepLife {
     /// How likely they look around after they grazed, although nothing is there. With more of it, sheep look around
     /// more often while they graze.
     pub glance_chance: f32,
-    /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
-    /// the side for longer after a catch.
+    /// The least time that this takes. With more of it, sheep look around for longer.
     pub glance_seconds: f32,
     /// How much longer it may be, by luck. With more of it, sheep differ more in how long they look around.
     pub glance_seconds_more: f32,

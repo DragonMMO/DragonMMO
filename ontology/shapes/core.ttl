@@ -30,5 +30,8 @@ dragon:ExclusiveRule a sh:NodeShape ;
     sh:message "An exclusive system can't say what it touches, because nothing could check it." ;
     sh:or (
         [ sh:property [ sh:path dragon:exclusiveBecause ; sh:maxCount 0 ] ]
-        [ sh:property [ sh:path dragon:reads ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:writes ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path dragon:reads ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:writes ; sh:maxCount 0 ] ;
+          sh:property [ sh:path dragon:uses ; sh:maxCount 0 ] ;
+          sh:property [ sh:path dragon:onlyWith ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:onlyWithout ; sh:maxCount 0 ] ;
+          sh:property [ sh:path dragon:spawns ; sh:maxCount 0 ] ; sh:property [ sh:path dragon:removes ; sh:maxCount 0 ] ]
     ) .
