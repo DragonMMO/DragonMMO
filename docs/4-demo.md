@@ -32,7 +32,8 @@ The ocean is the border. Nothing carries you back, and 8 km from the middle of t
 
 Works today:
 
-- One dragon species with every age from hatchling to adult. For now a key changes the age
+- One dragon species, the drake, with every age from hatchling to adult. For now a key changes the age
+- Dragons that [all look different](10-looks.md), in shape, colours and patterns
 - Flying, gliding, diving, landing, walking and swimming
 - Flocks of sheep on the meadows. They graze, look up when a dragon comes near, run from it, and go home when it is gone
 - Herds of four to six deer in clearings and open woods. They live like the sheep, are a little bigger, and fill a dragon more

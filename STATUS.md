@@ -57,7 +57,9 @@ Small things that are known and may be a good start:
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
-- The female model only stands at the lookout. Nobody can play her.
+- Dragons look different only by chance. Genes and young that inherit them are not built, and nobody can choose a look yet.
+- Every snapshot holds the [looks](docs/10-looks.md) of all dragons, though they hardly ever change. Online that is too much.
+- The skin of a wing gets grainy where the sun only just grazes it.
 - In a test of 672 dives all over the island, 5 hit something.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.
 

@@ -19,6 +19,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Flight | Easy before exact. A dragon goes where the player looks, glides without a key, and hovers once it has braked. It sinks slowly in both. [Its rules](2-flight-and-biology.md#flight-on-key-poses) know no lift or drag |
 | Air | It stands still for dragons. No wind, gusts or thermals push the player around |
 | Structure | A simulation without a window, and a client. They only talk through commands and snapshots |
+| Species | The one we have is the drake, with four legs and two wings. Others, such as wyverns and water dragons, come later and get bodies of their own |
 | Technology | Rust, wgpu on Vulkan, our own engine. Libraries for windowing, entities and audio devices |
 | Platforms | Windows and Linux |
 | Look | [Realistic](8-style.md), like a wildlife film with dragons in it |
@@ -36,6 +37,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Two ways to move | Key poses are the default, trained reflexes are one key away. One of them should go in the end | [Flight](2-flight-and-biology.md#how-a-dragon-moves) |
 | Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
+| Looks | Every dragon [looks different](10-looks.md), by chance until there are genes. No fins, because a species that swims may have them, and no antlers. A look never changes how a dragon flies or fights | [Looks](10-looks.md) |
 | Needs | Burst, hunger and water exist. Health and growth are open | [Biology](2-flight-and-biology.md#body) |
 | Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep and deer come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
 | Drinking | On purpose, with the key for hunting. Swimming alone fills nobody. An empty dial has no effect yet | [Water](2-flight-and-biology.md#water) |
@@ -60,8 +62,9 @@ To move something, open an issue or change this page in a pull request, and say 
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |
-| Does it matter whether a dragon is male or female? Both models exist | Growth, later genetics |
-| Will there be more species, and must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
+| Does it matter whether a dragon is male or female? So far it is one trait of its look | Growth, later genetics |
+| Which genes are there, and how do the young inherit them? | Genetics |
+| Must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
 | Beyond fire charge, stamina, food and water, which needs should the HUD show? | HUD |
 
 **Name**

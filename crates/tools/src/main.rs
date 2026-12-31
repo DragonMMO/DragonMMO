@@ -48,7 +48,7 @@ cargo run --release -p tools -- <what>
   compare <old folder> <new folder> [folder]   compares pictures of the same name, and marks what changed
   film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
                     reflexes among the scenes lets it fly on those, and not on key poses, and the word
-                    deer lets it hunt those, and not sheep
+                    deer lets it hunt those, and not sheep. look=5 or look=usual says how it looks
   duels             lets the minds of opponents fight each other many times, and counts what happens.
                     With the word circles, the first of each pair only flies in circles. With words
                     such as turns=5 it tries other numbers than those in assets/data/minds.ron.

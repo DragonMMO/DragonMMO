@@ -12,7 +12,8 @@ Only the scripts in `build/` and one picture are in Git. `cargo run --release -p
 | `DragonFemale.glb` | Adult female, with half-size textures built in. |
 | `DragonBaby.glb` | Hatchling at true size, textures built in. It grows into either sex. |
 | `DragonGrowth.glb` | Adult male with a `Baby` morph target and a 4-second `Growth` clip. It keeps the adult textures, because this format cannot blend textures. |
-| `textures/` | `T_Dragon_*` for the adult male, `T_DragonFemale_*` for the adult female, `T_DragonBaby_*` for the hatchling: `BaseColor` (sRGB), `Normal`, `ORM` (red = occlusion, green = roughness, blue = metallic), wing `Transmission`. |
+| `DragonLooks.bin` | Named shapes and pieces, such as a longer neck or a second pair of horns, for the [looks](../../docs/10-looks.md) of the game. Only `tools dragon` reads it. |
+| `textures/` | `T_Dragon_*` for the adult male, `T_DragonFemale_*` for the adult female, `T_DragonBaby_*` for the hatchling: `BaseColor` (sRGB), `Normal`, `ORM` (red = occlusion, green = roughness, blue = metallic), wing `Transmission`. `Detail`, `Where`, `Fields` and `Cells` have no colours, but say what is where, so that the game can colour each dragon by its own traits. It no longer uses `BaseColor`. |
 | `renders/` | Showcase images. |
 | `build/` | Scripts that generate all of the above. |
 
@@ -28,7 +29,7 @@ At the adult's scale, the hips, spine, legs and wings keep the same joints at ev
 
 The game does this itself: `tools dragon` packs both models into one file, with four simpler levels of 40,000 to 2,000 triangles for dragons farther away. Its weights run from 625 to 4913 kg instead, and `young` in `crates/flight/src/anatomy.rs` bends `g` so that its juvenile and subadult look like the ones here.
 
-To grow a female, use `DragonFemale.glb` and its textures as the adult in the same steps. She keeps the male's hip, spine, leg and wing joints, so his animations work on her. In the game, `female` in `render::Dragon` and `Rig::bones` chooses her. So far only the lookout does.
+To grow a female, use `DragonFemale.glb` and its textures as the adult in the same steps. She keeps the male's hip, spine, leg and wing joints, so his animations work on her. In the game she is one [trait](../../docs/10-looks.md) of a look among many, so there are also dragons between the two.
 
 An engine that cannot move rest joints can use `DragonGrowth.glb` instead. In a bent neck or tail the skin is then up to 6 mm off at hatchling size.
 

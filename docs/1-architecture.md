@@ -29,11 +29,12 @@ In the demo both halves run in one program and messages pass through memory. Goi
 |---|---|---|
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
 | `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core` |
-| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep and deer, and lets trout swim | `core`, `flight`, `protocol`, `world` |
-| `protocol` | Command and snapshot types | `core`, `flight` |
+| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep and deer, and lets trout swim | `core`, `flight`, `looks`, `protocol`, `world` |
+| `looks` | The [traits](10-looks.md) in which dragons differ, and the shapes and colours that follow from them | `core`, `world` |
+| `protocol` | Command and snapshot types | `core`, `flight`, `looks` |
 | `world` | Terrain tiles, weather, content file formats | `core` |
-| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `flight`, `protocol`, `world` |
-| `render` | Everything that touches wgpu | `core`, `world` |
+| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `flight`, `looks`, `protocol`, `world` |
+| `render` | Everything that touches wgpu | `core`, `looks`, `world` |
 | `client` | The game program: window, input, camera, UI, audio | all of the above |
 | `tools` | Asset cooking, terrain generation, benchmarks, films of moving dragons | all of the above |
 | `trainer` | Teaches the reflexes to fly. Runs before the game, never in it | `core`, `flight` |

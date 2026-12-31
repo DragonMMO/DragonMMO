@@ -10,6 +10,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 |---|---|---|---|
 | **Flight and movement** | `crates/flight`, `crates/trainer`, `poses.ron`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
+| **Looks of dragons** | `crates/looks`, `looks.ron`, `looks.py` and `coat.py` in `art/dragon/build`, `coat.wgsl` in `crates/render/src/shaders` | A `Look` in each dragon of a snapshot is a list of numbers. `Dress` is what the rig and the renderer get of it. [Looks](10-looks.md) says how to add to it | `cargo test --release -p looks`, `tools looks`, `tools film` with `look=5` |
 | **Sheep and deer** | `art/sheep`, `art/deer`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, `deer.rs` in `crates/tools/src`, `sheep.ron`, `sheep.skin`, `deer.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot. A deer is one of the kinds in it, with its own model and size | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
 | **Trout** | `art/trout`, `trout.rs` in `crates/protocol/src`, `crates/sim/src`, `crates/rig/src` and `crates/tools/src`, `trout.ron`, `trout.skin` | Sees dragons and the fresh water of the island in the simulation, and gives a list of `Trout` in each snapshot. Where one breaks the surface, the client makes rings and a small sound | `cargo test --release -p sim --test trout`, `cargo test --release -p rig trout`, `cargo run --release -p tools --example trout` for pictures |
 | **Fights** | `strike.rs`, `grapple.rs` and `hurl.rs` in `crates/flight/src`, `combat.rs`, `grapple.rs`, `fireball.rs`, `oil.rs` and `minds.rs` in `crates/sim/src`, `combat.rs` and `fireball.rs` in `crates/protocol/src`, `abilities.rs`, `throw.rs`, `duel.rs`, `health.rs` and `arrow.rs` in `crates/client/src`, `combat.ron`, `minds.ron` | Gets the wish to bite, snap or throw a ball of fire, takes health from whom jaws and fire hit, and puts a `Fight` into each dragon of a snapshot. A hit never moves a body, only claws that hold on do. A mind only sends what a player could send | `cargo test --release -p sim --test duel --test grapple --test dodge --test fireball`, `tools duels` |
@@ -54,6 +55,7 @@ A contract is what lets two modules change without asking each other. Change one
 | **Picture** | `Scene`, `Frame` and `Camera` in [frame.rs](../crates/render/src/frame.rs) | Client, tools and renderer |
 | **Island** | [island.rs](../crates/world/src/island.rs), [tile.rs](../crates/world/src/tile.rs) | Whoever makes the land, and all who stand on it |
 | **Asset files** | [model.rs](../crates/world/src/model.rs), [skin.rs](../crates/world/src/skin.rs), [texture.rs](../crates/world/src/texture.rs) | Tools that write, renderer that reads |
+| **Traits** | The list in [looks](../crates/looks/src/lib.rs). New ones go to its end | Looks, saves, and later genes |
 | **Saves** | [save.rs](../crates/sim/src/save.rs) | Old saves and new code. Raise `VERSION` with every change |
 
 ## Where we still collide
@@ -67,7 +69,7 @@ Proposed splits, the most useful first. Each one is a task of its own, should ch
 | 3 | `client/src/main.rs` mixes the window, all keys and the text on screen | UI and controls | `input`, `ui` and `app`, with keys as a table of actions |
 | 4 | Sound is inside the client, and tied to its `Game` in one function | Sound and client | A crate `sound` that gets snapshots, island and camera |
 | 5 | The client, the tools and the tests each load the island, the reflexes and the rig in their own way | Whoever adds a data file | One loader that all of them use |
-| 6 | The dragon's body is constants in `anatomy.rs`, and the dragons of the lookout are in `rig` | Whoever adds a species | Decide first if there will be [more species](7-decisions.md#open) |
+| 6 | The dragon's body is constants in `anatomy.rs`, and the dragons of the lookout are in `rig` | Whoever adds a species | Decide first how much of a [species](7-decisions.md#open) is data |
 
 ## The shape of a gameplay feature
 
