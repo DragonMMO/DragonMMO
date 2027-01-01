@@ -9,6 +9,7 @@
 //!
 //! Lengths are in sizes, times in the pace of the dragon and speeds in its unit, so all sizes move alike.
 
+use defs::Grappling;
 use dragon_core::glam::{DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -26,57 +27,41 @@ use crate::tree::Places;
 const TAU: f32 = std::f32::consts::TAU;
 
 /// The middle of the chest in the model at rest, and how far ahead of the root of the tail that is, in sizes.
-const BREAST: Vec3A = Vec3A::new(0.0, 2.0, -0.45);
-const AHEAD: f32 = 1.853;
+const BREAST: Vec3A = Vec3A::new(0.0, 2.0, -0.45); // fixed: follows from the shape of the model
+const AHEAD: f32 = 1.853; // fixed: follows from the shape of the model
 /// How thick two bodies are where one lies on the other, for both of their sizes.
-const THICK: f32 = 0.56;
+const THICK: f32 = 0.56; // fixed: follows from the shape of the model
 /// How far behind the chest of the other one that of a rider is, and how far its nose is up, in radians.
-const BEHIND: f32 = 0.30;
-const RIDES: f32 = 0.13;
+const BEHIND: f32 = 0.30; // fixed: follows from the shape of the model
+const RIDES: f32 = 0.13; // fixed: follows from the shape of the model
 /// How high its hips are when it stands behind somebody or rears up, and the steepest that it can do that.
-const HIPS: f32 = 1.62;
-const STEEPEST: f32 = 0.80;
+const HIPS: f32 = 1.62; // fixed: follows from the shape of the model
+const STEEPEST: f32 = 0.80; // fixed: how far a body like this one leans without falling over
 /// How far each chest is from the middle between them, and how far their noses are up: in the air and on the ground.
-const BREADTH: [f32; 2] = [0.92, 1.02];
-const REARS: [f32; 2] = [1.02, 0.93];
+const BREADTH: [f32; 2] = [0.92, 1.02]; // fixed: follows from the shape of the model
+const REARS: [f32; 2] = [1.02, 0.93]; // fixed: follows from the shape of the model
 /// Where paws hold the other one, in the model at rest: shoulders, flanks and thighs.
-const SHOULDER: Vec3A = Vec3A::new(0.46, 2.30, -0.98);
-const FLANK: Vec3A = Vec3A::new(0.46, 2.12, 0.62);
+const SHOULDER: Vec3A = Vec3A::new(0.46, 2.30, -0.98); // fixed: follows from the shape of the model
+const FLANK: Vec3A = Vec3A::new(0.46, 2.12, 0.62); // fixed: follows from the shape of the model
 /// Where a rake begins on the back of the other one, and where claws tear loose there.
-const RIPS: [Vec3A; 2] = [Vec3A::new(0.36, 2.42, -1.02), Vec3A::new(0.52, 2.30, 0.42)];
+const RIPS: [Vec3A; 2] = [Vec3A::new(0.36, 2.42, -1.02), Vec3A::new(0.52, 2.30, 0.42)]; // fixed: follows from the shape of the model
 /// How far whoever rakes somebody lifts its chest from there before that, how far it leans back, in sizes, and how far
 /// its nose goes up, in radians.
-const LIFTS: [f32; 2] = [0.46, 0.34];
-const REARS_UP: f32 = 0.52;
+const LIFTS: [f32; 2] = [0.46, 0.34]; // fixed: only for the eye
+const REARS_UP: f32 = 0.52; // fixed: only for the eye
 /// Where hind claws meet between two in the air: beside the middle, and below it.
-const TALONS: [f32; 2] = [0.44, 1.52];
+const TALONS: [f32; 2] = [0.44, 1.52]; // fixed: follows from the shape of the model
 /// How wide its hind feet stand, how far they may be from where they should, and how long a step takes.
-const STANCE: f32 = 0.74;
-const STRAYS: f32 = 0.42;
-const STEPS: f32 = 0.62;
+const STANCE: f32 = 0.74; // fixed: follows from the shape of the model
+const STRAYS: f32 = 0.42; // fixed: follows from the shape of the model
+const STEPS: f32 = 0.62; // fixed: follows from the shape of the model
 
-/// How fast a pair whirls in the air, in radians, how long it takes to get there, and how far it tips over.
-const WHIRLS: f32 = 1.55;
-const QUICKENS: f32 = 0.9;
-const TIPS: f32 = 0.62;
-/// How hard a pair falls, in weights, how fast that gets, and how much of that pulling up saves.
-const FALLS: f32 = 0.75;
-const FASTEST: f32 = 9.0;
-const SAVES: f32 = 3.0;
-/// How fast a pair goes where both of them want to, in the air and on the ground.
-const DRIFTS: [f32; 2] = [2.6, 0.75];
-
-/// How quickly it gets to where it holds on, and the fastest that it comes in there.
-const SETTLES: f32 = 3.4;
-const COMES: f32 = 2.6;
 /// From how far on skin pushes skin away, how fast for each size that one is closer, and the fastest that it does that.
-const GIVES: f32 = 0.05;
-const PRESSES: f32 = 16.0;
-const PRESSED: f32 = 3.2;
+const GIVES: f32 = 0.05; // fixed: no body is as round as the tubes that stand for it
+const PRESSES: f32 = 16.0; // fixed: only so that nobody goes through anybody
+const PRESSED: f32 = 3.2; // fixed: only so that nobody goes through anybody
 /// The most that this changes its speed in one tick.
-const SHOVES: f32 = 1.5;
-/// How fast it leaves whoever it let go of.
-const LEAVES: f32 = 1.5;
+const SHOVES: f32 = 1.5; // fixed: only so that nobody goes through anybody
 
 /// From where one holds the other one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,12 +165,14 @@ fn into([own, other]: [One; 2], off: Vec3A) -> Option<(f32, Vec3)> {
 }
 
 /// How the trunk as a whole is turned.
+// fixed: the chest counts a little more than the hips
 fn trunk(places: &Places) -> Quat {
     let of = |body: usize| Quat::from_mat3a(&places.turn[body]);
     of(PELVIS).slerp(of(CHEST), 0.6)
 }
 
 /// Something that is never quite the same twice, from -1 to 1.
+// fixed: two waves that never meet again
 fn sways(time: f32, quick: f32, shift: f32) -> f32 {
     0.6 * (quick * time + shift).sin() + 0.4 * (1.73 * quick * time + 2.1 * shift + 0.7).sin()
 }
@@ -233,7 +220,8 @@ fn hub(pair: [One; 2], stands: bool) -> f32 {
 
 impl Knot {
     /// Both have just taken hold of each other.
-    pub fn new(pair: [One; 2], around: &impl Around, stands: bool) -> Self {
+    // fixed: even those who fly straight at each other whirl a little
+    pub fn new(rules: &Grappling, pair: [One; 2], around: &impl Around, stands: bool) -> Self {
         let share = shares(pair);
         let [a, b] = pair.map(|(dragon, anatomy)| breast(dragon, anatomy, &dragon.places(anatomy)));
         let velocity = pair[0].0.velocity * share[0] + pair[1].0.velocity * share[1];
@@ -253,7 +241,7 @@ impl Knot {
             velocity,
             stands,
             yaw: way.x.atan2(way.z),
-            whirls: side * passes.abs().clamp(0.2 / pace, WHIRLS / pace),
+            whirls: side * passes.abs().max(0.2 / pace).min(rules.wrestle_whirls / pace),
             tips: Spring::default(),
             round: way.x.atan2(way.z),
             pushes: Spring::default(),
@@ -272,7 +260,8 @@ impl Knot {
     }
 
     /// Goes on for one tick. Both pull to where they want to go, and the heavier one counts for more.
-    pub fn pass(&mut self, pair: [One; 2], goals: [&Goal; 2], around: &impl Around) {
+    // fixed: how two bodies sway and circle, which only has to look right. How fast they get is in the ontology
+    pub fn pass(&mut self, rules: &Grappling, pair: [One; 2], goals: [&Goal; 2], around: &impl Around) {
         let dt = TICK as f32;
         let share = shares(pair);
         let size = 0.5 * (pair[0].1.size + pair[1].1.size);
@@ -284,7 +273,8 @@ impl Knot {
         let side = if self.whirls < 0.0 { -1.0 } else { 1.0 };
         let level = self.velocity.with_y(0.0);
         if self.stands {
-            let level = level + ((wish.with_y(0.0) * 0.5).clamp_length_max(DRIFTS[1] * unit) - level) * ease(1.6, dt, pace);
+            let level =
+                level + ((wish.with_y(0.0) * 0.5).clamp_length_max(rules.wrestle_drifts_ground * unit) - level) * ease(1.6, dt, pace);
             self.velocity = level;
             // They circle, and whoever steps aside takes the other one around.
             let way = self.way();
@@ -297,14 +287,14 @@ impl Knot {
             self.pushes.follow(pushes, 2.2 / pace, 0.8, dt);
             self.tips.follow(0.0, 2.0 / pace, 1.0, dt);
         } else {
-            let level = level + ((wish.with_y(0.0) * 0.6).clamp_length_max(DRIFTS[0] * unit) - level) * ease(0.45, dt, pace);
+            let level = level + ((wish.with_y(0.0) * 0.6).clamp_length_max(rules.wrestle_drifts_air * unit) - level) * ease(0.45, dt, pace);
             let up = (wish.y / (2.0 * unit)).clamp(-1.0, 1.0);
-            let falls = (FASTEST - SAVES * up) * unit;
-            let faster = (2.0 * (-falls - self.velocity.y) / pace).clamp(-FALLS * GRAVITY, 1.5 * GRAVITY);
+            let falls = (rules.wrestle_fall_speed - rules.wrestle_saves * up) * unit;
+            let faster = (2.0 * (-falls - self.velocity.y) / pace).clamp(-rules.wrestle_falls * GRAVITY, 1.5 * GRAVITY);
             self.velocity = level + Vec3::Y * (self.velocity.y + faster * dt);
             // Like two on the ice who pull each other close.
-            self.whirls += (side * WHIRLS / pace - self.whirls) * ease(QUICKENS, dt, pace);
-            self.tips.follow(TIPS + 0.18 * sways(time, 0.6, 0.0), 0.9 / pace, 0.9, dt);
+            self.whirls += (side * rules.wrestle_whirls / pace - self.whirls) * ease(rules.wrestle_quickens, dt, pace);
+            self.tips.follow(rules.wrestle_tips + 0.18 * sways(time, 0.6, 0.0), 0.9 / pace, 0.9, dt);
             self.round += side * 0.42 / pace * dt;
             self.pushes.follow(0.7 * sways(time, 1.1, 0.4), 2.2 / pace, 0.8, dt);
         }
@@ -328,6 +318,7 @@ impl Knot {
     }
 
     /// Where one of the two has to be. The number says which one.
+    // fixed: how two bodies sway, which is only for the eye
     pub fn berth(&self, which: usize, anatomy: &Anatomy, around: &impl Around) -> Berth {
         let (size, pace) = (anatomy.size, anatomy.pace);
         let side = [1.0, -1.0][which];
@@ -354,6 +345,7 @@ impl Knot {
     }
 
     /// Where hind claws of one of them meet those of the other one in the air.
+    // fixed: follows from the shape of the model
     fn talons(&self, which: usize, leg: usize, size: f32) -> (DVec3, Vec3) {
         let turned = self.turn() * Quat::from_rotation_y([0.0, std::f32::consts::PI][which]);
         let side = [1.0, -1.0][leg % 2];
@@ -364,6 +356,7 @@ impl Knot {
 }
 
 /// Where a dragon has to be that hangs on the back of another one.
+// fixed: how two bodies sway, which is only for the eye
 pub fn rides((own, anatomy): One, (other, theirs): One, around: &impl Around) -> Berth {
     let size = anatomy.size;
     let places = other.places(theirs);
@@ -438,6 +431,7 @@ impl Hide {
 }
 
 /// From where a dragon would take hold of another one that is so far away. Nobody can grab what is behind it.
+// fixed: what is before and behind a body like this one
 pub fn side((own, _): One, (other, theirs): One, way: Vec3) -> Option<Side> {
     let (ahead, way) = (own.ahead(), way.normalize_or(own.ahead()));
     if way.dot(ahead) < -0.25 && way.dot(own.turn * Vec3::NEG_Y) < 0.6 {
@@ -451,6 +445,7 @@ pub fn side((own, _): One, (other, theirs): One, way: Vec3) -> Option<Side> {
 
 impl Dragon {
     /// How much somebody on its back weighs, compared with itself. Call it in each tick before it moves.
+    // fixed: how it throws itself about, which is only for the eye. What it can do with that on its back is in the ontology
     pub fn bears(&mut self, anatomy: &Anatomy, weight: f32) {
         let (dt, pace) = (TICK as f32, anatomy.pace);
         let grapple = &mut self.grapple;
@@ -468,6 +463,7 @@ impl Dragon {
     }
 
     /// What it does with its back, neck and tail to get somebody off its back.
+    // fixed: only for the eye
     pub(crate) fn writhes(&self, anatomy: &Anatomy, aim: &mut [f32; BODIES]) {
         let much = self.grapple.burden;
         if much < 1e-3 {
@@ -496,7 +492,16 @@ impl Dragon {
 
     /// Brings its body to where it has to be to hold on to another one. Call this instead of [`Self::soar`], and
     /// [`Self::clutches`] when the other one has moved too. Says whether it touches the land.
-    pub fn clings(&mut self, anatomy: &Anatomy, poses: &Poses, around: &impl Around, berth: &Berth, (other, theirs): One) -> bool {
+    // fixed: springs that bring it there without a jolt. How quickly is in the ontology
+    pub fn clings(
+        &mut self,
+        rules: &Grappling,
+        anatomy: &Anatomy,
+        poses: &Poses,
+        around: &impl Around,
+        berth: &Berth,
+        (other, theirs): One,
+    ) -> bool {
         let (dt, pace) = (TICK as f32, anatomy.pace);
         let mode = if berth.stands { Mode::Ground } else { Mode::Air };
         if self.mode != mode {
@@ -517,7 +522,7 @@ impl Dragon {
         // What still is between it and its place, and how fast that changes. No speed is too high to grab somebody, but
         // what is left of it goes into both of them.
         let comes = |this: &Self| {
-            let speed = (this.velocity - berth.velocity).clamp_length_max(COMES * unit(anatomy));
+            let speed = (this.velocity - berth.velocity).clamp_length_max(rules.cling_comes * unit(anatomy));
             // The other one has moved in this tick already.
             let off = (this.position - berth.at).as_vec3() + berth.velocity * dt;
             std::array::from_fn(|i| Spring { at: off[i], speed: speed[i] })
@@ -544,7 +549,7 @@ impl Dragon {
         cling.settle.jolt(self, 0.8 * whirl, pace);
         for (off, kick) in cling.off.iter_mut().zip((kick * 0.8).to_array()) {
             off.speed += kick;
-            off.follow(0.0, SETTLES / pace, 0.85, dt);
+            off.follow(0.0, rules.cling_settles / pace, 0.85, dt);
         }
         let off = |cling: &Cling, part: fn(&Spring) -> f32| Vec3::from_array(cling.off.each_ref().map(part));
         // Nobody goes through the other one on the way there. Skin pushes skin away.
@@ -594,6 +599,7 @@ impl Dragon {
     }
 
     /// Its wings beat to keep it where it is, however little there is to hold on to.
+    // fixed: only for the eye, because its place follows from the other one
     fn fans(&mut self, anatomy: &Anatomy, poses: &Poses, cling: &mut Cling, berth: &Berth, dt: f32) {
         let pace = anatomy.pace;
         let time = cling.since / pace;
@@ -642,6 +648,7 @@ impl Dragon {
     }
 
     /// Where back, neck and tail go while it holds on.
+    // fixed: only for the eye
     fn braces(&mut self, anatomy: &Anatomy, cling: &Cling, berth: &Berth, places: &Places, dt: f32) -> [f32; BODIES] {
         let time = cling.since / anatomy.pace;
         let goal = Goal { look: berth.look, ..Goal::default() };
@@ -681,6 +688,7 @@ impl Dragon {
 
     /// Its claws take hold of the other one, and its hind feet stand on the ground if they can. `knot` is there face to
     /// face, with a number that says which of the two this is.
+    // fixed: follows from the shape of the model, and springs that move a leg without a jolt
     pub fn clutches(&mut self, anatomy: &Anatomy, (other, theirs): One, knot: Option<(&Knot, usize)>, around: &impl Around) {
         let (dt, pace, size) = (TICK as f32, anatomy.pace, anatomy.size);
         let Some((side, stands)) = self.grapple.cling.as_ref().map(|cling| (cling.side, cling.stands)) else { return };
@@ -749,9 +757,10 @@ impl Dragon {
     }
 
     /// Kicks itself off from the back of the other one, right after its claws came down there, and leaves it that way.
-    pub fn kicks_off(&mut self, anatomy: &Anatomy, way: Vec3, hard: f32) {
+    // fixed: what its legs and wings do with that, which is only for the eye. How hard it is comes from the ontology
+    pub fn kicks_off(&mut self, rules: &Grappling, anatomy: &Anatomy, way: Vec3, hard: f32) {
         let [right, left] = [0, 1].map(|leg| self.legs.feet[leg].drift);
-        self.lets_go(anatomy, way, hard);
+        self.lets_go(rules, anatomy, way, hard);
         let push = 1.8 * anatomy.size / anatomy.pace;
         for (foot, drift) in self.legs.feet.iter_mut().zip([right, left, Vec3::new(0.0, -push, push), Vec3::new(0.0, -push, push)]) {
             foot.drift = drift;
@@ -761,13 +770,14 @@ impl Dragon {
     }
 
     /// Lets go of the other one, or is thrown off, and leaves it that way. It keeps its speed.
-    pub fn lets_go(&mut self, anatomy: &Anatomy, way: Vec3, hard: f32) {
+    // fixed: how its body turns and its legs bend with that, which is only for the eye
+    pub fn lets_go(&mut self, rules: &Grappling, anatomy: &Anatomy, way: Vec3, hard: f32) {
         if self.grapple.cling.take().is_none() {
             return;
         }
         let unit = unit(anatomy);
         let way = way.normalize_or_zero();
-        self.velocity += way * (LEAVES * unit * hard);
+        self.velocity += way * (rules.part_speed * unit * hard);
         // It rolls away from there.
         self.fight.jolts(way.cross(Vec3::Y).normalize_or_zero() * (-1.6 * hard / anatomy.pace));
         if self.mode == Mode::Air {
@@ -778,6 +788,7 @@ impl Dragon {
     }
 
     /// Somebody has just taken hold of it. The two of them go on with `common` speed, and that goes through its body.
+    // fixed: no body is thrown around harder than this, and the rest is only for the eye
     pub fn seized(&mut self, anatomy: &Anatomy, common: Vec3) {
         let mut change = (common - self.velocity).clamp_length_max(2.2 * unit(anatomy));
         if self.mode == Mode::Ground {
@@ -793,6 +804,7 @@ impl Dragon {
     }
 
     /// Paws stretch out to somebody who is close, before they take hold.
+    // fixed: follows from the front legs of the model, and only for the eye
     pub(crate) fn stretches(&mut self, anatomy: &Anatomy, places: &Places, dt: f32) {
         let Some(at) = self.grasp.grabs else { return };
         let pace = anatomy.pace;

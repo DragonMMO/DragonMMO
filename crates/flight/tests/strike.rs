@@ -214,7 +214,7 @@ fn jaws_need_time_between_two_bites() {
 
 /// How a full ball grows and goes to some place.
 fn throw(way: Vec3) -> Option<Throw> {
-    Some(Throw { way, charges: 1.0, least: 0.4, again: AGAIN })
+    Some(Throw { way, charges: 1.0, least: 0.4, again: AGAIN, winds: 0.62, throws: 0.30, fades: 0.4, aside: 1.75 })
 }
 
 /// The head draws back while the ball grows. When its player lets go, it leaves while the head darts to where it goes.
@@ -319,7 +319,7 @@ fn jaws_do_one_thing_at_a_time() {
 
 /// Claws that cost a tenth of its strength each time.
 fn swipe(mark: Option<Mark>) -> Option<Swipe> {
-    Some(Swipe { again: 1.0, costs: 0.1, mark })
+    Some(Swipe { again: 1.0, costs: 0.1, winds: 0.68, cuts: 0.50, mark })
 }
 
 /// Claws go through whoever is in reach, the paws take turns, and nothing about that is a jerk or changes the way it goes.

@@ -1,4 +1,4 @@
-27
+28
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }

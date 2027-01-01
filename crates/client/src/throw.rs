@@ -21,29 +21,29 @@ use crate::symbols;
 
 /// Metres of the longest way, and to where a ball goes if there is nothing. It flies in an arc, and comes back to the
 /// middle of that there.
-const FAR: f64 = 500.0;
-const SKY: f64 = 160.0;
+const FAR: f64 = 500.0; // fixed: farther than any ball flies
+const SKY: f64 = 160.0; // fixed: a ball gets there before it bursts
 /// The ball goes as far as somebody is who will be so close to that way, in radians beside their body.
-const NEAR: [f32; 2] = [0.10, 0.05];
+const NEAR: [f32; 2] = [0.10, 0.05]; // fixed: about as wide as a dragon looks from where one throws
 /// Radians beside that way in which it cares for somebody, and how much closer another one has to be to win.
-const CARES: f32 = 0.45;
-const STAYS: f32 = 0.05;
+const CARES: f32 = 0.45; // fixed: about what the player has in the middle of the picture
+const STAYS: f32 = 0.05; // fixed: only so that it never goes to and fro between two
 /// How wide a dragon is for that, in its sizes.
-const WIDE: f32 = 1.5;
+const WIDE: f32 = 1.5; // fixed: follows from the shape of the model
 /// Metres per second that a ball gets closer, about, to find out who that is.
-const FAST: f32 = 75.0;
+const FAST: f32 = 75.0; // fixed: only to choose whom it cares for, and the real way is worked out after that
 /// How quickly it notices that somebody flies another way, for each second. Each wingbeat lifts a dragon, and that has to
 /// even out, or the circle would go up and down with it.
-const CALMS: Vec3 = Vec3::new(9.0, 1.2, 9.0);
+const CALMS: Vec3 = Vec3::new(9.0, 1.2, 9.0); // fixed: longer than a wingbeat
 /// The circle shows if it is so many radians away from the one it belongs to.
-const LEADS: [f32; 2] = [0.015, 0.035];
+const LEADS: [f32; 2] = [0.015, 0.035]; // fixed: where the circle would touch the one it belongs to
 
 /// Pixels on a screen that is 1080 high, and the fewest on a smaller one.
-const RING: [f32; 2] = [42.0, 28.0];
-const CIRCLE: [f32; 2] = [18.0, 12.0];
-const GAP: [f32; 2] = [13.0, 9.0];
+const RING: [f32; 2] = [42.0, 28.0]; // fixed: how large they look right
+const CIRCLE: [f32; 2] = [18.0, 12.0]; // fixed: how large they look right
+const GAP: [f32; 2] = [13.0, 9.0]; // fixed: how large they look right
 /// Pixels of the dots at the jaws and at the ring.
-const DOTS: [f32; 2] = [5.0, 3.0];
+const DOTS: [f32; 2] = [5.0, 3.0]; // fixed: how large they look right
 
 /// Whether something solid or water is at a place, or leaves.
 fn solid(island: &Island, trunks: &Trunks, at: DVec3) -> bool {
@@ -56,6 +56,7 @@ fn solid(island: &Island, trunks: &Trunks, at: DVec3) -> bool {
 }
 
 /// Metres from the eye to the first thing on that way, not nearer than `begin`.
+// fixed: how closely it looks for that
 fn ahead(throws: Throws, eye: DVec3, way: DVec3, begin: f64) -> f64 {
     let solid = |at| solid(throws.island(), throws.trunks(), at);
     let mut free = begin;
@@ -90,6 +91,7 @@ impl Foe<'_> {
     }
 
     /// The middle of its trunk.
+    // fixed: follows from the shape of the model
     fn middle(&self) -> DVec3 {
         match self {
             Self::Dragon(dragon) => dragon.pose.position + (dragon.pose.ahead() * 1.3 * size_of(dragon.mass)).as_dvec3(),
@@ -115,6 +117,7 @@ impl Foe<'_> {
 
     /// What a ball will touch of it, from the middle of its trunk, and how far that reaches. Nobody knows where its wings,
     /// its tail and its head are by then.
+    // fixed: follows from the shape of the model
     fn pieces(&self) -> (Vec<Piece>, f32) {
         match self {
             Self::Dragon(dragon) => {
@@ -182,6 +185,7 @@ impl Aim {
     }
 
     /// Lets time pass. `sees` is there while the player holds the key for a ball.
+    // fixed: how softly all of that comes and goes, and that the own dragon is never in the way
     pub fn follow(&mut self, sees: Option<Sees>, seconds: f32) {
         let near = |now: f32, on: bool, time: f32| (now + if on { seconds } else { -seconds } / time).clamp(0.0, 1.0);
         let grown = sees.map_or(0.0, |sees| sees.me.fight.hurls.length());
@@ -247,6 +251,7 @@ impl Aim {
     }
 
     /// Whoever is closest to where the player looks, or will be.
+    // fixed: how closely it looks at the way of the others
     fn choose<'a>(&self, sees: Sees<'a>, way: Vec3, begin: f32) -> Option<Foe<'a>> {
         let Sees { camera, me, shown, throws, .. } = sees;
         let free = |dragon: &&Dragon| dragon.id != me.id && !dragon.fight.beaten;
@@ -270,6 +275,7 @@ impl Aim {
     }
 
     /// How much of something behind or beside the own dragon the camera sees, from 0 to 1.
+    // fixed: a little beside its trunk, where its neck and its legs are
     fn clear(&self, eye: DVec3, at: DVec3) -> f32 {
         let line = [Vec3A::ZERO, (at - eye).as_vec3a()];
         let beside = self.trunk.iter().map(|(ends, radius)| {
@@ -280,6 +286,7 @@ impl Aim {
     }
 
     /// For a picture of so many pixels.
+    // fixed: all sizes are for a screen that is 1080 high, and how clear the signs look right
     pub fn draw(&self, camera: &Camera, [width, height]: [f32; 2]) -> Vec<Sign> {
         let mut signs = Vec::new();
         let share = smoothstep(0.0, 1.0, self.share);

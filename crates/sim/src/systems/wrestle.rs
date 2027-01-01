@@ -38,12 +38,12 @@ pub(crate) fn run(
         if let Some(knot) = &mut hold.knot {
             let stands = knot.stands;
             let goals = [own.pulls(stands), other.pulls(stands)];
-            knot.pass([own.one(), other.one()], [&goals[0], &goals[1]], &around);
+            knot.pass(&rules, [own.one(), other.one()], [&goals[0], &goals[1]], &around);
             let hits = [0, 1].map(|which| {
                 let (one, two) = if which == 0 { (&mut *own, &*other) } else { (&mut *other, &*own) };
                 let Body { anatomy, dragon, .. } = &mut *one.body;
                 let berth = knot.berth(which, anatomy, &around);
-                dragon.clings(anatomy, &moves.0, &around, &berth, two.one())
+                dragon.clings(&rules, anatomy, &moves.0, &around, &berth, two.one())
             });
             let Body { anatomy, dragon, .. } = &mut *own.body;
             dragon.clutches(anatomy, other.one(), Some((knot, 0)), &around);
@@ -58,7 +58,7 @@ pub(crate) fn run(
                 .clamp(healing.weight_least, healing.weight_most);
             let berth = rides(own.one(), other.one(), &around);
             let Body { anatomy, dragon, .. } = &mut *own.body;
-            touches = dragon.clings(anatomy, &moves.0, &around, &berth, other.one());
+            touches = dragon.clings(&rules, anatomy, &moves.0, &around, &berth, other.one());
             dragon.clutches(anatomy, other.one(), None, &around);
             // It costs strength to hang on, and more when the other one throws itself about. Whoever draws its paws back for a
             // rake has given the strength for that already. Only a jerk still throws it off then, if nothing more is left.

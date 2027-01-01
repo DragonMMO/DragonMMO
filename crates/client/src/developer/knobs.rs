@@ -177,6 +177,18 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.clawing.claw_wide = x as f32,
             },
             Knob {
+                field: "clawWinds",
+                about: &CLAW_WINDS,
+                get: |game, _| f64::from(game.clawing.claw_winds),
+                set: |game, _, x| game.clawing.claw_winds = x as f32,
+            },
+            Knob {
+                field: "clawCuts",
+                about: &CLAW_CUTS,
+                get: |game, _| f64::from(game.clawing.claw_cuts),
+                set: |game, _, x| game.clawing.claw_cuts = x as f32,
+            },
+            Knob {
                 field: "rakeDamage",
                 about: &RAKE_DAMAGE,
                 get: |game, _| f64::from(game.clawing.rake_damage),
@@ -193,6 +205,18 @@ pub const GROUPS: &[Group] = &[
                 about: &RAKE_LEAVES,
                 get: |game, _| f64::from(game.clawing.rake_leaves),
                 set: |game, _, x| game.clawing.rake_leaves = x as f32,
+            },
+            Knob {
+                field: "rakeWinds",
+                about: &RAKE_WINDS,
+                get: |game, _| f64::from(game.clawing.rake_winds),
+                set: |game, _, x| game.clawing.rake_winds = x as f32,
+            },
+            Knob {
+                field: "rakeCuts",
+                about: &RAKE_CUTS,
+                get: |game, _| f64::from(game.clawing.rake_cuts),
+                set: |game, _, x| game.clawing.rake_cuts = x as f32,
             },
         ],
     },
@@ -737,6 +761,30 @@ pub const GROUPS: &[Group] = &[
                 about: &BALL_DAMAGE,
                 get: |game, _| f64::from(game.fireball.ball_damage),
                 set: |game, _, x| game.fireball.ball_damage = x as f32,
+            },
+            Knob {
+                field: "ballWinds",
+                about: &BALL_WINDS,
+                get: |game, _| f64::from(game.fireball.ball_winds),
+                set: |game, _, x| game.fireball.ball_winds = x as f32,
+            },
+            Knob {
+                field: "ballThrows",
+                about: &BALL_THROWS,
+                get: |game, _| f64::from(game.fireball.ball_throws),
+                set: |game, _, x| game.fireball.ball_throws = x as f32,
+            },
+            Knob {
+                field: "ballFadesSeconds",
+                about: &BALL_FADES_SECONDS,
+                get: |game, _| f64::from(game.fireball.ball_fades_seconds),
+                set: |game, _, x| game.fireball.ball_fades_seconds = x as f32,
+            },
+            Knob {
+                field: "ballAside",
+                about: &BALL_ASIDE,
+                get: |game, _| f64::from(game.fireball.ball_aside),
+                set: |game, _, x| game.fireball.ball_aside = x as f32,
             },
             Knob {
                 field: "heatStands",
@@ -1295,6 +1343,18 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.grappling.cling_tears = x as f32,
             },
             Knob {
+                field: "clingComes",
+                about: &CLING_COMES,
+                get: |game, _| f64::from(game.grappling.cling_comes),
+                set: |game, _, x| game.grappling.cling_comes = x as f32,
+            },
+            Knob {
+                field: "clingSettles",
+                about: &CLING_SETTLES,
+                get: |game, _| f64::from(game.grappling.cling_settles),
+                set: |game, _, x| game.grappling.cling_settles = x as f32,
+            },
+            Knob {
                 field: "wrestlesSeconds",
                 about: &WRESTLES_SECONDS,
                 get: |game, _| f64::from(game.grappling.wrestles_seconds),
@@ -1307,6 +1367,54 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.grappling.wrestle_tears = x as f32,
             },
             Knob {
+                field: "wrestleWhirls",
+                about: &WRESTLE_WHIRLS,
+                get: |game, _| f64::from(game.grappling.wrestle_whirls),
+                set: |game, _, x| game.grappling.wrestle_whirls = x as f32,
+            },
+            Knob {
+                field: "wrestleQuickens",
+                about: &WRESTLE_QUICKENS,
+                get: |game, _| f64::from(game.grappling.wrestle_quickens),
+                set: |game, _, x| game.grappling.wrestle_quickens = x as f32,
+            },
+            Knob {
+                field: "wrestleTips",
+                about: &WRESTLE_TIPS,
+                get: |game, _| f64::from(game.grappling.wrestle_tips),
+                set: |game, _, x| game.grappling.wrestle_tips = x as f32,
+            },
+            Knob {
+                field: "wrestleFalls",
+                about: &WRESTLE_FALLS,
+                get: |game, _| f64::from(game.grappling.wrestle_falls),
+                set: |game, _, x| game.grappling.wrestle_falls = x as f32,
+            },
+            Knob {
+                field: "wrestleFallSpeed",
+                about: &WRESTLE_FALL_SPEED,
+                get: |game, _| f64::from(game.grappling.wrestle_fall_speed),
+                set: |game, _, x| game.grappling.wrestle_fall_speed = x as f32,
+            },
+            Knob {
+                field: "wrestleSaves",
+                about: &WRESTLE_SAVES,
+                get: |game, _| f64::from(game.grappling.wrestle_saves),
+                set: |game, _, x| game.grappling.wrestle_saves = x as f32,
+            },
+            Knob {
+                field: "wrestleDriftsAir",
+                about: &WRESTLE_DRIFTS_AIR,
+                get: |game, _| f64::from(game.grappling.wrestle_drifts_air),
+                set: |game, _, x| game.grappling.wrestle_drifts_air = x as f32,
+            },
+            Knob {
+                field: "wrestleDriftsGround",
+                about: &WRESTLE_DRIFTS_GROUND,
+                get: |game, _| f64::from(game.grappling.wrestle_drifts_ground),
+                set: |game, _, x| game.grappling.wrestle_drifts_ground = x as f32,
+            },
+            Knob {
                 field: "grabRestsSeconds",
                 about: &GRAB_RESTS_SECONDS,
                 get: |game, _| f64::from(game.grappling.grab_rests_seconds),
@@ -1317,6 +1425,12 @@ pub const GROUPS: &[Group] = &[
                 about: &GRAB_SPARES_SECONDS,
                 get: |game, _| f64::from(game.grappling.grab_spares_seconds),
                 set: |game, _, x| game.grappling.grab_spares_seconds = x as f32,
+            },
+            Knob {
+                field: "partSpeed",
+                about: &PART_SPEED,
+                get: |game, _| f64::from(game.grappling.part_speed),
+                set: |game, _, x| game.grappling.part_speed = x as f32,
             },
             Knob {
                 field: "carrySlows",
@@ -6846,6 +6960,24 @@ const CLAW_WIDE: About = About {
     help: "Whoever is this close to the claws on their way is hurt.",
     more: "swipes hit more easily",
 };
+const CLAW_WINDS: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long it draws back its paw before the claws are on their way. Others can see that.",
+    more: "others have more time to get away from a swipe",
+};
+const CLAW_CUTS: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long the claws are on their way.",
+    more: "swipes arrive later, so others are more often somewhere else by then",
+};
 const RAKE_DAMAGE: About = About {
     unit: "Health",
     least: 0.0,
@@ -6872,6 +7004,24 @@ const RAKE_LEAVES: About = About {
     short: true,
     help: "How hard it kicks itself off with that. Whoever only lets go pushes with 0.8.",
     more: "dragons get away faster after they raked a back",
+};
+const RAKE_WINDS: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long it rears up on the back of the other one before it rakes that.",
+    more: "whoever is held from behind has more time to throw somebody off before the claws come down",
+};
+const RAKE_CUTS: About = About {
+    unit: "Paces",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long both paws are on their way down that back.",
+    more: "raking a back takes longer",
 };
 const CRASH_BEGINS: About = About {
     unit: "Speeds",
@@ -7565,6 +7715,42 @@ const BALL_DAMAGE: About = About {
     short: true,
     help: "What a full one does to whoever it hits. Half of one does half of that.",
     more: "fireballs hurt more",
+};
+const BALL_WINDS: About = About {
+    unit: "Paces",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long the head takes at least to draw back before it throws.",
+    more: "even the smallest fireball can be seen coming for longer",
+};
+const BALL_THROWS: About = About {
+    unit: "Paces",
+    least: 0.15,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long the head takes to dart forward. The ball leaves it before the end of that.",
+    more: "fireballs leave later after the key is up",
+};
+const BALL_FADES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.02,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long a full one takes to go out.",
+    more: "a fireball that isn't thrown takes longer to go out",
+};
+const BALL_ASIDE: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 3.0,
+    whole: false,
+    short: true,
+    help: "How far to the side of where its body points it can throw one.",
+    more: "dragons can throw fireballs farther to the side and behind them",
 };
 const HEAT_STANDS: About = About {
     unit: "KilojoulesPerSquareMetre",
@@ -8364,6 +8550,24 @@ const CLING_TEARS: About = About {
     help: "How much strength it costs the one on its back when somebody throws itself aside.",
     more: "throwing itself aside helps the one who is held from behind more",
 };
+const CLING_COMES: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "The most speed against the other one that it keeps when it takes hold. The rest goes into both of them.",
+    more: "dragons slam harder into whoever they grab",
+};
+const CLING_SETTLES: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How quickly it gets to its place on the other one.",
+    more: "dragons get to where they hold on sooner",
+};
 const WRESTLES_SECONDS: About = About {
     unit: "Seconds",
     least: 0.1,
@@ -8382,6 +8586,78 @@ const WRESTLE_TEARS: About = About {
     help: "How much of a hold face to face tears when one of them throws itself aside.",
     more: "throwing itself aside ends a hold face to face sooner",
 };
+const WRESTLE_WHIRLS: About = About {
+    unit: "RadiansPerPace",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast two that face each other whirl around each other in the air.",
+    more: "two that hold each other in the air whirl around each other faster",
+};
+const WRESTLE_QUICKENS: About = About {
+    unit: "PerPace",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How quickly they get to that.",
+    more: "two that hold each other in the air whirl at full speed sooner",
+};
+const WRESTLE_TIPS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 3.0,
+    whole: false,
+    short: true,
+    help: "How far they tip over while they whirl.",
+    more: "two that hold each other in the air tip over farther",
+};
+const WRESTLE_FALLS: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "The most that they speed up downwards. With 1, that is as if they had no wings.",
+    more: "two that hold each other in the air fall fast sooner",
+};
+const WRESTLE_FALL_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How fast they fall in the end, if they pull neither up nor down.",
+    more: "two that hold each other in the air hit the ground sooner and harder",
+};
+const WRESTLE_SAVES: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How much slower they fall if both pull up, and how much faster if both pull down.",
+    more: "pulling up gives two that hold each other more time in the air",
+};
+const WRESTLE_DRIFTS_AIR: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they go where both of them pull to in the air.",
+    more: "two that hold each other in the air get farther to where they pull",
+};
+const WRESTLE_DRIFTS_GROUND: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they go where both of them pull to on the ground.",
+    more: "two that wrestle on the ground push each other farther",
+};
 const GRAB_RESTS_SECONDS: About = About {
     unit: "Seconds",
     least: 0.0,
@@ -8399,6 +8675,15 @@ const GRAB_SPARES_SECONDS: About = About {
     short: true,
     help: "How long nobody can take hold of the one who got free.",
     more: "whoever got free is safe for longer",
+};
+const PART_SPEED: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast it leaves whoever it lets go of.",
+    more: "dragons are farther apart after a hold",
 };
 const CARRY_SLOWS: About = About {
     unit: "Factor",

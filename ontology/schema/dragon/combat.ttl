@@ -18,7 +18,7 @@ dragon:Clawing a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheClawing" ;
     dragon:single true ;
-    dragon:fields ( dragon:clawDamage dragon:clawAgainSeconds dragon:clawCosts dragon:clawHelpsWithin dragon:clawFrontWithin dragon:clawWide dragon:rakeDamage dragon:rakeCosts dragon:rakeLeaves ) ;
+    dragon:fields ( dragon:clawDamage dragon:clawAgainSeconds dragon:clawCosts dragon:clawHelpsWithin dragon:clawFrontWithin dragon:clawWide dragon:clawWinds dragon:clawCuts dragon:rakeDamage dragon:rakeCosts dragon:rakeLeaves dragon:rakeWinds dragon:rakeCuts ) ;
     rdfs:comment "How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs." .
 
 dragon:Dodging a owl:Class ;
@@ -53,14 +53,14 @@ dragon:Fireball a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheFireball" ;
     dragon:single true ;
-    dragon:fields ( dragon:ballOil dragon:ballFillsSeconds dragon:ballLeast dragon:ballAgainSeconds dragon:ballCosts dragon:ballFeeds dragon:ballSpeed dragon:ballLastsSeconds dragon:ballLeaves dragon:ballDamage dragon:heatStands dragon:heatHurts dragon:heatKindles ) ;
+    dragon:fields ( dragon:ballOil dragon:ballFillsSeconds dragon:ballLeast dragon:ballAgainSeconds dragon:ballCosts dragon:ballFeeds dragon:ballSpeed dragon:ballLastsSeconds dragon:ballLeaves dragon:ballDamage dragon:ballWinds dragon:ballThrows dragon:ballFadesSeconds dragon:ballAside dragon:heatStands dragon:heatHurts dragon:heatKindles ) ;
     rdfs:comment "A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in crates/sim/src/oil.rs." .
 
 dragon:Grappling a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheGrappling" ;
     dragon:single true ;
-    dragon:fields ( dragon:grabReach dragon:grabLeap dragon:grabShows dragon:grabLeast dragon:clingDrains dragon:clingAgain dragon:clingHarm dragon:clingTears dragon:wrestlesSeconds dragon:wrestleTears dragon:grabRestsSeconds dragon:grabSparesSeconds dragon:carrySlows dragon:carrySinks ) ;
+    dragon:fields ( dragon:grabReach dragon:grabLeap dragon:grabShows dragon:grabLeast dragon:clingDrains dragon:clingAgain dragon:clingHarm dragon:clingTears dragon:clingComes dragon:clingSettles dragon:wrestlesSeconds dragon:wrestleTears dragon:wrestleWhirls dragon:wrestleQuickens dragon:wrestleTips dragon:wrestleFalls dragon:wrestleFallSpeed dragon:wrestleSaves dragon:wrestleDriftsAir dragon:wrestleDriftsGround dragon:grabRestsSeconds dragon:grabSparesSeconds dragon:partSpeed dragon:carrySlows dragon:carrySinks ) ;
     rdfs:comment "How a dragon takes hold of another one, from behind or face to face, and how that one gets free." .
 
 dragon:biteDamage a owl:DatatypeProperty ;
@@ -147,6 +147,18 @@ dragon:clawWide a owl:DatatypeProperty ;
     dragon:unit dragon:Sizes ; dragon:moreMeans "swipes hit more easily" ;
     rdfs:comment "Whoever is this close to the claws on their way is hurt." .
 
+dragon:clawWinds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "others have more time to get away from a swipe" ;
+    rdfs:comment "How long it draws back its paw before the claws are on their way. Others can see that." .
+
+dragon:clawCuts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "swipes arrive later, so others are more often somewhere else by then" ;
+    rdfs:comment "How long the claws are on their way." .
+
 dragon:rakeDamage a owl:DatatypeProperty ;
     rdfs:domain dragon:Clawing ;
     rdfs:range xsd:double ;
@@ -164,6 +176,18 @@ dragon:rakeLeaves a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "dragons get away faster after they raked a back" ;
     rdfs:comment "How hard it kicks itself off with that. Whoever only lets go pushes with 0.8." .
+
+dragon:rakeWinds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "whoever is held from behind has more time to throw somebody off before the claws come down" ;
+    rdfs:comment "How long it rears up on the back of the other one before it rakes that." .
+
+dragon:rakeCuts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "raking a back takes longer" ;
+    rdfs:comment "How long both paws are on their way down that back." .
 
 dragon:dodgeSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:Dodging ;
@@ -375,6 +399,30 @@ dragon:ballDamage a owl:DatatypeProperty ;
     dragon:unit dragon:Health ; dragon:moreMeans "fireballs hurt more" ;
     rdfs:comment "What a full one does to whoever it hits. Half of one does half of that." .
 
+dragon:ballWinds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fireball ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "even the smallest fireball can be seen coming for longer" ;
+    rdfs:comment "How long the head takes at least to draw back before it throws." .
+
+dragon:ballThrows a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fireball ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "fireballs leave later after the key is up" ;
+    rdfs:comment "How long the head takes to dart forward. The ball leaves it before the end of that." .
+
+dragon:ballFadesSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fireball ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a fireball that isn't thrown takes longer to go out" ;
+    rdfs:comment "How long a full one takes to go out." .
+
+dragon:ballAside a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fireball ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "dragons can throw fireballs farther to the side and behind them" ;
+    rdfs:comment "How far to the side of where its body points it can throw one." .
+
 dragon:heatStands a owl:DatatypeProperty ;
     rdfs:domain dragon:Fireball ;
     rdfs:range xsd:double ;
@@ -441,6 +489,18 @@ dragon:clingTears a owl:DatatypeProperty ;
     dragon:unit dragon:Share ; dragon:moreMeans "throwing itself aside helps the one who is held from behind more" ;
     rdfs:comment "How much strength it costs the one on its back when somebody throws itself aside." .
 
+dragon:clingComes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons slam harder into whoever they grab" ;
+    rdfs:comment "The most speed against the other one that it keeps when it takes hold. The rest goes into both of them." .
+
+dragon:clingSettles a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons get to where they hold on sooner" ;
+    rdfs:comment "How quickly it gets to its place on the other one." .
+
 dragon:wrestlesSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Grappling ;
     rdfs:range xsd:double ;
@@ -453,6 +513,54 @@ dragon:wrestleTears a owl:DatatypeProperty ;
     dragon:unit dragon:Share ; dragon:moreMeans "throwing itself aside ends a hold face to face sooner" ;
     rdfs:comment "How much of a hold face to face tears when one of them throws itself aside." .
 
+dragon:wrestleWhirls a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:RadiansPerPace ; dragon:moreMeans "two that hold each other in the air whirl around each other faster" ;
+    rdfs:comment "How fast two that face each other whirl around each other in the air." .
+
+dragon:wrestleQuickens a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "two that hold each other in the air whirl at full speed sooner" ;
+    rdfs:comment "How quickly they get to that." .
+
+dragon:wrestleTips a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "two that hold each other in the air tip over farther" ;
+    rdfs:comment "How far they tip over while they whirl." .
+
+dragon:wrestleFalls a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "two that hold each other in the air fall fast sooner" ;
+    rdfs:comment "The most that they speed up downwards. With 1, that is as if they had no wings." .
+
+dragon:wrestleFallSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "two that hold each other in the air hit the ground sooner and harder" ;
+    rdfs:comment "How fast they fall in the end, if they pull neither up nor down." .
+
+dragon:wrestleSaves a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "pulling up gives two that hold each other more time in the air" ;
+    rdfs:comment "How much slower they fall if both pull up, and how much faster if both pull down." .
+
+dragon:wrestleDriftsAir a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "two that hold each other in the air get farther to where they pull" ;
+    rdfs:comment "How fast they go where both of them pull to in the air." .
+
+dragon:wrestleDriftsGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "two that wrestle on the ground push each other farther" ;
+    rdfs:comment "How fast they go where both of them pull to on the ground." .
+
 dragon:grabRestsSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Grappling ;
     rdfs:range xsd:double ;
@@ -464,6 +572,12 @@ dragon:grabSparesSeconds a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "whoever got free is safe for longer" ;
     rdfs:comment "How long nobody can take hold of the one who got free." .
+
+dragon:partSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Grappling ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons are farther apart after a hold" ;
+    rdfs:comment "How fast it leaves whoever it lets go of." .
 
 dragon:carrySlows a owl:DatatypeProperty ;
     rdfs:domain dragon:Grappling ;

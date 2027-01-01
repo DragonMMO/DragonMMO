@@ -466,4 +466,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 27;
+pub(crate) const SAVE_VERSION: u32 = 28;

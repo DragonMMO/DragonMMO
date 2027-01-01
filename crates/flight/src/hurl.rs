@@ -14,23 +14,20 @@ use crate::grasp::arrive;
 use crate::strike::REACHES;
 use crate::tree::Places;
 
-/// How long the head takes at least to draw back, how long the way forward takes, and how much of that is left when the
-/// ball leaves.
-const WINDS: f32 = 0.62;
-const THROWS: f32 = 0.30;
-const LEAVES: f32 = 0.12;
-/// How long after its player lets go the ball leaves, once the head is all the way back.
-pub const LATE: f32 = THROWS - LEAVES;
+/// How much of the way forward is left when the ball leaves. The ontology never makes that way shorter.
+const LEAVES: f32 = 0.12; // fixed: the head is the fastest there
 const RESTS: f32 = 1.0;
-/// Seconds that a full ball takes to go out, whoever holds it.
-const FADES: f32 = 0.4;
 /// How far in front of where the neck begins the head waits for a small ball and for a full one, how far above that, and
 /// how far it darts, as a share of how far it reaches.
-const COILS: [f32; 2] = [1.85, 1.60];
-const RAISES: f32 = 0.80;
-const DARTS: f32 = 0.95;
-/// How far it can throw to the side of where its body points, in radians. Its neck is long.
-pub const ASIDE: f32 = 1.75;
+const COILS: [f32; 2] = [1.85, 1.60]; // fixed: follows from the neck of the model
+const RAISES: f32 = 0.80; // fixed: follows from the neck of the model
+const DARTS: f32 = 0.95; // fixed: follows from the neck of the model
+
+/// How long after its player lets go the ball leaves, once the head is all the way back. `throws` is how long the way
+/// forward takes, and both are in the pace of the dragon.
+pub fn late(throws: f32) -> f32 {
+    throws - LEAVES
+}
 
 /// What a dragon that wants to throw one needs to know.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -42,6 +39,13 @@ pub struct Throw {
     pub least: f32,
     /// Seconds from when one leaves to when the next one can begin.
     pub again: f32,
+    /// How long the head takes at least to draw back, and how long the way forward takes, in its pace.
+    pub winds: f32,
+    pub throws: f32,
+    /// Seconds that a full ball takes to go out.
+    pub fades: f32,
+    /// How far it can throw to the side of where its body points, in radians.
+    pub aside: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -118,11 +122,13 @@ impl Hurl {
     }
 
     /// How far it is with getting ready for the next one, from 0 to 1, if there are `again` seconds between them.
+    // fixed: so that nothing divides by zero
     pub fn ready(&self, again: f32) -> f32 {
         1.0 - (self.waits / again.max(0.01)).clamp(0.0, 1.0)
     }
 
     /// How its jaws speed up, seen from the chest. `rest` is where they would be without it.
+    // fixed: springs that move the head without a jolt
     pub(crate) fn jaws(&self, anatomy: &Anatomy, at: Vec3, speed: Vec3, rest: Vec3) -> Option<Vec3> {
         let pace = anatomy.pace;
         let follow = |to: Vec3, quick: f32, calm: f32| (to - at) * (quick / pace).powi(2) - speed * (2.0 * calm * quick / pace);
@@ -137,6 +143,7 @@ impl Hurl {
     }
 
     /// How far the mouth is open for it, and how quickly it gets there.
+    // fixed: how wide the jaws of the model open around a ball
     pub(crate) fn gape(&self, anatomy: &Anatomy) -> Option<(f32, f32)> {
         match self.state {
             // Wider as the ball grows.
@@ -151,6 +158,7 @@ impl Hurl {
 impl Dragon {
     /// Turns the wish to throw a ball of fire into the next step of that. It grows while there is one, and flies as soon
     /// as there is none any more. `free` says whether the jaws have nothing else to do.
+    // fixed: how the head comes to rest after a throw, and how fast it goes through the place where the ball leaves
     pub(crate) fn hurls(&mut self, anatomy: &Anatomy, places: &Places, wish: Option<Throw>, free: bool) {
         let (dt, pace, size) = (TICK as f32, anatomy.pace, anatomy.size);
         let (ahead, wet) = (self.ahead(), self.mode == Mode::Water);
@@ -160,7 +168,7 @@ impl Dragon {
         hurl.wish = wish.unwrap_or(hurl.wish);
         if let Some(way) = wish.and_then(|wish| wish.way.try_normalize()).filter(|_| hurl.holds() || free) {
             let off = way.angle_between(ahead);
-            hurl.way = if off > ASIDE { ahead.rotate_towards(way, ASIDE) } else { way };
+            hurl.way = if off > hurl.wish.aside { ahead.rotate_towards(way, hurl.wish.aside) } else { way };
         }
         hurl.state = match hurl.state {
             _ if !free => State::Rests,
@@ -168,8 +176,8 @@ impl Dragon {
             State::Rests => State::Rests,
             // Too little of it doesn't hold together.
             State::Winds(_) if wish.is_none() && hurl.charge < hurl.wish.least => State::Returns(RESTS * pace),
-            State::Winds(since) if wish.is_some() || since < WINDS * pace => State::Winds(since + dt),
-            State::Winds(_) => State::Throws(THROWS * pace, false),
+            State::Winds(since) if wish.is_some() || since < hurl.wish.winds * pace => State::Winds(since + dt),
+            State::Winds(_) => State::Throws(hurl.wish.throws * pace, false),
             State::Throws(left, false) if left <= LEAVES * pace => {
                 (hurl.looses, hurl.waits) = (Some(hurl.charge), hurl.wish.again);
                 hurl.charge = 0.0;
@@ -183,12 +191,12 @@ impl Dragon {
         if hurl.fills() && wish.is_some() {
             hurl.charge = (hurl.charge + dt / hurl.wish.charges.max(dt)).min(1.0);
         } else if !hurl.holds() {
-            hurl.charge = (hurl.charge - dt / FADES).max(0.0);
+            hurl.charge = (hurl.charge - dt / hurl.wish.fades.max(dt)).max(0.0);
         }
         if wet {
             hurl.charge = 0.0;
         }
-        let (state, way, charge) = (hurl.state, Vec3A::from(hurl.way), hurl.charge);
+        let (state, way, charge, throws) = (hurl.state, Vec3A::from(hurl.way), hurl.charge, hurl.wish.throws);
         let chest = places.turn[CHEST];
         let seen = |p: Vec3A| Vec3::from(chest.transpose() * (p - places.at[CHEST]));
         let (to, with) = match state {
@@ -196,7 +204,7 @@ impl Dragon {
                 let up = (chest.y_axis - way * chest.y_axis.dot(way)).normalize_or_zero();
                 (way * (lerp(COILS[0], COILS[1], charge) * size) + up * (RAISES * size), Vec3A::ZERO)
             }
-            State::Throws(left, _) if left > 0.0 => (way * (DARTS * REACHES * size), way * (2.2 * size / (THROWS * pace))),
+            State::Throws(left, _) if left > 0.0 => (way * (DARTS * REACHES * size), way * (2.2 * size / (throws * pace))),
             _ => return,
         };
         let to = self.within(anatomy, places, seen(places.at[NECK] + to)).0;

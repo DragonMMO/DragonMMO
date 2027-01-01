@@ -39,7 +39,7 @@
       "sourceFile": "crates/sim/src/systems/decide.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Intent", "dragon:Fighter", "dragon:Rival", "dragon:Hunt"],
-      "uses": ["dragon:OpponentMind", "dragon:Biting", "dragon:FlightFeel", "dragon:Hunting"],
+      "uses": ["dragon:OpponentMind", "dragon:Biting", "dragon:Clawing", "dragon:FlightFeel", "dragon:Hunting"],
       "removes": ["dragon:DragonEntity"]
     },
     {

@@ -235,14 +235,14 @@ pub(crate) fn sorted<'a>(
 }
 
 /// One takes hold of another one.
-pub(crate) fn seize(land: &Land, own: &mut Wrestler, other: &mut Wrestler, side: Side) {
+pub(crate) fn seize(rules: &Grappling, land: &Land, own: &mut Wrestler, other: &mut Wrestler, side: Side) {
     let place = place(land, own.body.dragon.position);
     let knot = (side == Side::Front).then(|| {
         let low = |one: &Wrestler| {
             let dragon = &one.body.dragon;
             dragon.mode == Mode::Ground || dragon.above * one.body.anatomy.span < LOW * one.body.anatomy.size
         };
-        Knot::new([own.one(), other.one()], &place, low(own) || low(other))
+        Knot::new(rules, [own.one(), other.one()], &place, low(own) || low(other))
     });
     let (a, b) = (own.body.anatomy.mass, other.body.anatomy.mass);
     let common = (own.body.dragon.velocity * a + other.body.dragon.velocity * b) / (a + b);
@@ -262,7 +262,7 @@ pub(crate) fn seize(land: &Land, own: &mut Wrestler, other: &mut Wrestler, side:
 /// The one who held somebody lets go.
 pub(crate) fn leave(rules: &Grappling, own: &mut Wrestler, way: Vec3, hard: f32) {
     let Body { anatomy, dragon, .. } = &mut *own.body;
-    dragon.lets_go(anatomy, way, hard);
+    dragon.lets_go(rules, anatomy, way, hard);
     own.grip.hold = None;
     own.grip.waits = rules.grab_rests_seconds;
     // The same press doesn't take hold again.
@@ -283,7 +283,7 @@ pub(crate) fn part(rules: &Grappling, own: &mut Wrestler, other: &mut Wrestler, 
     leave(rules, own, way, hard);
     if !back {
         let Body { anatomy, dragon, .. } = &mut *other.body;
-        dragon.lets_go(anatomy, -way.with_y(-0.15), hard);
+        dragon.lets_go(rules, anatomy, -way.with_y(-0.15), hard);
     }
     other.grip.held = None;
     other.grip.spared = rules.grab_spares_seconds;
@@ -311,7 +311,7 @@ pub(crate) fn rake((rules, claws, healing): (&Grappling, &Clawing, &Healing), ow
     let way = turn * Vec3::new(0.25 * side, 0.9, 0.75);
     let Body { anatomy, dragon, .. } = &mut *own.body;
     dragon.fight.rake.lands();
-    dragon.kicks_off(anatomy, way, claws.rake_leaves);
+    dragon.kicks_off(rules, anatomy, way, claws.rake_leaves);
     own.grip.hold = None;
     own.grip.waits = rules.grab_rests_seconds;
     // The same press doesn't take hold again.

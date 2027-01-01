@@ -1,7 +1,7 @@
 //! Opponents decide what their dragons want, as players do for theirs.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, FlightFeel, Hunting, OpponentMind};
+use defs::{Biting, Clawing, FlightFeel, Hunting, OpponentMind};
 use dragon_core::glam::{Quat, Vec3};
 use dragon_core::{EntityId, TICK};
 use flight::{Mode, Steer};
@@ -18,7 +18,8 @@ use crate::{Id, Land};
 const ROUND: f32 = 0.4; // fixed: a wide bow
 
 pub(crate) fn run(
-    (rules, biting, hunting, feel, land): (Res<OpponentMind>, Res<Biting>, Res<Hunting>, Res<FlightFeel>, Res<Land>),
+    (rules, biting, clawing): (Res<OpponentMind>, Res<Biting>, Res<Clawing>),
+    (hunting, feel, land): (Res<Hunting>, Res<FlightFeel>, Res<Land>),
     mut gone: Remover<DragonEntity>,
     mut all: Query<(Entity, &Id, &Body, &Grip, &mut Intent, &mut Fighter, &mut Hunt, Option<&mut Rival>)>,
 ) {
@@ -97,7 +98,7 @@ pub(crate) fn run(
         let grabs = if grip.with().is_some() {
             mind.clinches(&rules, anatomy, dragon, grip, &mut intent.steer, &mut fighter)
         } else {
-            mind.fly(&rules, &biting, anatomy, dragon, &mut intent.steer, &mut fighter);
+            mind.fly(&rules, (&biting, &clawing), anatomy, dragon, &mut intent.steer, &mut fighter);
             mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
             mind.wants(&rules, dragon, grip, &seen)
         };

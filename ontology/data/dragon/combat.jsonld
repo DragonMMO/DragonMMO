@@ -22,9 +22,13 @@
       "clawHelpsWithin": 1.0,
       "clawFrontWithin": 1.8,
       "clawWide": 0.7,
+      "clawWinds": 0.68,
+      "clawCuts": 0.5,
       "rakeDamage": 35.0,
       "rakeCosts": 0.25,
-      "rakeLeaves": 2.3
+      "rakeLeaves": 2.3,
+      "rakeWinds": 1.1,
+      "rakeCuts": 0.58
     },
     {
       "@id": "dragon:TheDodging", "@type": "dragon:Dodging",
@@ -80,6 +84,10 @@
       "ballLastsSeconds": 4.0,
       "ballLeaves": 1.5,
       "ballDamage": 40.0,
+      "ballWinds": 0.62,
+      "ballThrows": 0.3,
+      "ballFadesSeconds": 0.4,
+      "ballAside": 1.75,
       "heatStands": 87.0,
       "heatHurts": 0.18,
       "heatKindles": 297.0
@@ -95,10 +103,21 @@
       "clingAgain": 0.0,
       "clingHarm": 0.4,
       "clingTears": 0.14,
+      "clingComes": 2.6,
+      "clingSettles": 3.4,
       "wrestlesSeconds": 6.0,
       "wrestleTears": 0.35,
+      "wrestleWhirls": 1.55,
+      "wrestleQuickens": 0.9,
+      "wrestleTips": 0.62,
+      "wrestleFalls": 0.75,
+      "wrestleFallSpeed": 9.0,
+      "wrestleSaves": 3.0,
+      "wrestleDriftsAir": 2.6,
+      "wrestleDriftsGround": 0.75,
       "grabRestsSeconds": 3.0,
       "grabSparesSeconds": 2.5,
+      "partSpeed": 1.5,
       "carrySlows": 0.8,
       "carrySinks": 0.8
     }

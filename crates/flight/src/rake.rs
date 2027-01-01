@@ -20,28 +20,29 @@ use crate::soar::Spring;
 use crate::strike::Mark;
 use crate::tree::Places;
 
-/// How long it draws its paw back, how long the way of the claws takes, and how long it is until all of it is still again:
-/// for a swipe, and for a rake with both.
-const WINDS: [f32; 2] = [0.68, 1.10];
-const CUTS: [f32; 2] = [0.50, 0.58];
-const RESTS: [f32; 2] = [1.20, 1.50];
-/// The share of the way of the claws in which they catch on what is there.
-const CATCHES: [f32; 2] = [0.36, 0.80];
+/// How long it takes after the way of the claws until all of it is still again: after a swipe, and after a rake with both.
+const RESTS: [f32; 2] = [1.20, 1.50]; // fixed: how fast a body like this one comes to rest without a jolt
+/// The share of the way of the claws in which they catch on what is there, and at which a swipe is at its mark.
+const CATCHES: [f32; 2] = [0.36, 0.80]; // fixed: the paw is in front of its dragon then
+const MARKS: f32 = 0.55; // fixed: follows from how the paw speeds up
 /// The share of a rake at which claws tear loose, and the body leaves.
-const TEARS: f32 = 0.46;
+const TEARS: f32 = 0.46; // fixed: the paws are at the end of the back then
 /// The way of the right paw from its shoulder: where it waits, and where it ends. In between it goes through its mark.
-const RAISED: Vec3 = Vec3::new(0.74, 0.50, -0.74);
-const CROSSED: Vec3 = Vec3::new(-1.10, -0.92, -0.98);
+const RAISED: Vec3 = Vec3::new(0.74, 0.50, -0.74); // fixed: follows from the front legs of the model
+const CROSSED: Vec3 = Vec3::new(-1.10, -0.92, -0.98); // fixed: follows from the front legs of the model
 /// The same for a rake with both: they wait above the head, and end below the belly.
-const REARED: Vec3 = Vec3::new(0.50, 1.02, -1.08);
-const KICKED: Vec3 = Vec3::new(0.34, -1.62, 0.10);
+const REARED: Vec3 = Vec3::new(0.50, 1.02, -1.08); // fixed: follows from the front legs of the model
+const KICKED: Vec3 = Vec3::new(0.34, -1.62, 0.10); // fixed: follows from the front legs of the model
 /// How far a paw goes out for its mark at least and at most, and how far from straight ahead that can be, in radians.
-const OUT: [f32; 2] = [0.95, 1.94];
-const ASIDE: f32 = 1.05;
+const OUT: [f32; 2] = [0.95, 1.94]; // fixed: follows from the front legs of the model
+const ASIDE: f32 = 1.05; // fixed: follows from the front legs of the model
 /// How far in front of where the neck begins somebody can be, and be hit.
-pub const REACHES: f32 = 1.9;
-/// When claws land after a swipe begins.
-pub const LANDS: f32 = WINDS[0] + 0.55 * CUTS[0];
+pub const REACHES: f32 = 1.9; // fixed: follows from the front legs of the model
+
+/// When claws land after a swipe begins that draws the paw back for so long and then is on its way for so long.
+pub fn lands(winds: f32, cuts: f32) -> f32 {
+    winds + MARKS * cuts
+}
 
 /// What a dragon that wants to use its claws needs to know.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -50,6 +51,9 @@ pub struct Swipe {
     pub again: f32,
     /// The share of its strength that this one costs.
     pub costs: f32,
+    /// How long it draws its paw back, and how long the way of the claws takes, in its pace.
+    pub winds: f32,
+    pub cuts: f32,
     /// Somebody who is in reach. Without one, the paw goes where the jaws would go.
     pub mark: Option<Mark>,
 }
@@ -71,6 +75,9 @@ pub struct Rake {
     /// Whether that is a rake with both paws, and which paw it is otherwise. The right one is 0.
     both: bool,
     paw: usize,
+    /// How long it draws its paws back this time, and how long their way takes, in its pace.
+    winds: f32,
+    cuts: f32,
     /// How often it has used its claws.
     count: u32,
     /// Seconds until the next time.
@@ -90,6 +97,7 @@ fn swell(t: f32, [a, b, c, d]: [f32; 4]) -> f32 {
 }
 
 /// How far along its way the paw is at some share of the time. It speeds up all the way to its mark.
+// fixed: how the paw looks fast
 fn along(share: f32) -> f32 {
     let t = share.clamp(0.0, 1.0).powf(1.25);
     t * t * (3.0 - 2.0 * t)
@@ -98,14 +106,13 @@ fn along(share: f32) -> f32 {
 impl Rake {
     fn stage(&self, pace: f32) -> Stage {
         let Some(since) = self.since else { return Stage::Rests };
-        let (time, which) = (since / pace, usize::from(self.both));
-        let (winds, cuts) = (WINDS[which], CUTS[which]);
+        let (time, winds, cuts) = (since / pace, self.winds, self.cuts);
         if time < winds {
             Stage::Winds(time / winds)
         } else if time < winds + cuts {
             Stage::Cuts((time - winds) / cuts)
         } else {
-            Stage::Returns(((time - winds - cuts) / RESTS[which]).min(1.0))
+            Stage::Returns(((time - winds - cuts) / RESTS[usize::from(self.both)]).min(1.0))
         }
     }
 
@@ -146,8 +153,9 @@ impl Rake {
     }
 
     /// Whether this is the last moment for that.
+    // fixed: a little more than one tick before it is too late
     pub fn passes(&self, anatomy: &Anatomy) -> bool {
-        let next = CATCHES[1] - 1.5 * TICK as f32 / (CUTS[0] * anatomy.pace);
+        let next = CATCHES[1] - 1.5 * TICK as f32 / (self.cuts * anatomy.pace);
         self.catches(anatomy) && matches!(self.stage(anatomy.pace), Stage::Cuts(share) if share > next)
     }
 
@@ -170,6 +178,7 @@ impl Rake {
     }
 
     /// How far it is with getting ready for the next time, from 0 to 1, if there are `again` seconds in between.
+    // fixed: so that nothing divides by zero
     pub fn ready(&self, again: f32) -> f32 {
         1.0 - (self.waits / again.max(0.01)).clamp(0.0, 1.0)
     }
@@ -181,19 +190,19 @@ impl Rake {
 
     /// How far its body is drawn back for the blow, and how far it is into that, each from 0 to 1. Something that hangs
     /// on it comes `late`.
+    // fixed: the body comes around before the paw does
     fn sways(&self, pace: f32, late: f32) -> [f32; 2] {
         let Some(since) = self.since else { return [0.0; 2] };
-        let (time, which) = (since / pace - late, usize::from(self.both));
-        let (winds, cuts) = (WINDS[which], CUTS[which]);
-        // The body comes around before the paw does.
+        let (time, winds, cuts) = (since / pace - late, self.winds, self.cuts);
         let back = swell(time, [0.0, 0.55 * winds, 0.68 * winds, 1.05 * winds]);
         let ends = winds + cuts;
-        let through = swell(time, [0.72 * winds, winds + 0.45 * cuts, ends + 0.10, ends + 0.80 * RESTS[which]]);
+        let through = swell(time, [0.72 * winds, winds + 0.45 * cuts, ends + 0.10, ends + 0.80 * RESTS[usize::from(self.both)]]);
         [back, through]
     }
 
     /// How far its nose goes up, in radians: it rears a little, and comes down with the blow. After a rake it throws itself
     /// up and back.
+    // fixed: how the body moves with a blow, which is only for the eye
     pub(crate) fn nose(&self, pace: f32, stands: bool) -> f32 {
         let [back, through] = self.sways(pace, 0.0);
         match (self.both, stands) {
@@ -205,6 +214,7 @@ impl Rake {
 
     /// How far whoever flies rolls into a swipe, in radians, with the right side down: that shoulder goes up with its paw
     /// first, and then comes down with it.
+    // fixed: how the body moves with a blow, which is only for the eye
     pub(crate) fn rolls(&self, pace: f32) -> f32 {
         if self.both {
             return 0.0;
@@ -219,19 +229,22 @@ impl Rake {
     }
 
     /// How many degrees both wings go up with it. They beat down with the blow.
+    // fixed: how the body moves with a blow, which is only for the eye
     pub(crate) fn flaps(&self, pace: f32) -> f32 {
         let [back, through] = self.sways(pace, 0.0);
         if self.both { 44.0 * back - 52.0 * through } else { 15.0 * back - 17.0 * through }
     }
 
     /// How far whoever stands on the ground opens its wings for it, from 0 to 1.
+    // fixed: how the body moves with a blow, which is only for the eye
     pub(crate) fn flares(&self, pace: f32) -> f32 {
         let Some(since) = self.since.filter(|_| !self.both) else { return 0.0 };
-        let ends = WINDS[0] + CUTS[0];
-        0.44 * swell(since / pace, [0.05, 0.75 * WINDS[0], ends, ends + 0.9])
+        let ends = self.winds + self.cuts;
+        0.44 * swell(since / pace, [0.05, 0.75 * self.winds, ends, ends + 0.9])
     }
 
     /// How far its mouth is open with that, and how quickly it gets there.
+    // fixed: only for the eye
     pub(crate) fn gape(&self, pace: f32) -> Option<(f32, f32)> {
         match self.stage(pace) {
             Stage::Winds(_) => Some((0.28, 6.0)),
@@ -242,6 +255,7 @@ impl Rake {
     }
 
     /// How much a front paw belongs to a blow and not to a leg that walks, from 0 to 1.
+    // fixed: how a paw leaves the ground and gets back there without a jolt
     pub(crate) fn swings(&self, pace: f32, leg: usize) -> f32 {
         if !(self.both || self.paw == leg) {
             return 0.0;
@@ -256,6 +270,7 @@ impl Rake {
 
     /// Where a paw is on its way after some seconds, from its shoulder and as the chest sees it, and where its palm
     /// points. None once it stands or hangs as always.
+    // fixed: follows from the front legs of the model
     fn way(&self, anatomy: &Anatomy, leg: usize, seconds: f32) -> Option<(Vec3, Vec3)> {
         let at = Self { since: Some(seconds.max(0.0)), ..self.clone() };
         let side = Vec3::new([1.0, -1.0][leg], 1.0, 1.0);
@@ -302,6 +317,7 @@ impl Dragon {
     }
 
     /// Turns the wish to use the claws into the next step of that. `free` says whether it has nothing else to do.
+    // fixed: how soon others see that a paw is no longer a leg that walks
     pub(crate) fn rakes(&mut self, anatomy: &Anatomy, places: &Places, wish: Option<Swipe>, aim: Vec3A, free: bool) {
         let (dt, pace, size) = (TICK as f32, anatomy.pace, anatomy.size);
         let hangs = self.grapple.side() == Some(Side::Back);
@@ -309,7 +325,7 @@ impl Dragon {
         let rake = &mut self.fight.rake;
         rake.waits = (rake.waits - dt).max(0.0);
         rake.since = rake.since.map(|since| since + dt).filter(|_| able);
-        let ends = WINDS[usize::from(rake.both)] + CUTS[usize::from(rake.both)];
+        let ends = rake.winds + rake.cuts;
         // Whoever is thrown off before its claws come down has nothing to rake any more.
         if rake.both != hangs && rake.winds(anatomy) {
             rake.since = Some(ends * pace);
@@ -324,6 +340,8 @@ impl Dragon {
                 both: hangs,
                 // The paws take turns.
                 paw: rake.count as usize % 2,
+                winds: wish.winds,
+                cuts: wish.cuts,
                 count: rake.count + 1,
                 waits: wish.again,
                 caught: false,
@@ -343,7 +361,7 @@ impl Dragon {
         };
         let Some(since) = rake.since.filter(|_| !rake.both) else { return };
         let shoulder = places.point(CHEST, anatomy.hips[rake.paw] - anatomy.hinges[CHEST].at);
-        let left = (LANDS * pace - since).max(0.0);
+        let left = (lands(rake.winds, rake.cuts) * pace - since).max(0.0);
         let line = rake.mark.map_or(aim * (OUT[1] * size), |mark| {
             (mark.at - self.position).as_vec3a() - shoulder + Vec3A::from(mark.velocity - self.velocity) * left
         });
@@ -356,6 +374,7 @@ impl Dragon {
     }
 
     /// What back, neck and tail do with a blow. That comes on top of all else.
+    // fixed: how the body moves with a blow, which is only for the eye
     pub(crate) fn swings(&self, anatomy: &Anatomy, aim: &mut [f32; BODIES]) {
         let (rake, pace) = (&self.fight.rake, anatomy.pace);
         if rake.since.is_none() {
@@ -394,6 +413,7 @@ impl Dragon {
     }
 
     /// Moves the paws that strike on their way, from where they were `before`, instead of where they would stand or hang.
+    // fixed: springs that move a paw without a jolt
     pub(crate) fn slashes(&mut self, anatomy: &Anatomy, places: &Places, before: &[Foot; 2], dt: f32) {
         let pace = anatomy.pace;
         let Some(since) = self.fight.rake.since else { return };
@@ -433,6 +453,7 @@ impl Dragon {
     }
 
     /// Spreads the toes of a paw that is drawn back, and hooks its claws when it strikes.
+    // fixed: how the toes of the model bend
     pub(crate) fn hooks(&mut self, anatomy: &Anatomy, dt: f32) {
         let pace = anatomy.pace;
         for leg in 0..2 {

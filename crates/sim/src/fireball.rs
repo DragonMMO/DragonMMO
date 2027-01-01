@@ -7,7 +7,7 @@
 use defs::{FireHarm, Fireball, Healing};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
-use flight::hurl::{ASIDE, LATE};
+use flight::hurl::late;
 use flight::strike::{Piece, closest};
 use flight::{Anatomy, Around, Mode, Part, Pose};
 use protocol::fireball::Struck;
@@ -105,7 +105,8 @@ pub(crate) fn throws(rules: &Fireball, oil: f32, mouth: &Mouth, ahead: Vec3, to:
     let line = to.normalize_or(ahead);
     let limit = |way: Vec3| {
         let way = way.normalize_or(ahead);
-        rules.ball_speed * if way.angle_between(ahead) > ASIDE { ahead.rotate_towards(way, ASIDE) } else { way }
+        let aside = rules.ball_aside;
+        rules.ball_speed * if way.angle_between(ahead) > aside { ahead.rotate_towards(way, aside) } else { way }
     };
     // What the dragon flies to the side has to go.
     let aside = mouth.velocity.reject_from_normalized(line).clamp_length_max(0.95 * rules.ball_speed);
@@ -139,7 +140,7 @@ fn misses(rules: &Fireball, oil: f32, mut velocity: Vec3, to: Vec3) -> (Vec3, f3
 
 /// A dragon that somebody sees, with a ball of that share of a full one between its jaws.
 pub fn thrower(rules: &Fireball, pose: &Pose, anatomy: &Anatomy, velocity: Vec3, charge: f32) -> Thrower {
-    let late = LATE * anatomy.pace;
+    let late = late(rules.ball_throws) * anatomy.pace;
     let mut mouth = Mouth::new(pose, anatomy, velocity);
     mouth.at += (velocity * late).as_dvec3();
     Thrower { mouth, ahead: pose.ahead(), oil: rules.ball_oil * charge.clamp(rules.ball_least, 1.0) * anatomy.growth.powi(3), late }

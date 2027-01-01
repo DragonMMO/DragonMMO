@@ -28,6 +28,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Hunt>()
             .uses::<defs::OpponentMind>()
             .uses::<defs::Biting>()
+            .uses::<defs::Clawing>()
             .uses::<defs::FlightFeel>()
             .uses::<defs::Hunting>()
             .removes::<crate::components::DragonEntity>(),
