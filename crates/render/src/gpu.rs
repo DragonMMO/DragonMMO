@@ -410,6 +410,8 @@ pub struct Timers {
     pub times: Vec<(&'static str, f32)>,
     /// The same for the last measured frame alone.
     pub last: Vec<(&'static str, f32)>,
+    /// The scale that this frame was drawn with.
+    pub scale: f32,
     /// How many frames were measured so far.
     pub measured: u32,
     period: f32,
@@ -418,6 +420,7 @@ pub struct Timers {
 struct Waiting {
     buffer: wgpu::Buffer,
     names: Vec<&'static str>,
+    scale: f32,
     ready: Arc<AtomicBool>,
     busy: bool,
 }
@@ -433,6 +436,7 @@ impl Timers {
                 mapped_at_creation: false,
             }),
             names: Vec::new(),
+            scale: 0.0,
             ready: Arc::new(AtomicBool::new(false)),
             busy: false,
         });
@@ -447,6 +451,7 @@ impl Timers {
             names: Vec::new(),
             times: Vec::new(),
             last: Vec::new(),
+            scale: 0.0,
             measured: 0,
             period: gpu.queue().get_timestamp_period(),
         }
@@ -465,14 +470,15 @@ impl Timers {
         }
     }
 
-    /// Call it before the commands are sent. Returns which buffer to wait for, if one is free.
-    pub fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) -> Option<usize> {
+    /// Call it before the commands are sent, with the scale of the picture. Returns which buffer to wait for, if one is free.
+    pub fn finish(&mut self, encoder: &mut wgpu::CommandEncoder, scale: f32) -> Option<usize> {
         let count = self.names.len() as u32 + 1;
         encoder.resolve_query_set(&self.marks, 0..count, &self.resolved, 0);
         let slot = self.waiting.iter().position(|waiting| !waiting.busy)?;
         let waiting = &mut self.waiting[slot];
         encoder.copy_buffer_to_buffer(&self.resolved, 0, &waiting.buffer, 0, u64::from(count) * 8);
         waiting.names.clone_from(&self.names);
+        waiting.scale = scale;
         waiting.busy = true;
         waiting.ready.store(false, Ordering::Relaxed);
         Some(slot)
@@ -499,6 +505,7 @@ impl Timers {
                 let marks: Vec<u64> = bytemuck::pod_collect_to_vec(&bytes[..(waiting.names.len() + 1) * 8]);
                 let spans = marks.windows(2).map(|pair| pair[1].saturating_sub(pair[0]) as f32 * self.period / 1e6);
                 self.last = waiting.names.iter().copied().zip(spans).collect();
+                self.scale = waiting.scale;
                 self.measured = self.measured.wrapping_add(1);
             }
             waiting.buffer.unmap();

@@ -732,9 +732,10 @@ impl Renderer {
         gpu.keep_cache();
         let waits = window.is_none();
         let canvas = waits.then(|| canvas(&gpu, size, screen));
+        let pace = Pace::new(settings.budget, settings.scale);
         Ok(Self {
-            targets: Targets::new(&gpu, size, settings.scale),
-            pace: Pace::new(settings.budget, settings.scale),
+            targets: Targets::new(&gpu, size, pace.scale()),
+            pace,
             detail_scale: settings.scale,
             shadow_side: settings.shadows,
             took: None,
@@ -887,8 +888,8 @@ impl Renderer {
             (self.shadow_maps, self.shadow_layers) = shadow_maps(&self.gpu, settings.shadows);
             self.maps = [None; CASCADES];
         }
-        self.targets = Targets::new(&self.gpu, self.targets.output, settings.scale);
         self.pace = Pace::new(settings.budget, settings.scale);
+        self.targets = Targets::new(&self.gpu, self.targets.output, self.pace.scale());
         self.settings = settings;
         let builder = Builder { gpu: &self.gpu, shared: &self.shared_layout, pictures: &self.pictures_layout };
         self.programs = Programs::new(&builder, &self.settings, self.screen);
@@ -1061,7 +1062,7 @@ impl Renderer {
         self.timers.collect();
         if self.timers.measured != measured {
             let time = self.took.take().unwrap_or_else(|| self.timers.last.iter().map(|time| time.1).sum());
-            if let Some(scale) = self.pace.feed(time) {
+            if let Some(scale) = self.pace.feed(time, self.timers.scale) {
                 self.targets = self.targets.at(&self.gpu, scale);
             }
         }
@@ -1084,7 +1085,7 @@ impl Renderer {
         let mut encoder = self.gpu.encoder("frame");
         self.timers.begin(&mut encoder);
         self.record(&mut encoder, frame, &screen, overlay);
-        let sent = self.timers.finish(&mut encoder);
+        let sent = self.timers.finish(&mut encoder, self.pace.scale());
         let ask = self.timers.ask(sent);
         self.gpu.send(encoder, move |queue| {
             ask();

@@ -354,6 +354,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     let island = game.scene.island.clone();
     let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
+    let (mut late, mut frames) = (0, 0);
     for (tick, all) in sent.iter().enumerate() {
         all.iter().for_each(|order| game.link.send(order.clone()));
         let start = Instant::now();
@@ -408,6 +409,11 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         passes.add(tick, "all of the card", whole);
         if let Some(slower) = show.slower {
             passes.add(tick, "on the slower one", whole * f64::from(slower));
+            // A card that had nothing to do until now needs half a second to wake up.
+            if tick >= PHASES[0].start {
+                frames += 1;
+                late += u32::from(whole * f64::from(slower) > 1000.0 / 60.0);
+            }
             passes.add(tick, "pixels saved, %", 100.0 * (1.0 - f64::from(renderer.scale()).powi(2)));
         }
         times.iter().for_each(|(name, time)| passes.add(tick, name, f64::from(*time)));
@@ -429,6 +435,9 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     table.print("Processor, ms", show.scene);
     passes.print("Card, ms", show.scene);
     room.print("Room in the renderer", show.scene);
+    if show.slower.is_some() {
+        println!("\n{late} of {frames} frames came too late for 60 in a second, with those between the phases");
+    }
     Ok(())
 }
 
