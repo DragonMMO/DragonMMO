@@ -11,6 +11,8 @@ const SLOW: f32 = 0.88;
 /// burns everything around a player needs that on a midrange card.
 const LEAST: f32 = 0.5;
 const ENOUGH: f32 = 0.4;
+/// About so much of the time stays the same with fewer pixels.
+const FIXED: f32 = 0.25;
 
 pub struct Pace {
     /// Milliseconds that a frame may take.
@@ -71,12 +73,12 @@ impl Pace {
         (self.sum, self.long, self.count) = (0.0, [0.0; 2], 0);
         self.since = self.since.saturating_add(1);
         // Pixels and triangles grow with the square of the scale. This aims a little below the budget.
-        let fit = self.scale * (self.budget * 0.90 / mean).sqrt();
+        let fit = self.scale * ((self.budget * 0.90 / mean - FIXED).max(0.0) / (1.0 - FIXED)).sqrt();
         let new = if mean > self.budget {
             // Rising was a mistake, so the next time it waits longer.
             self.patience = if self.since < 12 { (self.patience * 2).min(64) } else { 4 };
             self.calm = 0;
-            fit.max(self.scale * 0.75)
+            fit.max(self.scale * if hurry { 0.6 } else { 0.75 })
         } else if fit > self.scale * 1.04 && self.scale < self.most {
             self.calm += 1;
             if self.calm < self.patience {
@@ -127,6 +129,18 @@ mod tests {
         assert!(changes < 8, "{changes}");
         // Then it stays.
         assert!(run(&mut pace, 3000, 4.0, 18.0).1 < 4);
+    }
+
+    #[test]
+    fn a_sudden_fire_is_over_soon() {
+        // As many dragons as a server holds begin to breathe, on a midrange card.
+        let mut pace = Pace::new(14.5, 1.0);
+        run(&mut pace, 600, 5.0, 8.0);
+        assert_eq!(pace.scale(), 1.0);
+        let slow = (0..600).filter(|_| run(&mut pace, 1, 9.0, 26.0).0 > 16.7).count();
+        assert!(slow < 40, "{slow} slow frames");
+        // And it doesn't go to and fro after that.
+        assert!(run(&mut pace, 3000, 9.0, 26.0).1 < 4);
     }
 
     #[test]
