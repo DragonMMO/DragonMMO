@@ -13,6 +13,7 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4};
+use rayon::prelude::*;
 use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, SQUARE, Stamp, Tree};
 use world::island::{HALF, Island};
 use world::nature::{Nature, Sort, crown};
@@ -454,7 +455,7 @@ impl Burning {
         // Another world has begun.
         let lost: Vec<u32> = self.slots.keys().copied().filter(|number| burns.page(*number).is_none()).collect();
         lost.into_iter().for_each(|number| self.drop_page(gpu, number));
-        for number in fresh {
+        for &number in &fresh {
             let Some(page) = burns.page(number) else { continue };
             if !self.slots.contains_key(&number) {
                 if self.free.is_empty() {
@@ -467,19 +468,20 @@ impl Burning {
                 self.slots.insert(number, Slot { place, changed: 0, rim: rim(page), blocks, until: 0.0 });
                 self.point(gpu, number, place as u16 + 1);
             }
-            let slot = self.slots.get_mut(&number).expect("it was just made");
-            gpu.upload_part(
-                &self.marks.texture,
-                0,
-                [slot.place % SHELF * WITH_EDGE, slot.place / SHELF * WITH_EDGE].map(|x| x as u32),
-                [WITH_EDGE as u32; 2],
-                bytemuck::cast_slice(&with_edge(burns, number, page)),
-            );
+        }
+        // With many fires this is a lot to look through, so all threads share it.
+        let changed = self.slots.par_iter_mut().filter_map(|(number, slot)| {
+            let page = burns.page(*number).filter(|_| fresh.contains(number))?;
             // Those that only have a new neighbour wait for their turn.
             if slot.changed != page.changed.0 && slot.rim == rim(page) {
                 slot.changed = page.changed.0;
-                slot.look(number, page, frame.time, island);
+                slot.look(*number, page, frame.time, island);
             }
+            Some((slot.place, with_edge(burns, *number, page)))
+        });
+        for (place, marks) in changed.collect::<Vec<_>>() {
+            let at = [place % SHELF * WITH_EDGE, place / SHELF * WITH_EDGE].map(|x| x as u32);
+            gpu.upload_part(&self.marks.texture, 0, at, [WITH_EDGE as u32; 2], bytemuck::cast_slice(&marks));
         }
     }
 

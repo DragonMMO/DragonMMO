@@ -586,7 +586,7 @@ impl Game {
                 soot: self.rig.on_bones(&skin.soot),
             })
         };
-        let bodies = shown.dragons.iter().zip(drawn).filter_map(burning).collect();
+        let bodies = shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(burning).collect();
         let lands = |spot: &rig::scorch::Spot| {
             let (on, own) = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == spot.on)?;
             let by = self.shown.get(&spot.by)?;
@@ -601,7 +601,7 @@ impl Game {
                 strong: spot.strong,
             })
         };
-        let splashes = self.scorched.spots.iter().filter_map(lands).collect();
+        let splashes = self.scorched.spots.par_iter().with_min_len(4).filter_map(lands).collect();
         self.blazes.follow(bodies, splashes, world::wind::blowing(&self.weather), shown.time);
     }
 

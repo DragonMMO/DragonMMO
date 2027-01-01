@@ -21,7 +21,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let pixel = vec2u(corner.position.xy);
     let size = vec2i(ceil(g.size / f32(g.fire_step)));
     // Nine pixels around it, because each one saw other places in the fire.
-    let sharp = select(2.0, 3.5, g.fire_step == 1u);
+    let sharp = select(0.9, 3.5, g.fire_step == 1u);
     let at = (vec2f(pixel) - vec2f(fire_pixel(vec2u(0u)))) / f32(g.fire_step);
     let middle = round(at);
     let own = far_at(pixel);

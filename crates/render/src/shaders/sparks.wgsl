@@ -74,15 +74,19 @@ fn in_jet(first: u32, luck: vec3f, more: vec3f, age: f32) -> vec4f {
 }
 
 /// A thin quad from one place to another, and never thinner than a pixel, but darker instead.
-fn streak(corner: u32, now: vec3f, then: vec3f, size: f32, light: vec3f) -> Seen {
-    let wide = max(size, 0.7 * length(now) / g.focal);
+fn streak(corner: u32, now: vec3f, before: vec3f, size: f32, light: vec3f) -> Seen {
+    let far = length(now);
+    // One that passes close to the eye is out of focus, and neither a beam nor a line across the whole picture.
+    let wide = max(min(size, 0.0035 * far), 0.7 * far / g.focal);
+    let flew = now - before;
+    let then = now - flew * min(1.0, 0.07 * far / max(length(flew), 1e-4));
     let along = now - then + vec3f(0.0, 1e-4, 0.0);
     let side = normalize(cross(along, now)) * wide;
     let ahead = normalize(cross(side, now)) * wide;
     let turned = ahead * sign(dot(ahead, along) + 1e-9);
     let i = vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
     let p = select(then - turned, now + turned, i.y > 0.0) + side * i.x;
-    return Seen(g.clip * vec4f(p, 1.0), i, light * square(size / wide));
+    return Seen(g.clip * vec4f(p, 1.0), i, light * square(min(size / wide, 1.0)) * smoothstep(0.25, 1.3, far));
 }
 
 fn of_jet(corner: u32, which: u32) -> Seen {
