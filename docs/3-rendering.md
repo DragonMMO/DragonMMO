@@ -253,6 +253,9 @@ It also says how much the picture flickers from frame to frame while nothing mov
 - **Colours come from one place.** `ground.wgsl` and `meadow.wgsl` decide them for land, cliffs, blades and the far view alike.
 - **Trees shade each other** in the far shadow maps through the depth in their pictures. Without it, forests looked flat from above.
 - **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land and in the haze. Their edges are thin and drawn out, because real ones dissolve in dry air.
+- **Water has one set of numbers** for what it takes and scatters, in `under.wgsl`, whether one looks at it or swims in it. Deep water is dark blue, and near land it turns turquoise. Waves that are too small for the simulation come from its smallest square once more, and those below that make the surface rougher. Under water, waves throw a net of light on the ground and beams into the water.
+- **Rock is put on from the sides that its triangles really face.** With smooth normals alone it smeared under ledges.
+- **No crown is black inside**, because light that went through a leaf is green and gets far. The thinnest twigs vanish near the eye together with their leaves.
 - **Bark is laid when a tree loads**, so that its picture has natural proportions on every trunk.
 - **At night** stars turn around the pole, the Milky Way shines, and colours fade to blue as they do for our eyes.
 - **Right in front of the eye** leaves shrink away and small plants bend aside, so that nothing fills the picture. Leaves that a kite would cut move inwards.

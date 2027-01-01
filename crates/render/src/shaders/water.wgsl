@@ -4,6 +4,7 @@
 //use air
 //use lamps
 //use rings
+//use under
 // Sea, lake and rivers, drawn over the finished light of everything solid.
 
 @group(1) @binding(0) var behind: texture_2d<f32>;
@@ -22,9 +23,8 @@
 // The layer of the ground textures with foam.
 const T_FOAM = 13;
 const METRES = array<f32, 3>(211.0, 37.0, 6.7);
-// What clear water takes and scatters per metre.
-const TAKEN: vec3f = vec3f(0.36, 0.072, 0.050);
-const SCATTERED: vec3f = vec3f(0.0022, 0.0088, 0.0160);
+// How steep the waves are that are too small for the last square, as a mean square.
+const SMALLEST: f32 = 0.004;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -253,6 +253,14 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             rough += max(s.z - dot(s.xy, s.xy), 0.0) * square(strength[i]);
             folded = min(folded, 1.0 + (s.a - 1.0) * strength[i]);
         }
+        // Ripples that the wind makes on top of them: the smallest square once more, smaller and turned.
+        let p = vec2f(seen.rest.x * 0.829 - seen.rest.y * 0.559, seen.rest.x * 0.559 + seen.rest.y * 0.829) / 1.83;
+        let px = vec2f(dx.x * 0.829 - dx.y * 0.559, dx.x * 0.559 + dx.y * 0.829) / 1.83;
+        let py = vec2f(dy.x * 0.829 - dy.y * 0.559, dy.x * 0.559 + dy.y * 0.829) / 1.83;
+        let s = textureSampleGrad(slope, fine_repeat, p, 2, px, py);
+        let much = strength[2] * 0.62;
+        tilt += vec2f(s.x * 0.829 + s.y * 0.559, s.y * 0.829 - s.x * 0.559) * much;
+        rough += max(s.z - dot(s.xy, s.xy), 0.0) * square(much) + SMALLEST * (0.5 + wild);
         if far < 6000.0 { beach = surf(seen.rest); }
         tilt += beach.tilt;
     } else {
@@ -273,7 +281,8 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         lens = ring.z;
     }
     var n = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
-    let above = front || !is_sea;
+    // Rivers fall and turn, so their sides say nothing. What counts is where the eye is.
+    let above = select(g.under <= 0.0, front, is_sea);
     if !above { n = -n; }
     // A wave that faces away from the eye can't be seen.
     let facing = dot(n, -way);
@@ -302,11 +311,13 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     if above {
         // Rivers carry silt.
         let murky = select(vec3f(0.55, 0.50, 0.62), vec3f(0.0), is_sea);
-        let lost = TAKEN + SCATTERED * 2.0 + murky * 0.35;
+        let coast = select(0.0, exp(-deep(world.xz) / 16.0), is_sea && far < 12000.0);
+        let sent = SCATTERED + COASTAL * coast;
+        let lost = TAKEN + sent * 2.0 + murky * 0.35;
         // Light has to get down there first.
         let height = max(seen.away.y - under.y, 0.0);
         let left = exp(-lost * (thick + min(height, 200.0) * 0.8));
-        let scattered = SCATTERED * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * 0.022;
+        let scattered = sent * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * 0.022;
         // Crests glow when the sun stands behind them.
         let crest = 1.0 + 2.5 * pow(saturate(dot(way, g.to_light)), 4.0) * saturate(world.y * 0.6 + 0.2) * f32(is_sea);
         let body = glow * scattered / lost * 0.36 * crest * (1.0 - exp(-lost * thick * 1.8));
@@ -336,7 +347,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     } else {
         // From below: a round window to the sky, and a mirror of the deep around it.
         let window = smoothstep(0.60, 0.72, nv);
-        result = mix(glow * SCATTERED / TAKEN * 0.05, below, window * 0.9);
+        result = mix(glow * SCATTERED / (TAKEN + SCATTERED * 2.0) * 0.30, below, window * 0.9);
     }
 
     // White water: on breaking crests, along the shore and where rivers fall. This is the share that
@@ -405,7 +416,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
 
     // Thin at the edge, so it doesn't end in a hard line.
     let edge = smoothstep(0.0, select(0.10, 0.02, beach.thin < 0.5), gap) * closed * smoothstep(0.0, 0.004, beach.thin);
-    result = select(through_air(result, screen, far), through_water(result, far), g.under > 0.0);
+    result = select(through_air(result, screen, far), through_water(result, seen.away, grain(seen.clip.xy)), g.under > 0.0);
     // Beyond the last slice of the air there is more of it, up to the horizon. It takes blue first.
     let beyond = max(far - haze_reach(screen), 0.0) * 0.001;
     if beyond > 0.0 && g.under <= 0.0 {

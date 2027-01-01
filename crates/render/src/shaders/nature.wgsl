@@ -260,9 +260,15 @@ fn leaflet_at(seen: Seen) -> Leaflet {
     // How much of the picture a pixel covers. Here, because the way through the code must be the same
     // for neighbours.
     let foot = length(max(abs(dpdx(seen.uv)), abs(dpdy(seen.uv))) * 3.0 * size) * g.ahead;
+    // How thick a branch is: the faster its side turns, the thinner. Half of that, in metres.
+    let thick = min(
+        length(dpdx(seen.away)) / max(length(dpdx(seen.normal)), 1e-6),
+        length(dpdy(seen.away)) / max(length(dpdy(seen.normal)), 1e-6),
+    );
     if size.y == 0.0 || materials[seen.material].transmission <= 0.0 {
-        // No twig of a tree touches the camera.
-        let away = size.y == 0.0 || seen.leaf.x > 0.5 + 0.5 * grain(seen.clip.xy + 5.0);
+        // No twig of a tree touches the camera, and thin ones go with their leaves, or they would hang there bare.
+        let reach = mix(vec2f(0.5, 1.0), vec2f(2.6, 3.6), smoothstep(0.011, 0.005, thick));
+        let away = size.y == 0.0 || seen.leaf.x > mix(reach.x, reach.y, grain(seen.clip.xy + 5.0));
         return Leaflet(away, whole, vec3f(0.5), 0.0);
     }
 

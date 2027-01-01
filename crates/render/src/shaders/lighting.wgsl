@@ -5,6 +5,7 @@
 //use air
 //use lamps
 //use burnt
+//use under
 // Light on everything solid, the haze in front of it, and the sky behind it.
 
 @group(1) @binding(0) var depth_map: texture_depth_2d;
@@ -210,6 +211,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let depth = textureLoad(depth_map, pixel, 0);
     if depth == 0.0 {
         let way = normalize(away(corner.uv, 0.5));
+        if g.under > 0.0 { return vec4f(through_water(vec3f(0.0), way * 1000.0, grain(corner.position.xy)), 1.0); }
         return vec4f(shaded_air(sky_at(way), corner.uv, SHAFTS) + glow_along(way, 400.0), 1.0);
     }
     let p = away(corner.uv, depth);
@@ -239,6 +241,8 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let sunny = select(n, -n, skin && nl < 0.0);
     var direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
     if direct > 0.01 && (nl > 0.0 || leaf) { direct *= touched(p, sunny, far, corner.position.xy); }
+    let deep = water_level() - world.y;
+    if deep > 0.0 && direct > 0.01 { direct *= bundled(world, deep, far / g.focal); }
     var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
     var result = c.rgb * light;
     if s.w > 0.1 {
@@ -261,9 +265,11 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     result += c.rgb * shade.rgb * select(1.0, 0.5, leaf);
     if leaf {
         // Light from the sky and from leaves around, which goes through many of them.
-        let within = ambient_on(-n) * 0.5 + vec3f(0.55, 0.75, 0.20) * g.light * clouds * saturate(g.to_light.y) * 0.22;
+        let within = ambient_on(-n) * 0.5 * open;
+        // The sun's light is green after the first leaf and then gets far, so no crown is black inside.
+        let green = vec3f(0.50, 0.75, 0.20) * g.light * clouds * saturate(g.to_light.y + 0.1) * 0.27 * mix(open, 1.0, 0.45);
         // Between needles it finds gaps, though each needle lets little through.
-        result += c.rgb * within / PI * mix(s.w, 0.50, 0.6) * open;
+        result += c.rgb * (within + green) / PI * mix(s.w, 0.50, 0.6);
     }
     // Fire.
     var glow = glow_on(world, n);
@@ -301,6 +307,6 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     }
     result += mirrored(n, way, s.z, open);
 
-    if g.under > 0.0 { return vec4f(through_water(result, far), 1.0); }
+    if g.under > 0.0 { return vec4f(through_water(result, p, grain(corner.position.xy)), 1.0); }
     return vec4f(shaded_air(through_air(result, corner.uv, far), corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
 }

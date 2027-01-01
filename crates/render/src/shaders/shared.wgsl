@@ -334,13 +334,6 @@ fn dryness(p: vec2f) -> f32 {
     return saturate(noises(p, 530.0, 1.0).r * 0.65 + noises(p, 83.0, 0.5).g * 0.35);
 }
 
-/// What is left of a colour behind that much water, and the light in the water itself.
-fn through_water(color: vec3f, far: f32) -> vec3f {
-    let left = exp(-vec3f(0.36, 0.072, 0.050) * far);
-    let day = g.light * (0.25 + 0.75 * max(g.to_light.y, 0.0)) * exp(-0.06 * g.under);
-    return color * left + vec3f(0.004, 0.030, 0.038) * day * (1.0 - exp(-0.09 * far));
-}
-
 /// 1 where the grass is short.
 fn lawn_at(p: vec2f) -> f32 {
     return 1.0 - smoothstep(g.lawn.z, g.lawn.w, distance(p, g.lawn.xy));

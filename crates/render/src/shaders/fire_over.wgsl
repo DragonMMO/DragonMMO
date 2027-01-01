@@ -1,6 +1,7 @@
 //use fullscreen
 //use shared
 //use air
+//use under
 //use heat
 // Lays the fire over the picture.
 
@@ -48,7 +49,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let far = mean / covers;
     var light = c.rgb;
     if g.under > 0.0 {
-        light = through_water(light, far);
+        light = through_water(light, normalize(away(corner.uv, 0.5)) * far, 0.5);
     } else {
         // Haze in front of it covers no more than the fire does.
         let clear = through_air(vec3f(0.0), corner.uv, far);

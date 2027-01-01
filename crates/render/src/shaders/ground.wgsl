@@ -63,6 +63,9 @@ struct Wall {
 fn wrapped(layer: i32, metres: f32, p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Wall {
     var w = max(abs(n) - 0.22, vec3f(0.0));
     w *= w * w;
+    // At ledges the smooth normal says little about how a triangle lies, and a side that it turns away from would smear.
+    let face = cross(dx, dy);
+    w *= smoothstep(vec3f(0.10), vec3f(0.55), abs(face) / max(length(face), 1e-20)) + 1e-4;
     w /= w.x + w.y + w.z;
     let scale = 1.0 / metres;
     var wall = Wall(vec4f(0.0), vec3f(0.0), 0.0, 0.0);
