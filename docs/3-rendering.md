@@ -73,15 +73,15 @@ Those numbers are for 10 in the morning. `tools speed hours` flies once for each
 | As if | Usual frame | Slowest twentieth | Frames under 16.7 ms | Usual scale | Lowest scale |
 |---|---|---|---|---|---|
 | High, 5 times slower | 9.5 ms | 13.1 ms | 100.0% | 1.00 | 0.70 |
-| High, 7.6 times slower | 12.1 ms | 14.4 ms | 100.0% | 0.80 | 0.50 |
-| Medium, 7.6 times slower | 10.6 ms | 14.2 ms | 100.0% | 0.70 | 0.42 |
-| Low, 7.6 times slower | 9.4 ms | 13.0 ms | 100.0% | 0.60 | 0.50 |
+| High, 7.6 times slower | 11.9 ms | 14.3 ms | 100.0% | 0.76 | 0.48 |
+| Medium, 7.6 times slower | 10.4 ms | 14.2 ms | 100.0% | 0.68 | 0.42 |
+| Low, 7.6 times slower | 9.3 ms | 12.8 ms | 100.0% | 0.60 | 0.42 |
 
 The table above is calculated. `tools speed together` is a real load instead: many copies of the game run on this card at once, each at 1080p and 60 frames per second for two minutes. If seven keep up, a card with a seventh of the power should too.
 
 | Copies at once | Frames per second | Frames in time | Usual scale | Lowest scale |
 |---|---|---|---|---|
-| 7 on High, 10:00 | 59.6 to 59.8 | 99.4% to 99.7% | 0.80 to 0.94 | 0.48 |
+| 7 on High, 10:00 | 59.5 to 59.7 | 99.2% to 99.6% | 0.76 to 0.92 | 0.54 |
 | 7 on High, 17:00 | 59.6 to 59.8 | 99.4% to 99.7% | 0.60 to 1.00 | 0.52 |
 | 7 on Medium, 10:00 | 60.0 | 100% | 0.74 | 0.74 |
 | 7 on Low, 10:00 | 60.0 | 100% | 0.60 | 0.60 |
@@ -110,9 +110,9 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 | Drops of all breaths, made again by the client | 0 | 0.7 and 0.9 | 0.3 and 0.6 | 1.0 and 1.2 |
 | Preparing the picture (budget: 4) | 0.5 and 0.8 | 1.5 and 1.9 | 1.6 and 2.0 | 1.7 and 1.9 |
 | Sending it to the card, on a thread beside all that | 0.4 and 0.6 | 1.1 and 1.6 | 0.9 and 1.4 | 1.0 and 1.5 |
-| **Card, whole frame, High** | 2.7 and 3.0 | 4.8 and 6.1 | 5.7 and 6.6 | 4.5 and 5.4 |
-| Card, Medium | 2.1 and 2.3 | 3.7 and 4.6 | 4.3 and 4.9 | 3.3 and 3.7 |
-| Card, Low | 1.6 and 1.7 | 2.6 and 3.3 | 3.0 and 3.5 | 2.8 and 3.2 |
+| **Card, whole frame, High** | 2.7 and 2.9 | 4.9 and 6.2 | 5.7 and 6.7 | 4.4 and 5.2 |
+| Card, Medium | 2.1 and 2.3 | 3.7 and 4.6 | 4.3 and 4.9 | 3.4 and 3.9 |
+| Card, Low | 1.6 and 1.7 | 2.6 and 3.3 | 3.1 and 3.6 | 2.8 and 3.2 |
 
 So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
 
@@ -120,11 +120,15 @@ So a full server holds 60 frames per second on this computer, with time to spare
 
 | As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
-| High | 13.6 and 14.3 | 14.3 and 15.1 | 14.5 and 16.2 | 13.8 and 14.9 |
-| Medium | 12.6 and 13.3 | 14.1 and 15.1 | 14.7 and 16.5 | 13.8 and 14.8 |
-| Low | 12.6 and 13.2 | 14.1 and 14.8 | 12.5 and 14.5 | 13.1 and 14.6 |
+| High | 13.6 and 14.3 | 14.2 and 15.0 | 14.5 and 16.3 | 13.8 and 15.0 |
+| Medium | 12.4 and 13.4 | 14.2 and 15.2 | 14.8 and 16.3 | 13.3 and 14.6 |
+| Low | 12.0 and 12.7 | 13.9 and 15.0 | 12.5 and 14.0 | 13.1 and 14.7 |
 
-So at least 19 of 20 frames hold 60 everywhere, also on High while everything around the player burns. In each run of 840 frames, at most 9 came too late on High, at most 6 on Medium and none on Low. They are about 1 ms late: on High when all 128 begin to breathe at once, and on Medium when most of the land burns. The price is sharpness: while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. This is calculated. Nobody has measured it on such a card yet.
+So at least 19 of 20 frames hold 60 in each of these, also on High while everything around the player burns. In flight, at most 4 of 840 frames came too late. In a fight, the game made at most 7 come too late on High, at most 3 on Low and none on Medium, by about 1 ms, when all 128 begin to breathe at once.
+
+Fights also have up to three stretches of about 185 ms in which each frame takes almost three times as long, so the test counts up to 50 late ones. That is most likely this card and not the game: nothing else is drawn in them, they come at another moment each time the same fight runs, and always while the card has lowered its clock, because this test leaves it idle most of the time. Without `slower`, such a frame takes 5 ms. A card that is busy should not do that, but only a test on one can show it.
+
+The price is sharpness: while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. This is calculated. Nobody has measured it on such a card yet.
 
 - **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 1.0 ms, and 1.6 ms in the slowest twentieth. In the fight they fill the picture, and take 2.7 and 3.4 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
