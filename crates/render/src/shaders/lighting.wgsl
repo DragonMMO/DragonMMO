@@ -246,6 +246,8 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     // surface that mirrors the sun and the sky. It scatters both to all sides instead, still without colour.
     let crown = select(0.0, smoothstep(0.008, 0.045, far / g.focal) * smoothstep(1.0, 3.0, above), leaf);
     let gloss = 1.0 - 0.86 * crown;
+    // What a leaf mirrors is mostly other leaves, and the sky only at the edge of a crown.
+    let sees = mix(1.0, 0.78 * saturate(open * 1.5 - 0.2), select(0.0, smoothstep(0.5, 2.0, above), leaf));
     // Light gets into the skin of a wing on the side of the sun. Behind it, the wing would be in its own shadow.
     let sunny = select(n, -n, skin && nl < 0.0);
     var direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
@@ -270,7 +272,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let bounced = max(vec3f(open), ((open * (2.0404 * c.rgb - 0.3324) - (4.7951 * c.rgb - 0.6417)) * open + (2.7552 * c.rgb + 0.6903)) * open);
     let around = ambient_on(n) * mix(vec3f(1.0), vec3f(0.95, 1.0, 0.72), under);
     result += c.rgb * around / PI * mix(vec3f(open), bounced, 0.5);
-    result += crown * 0.020 * (around * open + g.light * direct * 0.6) / PI;
+    result += crown * 0.015 * (around * open * sees + g.light * direct * 0.6) / PI;
     // What things nearby send is in their own colour. Leaves get theirs below.
     result += c.rgb * shade.rgb * select(1.0, 0.5, leaf);
     if leaf {
@@ -315,7 +317,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
             result += mix(vec3f(0.9, 0.09, 0.008), vec3f(1.6, 0.46, 0.06), much) * much * EMBER;
         }
     }
-    result += mirrored(n, way, s.z, open) * gloss;
+    result += mirrored(n, way, s.z, open) * gloss * sees;
 
     if g.under > 0.0 { return vec4f(through_water(result, p, grain(corner.position.xy)), 1.0); }
     return vec4f(shaded_air(through_air(result, corner.uv, far), corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
