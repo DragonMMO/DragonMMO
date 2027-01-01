@@ -49,6 +49,12 @@ fn sharp(uv: vec2f) -> vec3f {
     return max(sum / all, vec3f(0.0));
 }
 
+/// How far out of its room a colour is. It is at the edge with 1.
+fn far_out(off: vec3f, room: vec3f) -> f32 {
+    let d = abs(off) / room;
+    return max(d.x, max(d.y, d.z));
+}
+
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     if any(vec2f(id.xy) >= g.output) { return; }
@@ -98,8 +104,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     var now = sum / weight;
     var motion = textureLoad(motion_map, closest, 0).rg;
     // Smooth between its pixels, or the edge of a fire would show them.
-    let room = vec2f(textureDimensions(fire_map));
-    let fire = textureSampleLevel(fire_map, smooth_clamp, min(at / f32(g.fire_step), ceil(g.size / f32(g.fire_step)) - 0.5) / room, 0.0);
+    let fires = vec2f(textureDimensions(fire_map));
+    let fire = textureSampleLevel(fire_map, smooth_clamp, min(at / f32(g.fire_step), ceil(g.size / f32(g.fire_step)) - 0.5) / fires, 0.0);
     if fire.a > 0.35 { motion = fire.xy / fire.a; }
     let before = uv - motion;
     if fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
@@ -115,8 +121,24 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let least = max(mean - spread * most_off, low);
     let top = min(mean + spread * most_off, high);
     var old = split(calm(sharp(before)));
-    let d = (old - mean) / max(max((top - least) * 0.5, vec3f(1e-4)), vec3f(1e-4));
-    let out = max(abs(d.x), max(abs(d.y), abs(d.z)));
+    let room = max((top - least) * 0.5, vec3f(1e-4));
+    var out = far_out(old - mean, room);
+    let still = saturate(1.0 - pace / 4.0) * saturate(1.0 - 2.0 * fire.a);
+    if out > 1.0 && still > 0.0 {
+        // Light that flickers changes all colours of a place at once, and the finer things in the last picture are still right.
+        // So they move along with it, or all of them would be cut to the same value and show as squares.
+        // The middle counts as much as all around it. Without it, a pattern from pixel to pixel would feed itself.
+        let aside = 1.16 / g.size;
+        var past = old * 0.5;
+        for (var i = 0; i < 4; i++) {
+            let to = vec2f(f32(i & 1), f32(i >> 1)) * 2.0 - 1.0;
+            past += split(calm(textureSampleLevel(history, smooth_clamp, before + to * aside, 0.0).rgb)) * 0.125;
+        }
+        let change = soft / soft_weight - past;
+        // A large change is something else that has come into view. So is much of what moves, and flames are new all the time.
+        old += change * smoothstep(0.45, 0.20, abs(change.x) / max(max(mean.x, past.x), 1e-3)) * still;
+        out = far_out(old - mean, room);
+    }
     old = select(old, mean + (old - mean) / out, out > 1.0);
     // The nearer a drawn pixel is to this one, the more it counts. What has just come into view starts anew, so each of
     // its first frames counts as much as all before, and it is smooth after a few.
