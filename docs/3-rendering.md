@@ -133,6 +133,8 @@ A picture is in time if it is done two frames after its tick began: one to prepa
 
 **The price is sharpness:** while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. With five copies instead of seven it is 0.36 to 0.62 on High.
 
+**To test another computer**, run `cargo run --release -p client --example crowd -- 128 high together=1` on it, with and without `brawl`. It draws fewer pixels when it has to, as the game does, and says how many frames per second it reached.
+
 **Few cores are enough, but they have to be fast.** With four or two cores for each copy, High still holds 60 in flight and in the fight. With a single core, the fight in fire falls to 56 to 60 frames per second. Much of the work comes one after the other, so a slower core costs more than a missing one. When the copies share their caches, each one's processor needs almost twice as long for a frame, and the same fight only reaches 57 to 60. That is about where slow processors stop to hold 60.
 
 `slower=7.6` needs only one copy: it divides the budget by 7.6 and multiplies the times. That says what each part would cost on such a card, in milliseconds, and 16.7 are 60 frames per second:

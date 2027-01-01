@@ -3,16 +3,16 @@
 //!
 //!     cargo run --release -p client --example crowd -- [word]...
 //!
-//! A number is how many dragons there are, `low`, `medium` and `high` are how to draw them, and there can be
-//! several of each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes
-//! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
-//! back, and `behind` shows all dragons instead. With `fireballs`, all of them throw those as fast as they can and don't
-//! breathe. With `brawl`, they don't fly. All stand on a meadow, go for the nearest other one with teeth and claws, and
-//! then breathe fire at it. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and
-//! says how long it would take. `together=7` runs it so many times at once instead, each at 60 frames per second, so each one
-//! really has only a seventh of the card. With `processors=12`, each has only so many of those that the system counts, which
-//! are two for each core of most processors. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let
-//! nothing else run meanwhile.
+//! A number is how many dragons there are, `low`, `medium` and `high` are how to draw them, and there can be several of
+//! each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes pictures. `server` leaves out
+//! everything that needs a graphics card. The picture is the one of the player at the back, and `behind` shows all dragons
+//! instead. With `fireballs`, all of them throw those as fast as they can and don't breathe. With `brawl`, they don't fly.
+//! All stand on a meadow, go for the nearest other one with teeth and claws, and then breathe fire at it. `slower=7.6`
+//! draws fewer pixels as the game does on a card that takes so many times longer, and says how long it would take.
+//! `together=7` runs it so many times at once instead, each at 60 frames per second, so each one really has only a seventh
+//! of the card. `together=1` says whether this computer keeps up. With `processors=12`, each has only so many of those that
+//! the system counts, which are two for each core of most processors. Without words, 1, 64 and 128 dragons fly on High.
+//! Each run takes half a minute. Let nothing else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
 

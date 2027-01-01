@@ -123,7 +123,11 @@ fn stay_apart(_: u32, _: u32, _: u32) -> std::io::Result<()> {
 /// The drawing scale follows the time until a picture is done, with all that the other copies do in between.
 pub fn one(which: &str, most: u32, show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     let (copy, copies) = which.split_once('/').ok_or("only `together` starts these")?;
-    stay_apart(copy.parse()?, copies.parse()?, most)?;
+    let copies = copies.parse()?;
+    // Alone, it has the whole processor, as the game does.
+    if copies > 1 || most < u32::MAX {
+        stay_apart(copy.parse()?, copies, most)?;
+    }
     let mut stage = Stage::new(show)?;
     let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, show.quality.into())?;
     // Pictures always have the full scale, and the game does not.
