@@ -16,6 +16,7 @@ def test_crates_are_where_they_are_needed() -> None:
     o = real()
     assert {crate: sides.of_crate(o, crate) for crate in sides.crates(o)} == {
         "client": "client",
+        "packs": "client",
         "render": "client",
         "rig": "client",
         "sim": "server",
