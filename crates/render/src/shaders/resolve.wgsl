@@ -153,7 +153,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     now = mix(soft / soft_weight, now, smoothstep(0.5, 4.0, frames));
     // With few drawn pixels, most of the screen is far from all of them. In fire nothing lives long enough to even that out,
     // and sparks would show it as dots. So there all pixels count the same.
-    let even = saturate(fire.a * 2.0) * smoothstep(0.8, 0.5, ratio.x);
+    // At night that is also true for sparks that fly beside it. They are much brighter than what was there before.
+    let flash = told.flickers * smoothstep(0.30, 0.55, 1.0 - old.x / max(soft.x / soft_weight, 1e-4));
+    let even = max(saturate(fire.a * 2.0), flash) * smoothstep(0.8, 0.5, ratio.x);
     now = mix(now, soft / soft_weight, even);
     let counts = mix(most, 0.35, even);
     let much = clamp(counts / (frames + counts) + saturate(pace / 60.0) * 0.06 + 0.10 * fire.a, 0.02, 1.0);
