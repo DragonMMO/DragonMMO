@@ -3,6 +3,7 @@
 use dragon_core::EntityId;
 use dragon_core::glam::Vec3;
 pub use flight::Part;
+pub use flight::grapple::Side;
 use serde::{Deserialize, Serialize};
 
 /// What the jaws are doing.
@@ -32,12 +33,34 @@ pub struct Fight {
     pub snaps: bool,
     /// How far it is with getting ready for that, from 0 to 1.
     pub rested: f32,
+    /// Where it is about to throw a ball of fire. The length says how much of that is between its jaws, from 0 to 1.
+    pub hurls: Vec3,
+    /// How far it is with getting ready for a full one, from 0 to 1.
+    pub loads: f32,
     /// Whom it fights.
     pub foe: Option<EntityId>,
     /// How many times it roared at somebody.
     pub calls: u32,
     /// The last bite that it took.
     pub blow: Option<Blow>,
+    /// Whom it holds, or who holds it.
+    pub clinch: Option<Clinch>,
+}
+
+/// Two dragons that hold on to each other, as one of them sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Clinch {
+    pub with: EntityId,
+    /// Whether this is the one who took hold.
+    pub holds: bool,
+    /// From where that was.
+    pub side: Side,
+    /// Seconds since then.
+    pub since: f32,
+    /// How much of the hold is left, from 0 to 1.
+    pub left: f32,
+    /// How often this one has thrown itself about in a hold so far.
+    pub jerks: u32,
 }
 
 impl Default for Fight {
@@ -50,9 +73,12 @@ impl Default for Fight {
             ready: 1.0,
             snaps: true,
             rested: 1.0,
+            hurls: Vec3::ZERO,
+            loads: 1.0,
             foe: None,
             calls: 0,
             blow: None,
+            clinch: None,
         }
     }
 }

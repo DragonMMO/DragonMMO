@@ -59,7 +59,7 @@
     },
     {
       "@id": "dragon:KeyBinding_Use", "@type": "dragon:KeyBinding",
-      "summary": "For whatever is in the world: a sheep to grab, eat or drop, or water to drink. No slot takes this key.",
+      "summary": "For whatever is in the world: another dragon to grab, a sheep to grab, eat or drop, or water to drink. No slot takes this key.",
       "does": "Use",
       "keys": ["KeyE"]
     },
@@ -278,13 +278,40 @@
       "@id": "dragon:HelpLine_Grab", "@type": "dragon:HelpLine",
       "summary": "What the help says about e in the air.",
       "aboutKeys": "E in the air",
-      "says": "hold and fly low over a sheep to grab it, keep holding to eat it, release to carry it"
+      "says": "hold and fly low over a sheep or a deer to grab it, keep holding to eat it, release to carry it"
     },
     {
       "@id": "dragon:HelpLine_Carry", "@type": "dragon:HelpLine",
-      "summary": "What the help says about e with a sheep.",
-      "aboutKeys": "E with a sheep",
+      "summary": "What the help says about e with a catch.",
+      "aboutKeys": "E with a catch",
       "says": "hold to eat it, tap to drop it or to toss it up"
+    },
+    {
+      "@id": "dragon:HelpLine_Grapple", "@type": "dragon:HelpLine",
+      "summary": "What the help says about e close to a dragon.",
+      "aboutKeys": "E close to a dragon",
+      "says": "hold to grab it, in the air or on the ground, and let go to get away"
+    },
+    {
+      "@id": "dragon:HelpLine_FromBehind", "@type": "dragon:HelpLine",
+      "summary": "What the help says about grabbing a dragon from behind.",
+      "aboutKeys": "from behind",
+      "says": "you hang on its back: that costs stamina, but bites need no rest",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_FaceToFace", "@type": "dragon:HelpLine",
+      "summary": "What the help says about grabbing a dragon from the front.",
+      "aboutKeys": "from the front",
+      "says": "you hold each other, and fall together in the air",
+      "indented": true
+    },
+    {
+      "@id": "dragon:HelpLine_BreakFree", "@type": "dragon:HelpLine",
+      "summary": "What the help says about being grabbed.",
+      "aboutKeys": "if it grabs you",
+      "says": "dodge to break free, more than once if you have to",
+      "indented": true
     },
     {
       "@id": "dragon:HelpLine_Drink", "@type": "dragon:HelpLine",

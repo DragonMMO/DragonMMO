@@ -1,6 +1,6 @@
 //use shared
 //use surface
-// Dragons, sheep and trout: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
+// Dragons, sheep, deer and trout: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
 
 struct Body {
     // From the eye to the animal, and its first bone. Then the same in the last frame.
@@ -12,11 +12,19 @@ struct Body {
     young: f32,
     // What fire did to it: 0 for nothing, 1 for well done, and 2 for burnt.
     toasted: f32,
-    unused: vec2f,
+    // 1 if some of its bones have soot.
+    sooty: f32,
+    unused: f32,
 }
 
-// Rows of the matrices from the model to metres around the animal.
-@group(1) @binding(0) var<storage, read> bones: array<mat3x4f>;
+struct Bone {
+    // Rows of the matrix from the model to metres around the animal.
+    placed: mat3x4f,
+    // How black the skin there is, from 0 to 1. The rest is unused.
+    soot: vec4f,
+}
+
+@group(1) @binding(0) var<storage, read> bones: array<Bone>;
 @group(1) @binding(1) var<storage, read> bodies: array<Body>;
 // The bodies that each view shows. The number of an instance is a place in here.
 @group(1) @binding(2) var<storage, read> lists: array<u32>;
@@ -59,13 +67,20 @@ struct Seen {
     @location(5) model: vec3f,
     // How young it is, and what fire did to it.
     @location(6) @interpolate(flat) own: vec2f,
+    @location(7) soot: f32,
 }
 
 fn placed(point: Point, first: u32) -> mat3x4f {
-    var all = bones[first + point.bones.x] * point.weights.x;
+    var all = bones[first + point.bones.x].placed * point.weights.x;
     for (var i = 1u; i < 4u; i++) {
-        if point.weights[i] > 0.0 { all += bones[first + point.bones[i]] * point.weights[i]; }
+        if point.weights[i] > 0.0 { all += bones[first + point.bones[i]].placed * point.weights[i]; }
     }
+    return all;
+}
+
+fn sooty(point: Point, first: u32) -> f32 {
+    var all = 0.0;
+    for (var i = 0u; i < 4u; i++) { all += bones[first + point.bones[i]].soot.x * point.weights[i]; }
     return all;
 }
 
@@ -89,6 +104,8 @@ fn vertex(point: Point, @builtin(instance_index) place: u32) -> Seen {
     seen.now = g.steady * vec4f(away, 1.0);
     seen.before = g.before * vec4f(body.away_before + at * placed(point, body.bones_before), 1.0);
     seen.own = vec2f(body.young, body.toasted);
+    seen.soot = 0.0;
+    if body.sooty > 0.0 { seen.soot = sooty(point, body.bones); }
     return seen;
 }
 
@@ -135,6 +152,16 @@ fn toast(s: ptr<function, Surface>, p: vec3f, toasted: f32) {
     (*s).roughness = mix(mix((*s).roughness, 0.48, done), 0.92, burnt);
 }
 
+// Fire blackens skin in patches. Scales in the middle of them are dull, and at their edge only brown.
+fn blacken(s: ptr<function, Surface>, p: vec3f, soot: f32) {
+    let patches = 0.55 * value_noise(p.xz * 3.1 + p.y * 2.3) + 0.30 * value_noise(p.zy * 8.7 + p.x * 5.1) + 0.15 * value_noise(p.xy * 27.0 + p.z * 11.0);
+    let much = smoothstep(0.0, 0.42, soot * 1.45 - patches);
+    let singed = smoothstep(-0.22, 0.12, soot * 1.45 - patches);
+    let brown = (*s).albedo * vec3f(0.62, 0.50, 0.42);
+    (*s).albedo = mix(mix((*s).albedo, brown, singed), vec3f(0.016, 0.014, 0.013) * (0.6 + patches), much * 0.92);
+    (*s).roughness = mix((*s).roughness, 0.88, much);
+}
+
 @fragment
 fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let young = seen.own.x;
@@ -165,5 +192,6 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     // 1 stands for the skin of wings, and leaves have less.
     s.transmission = step(0.35, surface.b);
     if seen.own.y > 0.0 { toast(&s, seen.model, seen.own.y); }
+    if seen.soot > 0.004 { blacken(&s, seen.model, seen.soot); }
     return write(s, moved(seen.now, seen.before));
 }

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::anatomy::{ARM, Anatomy, BODIES, CHEST, HAND, HEAD, MOUTH, NECK, PELVIS, ROOT, SKULL, TAIL, WING};
 use crate::dragon::{Dragon, Mode};
 use crate::grasp::{Limb, arrive, mouth};
+use crate::hurl::{Hurl, Throw};
 use crate::pilot::unit;
 use crate::pose::Pose;
 use crate::tree::Places;
@@ -46,6 +47,8 @@ pub struct Intent {
     pub mark: Option<Mark>,
     /// Whoever threatens it. Its eyes go there.
     pub watches: Option<Vec3>,
+    /// A ball of fire grows between its jaws while this is there, and flies as soon as it is gone.
+    pub hurl: Option<Throw>,
 }
 
 /// A place on somebody else.
@@ -73,6 +76,8 @@ enum Bite {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Fight {
     bite: Bite,
+    /// How often it has bitten.
+    bites: u32,
     /// Seconds until the next bite, and until the next snap.
     waits: f32,
     again: f32,
@@ -85,6 +90,8 @@ pub struct Fight {
     /// What is left to give of a snap, as speed and as spin.
     snaps: Vec3,
     whirl: Vec3,
+    /// What it does with a ball of fire.
+    pub hurl: Hurl,
 }
 
 impl Fight {
@@ -98,6 +105,11 @@ impl Fight {
         matches!(self.bite, Bite::Lunges { .. })
     }
 
+    /// How often it has bitten.
+    pub fn bites(&self) -> u32 {
+        self.bites
+    }
+
     /// Whether it could throw itself aside now.
     pub fn snaps(&self) -> bool {
         self.again <= 0.0
@@ -106,6 +118,17 @@ impl Fight {
     /// How far it is with getting ready to throw itself aside again, from 0 to 1.
     pub fn rested(&self, rules: &Dodging, anatomy: &Anatomy) -> f32 {
         1.0 - (self.again / (rules.dodge_again * anatomy.pace)).clamp(0.0, 1.0)
+    }
+
+    /// Whether it threw itself aside in this very tick.
+    // fixed: only so that rounding doesn't hide it
+    pub fn threw(&self, rules: &Dodging, anatomy: &Anatomy) -> bool {
+        self.again >= rules.dodge_again * anatomy.pace - 1e-5
+    }
+
+    /// Something turns its body, in radians per second. That comes softly.
+    pub(crate) fn jolts(&mut self, spin: Vec3) {
+        self.whirl += spin;
     }
 
     /// Whether it threw itself aside just now. No jaws catch it then, however wide its wings are.
@@ -141,7 +164,8 @@ impl Fight {
         let pace = anatomy.pace;
         let follow = |to: Vec3, quick: f32, calm: f32| (to - at) * (quick / pace).powi(2) - speed * (2.0 * calm * quick / pace);
         match self.bite {
-            Bite::Rests => None,
+            Bite::Rests | Bite::Returns(_) if self.hurl.busy() => self.hurl.jaws(anatomy, at, speed, rest),
+            Bite::Rests => self.hurl.jaws(anatomy, at, speed, rest),
             Bite::Winds(_) => Some(follow(self.coil, 8.0, 0.9)),
             Bite::Lunges { left, to, with, .. } => Some(arrive(at, speed, to, with, left)),
             // It gives way, and then goes back to where it was.
@@ -172,31 +196,8 @@ pub struct Piece {
 
 impl Dragon {
     /// All that others can touch, but for the legs and the skin of the wings.
-    // fixed: how thick the model is
     pub fn pieces(&self, anatomy: &Anatomy, places: &Places) -> Vec<Piece> {
-        let trunk = anatomy.tubes.iter().map(|tube| {
-            let along = tube.along * (0.5 * tube.length);
-            let part = match tube.body {
-                PELVIS..HEAD => Part::Body,
-                HEAD..TAIL => Part::Head,
-                _ => Part::Tail,
-            };
-            let ends = [tube.middle - along, tube.middle + along].map(|end| places.point(tube.body, end));
-            Piece { part, body: tube.body, ends, radius: tube.radius }
-        });
-        let wings = (0..2).flat_map(|side| {
-            let shape = anatomy.wing(side, self.open[side]);
-            let (arm, hand) = (WING[side] + ARM, WING[side] + HAND);
-            let [shoulder, wrist, tip] = [places.at[arm], places.at[hand], places.point(hand, shape.tip - shape.wrist)];
-            let size = anatomy.size;
-            [(arm, [shoulder, wrist], 0.16), (hand, [wrist, tip], 0.10)].map(|(body, ends, radius)| Piece {
-                part: Part::Wing,
-                body,
-                ends,
-                radius: radius * size,
-            })
-        });
-        trunk.chain(wings).collect()
+        pieces(anatomy, places, self.open)
     }
 
     /// Between the teeth.
@@ -240,8 +241,9 @@ impl Dragon {
         };
         self.fight.bite = match self.fight.bite {
             _ if !free => Bite::Rests,
-            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 => {
+            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 && !self.fight.hurl.busy() => {
                 self.fight.waits = intent.again;
+                self.fight.bites += 1;
                 Bite::Winds(0.0)
             }
             Bite::Rests => Bite::Rests,
@@ -271,11 +273,13 @@ impl Dragon {
             }
             _ => {}
         }
+        let bites = matches!(self.fight.bite, Bite::Winds(_) | Bite::Lunges { .. });
+        self.hurls(anatomy, &places, intent.hurl, free && !bites);
         // It opens its mouth while it waits, and snaps it shut.
         let (gape, quick) = match self.fight.bite {
             Bite::Winds(_) => (0.70, 6.0),
             Bite::Lunges { left, .. } if left > 0.0 => (1.0, 12.0),
-            _ => (0.0, 24.0),
+            _ => self.fight.hurl.gape(anatomy).unwrap_or((0.0, 24.0)),
         };
         self.fight.gape += (gape - self.fight.gape) * (1.0 - (-quick * dt / pace).exp());
     }
@@ -283,7 +287,8 @@ impl Dragon {
     /// One hard beat of the wings throws it aside. Whoever has its head drawn back keeps that, and bites from there.
     // fixed: how the body turns with a dodge, which is only for the eye
     fn snaps(&mut self, rules: &Dodging, anatomy: &Anatomy, way: Vec3) {
-        if self.mode != Mode::Air || !self.fight.snaps() || self.reserve < rules.dodge_costs {
+        // On the ground that only helps to shake somebody off.
+        if !(self.mode == Mode::Air || self.grapple.bound()) || !self.fight.snaps() || self.reserve < rules.dodge_costs {
             return;
         }
         self.reserve -= rules.dodge_costs;
@@ -305,12 +310,18 @@ impl Dragon {
     /// way, and so does all that it hangs on. One sees that, but it never changes where the dragon flies.
     // fixed: how a bitten part gives way, which is only for the eye
     pub fn flinch(&mut self, anatomy: &Anatomy, places: &Places, body: usize, at: Vec3A, way: Vec3A) {
+        self.recoils(anatomy, places, body, at, way, 1.0);
+    }
+
+    /// The same for something that pushes softly, but in many ticks. `much` is 1 for a bite.
+    // fixed: how a part that is hit gives way, which is only for the eye
+    pub fn recoils(&mut self, anatomy: &Anatomy, places: &Places, body: usize, at: Vec3A, way: Vec3A, much: f32) {
         let fastest = 2.5 / anatomy.pace;
         let mut joint = body;
         while joint != PELVIS {
             let arm = at - places.at[joint];
             let bends = places.axis[joint].dot(arm.cross(way)) / arm.length().max(0.2 * anatomy.size);
-            self.rates[joint] = (self.rates[joint] + bends * fastest).clamp(-2.0 * fastest, 2.0 * fastest);
+            self.rates[joint] = (self.rates[joint] + bends * fastest * much).clamp(-2.0 * fastest, 2.0 * fastest);
             joint = anatomy.hinges[joint].parent;
         }
     }
@@ -334,6 +345,43 @@ impl Dragon {
         self.velocity += give(&mut self.fight.snaps, THROWS);
         give(&mut self.fight.whirl, SHAKES).clamp_length_max(WHIRLS / anatomy.pace)
     }
+}
+
+impl Pose {
+    /// The same as [`Dragon::pieces`], for whoever only sees it.
+    pub fn pieces(&self, anatomy: &Anatomy) -> Vec<Piece> {
+        pieces(anatomy, &self.places(anatomy), self.open)
+    }
+}
+
+/// How thick the arm and the hand of a wing are, in sizes.
+pub const WINGS: [f32; 2] = [0.16, 0.10]; // fixed: how thick the model is
+
+/// The same for a dragon whose wings are so far open.
+pub(crate) fn pieces(anatomy: &Anatomy, places: &Places, open: [f32; 2]) -> Vec<Piece> {
+    let trunk = anatomy.tubes.iter().map(|tube| {
+        let along = tube.along * (0.5 * tube.length);
+        let part = match tube.body {
+            PELVIS..HEAD => Part::Body,
+            HEAD..TAIL => Part::Head,
+            _ => Part::Tail,
+        };
+        let ends = [tube.middle - along, tube.middle + along].map(|end| places.point(tube.body, end));
+        Piece { part, body: tube.body, ends, radius: tube.radius }
+    });
+    let wings = (0..2).flat_map(|side| {
+        let shape = anatomy.wing(side, open[side]);
+        let (arm, hand) = (WING[side] + ARM, WING[side] + HAND);
+        let [shoulder, wrist, tip] = [places.at[arm], places.at[hand], places.point(hand, shape.tip - shape.wrist)];
+        let size = anatomy.size;
+        [(arm, [shoulder, wrist], WINGS[0]), (hand, [wrist, tip], WINGS[1])].map(|(body, ends, radius)| Piece {
+            part: Part::Wing,
+            body,
+            ends,
+            radius: radius * size,
+        })
+    });
+    trunk.chain(wings).collect()
 }
 
 /// The points of two straight lines that are closest to each other.

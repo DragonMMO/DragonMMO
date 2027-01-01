@@ -1,4 +1,4 @@
-//! What clients get to see of a sheep.
+//! What clients get to see of a sheep, or of a deer. Deer live just like sheep, so they are one of their kinds.
 
 use std::f32::consts::{PI, TAU};
 
@@ -7,18 +7,33 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Limb;
 use serde::{Deserialize, Serialize};
 
-/// The kinds of sheep. What is special about each is in the ontology.
+/// The kinds of sheep, and deer. What is special about each is in the ontology.
 pub use defs::SheepKindName as Kind;
 
-/// How long a lamb is, compared with an adult.
+/// How long a lamb and a deer are, compared with an adult sheep.
 pub const LAMB: f32 = 0.56;
-/// Metres from the hooves of an adult to the middle of its trunk, and from there to its skin.
-pub const MIDDLE: f32 = 0.57;
-pub const THICK: f32 = 0.25;
+pub const DEER: f32 = 1.25;
+/// Metres from the hooves to the middle of the trunk, and from there to its skin, for an adult sheep and for a deer.
+const MIDDLE: [f32; 2] = [0.57, 0.78];
+const THICK: [f32; 2] = [0.25, 0.23];
 
-/// How large it is, compared with an adult. That follows from the models.
+/// How large it is, compared with an adult sheep. That follows from the models.
 pub fn size(kind: Kind) -> f32 {
-    if kind == Kind::Lamb { LAMB } else { 1.0 }
+    match kind {
+        Kind::Ram | Kind::Ewe => 1.0,
+        Kind::Lamb => LAMB,
+        Kind::Deer => DEER,
+    }
+}
+
+/// Metres from its hooves to the middle of its trunk.
+pub fn middle(kind: Kind) -> f32 {
+    if kind == Kind::Deer { MIDDLE[1] } else { MIDDLE[0] * size(kind) }
+}
+
+/// Metres from there to its skin.
+pub fn thick(kind: Kind) -> f32 {
+    if kind == Kind::Deer { THICK[1] } else { THICK[0] * size(kind) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +58,9 @@ pub struct Loose {
     /// How much of it has slid into a throat, from 0 to 1. Its head goes first.
     pub gone: f32,
 }
+
+/// Where its nose and its tail are, from the middle of its trunk to its back, when it slides down a throat.
+pub const ENDS: [f32; 2] = [-1.05, 0.90];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sheep {
@@ -81,7 +99,7 @@ impl Sheep {
 
     /// The middle of its trunk.
     pub fn middle(&self) -> DVec3 {
-        self.position + (self.turned() * Vec3::Y * (MIDDLE * size(self.kind))).as_dvec3()
+        self.position + (self.turned() * Vec3::Y * middle(self.kind)).as_dvec3()
     }
 
     pub fn blend(&self, now: &Self, t: f64) -> Self {

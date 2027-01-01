@@ -100,6 +100,8 @@ def test_it_says_where_everything_runs(facts: dict) -> None:
 def test_what_is_unused_or_planned_is_told(copy: Copy) -> None:
     copy.set("TheSoundMix", keptFor="A later mixer.")
     copy.edit("crates/sim/src/systems/live.rs", "diet.fire_dries", "diet.water_dries")
+    copy.set("Ability_Fireball", planned="Somebody has to write it first.")
+    copy.edit("crates/client/src/main.rs", "AbilityName::Fireball => self.charges = down,", "")
     said = site.facts(load(copy.root))
     assert said["planned"] == ["Ability_Fireball"]
     assert [entry["name"] for entry in said["entries"] if entry.get("keptFor")] == ["TheSoundMix"]

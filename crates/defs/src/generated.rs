@@ -27,11 +27,16 @@ pub struct Definitions {
     pub fire_harm: FireHarm,
     /// How fire goes on by itself, through grass and trees.
     pub fire_spread: FireSpread,
+    /// A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in
+    /// crates/sim/src/oil.rs.
+    pub fireball: Fireball,
     /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
     /// takes.
     pub flight_feel: FlightFeel,
-    /// A flock and its pasture.
+    /// A flock of sheep or a herd of deer, and its pasture.
     pub flocks: Vec<Flock>,
+    /// How a dragon takes hold of another one, from behind or face to face, and how that one gets free.
+    pub grappling: Grappling,
     /// Who gets how much of a hit, and how a dragon recovers.
     pub healing: Healing,
     /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
@@ -50,7 +55,7 @@ pub struct Definitions {
     pub roasting: Roasting,
     /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
     pub scenery: Vec<Scenery>,
-    /// One kind of sheep. There is one entry for each name, in the order of the names.
+    /// One kind of sheep, or deer. There is one entry for each name, in the order of the names.
     pub sheep_kinds: Vec<SheepKind>,
     /// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
     /// may come closer, and faster ones seem nearer.
@@ -75,7 +80,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "d1f6c2dd268e01a3";
+pub const FINGERPRINT: &str = "915512c9489b27b7";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -151,17 +156,18 @@ impl SceneryKind {
     pub const ALL: [Self; 7] = [Self::Grand, Self::Pine, Self::Broadleaf, Self::Young, Self::Dead, Self::Rock, Self::Cliff];
 }
 
-/// The kinds of sheep. Saves and messages know them by their place in this list.
+/// The kinds of sheep, and deer, which live like them. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SheepKindName {
     Ram,
     Ewe,
     Lamb,
+    Deer,
 }
 
 #[allow(dead_code)]
 impl SheepKindName {
-    pub const ALL: [Self; 3] = [Self::Ram, Self::Ewe, Self::Lamb];
+    pub const ALL: [Self; 4] = [Self::Ram, Self::Ewe, Self::Lamb, Self::Deer];
 }
 
 /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
@@ -406,7 +412,7 @@ pub struct FireBreath {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct FireHarm {
-    /// What each second in the middle of a jet does. With more of it, fire hurts more.
+    /// What each second does while about all of a jet hits the body. With more of it, fire hurts more.
     pub fire_damage: f32,
     /// What each second does while somebody burns after that. With more of it, whoever burns loses more.
     pub burning_damage: f32,
@@ -459,6 +465,46 @@ pub struct FireSpread {
     pub patch_grows: f32,
     /// Each drop only counts in one of so many ticks. With more of it, drops of fire do less and cost less time.
     pub drop_turns: u32,
+}
+
+/// A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in
+/// crates/sim/src/oil.rs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Fireball {
+    /// How much oil is in a full one of an adult. How large its flames are, how hot it is how far away and how the air
+    /// brakes it follow from that. With more of it, fireballs are larger, hotter and heavier.
+    pub ball_oil: f32,
+    /// How long it grows until it is full. The small have less to fill, and are quicker. With more of it, a full
+    /// fireball takes longer.
+    pub ball_fills_seconds: f32,
+    /// How much of a full one it has to be to fly. Before that it goes out. With more of it, tapping the key throws
+    /// nothing for longer.
+    pub ball_least: f32,
+    /// How long after one leaves the next one can begin. With more of it, dragons throw fireballs less often.
+    pub ball_again_seconds: f32,
+    /// How much of all its fire a full one takes. With more of it, a fireball leaves less fire for the breath.
+    pub ball_costs: f32,
+    /// How much of all its fire it takes to hold a full one. With more of it, one can wait less long with a full
+    /// fireball between the jaws.
+    pub ball_feeds: f32,
+    /// How fast it leaves the jaws. The speed of the dragon comes on top of that. With more of it, fireballs arrive
+    /// sooner and fly flatter.
+    pub ball_speed: f32,
+    /// How long until it bursts in the air. With more of it, fireballs fly farther.
+    pub ball_lasts_seconds: f32,
+    /// How far it gets into the leaves of a tree. With more of it, fireballs get deeper into the woods.
+    pub ball_leaves: f32,
+    /// What a full one does to whoever it hits. Half of one does half of that. With more of it, fireballs hurt more.
+    pub ball_damage: f32,
+    /// How much heat does nothing to an adult. Small ones have a thinner skin. With more of it, only those who are
+    /// closer to a burst are hurt.
+    pub heat_stands: f32,
+    /// What each kilojoule on a square metre above that does. With more of it, the heat of a burst hurts more.
+    pub heat_hurts: f32,
+    /// How much heat lights grass. Tests say 130 to 300. With more of it, a burst lights less land.
+    pub heat_kindles: f32,
 }
 
 /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
@@ -718,7 +764,7 @@ pub struct FlightFeel {
     pub walk_halts: f32,
 }
 
-/// A flock and its pasture.
+/// A flock of sheep or a herd of deer, and its pasture.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -737,6 +783,56 @@ pub struct Flock {
     pub ewes: u32,
     /// How many lambs the flock has when it is complete. With more of it, there are more lambs.
     pub lambs: u32,
+    /// How many deer the herd has when it is complete. With more of it, there are more deer.
+    pub deer: u32,
+}
+
+/// How a dragon takes hold of another one, from behind or face to face, and how that one gets free.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Grappling {
+    /// How far it is in the air, from its chest to the skin of the other one, when it takes hold. In Sizes: lengths of
+    /// the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons grab others
+    /// from farther away in the air.
+    pub grab_reach: f32,
+    /// The same on the ground, where it leaps at the other one. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, dragons grab others from farther away on the
+    /// ground.
+    pub grab_leap: f32,
+    /// How close another one has to be for the key to be for that one. In Sizes: lengths of the dragon's trunk, so the
+    /// same number fits every age. An adult's is 1.7 m. With more of it, the key is for another dragon from farther
+    /// away.
+    pub grab_shows: f32,
+    /// How much of its strength it needs to take hold. With more of it, tired dragons can not grab anybody.
+    pub grab_least: f32,
+    /// How much of its strength it costs to hang on the back of the other one. More, if that one is heavier. With more
+    /// of it, dragons hang on for less long.
+    pub cling_drains: f32,
+    /// How long it waits from one bite from behind to the next. With nothing, they come as fast as jaws move. With more
+    /// of it, dragons bite less often from behind.
+    pub cling_again: f32,
+    /// How much each of those does, compared with another bite. With more of it, bites from behind hurt more.
+    pub cling_harm: f32,
+    /// How much strength it costs the one on its back when somebody throws itself aside. With more of it, throwing
+    /// itself aside helps the one who is held from behind more.
+    pub cling_tears: f32,
+    /// How long two that face each other hold on, until they come apart by themselves. With more of it, dragons hold
+    /// each other face to face for longer.
+    pub wrestles_seconds: f32,
+    /// How much of a hold face to face tears when one of them throws itself aside. With more of it, throwing itself
+    /// aside ends a hold face to face sooner.
+    pub wrestle_tears: f32,
+    /// How long after a hold until it can take hold again. With more of it, dragons can grab others less often.
+    pub grab_rests_seconds: f32,
+    /// How long nobody can take hold of the one who got free. With more of it, whoever got free is safe for longer.
+    pub grab_spares_seconds: f32,
+    /// How fast it still is with one of its own weight on its back. With more of it, a dragon stays faster with another
+    /// one on its back.
+    pub carry_slows: f32,
+    /// How fast it sinks under one of its own weight. In Speeds: the dragon's own speed, so the same number fits every
+    /// age. An adult's is 4.1 m/s. With more of it, a dragon sinks faster with another one on its back.
+    pub carry_sinks: f32,
 }
 
 /// Who gets how much of a hit, and how a dragon recovers.
@@ -961,6 +1057,22 @@ pub struct OpponentMind {
     pub threat_within: f32,
     /// How far beside it that one may point. With more of it, opponents also expect bites that aim beside them.
     pub threat_angle: f32,
+    /// How many of the chances to grab the other one from behind it takes. With more of it, opponents hang on backs
+    /// more often.
+    pub grabs_behind: f32,
+    /// How many of the chances to grab the other one from the front it takes. With more of it, opponents wrestle face
+    /// to face more often.
+    pub grabs_front: f32,
+    /// How much of its strength it wants to have for that. With more of it, opponents only grab others while they are
+    /// fresh.
+    pub grabs_with: f32,
+    /// With less strength than this it lets go. With more of it, opponents let go of a back earlier.
+    pub drops_below: f32,
+    /// So low above the ground it lets go in a fast fall. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, opponents let go higher above the ground.
+    pub nerve_above: f32,
+    /// How long it waits from one try to get free to the next one. With more of it, opponents need longer to get free.
+    pub jerks_seconds: f32,
     /// With less health than this it wants to live, and flees. With more of it, opponents give up earlier.
     pub flees_below: f32,
     /// This far away from the other one, an opponent that fled is gone for good. With more of it, one can see an
@@ -1022,7 +1134,7 @@ pub struct Scenery {
     pub radius: f32,
 }
 
-/// One kind of sheep. There is one entry for each name, in the order of the names.
+/// One kind of sheep, or deer. There is one entry for each name, in the order of the names.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -1573,8 +1685,10 @@ impl Definitions {
         world.insert_resource(self.fire_breath);
         world.insert_resource(self.fire_harm);
         world.insert_resource(self.fire_spread);
+        world.insert_resource(self.fireball);
         world.insert_resource(self.flight_feel);
         world.insert_resource(crate::Every(self.flocks.clone()));
+        world.insert_resource(self.grappling);
         world.insert_resource(self.healing);
         world.insert_resource(self.hunting);
         world.insert_resource(crate::Every(self.key_poses.clone()));

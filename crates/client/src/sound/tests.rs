@@ -103,7 +103,7 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_MEAL_CAPTURE");
     let muted = Mix { levels: SoundMix { voice: 0.0, ..PLAIN }, ..Default::default() };
-    let meals = [(HATCHLING, 5), (ADULT, 1)];
+    let meals = [(HATCHLING, 5), (ADULT, 2)];
     let repeats = if recording.is_some() { 5 } else { 1 };
     for (mass, bites) in meals.into_iter().cycle().take(2 * repeats).chain([(HATCHLING, 0)]) {
         let anatomy = Anatomy::new(mass);
@@ -206,6 +206,13 @@ fn flock_calls_are_spaced_and_steps_stop_when_the_sheep_stop() {
     assert!(hear(&shown, eye).is_empty());
     shown.time = 45.0;
     assert!(hear(&shown, eye + DVec3::Z * 160.0).is_empty());
+    // Deer have no voice yet, but one hears them eat.
+    for s in &mut shown.sheep {
+        s.kind = Kind::Deer;
+        s.doing = Doing::Graze;
+    }
+    shown.time = 60.0;
+    assert_eq!(hear(&shown, eye), [Cue::Graze]);
 }
 
 #[test]
@@ -344,6 +351,63 @@ fn fire_catches_once_and_crackles_after_the_jet_stops() {
     }
     assert_eq!(starts, 1);
     assert!(tail && (0.12..0.99).contains(&peak));
+}
+
+#[test]
+fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_between() {
+    use protocol::fireball::{Ball, Blast, Struck};
+
+    let mut game = Game::new(assets()).unwrap();
+    let mut shown = game.pass(TICK);
+    let me = game.me(&shown).unwrap();
+    let (id, at) = (me.id, me.pose.position);
+    shown.dragons.retain(|dragon| dragon.id == id);
+    let mut step = |shown: &mut Snapshot, change: &dyn Fn(&mut Snapshot)| {
+        let before = shown.clone();
+        (shown.tick, shown.time) = (shown.tick + 1, shown.time + TICK);
+        change(shown);
+        game.sounds.tick(&game.scene.island, &before, shown, PlayerId(1));
+        game.sounds.events.list.drain(..).map(|play| (play.cue, play.source)).collect::<Vec<_>>()
+    };
+    let cues = |heard: &[(Cue, Source)]| heard.iter().map(|(cue, _)| *cue).collect::<Vec<_>>();
+    step(&mut shown, &|_| {});
+    let holds = |shown: &mut Snapshot| shown.dragons[0].fight.hurls = Vec3::NEG_Z * 0.3;
+    assert_eq!(cues(&step(&mut shown, &holds)), [Cue::Inhale]);
+    assert!(step(&mut shown, &holds).is_empty());
+    // One hears when it is full.
+    let full = |shown: &mut Snapshot| shown.dragons[0].fight.hurls = Vec3::NEG_Z;
+    assert_eq!(cues(&step(&mut shown, &full)), [Cue::Ignite]);
+    assert!(step(&mut shown, &full).is_empty());
+
+    let ball = Ball { id: EntityId(900), by: id, at: at + DVec3::Y * 30.0, velocity: Vec3::NEG_Z * 60.0, size: 1.0, age: 0.0 };
+    let flies = |shown: &mut Snapshot| {
+        shown.dragons[0].fight.hurls = Vec3::ZERO;
+        shown.balls = vec![ball.clone()];
+    };
+    assert_eq!(cues(&step(&mut shown, &flies)), [Cue::Ignite, Cue::Stroke]);
+    assert!(step(&mut shown, &flies).is_empty());
+    let near = |eye: DVec3| {
+        let mut mix = Mix { listener: Listener { eye, right: Vec3::X, player: None }, ..Default::default() };
+        mix.fire(&shown, &[]);
+        [Bed::Jet, Bed::Embers].map(|bed| mix.beds[bed as usize].volume.length())
+    };
+    let (close, far) = (near(ball.at + DVec3::X * 5.0), near(ball.at + DVec3::X * 90.0));
+    assert!(close[0] > 5.0 * far[0] && close[1] > 5.0 * far[1] && far[1] > 0.0, "{close:?} {far:?}");
+    assert_eq!(near(ball.at + DVec3::X * 1000.0), [0.0; 2]);
+
+    for (on, own) in [(Struck::Water, Cue::Splash), (Struck::Tree, Cue::Branches), (Struck::Land, Cue::Strike), (Struck::Air, Cue::Land)] {
+        let blast = Blast { ball: ball.id, by: id, at: ball.at, out: Vec3::Y, velocity: ball.velocity, size: 1.0, on };
+        // Sound needs a while for the 30 metres.
+        assert!(step(&mut shown, &|shown| (shown.balls, shown.blasts) = (vec![], vec![blast.clone()])).is_empty());
+        let mut later = (1..60).map(|tick| (tick, step(&mut shown, &|shown| shown.blasts.clear())));
+        let (tick, heard) = later.find(|(_, heard)| !heard.is_empty()).expect("nobody hears it");
+        assert!((tick as f64 * TICK - 30.0 / 343.0).abs() < 1.1 * TICK, "{tick}");
+        assert!(cues(&heard).contains(&Cue::Ignite) && cues(&heard).contains(&own), "{on:?} {heard:?}");
+        // One hears that from farther away than anything a dragon does.
+        let listener = Listener { eye: ball.at + DVec3::X * 300.0, right: Vec3::X, player: None };
+        assert!(heard.iter().all(|(_, source)| listener.hear(*source).0 > 0.04));
+        assert!(step(&mut shown, &|shown| shown.blasts.clear()).is_empty());
+    }
 }
 
 #[test]

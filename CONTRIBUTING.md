@@ -11,7 +11,7 @@ Everything here is under the [MIT licence](LICENSE), and so is what you add.
 ## Set up
 
 1. Install [Rust](https://rustup.rs). The right version comes by itself (`rust-toolchain.toml`). On Linux, also install `pkg-config` and the ALSA development files.
-2. Keep the repository out of synced folders such as OneDrive: the build output in `target` grows to many gigabytes. The variable `CARGO_TARGET_DIR` puts it somewhere else.
+2. Keep the repository out of synced folders such as OneDrive: the build output in `target` grows to many gigabytes. [.cargo/config.toml](.cargo/config.toml) says how to put it somewhere else.
 3. Run `cargo run --release -p tools -- fetch`. It downloads the [large assets](#large-assets), about 880 MB.
 4. Run `cargo run --release`, and press F1 in the game.
 
@@ -106,7 +106,7 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `flowers` | Makes the models of flowers and tall grass, and their textures |
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
-| `dragon`, `sheep`, `trout` | Turn `art/dragon`, `art/sheep` and `art/trout` into the files that the game reads |
+| `dragon`, `sheep`, `deer`, `trout` | Turn `art/dragon`, `art/sheep`, `art/deer` and `art/trout` into the files that the game reads |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |

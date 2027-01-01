@@ -238,13 +238,13 @@ mod tests {
     fn an_ability_takes_the_key_of_its_slot() {
         let mut defs = defs();
         let keys = Keys::new(&defs);
-        assert_eq!(keys.key_of(AbilityName::Bite), Some("Q"));
-        assert_eq!(keys.key_of(AbilityName::Dodge), Some("LMB"));
-        (defs.hotbar_slots[2].holds, defs.hotbar_slots[6].holds) = (None, Some(AbilityName::Bite));
+        assert_eq!(keys.key_of(AbilityName::Bite), Some("LMB"));
+        assert_eq!(keys.key_of(AbilityName::Dodge), Some("Q"));
+        (defs.hotbar_slots[0].holds, defs.hotbar_slots[6].holds) = (None, Some(AbilityName::Bite));
         let keys = Keys::new(&defs);
         assert_eq!(keys.key_of(AbilityName::Bite), Some("3"));
         assert!(keys.help().iter().any(|line| line.starts_with("    3\tbite")));
-        assert!(!keys.help().iter().any(|line| line.starts_with("    Q\t")));
+        assert!(!keys.help().iter().any(|line| line.starts_with("    LMB\t")));
         defs.hotbar_slots[6].holds = None;
         assert_eq!(Keys::new(&defs).key_of(AbilityName::Bite), None);
     }

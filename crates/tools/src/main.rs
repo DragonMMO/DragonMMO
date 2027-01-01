@@ -3,6 +3,7 @@
 mod animals;
 mod blocks;
 mod compare;
+mod deer;
 mod duels;
 mod film;
 mod flowers;
@@ -30,7 +31,7 @@ cargo run --release -p tools -- <what>
                     were changed here, and from <folder> takes the packs out of a folder
   pack <folder>     makes packs of the large assets that have changed
   island [folder]   makes the island in assets/island, and pictures of it in the folder
-  dragon, sheep, trout   turn the models in art into the files that the game loads
+  dragon, sheep, deer, trout   turn the models in art into the files that the game loads
   rocks             makes the models of cliffs and boulders
   flowers           makes the models of flowers and tall grass, and their textures
   twigs             connects loose twigs in the models of trees
@@ -42,7 +43,8 @@ cargo run --release -p tools -- <what>
                     plus is above the ground. name=flight,0.35 is a place on the flight of speed
   compare <old folder> <new folder> [folder]   compares pictures of the same name, and marks what changed
   film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
-                    reflexes among the scenes lets it fly on those, and not on key poses
+                    reflexes among the scenes lets it fly on those, and not on key poses, and the word
+                    deer lets it hunt those, and not sheep
   duels             lets the minds of opponents fight each other many times, and counts what happens.
                     With the word circles, the first of each pair only flies in circles. With words
                     such as turns_speed=5 it tries other numbers than those in the ontology.
@@ -67,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Some("dragon") => animals::make(&animals::DRAGON, Path::new("art"), Path::new("assets")),
         Some("sheep") => animals::make(&animals::SHEEP, Path::new("art"), Path::new("assets")),
+        Some("deer") => deer::make(Path::new("art"), Path::new("assets")),
         Some("trout") => trout::make(Path::new("art"), Path::new("assets")),
         Some("rocks") => Ok(rocks::make()?),
         Some("flowers") => Ok(flowers::make()?),

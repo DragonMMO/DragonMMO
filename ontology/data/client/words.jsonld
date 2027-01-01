@@ -53,12 +53,11 @@
     },
     {
       "@id": "dragon:Ability_Fireball", "@type": "dragon:Ability",
-      "summary": "It has a painting, but nothing happens yet.",
+      "summary": "It has to be charged, and flies in an arc to where the player looked.",
       "ability": "Fireball",
       "caption": "Fireball",
-      "abilityHelp": "a fireball, which does nothing yet",
-      "painting": 1,
-      "planned": "There is no fireball in the simulation."
+      "abilityHelp": "hold it to charge a ball of fire, and let go to throw it to the ring",
+      "painting": 1
     },
     {
       "@id": "dragon:Ability_Dodge", "@type": "dragon:Ability",
@@ -81,7 +80,7 @@
       "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
       "slotKey": "MouseLeft",
       "slotLabel": "LMB",
-      "holds": "Dodge"
+      "holds": "Bite"
     },
     {
       "@id": "dragon:HotbarSlot_Second", "@type": "dragon:HotbarSlot",
@@ -95,7 +94,7 @@
       "summary": "Where most online games have it, as far as a hand on W, A, S and D reaches.",
       "slotKey": "KeyQ",
       "slotLabel": "Q",
-      "holds": "Bite"
+      "holds": "Dodge"
     },
     {
       "@id": "dragon:HotbarSlot_Fourth", "@type": "dragon:HotbarSlot",

@@ -17,13 +17,17 @@ mod contract;
 #[cfg(test)]
 mod contracts;
 mod drink;
+pub mod fireball;
+mod grapple;
 mod hunt;
 pub mod minds;
 mod needs;
+pub mod oil;
 mod place;
 mod save;
 mod schedule;
 mod sheep;
+pub mod splash;
 mod systems;
 mod trout;
 
@@ -32,7 +36,7 @@ use std::sync::Arc;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SingleThreadedExecutor;
 use bevy_tasks::{ComputeTaskPool, TaskPoolBuilder};
-use defs::{Biting, Definitions, Dodging, FireBreath};
+use defs::{Biting, Definitions, Dodging, FireBreath, Fireball, Grappling};
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::{Mind, Mode, Poses};
 use protocol::{Order, Snapshot};
@@ -43,9 +47,10 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    BreathReserve, Burning, Clock, DragonEntity, Fighter, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity, SheepIs, Stand,
-    Swimmer, Thirst, Toasted,
+    BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity,
+    SheepIs, Stand, Swimmer, Thirst, Toasted,
 };
+use grapple::Grip;
 use minds::Rival;
 pub use save::{Save, SaveError};
 
@@ -95,6 +100,7 @@ impl Simulation {
         world.insert_resource(Orders::default());
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
+        world.insert_resource(Fireballs::default());
         world.insert_resource(trout::Waters::default());
         births::permit::<DragonEntity>(&mut world);
         births::permit::<SheepEntity>(&mut world);
@@ -141,7 +147,11 @@ impl Simulation {
         let clock = self.world.resource::<Clock>().clone();
         let fire = *self.world.resource::<FireBreath>();
         let (biting, dodging) = (*self.world.resource::<Biting>(), *self.world.resource::<Dodging>());
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, (&Needs, &Thirst), &Fighter)>();
+        let (ball, grappling) = (*self.world.resource::<Fireball>(), *self.world.resource::<Grappling>());
+        // Whoever is held shows the same as whoever holds it.
+        let mut all = self.world.query::<(&Body, &Grip)>();
+        let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&grappling, &body.dragon)).collect();
+        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
         let pose = |body: &Body, thirst: &Thirst| {
             let mut pose = body.dragon.pose();
             thirst.drink.show(&mut pose);
@@ -149,7 +159,7 @@ impl Simulation {
         };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, (needs, thirst), fighter)| protocol::Dragon {
+            .map(|(id, pilot, body, breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: pose(body, thirst),
@@ -169,7 +179,7 @@ impl Simulation {
                 drinks: thirst.drinks,
                 fed: needs.fed,
                 water: needs.water,
-                fight: fighter.shown((&biting, &dodging), &body.dragon, &body.anatomy),
+                fight: fighter.shown((&biting, &dodging, &fire, &ball), body, breath, grip.shown(id.0, &holds, &grappling, &body.dragon)),
                 style: body.style,
             })
             .collect();
@@ -182,7 +192,9 @@ impl Simulation {
         let mut all = self.world.query::<(&Id, &Swimmer)>();
         let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
         trout.sort_by_key(|trout| trout.id);
+        let (balls, blasts) = self.world.resource::<Fireballs>().shown();
         let lit = self.world.resource::<Burning>().lit.clone();
-        Snapshot { tick: clock.tick, hour: clock.hour as f32, time: clock.tick as f64 * TICK, dragons, sheep, trout, lit }
+        let (tick, hour, time) = (clock.tick, clock.hour as f32, clock.tick as f64 * TICK);
+        Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit }
     }
 }

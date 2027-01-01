@@ -92,19 +92,22 @@ impl Simulation {
 mod tests {
     use dragon_core::EntityId;
     use dragon_core::glam::{DVec3, Quat, Vec3};
-    use flight::Limb;
+    use flight::{Limb, Part};
+    use protocol::fireball::Struck;
     use world::burns::{Burns, Lit, Square, Tree};
 
     use crate::breath::Drop;
     use crate::carcass::Loose;
+    use crate::fireball::{Ball, Blast};
+    use crate::splash::Met;
 
     /// What a save only holds while something happens. `tests/headless.rs` measures all the rest.
     #[test]
-    fn drops_carcasses_and_fires_are_as_long_as_their_version_was() {
+    fn drops_balls_carcasses_and_fires_are_as_long_as_their_version_was() {
         fn length(of: &impl serde::Serialize) -> usize {
             postcard::to_stdvec(of).unwrap().len()
         }
-        let drop = Drop { at: DVec3::ZERO, velocity: Vec3::ZERO, age: 0.0 };
+        let drop = Drop { at: DVec3::ZERO, velocity: Vec3::ZERO, age: 0.0, met: Met::Glanced };
         let held = Some((EntityId(1), Limb::Jaws));
         let (turn, velocity, spin, off) = (Quat::IDENTITY, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
         let loose = Loose { turn, velocity, spin, held, off, alive: true, gone: 0.0, since: 0.0, by: Some(EntityId(1)), lies: 0.0 };
@@ -113,10 +116,15 @@ mod tests {
         burns.light(Square(1), 1, 1);
         burns.light_tree(1, tree.clone());
         let lit = Lit { land: vec![(Square(1), 1)], trees: vec![(1, tree)] };
-        let now = (crate::Save::VERSION, [length(&drop), length(&loose), length(&burns), length(&lit)]);
+        let (id, by, mass, oil, charge) = (EntityId(1), EntityId(1), 0.0, 0.0, 0.0);
+        let ball = Ball { id, by, mass, oil, charge, at: DVec3::ZERO, velocity, age: 0.0, leaves: 0.0 };
+        let (on, part) = (Struck::Air, Some((Part::Body, 1)));
+        let blast = Blast { ball: id, by, mass, oil, charge, at: DVec3::ZERO, out: Vec3::ZERO, velocity, on, part };
+        let all = [length(&drop), length(&loose), length(&burns), length(&lit), length(&ball), length(&blast)];
+        let now = (crate::Save::VERSION, all);
         assert_eq!(
             now,
-            (19, [40, 70, 37, 27]),
+            (26, [41, 70, 37, 27, 58, 66]),
             "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
         );
     }

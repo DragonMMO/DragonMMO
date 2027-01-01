@@ -64,7 +64,7 @@ struct Track {
 pub struct Crashes(HashMap<EntityId, Track>);
 
 /// What there is to fly up at a place on the surface.
-fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
+pub fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
     if island.in_cave(at + (0.4 * out).as_dvec3()) {
         return Stuff::Stone;
     }
@@ -131,7 +131,7 @@ impl Crashes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use dragon_core::TICK;
     use dragon_core::glam::Quat;
     use flight::anatomy::ADULT;
@@ -146,7 +146,7 @@ mod tests {
         (island, trunks)
     }
 
-    fn flies(at: DVec3) -> Dragon {
+    pub(crate) fn flies(at: DVec3) -> Dragon {
         Dragon {
             id: EntityId(1),
             player: None,

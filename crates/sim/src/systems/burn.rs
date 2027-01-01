@@ -1,7 +1,7 @@
-//! Drops of fire light what they touch, and fire creeps on through the grass.
+//! Drops and balls of fire light what they touch, and fire creeps on through the grass.
 
 use bevy_ecs::prelude::*;
-use defs::FireSpread;
+use defs::{FireSpread, Fireball};
 use dragon_core::{EntityId, TICK_RATE};
 use rayon::prelude::*;
 use world::burns::Lit;
@@ -9,11 +9,12 @@ use world::trunks::Crown;
 
 use crate::body::Body;
 use crate::breath::{Drop, Jet};
-use crate::components::{Burning, Clock};
-use crate::{Id, Land};
+use crate::components::{Burning, Clock, Fireballs};
+use crate::{Id, Land, oil};
 
 pub(crate) fn run(
-    (land, spread, clock): (Res<Land>, Res<FireSpread>, Res<Clock>),
+    (land, spread, ball, clock): (Res<Land>, Res<FireSpread>, Res<Fireball>, Res<Clock>),
+    fireballs: Res<Fireballs>,
     mut burning: ResMut<Burning>,
     all: Query<(&Id, &Body, &Jet)>,
 ) {
@@ -49,6 +50,9 @@ pub(crate) fn run(
             burning.touch(&land, &spread, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
             burning.warm(&land, &spread, &around, drop.at, turns as f32 / TICK_RATE as f32, tick);
         }
+    }
+    for blast in &fireballs.blasts {
+        burning.blast(&land, &spread, blast, oil::reach(blast.oil, ball.heat_kindles), tick);
     }
     burning.burns.cool(tick);
 }

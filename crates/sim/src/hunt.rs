@@ -11,7 +11,7 @@ use defs::{Every, Hunting, SheepKind};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::{Limb, Prey};
-use protocol::sheep::{Kind, MIDDLE, THICK, size};
+use protocol::sheep::{Kind, middle, thick};
 
 use crate::Land;
 use crate::components::{Handling, Hunt, Intent, SheepIs, Stand};
@@ -33,7 +33,7 @@ impl Stand {
     /// The middle of its trunk.
     pub fn middle(&self, kind: Kind, handling: &Handling) -> DVec3 {
         let turn = handling.loose.as_ref().map_or(Quat::IDENTITY, |loose| loose.turn);
-        self.position + (turn * Vec3::Y * (MIDDLE * size(kind))).as_dvec3()
+        self.position + (turn * Vec3::Y * middle(kind)).as_dvec3()
     }
 }
 
@@ -76,7 +76,7 @@ impl Seen<'_> {
             at,
             velocity: self.moves(),
             falls: self.handling.falls(),
-            thick: THICK * size(self.is.kind),
+            thick: thick(self.is.kind),
             mass: of_kind(kinds, self.is.kind).sheep_mass,
             ground: if wet { Vec3::Y } else { land.island.normal(at.x, at.z) },
         }

@@ -12,7 +12,7 @@ dragon:CameraFeel a owl:Class ;
     dragon:idPrefix "TheCameraFeel" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:foeBacksOff dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:foeTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:hitTurns dragon:hitTilts dragon:hitPushes dragon:hitSwings dragon:hitCalms dragon:hitShakes dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
+    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:foeBacksOff dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:foeTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:overThrows dragon:overFoe dragon:besideRider dragon:besideWrestlers dragon:riderBacksOff dragon:holdBacksOff dragon:groundHoldBacksOff dragon:biggerBacksOff dragon:betweenHolders dragon:holdComes dragon:hitTurns dragon:hitTilts dragon:hitPushes dragon:hitSwings dragon:hitCalms dragon:hitShakes dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
     rdfs:comment "How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age." .
 
 dragon:mouseTurns a owl:DatatypeProperty ;
@@ -137,6 +137,66 @@ dragon:catchSeconds a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "the camera stays at the side for longer after a catch" ;
     rdfs:comment "How long it stays there after a catch, for one of the size of the model." .
+
+dragon:overThrows a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "a ball of fire goes higher above the middle of the picture" ;
+    rdfs:comment "How far above the middle of the picture a ball of fire goes, or the drawn back head of the own dragon would hide that place." .
+
+dragon:overFoe a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the opponent is higher in the picture" ;
+    rdfs:comment "How far above the middle of the picture the opponent is while the player looks at that one, or the back of the own dragon would hide it." .
+
+dragon:besideRider a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows a dragon more from the side that hangs on the back of another one" ;
+    rdfs:comment "How far it goes to the side while the dragon hangs on the back of another one, or its own back would hide all of that." .
+
+dragon:besideWrestlers a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows two that wrestle on the ground more from the side" ;
+    rdfs:comment "How far it goes to the side while two wrestle on the ground." .
+
+dragon:riderBacksOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away while the dragon hangs on somebody in the air" ;
+    rdfs:comment "How much farther away the camera is while the dragon hangs on the back of another one in the air. Below 0 it is closer." .
+
+dragon:holdBacksOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away in all other holds in the air" ;
+    rdfs:comment "How much farther away the camera is while two hold each other in the air, or another one hangs on the back of the dragon." .
+
+dragon:groundHoldBacksOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "the camera is farther away while two hold each other on the ground" ;
+    rdfs:comment "How much farther away the camera is while two hold each other on the ground." .
+
+dragon:biggerBacksOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the camera is farther away while the dragon and a much bigger one hold each other" ;
+    rdfs:comment "How much farther away all of that is for a bigger opponent, as a power of how much bigger that one is." .
+
+dragon:betweenHolders a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the camera looks more at the other one while two hold each other" ;
+    rdfs:comment "How far it goes from the dragon to the one that it holds, or that holds it." .
+
+dragon:holdComes a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the camera shows both sooner when they take hold of each other" ;
+    rdfs:comment "How quickly it goes there when two take hold of each other." .
 
 dragon:hitTurns a owl:DatatypeProperty ;
     rdfs:domain dragon:CameraFeel ;

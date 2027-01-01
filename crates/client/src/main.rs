@@ -16,6 +16,7 @@ mod marks;
 mod pools;
 mod sound;
 mod symbols;
+mod throw;
 mod tuning;
 
 use std::error::Error;
@@ -43,6 +44,7 @@ use keys::{Button, Dodge, Held, Keys, Tap, Wish};
 use marks::Marks;
 use pools::Pools;
 use sound::{Audio, Cue};
+use throw::{Aim, Sees};
 use tuning::{AbilityName, Action};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -85,6 +87,10 @@ struct Playing {
     held: Held,
     tap: Tap,
     dodge: Dodge,
+    /// Whether the key for a ball of fire is down.
+    charges: bool,
+    /// Where that goes.
+    aim: Aim,
     hints: Hints,
     hotbar: Hotbar,
     cursor: Option<[f32; 2]>,
@@ -206,6 +212,8 @@ impl Playing {
             keys,
             tap: Tap::default(),
             dodge: Dodge::default(),
+            charges: false,
+            aim: Aim::default(),
             hints: Hints::new(&game.defs, &game.numbers),
             hotbar: Hotbar::new(&game.defs),
             cursor: None,
@@ -266,6 +274,7 @@ impl Playing {
         match ability {
             AbilityName::Bite => self.game.bite(down),
             AbilityName::Fire => self.game.breathe(down),
+            AbilityName::Fireball => self.charges = down,
             AbilityName::Dodge if down && self.flies => self.dodge.press(),
             AbilityName::Roar if down => self.game.call(),
             _ => {}
@@ -421,6 +430,8 @@ impl Playing {
         }
         let held_on = self.tap.follow(&self.game.defs.hotbar_feel, self.carries, seconds as f32);
         self.wishes(held_on);
+        // The ball goes to where the ring was in the last picture, because that is what the player saw.
+        self.game.hurl(self.aim.place().filter(|_| self.charges));
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
         let me = self.game.me(&shown);
@@ -431,6 +442,7 @@ impl Playing {
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, seconds as f32);
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
+        self.eye.wrestle(me, &shown, seconds as f32);
         self.game.felt.drain(..).for_each(|felt| self.eye.hit(felt.way, felt.hard));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
@@ -439,6 +451,13 @@ impl Playing {
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
         let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
         let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
+        if self.eye.free.is_some() {
+            self.aim.free(me);
+        } else {
+            let (over, throws) = (self.eye.over(), self.game.throwing());
+            let sees = me.filter(|_| self.charges).map(|me| Sees { camera: &camera, over, me, shown: &shown, throws });
+            self.aim.follow(sees, seconds as f32);
+        }
         let target = Target::new(me, foe);
         let size = self.window.inner_size();
         let [width, height] = [size.width, size.height].map(|side| side.max(1) as f32);
@@ -446,9 +465,13 @@ impl Playing {
         let near = target.is_some_and(|target| target.far < 40.0);
         let dodge = self.keys.key_of(AbilityName::Dodge);
         self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
+        let clinch = me.and_then(|me| me.fight.clinch);
+        self.duel.wrestles(clinch, dodge, self.keys.key_of(AbilityName::Bite));
         dragons.extend(self.game.family(seconds as f32, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
-        let sheep = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
+        self.game.throws(&shown, &dragons);
+        self.game.blaze(&shown, &dragons);
+        let [sheep, deer] = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         let trout = self.game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         // The free camera is for looking at the island.
@@ -458,6 +481,7 @@ impl Playing {
         self.pools.follow(steers, |at| island.hides(camera.eye, at), seconds as f32);
         let (mut signs, mut text) = self.marks.draw(&camera, [width, height]);
         self.pools.draw(&camera, [width, height], &mut signs, &mut text);
+        signs.extend(self.aim.draw(&camera, [width, height]));
         let states = steers.map(|me| {
             (me, abilities::states(&abilities::Rules::of(&self.game.defs, &self.game.numbers), &self.keys.slots, me, &shown, held, voice))
         });
@@ -477,6 +501,8 @@ impl Playing {
         }
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
+        self.renderer.balls(&self.game.balls);
+        self.renderer.blazes(&self.game.blazes);
         self.window.pre_present_notify();
         let frame = Frame {
             camera,
@@ -485,6 +511,7 @@ impl Playing {
             weather: &self.game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            deer: &deer,
             trout: &trout,
             fires: &fires,
             burns: Some(&self.game.burns),

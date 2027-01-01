@@ -11,13 +11,18 @@ use crate::Land;
 use crate::body::Body;
 use crate::components::{Fighter, Hunt, Intent, Needs, Thirst};
 use crate::drink::find;
+use crate::grapple::Grip;
 use crate::place::Place;
 
 /// Seconds between two looks for a place to drink.
 const LOOKS: f32 = 0.2; // fixed: often enough that nobody notices
 
-pub(crate) fn run(rules: Res<Drinking>, land: Res<Land>, mut all: Query<(&Intent, &Body, &Needs, &Fighter, &mut Hunt, &mut Thirst)>) {
-    for (intent, body, needs, fighter, mut hunt, mut thirst) in &mut all {
+pub(crate) fn run(
+    rules: Res<Drinking>,
+    land: Res<Land>,
+    mut all: Query<(&Intent, &Body, &Needs, &Fighter, &Grip, &mut Hunt, &mut Thirst)>,
+) {
+    for (intent, body, needs, fighter, grip, mut hunt, mut thirst) in &mut all {
         let thirst = &mut *thirst;
         let Body { anatomy, dragon, style } = body;
         thirst.wait -= TICK as f32;
@@ -25,7 +30,9 @@ pub(crate) fn run(rules: Res<Drinking>, land: Res<Land>, mut all: Query<(&Intent
         let leaves = steer.walk.length() > 0.1 || steer.up > 0.1; // fixed: the keys for walking and leaping are on or off
         let caved = land.island.in_cave(dragon.position);
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb)) || dragon.grasp.reaches();
-        let fights = dragon.fight.winds() || dragon.fight.lunges() || fighter.calm < rules.drink_scared;
+        // Another dragon that it could grab comes first too.
+        let grabs = grip.with().is_some() || grip.near.is_some() && !thirst.drinks;
+        let fights = dragon.fight.winds() || dragon.fight.lunges() || fighter.calm < rules.drink_scared || grabs;
         if *style != Style::Poses || dragon.mode == Mode::Air || holds || caved || intent.breathes || hunt.goes || fights {
             (thirst.spot, thirst.drinks, thirst.wait) = (None, false, 0.0);
             continue;

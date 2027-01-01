@@ -1,60 +1,56 @@
-//! Fire hurts the dragons that it touches, and they burn for a while.
+//! Fire hurts and pushes the dragons that it hits, and they burn for a while.
+
+use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 use defs::{FireHarm, Healing};
-use dragon_core::glam::DVec3;
 use dragon_core::{EntityId, TICK};
-use flight::Mode;
+use flight::{Mode, Part};
 
 use crate::Id;
 use crate::body::Body;
 use crate::breath::Jet;
-use crate::combat::{CATCHES, harm, heat};
-use crate::components::{Clock, Fighter};
+use crate::combat::{harm, soft};
+use crate::components::Fighter;
+use crate::splash::Contact;
 
-/// Fire looks for whom it hits only in each of so many ticks.
-const LOOKS: u64 = 4;
+/// Ticks of the fire that each drop does the damage of.
+const HOT: f32 = 0.8; // fixed: two drops come in a tick, and never all of them hit
+/// How hard a drop pushes what it hits, compared with a bite. The tail is thin, and lashes about in the jet anyway.
+const PUSHES: f32 = 0.16; // fixed: how a body moves in a jet, which only has to look right
+const LASHES: f32 = 0.035; // fixed: how a body moves in a jet, which only has to look right
 
 pub(crate) fn run(
-    (rules, healing, clock): (Res<FireHarm>, Res<Healing>, Res<Clock>),
-    bodies: Query<(&Id, &Body, &Jet)>,
-    mut all: Query<(&Id, &Body, &mut Fighter)>,
+    (rules, healing): (Res<FireHarm>, Res<Healing>),
+    fires: Query<(&Id, &Jet)>,
+    mut all: Query<(&Id, &mut Body, &mut Fighter)>,
 ) {
-    struct Fire<'a> {
-        id: EntityId,
-        mass: f32,
-        jet: &'a Jet,
-        middle: DVec3,
-        wide: f64,
-    }
-    let fires = bodies.iter().filter_map(|(id, body, jet)| {
-        let drops = &jet.drops;
-        let middle = drops.iter().map(|drop| drop.at).sum::<DVec3>() / drops.len().max(1) as f64;
-        let wide = drops.iter().map(|drop| drop.at.distance_squared(middle)).reduce(f64::max)?.sqrt();
-        Some(Fire { id: id.0, mass: body.anatomy.mass, jet, middle, wide })
-    });
-    let mut fires: Vec<_> = fires.collect();
-    if fires.is_empty() {
+    let mut hits: Vec<(EntityId, &Contact)> = fires.iter().flat_map(|(id, jet)| jet.hits.iter().map(move |hit| (id.0, hit))).collect();
+    if hits.is_empty() {
         return;
     }
-    fires.sort_by_key(|fire| fire.id);
-    all.par_iter_mut().for_each(|(id, body, mut fighter)| {
-        // Not all in the same tick.
-        if fighter.beaten || body.dragon.mode == Mode::Water || !(clock.tick + id.0.0).is_multiple_of(LOOKS) {
+    // Whoever hits the same one keeps the order of its drops.
+    hits.sort_by_key(|(from, hit)| (hit.on, *from));
+    let masses: HashMap<EntityId, f32> = all.iter().map(|(id, body, _)| (id.0, body.anatomy.mass)).collect();
+    all.par_iter_mut().for_each(|(id, mut body, mut fighter)| {
+        let first = hits.partition_point(|(_, hit)| hit.on < id.0);
+        let own = hits[first..].iter().take_while(|(_, hit)| hit.on == id.0);
+        if own.clone().next().is_none() {
             return;
         }
-        for fire in fires.iter().filter(|fire| fire.id != id.0) {
-            let near = fire.wide + f64::from((CATCHES.0[1] + CATCHES.1) * body.anatomy.size);
-            if fire.middle.distance_squared(body.dragon.position) > near * near {
+        let Body { anatomy, dragon, .. } = &mut *body;
+        let places = dragon.places(anatomy);
+        for (from, hit) in own {
+            let way = hit.velocity.normalize_or_zero().into();
+            let much = if hit.part == Part::Tail { LASHES } else { PUSHES };
+            dragon.recoils(anatomy, &places, hit.body, hit.at.into(), way, much);
+            if fighter.beaten || dragon.mode == Mode::Water {
                 continue;
             }
-            let heat = heat(fire.jet, body);
-            if heat > 0.0 {
-                fighter.hurt(harm(&healing, rules.fire_damage, fire.mass, body.anatomy.mass) * heat * LOOKS as f32 * TICK as f32);
-                fighter.scorches = harm(&healing, rules.burning_damage, fire.mass, body.anatomy.mass);
-                fighter.burns_for = if fighter.beaten { 0.0 } else { rules.burning_seconds };
-                fighter.foe = Some(fire.id);
-            }
+            let mass = masses.get(from).copied().unwrap_or(anatomy.mass);
+            let harm = harm(&healing, rules.fire_damage * soft(&healing, hit.part), mass, anatomy.mass);
+            fighter.hurt(harm * HOT * TICK as f32);
+            fighter.kindled((&rules, &healing), *from, mass, anatomy.mass);
         }
     });
 }

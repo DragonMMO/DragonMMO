@@ -145,6 +145,11 @@ fn with(world: &World, flocks: Vec<Flock>) -> Definitions {
     Definitions { flocks, ..world.numbers.clone() }
 }
 
+/// The flocks without the herds of deer. Targets that speak of sheep only count these.
+fn of_sheep(world: &World) -> Vec<Flock> {
+    world.numbers.flocks.iter().copied().filter(|flock| flock.ewes > 0).collect()
+}
+
 /// The sheep that stands outermost on one side.
 fn outermost(now: &Snapshot, way: DVec3, fits: impl Fn(&Sheep) -> bool) -> &Sheep {
     let all = now.sheep.iter().filter(|sheep| fits(sheep));
@@ -153,7 +158,7 @@ fn outermost(now: &Snapshot, way: DVec3, fits: impl Fn(&Sheep) -> bool) -> &Shee
 
 /// Sees a flock, flies there and snatches a sheep.
 fn air_catches(world: &World) -> Vec<Value> {
-    let flocks = &world.numbers.flocks;
+    let flocks = &of_sheep(world);
     let all = each(4 * flocks.len(), |mass, i| {
         let flock = flocks[i % flocks.len()];
         let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south) + way(i) * 170.0;
@@ -172,7 +177,7 @@ fn with_share(all: Vec<(TargetAge, Vec<f32>)>, seconds: BalanceMeasure, share: B
 
 /// Begins on its feet, 25 m from the nearest sheep.
 fn foot_catches(world: &World) -> Vec<Value> {
-    let flocks = &world.numbers.flocks;
+    let flocks = &of_sheep(world);
     let all = each(4 * flocks.len(), |mass, i| {
         let mut play = Play::new(world, mass, with(world, vec![flocks[i % flocks.len()]]), |now| {
             let at = outermost(now, way(i), |_| true).position + way(i) * 25.0;
@@ -313,13 +318,15 @@ fn flocks(world: &World) -> Vec<Value> {
     // One ewe stays, or nothing would grow back.
     let meat = meat - kilograms(world, Kind::Ewe);
     // First come the flocks, and then the adults that eat and fly.
-    let count = world.numbers.flocks.len();
+    let flocks = of_sheep(world);
+    let count = flocks.len();
     let mut tries = all_at_once(count + 3, |i| match i.checked_sub(count) {
-        None => regrows(world, world.numbers.flocks[i]),
+        None => regrows(world, flocks[i]),
         Some(i) => meal(world, ADULT, i, Kind::Ewe, false).map_or(0.0, |filled| meat * filled * belly(world, ADULT, i)),
     });
     let feeds = tries.split_off(count);
-    let adults: Vec<f32> = feeds.iter().map(|minutes| minutes / tries[largest(world)]).collect();
+    let place = flocks.iter().position(|flock| *flock == meadow).expect("sheep graze on the meadow");
+    let adults: Vec<f32> = feeds.iter().map(|minutes| minutes / tries[place]).collect();
     vec![
         Value { measure: RegrowMinutes, age: None, tries },
         Value { measure: MeadowFeedsMinutes, age: Some(Adult), tries: feeds },
@@ -421,27 +428,36 @@ fn drinking(world: &World) -> Vec<Value> {
 }
 
 /// Two minds fight until one gives up. Gives the seconds, the bites and how many of them landed, and whether the first won.
+/// Bites in a hold don't count, because nobody can dodge them.
 fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool) {
     let place = world.land.island.place("meadow").expect("a place of the island") + DVec3::Y * 120.0;
     let mut play = Play::new(world, mass, with(world, vec![]), |_| place);
     // Another moment makes another fight.
     play.go(0.1 * i as f32, play.steer);
     play.step(&[Command::Duel(Some(other)), Command::Auto(true)]);
-    let (from, mut bites, mut before) = (play.seconds(), 0.0, [Bite::Rest; 2]);
+    let from = play.seconds();
+    let (mut bites, mut hits) = (0.0, 0.0);
+    // For each of them, its last bite, whether that one counts, and how many blows the other one took.
+    let (mut before, mut counts, mut blows) = ([Bite::Rest; 2], [false; 2], [0; 2]);
     loop {
         // Its own mind steers it now, and the other one is the only dragon without a player.
         play.watch();
         let all = [true, false].map(|own| play.now.dragons.iter().find(|dragon| dragon.player.is_some() == own));
         let [Some(me), Some(foe)] = all else { return (f32::INFINITY, [bites, 0.0], false) };
-        for (last, dragon) in before.iter_mut().zip([me, foe]) {
-            bites += f32::from(dragon.fight.bite == Bite::Lunges && *last != Bite::Lunges);
-            *last = dragon.fight.bite;
+        for (i, [one, other]) in [[me, foe], [foe, me]].into_iter().enumerate() {
+            if one.fight.bite == Bite::Lunges && before[i] != Bite::Lunges {
+                counts[i] = one.fight.clinch.is_none();
+                bites += f32::from(counts[i]);
+            }
+            before[i] = one.fight.bite;
+            let blow = other.fight.blow.filter(|blow| blow.count != blows[i]);
+            hits += f32::from(blow.is_some() && counts[i]);
+            blows[i] = blow.map_or(blows[i], |blow| blow.count);
         }
         let seconds = play.seconds() - from;
         // An opponent flees with so little life, and that ends the fight for both in the same way.
         let [lost, won] = [me, foe].map(|dragon| dragon.fight.beaten || dragon.fight.life < world.numbers.opponent_mind.flees_below);
         if lost || won || seconds > 150.0 {
-            let hits = [me, foe].iter().map(|dragon| dragon.fight.blow.map_or(0.0, |blow| blow.count as f32)).sum();
             return (if lost || won { seconds } else { f32::INFINITY }, [bites, hits], won && !lost);
         }
     }

@@ -71,7 +71,7 @@ impl Crowd {
     }
 
     fn say(&mut self, wish: &Wish, now: Option<&Snapshot>) {
-        orders(wish.land, now, self.tick, wish.count).into_iter().for_each(|order| self.game.link.send(order));
+        orders(wish.land, now, self.tick, wish.count, false).into_iter().for_each(|order| self.game.link.send(order));
     }
 
     /// Lets time pass, one tick after the other, because everybody says something new for each.
@@ -281,7 +281,7 @@ impl Open {
         self.camera = camera.eye;
         dragons.extend(game.family(seconds as f32, camera.eye));
         let fires = game.fires(&shown, &dragons);
-        let sheep = game.sheep(seconds as f32, &shown, &dragons, camera.eye);
+        let [sheep, deer] = game.sheep(seconds as f32, &shown, &dragons, camera.eye);
         let trout = game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(wish);
@@ -293,6 +293,7 @@ impl Open {
             weather: &self.crowd.game.weather,
             dragons: &dragons,
             sheep: &sheep,
+            deer: &deer,
             trout: &trout,
             fires: &fires,
             burns: Some(&self.crowd.game.burns),

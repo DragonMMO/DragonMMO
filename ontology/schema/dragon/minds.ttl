@@ -11,7 +11,7 @@ dragon:OpponentMind a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheOpponentMind" ;
     dragon:single true ;
-    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:fleesBelow dragon:goneBeyond ) ;
+    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:grabsBehind dragon:grabsFront dragon:grabsWith dragon:dropsBelow dragon:nerveAbove dragon:jerksSeconds dragon:fleesBelow dragon:goneBeyond ) ;
     rdfs:comment "How a dragon without a player fights. All that makes an opponent good or bad is here." .
 
 dragon:reactsSeconds a owl:DatatypeProperty ;
@@ -176,6 +176,42 @@ dragon:threatAngle a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Radians ; dragon:moreMeans "opponents also expect bites that aim beside them" ;
     rdfs:comment "How far beside it that one may point." .
+
+dragon:grabsBehind a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents hang on backs more often" ;
+    rdfs:comment "How many of the chances to grab the other one from behind it takes." .
+
+dragon:grabsFront a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents wrestle face to face more often" ;
+    rdfs:comment "How many of the chances to grab the other one from the front it takes." .
+
+dragon:grabsWith a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "opponents only grab others while they are fresh" ;
+    rdfs:comment "How much of its strength it wants to have for that." .
+
+dragon:dropsBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "opponents let go of a back earlier" ;
+    rdfs:comment "With less strength than this it lets go." .
+
+dragon:nerveAbove a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "opponents let go higher above the ground" ;
+    rdfs:comment "So low above the ground it lets go in a fast fall." .
+
+dragon:jerksSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "opponents need longer to get free" ;
+    rdfs:comment "How long it waits from one try to get free to the next one." .
 
 dragon:fleesBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:OpponentMind ;

@@ -25,15 +25,15 @@ def check_air_moves_nobody(o: Ontology) -> list[str]:
 
 @enforces("Game 6")
 def check_pastures(o: Ontology) -> list[str]:
-    """Each pasture is on the map, has sheep, and is apart from all others."""
+    """Each pasture is on the map, has sheep or deer, and is apart from all others."""
     problems = []
     flocks = o.all("Flock")
     for flock in flocks:
         far = max(abs(flock["pastureEast"]), abs(flock["pastureSouth"])) + flock["roamMetres"]
         if far > HALF_MAP:
             problems.append(f"{o.at(flock.name)} grazes {far - HALF_MAP:.0f} m beyond the edge of the map")
-        if not flock["rams"] + flock["ewes"] + flock["lambs"]:
-            problems.append(f"{o.at(flock.name)} has no sheep")
+        if not flock["rams"] + flock["ewes"] + flock["lambs"] + flock["deer"]:
+            problems.append(f"{o.at(flock.name)} has neither sheep nor deer")
         if flock["lambs"] and not flock["ewes"]:
             problems.append(f"{o.at(flock.name)} has lambs, but no ewe that they could stay with")
     for one, other in itertools.combinations(flocks, 2):

@@ -27,24 +27,83 @@ So the physics would have fit. The first three reasons count more.
 
 | Attack | Damage | How it works |
 |---|---|---|
-| **Bite**, Q | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
-| **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. Water puts out the flames |
+| **Bite**, left button | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
+| **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. It stops at the body that it hits, which burns there. Water puts out the flames |
+| **[Grab](#grabbing-another-dragon)**, hold E | None by itself, but its bites can't miss | Claws take hold of a dragon that is close, in the air and on the ground. From behind you hang on its back, and face to face you wrestle |
+| **Fireball**, hold 1 and let go | A full one does 40 to whom it hits, and up to 25 to everybody near its flames. The next one can begin 6 s later | The head draws back while a ball of fire grows between the jaws. After 1.5 s it is full, and you can hold it. Let go, and the head darts forward and throws it. Before 0.6 s it is too small, and goes out. The young are quicker. It bursts on whatever it hits, or in the air after 4 s. A full one takes a third of the fire charge, and holding it takes 3% more each second. When nothing is left, it flies by itself |
 
 - **Everybody has 100 health**, large or small.
 - **Weight counts, within limits.** A bite does the square root of the ratio of both weights, but at least 0.4 times and at most 2.5 times its damage. So three bites to the body are enough for an adult to beat a hatchling, and a hatchling needs 17 to beat an adult.
-- **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5.
-- **Dodge** with the left mouse button. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
-- **A bite never changes where anybody flies.** The bitten part flinches, and that is only for the eye.
-- **Bodies glide apart** when they touch, softly and without harm. In 24 fights, two of them were inside each other for 0.05 s in all.
+- **Where you hit counts:** head × 1.5, body and neck × 1, wings × 0.75, tail × 0.5. That goes for bites and for the breath.
+- **Dodge** with Q. One hard wingbeat takes you in the direction of A, D, Space or Ctrl. With no direction held, you dodge upward. For its first third of a second no jaws catch you. An adult's bite takes 0.6 s from the first sign until it lands, so dodge in the second half of that. Too early and it still gets you. It costs 5% of your strength and needs 1.3 s until the next one. It doesn't help against fire. All of these times are shorter for the young.
+- **A fireball goes where you look:** to what is right above your dragon in the picture, which is about where it flies. While Left Alt looks at an opponent, it goes there.
+  - **While you charge it, you see where it will go.** An open ring shows where it bursts and fills as the ball grows. Dots show the arc on which it will really fly there. The part behind your own dragon is hidden.
+  - **If your target moves, a small circle shows where to aim,** ahead of it. Bring the ring there. It turns amber when the ball will hit, if the other one flies straight on. Whoever turns can still get out of the way.
+  - **Nobody aims for you**, and the ball never turns on its way.
+- **A fireball keeps the speed of your dragon,** so you can throw it from a dive to make it faster. It sets land and trees on fire, turns water to steam, hurts and toasts sheep, and never hurts whoever threw it.
+- **Fire doesn't go through anybody.** Each drop of the breath flies until it hits a body, a neck, a tail or the skin of a wing. Most drops stick there and burn, and the others glance off and fall. So a wing in front of the body shields it. How much a breath hurts depends on how many of its drops hit.
+- **A dragon burns where it was hit.** From there the flames creep on to the parts next to it, and stream away with the air. They go out after 4 s or in water, and leave soot on the skin for about a minute. Whoever catches fire cries out and flinches, and both dragons feel the jet land. A fireball does the same to whoever is near its flames.
+- **Bites and fire never change where anybody flies.** The part that is hit flinches, and that is only for the eye. Only claws do that, because somebody hangs on them.
+- **Bodies glide apart** when they touch, softly and without harm. Two that hold each other slide along each other's skin. In 24 fights of 45 s, two of them were clearly inside each other for 1.6 s in all, nearly always just as one grabs the other.
 - **Flying into something hurts** from 5 units on (21 m/s for an adult), and takes 45 health at 20 units, and up to 56 in the fastest dive. Water does 0.4 of that. It never takes the last 10, so nobody loses a fight to a tree.
 - **With no health left you give up.** For 20 s nobody can hurt you and you can't bite. Then you go on with half of it. Without a fight, health comes back after 15 s, all of it within a minute.
 - **On the screen** ten red scales above the [hotbar](8-style.md#ui) show your health, and a thin line above the opponent shows theirs. Each scale holds 10 health, so a 15-point bite takes one and a half scales. Yours are only there while you fight or are hurt. What a hit took stays amber for a moment. Bite and dodge have a slot on the hotbar, which fills up while they rest. The dodge gets an amber edge when somebody is about to bite you, and the bite when somebody is in front of you and close.
 
 All numbers are in `ontology/data/dragon/combat.jsonld`. F8 changes them while the game runs.
 
+### Grabbing another dragon
+
+Hold E close to another dragon, and let go to get away. Nothing on the screen says when you are close enough, and nothing steers you there: in the air your chest has to come within 2 sizes of its skin, 3.6 m for an adult. On the ground your dragon leaps the last 6 m. If an opponent and a sheep are both close, the opponent comes first.
+
+| Between equals | From behind | Face to face |
+|---|---|---|
+| What it looks like | You hang on its back with all claws. In the air you beat your wings above its own, and on the ground you stand up behind it. A small one sits on a big one | In the air both rear up, claw in claw, and whirl around each other while they fall. On the ground they rear up and push each other to and fro |
+| Who moves | The other one flies or walks on, slower and lower, and you pull at it | Both pull, and the heavier one counts for more |
+| Bites | Yours come as fast as jaws move, every 0.6 s, can't miss, and cost no strength. Each does 0.4 of the damage. The other one can't bite you | Both bite as always, and can't miss |
+| What it costs | **13% of your strength each second.** With none left, you fall off | Nothing, but it ends after 6 s |
+| Getting free, with a dodge | Each one costs the rider 14% of its strength | Each one tears a third of the hold, so three are enough, and two after a while |
+
+- **Bigger dragons need less strength to hold on.** What a hold from behind costs goes with the square root of the ratio of both weights, between 0.4 and 2.5 times, just as the damage of bites does:
+
+| Who holds whom | Strength for each second | So it can hold on for |
+|---|---|---|
+| An adult a hatchling | 5% | 19 s |
+| An adult a half-grown one of half its weight | 9% | 11 s |
+| Equals | 13% | 8 s |
+| A half-grown one an adult of twice its weight | 18% | 5 s |
+| One with a fifth of its weight an adult | 29% | 3 s |
+
+- **Weight decides who moves whom.** Face to face, both whirl around their common centre of weight, so a big one swings a small one around itself. A heavy rider drags a small one along, and an adult hardly feels a hatchling.
+- **There is always a way out.** Whoever got free can't be grabbed for 2.5 s, and whoever let go can't grab for 3 s. A dodge just before the claws close avoids them, as it avoids jaws. Below 15% of your strength you can't grab anybody.
+- **Two that fall don't stop by themselves.** When they touch the land, they part, and each hits it with the speed that it has. So let go in time.
+- Fire works in a hold, but there is no fireball.
+- **The camera** goes to the side on which the sun shines, so your own back doesn't hide everything, and farther back if the other one is bigger.
+
+Two that hold each other are the only place in which one body moves another one. That fits the [rule below](#what-could-come-next) for play over a network, because the server moves both, and a hold only begins and ends once.
+
+### A fireball is burning oil
+
+A full ball of an adult is 8 kg of thick oil, about as large as a football. The one that you see around it is burning vapour. How much oil you charged decides everything else, by the laws that engineers use for tanks of fuel that burst. So a longer charge is not just a higher number. They are in `sim/src/oil.rs`, with *m* for the kilograms of oil:
+
+| What | Law | Full, 8 kg | Half, 4 kg | Full of a hatchling, 1 kg |
+|---|---|---|---|---|
+| How far the flames reach from their middle | 2.9 m × ∛*m* | 5.8 m | 4.6 m | 2.9 m |
+| How long they last | 0.9 s × *m*^¼ | 1.5 s | 1.3 s | 0.9 s |
+| How they grow | With the cube root of time, for the first third of that | | | |
+| Heat on each square metre, *d* metres away | 30% of 40 MJ per kilogram, over a sphere of that size: 0.3 × 40,000 kJ × *m* / (4π*d*²) | 227 kJ at the edge | 180 kJ | 114 kJ |
+| Where grass catches fire | At 297 kJ or more | 5.1 m | 3.6 m | 1.8 m |
+| Where an adult is safe | Below 87 kJ, where bare skin gets red | 9.4 m | 6.6 m | 3.3 m |
+
+- **Flight.** The jaws give each ball 60 m/s, and the speed of the dragon comes on top, in its own direction. It falls with 9.81 m/s², and the air brakes it with the square of its speed. A large one has more weight for its width, so it keeps its speed for longer. The dragon aims for that, so the ball still goes where you look.
+- **Sound** needs a second for 343 m, so you see a burst far away before you hear it and before it shakes the picture.
+- **Nobody is thrown.** Burning oil makes heat, but hardly any pressure. That also fits [the rule for hits](#why-no-physics-in-hits).
+- **What is not real:** real oil would tear into drops at that speed, so that of a dragon has to be very thick. Its scales stand as much as bare skin, and the damage of each kilojoule above that is only a guess that has to be fun.
+
+The laws for size and time are the model of Martinsen and Marx, as [this comparison](https://www.techscience.com/fhmt/v21n1/54759/html) describes it. The heat for skin is from a table in [a report on flash burns](https://apps.dtic.mil/sti/pdfs/AD1123338.pdf). Grass caught fire at 130 to 300 kJ in [different tests](https://apps.dtic.mil/sti/pdfs/AD0648231.pdf). The upper end is used here, since a meadow is not all dry. Both numbers are from excerpts, and nobody has read these two reports in full.
+
 ### Opponents
 
-An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It can't breathe fire yet. How it thinks is in `ontology/data/dragon/minds.jsonld`.
+An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It grabs too, more often from behind than face to face, lets go in time, and throws itself about when somebody holds it. It can't breathe fire or throw fireballs yet. How it thinks is in `ontology/data/dragon/minds.jsonld`.
 
 `O` calls one, as heavy as you, to where you look, and `L` sends it away. Both keys are for testing, so only builds with the feature `developer` have them. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
@@ -54,13 +113,14 @@ An opponent is a mind that sends the same commands as a player to the same body.
 
 | Who | Length on average | Won by the first, by the second |
 |---|---|---|
-| Two adults | 65 s | 22, 26 |
-| Two half-grown ones | 46 s | 28, 20 |
-| Two hatchlings | 50 s | 29, 19 |
-| Half-grown against adult | 59 s | 12, 36 |
-| Hatchling against adult | 32 s | 0, 48 |
+| Two adults | 45 s | 27, 21 |
+| Two half-grown ones | 39 s | 18, 30 |
+| Two hatchlings | 38 s | 28, 20 |
+| Half-grown against adult | 35 s | 3, 45 |
+| Hatchling against adult | 22 s | 0, 48 |
 
-- Between equals, about two fifths of the bites land.
+- Between equals, about half of the bites land. Without claws it was two fifths, and fights took a third longer.
+- Two adults grab each other about three times a minute, for 2 s on average. A third of that is from behind.
 - An adult that wants to leave a fight with an equal one gets away.
 - **A hatchling has no chance against an adult** if both fight equally well. Whether that is right is a [question](#to-decide).
 
@@ -76,7 +136,7 @@ Suggestions, in this order. None of them is decided.
 | 4 | **Looks of a hit:** scales, blood, marks on the skin | A bite moves the bitten part and makes a sound, but leaves nothing behind |
 | 5 | **Two clients over a network** | Everything above has to feel right with 0.1 s delay. F4 shows that in one client |
 
-**Against other players** the server decides every hit, and clients only send what they want: bite, dodge, breathe. The bite shows for 0.6 s before it lands, which hides the delay. The state of a fight is about 40 bytes for each dragon, out of 390 for everything about it. So a snapshot of 128 dragons has 50 kB, 60 times a second. That has to shrink before there can be so many players, and it has nothing to do with combat.
+**Against other players** the server decides every hit, and clients only send what they want: bite, dodge, grab, breathe. The bite shows for 0.6 s before it lands, which hides the delay. The state of a fight is about 40 bytes for each dragon, and 55 in a hold, out of 390 for everything about it. So a snapshot of 128 dragons has 50 kB, 60 times a second. That has to shrink before there can be so many players, and it has nothing to do with combat.
 
 ## To decide
 
@@ -87,17 +147,25 @@ Suggestions, in this order. None of them is decided.
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slots for claws and tail? | 2 and 3 on the hotbar, which are empty |
-| Why put dodge on the left mouse button? | It leaves the fingers on A and D free to choose the direction. What is in each slot is in `ontology/data/client/words.jsonld` |
-| How much harm does a fireball do? | Only its place on the hotbar exists. Like all attacks it needs a damage, a reach and a cooldown |
+| How long should a hold last, and how much should it hurt? | From behind, an equal takes about three quarters of the health of the other one before its strength is gone if that one does nothing, and less than half if it dodges as often as it can. A guess, `dragon:TheGrappling` in `ontology/data/dragon/combat.jsonld` |
+| Should a dodge out of a hold cost anything more? | It costs the usual 5% of strength |
+| Should it cost strength to hold somebody face to face? | Not now, because both hold on |
+| How much harm does a fireball do? | A full one as much as nearly three bites if it hits, because it takes 7.5 s from one to the next, and whoever turns can avoid it. A guess, made before a ring showed where to aim, so it may be too much now. No opponent throws any, so it is not measured |
+| How long should it take to charge one, and to wait for the next? | 1.5 s and 6 s. Both are guesses, `ballFillsSeconds` and `ballAgainSeconds` in the same file |
 
 ## Where it is
 
 | Part | Home |
 |---|---|
 | How a body bites, dodges and flinches | `flight/src/strike.rs` |
+| How two bodies hold each other, and who holds whom | the systems `clinch` and `wrestle`, with `flight/src/grapple.rs` and `sim/src/grapple.rs` |
+| Jolts and dust when they do | `rig/src/clash.rs` |
 | Who hits whom, damage, health, burning | the systems `aim`, `meet` and `scorch`, with `sim/src/combat.rs` and `ontology/data/dragon/combat.jsonld` |
+| Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
+| Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | the system `hurl`, with `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
+| Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `course` and `meets` in `sim/src/fireball.rs` |
 | Minds of opponents | the system `decide`, with `sim/src/minds.rs` and `ontology/data/dragon/minds.jsonld` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
 | Keys, moves in their slots, what works right now, and how that looks | `ontology/data/client`, and `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |
-| Tests | `sim/tests/duel.rs`, `sim/tests/dodge.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |
+| Tests | `sim/tests/duel.rs`, `sim/tests/grapple.rs`, `sim/tests/dodge.rs`, `sim/tests/fireball.rs`, `sim/tests/scald.rs`, `sim/tests/headless.rs` for crashes, `flight/tests/strike.rs` |

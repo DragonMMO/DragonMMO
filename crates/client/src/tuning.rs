@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "b20d4b9d78b594f1";
+pub const FINGERPRINT: &str = "41cf72fd1c3fe8a4";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -348,6 +348,39 @@ pub struct CameraFeel {
     /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
     /// the side for longer after a catch.
     pub catch_seconds: f32,
+    /// How far above the middle of the picture a ball of fire goes, or the drawn back head of the own dragon would hide
+    /// that place. With more of it, a ball of fire goes higher above the middle of the picture.
+    pub over_throws: f32,
+    /// How far above the middle of the picture the opponent is while the player looks at that one, or the back of the
+    /// own dragon would hide it. With more of it, the opponent is higher in the picture.
+    pub over_foe: f32,
+    /// How far it goes to the side while the dragon hangs on the back of another one, or its own back would hide all of
+    /// that. With more of it, the camera shows a dragon more from the side that hangs on the back of another one.
+    pub beside_rider: f32,
+    /// How far it goes to the side while two wrestle on the ground. With more of it, the camera shows two that wrestle
+    /// on the ground more from the side.
+    pub beside_wrestlers: f32,
+    /// How much farther away the camera is while the dragon hangs on the back of another one in the air. Below 0 it is
+    /// closer. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With
+    /// more of it, the camera is farther away while the dragon hangs on somebody in the air.
+    pub rider_backs_off: f32,
+    /// How much farther away the camera is while two hold each other in the air, or another one hangs on the back of
+    /// the dragon. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, the camera is farther away in all other holds in the air.
+    pub hold_backs_off: f32,
+    /// How much farther away the camera is while two hold each other on the ground. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the camera is farther away while
+    /// two hold each other on the ground.
+    pub ground_hold_backs_off: f32,
+    /// How much farther away all of that is for a bigger opponent, as a power of how much bigger that one is. With more
+    /// of it, the camera is farther away while the dragon and a much bigger one hold each other.
+    pub bigger_backs_off: f32,
+    /// How far it goes from the dragon to the one that it holds, or that holds it. With more of it, the camera looks
+    /// more at the other one while two hold each other.
+    pub between_holders: f32,
+    /// How quickly it goes there when two take hold of each other. With more of it, the camera shows both sooner when
+    /// they take hold of each other.
+    pub hold_comes: f32,
     /// How far the hardest hit turns the view to the side and down. With more of it, crashes throw the view farther to
     /// the side.
     pub hit_turns: f32,

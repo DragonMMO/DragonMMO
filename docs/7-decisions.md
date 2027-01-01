@@ -38,11 +38,12 @@ To move something, open an issue or change this page in a pull request, and say 
 | Size | 625 kg and 10 m at hatching, 4.9 t and 20 m as an adult | [Flight](2-flight-and-biology.md#the-cheats) |
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
 | Needs | Burst, hunger, water and health exist. Growth is open | [Biology](2-flight-and-biology.md#body) |
-| Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
+| Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep and deer come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
 | Drinking | On purpose, with the key for hunting. Swimming alone fills nobody. An empty dial has no effect yet | [Water](2-flight-and-biology.md#water) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
+| Grabbing another dragon | With E, like a sheep, in the air and on the ground. From behind it costs strength, less for a bigger dragon, and bites cost nothing. Face to face both hold on for a few seconds | [Combat](9-combat.md#grabbing-another-dragon) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
-| Other life | Flocks of sheep as food for dragons, and trout, which both exist. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
+| Other life | Flocks of sheep and smaller herds of deer as food for dragons, and trout, which all exist. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | Biomes | Each is an island of its own. The desert comes first, and volcanoes later. They grow beside the demo and don't hold it up | [Architecture](1-architecture.md#world-data) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
@@ -75,7 +76,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Question | Holds up |
 |---|---|
 | Who has a midrange PC for measuring? | Milestones 2 and 3 |
-| Do bodies have to collide with each other? Dragons only push each other apart softly now, without a physics library | Combat, herd |
+| Do bodies have to collide with each other? Dragons only push each other apart softly now, or slide along each other in a hold, without a physics library | Combat, herd |
 | Which network library? QUIC through `quinn` is the first candidate | Online play |
 | Should players be able to add their own content? | Data formats |
 

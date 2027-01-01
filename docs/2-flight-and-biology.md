@@ -151,11 +151,13 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 
 ### Hunger
 
-A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult, and less than half of one for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
+A belly holds 4.5% of the dragon's own weight. That is three sheep or two deer for an adult, and less than half a sheep for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
 **The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.jsonld` and `needs.jsonld` in `ontology/data/dragon`.
+
+**It eats like a crocodile or a monitor lizard.** They can't chew, so they throw the head forward. For each bite the jaws open wide, the head pushes ahead over the prey, the jaws snap shut and the head jerks back. What it eats only moves while the jaws are open. That takes two to five bites, more for a small dragon. Two more throws take the prey down head first, and a lump slides down the throat. `limp.rs` in `crates/rig/src` lays the prey on the lower jaw and squashes it only where both jaws touch it.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 

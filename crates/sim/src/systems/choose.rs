@@ -8,6 +8,7 @@ use flight::{Limb, Mode, Style};
 
 use crate::body::Body;
 use crate::components::{Handling, Hunt, Intent, SheepIs, Stand, Thirst, Toasted};
+use crate::grapple::Grip;
 use crate::hunt::Seen;
 use crate::place::Place;
 use crate::{Id, Land};
@@ -15,10 +16,10 @@ use crate::{Id, Land};
 pub(crate) fn run(
     (rules, aiming, kinds, land): (Res<Hunting>, Res<Aiming>, Res<Every<SheepKind>>, Res<Land>),
     sheep: Query<(&Id, &SheepIs, &Stand, &Handling, &Toasted)>,
-    mut dragons: Query<(&Id, &Intent, &Body, &Thirst, &mut Hunt)>,
+    mut dragons: Query<(&Id, &Intent, &Body, &Thirst, &Grip, &mut Hunt)>,
 ) {
     let all = || sheep.iter().map(|(id, is, stand, handling, toasted)| (id.0, Seen { is, stand, handling }, toasted.toasted));
-    for (id, intent, body, thirst, mut hunt) in &mut dragons {
+    for (id, intent, body, thirst, grip, mut hunt) in &mut dragons {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.still = (hunt.still - TICK as f32).max(0.0);
@@ -26,6 +27,11 @@ pub(crate) fn run(
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb));
         if holds || dragon.mode == Mode::Water || *style != Style::Poses {
             hunt.prey = None;
+            continue;
+        }
+        // The key is for another dragon if there is one, and then claws open for that.
+        if grip.with().is_some() || grip.near.is_some() {
+            (hunt.prey, hunt.goes) = (None, grip.with().is_none() && dragon.mode == Mode::Air && hunt.wants(intent));
             continue;
         }
 

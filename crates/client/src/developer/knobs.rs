@@ -617,6 +617,89 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "TheFireball",
+        knobs: &[
+            Knob {
+                field: "ballOil",
+                about: &BALL_OIL,
+                get: |game, _| f64::from(game.fireball.ball_oil),
+                set: |game, _, x| game.fireball.ball_oil = x as f32,
+            },
+            Knob {
+                field: "ballFillsSeconds",
+                about: &BALL_FILLS_SECONDS,
+                get: |game, _| f64::from(game.fireball.ball_fills_seconds),
+                set: |game, _, x| game.fireball.ball_fills_seconds = x as f32,
+            },
+            Knob {
+                field: "ballLeast",
+                about: &BALL_LEAST,
+                get: |game, _| f64::from(game.fireball.ball_least),
+                set: |game, _, x| game.fireball.ball_least = x as f32,
+            },
+            Knob {
+                field: "ballAgainSeconds",
+                about: &BALL_AGAIN_SECONDS,
+                get: |game, _| f64::from(game.fireball.ball_again_seconds),
+                set: |game, _, x| game.fireball.ball_again_seconds = x as f32,
+            },
+            Knob {
+                field: "ballCosts",
+                about: &BALL_COSTS,
+                get: |game, _| f64::from(game.fireball.ball_costs),
+                set: |game, _, x| game.fireball.ball_costs = x as f32,
+            },
+            Knob {
+                field: "ballFeeds",
+                about: &BALL_FEEDS,
+                get: |game, _| f64::from(game.fireball.ball_feeds),
+                set: |game, _, x| game.fireball.ball_feeds = x as f32,
+            },
+            Knob {
+                field: "ballSpeed",
+                about: &BALL_SPEED,
+                get: |game, _| f64::from(game.fireball.ball_speed),
+                set: |game, _, x| game.fireball.ball_speed = x as f32,
+            },
+            Knob {
+                field: "ballLastsSeconds",
+                about: &BALL_LASTS_SECONDS,
+                get: |game, _| f64::from(game.fireball.ball_lasts_seconds),
+                set: |game, _, x| game.fireball.ball_lasts_seconds = x as f32,
+            },
+            Knob {
+                field: "ballLeaves",
+                about: &BALL_LEAVES,
+                get: |game, _| f64::from(game.fireball.ball_leaves),
+                set: |game, _, x| game.fireball.ball_leaves = x as f32,
+            },
+            Knob {
+                field: "ballDamage",
+                about: &BALL_DAMAGE,
+                get: |game, _| f64::from(game.fireball.ball_damage),
+                set: |game, _, x| game.fireball.ball_damage = x as f32,
+            },
+            Knob {
+                field: "heatStands",
+                about: &HEAT_STANDS,
+                get: |game, _| f64::from(game.fireball.heat_stands),
+                set: |game, _, x| game.fireball.heat_stands = x as f32,
+            },
+            Knob {
+                field: "heatHurts",
+                about: &HEAT_HURTS,
+                get: |game, _| f64::from(game.fireball.heat_hurts),
+                set: |game, _, x| game.fireball.heat_hurts = x as f32,
+            },
+            Knob {
+                field: "heatKindles",
+                about: &HEAT_KINDLES,
+                get: |game, _| f64::from(game.fireball.heat_kindles),
+                set: |game, _, x| game.fireball.heat_kindles = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheFlightFeel",
         knobs: &[
             Knob {
@@ -1098,6 +1181,95 @@ pub const GROUPS: &[Group] = &[
                 about: &WALK_HALTS,
                 get: |game, _| f64::from(game.flight_feel.walk_halts),
                 set: |game, _, x| game.flight_feel.walk_halts = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheGrappling",
+        knobs: &[
+            Knob {
+                field: "grabReach",
+                about: &GRAB_REACH,
+                get: |game, _| f64::from(game.grappling.grab_reach),
+                set: |game, _, x| game.grappling.grab_reach = x as f32,
+            },
+            Knob {
+                field: "grabLeap",
+                about: &GRAB_LEAP,
+                get: |game, _| f64::from(game.grappling.grab_leap),
+                set: |game, _, x| game.grappling.grab_leap = x as f32,
+            },
+            Knob {
+                field: "grabShows",
+                about: &GRAB_SHOWS,
+                get: |game, _| f64::from(game.grappling.grab_shows),
+                set: |game, _, x| game.grappling.grab_shows = x as f32,
+            },
+            Knob {
+                field: "grabLeast",
+                about: &GRAB_LEAST,
+                get: |game, _| f64::from(game.grappling.grab_least),
+                set: |game, _, x| game.grappling.grab_least = x as f32,
+            },
+            Knob {
+                field: "clingDrains",
+                about: &CLING_DRAINS,
+                get: |game, _| f64::from(game.grappling.cling_drains),
+                set: |game, _, x| game.grappling.cling_drains = x as f32,
+            },
+            Knob {
+                field: "clingAgain",
+                about: &CLING_AGAIN,
+                get: |game, _| f64::from(game.grappling.cling_again),
+                set: |game, _, x| game.grappling.cling_again = x as f32,
+            },
+            Knob {
+                field: "clingHarm",
+                about: &CLING_HARM,
+                get: |game, _| f64::from(game.grappling.cling_harm),
+                set: |game, _, x| game.grappling.cling_harm = x as f32,
+            },
+            Knob {
+                field: "clingTears",
+                about: &CLING_TEARS,
+                get: |game, _| f64::from(game.grappling.cling_tears),
+                set: |game, _, x| game.grappling.cling_tears = x as f32,
+            },
+            Knob {
+                field: "wrestlesSeconds",
+                about: &WRESTLES_SECONDS,
+                get: |game, _| f64::from(game.grappling.wrestles_seconds),
+                set: |game, _, x| game.grappling.wrestles_seconds = x as f32,
+            },
+            Knob {
+                field: "wrestleTears",
+                about: &WRESTLE_TEARS,
+                get: |game, _| f64::from(game.grappling.wrestle_tears),
+                set: |game, _, x| game.grappling.wrestle_tears = x as f32,
+            },
+            Knob {
+                field: "grabRestsSeconds",
+                about: &GRAB_RESTS_SECONDS,
+                get: |game, _| f64::from(game.grappling.grab_rests_seconds),
+                set: |game, _, x| game.grappling.grab_rests_seconds = x as f32,
+            },
+            Knob {
+                field: "grabSparesSeconds",
+                about: &GRAB_SPARES_SECONDS,
+                get: |game, _| f64::from(game.grappling.grab_spares_seconds),
+                set: |game, _, x| game.grappling.grab_spares_seconds = x as f32,
+            },
+            Knob {
+                field: "carrySlows",
+                about: &CARRY_SLOWS,
+                get: |game, _| f64::from(game.grappling.carry_slows),
+                set: |game, _, x| game.grappling.carry_slows = x as f32,
+            },
+            Knob {
+                field: "carrySinks",
+                about: &CARRY_SINKS,
+                get: |game, _| f64::from(game.grappling.carry_sinks),
+                set: |game, _, x| game.grappling.carry_sinks = x as f32,
             },
         ],
     },
@@ -4322,6 +4494,42 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.opponent_mind.threat_angle = x as f32,
             },
             Knob {
+                field: "grabsBehind",
+                about: &GRABS_BEHIND,
+                get: |game, _| f64::from(game.opponent_mind.grabs_behind),
+                set: |game, _, x| game.opponent_mind.grabs_behind = x as f32,
+            },
+            Knob {
+                field: "grabsFront",
+                about: &GRABS_FRONT,
+                get: |game, _| f64::from(game.opponent_mind.grabs_front),
+                set: |game, _, x| game.opponent_mind.grabs_front = x as f32,
+            },
+            Knob {
+                field: "grabsWith",
+                about: &GRABS_WITH,
+                get: |game, _| f64::from(game.opponent_mind.grabs_with),
+                set: |game, _, x| game.opponent_mind.grabs_with = x as f32,
+            },
+            Knob {
+                field: "dropsBelow",
+                about: &DROPS_BELOW,
+                get: |game, _| f64::from(game.opponent_mind.drops_below),
+                set: |game, _, x| game.opponent_mind.drops_below = x as f32,
+            },
+            Knob {
+                field: "nerveAbove",
+                about: &NERVE_ABOVE,
+                get: |game, _| f64::from(game.opponent_mind.nerve_above),
+                set: |game, _, x| game.opponent_mind.nerve_above = x as f32,
+            },
+            Knob {
+                field: "jerksSeconds",
+                about: &JERKS_SECONDS,
+                get: |game, _| f64::from(game.opponent_mind.jerks_seconds),
+                set: |game, _, x| game.opponent_mind.jerks_seconds = x as f32,
+            },
+            Knob {
                 field: "fleesBelow",
                 about: &FLEES_BELOW,
                 get: |game, _| f64::from(game.opponent_mind.flees_below),
@@ -4436,6 +4644,29 @@ pub const GROUPS: &[Group] = &[
                 about: &RUNS_FASTER,
                 get: |game, _| f64::from(game.sheep_kinds[2].runs_faster),
                 set: |game, _, x| game.sheep_kinds[2].runs_faster = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "SheepKind_Deer",
+        knobs: &[
+            Knob {
+                field: "sheepMass",
+                about: &SHEEP_MASS,
+                get: |game, _| f64::from(game.sheep_kinds[3].sheep_mass),
+                set: |game, _, x| game.sheep_kinds[3].sheep_mass = x as f32,
+            },
+            Knob {
+                field: "walksFaster",
+                about: &WALKS_FASTER,
+                get: |game, _| f64::from(game.sheep_kinds[3].walks_faster),
+                set: |game, _, x| game.sheep_kinds[3].walks_faster = x as f32,
+            },
+            Knob {
+                field: "runsFaster",
+                about: &RUNS_FASTER,
+                get: |game, _| f64::from(game.sheep_kinds[3].runs_faster),
+                set: |game, _, x| game.sheep_kinds[3].runs_faster = x as f32,
             },
         ],
     },
@@ -5984,6 +6215,66 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.camera_feel.catch_seconds = x as f32,
             },
             Knob {
+                field: "overThrows",
+                about: &OVER_THROWS,
+                get: |_, client| f64::from(client.camera_feel.over_throws),
+                set: |_, client, x| client.camera_feel.over_throws = x as f32,
+            },
+            Knob {
+                field: "overFoe",
+                about: &OVER_FOE,
+                get: |_, client| f64::from(client.camera_feel.over_foe),
+                set: |_, client, x| client.camera_feel.over_foe = x as f32,
+            },
+            Knob {
+                field: "besideRider",
+                about: &BESIDE_RIDER,
+                get: |_, client| f64::from(client.camera_feel.beside_rider),
+                set: |_, client, x| client.camera_feel.beside_rider = x as f32,
+            },
+            Knob {
+                field: "besideWrestlers",
+                about: &BESIDE_WRESTLERS,
+                get: |_, client| f64::from(client.camera_feel.beside_wrestlers),
+                set: |_, client, x| client.camera_feel.beside_wrestlers = x as f32,
+            },
+            Knob {
+                field: "riderBacksOff",
+                about: &RIDER_BACKS_OFF,
+                get: |_, client| f64::from(client.camera_feel.rider_backs_off),
+                set: |_, client, x| client.camera_feel.rider_backs_off = x as f32,
+            },
+            Knob {
+                field: "holdBacksOff",
+                about: &HOLD_BACKS_OFF,
+                get: |_, client| f64::from(client.camera_feel.hold_backs_off),
+                set: |_, client, x| client.camera_feel.hold_backs_off = x as f32,
+            },
+            Knob {
+                field: "groundHoldBacksOff",
+                about: &GROUND_HOLD_BACKS_OFF,
+                get: |_, client| f64::from(client.camera_feel.ground_hold_backs_off),
+                set: |_, client, x| client.camera_feel.ground_hold_backs_off = x as f32,
+            },
+            Knob {
+                field: "biggerBacksOff",
+                about: &BIGGER_BACKS_OFF,
+                get: |_, client| f64::from(client.camera_feel.bigger_backs_off),
+                set: |_, client, x| client.camera_feel.bigger_backs_off = x as f32,
+            },
+            Knob {
+                field: "betweenHolders",
+                about: &BETWEEN_HOLDERS,
+                get: |_, client| f64::from(client.camera_feel.between_holders),
+                set: |_, client, x| client.camera_feel.between_holders = x as f32,
+            },
+            Knob {
+                field: "holdComes",
+                about: &HOLD_COMES,
+                get: |_, client| f64::from(client.camera_feel.hold_comes),
+                set: |_, client, x| client.camera_feel.hold_comes = x as f32,
+            },
+            Knob {
                 field: "hitTurns",
                 about: &HIT_TURNS,
                 get: |_, client| f64::from(client.camera_feel.hit_turns),
@@ -6844,7 +7135,7 @@ const FIRE_DAMAGE: About = About {
     most: 1000.0,
     whole: false,
     short: true,
-    help: "What each second in the middle of a jet does.",
+    help: "What each second does while about all of a jet hits the body.",
     more: "fire hurts more",
 };
 const BURNING_DAMAGE: About = About {
@@ -7017,6 +7308,123 @@ const DROP_TURNS: About = About {
     short: true,
     help: "Each drop only counts in one of so many ticks.",
     more: "drops of fire do less and cost less time",
+};
+const BALL_OIL: About = About {
+    unit: "Kilograms",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How much oil is in a full one of an adult. How large its flames are, how hot it is how far away and how the air brakes it follow from that.",
+    more: "fireballs are larger, hotter and heavier",
+};
+const BALL_FILLS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.05,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it grows until it is full. The small have less to fill, and are quicker.",
+    more: "a full fireball takes longer",
+};
+const BALL_LEAST: About = About {
+    unit: "Share",
+    least: 0.05,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of a full one it has to be to fly. Before that it goes out.",
+    more: "tapping the key throws nothing for longer",
+};
+const BALL_AGAIN_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long after one leaves the next one can begin.",
+    more: "dragons throw fireballs less often",
+};
+const BALL_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of all its fire a full one takes.",
+    more: "a fireball leaves less fire for the breath",
+};
+const BALL_FEEDS: About = About {
+    unit: "PerSecond",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of all its fire it takes to hold a full one.",
+    more: "one can wait less long with a full fireball between the jaws",
+};
+const BALL_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 5.0,
+    most: 300.0,
+    whole: false,
+    short: true,
+    help: "How fast it leaves the jaws. The speed of the dragon comes on top of that.",
+    more: "fireballs arrive sooner and fly flatter",
+};
+const BALL_LASTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long until it bursts in the air.",
+    more: "fireballs fly farther",
+};
+const BALL_LEAVES: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How far it gets into the leaves of a tree.",
+    more: "fireballs get deeper into the woods",
+};
+const BALL_DAMAGE: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "What a full one does to whoever it hits. Half of one does half of that.",
+    more: "fireballs hurt more",
+};
+const HEAT_STANDS: About = About {
+    unit: "KilojoulesPerSquareMetre",
+    least: 1.0,
+    most: 10000.0,
+    whole: false,
+    short: true,
+    help: "How much heat does nothing to an adult. Small ones have a thinner skin.",
+    more: "only those who are closer to a burst are hurt",
+};
+const HEAT_HURTS: About = About {
+    unit: "Health",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "What each kilojoule on a square metre above that does.",
+    more: "the heat of a burst hurts more",
+};
+const HEAT_KINDLES: About = About {
+    unit: "KilojoulesPerSquareMetre",
+    least: 10.0,
+    most: 10000.0,
+    whole: false,
+    short: true,
+    help: "How much heat lights grass. Tests say 130 to 300.",
+    more: "a burst lights less land",
 };
 const LEVEL_SPEED: About = About {
     unit: "Speeds",
@@ -7717,6 +8125,132 @@ const WALK_HALTS: About = About {
     help: "How hard it can stop in front of a rock.",
     more: "dragons stop shorter in front of rocks",
 };
+const GRAB_REACH: About = About {
+    unit: "Sizes",
+    least: 0.1,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How far it is in the air, from its chest to the skin of the other one, when it takes hold.",
+    more: "dragons grab others from farther away in the air",
+};
+const GRAB_LEAP: About = About {
+    unit: "Sizes",
+    least: 0.1,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "The same on the ground, where it leaps at the other one.",
+    more: "dragons grab others from farther away on the ground",
+};
+const GRAB_SHOWS: About = About {
+    unit: "Sizes",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How close another one has to be for the key to be for that one.",
+    more: "the key is for another dragon from farther away",
+};
+const GRAB_LEAST: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of its strength it needs to take hold.",
+    more: "tired dragons can not grab anybody",
+};
+const CLING_DRAINS: About = About {
+    unit: "PerSecond",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much of its strength it costs to hang on the back of the other one. More, if that one is heavier.",
+    more: "dragons hang on for less long",
+};
+const CLING_AGAIN: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it waits from one bite from behind to the next. With nothing, they come as fast as jaws move.",
+    more: "dragons bite less often from behind",
+};
+const CLING_HARM: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much each of those does, compared with another bite.",
+    more: "bites from behind hurt more",
+};
+const CLING_TEARS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much strength it costs the one on its back when somebody throws itself aside.",
+    more: "throwing itself aside helps the one who is held from behind more",
+};
+const WRESTLES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long two that face each other hold on, until they come apart by themselves.",
+    more: "dragons hold each other face to face for longer",
+};
+const WRESTLE_TEARS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of a hold face to face tears when one of them throws itself aside.",
+    more: "throwing itself aside ends a hold face to face sooner",
+};
+const GRAB_RESTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long after a hold until it can take hold again.",
+    more: "dragons can grab others less often",
+};
+const GRAB_SPARES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long nobody can take hold of the one who got free.",
+    more: "whoever got free is safe for longer",
+};
+const CARRY_SLOWS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How fast it still is with one of its own weight on its back.",
+    more: "a dragon stays faster with another one on its back",
+};
+const CARRY_SINKS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast it sinks under one of its own weight.",
+    more: "a dragon sinks faster with another one on its back",
+};
 const WEIGHT_COUNTS: About = About {
     unit: "Factor",
     least: 0.0,
@@ -8411,6 +8945,60 @@ const THREAT_ANGLE: About = About {
     short: true,
     help: "How far beside it that one may point.",
     more: "opponents also expect bites that aim beside them",
+};
+const GRABS_BEHIND: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How many of the chances to grab the other one from behind it takes.",
+    more: "opponents hang on backs more often",
+};
+const GRABS_FRONT: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How many of the chances to grab the other one from the front it takes.",
+    more: "opponents wrestle face to face more often",
+};
+const GRABS_WITH: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of its strength it wants to have for that.",
+    more: "opponents only grab others while they are fresh",
+};
+const DROPS_BELOW: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "With less strength than this it lets go.",
+    more: "opponents let go of a back earlier",
+};
+const NERVE_ABOVE: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "So low above the ground it lets go in a fast fall.",
+    more: "opponents let go higher above the ground",
+};
+const JERKS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long it waits from one try to get free to the next one.",
+    more: "opponents need longer to get free",
 };
 const FLEES_BELOW: About = About {
     unit: "Share",
@@ -10031,6 +10619,96 @@ const CATCH_SECONDS: About = About {
     short: true,
     help: "How long it stays there after a catch, for one of the size of the model.",
     more: "the camera stays at the side for longer after a catch",
+};
+const OVER_THROWS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 0.6,
+    whole: false,
+    short: true,
+    help: "How far above the middle of the picture a ball of fire goes, or the drawn back head of the own dragon would hide that place.",
+    more: "a ball of fire goes higher above the middle of the picture",
+};
+const OVER_FOE: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 0.6,
+    whole: false,
+    short: true,
+    help: "How far above the middle of the picture the opponent is while the player looks at that one, or the back of the own dragon would hide it.",
+    more: "the opponent is higher in the picture",
+};
+const BESIDE_RIDER: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "How far it goes to the side while the dragon hangs on the back of another one, or its own back would hide all of that.",
+    more: "the camera shows a dragon more from the side that hangs on the back of another one",
+};
+const BESIDE_WRESTLERS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "How far it goes to the side while two wrestle on the ground.",
+    more: "the camera shows two that wrestle on the ground more from the side",
+};
+const RIDER_BACKS_OFF: About = About {
+    unit: "Sizes",
+    least: -5.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much farther away the camera is while the dragon hangs on the back of another one in the air. Below 0 it is closer.",
+    more: "the camera is farther away while the dragon hangs on somebody in the air",
+};
+const HOLD_BACKS_OFF: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much farther away the camera is while two hold each other in the air, or another one hangs on the back of the dragon.",
+    more: "the camera is farther away in all other holds in the air",
+};
+const GROUND_HOLD_BACKS_OFF: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much farther away the camera is while two hold each other on the ground.",
+    more: "the camera is farther away while two hold each other on the ground",
+};
+const BIGGER_BACKS_OFF: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 2.0,
+    whole: false,
+    short: true,
+    help: "How much farther away all of that is for a bigger opponent, as a power of how much bigger that one is.",
+    more: "the camera is farther away while the dragon and a much bigger one hold each other",
+};
+const BETWEEN_HOLDERS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far it goes from the dragon to the one that it holds, or that holds it.",
+    more: "the camera looks more at the other one while two hold each other",
+};
+const HOLD_COMES: About = About {
+    unit: "PerSecond",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How quickly it goes there when two take hold of each other.",
+    more: "the camera shows both sooner when they take hold of each other",
 };
 const HIT_TURNS: About = About {
     unit: "Radians",

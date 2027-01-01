@@ -1,5 +1,6 @@
-# Build output. It normally goes to the folder in .cargo/config.toml.
+# Build output, and the setting that puts it somewhere else on this PC.
 /target/
+/.cargo/local.toml
 
 # What Python keeps for itself.
 /ontology/.venv/
@@ -34,6 +35,11 @@ __pycache__/
 /art/dragon/textures/
 /art/dragon/renders/*
 !/art/dragon/renders/dragon_family.png
+/art/deer/hookhorn_deer_lod0.glb
+/art/deer/hookhorn_deer_lod1.glb
+/art/deer/hookhorn_deer_lod2.glb
+/art/deer/hookhorn_deer_lod3.glb
+/art/deer/hookhorn_deer_source.blend
 /art/sheep/Sheep.blend
 /art/sheep/Sheep.glb
 /art/sheep/SheepLamb.glb

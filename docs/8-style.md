@@ -64,8 +64,10 @@ Numbers to tune go into the [ontology](1-architecture.md#the-ontology), and F8 c
 - **The world tells it first.** If a pose, a sound or the light can say it, leave out the bar or the number. So there is no compass, and no display of speed or height.
 - **Show it when it matters, then let it go.** Things fade in and out within a second or two.
 - **Ember & Sky** stays at the bottom while the player controls the dragon. It has eight slots, four on each half. Dodge, fire breath, bite, roar and fireball each have a painting. Three slots are still empty. A slot is 60 pixels wide. Each slot always shows its key at full brightness, even when empty. A slot is dim if its ability can't work now, fills up while it rests, and has an amber edge if it is worth it right here. Above them, shared fire charge fills an orange bar and stamina fills a green one. Food and water sit on either side as dials without numbers. The free camera hides the whole row.
+- **A fireball fills its slot** while it is charged, and the slot gets an amber edge when it is full. After the throw it fills up again until the next one can begin.
+- **No crosshair, but for a fireball.** Only while one is charged, an open ring shows where it will burst, dots show its way there, and a small circle shows where to aim at somebody who moves. Ring and circle turn amber when it will hit. After the throw all of that is gone.
 - **Keep the middle free.** Contextual hints appear above the hotbar for a few seconds. A place name may be large, for a few seconds.
-- **What belongs to a thing is at that thing.** A flock of sheep has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera. The same key stands on the water where a thirsty dragon could drink, and goes away while it does.
+- **What belongs to a thing is at that thing.** A flock of sheep or a herd of deer has a small symbol above it in the world. When the dragon is close enough and the player looks at a sheep, the symbol goes there and turns into the key, which is amber while the dragon goes for it. It shows only near the flock, never through hills, and never with the free camera. The same key stands on the water where a thirsty dragon could drink, and goes away while it does.
 - **Nobody has to search for an opponent.** An amber arrow at the edge points to one outside of the picture, and a small one hangs above it while it is far away.
 - **Health appears in a fight or while hurt.** A heart on a shield marks ten red scales above the hotbar. Each holds 10 health and can fill partway. Below 30 health the red brightens. What a hit took stays amber for a moment. The opponent has a thin line above them.
 - **Keep panels small.** Behind a key or a short name, a dark plate helps it stand out. Other text has a soft shadow.
@@ -100,7 +102,7 @@ The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not e
 | Objects up to the size of a boulder | 25,000 | 5 | | One set of 1024, or the shared rock |
 
 - The limits for dragons, sheep and boulders follow from the ones we have. Those for small animals are a first proposal.
-- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model. The trout came with its own.
+- `tools sheep` and `tools dragon` make the simpler levels of an animal by themselves, from the full model. The trout and the deer came with their own.
 - Each level has about a quarter of the triangles of the one before, and the same outline and colours.
 - At most 4 bones for each vertex. As few materials as possible, one for most animals.
 

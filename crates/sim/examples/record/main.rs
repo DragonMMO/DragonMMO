@@ -48,8 +48,8 @@ fn print(part: &impl Serialize) -> u64 {
 
 /// The line of a tick. It names every part of a snapshot, so whoever adds one has to add it here.
 fn line(now: &Snapshot, drops: &[Vec<u8>]) -> String {
-    let Snapshot { tick, hour, time, dragons, sheep, trout, lit } = now;
-    let prints = [print(dragons), print(sheep), print(trout), print(lit), fingerprint(&drops.concat())];
+    let Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit } = now;
+    let prints = [print(dragons), print(sheep), print(trout), print(balls), print(blasts), print(lit), fingerprint(&drops.concat())];
     prints.iter().fold(format!("{tick} {hour:?} {time:?}"), |line, print| format!("{line} {print:016x}"))
 }
 

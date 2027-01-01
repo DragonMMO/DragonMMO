@@ -39,9 +39,9 @@ Before there can be a server, this has to change:
 ## From a key to a picture
 
 1. The client turns mouse and keys into a wish (`Steer`) and sends it as a command.
-2. 60 times a second, the simulation follows the commands, moves every dragon, sheep and trout and publishes a snapshot.
+2. 60 times a second, the simulation follows the commands, moves every dragon, sheep, deer and trout and publishes a snapshot.
 3. For each picture, the client blends the last two snapshots. `rig` turns poses into bones, the camera follows, and sound listens.
-4. `render` gets a `Frame` with camera, hour, weather, dragons, sheep, trout and text, and draws it.
+4. `render` gets a `Frame` with camera, hour, weather, dragons, sheep, deer, trout and text, and draws it.
 
 ## Crates
 
@@ -50,7 +50,7 @@ Before there can be a server, this has to change:
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
 | `defs` | The types of all definitions, generated from the [ontology](#the-ontology), and the reader of their numbers | nothing of ours |
 | `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core`, `defs` |
-| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep, and lets trout swim | `core`, `defs`, `flight`, `protocol`, `world` |
+| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep and deer, and lets trout swim | `core`, `defs`, `flight`, `protocol`, `world` |
 | `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `world` |
 | `world` | Terrain tiles, weather, content file formats | `core`, `defs` |
 | `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `defs`, `flight`, `protocol`, `world` |
@@ -155,4 +155,4 @@ wgpu ships breaking releases every three to five months. We upgrade between mile
 
 ## Practical note
 
-Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. The variable `CARGO_TARGET_DIR` puts it somewhere else.
+Keep the repository, or at least Cargo's `target` folder, outside any cloud-synced folder such as OneDrive. Build output is many gigabytes of constantly changing files, and syncing it slows builds and can lock files. [.cargo/config.toml](../.cargo/config.toml) says how to put it somewhere else.

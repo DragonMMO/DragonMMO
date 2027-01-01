@@ -20,7 +20,7 @@ What makes it this game. Change these only on purpose.
    - A check: No system that moves dragons knows the weather. (`check_air_moves_nobody`)
    - A test: `crates/sim/tests/headless.rs::no_wind_carries_a_dragon`.
 6. **Every flock has a pasture of its own, on dry land that sheep can walk on.**
-   - A check: Each pasture is on the map, has sheep, and is apart from all others. (`check_pastures`)
+   - A check: Each pasture is on the map, has sheep or deer, and is apart from all others. (`check_pastures`)
    - A test: `crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture`.
 7. **Height is speed. A dive is the fastest way to move, and strength makes it faster still.**
    - A shape: Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn. Whoever slows down begins to sink before it sinks fully. (`FlightSpeedsRule`)

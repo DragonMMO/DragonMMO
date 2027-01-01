@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use dragon_core::{EntityId, PlayerId, lerp};
 use glam::{DVec3, Vec2, Vec3};
-use protocol::{Dragon, Snapshot};
+use protocol::{Blast, Dragon, Snapshot};
 use world::island::Island;
 use world::trunks::Trunks;
 
@@ -63,9 +63,19 @@ pub const PLAIN: SoundMix =
 
 #[derive(Clone, Copy, Debug)]
 enum Source {
-    Dragon { id: EntityId, at: DVec3, offset: Vec3, size: f32 },
+    Dragon {
+        id: EntityId,
+        at: DVec3,
+        offset: Vec3,
+        size: f32,
+    },
     Place(DVec3),
-    Sheep { at: DVec3, call: bool },
+    /// Where a ball of fire bursts, and how large that one was. The whole valley hears it.
+    Burst(DVec3, f32),
+    Sheep {
+        at: DVec3,
+        call: bool,
+    },
     Trout(DVec3),
     Interface,
 }
@@ -144,6 +154,7 @@ impl Listener {
         let (at, near, far) = match source {
             Source::Interface => return (1.0, 0.0),
             Source::Place(at) => (at, 30.0, 210.0),
+            Source::Burst(at, size) => (at, 42.0 * size, 520.0 * size),
             Source::Sheep { at, call: true } => (at, 17.0, 150.0),
             Source::Sheep { at, call: false } => (at, 4.0, 38.0),
             Source::Trout(at) => (at, 4.0, trout::FAR),
@@ -201,12 +212,16 @@ pub struct Sounds {
     shoal: trout::Shoal,
     bird: f64,
     cut: u32,
+    /// Where one listened from last, and bursts that nobody heard yet, with the time when that changes.
+    ear: Option<DVec3>,
+    bursts: Vec<(f64, Blast)>,
 }
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>, opens_at: f32) -> Self {
         let (flock, shoal) = (sheep::Flock::default(), trout::Shoal::default());
-        Self { trunks, opens_at, tracks: HashMap::new(), events: Events::new(), flock, shoal, bird: 7.5, cut: 0 }
+        let (tracks, events) = (HashMap::new(), Events::new());
+        Self { trunks, opens_at, tracks, events, flock, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
     }
 
     /// Goes on with another number.
@@ -233,6 +248,7 @@ impl Sounds {
         self.bird = time + 4.0 + 7.0 * f64::from(self.events.random());
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
+        self.bursts.clear();
         self.flock = sheep::Flock::default();
         self.shoal = trout::Shoal::default();
     }
@@ -258,6 +274,7 @@ impl Sounds {
             track.meal(&mut self.events, old, dragon, now);
             track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, now.time);
         }
+        self.balls(before, now, me);
     }
 
     pub fn call(&mut self, dragon: &Dragon, time: f64) {

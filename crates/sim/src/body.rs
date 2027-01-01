@@ -11,6 +11,7 @@ use world::island::Island;
 use crate::Id;
 use crate::breath::Jet;
 use crate::components::{BreathReserve, Fighter, Hunt, Intent, Needs, Thirst};
+use crate::grapple::Grip;
 
 /// All joints of a body are solved together, so this stays in one piece.
 #[derive(Component, Clone, Debug, Serialize, Deserialize)]
@@ -23,14 +24,14 @@ pub(crate) struct Body {
 }
 
 /// All that a new dragon has, but for whoever controls it.
-pub(crate) type NewDragonBundle = (Id, Intent, Body, BreathReserve, Jet, Hunt, Needs, Thirst, Fighter);
+pub(crate) type NewDragonBundle = (Id, Intent, Body, BreathReserve, Jet, Hunt, Needs, Thirst, Fighter, Grip);
 
 /// A dragon that wants nothing yet.
 pub(crate) fn hatched(id: Id, diet: &Diet, anatomy: Anatomy, dragon: Dragon) -> NewDragonBundle {
     let body = Body { anatomy, dragon, style: Style::default() };
     let own = (BreathReserve::full(), Jet::default(), Hunt::default(), Needs::new(diet), Thirst::default(), Fighter::new());
     let (breath, jet, hunt, needs, thirst, fighter) = own;
-    (id, Intent::default(), body, breath, jet, hunt, needs, thirst, fighter)
+    (id, Intent::default(), body, breath, jet, hunt, needs, thirst, fighter, Grip::default())
 }
 
 /// What a save keeps of it.

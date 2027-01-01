@@ -1,4 +1,4 @@
-19
+26
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }
@@ -7,7 +7,8 @@ DragonEntity.Jet { crate::breath::Jet }
 DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
 DragonEntity.Needs { fed: f32, water: f32 }
 DragonEntity.Thirst { drinkMotion: flight::Drink, spot: Option<dragon_core::glam::DVec3>, drinks: bool, looksAgain: f32 }
-DragonEntity.Fighter { bite: bool, tapped: bool, dodge: Option<dragon_core::glam::Vec3>, life: f32, beaten: bool, foe: Option<dragon_core::EntityId>, calm: f32, burnsFor: f32, scorches: f32, calls: u32, blow: Option<protocol::combat::Blow> }
+DragonEntity.Fighter { bite: bool, tapped: bool, dodge: Option<dragon_core::glam::Vec3>, charges: bool, throwsAt: Option<dragon_core::glam::DVec3>, life: f32, beaten: bool, foe: Option<dragon_core::EntityId>, calm: f32, burnsFor: f32, scorches: f32, calls: u32, blow: Option<protocol::combat::Blow> }
+DragonEntity.Grip { crate::grapple::Grip }
 maybe DragonEntity.Pilot { crate::Pilot }
 maybe DragonEntity.Rival { crate::minds::Rival }
 SheepEntity.Id { crate::Id }
@@ -22,4 +23,5 @@ TroutEntity.Id { crate::Id }
 TroutEntity.Swimmer { shoal: u32, fishLength: f32, fishPosition: dragon_core::glam::DVec3, fishYaw: f32, fishSpin: f32, fishPitch: f32, fishPace: f32, fishClimb: f32, fishDoing: protocol::trout::Doing, fishLeft: f32, fishGoal: dragon_core::glam::DVec2, fishWay: f32, fishWish: f32, fishHeight: f64, fishLikes: f32, fishLevel: f32, fishJump: f32, fishAir: bool, fishDanger: dragon_core::glam::DVec2, fishSaw: bool, fishUsed: f32, fishTired: f32, fishDraws: u32 }
 Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>, warm: std::collections::BTreeMap<u32, f32> }
 Clock { tick: u64, hour: f64 }
+Fireballs { balls: Vec<crate::fireball::Ball>, blasts: Vec<crate::fireball::Blast> }
 NextId { next: u64 }

@@ -420,6 +420,47 @@ fn it_eats_while_it_flies_and_walks() {
     }
 }
 
+/// The jaws close on the prey again and again, and it only gets deeper while they are open.
+#[test]
+fn prey_moves_only_while_the_jaws_are_open() {
+    for share in SHARES {
+        for prey in [20.0, 70.0, 110.0] {
+            let mut hunt = Hunt::new(share, None);
+            hunt.dragon.grasp.take(Limb::Jaws, prey / hunt.anatomy.mass);
+            hunt.held = Some(Limb::Jaws);
+            for _ in 0..hunt.ticks(1.0) {
+                hunt.tick(Steer { aim: NORTH, ..Default::default() }, false);
+            }
+            let rest = hunt.dragon.grasp.gape;
+            let (mut bites, mut opens, mut turn, mut before, mut was) = (0, true, 0.0f32, 0.0, rest);
+            for tick in 0.. {
+                hunt.dragon.grasp.eat(&hunt.anatomy);
+                hunt.tick(Steer { aim: NORTH, ..Default::default() }, false);
+                let (gape, [_, gone]) = (hunt.dragon.grasp.gape, hunt.dragon.grasp.swallowed(&hunt.anatomy));
+                assert!(tick < 360 && gone >= before, "{:.0} kg, {prey} kg", hunt.anatomy.mass);
+                // The jaws are quick, but never jump.
+                assert!((gape - was).abs() < 0.2, "{:.0} kg, {prey} kg: from {was:.2} to {gape:.2}", hunt.anatomy.mass);
+                // The very end of it is behind the teeth.
+                if gone > before + 1e-4 && gone < 0.9 {
+                    assert!(gape > 0.71 * rest, "{:.0} kg, {prey} kg slides through teeth, {gape:.2} open", hunt.anatomy.mass);
+                }
+                // `turn` is how far they were open when they last began to open or to close.
+                turn = if opens { turn.max(gape) } else { turn.min(gape) };
+                if (gape - turn).abs() > 0.12 {
+                    bites += usize::from(opens && hunt.dragon.grasp.gulp == 0.0);
+                    (opens, turn) = (!opens, gape);
+                }
+                (before, was) = (gone, gape);
+                if gone >= 1.0 {
+                    break;
+                }
+            }
+            println!("{:.0} kg bites {prey} kg {bites} times", hunt.anatomy.mass);
+            assert!((2..=5).contains(&bites));
+        }
+    }
+}
+
 #[test]
 fn whoever_does_not_hunt_moves_as_always() {
     for share in SHARES {

@@ -26,6 +26,14 @@
       "runsFaster": 0.94
     },
     {
+      "@id": "dragon:SheepKind_Deer", "@type": "dragon:SheepKind",
+      "summary": "A little larger than a sheep, and more of a meal. Deer live in small herds of their own.",
+      "kind": "Deer",
+      "sheepMass": 110.0,
+      "walksFaster": 1.0,
+      "runsFaster": 1.0
+    },
+    {
       "@id": "dragon:Flock_Plateau", "@type": "dragon:Flock",
       "summary": "Beside the plateau where a new dragon begins.",
       "pastureEast": -1000.0,
@@ -74,6 +82,83 @@
       "rams": 1,
       "ewes": 8,
       "lambs": 4
+    },
+    {
+      "@id": "dragon:Flock_Clearing", "@type": "dragon:Flock",
+      "summary": "Deer in a clearing on the plateau.",
+      "pastureEast": -1520.0,
+      "pastureSouth": 1120.0,
+      "roamMetres": 45.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 5
+    },
+    {
+      "@id": "dragon:Flock_SouthWoods", "@type": "dragon:Flock",
+      "summary": "Deer in the wooded south of the tableland.",
+      "pastureEast": -1120.0,
+      "pastureSouth": 2720.0,
+      "roamMetres": 45.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 4
+    },
+    {
+      "@id": "dragon:Flock_LakeWoods", "@type": "dragon:Flock",
+      "summary": "Deer in the woods between the lake and the meadow.",
+      "pastureEast": 560.0,
+      "pastureSouth": 1040.0,
+      "roamMetres": 40.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 5
+    },
+    {
+      "@id": "dragon:Flock_BehindBeach", "@type": "dragon:Flock",
+      "summary": "Deer behind the beach.",
+      "pastureEast": 1760.0,
+      "pastureSouth": 1520.0,
+      "roamMetres": 45.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 4
+    },
+    {
+      "@id": "dragon:Flock_EasternWoods", "@type": "dragon:Flock",
+      "summary": "Deer in the eastern woods.",
+      "pastureEast": 2640.0,
+      "pastureSouth": -160.0,
+      "roamMetres": 40.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 6
+    },
+    {
+      "@id": "dragon:Flock_North", "@type": "dragon:Flock",
+      "summary": "Deer in the north.",
+      "pastureEast": 1200.0,
+      "pastureSouth": -2080.0,
+      "roamMetres": 45.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 4
+    },
+    {
+      "@id": "dragon:Flock_SouthOfNest", "@type": "dragon:Flock",
+      "summary": "Deer on low ground south of the nest.",
+      "pastureEast": -2800.0,
+      "pastureSouth": -800.0,
+      "roamMetres": 35.0,
+      "rams": 0,
+      "ewes": 0,
+      "lambs": 0,
+      "deer": 4
     },
     {
       "@id": "dragon:TheSheepLife", "@type": "dragon:SheepLife",

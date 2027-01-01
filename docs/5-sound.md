@@ -8,7 +8,9 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 |---|---|
 | R | Call. The jaw follows the call, and nearby birds go quiet for a few seconds. Allow 5.5 seconds between calls. This is a local effect with no gameplay cost. |
 | Hold E with a sheep | Listen for a crunch as the jaws close on each bite and a deep gulp as the meal slides down the throat. A hatchling needs more bites than an adult. |
+| Hold E close to a dragon | Listen for the blow as claws take hold, and for each jerk of whoever wants to get free. All of that is borrowed from collisions and wingbeats, only deeper. Sounds of its own are still missing. |
 | Right mouse button | Hold for fire. Listen for the first rush at the mouth and the crackling farther away after you let go. |
+| 1 | Hold it to charge a fireball, and let go. Listen for the breath that the dragon draws, the crackle that gets higher and louder until a flare says that the ball is full, the rush as it leaves, and a deep burst that carries across the valley. Far away, you see it before you hear it. |
 | [ and ] | Change the dragon's age. Compare the weight of its steps and the pitch of its breathing. The youngest dragons have their own calls. |
 | T and G | Change the hour, and compare the beach, the lake and the meadow. Listen for the night chorus beside fresh water. |
 | P | Leave the dragon with the free camera. Turn to place it in one ear, put a ridge between you and it, or take the camera underwater. |
@@ -24,8 +26,9 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 - **Flight.** The shoulder angles drive downstrokes and recovery strokes. Opening and folding the wings, pulling out of a dive and sweeping close to rock or trees have separate sounds. The rush over the wings changes with speed, bank and load.
 - **Contact.** Each paw samples the material under it. The eight sounds are turf, leaf litter, mud, gravel, sand, stone, bare earth and shallow water. Each has five variations. A landing combines one impact with the surface. A collision layers a strike or branches, the weight of the body, the surface and a grunt, all by how hard it is, and what slides over the land can be heard all along. Swimming follows the paddle stroke, with a wake that grows with speed.
 - **Voice.** Breathing follows the same phase that moves the chest. Exertion and the remaining burst reserve change the breathing. A call leaves a pause before the next breath.
-- **Fire.** Ignition follows the first burning drops. A tap too short to light stays silent. The jet follows the mouth and changes with pressure and body size. As the last drops burn away, the crackle travels with them.
+- **Fire.** Ignition follows the first burning drops. A tap too short to light stays silent. The jet follows the mouth and changes with pressure and body size. As the last drops burn away, the crackle travels with them. A dragon that catches fire does so with a deep blow and a cry of pain, and crackles until it is out. A fireball begins with a sharp breath in. While it grows, its crackle gets louder and higher, and a small flare says when it is full. It roars on its way, higher while it comes and lower as it flies away. Sound goes 343 m in a second, so a burst is heard as much later as it is far away. It layers a deep ignition with the weight of a landing and with what it hit: earth, branches or water. These are the recordings of other things, played lower, until it has its own.
 - **Sheep.** The client listens to nearby sheep in the snapshot. Rams call lower than ewes, and lambs have their own calls. Fleeing brings louder, more frequent calls. Up close you hear bites of grass and the hooves of up to three moving sheep.
+- **Deer.** They graze and run with the sounds of the sheep, a little deeper. They have no calls of their own yet.
 - **Trout.** Within four metres underwater you hear the flick of a swimming trout's tail. A shoal shares a short pause between strokes. At the surface a feeding trout makes a small plip. A jump starts with a sharp spray and ends with a deeper splash. Smaller fish sound lighter and higher.
 - **Place.** The camera hears direction and distance. In chase view, the ground and water sounds stay near the body. Wind exposure, tree cover, sunlight and nearby shorelines shape the ambience. The nest and steep walls reflect sound. The underwater mix muffles the world while leaving interface cues clear.
 
@@ -33,7 +36,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 
 The six gains in `sound.jsonld` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. The build of the ontology refuses a gain outside of this range. Restart to hear changes to the FLAC files themselves.
 
-The `island` gain includes sheep and trout. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
+The `island` gain includes sheep, deer and trout. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
 
 [The sound bank](../crates/client/src/sound/bank.rs) lists 18 looping layers and 141 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 27 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
 

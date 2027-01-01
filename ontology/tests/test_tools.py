@@ -84,12 +84,20 @@ def test_a_build_that_fails_puts_the_numbers_back(copy: Copy, monkeypatch: pytes
     assert seen == [True, True] and needs.read_bytes() == before
 
 
-def test_cargo_builds_in_one_place(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cargo_builds_in_one_place(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    monkeypatch.setattr(cli, "ROOT", root)
     for said, wanted in (("", "target"), ("build/here", "build/here"), ("../beside", "../beside")):
         monkeypatch.setenv("CARGO_TARGET_DIR", said)
-        assert cli.target() == (ROOT / wanted).resolve()
+        assert cli.target() == (root / wanted).resolve()
     monkeypatch.delenv("CARGO_TARGET_DIR")
-    assert cli.target() == ROOT / "target"
+    assert cli.target() == root / "target"
+    # This PC has its own place for that, and the variable still counts more.
+    (root / ".cargo").mkdir()
+    (root / ".cargo/local.toml").write_text('[build]\ntarget-dir = "../own"\n', encoding="utf-8")
+    assert cli.target() == (root / "../own").resolve()
+    monkeypatch.setenv("CARGO_TARGET_DIR", "said")
+    assert cli.target() == root / "said"
 
 
 def test_a_file_that_the_panel_did_not_write_is_refused(copy: Copy) -> None:

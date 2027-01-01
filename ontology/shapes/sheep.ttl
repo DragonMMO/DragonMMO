@@ -5,7 +5,7 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Sheep: the flocks, how they live, and what fire and dragons do to them.
+# Sheep and deer: their flocks, how they live, and what fire and dragons do to them.
 
 dragon:SheepKindShape a sh:NodeShape ;
     sh:targetClass dragon:SheepKind ;
@@ -27,7 +27,8 @@ dragon:FlockShape a sh:NodeShape ;
     sh:property [ sh:path dragon:roamMetres ; sh:datatype xsd:double ; sh:minInclusive 5.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:rams ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:ewes ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:lambs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:lambs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:deer ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] .
 
 dragon:SheepLifeShape a sh:NodeShape ;
     sh:targetClass dragon:SheepLife ;

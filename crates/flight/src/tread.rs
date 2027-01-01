@@ -243,7 +243,7 @@ impl Tread {
         // In a springy trot it is highest between two pairs of feet. The legs give, so it is told early.
         let springs = manner.springs * (2.0 * round + 1.74).cos() * legs.gait.min(1.0) * (1.0 - gallop);
         let leaps = 0.075 * (round - TAU * GATHERED).cos() * gallop;
-        let low = 0.05 * legs.gait * 0.5 + 0.30 * legs.crouch;
+        let low = 0.05 * legs.gait * 0.5 + 0.30 * legs.crouch + 0.24 * dragon.grapple.burden * (1.0 - legs.crouch);
         anatomy.stand * (1.0 - low) + anatomy.size * ((walks + springs + leaps) * self.steps - 1.25 * self.nose(dragon).sin())
     }
 

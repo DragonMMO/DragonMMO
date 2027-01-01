@@ -10,6 +10,7 @@ use crate::anatomy::{
 };
 use crate::crash::{Crash, DRAGS, THROWS, TIPS, Tips, Touch};
 use crate::drink::Sip;
+use crate::grapple::Grapple;
 use crate::grasp::Grasp;
 use crate::legs::{Floor, LEAP, Legs, Way, level};
 use crate::pilot::unit;
@@ -189,6 +190,8 @@ pub struct Dragon {
     pub grasp: Grasp,
     /// What it does in a fight, and what that does to it.
     pub fight: Fight,
+    /// Whom it holds on to, and who holds on to it.
+    pub grapple: Grapple,
     /// What it remembers while it flies on key poses.
     pub(crate) soar: Option<Box<Soar>>,
     /// The same on the ground.
@@ -281,6 +284,7 @@ impl Dragon {
             crash: Crash::default(),
             grasp: Grasp::default(),
             fight: Fight::default(),
+            grapple: Grapple::default(),
             soar: None,
             tread: None,
         }
@@ -481,6 +485,7 @@ impl Dragon {
                 let before = [0, 1].map(|leg| self.legs.feet[leg]);
                 self.legs.hang(anatomy, places, self.position, out, dt);
                 self.paws(anatomy, places, &before, dt);
+                self.stretches(anatomy, places, dt);
                 // Its chest may hang over an edge when it wants to land.
                 let low = !slides && (goal.land || (moment.above * anatomy.span < 4.0 * size && !self.skims(anatomy)));
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {
@@ -1024,6 +1029,7 @@ impl Dragon {
             aim[TAIL + 2 * part] = up + hop + [0.10, 0.10, 0.06, 0.04][part] * flies + 0.06 * gait.crouch;
             aim[TAIL + 2 * part + 1] = side + sway + turning * 0.16;
         }
+        self.writhes(anatomy, &mut aim);
         aim
     }
 

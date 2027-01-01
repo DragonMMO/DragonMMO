@@ -48,6 +48,9 @@ mod sound;
 #[path = "../src/symbols.rs"]
 mod symbols;
 #[allow(unused)]
+#[path = "../src/throw.rs"]
+mod throw;
+#[allow(unused)]
 #[path = "../src/tuning.rs"]
 mod tuning;
 
@@ -74,6 +77,7 @@ use hotbar::Hotbar;
 use keys::{Button, Dodge, Held, Keys, Tap, Wish};
 use marks::Marks;
 use pools::Pools;
+use throw::{Aim, Sees};
 use tuning::{AbilityName, Action};
 
 const SIZE: [f32; 2] = [1600.0, 900.0];
@@ -89,6 +93,9 @@ struct Program {
     held: Held,
     tap: Tap,
     dodge: Dodge,
+    /// Whether the key for a ball of fire is down, and where that will go.
+    charges: bool,
+    aim: Aim,
     hints: Hints,
     hotbar: Hotbar,
     duel: Duel,
@@ -100,9 +107,11 @@ struct Program {
     /// The keys and buttons that are down.
     down: HashSet<KeyCode>,
     clicks: HashSet<MouseButton>,
-    /// What was last written about dust and rings, which stay the same for a while.
+    /// What was last written about dust, rings and fire, which stay the same for a while.
     dust: String,
     rings: String,
+    balls: String,
+    blazes: String,
 }
 
 impl Program {
@@ -115,6 +124,8 @@ impl Program {
             keys,
             tap: Tap::default(),
             dodge: Dodge::default(),
+            charges: false,
+            aim: Aim::default(),
             hints: Hints::new(&game.defs, &game.numbers),
             hotbar: Hotbar::new(&game.defs),
             duel: Duel::new(game.defs.hint_times),
@@ -127,6 +138,8 @@ impl Program {
             clicks: HashSet::new(),
             dust: String::new(),
             rings: String::new(),
+            balls: String::new(),
+            blazes: String::new(),
             game,
         })
     }
@@ -191,6 +204,7 @@ impl Program {
         match ability {
             AbilityName::Bite => self.game.bite(down),
             AbilityName::Fire => self.game.breathe(down),
+            AbilityName::Fireball => self.charges = down,
             AbilityName::Dodge if down && self.flies => self.dodge.press(),
             AbilityName::Roar if down => self.game.call(),
             _ => {}
@@ -231,6 +245,7 @@ impl Program {
         let held_on = self.tap.follow(&self.game.defs.hotbar_feel, self.carries, short);
         self.wishes(held_on);
 
+        self.game.hurl(self.aim.place().filter(|_| self.charges));
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(short, &shown);
         let me = self.game.me(&shown);
@@ -240,6 +255,7 @@ impl Program {
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, short);
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
+        self.eye.wrestle(me, &shown, short);
         let felt = std::mem::take(&mut self.game.felt);
         felt.iter().for_each(|felt| self.eye.hit(felt.way, felt.hard));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, short);
@@ -249,15 +265,25 @@ impl Program {
         self.hints.follow(me, &shown, self.game.hunts(), short);
         let voice = me.map_or(1.0, |me| self.game.sounds.voice(me.id, shown.time));
         let camera = self.eye.look(&followed, &self.game.scene.island, seconds);
+        if self.eye.free.is_some() {
+            self.aim.free(me);
+        } else {
+            let (over, throws) = (self.eye.over(), self.game.throwing());
+            let sees = me.filter(|_| self.charges).map(|me| Sees { camera: &camera, over, me, shown: &shown, throws });
+            self.aim.follow(sees, short);
+        }
         let target = Target::new(me, foe);
         let aspect = SIZE[0] / SIZE[1];
         self.arrow.follow(&camera, aspect, target, short);
         let near = target.is_some_and(|target| target.far < 40.0);
         let dodge = self.keys.key_of(AbilityName::Dodge);
         self.duel.hint(self.arrow.lost(), foe.is_some() && self.eye.looks_around(), near && self.flies, dodge);
+        self.duel.wrestles(me.and_then(|me| me.fight.clinch), dodge, self.keys.key_of(AbilityName::Bite));
         dragons.extend(self.game.family(short, camera.eye));
         let fires = self.game.fires(&shown, &dragons);
-        let sheep = self.game.sheep(short, &shown, &dragons, camera.eye);
+        self.game.throws(&shown, &dragons);
+        self.game.blaze(&shown, &dragons);
+        let [sheep, deer] = self.game.sheep(short, &shown, &dragons, camera.eye);
         let trout = self.game.trout(short, &shown, camera.eye);
         let heard = sound::written(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
 
@@ -267,6 +293,7 @@ impl Program {
         self.pools.follow(steers, |at| island.hides(camera.eye, at), short);
         let (mut signs, mut words) = self.marks.draw(&camera, SIZE);
         self.pools.draw(&camera, SIZE, &mut signs, &mut words);
+        signs.extend(self.aim.draw(&camera, SIZE));
         let states =
             steers.map(|me| (me, states(&Rules::of(&self.game.defs, &self.game.numbers), &self.keys.slots, me, &shown, held, voice)));
         self.hotbar.follow(states.as_ref(), short);
@@ -288,8 +315,10 @@ impl Program {
         news(out, "rings", &mut self.rings, format!("{:?}", self.game.rings))?;
         let bones = |animals: &[render::Animal]| animals.iter().map(|one| one.bones.len() as f32 + bone(one)).sum::<f32>();
         let drops = fires.iter().map(|fire| fire.drops.len()).sum::<usize>();
-        let all = [bones(&dragons), bones(&sheep), bones(&trout)];
+        let all = [bones(&dragons), bones(&sheep), bones(&deer), bones(&trout)];
         writeln!(out, "  bones {all:?}, {} fires with {drops} drops", fires.len())?;
+        news(out, "balls", &mut self.balls, format!("{:?}", self.game.balls))?;
+        news(out, "blazes", &mut self.blazes, format!("{:?}", self.game.blazes))?;
         Ok(shown)
     }
 }
@@ -312,14 +341,16 @@ const W: KeyCode = KeyCode::KeyW;
 const E: KeyCode = KeyCode::KeyE;
 const LOOK: KeyCode = KeyCode::AltLeft;
 const FIRE: MouseButton = MouseButton::Right;
-const DODGE: MouseButton = MouseButton::Left;
+const BITE: MouseButton = MouseButton::Left;
+const DODGE: KeyCode = KeyCode::KeyQ;
+const BALL: KeyCode = KeyCode::Digit1;
 
 /// Puts the dragon somewhere, and lets go of all keys.
 fn moves(program: &mut Program, mass: f32, hour: f32, to: DVec3) {
     for key in program.down.clone() {
         program.key(key, false);
     }
-    [FIRE, DODGE].into_iter().for_each(|button| program.click(button, false));
+    [FIRE, BITE].into_iter().for_each(|button| program.click(button, false));
     program.send(Command::SetMass(mass));
     program.send(Command::SetHour(hour));
     program.send(Command::Move(to));
@@ -336,9 +367,10 @@ fn hands(program: &mut Program, part: u32) {
     program.key(E, part % 1000 > 300 && part % 1000 < 900);
     program.key(LOOK, (950..1100).contains(&part));
     program.key(KeyCode::KeyR, part % 2400 > 2380);
-    program.key(KeyCode::KeyQ, (1300..1390).contains(&part));
+    program.click(BITE, (1300..1390).contains(&part));
+    program.key(BALL, (2400..2480).contains(&part) || (2750..2900).contains(&part));
     program.click(FIRE, (2000..2250).contains(&part));
-    program.click(DODGE, part % 700 == 650);
+    program.key(DODGE, part % 700 == 650);
     if part % 300 < 60 {
         program.eye.turn(f64::from(part % 7) * 3.0, if part % 600 < 300 { 1.5 } else { -1.5 });
     }
@@ -388,8 +420,10 @@ fn fights(program: &mut Program, shown: &Snapshot, part: u32) {
     program.key(W, part < 1800);
     program.key(KeyCode::ShiftLeft, attacks);
     program.key(KeyCode::KeyD, threat && part > 1200);
-    program.key(KeyCode::KeyQ, attacks && bites);
-    program.click(DODGE, threat && part > 1200 && part % 40 < 5);
+    program.click(BITE, attacks && bites);
+    program.key(BALL, (1900..2050).contains(&part) || (2500..2600).contains(&part));
+    program.key(E, (2650..3300).contains(&part));
+    program.key(DODGE, threat && part > 1200 && part % 40 < 5);
     program.click(FIRE, (1500..1700).contains(&part) || (2300..2400).contains(&part));
     if attacks {
         program.aim(to);

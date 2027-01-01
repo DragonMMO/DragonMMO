@@ -247,6 +247,7 @@ GAME = {
         lambda c: c.set("Flock_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
     ),
     "lambs without an ewe": Case(lambda c: c.set("Flock_Meadow", ewes=0), "has lambs, but no ewe", "check_pastures"),
+    "a herd of nobody": Case(lambda c: c.set("Flock_Clearing", deer=None), "has neither sheep nor deer", "check_pastures"),
     "a system that favours the player": Case(
         lambda c: (c.set("System_Live", onlyWith=["dragon:Pilot"]), c.edit(STATE, USED_BESIDES, "")),
         "onlyWith Pilot, but dragons are all alike to a system",
@@ -328,9 +329,6 @@ GAME = {
         lambda c: c.set("TheWingbeat", moments=[{"at": 0.0, "wings": {}}, {"at": 0.5, "wings": {}}]), "TheWingbeat.moments"
     ),
     "plants that are larger than the largest": Case(lambda c: c.set("Plant_Fern", leastScale=3.0), "leastScale is at most mostScale"),
-    "an ability that promises something": Case(
-        lambda c: c.set("Ability_Fireball", planned=None), "Ability_Fireball does nothing in the client's main.rs", "check_abilities"
-    ),
     "an ability that works and is still planned": Case(
         lambda c: c.set("Ability_Bite", planned="Teeth."), "main.rs already does something for it", "check_abilities"
     ),
@@ -340,10 +338,10 @@ GAME = {
         "check_abilities",
     ),
     "one ability in two slots": Case(
-        lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_Third both hold Bite", "check_abilities"
+        lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_First both hold Bite", "check_abilities"
     ),
     "an ability that nobody can use": Case(
-        lambda c: c.set("HotbarSlot_Third", holds=None), "Ability_Bite is in no slot, so nobody can use it", "check_abilities"
+        lambda c: c.set("HotbarSlot_Third", holds=None), "Ability_Dodge is in no slot, so nobody can use it", "check_abilities"
     ),
     "a slot on a key that does something": Case(
         lambda c: c.set("HotbarSlot_Third", slotKey="KeyE"), "HotbarSlot_Third and KeyBinding_Use both use KeyE", "check_keys"

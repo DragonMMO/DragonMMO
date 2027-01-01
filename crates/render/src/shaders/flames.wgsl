@@ -1,46 +1,8 @@
 //use burnt
 //use heat
-//use air
-//use boxes
-//use jets
-// Flames on land and in trees that burn, the smoke above, and breath, at half the size of the picture. Each
-// box holds the flames of 4 m of land or of one tree, a column of smoke, or a piece of a jet, so only what
-// burns costs anything.
-
-@group(1) @binding(0) var<storage, read> boxes: array<Box>;
-@group(1) @binding(1) var flame_map: texture_2d<f32>;
-@group(1) @binding(2) var noise: texture_3d<f32>;
-@group(1) @binding(3) var depth_map: texture_depth_2d;
-@group(1) @binding(4) var air: texture_3d<f32>;
-@group(1) @binding(5) var<storage, read> ambient: array<vec4f, 9>;
-@group(1) @binding(6) var<storage, read> exposure: vec4f;
-@group(1) @binding(7) var<storage, read> jets: array<End>;
-
-struct Seen {
-    @builtin(position) clip: vec4f,
-    @location(0) @interpolate(flat) which: u32,
-}
-
-/// The six sides of a box, facing inwards, so that it is also there for an eye inside it.
-@vertex
-fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) -> Seen {
-    let side = i / 6u;
-    var corners = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0));
-    var c = corners[i % 6u];
-    if side >= 3u { c = c.yx; }
-    let out = select(0.0, 1.0, side >= 3u);
-    var p = vec3f(out, c);
-    if side % 3u == 1u { p = vec3f(c.y, out, c.x); } else if side % 3u == 2u { p = vec3f(c, out); }
-    let box = boxes[which];
-    return Seen(g.clip * vec4f(from_eye(mix(box.low, box.high, p)), 1.0), which);
-}
-
-struct Flame {
-    // Of a flame, or how brightly smoke is lit.
-    heat: f32,
-    // How much light it stops per metre.
-    thick: f32,
-}
+//use volumes
+// Flames on land and in trees that burn, the smoke above, and breath. Each box holds the flames of 4 m of land or of
+// one tree, a column of smoke, or a piece of a jet, so only what burns costs anything.
 
 const RISES: f32 = 3.4;
 
@@ -197,8 +159,11 @@ fn in_jet(a: End, b: End, p: vec3f) -> Flame {
     // The largest billows end before REACH, or it would cut them off round.
     body -= smoothstep(0.85, REACH, out) * (1.0 + max(body, 0.0));
     deep = body;
-    // Where it ends, it is torn.
-    var there = smoothstep(lumps + 0.3, lumps + 0.5, mix(a.much, b.much, t));
+    // Where it ends, it is torn. Where it ends within one piece, because it lands on something, a cut would show, so there
+    // it gets thin and round.
+    let lands = smoothstep(0.55, 0.95, abs(a.much - b.much));
+    let much = mix(a.much, b.much, t) - out * out * 0.55 * lands;
+    var there = smoothstep(lumps + mix(0.3, 0.0, lands), lumps + mix(0.5, 0.8, lands), much) * mix(1.0, smoothstep(0.0, 0.35, much), lands);
     // In the throat it begins softly, and round.
     if a.age <= 0.0 { there *= smoothstep(0.0, 0.7 * a.size, past - out * out * a.wide); }
     let flame = smoothstep(0.0, 0.20, body);
@@ -239,46 +204,23 @@ fn in_soot(box: Box, p: vec3f) -> Flame {
     return Flame(lit, much * box.b.x * 3.6 / box.a.w);
 }
 
-struct Drawn {
-    // Light, and how much it covers.
-    @location(0) light: vec4f,
-    // How it moved on the screen and how far away it is, both times how much it covers, and that.
-    @location(1) motion: vec4f,
-}
-
 const STEPS: i32 = 72;
 
 @fragment
 fn fragment(seen: Seen) -> Drawn {
     let box = boxes[seen.which];
-    let pixel = min(vec2u(seen.clip.xy) * 2u + drawn_corner(), vec2u(g.size) - 1u);
-    let uv = (vec2f(pixel) + 0.5) / g.size;
-    let depth = textureLoad(depth_map, pixel, 0);
-    let behind = away(uv, max(depth, 1e-7));
-    let way = normalize(behind);
-    let a = from_eye(box.low) / way;
-    let b = from_eye(box.high) / way;
-    let low = min(a, b);
-    let high = max(a, b);
-    var begin = max(max(low.x, max(low.y, low.z)), 0.15);
-    var end = min(min(high.x, min(high.y, high.z)), select(length(behind), 1e6, depth == 0.0));
-    if end <= begin { discard; }
+    var ray = ray_into(seen.clip, box);
+    if ray.end <= ray.begin { discard; }
     let tree = box.page == TREE;
     let smoke = box.page == SMOKE;
     let jet = box.page == JET;
     let soot = box.page == SOOT;
-    var step = max(select(0.12, 0.28, tree), begin * 0.009);
-    if smoke { step = max(1.0, begin * 0.025); }
+    var step = max(select(0.12, 0.28, tree), ray.begin * 0.009);
+    if smoke { step = max(1.0, ray.begin * 0.025); }
     if soot {
-        // Only the ball in the box.
-        let o = g.eye - box.a.xyz;
-        let half = dot(o, way);
-        let under = half * half - dot(o, o) + square(box.a.w * PUFF);
-        if under <= 0.0 { discard; }
-        begin = max(begin, -half - sqrt(under));
-        end = min(end, -half + sqrt(under));
-        if end <= begin { discard; }
-        step = max(box.a.w * 0.30, begin * 0.035);
+        ray = in_round(ray, box.a.xyz, box.a.w * PUFF);
+        if ray.end <= ray.begin { discard; }
+        step = max(box.a.w * 0.30, ray.begin * 0.035);
     }
     var one: End;
     var two: End;
@@ -286,29 +228,13 @@ fn fragment(seen: Seen) -> Drawn {
         one = jets[u32(box.a.x)];
         two = jets[u32(box.a.x) + 1u];
         let wide = max(one.wide, two.wide);
-        // Only what lies between both planes and near the middle.
-        let most = select(0.0, wide * REACH, two.size < 0.0);
-        let ends = vec2f(dot(g.eye - one.at, one.along), dot(two.at - g.eye, two.along) + most);
-        let paces = vec2f(dot(way, one.along), -dot(way, two.along));
-        for (var i = 0; i < 2; i++) {
-            let to = -ends[i] / select(paces[i], 1e-6, abs(paces[i]) < 1e-6);
-            if paces[i] > 0.0 { begin = max(begin, to); } else { end = min(end, to); }
-        }
-        let along = normalize(two.at - one.at + one.along * 1e-3);
-        let o = cross(g.eye - one.at, along);
-        let d = cross(way, along);
-        let across = dot(d, d);
-        let half = dot(o, d);
-        let under = half * half - across * (dot(o, o) - square(wide * REACH));
-        if under <= 0.0 { discard; }
-        begin = max(begin, (-half - sqrt(under)) / max(across, 1e-6));
-        end = min(end, (-half + sqrt(under)) / max(across, 1e-6));
-        if end <= begin { discard; }
-        pixel_shows = begin * 2.0 / g.focal;
-        step = max(wide * 0.10, begin * 0.004);
+        ray = in_piece(ray, one, two, wide * REACH);
+        if ray.end <= ray.begin { discard; }
+        pixel_shows = ray.begin * 2.0 / g.focal;
+        step = max(wide * 0.10, ray.begin * 0.004);
     }
     // Whole steps between both ends, or the place of the last one would show as a pattern.
-    step = (end - begin) / clamp(ceil((end - begin) / step), 1.0, select(f32(STEPS), 40.0, smoke));
+    step = (ray.end - ray.begin) / clamp(ceil((ray.end - ray.begin) / step), 1.0, select(f32(STEPS), 40.0, smoke));
     // Light on smoke: of the sky, the sun, and the fire below.
     let day = (ambient_on(vec3f(0.0, 1.0, 0.0)) / PI * 0.8 + g.light * 0.10) * mix(vec3f(0.27, 0.255, 0.245), vec3f(0.62, 0.62, 0.63), box.b.w)
         // Only fire is too bright for eyes in the dark.
@@ -319,12 +245,12 @@ fn fragment(seen: Seen) -> Drawn {
     let in_puff = vec3f(1.0, 0.30, 0.07) * box.b.y * 1.2;
     // Soot in a jet takes a little of it, too.
     let on_soot = (ambient_on(vec3f(0.0, 1.0, 0.0)) / PI * 0.055 + g.light * 0.003) * f32(jet) / dazzled(exposure.x);
-    var t = begin + step * grain(floor(seen.clip.xy));
+    var t = ray.begin + step * grain(floor(seen.clip.xy));
     var light = vec3f(0.0);
     var left = 1.0;
     var mean = 0.0;
-    for (var i = 0; i < STEPS && t < end && left > 0.02; i++) {
-        let p = g.eye + way * t;
+    for (var i = 0; i < STEPS && t < ray.end && left > 0.02; i++) {
+        let p = g.eye + ray.way * t;
         var flame: Flame;
         var stride = step;
         if tree { flame = in_tree(box, p); } else if smoke { flame = in_smoke(box, p); } else if soot { flame = in_soot(box, p); } else if jet {
@@ -343,13 +269,10 @@ fn fragment(seen: Seen) -> Drawn {
     }
     let covers = 1.0 - left;
     if covers < 0.002 { discard; }
-    let now = way * mean / covers;
     var pace = select(vec3f(0.0, RISES, 0.0), vec3f(g.wind.x * 0.6, SMOKE_RISES, g.wind.y * 0.6), smoke);
     if jet { pace = (one.velocity + two.velocity) * 0.5; }
     if soot { pace = box.c.xyz; }
-    let rose = pace * (g.time - g.last_time);
-    let motion = moved(g.steady * vec4f(now, 1.0), g.before * vec4f(now - rose, 1.0));
     // What stands behind thin smoke would blur if it moved with it.
     let moves = select(select(1.0, smoothstep(0.25, 0.85, covers), jet || soot), 0.12, smoke);
-    return Drawn(vec4f(light, covers), vec4f(motion * covers, mean, covers) * moves);
+    return drawn(ray, light, left, mean, pace, moves);
 }

@@ -4,7 +4,7 @@ use dragon_core::{TICK, lerp, smoothstep};
 use flight::Anatomy;
 use flight::anatomy::{GRAVITY, HATCHLING, SCALE, WING, size_of};
 use glam::{DVec3, Vec3};
-use protocol::combat::Bite;
+use protocol::combat::{Bite, Side};
 use protocol::{Dragon, Limb, Mode, Snapshot};
 use world::island::Island;
 use world::trunks::Trunks;
@@ -13,16 +13,18 @@ use super::{Cue, Events, Play, Source};
 
 /// Seconds until a dragon that called can call again.
 const AGAIN: f64 = 5.5;
+/// The same for a cry of pain.
+const CRIES: f64 = 7.0;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
-struct Body {
+pub(super) struct Body {
     source: Source,
-    rate: f32,
-    gain: f32,
+    pub rate: f32,
+    pub gain: f32,
 }
 
 impl Body {
-    fn new(dragon: &Dragon) -> Self {
+    pub fn new(dragon: &Dragon) -> Self {
         let size = size_of(dragon.mass);
         let young = smoothstep(SCALE, size_of(HATCHLING), size);
         Self {
@@ -32,7 +34,7 @@ impl Body {
         }
     }
 
-    fn at(&self, offset: Vec3) -> Source {
+    pub fn at(&self, offset: Vec3) -> Source {
         let mut source = self.source;
         if let Source::Dragon { offset: here, .. } = &mut source {
             *here = offset;
@@ -56,7 +58,13 @@ fn feet_down(dragon: &Dragon) -> bool {
 
 /// The paws that touch down now. Those which do that together share the weight of the same stride.
 fn steps(events: &mut Events, body: &Body, island: &Island, old: &Dragon, now: &Dragon, run: f32) {
-    let steps = now.pose.feet.iter().enumerate().filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
+    // Claws in the skin of another dragon make no sound on the ground.
+    let first = match now.fight.clinch {
+        Some(_) if now.pose.mode == Mode::Air => return,
+        Some(clinch) if clinch.holds || clinch.side == Side::Front => 2,
+        _ => 0,
+    };
+    let steps = now.pose.feet.iter().enumerate().skip(first).filter(|(i, foot)| old.pose.feet[*i].down < 0.5 && foot.down >= 0.5);
     let gain = (0.155 + 0.245 * smoothstep(0.05, 3.1, run)) / (steps.clone().count().max(1) as f32).sqrt();
     for (leg, foot) in steps {
         let cue = surface(island, now.pose.position + foot.at.as_dvec3());
@@ -108,6 +116,8 @@ pub(super) struct Track {
     quiet_until: f64,
     next_ignite: f64,
     call: Option<(f64, Play)>,
+    /// The same for a cry of pain. It never makes a player wait with a call.
+    cry: Option<(f64, Play)>,
 }
 
 impl Track {
@@ -129,6 +139,7 @@ impl Track {
             quiet_until: 0.0,
             next_ignite: 0.0,
             call: None,
+            cry: None,
         }
     }
 
@@ -156,6 +167,17 @@ impl Track {
         }
 
         self.fight(events, &body, old, now, time);
+        if old.fight.hurls == Vec3::ZERO && now.fight.hurls != Vec3::ZERO {
+            // It sucks in the air for a ball of fire, and holds its breath until that is gone.
+            events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Inhale, 0.34 * body.gain, 1.12 * body.rate);
+        }
+        if now.fight.hurls != Vec3::ZERO {
+            self.quiet_until = self.quiet_until.max(time + 0.8);
+            // One hears that there won't be more of it.
+            if old.fight.hurls.length() < 0.999 && now.fight.hurls.length() >= 0.999 {
+                events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Ignite, 0.36 * body.gain, 1.45 * body.rate);
+            }
+        }
 
         // The same landing mustn't also fire four steps and a wall impact.
         if old.pose.mode != now.pose.mode {
@@ -341,6 +363,14 @@ impl Track {
             self.quiet_until = self.quiet_until.min(time);
             self.grunt(events, body, time, 0.34 + 0.24 * force);
         }
+        if fight.burns {
+            if !before.burns {
+                // It catches fire with a deep blow.
+                body.play(events, Cue::Ignite, 0.62 * body.rate.min(1.0));
+                self.cry(events, now, time);
+            }
+            self.grunt(events, body, time, 0.34);
+        }
         if fight.bite == Bite::Lunges && before.bite != Bite::Lunges {
             body.play(events, Cue::Recover, 0.36);
         }
@@ -349,6 +379,24 @@ impl Track {
         }
         if fight.calls > before.calls {
             self.call(events, now, time);
+        }
+        match (before.clinch, fight.clinch) {
+            // Claws catch, and two bodies hit each other.
+            (None, Some(clinch)) => {
+                body.play(events, Cue::Strike, if clinch.holds { 0.62 } else { 0.40 });
+                body.play(events, Cue::Land, 0.42);
+                self.grunt(events, body, time, 0.40);
+            }
+            (Some(old), Some(new)) if new.jerks > old.jerks => {
+                body.play(events, Cue::Strain, 0.42);
+                self.quiet_until = self.quiet_until.min(time);
+                self.grunt(events, body, time, 0.46);
+            }
+            (Some(_), None) => {
+                body.play(events, Cue::Release, 0.30);
+                body.play(events, Cue::Stroke, 0.55);
+            }
+            _ => {}
         }
     }
 
@@ -369,8 +417,9 @@ impl Track {
             if change == 0.0 {
                 return;
             }
-            // By the last close the food is already sliding down the throat.
-            let chewing = snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
+            // From the first gulp on, the jaws only close behind the food. And after each bite they press once more, softly.
+            let chewing = now.pose.gulp == 0.0
+                && snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
             if !chewing {
                 self.jaw_rise = 0.0;
                 return;
@@ -379,7 +428,7 @@ impl Track {
                 self.jaw_rise += change;
                 return;
             }
-            if std::mem::take(&mut self.jaw_rise) < 0.07 {
+            if std::mem::take(&mut self.jaw_rise) < 0.12 {
                 return;
             }
             (Cue::Chomp, 0.52, 0.35)
@@ -441,9 +490,26 @@ impl Track {
         self.quiet_until = time + if young { 2.4 } else { 5.0 };
     }
 
+    /// Shorter and higher than a call.
+    fn cry(&mut self, events: &mut Events, dragon: &Dragon, time: f64) {
+        if self.call.or(self.cry).is_some_and(|(start, _)| time - start < 3.0) || self.cry.is_some_and(|(start, _)| time - start < CRIES) {
+            return;
+        }
+        let body = Body::new(dragon);
+        let young = dragon.mass < 2.5 * HATCHLING;
+        let (cue, rate) = if young { (Cue::Young, 1.02) } else { (Cue::Roar, 1.27) };
+        let play = events.play(body.at(dragon.pose.ahead() * 4.5 * size_of(dragon.mass)), cue, 0.52 * body.gain, rate * body.rate);
+        self.cry = Some((time, play));
+        self.quiet_until = time + 2.4;
+    }
+
+    /// How wide its voice opens the mouth, from 0 to 1.
     pub fn mouth(&self, time: f64) -> f32 {
-        let Some((start, play)) = self.call else { return 0.0 };
-        let t = (time - start) as f32 * play.rate;
+        let of = |voice: Option<(f64, Play)>| voice.map_or(0.0, |(start, play)| Self::opens((time - start) as f32 * play.rate, play));
+        of(self.call).max(of(self.cry))
+    }
+
+    fn opens(t: f32, play: Play) -> f32 {
         let (rise, peak, end) = match (play.cue, play.take) {
             (Cue::Young, 0) => (0.25, 1.30, 1.92),
             (Cue::Young, _) => {
