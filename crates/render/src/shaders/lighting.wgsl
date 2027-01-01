@@ -163,13 +163,14 @@ fn shaded_air(light: vec3f, uv: vec2f, far: f32) -> vec3f {
 }
 
 /// How much light of fire gets to a place, from what the picture knows of things in between. Flames are large, so what is far
-/// from the place only takes a part of it.
-fn fire_reaches(p: vec3f, n: vec3f, way: vec3f, far: f32, pixel: vec2f) -> f32 {
+/// from the place only takes a part of it. Between leaves and blades things are `thin`, as in `touched`.
+fn fire_reaches(p: vec3f, n: vec3f, way: vec3f, far: f32, pixel: vec2f, thin: bool) -> f32 {
     let eye_far = length(p);
     let first = eye_far * 0.004 + 0.02;
     let reach = min(far * 0.7, 4.0 + eye_far * 0.10);
     let start = p + n * first;
     var hides = 0.0;
+    var left = 1.0;
     // The steps get longer on the way.
     let begin = grain(pixel);
     for (var i = 0; i < 10; i++) {
@@ -180,9 +181,13 @@ fn fire_reaches(p: vec3f, n: vec3f, way: vec3f, far: f32, pixel: vec2f) -> f32 {
         let there = g.near / max(textureLoad(depth_map, vec2u(uv * g.size), 0), 1e-7);
         let deep = q.w - there;
         // What is far in front of the way has nothing to do with it.
-        if deep > first * 0.5 && deep < 0.35 + t * 0.6 { hides = max(hides, 1.0 - 0.75 * t / reach); }
+        if deep > first * 0.5 && deep < 0.35 + t * 0.6 {
+            let much = 1.0 - 0.75 * t / reach;
+            hides = max(hides, much);
+            left *= 1.0 - 0.22 * much;
+        }
     }
-    return 1.0 - hides * 0.9;
+    return select(1.0 - hides * 0.9, left, thin);
 }
 
 /// What a surface mirrors of the sky and of the land around it. Smooth ones show where the sky ends, and rough ones only from
@@ -288,7 +293,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     // Only where one could see it, next to all other light.
     let shows = glow.all.r * 0.10 / max(max(result.r, result.g), 1e-6);
     if shows > 0.05 {
-        let clear = mix(1.0, fire_reaches(p, n, glow.way, glow.far, corner.position.xy), smoothstep(0.05, 0.25, shows));
+        let clear = mix(1.0, fire_reaches(p, n, glow.way, glow.far, corner.position.xy, leaf), smoothstep(0.05, 0.25, shows));
         glow.front *= clear;
         glow.behind *= mix(1.0, clear, 0.5);
         glow.all *= clear;
