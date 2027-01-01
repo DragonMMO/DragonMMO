@@ -12,7 +12,7 @@ dragon:CameraFeel a owl:Class ;
     dragon:idPrefix "TheCameraFeel" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:foeBacksOff dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:foeTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:overThrows dragon:overFoe dragon:besideRider dragon:besideWrestlers dragon:riderBacksOff dragon:holdBacksOff dragon:groundHoldBacksOff dragon:biggerBacksOff dragon:betweenHolders dragon:holdComes dragon:hitTurns dragon:hitTilts dragon:hitPushes dragon:hitSwings dragon:hitCalms dragon:hitShakes dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
+    dragon:fields ( dragon:mouseTurns dragon:steepestLook dragon:distanceFlying dragon:distanceWalking dragon:distanceAtFirst dragon:foeBacksOff dragon:rushCloses dragon:rushWidens dragon:leansAlong dragon:zoomStep dragon:zoomLeast dragon:zoomMost dragon:placeFollows dragon:speedFollows dragon:helpTurns dragon:helpTurnsMost dragon:foeTurnsMost dragon:glancePaw dragon:glanceJaws dragon:catchSeconds dragon:overThrows dragon:overFoe dragon:besideRider dragon:besideWrestlers dragon:riderBacksOff dragon:holdBacksOff dragon:groundHoldBacksOff dragon:biggerBacksOff dragon:betweenHolders dragon:holdComes dragon:hitTurns dragon:hitTilts dragon:hitPushes dragon:hitSwings dragon:hitCalms dragon:hitShakes dragon:dodgeLoosens dragon:dodgeTips dragon:dodgeWidens dragon:dodgeLasts dragon:freeSpeed dragon:freeStep dragon:freeFast ) ;
     rdfs:comment "How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age." .
 
 dragon:mouseTurns a owl:DatatypeProperty ;
@@ -233,6 +233,30 @@ dragon:hitShakes a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "crashes shake the picture more" ;
     rdfs:comment "How much the hardest hit shakes the picture, next to a bite that takes a life." .
+
+dragon:dodgeLoosens a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the camera stays farther behind in a dodge" ;
+    rdfs:comment "How much looser the camera holds the dragon while that dodges, so that one sees how it goes aside." .
+
+dragon:dodgeTips a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera leans more in a dodge" ;
+    rdfs:comment "How far the camera tips over to the side of a dodge." .
+
+dragon:dodgeWidens a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the view gets wider in a dodge" ;
+    rdfs:comment "How much more one sees to all sides in a dodge." .
+
+dragon:dodgeLasts a owl:DatatypeProperty ;
+    rdfs:domain dragon:CameraFeel ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "the camera takes longer to come back after a dodge" ;
+    rdfs:comment "How long the camera does all of that." .
 
 dragon:freeSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:CameraFeel ;

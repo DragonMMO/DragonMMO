@@ -196,18 +196,19 @@ impl Dodge {
         self.0 = Some(0.0);
     }
 
-    /// Lets time pass, and says how far to the right and up it goes, as soon as that is clear. Without a direction
-    /// it goes up.
-    pub fn follow(&mut self, feel: &HotbarFeel, held: &Held, seconds: f32) -> Option<[f32; 2]> {
+    /// Lets time pass, and says how far to the right, up and back it goes, as soon as that is clear. Without a direction
+    /// it goes up, also for whoever only flies ahead.
+    pub fn follow(&mut self, feel: &HotbarFeel, held: &Held, seconds: f32) -> Option<[f32; 3]> {
         let waits = self.0.as_mut()?;
         let wish = held.wish();
-        let aims = wish.x != 0.0 || wish.y != 0.0;
+        let back = (-wish.z).max(0.0);
+        let aims = wish.x != 0.0 || wish.y != 0.0 || back != 0.0;
         if !aims && *waits < feel.dodge_waits {
             *waits += seconds;
             return None;
         }
         self.0 = None;
-        Some(if aims { [wish.x, wish.y] } else { [0.0, 1.0] })
+        Some(if aims { [wish.x, wish.y, back] } else { [0.0, 1.0, 0.0] })
     }
 }
 
@@ -285,11 +286,18 @@ mod tests {
         dodge.press();
         assert_eq!(dodge.follow(&feel, &held, 0.05), None);
         held.set(KeyCode::KeyD, true);
-        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([1.0, 0.0]));
+        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([1.0, 0.0, 0.0]));
         assert_eq!(dodge.follow(&feel, &held, 0.05), None, "one press is one dodge");
         held.clear();
         dodge.press();
         let up = (0..10).find_map(|_| dodge.follow(&feel, &held, 0.05));
-        assert_eq!(up, Some([0.0, 1.0]));
+        assert_eq!(up, Some([0.0, 1.0, 0.0]));
+        held.set(KeyCode::KeyW, true);
+        dodge.press();
+        assert_eq!((0..10).find_map(|_| dodge.follow(&feel, &held, 0.05)), Some([0.0, 1.0, 0.0]), "ahead is where it flies anyway");
+        held.clear();
+        held.set(KeyCode::KeyS, true);
+        dodge.press();
+        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([0.0, 0.0, 1.0]), "away from what is ahead");
     }
 }

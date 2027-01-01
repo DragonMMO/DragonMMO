@@ -129,7 +129,19 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
-Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: spray, dust of wingbeats, and DLSS.
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: DLSS.
+
+## The wind of a dodge
+
+Air can't be seen, only what it carries. So the wind of a [dodge](9-combat.md#what-is-built) is made of things that are really there:
+
+- **Threads of mist** come off the wings where the air tears at them the hardest, as behind the wing tips of an aircraft in a tight turn. In a roll they draw a corkscrew. Each one is a line through the places where the wing was, so it is smooth at any frame rate. Within 1.3 s it drifts, gets wider and falls to shreds. The code is [trails.rs](../crates/render/src/trails.rs).
+- **Air** that the wings push away shows as thin veils and short streaks of fine drops, once at the first beat and once when the wings catch it.
+- **What lies below** moves when the dragon is lower than 8 sizes: a flat veil of dust and blades of grass, sand, or spray and rings on water. Close to trees a few leaves come off.
+
+None of it pushes anybody, and none of it is in the simulation. [gust.rs](../crates/rig/src/gust.rs) sees in the snapshots that somebody dodges, so it works for every dragon. At 1920x1080 all of it takes 0.1 ms on an RTX 5090.
+
+`cargo run --release -p client --example dodge -- <folder>` makes sheets of pictures of dodges in all directions, low over a meadow, a wood and a lake, and in the evening.
 
 ## A world larger than the memory
 

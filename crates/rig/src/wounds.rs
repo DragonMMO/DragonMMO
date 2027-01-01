@@ -75,7 +75,7 @@ impl Wounds {
                 skin.wounds.push((now.time, wound.0));
                 let along = dragon.velocity + scratch.along * (FLINGS * size * (1.0 + hard));
                 let (at, strong) = (dragon.pose.position + wound.1[0].as_dvec3(), 0.36 + 0.5 * hard);
-                puffs.push(Puff { at, out: wound.1[1], along, wide: 0.62 * size, strong, stuff: Stuff::Scales });
+                puffs.push(Puff { at, out: wound.1[1], along, wide: 0.62 * size, strong, stuff: Stuff::Scales, blown: false });
             }
             let old = skin.wounds.len().saturating_sub(MOST);
             skin.wounds.drain(..old);

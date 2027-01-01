@@ -8,6 +8,7 @@ pub mod blast;
 pub mod cast;
 pub mod clash;
 pub mod crash;
+pub mod gust;
 mod legs;
 pub mod limbs;
 pub mod limp;

@@ -22,6 +22,7 @@ pub mod smaller;
 mod solids;
 mod streams;
 mod text;
+mod trails;
 mod water;
 
 pub use animals::{Animal, Wound};
@@ -33,6 +34,7 @@ pub use gpu::Unsupported;
 pub use jets::{Drop, Fate, Fire};
 pub use rings::Rings;
 pub use text::{Line, Sign, Tile};
+pub use trails::Trails;
 
 /// How much work goes into the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

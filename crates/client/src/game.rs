@@ -17,6 +17,7 @@ use render::{Fate, Rings, Scene};
 use rig::cast::{Cast, Shown};
 use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
+use rig::gust::Gusts;
 use rig::scorch::{Hit, Scorched};
 use rig::wounds::Wounds;
 use rig::{Motion, Rig, blast};
@@ -57,7 +58,7 @@ pub struct Game {
     sent: Option<Steer>,
     /// What breath does, and the drops of it that follow from the snapshots.
     fire: FireBreath,
-    land: Land,
+    pub land: Land,
     jets: Jets,
     /// What that does to dragons, and how they burn in the picture.
     scorched: Scorched,
@@ -73,6 +74,10 @@ pub struct Game {
     wounds: Wounds,
     pub dust: render::Dust,
     pub felt: Vec<Felt>,
+    /// The wind of dodges, the threads of mist that they leave, and where the own dragon threw itself since someone last asked.
+    gusts: Gusts,
+    pub trails: render::Trails,
+    pub dodged: Option<Vec3>,
     /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
     pub balls: render::Balls,
     throw: Option<DVec3>,
@@ -145,7 +150,7 @@ fn drawn(shown: Shown) -> render::Animal {
 /// The same for what flies up from a hit.
 fn flung(puff: rig::crash::Puff) -> render::Burst {
     use rig::crash::Stuff;
-    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff, blown } = puff;
     let stuff = match stuff {
         Stuff::Earth => render::Stuff::Earth,
         Stuff::Sand => render::Stuff::Sand,
@@ -153,8 +158,9 @@ fn flung(puff: rig::crash::Puff) -> render::Burst {
         Stuff::Leaves => render::Stuff::Leaves,
         Stuff::Water => render::Stuff::Water,
         Stuff::Scales => render::Stuff::Scales,
+        Stuff::Air => render::Stuff::Air,
     };
-    render::Burst { at, out, along, wide, strong, stuff }
+    render::Burst { at, out, along, wide, strong, stuff, blown }
 }
 
 /// A drop of fire as the renderer wants it.
@@ -211,6 +217,9 @@ impl Game {
             crashes: Crashes::default(),
             clashes: Clashes::default(),
             dust: render::Dust::default(),
+            gusts: Gusts::default(),
+            trails: render::Trails::default(),
+            dodged: None,
             felt: Vec::new(),
             balls: render::Balls::default(),
             throw: None,
@@ -352,18 +361,22 @@ impl Game {
         let mut puffs = Vec::new();
         self.crashes.keep(&now.dragons);
         self.clashes.keep(&now.dragons);
+        self.gusts.keep(&now.dragons);
         for dragon in &now.dragons {
             let felt = self.crashes.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
             let with = dragon.fight.clinch.and_then(|clinch| now.dragons.iter().find(|other| other.id == clinch.with));
             let pulled = self.clashes.follow((&self.scene.island, &self.land.trunks), dragon, with, &mut puffs);
             self.felt.extend(felt.into_iter().chain(pulled).filter(|_| dragon.player == Some(ME)));
+            let dodged = self.gusts.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
+            self.dodged = dodged.filter(|_| dragon.player == Some(ME)).or(self.dodged);
         }
         let me = now.of(ME).map(|me| me.id);
         self.felt.extend(self.wounds.follow(now, me, &mut puffs));
         self.dust.pass(time);
         for puff in puffs {
             if puff.stuff == rig::crash::Stuff::Water && puff.strong > 0.25 {
-                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, 1.5 * puff.strong, time);
+                let steep = if puff.blown { 0.6 } else { 1.5 };
+                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, steep * puff.strong, time);
             }
             self.dust.burst(flung(puff), time);
         }
@@ -444,6 +457,20 @@ impl Game {
         }
         self.shown = shown.dragons.iter().map(|dragon| dragon.id).zip(all).collect();
         animals
+    }
+
+    /// Spins threads of mist behind the wings of whoever dodges. `drawn` are all dragons of this picture, and those of the
+    /// simulation come first.
+    pub fn spin(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
+        self.trails.pass(shown.time);
+        for (dragon, own) in shown.dragons.iter().zip(drawn) {
+            let much = self.gusts.tears(dragon, shown.time);
+            let Some((anatomy, _)) = self.shown.get(&dragon.id).filter(|_| much > 0.0 || self.trails.spins(own.id)) else { continue };
+            for (tip, thread) in self.rig.tips(anatomy, &own.bones).into_iter().enumerate() {
+                let [much, wide] = [much * thread.much, thread.wide * anatomy.size];
+                self.trails.leave((own.id, tip as u8), own.at + thread.at.as_dvec3(), much, wide, shown.time);
+            }
+        }
     }
 
     /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.

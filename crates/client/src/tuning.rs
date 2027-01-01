@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "e1b7c93df9c250bc";
+pub const FINGERPRINT: &str = "f24f04c83f221c50";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -398,6 +398,17 @@ pub struct CameraFeel {
     /// How much the hardest hit shakes the picture, next to a bite that takes a life. With more of it, crashes shake
     /// the picture more.
     pub hit_shakes: f32,
+    /// How much looser the camera holds the dragon while that dodges, so that one sees how it goes aside. With more of
+    /// it, the camera stays farther behind in a dodge.
+    pub dodge_loosens: f32,
+    /// How far the camera tips over to the side of a dodge. With more of it, the camera leans more in a dodge.
+    pub dodge_tips: f32,
+    /// How much more one sees to all sides in a dodge. With more of it, the view gets wider in a dodge.
+    pub dodge_widens: f32,
+    /// How long the camera does all of that. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, the camera takes longer to come back after a
+    /// dodge.
+    pub dodge_lasts: f32,
     /// How fast the free camera flies at first. With more of it, the free camera begins faster.
     pub free_speed: f64,
     /// How that changes with each step of the wheel. With more of it, the wheel changes the speed of the free camera

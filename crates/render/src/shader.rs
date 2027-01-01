@@ -25,7 +25,7 @@ files! {
     "grass_cells", "ground", "halve", "heat", "jets", "lamps", "land",
     "lighting", "meadow", "mist", "mountains", "nature", "plants", "portrait", "pyramid", "pyramid_first", "resolve", "rings", "scatter", "settle", "shade",
     "shadows", "shared", "show", "sky", "sky_air", "sky_ambient", "sky_light", "sky_scatter",
-    "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "volumes", "water", "waves",
+    "sky_transmittance", "sky_view", "solid", "sparks", "surface", "text", "trails", "volumes", "water", "waves",
 }
 
 /// The file on disk if it is there, so that changes show without building again.

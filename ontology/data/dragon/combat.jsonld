@@ -34,6 +34,13 @@
       "@id": "dragon:TheDodging", "@type": "dragon:Dodging",
       "summary": "A short leap to a side that no jaws can follow, and then a pause.",
       "dodgeSpeed": 2.4,
+      "dodgeAside": 5.5,
+      "dodgeUp": 4.4,
+      "dodgeDown": 5.0,
+      "dodgeBack": 4.4,
+      "dodgeAhead": 2.0,
+      "dodgeTakes": 1.5,
+      "dodgeRolls": 1.75,
       "dodgeAgain": 3.0,
       "dodgeSafe": 0.8,
       "dodgeCosts": 0.05

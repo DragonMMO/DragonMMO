@@ -40,6 +40,10 @@
       "hitSwings": 13.0,
       "hitCalms": 0.38,
       "hitShakes": 1.5,
+      "dodgeLoosens": 0.62,
+      "dodgeTips": 0.085,
+      "dodgeWidens": 0.1,
+      "dodgeLasts": 2.6,
       "freeSpeed": 40.0,
       "freeStep": 1.25,
       "freeFast": 5.0

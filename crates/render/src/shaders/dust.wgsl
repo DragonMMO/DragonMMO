@@ -21,15 +21,19 @@ struct Burst {
     strong: f32,
     seed: u32,
     stuff: u32,
-    free: vec2f,
+    // 1 if only wind moves it.
+    blown: u32,
+    free: f32,
 }
 
 // The same number is in `frame.rs`.
 const EACH: u32 = 64u;
 const SOFT: u32 = 26u;
+const EARTH: u32 = 0u;
 const LEAVES: u32 = 3u;
 const WATER: u32 = 4u;
 const SCALES: u32 = 5u;
+const AIR: u32 = 6u;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -40,7 +44,7 @@ struct Seen {
     @location(4) @interpolate(flat) much: f32,
     @location(5) @interpolate(flat) luck: vec3f,
     @location(6) @interpolate(flat) color: vec3f,
-    // Metres across, and 1 for a piece.
+    // Metres across, and 1 for a piece, 2 for a streak of air, or less than 0 for a cloud of that.
     @location(7) @interpolate(flat) size: vec2f,
     // Metres in front of the eye, as in the map of depths.
     @location(8) deep: f32,
@@ -55,8 +59,9 @@ fn dust_color(stuff: u32) -> vec4f {
         case 1u: { return vec4f(0.520, 0.430, 0.300, 1.10); }
         case 2u: { return vec4f(0.370, 0.350, 0.315, 1.20); }
         case 3u: { return vec4f(0.230, 0.220, 0.150, 0.30); }
+        case 4u: { return vec4f(0.780, 0.820, 0.850, 0.62); }
         case 5u: { return vec4f(0.300, 0.250, 0.200, 0.13); }
-        default: { return vec4f(0.780, 0.820, 0.850, 0.62); }
+        default: { return vec4f(0.860, 0.890, 0.920, 0.17); }
     }
 }
 
@@ -108,18 +113,46 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
         let falls = select(-0.10 * t, 2.6 * strong * root * t - 3.6 * t * t, burst.stuff == WATER);
         middle += start * slows * (1.0 - exp(-t / slows)) + vec3f(g.wind.x, 0.0, g.wind.y) * 0.16 * t * saturate(t)
             + vec3f(0.0, 0.35 * root * (1.0 - exp(-t)) + falls, 0.0);
-        let life = (1.1 + 2.3 * luck.y) * (0.55 + 0.75 * strong) * select(1.0, 0.42, burst.stuff == WATER);
+        var life = (1.1 + 2.3 * luck.y) * (0.55 + 0.75 * strong) * select(1.0, 0.42, burst.stuff == WATER);
+        let blown = burst.blown == 1u;
+        if burst.stuff == AIR {
+            // It goes on straight, and opens like a ring of smoke.
+            let slow = 0.30;
+            middle = burst.at + ring * (burst.wide * (0.35 + 0.35 * more.x + 1.1 * (1.0 - exp(-t * 3.0))))
+                + burst.along * ((0.55 + 0.75 * luck.y) * slow * (1.0 - exp(-t / slow)));
+            life = 0.30 + 0.45 * luck.z;
+        } else if blown {
+            // It doesn't come out of one place. The air runs apart over the ground, and lifts a veil from it.
+            let slow = 0.45;
+            let runs = ring * (length(burst.along) * (0.35 + 0.5 * more.x)) + burst.along * (0.5 + 0.8 * luck.y);
+            middle = burst.at + ring * (burst.wide * 1.3 * sqrt(luck.z)) + runs * (slow * (1.0 - exp(-t / slow)))
+                + vec3f(g.wind.x, 0.0, g.wind.y) * 0.16 * t * saturate(t)
+                + out * (burst.wide * ((0.05 + 0.10 * more.y) + (0.10 + 0.35 * more.y) * (1.0 - exp(-1.6 * t))));
+            life = (0.55 + 0.95 * luck.y) * select(1.0, 0.6, burst.stuff == WATER);
+        }
         if t >= life { return seen; }
         size = burst.wide * (0.30 + 0.36 * more.z) * (0.60 + 2.1 * (1.0 - exp(-t * 1.8))) * (0.55 + 0.55 * strong);
         // Skin gives far less dust than earth.
         if burst.stuff == SCALES { size *= 0.55; }
         let left = 1.0 - t / life;
         much = look.a * (0.45 + 0.55 * strong) * smoothstep(0.0, 0.04, t) * left * (0.35 + 0.65 * left);
+        if blown && burst.stuff != AIR { much *= 0.36 * strong * smoothstep(0.0, 0.14, t); }
         seen.color = look.rgb;
     } else {
-        let leaf = burst.stuff == LEAVES && number % 4u != 0u;
+        // Wind takes blades of grass along, but no clods and no stones.
+        let blown = burst.blown == 1u && burst.stuff != AIR;
+        let leaf = burst.stuff == LEAVES && (blown || number % 4u != 0u) || blown && burst.stuff == EARTH;
+        if blown && !leaf && burst.stuff != WATER { return seen; }
         var life = 3.4 + 1.2 * luck.y;
-        if leaf {
+        if burst.stuff == AIR {
+            // Fine drops that the air takes along draw streaks.
+            let slow = 0.16 + 0.14 * luck.z;
+            let start = burst.along * (0.9 + 1.5 * luck.y) + ring * (length(burst.along) * 0.35 * more.x);
+            middle += ring * (burst.wide * sqrt(luck.z) * 0.9) + start * (slow * (1.0 - exp(-t / slow)));
+            pull = start * exp(-t / slow);
+            size = burst.wide * (0.010 + 0.010 * more.z);
+            life = 0.22 + 0.34 * more.y;
+        } else if leaf {
             // Shaken out of the crown, they sail down.
             let own = more.x * 40.0;
             let sway = vec3f(sin(t * 3.1 + own), 0.25 * cos(t * 6.2 + 2.0 * own), cos(t * 2.7 + own * 1.7)) * 0.4 * saturate(t);
@@ -127,10 +160,20 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
             middle += burst.along * 0.25 * (1.0 - exp(-t * 2.0)) + sway + vec3f(g.wind.x, 0.0, g.wind.y) * 0.3 * t * saturate(t);
             middle.y -= (0.9 + 0.8 * more.z) * t * saturate(0.4 + t);
             size = 0.05 + 0.05 * more.y;
+            if blown && burst.stuff == EARTH {
+                middle += burst.along * (0.35 + 0.5 * luck.z) * 0.5 * (1.0 - exp(-t * 2.0));
+                size *= 0.6;
+                life = 0.9 + 1.2 * luck.y;
+            }
         } else {
             let way = normalize(out * (0.35 + luck.y) + ring * (0.25 + 0.9 * more.x));
-            let start = way * (2.0 + 5.5 * strong) * (0.35 + luck.z) * root * select(1.0, 1.35, burst.stuff == WATER)
+            var start = way * (2.0 + 5.5 * strong) * (0.35 + luck.z) * root * select(1.0, 1.35, burst.stuff == WATER)
                 + burst.along * (0.25 + 0.55 * more.y) + vec3f(0.0, 1.0, 0.0);
+            if blown {
+                // Spray that the wind tears off the waves stays low.
+                start = ring * (length(burst.along) * (0.3 + 0.8 * luck.z)) + burst.along * (0.4 + 0.8 * more.y) + out * (0.6 + 2.6 * luck.y) * root;
+                middle += ring * (burst.wide * 1.2 * sqrt(more.x));
+            }
             // It lies still where it comes down.
             let ground = max(burst.at.y + world.y - land_at(burst.at.xz + world.xz), 0.0) + 0.05;
             let lands = (start.y + sqrt(max(start.y * start.y + 19.62 * ground, 0.0))) / 9.81;
@@ -149,11 +192,13 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
         // Nothing lies below the ground.
         middle.y = max(middle.y, land_at(middle.xz + world.xz) - world.y + 0.3 * size);
         much = smoothstep(life, life - select(0.6, 0.15, burst.stuff == WATER), t) * select(1.0, 0.75, burst.stuff == WATER);
-        seen.color = piece_color(burst.stuff, more.z);
+        if burst.stuff == AIR { much = 0.42 * strong * smoothstep(0.0, 0.05, t) * square(1.0 - t / life); }
+        seen.color = piece_color(select(burst.stuff, LEAVES, leaf), more.z);
     }
     let far = length(middle);
     // Nobody wants the whole screen full of it.
     if soft { much *= smoothstep(size * 0.3, size * 1.5, far); }
+    if burst.blown == 1u && !soft { much *= smoothstep(1.5, 5.0, far); }
     // Never smaller than a pixel, but fainter instead.
     let wide = max(size, 0.7 * far / g.focal);
     much *= square(size / wide);
@@ -162,12 +207,12 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
     var right = normalize(cross(vec3f(0.0, 1.0, 0.0), way + vec3f(1e-4, 0.0, 0.0)));
     var up = cross(way, right);
     var long = 1.0;
-    if !soft && burst.stuff == WATER {
+    if !soft && (burst.stuff == WATER || burst.stuff == AIR) {
         // Drops are streaks along their way.
         let flat = pull - way * dot(pull, way) + right * 1e-3;
         up = normalize(flat);
         right = cross(up, way);
-        long = 1.0 + min(length(flat) * 0.022 / wide, 5.0);
+        long = 1.0 + min(length(flat) * select(0.022, 0.050, burst.stuff == AIR) / wide, select(5.0, 40.0, burst.stuff == AIR));
     }
     seen.away = middle + (right * corner.x + up * corner.y * long) * wide;
     seen.clip = g.clip * vec4f(seen.away, 1.0);
@@ -178,7 +223,7 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
     seen.sun = sun_on(middle, vec3f(0.0, 1.0, 0.0), false, vec2f(f32(which), 3.0), 1) * cloud_shadow(middle + world);
     seen.much = much;
     seen.luck = luck;
-    seen.size = vec2f(size, select(1.0, 0.0, soft));
+    seen.size = vec2f(size, select(select(1.0, 2.0, burst.stuff == AIR), select(0.0, -1.0, burst.stuff == AIR), soft));
     return seen;
 }
 
@@ -190,6 +235,13 @@ fn fragment(seen: Seen) -> @location(0) vec4f {
     let sun = g.light * seen.sun;
     let right = normalize(cross(vec3f(0.0, 1.0, 0.0), way + vec3f(1e-4, 0.0, 0.0)));
     let up = cross(way, right);
+    if seen.size.y > 1.5 {
+        let shape = square(saturate(1.0 - seen.spot.x * seen.spot.x)) * saturate(1.0 - seen.spot.y * seen.spot.y);
+        let alpha = seen.much * shape;
+        if alpha < 0.002 { discard; }
+        let light = seen.color / PI * (sun * (0.5 + 0.8 * pow(saturate(dot(way, g.to_light)), 6.0)) + ambient_on(vec3f(0.0, 1.0, 0.0)));
+        return vec4f(through_air(light, uv, far) * alpha, 1.0 - alpha);
+    }
     if seen.size.y > 0.5 {
         // A piece with corners, which tumbles as it flies.
         let turn = atan2(seen.spot.y, seen.spot.x) + seen.luck.x * 6.0 + g.time * (seen.luck.y - 0.5) * 9.0;
@@ -208,7 +260,9 @@ fn fragment(seen: Seen) -> @location(0) vec4f {
     let q = seen.spot * 0.21 + seen.luck.xy * 9.0 + g.time * 0.02;
     let lumps = textureSampleLevel(noise_map, smooth_repeat, q, 1.0);
     let small = textureSampleLevel(noise_map, smooth_repeat, q * 3.3 + 0.37, 1.0);
-    let shape = smoothstep(0.0, 0.8, round * 1.1 + (lumps.r * 0.8 + small.b * 0.6 - 1.05) * 1.3);
+    var shape = smoothstep(0.0, 0.8, round * 1.1 + (lumps.r * 0.8 + small.b * 0.6 - 1.05) * 1.3);
+    // Mist in the air is only a veil with holes in it.
+    if seen.size.y < 0.0 { shape = round * round * smoothstep(0.35, 0.95, lumps.r * 0.6 + small.b * 0.5); }
     let alpha = saturate(seen.much * shape * smoothstep(0.0, 0.5, round) * smoothstep(0.0, 0.6 * seen.size.x, gap)
         * smoothstep(0.0, 0.7 * seen.size.x, seen.away.y - seen.level));
     // Like a ball of it: bright where the sun is, and light comes through at its rim.
