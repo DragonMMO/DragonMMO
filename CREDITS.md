@@ -41,7 +41,7 @@ Text on the screen uses **Rubik**, copyright 2015 The Rubik Project Authors ([so
 
 The game uses Rust libraries by others, which Cargo downloads. They aren't part of this repository and keep their own licences: MIT, Apache 2.0, Zlib, BSD, ISC and similar ones that fit with MIT. `Cargo.lock` lists them all. The build of the ontology uses Python libraries, which uv downloads and `ontology/uv.lock` lists. They aren't in the game.
 
-Whoever gives out a finished build has to include their licence texts.
+Whoever gives out a finished build has to include their licence texts. `download/make.sh` collects them for [the download](CONTRIBUTING.md#the-download-for-players), and stops at a licence that isn't in `download/about.toml`.
 
 ## Adding something
 

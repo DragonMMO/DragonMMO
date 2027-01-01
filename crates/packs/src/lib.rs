@@ -1,6 +1,9 @@
 //! Makes and gets the packs of large assets. Git would keep every old version of them forever, so they are files of a
 //! release on GitHub instead.
 
+mod list;
+mod start;
+
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -13,7 +16,9 @@ use flate2::write::GzEncoder;
 use rayon::prelude::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use world::packs::{Files, Here, Pack, Packs};
+
+use list::{Files, Here, Pack, Packs};
+pub use start::{find, in_project, ready};
 
 /// What each pack holds. `.gitignore` names the same places. A file anywhere else shows up in Git as new, so none is
 /// forgotten.
@@ -165,7 +170,11 @@ pub fn fetch(root: &Path, words: &[String]) -> io::Result<()> {
         let wanted = |name: &&str| !ART.contains(name) || Here::path(&assets, name).is_file();
         names.extend(PACKS.iter().map(|(name, _)| *name).filter(wanted));
     }
-    let list = Packs::read(&assets)?;
+    bring(root, &names, from, replace)
+}
+
+fn bring(root: &Path, names: &[&str], from: Option<&Path>, replace: bool) -> io::Result<()> {
+    let list = Packs::read(&root.join("assets"))?;
     // One pack that can't come shouldn't hold up the others.
     let failed: Vec<String> =
         names.iter().filter_map(|name| get(root, name, &list, from, replace).err().map(|error| format!("{name}: {error}"))).collect();
@@ -253,15 +262,32 @@ fn get(root: &Path, name: &str, list: &Packs, from: Option<&Path>, replace: bool
 
 /// Goes on where an earlier try stopped. Windows and nearly every Linux have curl.
 fn download(from: &str, to: &Path, bytes: u64) -> io::Result<()> {
-    match fs::metadata(to).map(|file| file.len()) {
-        Ok(length) if length == bytes => return Ok(()),
-        Ok(length) if length > bytes => fs::remove_file(to)?,
-        _ => {}
+    let length = || fs::metadata(to).map_or(0, |file| file.len());
+    if length() > bytes {
+        fs::remove_file(to)?;
     }
-    let mut curl = Command::new("curl");
-    curl.args(["--fail", "--location", "--retry", "5", "--continue-at", "-", "--progress-bar", "--output"]).arg(to).arg(from);
-    let status = curl.status().map_err(|error| wrong(format!("the program curl does the download, but it didn't start: {error}")))?;
-    if status.success() { Ok(()) } else { Err(wrong(format!("couldn't download {from}. The next try goes on where this one stopped"))) }
+    loop {
+        let before = length();
+        if before == bytes {
+            return Ok(());
+        }
+        let mut curl = Command::new(curl());
+        curl.args(["--fail", "--location", "--retry", "5", "--continue-at", "-", "--progress-bar", "--output"]).arg(to).arg(from);
+        let status = curl.status().map_err(|error| wrong(format!("the program curl does the download, but it didn't start: {error}")))?;
+        if status.success() {
+            return Ok(());
+        }
+        if length() <= before {
+            return Err(wrong(format!("couldn't download {from}. The next try goes on where this one stopped")));
+        }
+        println!("The connection broke off. It goes on from there.");
+    }
+}
+
+/// The one of Windows. By its name alone, Windows would first take a file next to the game, such as another download.
+fn curl() -> PathBuf {
+    let own = std::env::var_os("SystemRoot").map(|root| Path::new(&root).join("System32/curl.exe"));
+    own.filter(|path| path.is_file()).unwrap_or_else(|| "curl".into())
 }
 
 fn read(archive: &Path, name: &str, mut each: impl FnMut(String, &[u8]) -> io::Result<()>) -> io::Result<()> {
@@ -292,12 +318,16 @@ fn places(name: &str) -> &'static [&'static str] {
 }
 
 /// The files of a pack that are on this PC.
-fn files(root: &Path, name: &str) -> io::Result<Files> {
+fn paths(root: &Path, name: &str) -> io::Result<Vec<String>> {
     let mut found = Vec::new();
     for place in places(name) {
         walk(root, place.to_string(), &mut found)?;
     }
-    found.into_par_iter().map(|path| Ok((path.clone(), hash(File::open(root.join(path))?)?))).collect()
+    Ok(found)
+}
+
+fn files(root: &Path, name: &str) -> io::Result<Files> {
+    paths(root, name)?.into_par_iter().map(|path| Ok((path.clone(), hash(File::open(root.join(path))?)?))).collect()
 }
 
 fn walk(root: &Path, place: String, found: &mut Vec<String>) -> io::Result<()> {
@@ -347,19 +377,24 @@ mod tests {
     use super::*;
 
     /// An empty project folder that goes away after the test.
-    struct Project(PathBuf);
+    pub struct Project(pub PathBuf);
 
     impl Project {
-        fn new(name: &str) -> Self {
+        /// Not even a folder.
+        pub fn empty(name: &str) -> Self {
             let root = std::env::temp_dir().join(format!("dragon-packs-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
-            let project = Self(root);
+            Self(root)
+        }
+
+        pub fn new(name: &str) -> Self {
+            let project = Self::empty(name);
             project.put("assets/packs.ron", "(source: \"\", packs: {})");
             project
         }
 
         /// One with a file in every pack.
-        fn full(name: &str) -> Self {
+        pub fn full(name: &str) -> Self {
             let project = Self::new(name);
             for (_, places) in PACKS {
                 for place in places {
@@ -371,21 +406,21 @@ mod tests {
             project
         }
 
-        fn put(&self, path: &str, text: &str) {
+        pub fn put(&self, path: &str, text: &str) {
             let path = self.0.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
 
-        fn text(&self, path: &str) -> Option<String> {
+        pub fn text(&self, path: &str) -> Option<String> {
             fs::read_to_string(self.0.join(path)).ok()
         }
 
-        fn packs(&self) -> PathBuf {
+        pub fn packs(&self) -> PathBuf {
             self.0.join("made")
         }
 
-        fn pack(&self) -> io::Result<()> {
+        pub fn pack(&self) -> io::Result<()> {
             pack(&self.0, &self.packs())
         }
 
@@ -411,14 +446,13 @@ mod tests {
         b.follow(&a, &[]).unwrap();
         assert_eq!(b.text("assets/textures/two").as_deref(), Some("two"));
         for name in ART {
-            assert!(files(&b.0, name).unwrap().is_empty(), "the game doesn't need the art");
+            assert!(paths(&b.0, name).unwrap().is_empty(), "the game doesn't need the art");
         }
         b.follow(&a, &ART).unwrap();
         for (name, _) in PACKS {
             assert_eq!(files(&a.0, name).unwrap(), files(&b.0, name).unwrap());
         }
         assert_eq!(b.text(PICTURE), None);
-        assert!(world::packs::behind(&b.0.join("assets")).is_empty());
     }
 
     #[test]
@@ -449,7 +483,6 @@ mod tests {
         fs::remove_file(a.0.join("assets/textures/deep/one")).unwrap();
         a.pack().unwrap();
         fs::copy(a.0.join("assets/packs.ron"), b.0.join("assets/packs.ron")).unwrap();
-        assert_eq!(world::packs::behind(&b.0.join("assets")), ["models", "textures"]);
 
         let error = b.follow(&a, &[]).unwrap_err().to_string();
         assert!(error.contains("assets/textures/two") && !error.contains("extra"), "{error}");

@@ -2,6 +2,7 @@
 
 mod abilities;
 mod arrow;
+mod boot;
 #[cfg(feature = "developer")]
 mod developer;
 mod duel;
@@ -21,6 +22,7 @@ mod tuning;
 
 use std::error::Error;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -47,27 +49,19 @@ use sound::{Audio, Cue};
 use throw::{Aim, Sees};
 use tuning::{AbilityName, Action};
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> ExitCode {
+    boot::watch(play)
+}
+
+fn play() -> Result<(), Box<dyn Error>> {
+    let assets = boot::assets()?;
     println!("Loading the island...");
-    let assets = assets().ok_or("the large assets are missing. Get them with: cargo run --release -p tools -- fetch")?;
-    let behind = world::packs::behind(&assets);
-    if !behind.is_empty() {
-        println!("These assets belong to another version of the game: {}.", behind.join(", "));
-        println!("Get the right ones with: cargo run --release -p tools -- fetch");
-    }
     let game = Game::new(&assets)?;
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = App { assets, waiting: Some(game), playing: None, error: None };
     event_loop.run_app(&mut app)?;
     app.error.map_or(Ok(()), Err)
-}
-
-/// The folder `assets` here or next to the program, or in a folder around them.
-fn assets() -> Option<PathBuf> {
-    let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
-    let mut folders = starts.iter().flatten().flat_map(|start| start.ancestors()).map(|folder| folder.join("assets"));
-    folders.find(|folder| folder.join("island/island.ron").is_file())
 }
 
 struct App {

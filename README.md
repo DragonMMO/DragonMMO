@@ -74,34 +74,27 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Rival dragons | `crates/sim/src/minds.rs` and the system `decide`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
-## Run it
+## Play it
 
-You need Windows or Linux, a graphics card with a current Vulkan driver, [Git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, the Rust installer offers the Visual Studio C++ build tools if they are missing: say yes. On Linux, also install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
-
-**1. Get the code**
-
-```
-git clone https://github.com/DragonMMO/DragonMMO.git
-cd DragonMMO
-```
-
-**2. Get the assets.** The textures, models, island and sounds aren't in Git. They are in the release [Asset packs](https://github.com/DragonMMO/DragonMMO/releases/tag/assets). This downloads the ones that fit your version, about 880 MB, and puts them in place:
-
-```
-cargo run --release -p tools -- fetch
-```
-
-**3. Play**
-
-```
-cargo run --release
-```
+**A download for Windows comes soon.** Until then, [build it yourself](#build-it-yourself).
 
 Click to start. The mouse says where to go, W A S D walk, and Space leaps into the air. There W flies where you look, S brakes until it stays in place, A and D turn and fly to the sides, Space rises, and Ctrl goes down and lands. Without a key the dragon glides on, or stays in place once you have braked, and Shift makes it faster. Near a flock of sheep or a herd of deer a small symbol shows above it, and turns into the E key when you look at one that is close enough. Hold E to open the claws, and fly low over a sheep or a deer to grab it. Keep holding to eat it, or let go after the catch to carry it: then hold E to eat it or tap E to drop it, and fire (the right mouse button) toasts it. Hold 1 to charge a fireball, and let go to throw it. A ring shows where it will burst, and dots show its way there. If your target moves, bring the ring to the small circle ahead of it, and let go when it is amber. A longer charge makes a larger one. O calls an opponent. Left-click to bite, press 2 to swipe with your claws, or press Q while holding A or D to roll sideways out of its way. Space, Ctrl and S dodge up, down and back. Hold E close to it to grab it, in the air or on the ground. From behind that costs stamina, but it can't bite back, and 2 rakes its back with both paws and kicks you off. Do that before your stamina runs out. An arrow says where it is, Left Alt looks at it, and L sends it away. **F1 shows every key**, and Esc frees the mouse.
 
 **Ember & Sky.** Each of the eight slots has a key that stays the same: both mouse buttons, Q, R and 1 to 4. Two slots are still empty. Above the hotbar, orange shows shared fire charge and green shows stamina. When fire runs out, its picture dims until you can breathe fire again. The dials show food on the left and water on the right. Eat sheep or deer to fill the first. A deer fills more. Hold E at a lake or river, or while you swim in one, to drink and fill the second. Press Esc and point at a symbol to see its name. The free camera (P) hides the hotbar.
 
-The first build takes a few minutes. Its output goes to `target` and grows to several gigabytes. Keep it out of synced folders such as OneDrive: [.cargo/config.toml](.cargo/config.toml) says how to put it somewhere else. After each `git pull`, do step 2 again: it gets only what has changed.
+## Build it yourself
+
+You need Windows or Linux, a graphics card with a current Vulkan driver, [Git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, the Rust installer offers the Visual Studio C++ build tools if they are missing: say yes. On Linux, also install `pkg-config` and the ALSA development files (`libasound2-dev` on Debian and Ubuntu).
+
+```
+git clone https://github.com/DragonMMO/DragonMMO.git
+cd DragonMMO
+cargo run --release
+```
+
+The first build takes a few minutes. Then the game gets the [large assets](CONTRIBUTING.md#large-assets), which aren't in Git, about 880 MB. After each `git pull`, the same command gets what has changed.
+
+The build output goes to `target` and grows to several gigabytes. If the project is in a synced folder such as OneDrive, [put it somewhere else](CONTRIBUTING.md#set-up).
 
 To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 

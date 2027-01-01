@@ -114,7 +114,7 @@ The [frame budget](3-rendering.md#frame-budget) is for a midrange card, so not e
 - **Same directions:** in Blender, it faces -Y, stands on z = 0, and one unit is a metre.
 - **Same files:** `<Name>.blend`, `<Name>.glb`, and textures `T_<Name>_BaseColor` (sRGB), `_Normal` (OpenGL, green up) and `_ORM` (red occlusion, green roughness, blue metallic).
 - **Variants share one mesh:** sexes and ages have the same vertices, UVs and bones, so that the game can blend them.
-- **Large files go into a pack.** Add the folder to `PACKS` in [packs.rs](../crates/tools/src/packs.rs) and to `.gitignore`, then follow [Large assets](../CONTRIBUTING.md#large-assets).
+- **Large files go into a pack.** Add the folder to `PACKS` in [packs](../crates/packs/src/lib.rs) and to `.gitignore`, then follow [Large assets](../CONTRIBUTING.md#large-assets).
 
 [The sheep](../art/sheep/README.md) is the example to start from. Give Opus this text, and fill in the brackets:
 
