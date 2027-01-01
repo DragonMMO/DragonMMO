@@ -5,7 +5,7 @@ use dragon_core::smoothstep;
 use flight::anatomy::{ACROSS, ARM, CHEST, ELBOW_FOLD, HAND, WING, mirror, mirror_axis};
 use world::skin::Bone;
 
-use crate::{Body, Placed, Spring, airborne};
+use crate::{Bearing, Body, Placed, Spring, airborne};
 
 /// How a closed wing lies along the body: the way of each bone, and out of its upper side. These are for the right wing.
 struct Fold {
@@ -20,8 +20,8 @@ struct Fold {
 /// The bones of [`Fold::arm`].
 const ARM_BONES: [&str; 4] = ["wing_upper", "wing_forearm", "wing_web_01", "wing_web_02"];
 
-/// The ways to fold them, in the order of [`Body::fold`].
-const FOLDS: [Fold; 4] = [
+/// The ways to fold them: the usual one, and then those in the order of [`Bearing::fold`].
+const FOLDS: [Fold; 7] = [
     // The usual one: wrists beside the neck, and the skin stands out like boards.
     Fold {
         arm: [
@@ -39,43 +39,85 @@ const FOLDS: [Fold; 4] = [
     // Tucked: elbows low at the back, and all fingers together along the flanks, like a bird.
     Fold {
         arm: [
-            [Vec3::new(0.50, 0.18, 0.85), Vec3::new(0.75, 0.48, -0.45)],
-            [Vec3::new(0.17, -0.38, -0.91), Vec3::new(0.98, 0.22, 0.05)],
-            [Vec3::new(-0.11, -0.09, 0.99), Vec3::new(0.65, 0.73, 0.18)],
-            [Vec3::new(-0.08, -0.03, 1.00), Vec3::new(0.57, 0.81, 0.11)],
+            [Vec3::new(0.50, 0.10, 0.86), Vec3::new(0.87, 0.34, -0.35)],
+            [Vec3::new(0.10, -0.45, -0.89), Vec3::new(0.94, 0.33, 0.06)],
+            [Vec3::new(-0.21, 0.14, 0.97), Vec3::new(0.55, 0.82, 0.16)],
+            [Vec3::new(-0.05, 0.05, 1.00), Vec3::new(0.60, 0.80, -0.03)],
         ],
         fingers: [
-            [[Vec3::new(0.06, 0.12, 1.00), Vec3::new(0.88, 0.47, -0.07)], [Vec3::new(-0.01, -0.28, 0.96), Vec3::new(0.99, 0.10, 0.07)]],
-            [[Vec3::new(0.02, 0.02, 1.00), Vec3::new(0.97, 0.24, -0.08)], [Vec3::new(-0.08, -0.16, 0.98), Vec3::new(0.92, 0.38, 0.01)]],
-            [[Vec3::new(-0.13, -0.06, 0.99), Vec3::new(0.77, 0.64, -0.01)], [Vec3::new(-0.12, -0.08, 0.99), Vec3::new(0.95, 0.26, 0.12)]],
+            [[Vec3::new(0.18, 0.21, 0.96), Vec3::new(0.97, 0.25, 0.03)], [Vec3::new(0.04, -0.13, 0.99), Vec3::new(0.95, -0.09, 0.29)]],
+            [[Vec3::new(0.05, 0.34, 0.94), Vec3::new(0.98, 0.17, -0.10)], [Vec3::new(-0.03, 0.05, 1.00), Vec3::new(1.00, -0.03, 0.01)]],
+            [[Vec3::new(-0.17, 0.12, 0.98), Vec3::new(0.78, 0.62, -0.00)], [Vec3::new(-0.29, 0.20, 0.93), Vec3::new(0.95, 0.19, 0.26)]],
         ],
     },
-    // Raised: the wrists are the highest point, and the fingers sweep down from there.
+    // Raised: wrists high above the shoulders, and the fingers hang down behind them.
     Fold {
         arm: [
-            [Vec3::new(0.54, 0.57, 0.61), Vec3::new(0.68, 0.60, -0.41)],
-            [Vec3::new(0.15, 0.29, -0.95), Vec3::new(0.97, 0.25, 0.08)],
-            [Vec3::new(0.09, -0.44, 0.89), Vec3::new(0.76, 0.57, 0.33)],
-            [Vec3::new(0.02, -0.14, 0.99), Vec3::new(0.78, 0.62, 0.10)],
+            [Vec3::new(0.50, 0.66, 0.56), Vec3::new(0.59, 0.51, -0.62)],
+            [Vec3::new(0.14, 0.50, -0.86), Vec3::new(0.98, 0.06, 0.18)],
+            [Vec3::new(-0.07, -0.27, 0.96), Vec3::new(0.74, 0.61, 0.28)],
+            [Vec3::new(-0.20, -0.33, 0.92), Vec3::new(0.59, 0.80, -0.11)],
         ],
         fingers: [
-            [[Vec3::new(0.26, -0.53, 0.81), Vec3::new(0.93, 0.38, 0.01)], [Vec3::new(0.08, -0.97, 0.23), Vec3::new(0.99, 0.12, -0.01)]],
-            [[Vec3::new(0.21, -0.34, 0.92), Vec3::new(0.95, 0.29, 0.14)], [Vec3::new(-0.25, -0.68, 0.69), Vec3::new(0.96, 0.27, -0.08)]],
-            [[Vec3::new(-0.10, -0.40, 0.92), Vec3::new(0.92, 0.39, 0.11)], [Vec3::new(-0.31, -0.18, 0.93), Vec3::new(1.00, 0.04, 0.06)]],
+            [[Vec3::new(0.13, -0.57, 0.81), Vec3::new(0.95, 0.31, -0.07)], [Vec3::new(-0.16, -0.87, 0.47), Vec3::new(1.00, 0.06, -0.04)]],
+            [[Vec3::new(0.18, -0.44, 0.88), Vec3::new(0.97, 0.26, 0.00)], [Vec3::new(-0.34, -0.84, 0.42), Vec3::new(0.97, 0.25, -0.07)]],
+            [[Vec3::new(-0.22, -0.50, 0.84), Vec3::new(0.99, 0.13, -0.03)], [Vec3::new(0.16, -0.13, 0.98), Vec3::new(0.99, 0.12, 0.01)]],
         ],
     },
-    // Draped: the elbows are the highest point, and the skin hangs from them like a cloak.
+    // Draped: fingers far apart and low, so the wings hang over the flanks like a cloak.
     Fold {
         arm: [
-            [Vec3::new(0.58, 0.53, 0.62), Vec3::new(0.66, 0.47, -0.58)],
-            [Vec3::new(0.25, -0.50, -0.83), Vec3::new(0.98, 0.21, -0.03)],
-            [Vec3::new(0.07, -0.32, 0.94), Vec3::new(0.68, 0.67, 0.31)],
-            [Vec3::new(-0.04, -0.38, 0.92), Vec3::new(0.84, 0.50, 0.20)],
+            [Vec3::new(0.55, 0.40, 0.73), Vec3::new(0.81, 0.48, -0.33)],
+            [Vec3::new(0.26, -0.25, -0.93), Vec3::new(0.85, 0.51, 0.11)],
+            [Vec3::new(-0.10, -0.42, 0.90), Vec3::new(0.69, 0.56, 0.46)],
+            [Vec3::new(-0.21, -0.41, 0.89), Vec3::new(0.73, 0.68, 0.09)],
         ],
         fingers: [
-            [[Vec3::new(-0.05, 0.08, 1.00), Vec3::new(0.93, 0.37, 0.02)], [Vec3::new(0.25, -0.39, 0.89), Vec3::new(0.91, 0.32, 0.25)]],
-            [[Vec3::new(-0.09, -0.09, 0.99), Vec3::new(0.96, 0.29, 0.02)], [Vec3::new(0.01, -0.22, 0.97), Vec3::new(0.99, 0.10, -0.04)]],
-            [[Vec3::new(-0.18, -0.08, 0.98), Vec3::new(0.93, 0.36, -0.08)], [Vec3::new(-0.07, -0.04, 0.99), Vec3::new(1.00, 0.04, 0.04)]],
+            [[Vec3::new(-0.22, -0.18, 0.96), Vec3::new(0.90, 0.44, -0.01)], [Vec3::new(0.19, -0.76, 0.62), Vec3::new(0.95, 0.17, 0.25)]],
+            [[Vec3::new(-0.11, -0.31, 0.95), Vec3::new(0.95, 0.23, 0.22)], [Vec3::new(-0.25, 0.09, 0.97), Vec3::new(0.99, -0.11, -0.03)]],
+            [[Vec3::new(-0.20, 0.17, 0.97), Vec3::new(0.91, 0.40, -0.08)], [Vec3::new(-0.11, -0.41, 0.90), Vec3::new(1.00, -0.08, -0.04)]],
+        ],
+    },
+    // Arched: elbows high, and the wings stand over the back like those of an angry swan.
+    Fold {
+        arm: [
+            [Vec3::new(0.52, 0.78, 0.34), Vec3::new(0.57, 0.52, -0.64)],
+            [Vec3::new(0.33, -0.41, -0.85), Vec3::new(0.74, 0.67, 0.01)],
+            [Vec3::new(0.29, 0.26, 0.92), Vec3::new(0.48, 0.76, 0.43)],
+            [Vec3::new(-0.19, -0.07, 0.98), Vec3::new(0.34, 0.94, 0.01)],
+        ],
+        fingers: [
+            [[Vec3::new(0.12, 0.26, 0.96), Vec3::new(0.89, 0.45, -0.06)], [Vec3::new(0.01, -0.27, 0.96), Vec3::new(0.94, 0.13, 0.33)]],
+            [[Vec3::new(0.03, 0.24, 0.97), Vec3::new(0.96, 0.26, -0.11)], [Vec3::new(-0.30, 0.14, 0.94), Vec3::new(0.98, -0.15, -0.16)]],
+            [[Vec3::new(-0.29, 0.24, 0.93), Vec3::new(0.79, 0.57, 0.24)], [Vec3::new(-0.31, 0.30, 0.90), Vec3::new(0.97, 0.03, 0.23)]],
+        ],
+    },
+    // Flat: the wings lie on the back with their upper side up, like a roof.
+    Fold {
+        arm: [
+            [Vec3::new(0.30, 0.25, 0.92), Vec3::new(0.09, 0.94, -0.31)],
+            [Vec3::new(0.30, 0.04, -0.95), Vec3::new(0.13, 0.99, 0.04)],
+            [Vec3::new(-0.15, -0.22, 0.96), Vec3::new(-0.31, 0.95, -0.05)],
+            [Vec3::new(-0.27, -0.09, 0.96), Vec3::new(-0.05, 1.00, -0.07)],
+        ],
+        fingers: [
+            [[Vec3::new(0.02, 0.12, 0.99), Vec3::new(0.21, 0.98, -0.01)], [Vec3::new(0.32, -0.32, 0.89), Vec3::new(0.69, 0.71, 0.10)]],
+            [[Vec3::new(0.08, -0.00, 1.00), Vec3::new(0.31, 0.95, -0.07)], [Vec3::new(0.05, -0.01, 1.00), Vec3::new(0.67, 0.74, 0.13)]],
+            [[Vec3::new(-0.13, 0.02, 0.99), Vec3::new(0.44, 0.87, -0.22)], [Vec3::new(-0.17, -0.12, 0.98), Vec3::new(0.33, 0.93, 0.18)]],
+        ],
+    },
+    // Low: wrists down beside the front legs, like those of a bat that walks.
+    Fold {
+        arm: [
+            [Vec3::new(0.62, 0.25, 0.74), Vec3::new(0.76, 0.53, -0.37)],
+            [Vec3::new(0.16, -0.72, -0.68), Vec3::new(0.97, 0.22, 0.00)],
+            [Vec3::new(-0.22, 0.17, 0.96), Vec3::new(0.76, 0.64, 0.05)],
+            [Vec3::new(-0.14, 0.02, 0.99), Vec3::new(0.63, 0.76, 0.15)],
+        ],
+        fingers: [
+            [[Vec3::new(0.03, 0.49, 0.87), Vec3::new(0.93, 0.34, -0.10)], [Vec3::new(0.03, 0.08, 1.00), Vec3::new(0.99, 0.10, 0.00)]],
+            [[Vec3::new(-0.16, 0.24, 0.96), Vec3::new(0.95, 0.32, -0.04)], [Vec3::new(-0.14, 0.10, 0.98), Vec3::new(0.98, 0.18, 0.11)]],
+            [[Vec3::new(-0.12, 0.15, 0.98), Vec3::new(0.93, 0.28, 0.18)], [Vec3::new(-0.17, 0.25, 0.95), Vec3::new(0.95, 0.29, 0.07)]],
         ],
     },
 ];
@@ -88,8 +130,63 @@ const WIDER: [f32; 2] = [0.22, 0.13];
 /// Radians that the second and third part of a finger bend for a push as strong as the weight.
 const BEND: [f32; 2] = [0.22, 0.16];
 
+/// Radians that a closed wing turns if it is held high behind, or away from the flank. And how much farther apart its fingers
+/// are if they stay open.
+const HIGH: f32 = 0.24;
+const OUT: f32 = 0.30;
+const OPEN: f32 = 0.75;
+/// How far above the ground a closed wing stays, for a dragon of the size of the model.
+const CLEAR: f32 = 0.50;
+/// How long the last part of a finger usually is, compared with the one before.
+const LAST: f32 = 1.07;
+
+/// Bones of a wing that have their own way to lie when it is closed: those of [`Fold::arm`], and three of each finger.
+const LAID: usize = 16;
+
+impl Fold {
+    /// The way that a dragon has with this bearing.
+    fn of(bearing: &Bearing) -> Self {
+        let usual = 1.0 - bearing.fold.iter().sum::<f32>();
+        let much = |i: usize| if i == 0 { usual } else { bearing.fold[i - 1] };
+        // Ways are mixed by where bones point. All of them have the upper side of the skin up or outside, so none cancel out.
+        let mix = |of: &dyn Fn(&Self) -> [Vec3; 2]| {
+            let sum = |k: usize| (0..FOLDS.len()).map(|i| of(&FOLDS[i])[k] * much(i)).sum::<Vec3>();
+            [sum(0), sum(1)]
+        };
+        let turn = Quat::from_rotation_z(OUT * bearing.out) * Quat::from_rotation_x(-HIGH * bearing.high);
+        Self {
+            arm: std::array::from_fn(|i| mix(&|fold| fold.arm[i]).map(|v| turn * v)),
+            fingers: std::array::from_fn(|j| std::array::from_fn(|i| mix(&|fold| fold.fingers[j][i]).map(|v| turn * v))),
+        }
+    }
+
+    /// Where a bone points, and out of its upper side. `apart` is how far apart the fingers are, compared with the fold.
+    fn way(&self, bone: usize, apart: f32) -> [Vec3; 2] {
+        if bone < 4 {
+            return self.arm[bone];
+        }
+        let (finger, part) = ((bone - 4) / 3, (bone - 4) % 3);
+        let [inner, leading] = self.fingers[part];
+        [0, 1].map(|k| inner[k].lerp(leading[k], 0.5 + (finger as f32 / 3.0 - 0.5) * apart))
+    }
+}
+
+/// All that decides how a closed wing lies.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Folded {
+    bearing: Bearing,
+    /// How high the shoulder is above the ground, and the way at rest along the bones of the arm and of each finger. Traits
+    /// move the joints, so a bone needn't point to the next one.
+    high: f32,
+    arm: [Vec3; 2],
+    fingers: [[Vec3; 3]; 4],
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Motion {
+    /// How the bones lie when the wing is closed, compared with one that closes like a plain fan. It stays as long as the
+    /// bearing of the dragon does.
+    closed: Option<(Folded, [Quat; LAID])>,
     bend: Spring,
     /// The last angle of the flap, and how fast it changed.
     flap: Option<[f32; 2]>,
@@ -97,22 +194,13 @@ pub struct Motion {
 
 struct Part {
     bone: usize,
-    /// How it lies when the wing is closed, compared with a wing that closes like a plain fan, for each way to fold it.
-    closed: [Quat; 4],
+    /// Its place in [`LAID`], and its way and upper side at rest.
+    which: usize,
+    rest: [Vec3; 2],
+    /// From the chest to how it lies in a wing that closes like a plain fan.
+    plain: Quat,
     /// Turning around this one lifts its end out of the wing.
     lift: Vec3,
-}
-
-impl Part {
-    /// The same for a dragon with a bit of each way.
-    fn closed(&self, fold: &[f32; 4]) -> Quat {
-        let most = (0..4).max_by(|&a, &b| fold[a].total_cmp(&fold[b])).unwrap_or(0);
-        let sum = (0..4).fold(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0), |sum, i| {
-            let near = if self.closed[i].dot(self.closed[most]) < 0.0 { -fold[i] } else { fold[i] };
-            sum + self.closed[i] * near
-        });
-        sum.normalize()
-    }
 }
 
 pub struct Wing {
@@ -174,24 +262,16 @@ impl Wing {
         let letter = SIDES[side];
         let named = |name: &str| find(&format!("{name}.{letter}"));
         let (fan, chest) = (Fan::new(standing, side), standing.turn(CHEST));
-        let part = |name: &str, closed: &dyn Fn(&Fold) -> [Vec3; 2], plain: Quat| {
+        let part = |name: &str, which: usize, plain: Quat| {
             let bone = named(name)?;
             let rest = [bones[bone].turn * Vec3::Y, bones[bone].turn * Vec3::Z];
             let up = Vec3::from(mirror(ACROSS, side));
-            let closed = std::array::from_fn(|i| {
-                let closed = closed(&FOLDS[i]).map(|v| Vec3::from(mirror(v.into(), side)));
-                (plain.inverse() * chest * between(rest, closed)).normalize()
-            });
-            Ok::<_, String>(Part { bone, closed, lift: rest[0].cross(up).normalize() })
+            Ok::<_, String>(Part { bone, which, rest, plain: plain.inverse() * chest, lift: rest[0].cross(up).normalize() })
         };
         let plain = [fan.arm, fan.forearm, fan.webs[0], fan.webs[1]];
-        let arm = |i: usize| part(ARM_BONES[i], &|fold| fold.arm[i], plain[i]);
+        let arm = |i: usize| part(ARM_BONES[i], i, plain[i]);
         let finger = |i: usize| {
-            let closed = |fold: &Fold, j: usize| {
-                let [inner, leading] = fold.fingers[j];
-                [0, 1].map(|k| inner[k].lerp(leading[k], i as f32 / 3.0))
-            };
-            let part = |j: usize| part(&format!("wing_f{}_0{}", i + 1, j + 1), &|fold| closed(fold, j), fan.fingers[i]);
+            let part = |j: usize| part(&format!("wing_f{}_0{}", i + 1, j + 1), 4 + 3 * i + j, fan.fingers[i]);
             Ok::<_, String>([part(0)?, part(1)?, part(2)?])
         };
         Ok(Self {
@@ -206,7 +286,53 @@ impl Wing {
         })
     }
 
-    pub fn place(&self, rest: &[Vec3A], body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
+    /// `bones` is where the bones of this dragon start at rest.
+    fn folded(&self, body: &Body, bones: &[Vec3A]) -> Folded {
+        let along = |from: usize, to: usize| Vec3::from(bones[to] - bones[from]);
+        let fingers = std::array::from_fn(|i| {
+            let [first, second, third] = &self.fingers[i];
+            let middle = along(second.bone, third.bone);
+            let usual = || between(second.rest, third.rest) * middle * LAST;
+            let tip = Some(body.tips[i]).filter(|tip| *tip != Vec3::ZERO).map_or_else(usual, |tip| mirror(tip.into(), self.side).into());
+            [along(first.bone, second.bone), middle, tip]
+        });
+        let arm = [along(self.upper.bone, self.forearm.bone), along(self.forearm.bone, self.hand)];
+        Folded { bearing: *body.bearing, high: bones[self.upper.bone].y - body.ground, arm, fingers }
+    }
+
+    /// See [`Motion::closed`].
+    fn closed(&self, folded: &Folded) -> [Quat; LAID] {
+        let mut fold = Fold::of(&folded.bearing);
+        let mut apart = 1.0 + OPEN * folded.bearing.open;
+        // Long fingers that would reach the ground turn up behind and come closer to each other.
+        let way = |fold: &Fold, apart: f32, part: &Part| fold.way(part.which, apart).map(|v| Vec3::from(mirror(v.into(), self.side)));
+        for _ in 0..24 {
+            let down = |part: &Part, along: Vec3| (between(part.rest, way(&fold, apart, part)) * along).y;
+            let wrist = folded.high + down(&self.upper, folded.arm[0]) + down(&self.forearm, folded.arm[1]);
+            // The lowest joint of a finger, which may be one in its middle.
+            let lowest = |(finger, along): (&[Part; 3], &[Vec3; 3])| {
+                let joints = finger.iter().zip(along).scan(wrist, |high, (part, along)| {
+                    *high += down(part, *along);
+                    Some(*high)
+                });
+                joints.fold(f32::MAX, f32::min)
+            };
+            if self.fingers.iter().zip(&folded.fingers).map(lowest).fold(f32::MAX, f32::min) > CLEAR {
+                break;
+            }
+            apart *= 0.94;
+            let up = Quat::from_rotation_x(-0.04);
+            fold.fingers.as_flattened_mut().as_flattened_mut().iter_mut().for_each(|way| *way = up * *way);
+        }
+        let mut all = [Quat::IDENTITY; LAID];
+        for part in [&self.upper, &self.forearm].into_iter().chain(&self.webs).chain(self.fingers.iter().flatten()) {
+            all[part.which] = (part.plain * between(part.rest, way(&fold, apart, part))).normalize();
+        }
+        all
+    }
+
+    /// `own` is where the bones of this dragon start at rest, and `rest` where those of the model do.
+    pub fn place(&self, rest: &[Vec3A], own: &[Vec3A], body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
         let (anatomy, pose, side) = (body.anatomy, body.pose, self.side);
         let shut = smoothstep(0.62, 0.04, pose.open[side]);
         let chest = body.turn(CHEST);
@@ -227,7 +353,12 @@ impl Wing {
         let bend = motion.bend.follow(aim, 26.0 * anatomy.beat, 0.45, body.seconds);
 
         let fan = Fan::new(body, side);
-        let laid = |part: &Part, turn: Quat| turn * Quat::IDENTITY.slerp(part.closed(&body.fold), shut);
+        let folded = self.folded(body, own);
+        let closed = match motion.closed {
+            Some((last, closed)) if last == folded => closed,
+            _ => motion.closed.insert((folded, self.closed(&folded))).1,
+        };
+        let laid = |part: &Part, turn: Quat| turn * Quat::IDENTITY.slerp(closed[part.which], shut);
         // Heads of the young sit between their closed wings, so these point a little outwards.
         let [wider, along] = WIDER.map(|angle| {
             let angle = shut * anatomy.young() * [-angle, angle][side];

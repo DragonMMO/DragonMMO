@@ -161,14 +161,18 @@ fn the_skin_of_closed_wings_is_not_inside_out() {
     let poses: Poses = world::read_text("../../assets/data/poses.ron").unwrap();
     let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains("wing")).unwrap();
     let faces = &skin.indices[part.first as usize..(part.first + part.count) as usize];
-    let ways = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.5, 0.0], [0.0, 0.5, 0.5]];
+    // Each of the ways alone, and some halfway between two.
+    let mut ways = vec![[0.0; 6]];
+    ways.extend((0..6).map(|i| std::array::from_fn(|k| if k == i { 1.0 } else { 0.0 })));
+    ways.extend([(0, 1), (1, 2), (3, 4), (4, 5)].map(|(a, b)| std::array::from_fn(|k| if k == a || k == b { 0.5 } else { 0.0 })));
     let bodies = [(HATCHLING, false), (980.0, false), (ADULT, false), (ADULT, true)];
-    for ((mass, female), fold) in bodies.into_iter().flat_map(|body| ways.map(|fold| (body, fold))) {
+    for ((mass, female), fold) in bodies.into_iter().flat_map(|body| ways.iter().map(move |&fold| (body, fold))) {
         let anatomy = Anatomy::new(mass);
         let hers = if female { 1.0 - anatomy.young() } else { 0.0 };
         let far = |bone: &Bone| (bone.female - bone.at) * hers + (bone.young - bone.at) * anatomy.young();
         let stance = cast::Stance { wings: [poses.folded; 2], ..Default::default() };
-        let figure = Figure { joints: skin.bones.iter().map(far).collect(), fold };
+        let joints = skin.bones.iter().map(far).collect();
+        let figure = Figure { joints, bearing: Bearing { fold, ..Bearing::USUAL }, ..Figure::default() };
         let bones = rig.bones(&anatomy, &figure, &stance.pose(&anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
         // Where a corner is, and the way out of the skin there.
         let place = |i: u32| {
@@ -277,6 +281,61 @@ fn the_lips_are_where_the_flight_code_thinks() {
     }
 }
 
+/// However long its neck and its legs are, and however it holds them: its paws are where it steps, and its mouth where it bites.
+/// And nothing that hangs behind is in the ground.
+#[test]
+fn all_looks_step_and_bite_where_the_simulation_does() {
+    let (skin, rig) = model();
+    let mut wardrobe = Wardrobe::new(&skin, world::read_text("../../assets/data/looks.ron").unwrap()).unwrap();
+    let hangs = |bone: u8| ["wing_", "tail_"].iter().any(|name| skin.bones[usize::from(bone)].name.starts_with(name));
+    let hanging: Vec<usize> = (0..skin.corners.len()).filter(|&i| hangs(skin.corners[i].bones[0])).collect();
+    assert!(hanging.len() > 5000);
+    for mass in [HATCHLING, ADULT] {
+        let anatomy = Anatomy::new(mass);
+        let calm = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z).pose();
+        let (mut steps, mut bites, mut lowest) = (0.0f32, 0.0f32, (f32::MAX, 0));
+        for seed in 0..100 {
+            let look = wardrobe.catalogue().any(seed);
+            let dress = wardrobe.dress(&[(look, anatomy.young())]).remove(0);
+            let figure = &dress.figure;
+            let own = |bone: usize| rig.rest[bone] + rig.off(&anatomy, figure, bone);
+            let mut motion = Motion::default();
+            for (gape, biting) in [(0.0, false), (0.6, true)] {
+                let pose = Pose { gape, ..calm.clone() };
+                let mut bones = Vec::new();
+                for _ in 0..240 {
+                    bones = rig.bones(&anatomy, figure, &pose, &mut motion, TICK as f32);
+                }
+                assert!(bones.iter().all(|bone| bone.is_finite()), "look {seed}");
+                for (leg, foot) in rig.legs.iter().zip(&pose.feet) {
+                    let (bone, sole) = leg.sole();
+                    let at = bones[bone].transform_point3a(sole + own(bone) - rig.rest[bone]);
+                    // Broad ones stand with their legs farther apart, and that is all that may differ.
+                    let off = (at - Vec3A::from(foot.at)) / anatomy.size;
+                    steps = steps.max(off.y.abs()).max(off.z.abs()).max(off.x.abs() - 0.25);
+                }
+                for &i in &hanging {
+                    let (corner, at) = (&skin.corners[i], Vec3A::from(dress.points[i].position));
+                    let part =
+                        |k: usize| bones[usize::from(corner.bones[k])].transform_point3a(at).y * f32::from(corner.weights[k]) / 255.0;
+                    let high = ((0..4).map(part).sum::<f32>() + pose.position.y as f32) / anatomy.size;
+                    lowest = if high < lowest.0 { (high, seed) } else { lowest };
+                }
+                if biting {
+                    let plain = rig.bones(&anatomy, &Figure::default(), &pose, &mut Motion::default(), TICK as f32);
+                    let off = rig.lips(&anatomy, figure, &bones).distance(rig.lips(&anatomy, &Figure::default(), &plain));
+                    bites = bites.max(off / anatomy.size);
+                }
+            }
+        }
+        println!(
+            "{mass} kg: paws are up to {steps:.3} sizes off, mouths {bites:.3}, and wings and tails at least {:.2} above the ground, in look {}",
+            lowest.0, lowest.1
+        );
+        assert!(steps < 0.06 && bites < 0.03 && lowest.0 > 0.0);
+    }
+}
+
 #[test]
 fn flames_burn_where_the_body_is() {
     let (skin, rig) = model();
@@ -285,7 +344,7 @@ fn flames_burn_where_the_body_is() {
         let mut pose = Dragon::flying(DVec3::ZERO, Vec3::NEG_Z * 20.0, Quat::IDENTITY).pose();
         pose.open = [1.0; 2];
         let bones = rig.bones(&anatomy, &Figure::default(), &pose, &mut Motion::default(), 1.0 / 60.0);
-        let (limbs, hide) = (rig.limbs(&anatomy, &bones), flight::Hide::new(&anatomy, &pose));
+        let (limbs, hide) = (rig.limbs(&anatomy, &Figure::default(), &bones), flight::Hide::new(&anatomy, &pose));
         assert_eq!(limbs.len(), hide.pieces.len());
         // The young are drawn with a shorter neck and a shorter tail. Of a wing, only the side is the same.
         let most = if mass == ADULT { 0.35 } else { 2.5 };

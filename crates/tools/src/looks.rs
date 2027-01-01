@@ -24,7 +24,7 @@ fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
         "behind" => ([-4.4, 2.9, -6.4], [0.0, -0.35, -0.2]),
         "above" => ([-1.6, 8.6, -2.4], [0.0, -0.4, -0.5]),
         "open" => ([-5.6, 9.0, 7.4], [0.0, 0.3, -0.6]),
-        "head" => ([-2.3, 1.75, 5.6], [0.05, 1.0, 3.2]),
+        "head" => ([-2.2, 0.55, 0.9], [0.0, 0.10, -0.75]),
         "neck" => ([-2.8, 2.3, 2.6], [0.0, 0.3, 1.0]),
         _ => return None,
     })
@@ -54,8 +54,11 @@ pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Er
         let dress = wardrobe.dress(&[(look, anatomy.young())]).remove(0);
         let made = start.elapsed().as_secs_f64() * 1000.0;
         let mut motion = Motion::default();
+        // The view of the head goes where that is, and the others stay with the hips.
+        let bones = rig.bones(&anatomy, &dress.figure, &pose, &mut Motion::default(), 1.0);
+        let middle = if what == "head" { rig.lips(&anatomy, &dress.figure, &bones).as_dvec3() } else { DVec3::ZERO };
         // The dragon looks north, which is along -z.
-        let real = |[right, up, ahead]: [f32; 3]| pose.position + (Vec3::new(right, up, -ahead) * anatomy.size).as_dvec3();
+        let real = |[right, up, ahead]: [f32; 3]| pose.position + middle + (Vec3::new(right, up, -ahead) * anatomy.size).as_dvec3();
         let (eye, to) = (real(eye), real(at));
         let eye = DVec3::new(eye.x, eye.y.max(scene.island.floor(eye.with_y(1e4)) + 0.4), eye.z);
         let way = (to - eye).as_vec3().normalize();

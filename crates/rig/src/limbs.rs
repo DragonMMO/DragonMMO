@@ -6,7 +6,7 @@ use flight::Anatomy;
 use flight::anatomy::ROOT;
 use flight::strike::WINGS;
 
-use crate::Rig;
+use crate::{Figure, Rig};
 
 /// How far a piece reaches over the skin around it, in metres of the model.
 const NEAR: f32 = 0.45;
@@ -56,10 +56,9 @@ impl Limbs {
 
 impl Rig {
     /// The pieces of a dragon as [`Self::bones`] places them.
-    pub fn limbs(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> Vec<Limb> {
-        let young = anatomy.young();
+    pub fn limbs(&self, anatomy: &Anatomy, figure: &Figure, bones: &[Affine3A]) -> Vec<Limb> {
         let thick = anatomy.tubes.iter().map(|tube| tube.radius).chain([WINGS, WINGS].concat().into_iter().map(|wide| wide * anatomy.size));
-        let place = |&(bone, at): &(usize, Vec3A)| bones[bone].transform_point3a(at + self.young[bone] * young).into();
+        let place = |&(bone, at): &(usize, Vec3A)| bones[bone].transform_point3a(at + self.off(anatomy, figure, bone)).into();
         self.limbs.ends.iter().zip(thick).map(|(ends, radius)| Limb { ends: [place(&ends[0]), place(&ends[1])], radius }).collect()
     }
 

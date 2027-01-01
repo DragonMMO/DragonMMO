@@ -48,6 +48,12 @@ traits! {
     Bars BarCount BarWidth Spots SpotSize Rings Net Stripes Speckles PatternReach
     WingArm WingHem WingBars WingSpots WingEye WingVeins HornTipReach HornRings
     Pupil Gloss Contrast Sheen SheenHue Layout
+    NeckHeld NeckArch HeadHeld TailHeld TailCurl LegLength ForeLegs
+    NeckTaper NeckDepth Hood Nape Gullet BackArch Belly Hips Gaunt TailTaper TailBulge TailDepth Haunches Shanks Toes
+    SkullHeight NoseWidth SnoutNotch Underbite Profile Casque
+    WingArms WingRoot WingHook WingStreamers WingSplit WingBillow WingFingers
+    ArchedWings FlatWings LowWings WingsHigh WingsOut WingsOpen
+    Collar Whiskers NeckSpikes TailSpikes WingSpikes TailSickle
 }
 
 /// How many traits there are.

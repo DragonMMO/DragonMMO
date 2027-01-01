@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Affine3A, DVec3, Vec3, Vec3A, Vec4};
-use looks::body::{Figure, Point};
+use looks::body::{Bearing, Figure, Point};
 use looks::coat::Coat;
 use looks::{Catalogue, Dress, Look};
 use world::skin::{Corner, Fields, Pictures, Shape, Skin};
@@ -71,7 +71,7 @@ pub struct Animal {
 impl Animal {
     /// Where its joints are at rest, for `rig`.
     pub fn figure(&self) -> &Figure {
-        static PLAIN: Figure = Figure { joints: Vec::new(), fold: [0.0; 3] };
+        static PLAIN: Figure = Figure { joints: Vec::new(), tips: [Vec3::ZERO; 4], below: [0.0; 10], bearing: Bearing::USUAL };
         self.dress.as_ref().map_or(&PLAIN, |dress| &dress.figure)
     }
 }
