@@ -51,14 +51,14 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 ### Measurements
 
-`tools speed` at 1080p on an RTX 5090, 31 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
+`tools speed` at 1080p on an RTX 5090, 1 January 2027. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
-| High | 2.0 ms | 2.9 ms |
-| Medium | 1.6 ms | 2.3 ms |
-| Low | 1.3 ms | 1.9 ms |
-| Processor, held to 6 cores | 1.1 ms | 1.7 ms |
+| High | 2.0 ms | 2.7 ms |
+| Medium | 1.6 ms | 2.2 ms |
+| Low | 1.2 ms | 1.8 ms |
+| Processor, held to 6 cores | 1.1 ms | 1.4 ms |
 
 Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
 
@@ -66,7 +66,7 @@ On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 an
 
 `tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
 
-Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.5 and 3.2 ms at every hour, and worst at 17:00, when shadows are long.
+Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.8 and 3.3 ms at every hour, and worst at 17:00, when shadows are long.
 
 **No mid-range card has been measured yet.** An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
 
@@ -99,25 +99,38 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 ### A crowd of 128
 
-A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead. These are frames of the player in the last row on High at 1080p, on an RTX 5090 with the processor held to 6 cores, 30 December 2026. The second number is the slowest twentieth.
+A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. With the word `brawl`, they stand close together on the meadow, bite and claw each other, and then breathe fire at each other. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead.
 
-| Milliseconds while all 128 breathe | At first | Now |
-|---|---|---|
-| **Processor, whole frame** | 22.4 and 26.0 | **7.5 and 8.6** |
-| Simulation tick (budget: 4) | 5.3 and 6.3 | 2.6 and 3.5 |
-| Drops of all breaths, made again by the client | 9.9 and 10.4 | 1.3 and 1.6 |
-| Preparing the picture | 4.7 and 6.7 | 2.2 and 2.9 |
-| **Card, whole frame** | 6.7 and 8.6 | **4.8 and 6.4** |
+These are frames of one player in the crowd on High at 1080p, on an RTX 5090 with the processor held to 6 cores (`threads=6`), 1 January 2027. The second number is the slowest twentieth.
 
-So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 8 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
+| Milliseconds | All fly | All breathe | The forest burns | All fight in fire |
+|---|---|---|---|---|
+| **Processor, whole frame** | 3.7 and 4.5 | 8.4 and 10.1 | 7.4 and 9.1 | 11.0 and 12.2 |
+| Simulation tick (budget: 4) | 1.2 and 1.6 | 2.3 and 2.6 | 1.6 and 2.2 | 3.3 and 3.8 |
+| Drops of all breaths, made again by the client | 0 | 0.8 and 0.9 | 0.4 and 0.6 | 1.0 and 1.2 |
+| Preparing the picture (budget: 4) | 1.2 and 1.6 | 3.1 and 4.1 | 3.3 and 4.1 | 3.7 and 4.3 |
+| **Card, whole frame, High** | 2.6 and 2.9 | 4.8 and 6.2 | 5.9 and 6.7 | 4.5 and 5.3 |
+| Card, Medium | 2.0 and 2.3 | 3.6 and 4.5 | 4.2 and 4.7 | 3.4 and 3.9 |
+| Card, Low | 1.6 and 1.7 | 2.6 and 3.4 | 3.0 and 3.6 | 2.7 and 3.1 |
 
-- **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
+So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
+
+**On a slower card** the drawing scale has to help. `slower=7.6` plays the same as if the card took 7.6 times as long, as [above](#measurements). These are milliseconds of that card, and 16.7 are 60 frames per second:
+
+| As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
+|---|---|---|---|---|
+| High | 14.9 and 20.1 | 17.8 and 23.0 | 19.9 and 24.0 | 20.2 and 22.3 |
+| Medium | 14.5 and 15.3 | 15.5 and 18.8 | 17.5 and 20.8 | 16.9 and 19.8 |
+| Low | 11.9 and 12.6 | 14.3 and 16.3 | 14.3 and 15.4 | 14.5 and 19.0 |
+
+So Low holds 60 in nearly all frames, Medium about 55 to 60, and High falls to 50 when 128 dragons burn everything around one player. This is calculated. Nobody has measured it on such a card yet.
+
+- **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 1.0 ms, and 1.6 ms in the slowest twentieth. In the fight they fill the picture, and take 2.7 and 3.3 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
-- **Fire that hits dragons** is not in the table yet. On 31 December 2026, with other programs running, the tick took as long as without it, the drops in the client about 0.4 ms more, and all flames 0.9 ms, and 2.2 ms in the slowest twentieth. Measure it again on a quiet computer.
-- **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
+- **Dragons have five levels of detail**, from 114,500 triangles to 2,000. All of them have wings, head and horns, and the light on them is nearly the same, so they change soon. Shadow maps use simpler ones still, because only the outline counts there. See `simpler.rs`, which makes them.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
-- **A snapshot has 51 kB.** Sent whole 60 times a second, that is 25 Mbit/s for each player and 3 Gbit/s for the server.
+- **A snapshot has 95 kB**, and 108 kB in the fight. Sent whole 60 times a second, that is 46 Mbit/s for each player and 6 Gbit/s for the server.
 
 ## How it works
 
@@ -170,6 +183,8 @@ What the card holds of the world has a fixed size, however large the world is.
 - **Sparks fly along** with jets that are nearer than 220 m.
 - **It begins in the throat**, softly and round. Otherwise its end would float in front of the teeth.
 - **It is drawn as sharp as everything else**, together with the flames on the land, as long as there is not too much of it. Once flames cover the picture about three times, one behind the other, they are drawn at half the size. `fire` in the quality settings says from when on.
+- **What nobody sees isn't drawn.** Flames are drawn from near to far in up to ten parts. After each one, pixels that are full of fire are shut, and nothing behind them costs anything (`fire_shut.wgsl`). In a fight of 128 that saves a third of the time.
+- **Boxes lie close around what is in them**, along a jet, and leaning with the smoke in the wind (`corner` in `volumes.wgsl`). Every pixel of a box costs something, also if nothing is there.
 - **Its noise is folded into itself**, like gas that swirls (`fire_noise.wgsl`). It has smaller versions for what is far away, which look calmer and are quicker to read.
 - **Hot air shimmers.** What stands behind flames and the air above them trembles by a few thousandths of the distance (`hot_air.wgsl`).
 - **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
@@ -209,7 +224,7 @@ Embers and clods fly out of it, dust or spray goes up, and the land catches fire
 The land has a map with a square for each half metre. A square only stores when it caught fire and how hot it burned, and a tree stores when, where and how far it burned. `burnt.wgsl` turns that age into flames, embers, char and ash, and into leaves that are gone. So nothing has to be sent or stored while it burns, everybody sees the same, and black land costs as little as green land.
 
 - **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `ontology/data/dragon/fire.jsonld` has the numbers.
-- **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
+- **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood. Large crowns burn in billows with gaps between them, so one sees branches and sky through the fire.
 - **Flames and smoke** are drawn only inside boxes around what burns, as sharp as the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
 - **Its lamps** stand where it burns most, and share the sixteen places with those of the breath.
@@ -236,12 +251,12 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 
 | Share of the picture that jumps in a step | High | Medium | Low |
 |---|---|---|---|
-| Mean | 0.025% | 0.040% | 0.073% |
-| Up to 10 m above the ground | 0.15% | 0.22% | 0.45% |
-| 10 to 50 m | 0.019% | 0.039% | 0.066% |
-| 50 to 200 m | 0.006% | 0.009% | 0.010% |
+| Mean | 0.024% | 0.034% | 0.049% |
+| Up to 10 m above the ground | 0.17% | 0.22% | 0.31% |
+| 10 to 50 m | 0.012% | 0.025% | 0.040% |
+| 50 to 200 m | 0.005% | 0.006% | 0.006% |
 | Over 200 m | 0 | 0 | 0 |
-| Worst place | 0.37% | 0.43% | 1.5% |
+| Worst place | 0.45% | 0.49% | 0.58% |
 
 What is left near the ground are mostly single blades of grass.
 
