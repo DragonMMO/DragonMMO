@@ -408,6 +408,8 @@ struct Targets {
     cloud_far: [Texture; 2],
     /// The light of fire, and how it moves. Many flames only take a quarter of it, see `fire_step`.
     fire: [Texture; 2],
+    /// Where fire already hides all that is behind it.
+    fire_shut: Texture,
     hot_air: Texture,
     history: [Texture; 2],
     glow: Vec<Texture>,
@@ -439,6 +441,7 @@ impl Targets {
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
             fire: [0, 1].map(|_| gpu.texture("flames", size, HDR, U::RENDER_ATTACHMENT)),
+            fire_shut: attached("shut by flames", DEPTH),
             hot_air: gpu.texture("hot air", size.map(|x| x.div_ceil(8)), HDR, U::STORAGE_BINDING),
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
@@ -1747,20 +1750,34 @@ impl Renderer {
         // Fire, and what it set on fire.
         let burns = self.burning.burns();
         if burns {
-            let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
             let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&programs.burn);
             let bound: [&dyn Bound; 9] =
                 [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets, &self.burning.lamps];
             // Both programs need the same.
             let group = group(gpu, &flames.layout, &bound);
-            let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
             let [x, y] = targets.size.map(|x| x.div_ceil(fire_step) as f32);
-            pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            for (ball, boxes) in self.burning.runs() {
-                pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
-                pass.draw(0..36, boxes.clone());
+            let shut = &programs.burn.shut;
+            let covered = crate::shader::group(gpu, &shut.layout, &[&targets.fire[0]]);
+            let depth = |load| Some((&targets.fire_shut.view, Some(wgpu::Operations { load, store: wgpu::StoreOp::Store })));
+            let mut load = (wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), depth(wgpu::LoadOp::Clear(0.0)));
+            for (i, part) in self.burning.parts().iter().enumerate() {
+                if i > 0 {
+                    let mut pass = begin_with(steps.encoder(), "shut", &[], wgpu::LoadOp::Load, depth(wgpu::LoadOp::Load));
+                    pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
+                    pass.set_pipeline(&shut.pipeline);
+                    pass.set_bind_group(0, shared, &[]);
+                    pass.set_bind_group(1, &covered, &[]);
+                    pass.draw(0..3, 0..1);
+                }
+                let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load.0, load.1);
+                load = (wgpu::LoadOp::Load, depth(wgpu::LoadOp::Load));
+                pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
+                pass.set_bind_group(0, shared, &[]);
+                pass.set_bind_group(1, &group, &[]);
+                for (ball, boxes) in part {
+                    pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
+                    pass.draw(0..36, boxes.clone());
+                }
             }
         }
         if burns {

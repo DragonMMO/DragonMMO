@@ -54,26 +54,48 @@ fn on_land(box: Box, p: vec3f) -> Flame {
     return Flame(heat, sheets(body, n) * smoothstep(0.0, 0.35, here.y) * 3.0 * clear(heat));
 }
 
-fn in_tree(box: Box, p: vec3f) -> Flame {
-    // Curls move it by less than 2 m. Where even that doesn't burn, there is no need to look at them.
-    let about = fire_far(p - vec3f(0.0, 0.9, 0.0) - box.b.xyz);
-    let since = box.b.w - about / PACE;
-    if about - 2.0 > box.c.x || about + 2.0 < box.c.y || since + 2.0 / PACE < -0.1 || since - 2.0 / PACE > 2.8 { return Flame(0.0, 0.0); }
+/// How far something is from the middle of a crown, if that ends at 1. Nobody has to know what is less than `near` metres off.
+fn in_crown(box: Box, at: vec3f, near: f32) -> f32 {
+    let rise = at - box.a.xyz;
+    let up = rise.y / box.a.w;
+    let wide = box.c.z * mix(1.0, 1.45 * (1.05 - up), box.c.w);
+    let off = max(length(rise.xz - box.d.xy * rise.y) - near, 0.0) / max(wide, 0.01);
+    return length(vec2f(off, max(abs(up - 0.67) - near / box.a.w, 0.0) / 0.46));
+}
+
+/// Whether a place burns now that is so many metres from where the tree caught fire, or one that is less than `near` from it.
+fn burns_at(box: Box, far: f32, near: f32) -> bool {
+    let age = box.b.w - far / PACE;
+    return far - near <= box.c.x && far + near >= box.c.y && age + near / PACE > -0.1 && age - near / PACE < 2.8;
+}
+
+fn in_tree(box: Box, real: vec3f) -> Flame {
+    // Curls and billows move it by less than this. Where even that doesn't burn, there is no need to look at them.
+    let large = smoothstep(1.5, 5.0, box.c.z);
+    let below = vec3f(0.0, 0.9, 0.0);
+    var most = 1.6 + 0.30 * large * box.c.z;
+    if !burns_at(box, fire_far(real - below - box.b.xyz), most) || in_crown(box, real - below, most) > 1.12 { return Flame(0.0, 0.0); }
+    // Large crowns burn in billows with dark gaps between them, and those bulge out at the sides.
+    var billow = vec4f(0.0);
+    var p = real;
+    if large > 0.0 {
+        billow = (rough(vec3f(real.x, real.y * 0.55 - g.time * RISES * 0.42, real.z) / 11.0 + 0.19, 11.0) - 0.5) * large;
+        p -= vec3f(billow.z, 0.0, billow.w) * 0.9 * box.c.z;
+        if billow.x * 2.4 < -1.3 || !burns_at(box, fire_far(p - below - box.b.xyz), 1.6) || in_crown(box, p - below, 1.6) > 1.12 { return Flame(0.0, 0.0); }
+    }
     let n = curls(p);
     // Leaves burn below and beside where one sees their flames.
-    let source = p - vec3f(n.y * 1.2, 0.9 + n.x * 2.4, n.x * 1.2);
+    let source = p - below - vec3f(n.y * 1.2, n.x * 2.4, n.x * 1.2);
     let far = fire_far(source - box.b.xyz);
     if far > box.c.x || far < box.c.y { return Flame(0.0, 0.0); }
     let age = box.b.w - far / PACE;
     let burns = smoothstep(-0.1, 0.5, age) * (1.0 - smoothstep(1.0, 2.8, age));
     if burns <= 0.0 { return Flame(0.0, 0.0); }
-    let rise = source - box.a.xyz;
-    let up = rise.y / box.a.w;
-    let off = length(rise.xz - box.d.xy * rise.y) / (box.c.z * mix(1.0, 1.45 * (1.05 - up), box.c.w));
-    let out = length(vec2f(off, (up - 0.67) / 0.46));
-    let body = burns * 1.05 - 0.50 + n.x * 1.5 + n.y * 1.5 + n.z * 0.8 - smoothstep(0.72, 1.12, out) * 1.5;
-    let heat = 0.60 + 0.30 * body + 0.06 * burns + n.y * 0.30 + n.z * 0.34;
-    return Flame(heat, sheets(body, n) * 1.5 * clear(heat));
+    let out = in_crown(box, source, 0.0);
+    let body = burns * 1.05 - 0.50 + n.x * 1.5 + n.y * 1.5 + n.z * 0.8 + billow.x * 2.4 - smoothstep(mix(0.72, 0.58, large), 1.12, out) * 1.5;
+    let heat = 0.60 + 0.30 * body + 0.06 * burns + n.y * 0.30 + n.z * 0.34 - (0.10 * smoothstep(0.3, 1.0, out) + 0.04) * large;
+    // One sees as deep into a large crown as into a small one.
+    return Flame(heat, sheets(body, n) * mix(1.5, 1.0, large) * clear(heat));
 }
 
 const SMOKE_RISES: f32 = 3.2;

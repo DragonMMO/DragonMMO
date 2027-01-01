@@ -64,6 +64,10 @@ const LEAF: f32 = 2.8;
 /// So many times the card changes between flames and balls of fire. After that, all balls that are farther away come
 /// before the flames there.
 const CHANGES: usize = 96;
+/// Flames are drawn from near to far in at most about so many parts, and each one covers at least so many pixels. In between,
+/// the card learns where nothing behind would show. That takes a moment, so a small fire is a single part.
+const MOST_PARTS: f32 = 10.0;
+const LEAST_PART: f32 = 1.5e6;
 const LAMPS: usize = 16;
 /// Cells along each side of the noise, and how many smaller versions of it there are for what is far away.
 const NOISE: u32 = 128;
@@ -158,6 +162,8 @@ pub(crate) struct Programs {
     map: Compute,
     flames: Draw,
     blasts: Draw,
+    /// Shuts pixels in which nothing behind would show.
+    pub shut: Draw,
     sparks: Draw,
     /// Lays all flames over the picture.
     pub over: Draw,
@@ -166,7 +172,8 @@ pub(crate) struct Programs {
 
 impl Programs {
     pub fn new(build: &Builder, under: wgpu::BlendState, over: wgpu::BlendState) -> Self {
-        let look = || Look { targets: &[HDR, HDR], blend: Some(under), cull: Some(wgpu::Face::Back), ..Default::default() };
+        let open = Some((wgpu::CompareFunction::GreaterEqual, false));
+        let look = || Look { targets: &[HDR, HDR], blend: Some(under), depth: open, cull: Some(wgpu::Face::Back), ..Default::default() };
         let add = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, ..under.color };
         let bright = Look { targets: &[HDR], blend: Some(wgpu::BlendState { color: add, alpha: add }), strip: true, ..Default::default() };
         Self {
@@ -174,6 +181,7 @@ impl Programs {
             map: build.compute("flame_map", "main"),
             flames: build.draw("flames", look()),
             blasts: build.draw("blasts", look()),
+            shut: build.draw("fire_shut", Look { depth: Some((wgpu::CompareFunction::Always, true)), ..Default::default() }),
             sparks: build.draw("sparks", bright),
             over: build.draw("fire_over", Look { targets: &[HDR], blend: Some(over), ..Default::default() }),
             hot_air: build.compute("hot_air", "main"),
@@ -205,8 +213,8 @@ pub(crate) struct Burning {
     pub jets: Jets,
     boxes: wgpu::Buffer,
     box_count: u32,
-    /// Which boxes come after each other, and whether they are balls of fire.
-    runs: Vec<(bool, Range<u32>)>,
+    /// Which boxes come after each other, and whether they are balls of fire. After each part, pixels are shut.
+    parts: Vec<Vec<(bool, Range<u32>)>>,
     /// The places of boxes with sparks: first trees, then land, and then balls of fire. After them come jets, each with two
     /// numbers.
     sparks: wgpu::Buffer,
@@ -243,7 +251,7 @@ impl Burning {
             map: gpu.texture("flame map", [(MAP_ROW * WITH_EDGE) as u32; 2], HDR, U::STORAGE_BINDING),
             boxes: gpu.buffer("flames", (MOST_BOXES * size_of::<Flames>()) as u64, B::STORAGE),
             box_count: 0,
-            runs: Vec::new(),
+            parts: Vec::new(),
             noise: gpu.texture_with("fire noise", [NOISE; 3], NOISES, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
             noisy: false,
             lamps: gpu.buffer("lamps", size_of::<[Vec4; 2 + 2 * LAMPS]>() as u64, B::STORAGE),
@@ -403,7 +411,8 @@ impl Burning {
         self.wanted = [wanted_pages, boxes.len()];
         self.covers = boxes.iter().map(|(_, one)| one.covers(eye, view.pixels)).sum();
         boxes.truncate(MOST_BOXES);
-        self.runs = runs(&mut boxes);
+        let runs = runs(&mut boxes);
+        self.parts = parts(runs, |i| boxes[i as usize].1.covers(eye, view.pixels), (self.covers / MOST_PARTS).max(LEAST_PART));
         self.box_count = boxes.len() as u32;
         self.page_count = pages.len() as u32;
         let near = || boxes.iter().zip(0u32..).take_while(|(one, _)| one.0 < SPARKLE + 20.0);
@@ -558,9 +567,10 @@ impl Burning {
         ([&programs.flames, &programs.blasts], [&self.boxes, self.jets.ends(), &self.map, &self.noise])
     }
 
-    /// The boxes to draw one after the other, and whether they are balls of fire. Each one has 36 corners.
-    pub fn runs(&self) -> &[(bool, Range<u32>)] {
-        &self.runs
+    /// The boxes to draw one after the other, and whether they are balls of fire. Each one has 36 corners. After each part,
+    /// pixels are shut where nothing behind would show.
+    pub fn parts(&self) -> &[Vec<(bool, Range<u32>)>] {
+        &self.parts
     }
 
     /// The same for sparks.
@@ -686,6 +696,27 @@ fn runs(boxes: &mut [(f32, Flames)]) -> Vec<(bool, Range<u32>)> {
         }
     }
     runs
+}
+
+/// Cuts runs of boxes into parts that cover about equally many pixels.
+fn parts(runs: Vec<(bool, Range<u32>)>, covers: impl Fn(u32) -> f32, each: f32) -> Vec<Vec<(bool, Range<u32>)>> {
+    let (mut parts, mut sum) = (vec![Vec::new()], 0.0);
+    for (ball, boxes) in runs {
+        let mut first = boxes.start;
+        for i in boxes.clone() {
+            sum += covers(i);
+            if sum >= each || i + 1 == boxes.end {
+                parts.last_mut().expect("there is always one").push((ball, first..i + 1));
+                first = i + 1;
+            }
+            if sum >= each {
+                parts.push(Vec::new());
+                sum = 0.0;
+            }
+        }
+    }
+    parts.retain(|part| !part.is_empty());
+    parts
 }
 
 /// Squares of the map need no better hash than this.
@@ -898,6 +929,16 @@ mod tests {
         assert!(all.len() <= CHANGES + 2, "{}", all.len());
         assert_eq!((all[0].1.start, all.last().unwrap().1.end), (0, 2000));
         assert_eq!(many.iter().filter(|one| one.1.page == JET).count(), 1000);
+    }
+
+    #[test]
+    fn parts_have_all_boxes_in_order() {
+        let all = parts(vec![(false, 0..3), (true, 3..4), (false, 4..9)], |_| 1.0, 2.0);
+        let whole: Vec<Vec<_>> =
+            vec![vec![(false, 0..2)], vec![(false, 2..3), (true, 3..4)], vec![(false, 4..6)], vec![(false, 6..8)], vec![(false, 8..9)]];
+        assert_eq!(all, whole);
+        assert_eq!(parts(vec![(false, 0..3)], |_| 1.0, 50.0), [[(false, 0..3)]]);
+        assert!(parts(Vec::new(), |_| 1.0, 2.0).is_empty());
     }
 
     #[test]
