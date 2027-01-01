@@ -400,6 +400,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         });
         table.took(tick, "draw", next);
         table.took(tick, "all of the processor", start);
+        table.add(tick, "beside it: sending", f64::from(renderer.sending()));
         renderer.wait();
         // The first frames after a jump are not like the others.
         let times = renderer.last_times();

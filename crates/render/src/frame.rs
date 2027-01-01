@@ -863,6 +863,11 @@ impl Renderer {
         &self.timers.last
     }
 
+    /// Milliseconds that a thread beside the game needed to send the last frame. Only for measurements, because it waits.
+    pub fn sending(&self) -> f32 {
+        self.gpu.sending()
+    }
+
     /// Drawn pixels per pixel of the screen, along each side. It goes down when the card is too slow.
     pub fn scale(&self) -> f32 {
         self.pace.scale()
@@ -909,6 +914,8 @@ impl Renderer {
         if size.contains(&0) || size == self.targets.output {
             return;
         }
+        // No frame may be on its way to the window while that changes.
+        self.gpu.settle();
         if let Some(window) = &mut self.window {
             [window.about.width, window.about.height] = size;
             window.surface.configure(&self.gpu.device, &window.about);
@@ -921,6 +928,7 @@ impl Renderer {
 
     /// Whether to wait for the screen before showing the next picture.
     pub fn wait_for_screen(&mut self, wait: bool) {
+        self.gpu.settle();
         if let Some(window) = &mut self.window {
             window.about.present_mode = if wait { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
             window.surface.configure(&self.gpu.device, &window.about);
@@ -999,7 +1007,7 @@ impl Renderer {
                         texture.texture.size(),
                     );
                 }
-                self.gpu.queue.submit([encoder.finish()]);
+                self.gpu.queue().submit([encoder.finish()]);
                 let [colors, shapes]: [Vec<[u16; 4]>; 2] = [0, 1].map(|i| self.gpu.read(&copies[i], (size[0] * size[1]) as usize));
                 all.extend(colors.iter().zip(&shapes).map(|(color, shape)| {
                     let number = |i: usize| from_half(if i < 4 { color[i] } else { shape[i - 4] });
@@ -1048,6 +1056,15 @@ impl Renderer {
     /// As in [Self::draw], with pictures and plates below the signs and letters.
     pub fn draw_with_tiles(&mut self, frame: &Frame, overlay: &[Tile]) {
         use wgpu::CurrentSurfaceTexture as Current;
+        self.gpu.settle();
+        let measured = self.timers.measured;
+        self.timers.collect();
+        if self.timers.measured != measured {
+            let time = self.took.take().unwrap_or_else(|| self.timers.last.iter().map(|time| time.1).sum());
+            if let Some(scale) = self.pace.feed(time) {
+                self.targets = self.targets.at(&self.gpu, scale);
+            }
+        }
         let shown = match &self.window {
             None => None,
             Some(window) => match window.surface.get_current_texture() {
@@ -1068,23 +1085,19 @@ impl Renderer {
         self.timers.begin(&mut encoder);
         self.record(&mut encoder, frame, &screen, overlay);
         let sent = self.timers.finish(&mut encoder);
-        self.gpu.queue.submit([encoder.finish()]);
-        let measured = self.timers.measured;
-        self.timers.collect(&self.gpu, sent);
-        if self.timers.measured != measured {
-            let time = self.took.take().unwrap_or_else(|| self.timers.last.iter().map(|time| time.1).sum());
-            if let Some(scale) = self.pace.feed(time) {
-                self.targets = self.targets.at(&self.gpu, scale);
+        let ask = self.timers.ask(sent);
+        self.gpu.send(encoder, move |queue| {
+            ask();
+            if let Some(shown) = shown {
+                queue.present(shown);
             }
-        }
-        if let Some(shown) = shown {
-            self.gpu.queue.present(shown);
-        }
+        });
         self.frame = self.frame.wrapping_add(1);
     }
 
     /// Waits until the card has drawn everything.
     pub fn wait(&self) {
+        self.gpu.settle();
         // It only fails if the card is gone, and then the next frame says so.
         let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
     }
@@ -1129,7 +1142,7 @@ impl Renderer {
             },
             canvas.texture.size(),
         );
-        self.gpu.queue.submit([encoder.finish()]);
+        self.gpu.queue().submit([encoder.finish()]);
         let bytes: Vec<u8> = self.gpu.read(&copy, (row * height) as usize);
         let rows = bytes.chunks(row as usize).flat_map(|line| &line[..width as usize * 4]);
         ([width, height], rows.copied().collect())
@@ -1874,6 +1887,7 @@ impl Renderer {
 
 impl Drop for Renderer {
     fn drop(&mut self) {
+        self.gpu.settle();
         self.gpu.keep_cache();
     }
 }
