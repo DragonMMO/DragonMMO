@@ -264,7 +264,11 @@ fn fragment(seen: Seen) -> Drawn {
     let jet = box.page == JET;
     let soot = box.page == SOOT;
     var step = max(select(0.12, 0.28, tree), ray.begin * 0.011);
-    if smoke { step = max(1.0, ray.begin * 0.025); }
+    if smoke {
+        ray = in_column(ray, box);
+        if ray.end <= ray.begin { discard; }
+        step = max(1.0, ray.begin * 0.025);
+    }
     if soot {
         ray = in_round(ray, box.a.xyz, box.a.w * PUFF);
         if ray.end <= ray.begin { discard; }
