@@ -31,6 +31,8 @@ const ENDLESS: f64 = 1e5;
 /// Things in a crowd at most, and metres from side to side of the squares that they never cross.
 const CROWD: usize = 64;
 const SQUARE: u32 = 64;
+/// Crowds that are looked at together first. Most of them are out of sight.
+const GROUP: usize = 24;
 /// Crowds that a picture can show. The card can't begin more at once.
 pub const CROWDS: usize = 65_535;
 /// The bit for small things in what the card gets about a crowd, see `cull.wgsl`.
@@ -52,6 +54,7 @@ struct Ready {
     numbers: Vec<u32>,
     /// They count from the start of the list.
     crowds: Vec<Crowd>,
+    groups: Vec<Crowd>,
 }
 
 struct List {
@@ -59,6 +62,8 @@ struct List {
     room: Range<u32>,
     numbers: Vec<u32>,
     crowds: Vec<Crowd>,
+    /// Crowds of crowds, which count those.
+    groups: Vec<Crowd>,
 }
 
 pub struct Crowds {
@@ -85,6 +90,7 @@ impl Ready {
         Self {
             objects: order.iter().map(|i| tile.objects[pick(i)]).collect(),
             numbers: order.iter().map(|i| tile.numbers[pick(i)]).collect(),
+            groups: groups(&crowds),
             crowds,
         }
     }
@@ -119,6 +125,17 @@ fn crowds(objects: &[Object], balls: &[[f32; 2]]) -> (Vec<u32>, Vec<Crowd>) {
         }
     }
     (order, all)
+}
+
+/// Puts crowds that follow each other into larger ones. Whoever sees a crowd also sees its group.
+fn groups(crowds: &[Crowd]) -> Vec<Crowd> {
+    let group = |(i, own): (usize, &[Crowd])| {
+        let middle = own.iter().map(|crowd| crowd.middle).sum::<Vec3>() / own.len() as f32;
+        let radius = own.iter().map(|crowd| crowd.middle.distance(middle) + crowd.radius).fold(0.0, f32::max);
+        let largest = own.iter().map(|crowd| crowd.largest).fold(0.0, f32::max);
+        Crowd { start: (i * GROUP) as u32, count: own.len() as u32, middle, radius, largest }
+    };
+    crowds.chunks(GROUP).enumerate().map(group).collect()
 }
 
 /// Metres from a place to a tile, on the map.
@@ -198,7 +215,7 @@ impl Crowds {
             }
             let Some(room) = free.take(ready.objects.len() as u32) else { continue };
             gpu.write_at(&self.objects, u64::from(room.start) * size_of::<Object>() as u64, &ready.objects);
-            lists.insert(at, List { room, numbers: ready.numbers, crowds: ready.crowds });
+            lists.insert(at, List { room, numbers: ready.numbers, crowds: ready.crowds, groups: ready.groups });
             fresh.push(at);
         }
         for ((scale, _), reach) in REACH.iter().zip(&mut self.reach) {
@@ -227,18 +244,20 @@ impl Crowds {
 
     /// Crowds as the card wants them: the first one, how many, and a bit for each view that sees them. `seen` gives
     /// those bits.
-    pub fn near(&self, seen: impl Fn(&Crowd) -> u32 + Sync) -> Vec<[u32; 2]> {
-        let lists: Vec<(&At, &List)> = self.lists.iter().collect();
-        let of = |(at, list): &(&At, &List)| {
+    pub fn near(&self, seen: impl Fn(&Crowd) -> u32) -> Vec<[u32; 2]> {
+        let mut near = Vec::new();
+        // Groups leave so little to look at that it would take longer to wake other threads for it.
+        for (at, list) in &self.lists {
             let small = if at.scale == SMALL { IS_SMALL } else { 0 };
-            let show = |crowd: &Crowd| match seen(crowd) {
-                0 => None,
-                views => Some([list.room.start + crowd.start, crowd.count | views << 8 | small]),
-            };
-            list.crowds.iter().filter_map(show).collect::<Vec<_>>()
-        };
-        // They keep their order, so the picture doesn't depend on which thread is quicker.
-        let mut near = lists.par_iter().with_min_len(4).map(of).collect::<Vec<_>>().concat();
+            for group in list.groups.iter().filter(|group| seen(group) != 0) {
+                let crowds = &list.crowds[group.start as usize..][..group.count as usize];
+                let show = |crowd: &Crowd| match seen(crowd) {
+                    0 => None,
+                    views => Some([list.room.start + crowd.start, crowd.count | views << 8 | small]),
+                };
+                near.extend(crowds.iter().filter_map(show));
+            }
+        }
         near.truncate(CROWDS);
         near
     }
@@ -327,5 +346,15 @@ mod tests {
             }
         }
         assert_eq!(next, 5000);
+        // And groups have every crowd.
+        let mut next = 0;
+        for group in groups(&crowds) {
+            assert_eq!(group.start, next);
+            next += group.count;
+            for crowd in &crowds[group.start as usize..next as usize] {
+                assert!(crowd.middle.distance(group.middle) + crowd.radius <= group.radius + 0.01 && crowd.largest <= group.largest);
+            }
+        }
+        assert_eq!(next as usize, crowds.len());
     }
 }
