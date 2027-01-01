@@ -57,7 +57,6 @@ Small things that are known and may be a good start:
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - Dragons look different only by chance, in 193 traits. Genes and young that inherit them are not built, and nobody can choose a look yet. On steep ground, long tails and draped wings may still touch it.
 - Every snapshot holds the [looks](docs/11-looks.md) of all dragons, though they hardly ever change. Online that is too much.
-- The skin of a wing gets grainy where the sun only just grazes it.
 - In a test of 672 dives all over the island, 5 hit something.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.
 
