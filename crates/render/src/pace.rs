@@ -21,7 +21,8 @@ const SLOW: f32 = 0.88;
 /// burns everything around a player needs that on a midrange card.
 const LEAST: f32 = 0.5;
 const ENOUGH: f32 = 0.36;
-/// About so much of the time stays the same with fewer pixels.
+/// About so much of the time for a picture with all pixels stays the same with fewer of them. In a small picture, that is most
+/// of its time.
 const FIXED: f32 = 0.25;
 
 pub struct Pace {
@@ -94,7 +95,8 @@ impl Pace {
     /// The scale at which a frame would take this share of the budget, when it takes `time` with the one in use. Pixels and
     /// triangles grow with its square.
     fn fit(&self, time: f32, share: f32) -> f32 {
-        self.scale * ((self.budget * share / time - FIXED).max(0.0) / (1.0 - FIXED)).sqrt()
+        let now = FIXED + (1.0 - FIXED) * self.scale * self.scale;
+        ((now * self.budget * share / time - FIXED).max(0.0) / (1.0 - FIXED)).sqrt()
     }
 
     /// The mean time since the last decision, without the longest one. A single hitch says nothing about the card, however long
