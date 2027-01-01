@@ -46,7 +46,9 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let e = seen(at - vec2f(0.0, 1.0));
     let low = min(c, min(min(a, b), min(d, e)));
     let high = max(c, max(max(a, b), max(d, e)));
-    c = clamp(c + (c - (a + b + d + e) * 0.25) * 0.35, low, high);
+    // What is soft needs more of it than edges that are clear already.
+    let contrast = (brightness(high) - brightness(low)) / max(brightness(high) + brightness(low), 1e-5);
+    c = clamp(c + (c - (a + b + d + e) * 0.25) * mix(0.85, 0.30, smoothstep(0.04, 0.45, contrast)), low, high);
     // Light spreads in the eye, and one sees more of that in the dark.
     c = mix(c, textureSampleLevel(glow, smooth_clamp, corner.uv, 0.0).rgb, mix(0.055, 0.095, smoothstep(0.5, 6.0, exposure.x)));
     // In the dark, eyes see hardly any colour but blue. Only fire has light with so much red.
