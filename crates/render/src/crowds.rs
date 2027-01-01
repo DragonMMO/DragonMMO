@@ -227,17 +227,18 @@ impl Crowds {
 
     /// Crowds as the card wants them: the first one, how many, and a bit for each view that sees them. `seen` gives
     /// those bits.
-    pub fn near(&self, seen: impl Fn(&Crowd) -> u32) -> Vec<[u32; 2]> {
-        let mut near = Vec::new();
-        for (at, list) in &self.lists {
+    pub fn near(&self, seen: impl Fn(&Crowd) -> u32 + Sync) -> Vec<[u32; 2]> {
+        let lists: Vec<(&At, &List)> = self.lists.iter().collect();
+        let of = |(at, list): &(&At, &List)| {
             let small = if at.scale == SMALL { IS_SMALL } else { 0 };
-            for crowd in &list.crowds {
-                let views = seen(crowd);
-                if views != 0 {
-                    near.push([list.room.start + crowd.start, crowd.count | views << 8 | small]);
-                }
-            }
-        }
+            let show = |crowd: &Crowd| match seen(crowd) {
+                0 => None,
+                views => Some([list.room.start + crowd.start, crowd.count | views << 8 | small]),
+            };
+            list.crowds.iter().filter_map(show).collect::<Vec<_>>()
+        };
+        // They keep their order, so the picture doesn't depend on which thread is quicker.
+        let mut near = lists.par_iter().with_min_len(4).map(of).collect::<Vec<_>>().concat();
         near.truncate(CROWDS);
         near
     }

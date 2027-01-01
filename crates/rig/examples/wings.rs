@@ -241,8 +241,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for tick in 0..(trial.seconds * anatomy.size.sqrt() * 60.0) as usize {
                     let t = tick as f32 * TICK as f32;
                     let goal = (trial.steer)(t).goal(&dragon, &anatomy, &poses.feel);
-                    let caved = island.in_cave(dragon.position);
-                    let place = place::Place { island: &island, trunks: &trunks, at: dragon.position, caved };
+                    let place = place::Place::new(&island, &trunks, dragon.position);
                     let from = Instant::now();
                     dragon.soar(&anatomy, &poses, &place, &goal);
                     sums.micros += from.elapsed().as_secs_f64() * 1e6;

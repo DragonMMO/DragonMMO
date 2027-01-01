@@ -232,7 +232,7 @@ impl Ball {
         let shapes: Vec<_> =
             shapes.iter().filter(|shape| shape.id != self.by && near(shape.body.dragon.position, LONG * shape.body.anatomy.size)).collect();
         let sheep: Vec<_> = sheep.iter().filter(|(_, middle, size)| near(*middle, *size)).collect();
-        let place = Place { island: &land.island, trunks: &land.trunks, at: self.at, caved: land.island.in_cave(self.at) };
+        let place = Place::new(&land.island, &land.trunks, self.at);
         let steps = (long / STEP).ceil().max(1.0);
         for _ in 0..steps as u32 {
             let step = way / steps;

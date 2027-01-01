@@ -13,13 +13,14 @@ use dragon_core::{EntityId, TICK, lerp};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
 use flight::{Anatomy, Around, Pose};
 use protocol::Snapshot;
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use world::trunks::About;
 
 use crate::Land;
 use crate::components::BreathReserve;
 use crate::place::Place;
 use crate::splash::{Contact, Met, Others, Target, around, carried, hits};
+use crate::together::change_together;
 
 /// A drop of burning liquid.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -103,8 +104,7 @@ impl Jet {
         let dt = TICK as f32;
         // Everything about a smaller dragon is as fast as things fall next to it.
         let pace = anatomy.growth.sqrt();
-        let caved = land.island.in_cave(mouth.at);
-        let place = Place { island: &land.island, trunks: &land.trunks, at: mouth.at, caved };
+        let place = Place::new(&land.island, &land.trunks, mouth.at);
         let slows = (-fire.drop_drag / pace * dt).exp();
         // Twice in a tick, so half of it each time.
         let slides = (-fire.drop_slides / pace * dt).exp().sqrt();
@@ -151,10 +151,18 @@ impl Drop {
     /// Moves it, and keeps it out of everything solid. `room` is how far it stays away, and `slides` the
     /// share of its speed that it keeps while it touches something.
     fn fly(&mut self, place: &Place, room: f32, slides: f32, dt: f32) {
-        // Half a step at a time, or it would fly through thin trunks.
+        // Half a step at a time, or it would fly through thin trunks. Most drops have none near both places.
+        let half = self.velocity * dt * 0.5;
+        let mut about = place.about(self.at + half.as_dvec3() * 1.5, room + 0.5 * half.length()); // fixed: the middle between both places
+        if about == About::Air {
+            self.at += half.as_dvec3();
+            self.at += half.as_dvec3();
+            return;
+        }
         for _ in 0..2 {
             self.at += (self.velocity * dt * 0.5).as_dvec3();
-            if let Some((far, out)) = place.wall(self.at)
+            if about == About::Trunks
+                && let Some((far, out)) = place.wall_within(self.at, room)
                 && far < room
             {
                 self.touch((out * (room - far)).as_dvec3(), out, slides);
@@ -165,6 +173,8 @@ impl Drop {
             if self.at.y < floor {
                 let up = if water + f64::from(room) >= floor { Vec3::Y } else { place.floor(self.at).up };
                 self.touch(DVec3::Y * (floor - self.at.y), up, slides);
+                // It goes somewhere else from here.
+                about = About::Trunks;
             }
         }
     }
@@ -203,7 +213,7 @@ impl Jets {
             .filter(|(dragon, _, jet)| !jet.drops.is_empty() || !jet.hits.is_empty() || dragon.breath != Vec3::ZERO)
             .collect();
         // Each jet only depends on where the dragons are.
-        alive.par_iter_mut().with_min_len(4).for_each(|(dragon, anatomy, jet)| {
+        change_together(&mut alive, 4, |(dragon, anatomy, jet)| {
             let mouth = Mouth::new(&dragon.pose, anatomy, dragon.velocity);
             jet.step(fire, land, Others { me: dragon.id, all: &targets }, anatomy, &mouth, dragon.breath);
         });

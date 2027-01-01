@@ -54,7 +54,7 @@ pub(crate) fn run(
         let Some(mut mind) = mind else { continue };
         let Body { anatomy, dragon, .. } = body;
         let place = dragon.throat(anatomy);
-        let around = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+        let around = Place::new(&land.island, &land.trunks, dragon.position);
         let far = |seen: &Seen| (seen.at - place).length();
         let now = mind.foe.and_then(|foe| others.iter().find(|(id, ..)| *id == foe));
         if now.is_none_or(|(_, seen, _)| far(seen) > rules.mind_sees) {

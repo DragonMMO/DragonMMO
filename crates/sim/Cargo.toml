@@ -18,7 +18,6 @@ bevy_tasks = { version = "0.20.1", default-features = false }
 bevy_ecs.workspace = true
 glam.workspace = true
 postcard.workspace = true
-rayon.workspace = true
 serde.workspace = true
 
 [[example]]
@@ -29,3 +28,4 @@ test = true
 [dev-dependencies]
 # Names of components, for what a broken contract says.
 bevy_ecs = { workspace = true, features = ["debug"] }
+rayon.workspace = true

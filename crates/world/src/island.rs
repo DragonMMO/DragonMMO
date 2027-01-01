@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::cave::Cave;
 use crate::crag::Crag;
 use crate::tile::{At, DRY, GROUNDS, Ground, HEIGHTS, LEVELS, Object, ROCK_STEP, TILE, Tile};
-use crate::tiles::{self, Known, Look, TILES, Tiles};
+use crate::tiles::{self, Known, TILES, Tiles};
 
 /// The world reaches from minus this to this. Its middle is the origin.
 pub const HALF: f32 = tiles::HALF as f32;
@@ -125,11 +125,6 @@ impl Island {
         self.tiles.about(At::new(0, at(x), at(z))).is_some()
     }
 
-    #[inline]
-    fn tile(&self, column: i32, row: i32) -> Option<Look> {
-        self.tiles.look(At::new(0, column, row))
-    }
-
     /// Height of what one can stand on: the ground, or the rock on it.
     pub fn height(&self, x: f64, z: f64) -> f32 {
         self.height_and_rise(x, z).0
@@ -137,85 +132,39 @@ impl Island {
 
     /// Height of the ground without rocks, on the same triangles that are drawn close to the camera.
     pub fn bare_height(&self, x: f64, z: f64) -> f32 {
-        self.between(x, z, |tile, i| tile.heights.get(i)).0
+        between(self, x, z, |tile, i| tile.heights.get(i)).0
     }
 
     /// Height, and the metres it rises per metre east and south.
     pub fn height_and_rise(&self, x: f64, z: f64) -> (f32, [f32; 2]) {
-        self.between(x, z, |tile, i| {
-            let ground = tile.heights.get(i);
-            tile.rocks.get(i).map_or(ground, |rock| ground + f32::from(*rock) * ROCK_STEP)
-        })
-    }
-
-    /// The height between four points of the map, and how it rises there.
-    fn between(&self, x: f64, z: f64, h: impl Fn(&Tile, usize) -> f32) -> (f32, [f32; 2]) {
-        let (cx, cz) = (x.floor(), z.floor());
-        let ((column, i), (row, j)) = (part(cx as i32, TILE), part(cz as i32, TILE));
-        let look = self.tile(column, row);
-        let Some(tile) = look.as_ref().and_then(|look| look.as_ref()) else { return (SEABED, [0.0; 2]) };
-        let at = |i: usize, j: usize| h(tile, j * HEIGHTS + i);
-        // Each tile rounds its heights in its own way, so those on an edge come from the tile that begins there.
-        let beside = |east: usize, south: usize| {
-            let (over, under) = ((i + east) / TILE, (j + south) / TILE);
-            if over + under == 0 {
-                return at(i + east, j + south);
-            }
-            let look = self.tile(column + over as i32, row + under as i32);
-            let next = look.as_ref().and_then(|look| look.as_ref());
-            next.map_or_else(|| at(i + east, j + south), |next| h(next, (j + south) % TILE * HEIGHTS + (i + east) % TILE))
-        };
-        let (u, v) = ((x - cx) as f32, (z - cz) as f32);
-        let (east, south) = (beside(1, 0), beside(0, 1));
-        // Squares are cut from their south-west to their north-east corner.
-        if u + v <= 1.0 {
-            let first = at(i, j);
-            let rise = [east - first, south - first];
-            (first + rise[0] * u + rise[1] * v, rise)
-        } else {
-            let corner = beside(1, 1);
-            let rise = [corner - south, corner - east];
-            (corner - rise[0] * (1.0 - u) - rise[1] * (1.0 - v), rise)
-        }
+        height_and_rise(self, x, z)
     }
 
     pub fn normal(&self, x: f64, z: f64) -> Vec3 {
-        let (_, [east, south]) = self.height_and_rise(x, z);
-        Vec3::new(-east, 1.0, -south).normalize()
+        upright(self.height_and_rise(x, z).1)
     }
 
     /// What the ground is made of. Where there are no tiles it is sand.
     pub fn ground(&self, x: f64, z: f64) -> Ground {
         let at = |x: f64| part((x / 2.0).floor() as i32, GROUNDS);
         let ((column, i), (row, j)) = (at(x), at(z));
-        let look = self.tile(column, row);
-        let tile = look.as_ref().and_then(|look| look.as_ref());
-        tile.map_or([0, 0, 0, 0, 0, 255, 0, 0], |tile| tile.ground[j * GROUNDS + i])
+        self.see(column, row, |tile| tile.map_or([0, 0, 0, 0, 0, 255, 0, 0], |tile| tile.ground[j * GROUNDS + i]))
     }
 
     /// The level of still water at a position, if there is water above the ground.
     pub fn water(&self, x: f64, z: f64) -> Option<f32> {
-        self.water_above(x, z, || self.height(x, z))
+        covers(self.level(x, z), || self.height(x, z))
     }
 
     /// [`Self::height`] and [`Self::water`] at once.
     pub fn height_and_water(&self, x: f64, z: f64) -> (f32, Option<f32>) {
         let height = self.height(x, z);
-        (height, self.water_above(x, z, || height))
-    }
-
-    fn water_above(&self, x: f64, z: f64, height: impl FnOnce() -> f32) -> Option<f32> {
-        let level = self.level(x, z);
-        (level > DRY && level > height()).then_some(level)
+        (height, covers(self.level(x, z), || height))
     }
 
     /// The level of the water at the nearest sample of the map, or [`DRY`].
     pub fn level(&self, x: f64, z: f64) -> f32 {
-        let at = |x: f64| part((x / 2.0 + 0.5).floor() as i32, TILE / 2);
-        let ((column, i), (row, j)) = (at(x), at(z));
-        let look = self.tile(column, row);
-        let Some(tile) = look.as_ref().and_then(|look| look.as_ref()) else { return 0.0 };
-        tile.water.get(j * LEVELS + i).copied().unwrap_or(DRY)
+        level(self, x, z)
     }
 
     /// The number of a tree or rock: its tile, and its place there.
@@ -293,6 +242,78 @@ impl Island {
         let place = self.info.places.iter().find(|place| place.name == name)?;
         Some(Vec3::from(place.at).as_dvec3())
     }
+}
+
+/// Somebody who can look at the tiles of scale 0.
+pub(crate) trait Sees {
+    /// Asks the tile at a place, or nothing where there is only the sea. This waits for it.
+    fn see<R>(&self, column: i32, row: i32, what: impl FnOnce(Option<&Tile>) -> R) -> R;
+}
+
+impl Sees for Island {
+    #[inline]
+    fn see<R>(&self, column: i32, row: i32, what: impl FnOnce(Option<&Tile>) -> R) -> R {
+        let look = self.tiles.look(At::new(0, column, row));
+        what(look.as_ref().and_then(|look| look.as_deref()))
+    }
+}
+
+/// See [`Island::height_and_rise`].
+#[inline]
+pub(crate) fn height_and_rise(tiles: &impl Sees, x: f64, z: f64) -> (f32, [f32; 2]) {
+    between(tiles, x, z, |tile, i| {
+        let ground = tile.heights.get(i);
+        tile.rocks.get(i).map_or(ground, |rock| ground + f32::from(*rock) * ROCK_STEP)
+    })
+}
+
+/// The height between four points of the map, and how it rises there.
+#[inline]
+fn between(tiles: &impl Sees, x: f64, z: f64, h: impl Fn(&Tile, usize) -> f32) -> (f32, [f32; 2]) {
+    const AROUND: [(usize, usize); 4] = [(0, 0), (1, 0), (0, 1), (1, 1)];
+    let (cx, cz) = (x.floor(), z.floor());
+    let ((column, i), (row, j)) = (part(cx as i32, TILE), part(cz as i32, TILE));
+    let here = |tile: Option<&Tile>| tile.map(|tile| AROUND.map(|(east, south)| h(tile, (j + south) * HEIGHTS + i + east)));
+    let Some(mut four) = tiles.see(column, row, here) else { return (SEABED, [0.0; 2]) };
+    if i + 1 == TILE || j + 1 == TILE {
+        // Each tile rounds its heights in its own way, so those on an edge come from the tile that begins there.
+        for (height, (east, south)) in four.iter_mut().zip(AROUND) {
+            let (over, under) = ((i + east) / TILE, (j + south) / TILE);
+            if over + under > 0 {
+                let there = (j + south) % TILE * HEIGHTS + (i + east) % TILE;
+                *height = tiles.see(column + over as i32, row + under as i32, |next| next.map_or(*height, |next| h(next, there)));
+            }
+        }
+    }
+    let [first, east, south, corner] = four;
+    let (u, v) = ((x - cx) as f32, (z - cz) as f32);
+    // Squares are cut from their south-west to their north-east corner.
+    if u + v <= 1.0 {
+        let rise = [east - first, south - first];
+        (first + rise[0] * u + rise[1] * v, rise)
+    } else {
+        let rise = [corner - south, corner - east];
+        (corner - rise[0] * (1.0 - u) - rise[1] * (1.0 - v), rise)
+    }
+}
+
+/// The normal of land that rises so many metres per metre east and south.
+pub(crate) fn upright([east, south]: [f32; 2]) -> Vec3 {
+    Vec3::new(-east, 1.0, -south).normalize()
+}
+
+/// See [`Island::level`].
+#[inline]
+pub(crate) fn level(tiles: &impl Sees, x: f64, z: f64) -> f32 {
+    let at = |x: f64| part((x / 2.0 + 0.5).floor() as i32, TILE / 2);
+    let ((column, i), (row, j)) = (at(x), at(z));
+    tiles.see(column, row, |tile| tile.map_or(0.0, |tile| tile.water.get(j * LEVELS + i).copied().unwrap_or(DRY)))
+}
+
+/// A level of water, if it is above the ground.
+#[inline]
+pub(crate) fn covers(level: f32, height: impl FnOnce() -> f32) -> Option<f32> {
+    (level > DRY && level > height()).then_some(level)
 }
 
 /// Sorts the parts of rivers by the tiles where somebody could be in their water.

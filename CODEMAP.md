@@ -153,6 +153,7 @@ Side: **client**
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
 | [dodge.rs](crates/client/examples/dodge.rs) | examples | Sheets of pictures of a dodge: how a dragon throws itself aside, and the wind of that. This runs the game as it is, only without its window. |
+| [fire.rs](crates/client/examples/fire.rs) | examples | Pictures of fire at full size, as a player sees it and from close by. This runs the game as it is, only without its window. |
 | [fireball.rs](crates/client/examples/fireball.rs) | examples | Sheets of pictures of a ball of fire: how a dragon throws it, how it flies, and how it bursts. This runs the game as it is, only without its window. |
 | [grapple.rs](crates/client/examples/grapple.rs) | examples | Sheets of pictures of two dragons that hold each other, in the air and on the ground. This runs the game as it is, only without its window, and with a second player. |
 | [look.rs](crates/client/examples/look.rs) | examples | Writes down what a player would see and hear, without a window, a graphics card or a sound card: where the camera is and how hits shake it, the symbols in the world, the hints, the hotbar with its slots and the health, the arrow to an opponent, the dust, the rings on the water and every sound. It is for comparing old code with new code on the same PC, like the example `record` in `sim`. |
@@ -404,6 +405,7 @@ Side: **server**
 | [think.rs](crates/sim/src/systems/think.rs) | src/systems | Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others. |
 | [walk.rs](crates/sim/src/systems/walk.rs) | src/systems | Every sheep goes where it wants to, around what is in its way, and remembers the way home. |
 | [wrestle.rs](crates/sim/src/systems/wrestle.rs) | src/systems | Dragons that hold each other move together, after all others have moved. |
+| [together.rs](crates/sim/src/together.rs) | src | Work that all threads share. |
 | [trout.rs](crates/sim/src/trout.rs) | src | Trout live in the lake and in rivers. In still water they swim about in loose groups, and in a current they stay at a place and let it bring their food. |
 | [burn.rs](crates/sim/tests/burn.rs) | tests | Checks what fire does to the land and to trees, on the real island. |
 | [dodge.rs](crates/sim/tests/dodge.rs) | tests | Two players who fly side by side: a bite, a dodge at each possible moment, and fire. |
@@ -481,6 +483,7 @@ Side: **both**
 | [cave.rs](crates/world/src/cave.rs) | src | The nest cave. A height map can't have overhangs, so the cave is a solid of its own: the ground has a hole where the cave is open, and its walls are a mesh made from the same function that the simulation asks. |
 | [crag.rs](crates/world/src/crag.rs) | src | Free-standing blocks of rock with grass on top. Their walls are too steep for a height map, so they are solids like the cave, with a mesh made from the function that the simulation asks. |
 | [fresh.rs](crates/world/src/fresh.rs) | src | Lakes and rivers for whoever drinks there or lives in them: how high one sees the water, where it is calm, and where it flows. |
+| [here.rs](crates/world/src/here.rs) | src | The land for whoever asks about many places that are close to each other, such as all drops of a jet of fire. |
 | [island.rs](crates/world/src/island.rs) | src | The land of the whole world: what is where, and how high it is. |
 | [lib.rs](crates/world/src/lib.rs) | src | The island as data: terrain tiles, weather, and the formats of models and textures. |
 | [model.rs](crates/world/src/model.rs) | src | Trees, rocks and small plants. A file starts with a short description, and raw arrays follow, so even large ones load at once. |
@@ -493,4 +496,5 @@ Side: **both**
 | [tiles.rs](crates/world/src/tiles.rs) | src | The tiles of the world, which come from disk when something needs them, and go when nothing has for a while. |
 | [trunks.rs](crates/world/src/trunks.rs) | src | The trunks of trees, for whoever flies into one, and their crowns, for fire. |
 | [wind.rs](crates/world/src/wind.rs) | src | The weather and the sun. The wind moves clouds, waves, trees and grass, and nothing else: dragons fly as in still air. |
+| [here.rs](crates/world/tests/here.rs) | tests | Whoever asks about many places near each other gets the same answers as from the island itself. |
 | [streaming.rs](crates/world/tests/streaming.rs) | tests | The land is the same whichever parts of it are in memory. |

@@ -7,11 +7,11 @@ use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::strike::Piece;
 use flight::{Anatomy, Hide, Mode, Part, Pose};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::breath::Drop;
 use crate::combat::LONG;
+use crate::together::together;
 
 /// The share of the drops that glance off when they hit straight on, and how much that grows until they only graze.
 const GLANCES: (f32, f32) = (0.15, 0.6); // fixed: about how burning oil sticks to skin
@@ -95,14 +95,14 @@ impl Target {
         });
         // Always in the same order, also after a save was read.
         dragons.sort_by_key(|dragon| dragon.0);
-        let new = |(id, anatomy, pose, velocity): (EntityId, &Anatomy, Pose, Vec3)| Self {
-            id,
-            hide: Hide::new(anatomy, &pose),
+        let new = |(id, anatomy, pose, velocity): &(EntityId, &Anatomy, Pose, Vec3)| Self {
+            id: *id,
+            hide: Hide::new(anatomy, pose),
             at: pose.position,
-            velocity,
+            velocity: *velocity,
             wet: pose.mode == Mode::Water,
         };
-        dragons.into_par_iter().with_min_len(8).map(new).collect()
+        together(&dragons, 8, new)
     }
 
     fn seen(&self, at: DVec3) -> Vec3A {

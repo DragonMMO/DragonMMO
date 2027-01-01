@@ -150,7 +150,7 @@ pub(crate) fn fall(
         loose.lies += dt;
         return;
     }
-    let place = Place { island: &land.island, trunks: &land.trunks, at: p, caved: land.island.in_cave(p) };
+    let place = Place::new(&land.island, &land.trunks, p);
     loose.velocity.y -= GRAVITY * dt;
     loose.velocity *= 1.0 - AIR * loose.velocity.length() * dt;
     p += (loose.velocity * dt).as_dvec3();

@@ -28,7 +28,11 @@ pub(crate) fn run(
     mut all: Query<(&Id, &SheepIs, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
 ) {
     let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, _, handling)| (id, is, stand, mood, handling)));
-    for (id, is, stand, mut mood, mut route, mut luck, _) in all.iter_mut().filter(|(.., handling)| handling.loose.is_none()) {
+    // Everyone sees the others as they were before this tick.
+    all.par_iter_mut().for_each(|(id, is, stand, mut mood, mut route, mut luck, handling)| {
+        if handling.loose.is_some() {
+            return;
+        }
         let threat = |(id, body): (&Id, &Body)| {
             let to = (stand.position - body.dragon.position).as_vec3();
             let far = to.length();
@@ -50,7 +54,7 @@ pub(crate) fn run(
             let home = home(&flocks, is, stand.position.xz());
             choose(&land, &life, (is, stand, home), &mut mood, &mut route, &mut luck, &mates);
         }
-    }
+    });
 }
 
 /// Whether a dragon, or the fright of another one, changes what it does.

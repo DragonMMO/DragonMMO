@@ -127,20 +127,28 @@ impl Burning {
         }
     }
 
-    /// What one drop does to what is below it. `number` belongs to it in this tick.
+    /// What one drop does to what is below it, if it [`reaches`] that. `number` belongs to it in this tick.
     // fixed: how a drop is spread over the squares below it, so that they look evenly lit
     pub fn touch(&mut self, land: &Land, spread: &FireSpread, drop: &Drop, size: f32, number: i32, tick: u64) {
-        let wide = (spread.patch_begins + spread.patch_grows * drop.age) * size;
-        let above = (drop.at.y - f64::from(land.island.height(drop.at.x, drop.at.z))) as f32;
-        if above < 0.2 + 0.6 * wide {
-            for i in 0..1 + (4.0 * size) as i32 {
-                let [far, turn, hot] = cell(number, i, tick as u32);
-                let (x, z) = (turn * std::f32::consts::TAU).sin_cos();
-                let off = Vec3::new(x, 0.0, z) * far.sqrt() * wide;
-                if let Some(square) = Square::at(drop.at.x + f64::from(off.x), drop.at.z + f64::from(off.z)) {
-                    self.light(land, spread, square, HOTTEST - (hot * 3.0) as u8, false, tick);
-                }
+        let wide = patch(spread, drop, size);
+        for i in 0..1 + (4.0 * size) as i32 {
+            let [far, turn, hot] = cell(number, i, tick as u32);
+            let (x, z) = (turn * std::f32::consts::TAU).sin_cos();
+            let off = Vec3::new(x, 0.0, z) * far.sqrt() * wide;
+            if let Some(square) = Square::at(drop.at.x + f64::from(off.x), drop.at.z + f64::from(off.z)) {
+                self.light(land, spread, square, HOTTEST - (hot * 3.0) as u8, false, tick);
             }
         }
     }
+}
+
+/// How far around a drop the land gets hot, in metres.
+fn patch(spread: &FireSpread, drop: &Drop, size: f32) -> f32 {
+    (spread.patch_begins + spread.patch_grows * drop.age) * size
+}
+
+/// Whether a drop is close enough to light the land below it, which is so high there.
+// fixed: fire is a little higher than it is wide
+pub(crate) fn reaches(spread: &FireSpread, drop: &Drop, size: f32, height: f32) -> bool {
+    ((drop.at.y - f64::from(height)) as f32) < 0.2 + 0.6 * patch(spread, drop, size)
 }

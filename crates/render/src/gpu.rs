@@ -35,6 +35,9 @@ impl Gpu {
     pub fn new<'w>(window: Option<wgpu::SurfaceTarget<'w>>) -> Result<(Self, Option<(wgpu::Surface<'w>, wgpu::Adapter)>), Unsupported> {
         let mut about = wgpu::InstanceDescriptor::new_without_display_handle();
         about.backends = wgpu::Backends::VULKAN;
+        // Otherwise the card looks at each list that it has made for itself before it draws it. Our shaders never write
+        // more into one than it has room for, see `cull.wgsl`, `scatter.wgsl` and `grass_blades.wgsl`.
+        about.flags -= wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL;
         let instance = wgpu::Instance::new(about);
         let surface = window.map(|window| instance.create_surface(window)).transpose();
         let surface = surface.map_err(|error| Unsupported(error.to_string()))?;
