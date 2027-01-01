@@ -64,7 +64,9 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let gray = brightness(c);
     c = max(mix(vec3f(gray), c, 1.10), vec3f(0.0)) * pow(max(gray, 1e-5) / 0.18, 0.13);
     c = film(c * 0.90);
-    // Noise hides the steps between colours in the sky.
-    c += (grain(corner.position.xy) - 0.5) / 255.0;
+    // Noise hides the steps between colours. It is as large as one of them, and the screen's curve makes those much smaller
+    // in the dark than in the light.
+    let steps = max(2.275 * pow(c, vec3f(0.5833)), vec3f(1.0 / 12.92)) / 255.0;
+    c = max(c + (grain(corner.position.xy) - 0.5) * steps, vec3f(0.0));
     return vec4f(c, 1.0);
 }
