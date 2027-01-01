@@ -58,7 +58,8 @@ impl Wardrobe {
             missing.retain(|key| seen.insert(*key));
             let make = |&(look, age): &(Look, u16)| {
                 let (values, young) = (self.catalogue.values(&look), f32::from(age) / AGES);
-                let (figure, points) = (self.tailor.figure(&values, young), self.tailor.points(&values, young));
+                let points = self.tailor.points(&values, young);
+                let figure = self.tailor.figure(&values, young, &points);
                 ((look, age), (Arc::new(Dress { figure, points, coat: Coat::new(&values, young) }), now))
             };
             let made: Vec<_> = missing.par_iter().map(make).collect();

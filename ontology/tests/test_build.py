@@ -407,7 +407,10 @@ GAME = {
     ),
     "a trait out of order": Case(lambda c: c.set("Trait_Girth", traitUsual=5.0), "between its least and its most", "TraitOrderRule"),
     "a system that looks at looks": Case(
-        lambda c: c.edit("ontology/data/systems.jsonld", '"dragon:Body"', '"dragon:Appearance"'),
+        lambda c: (
+            c.edit("ontology/data/systems.jsonld", '"dragon:Body"', '"dragon:Appearance"'),
+            c.edit("ontology/schema/state.ttl", 'dragon:usedBesides "A new dragon gets it', 'dragon:planned "A new dragon gets it'),
+        ),
         "but a look is only a look",
         "check_looks_are_only_looks",
     ),

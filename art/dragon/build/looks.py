@@ -19,7 +19,7 @@ SHAPES = []                                                      # (name, share 
 
 
 def shape_of(what, young):
-    """what: trunk, head, wing or part. The function gets the points that belong to it."""
+    """what: trunk, limbs, head, eye, wing or arm. The function gets the points that belong to it."""
     def add(f): SHAPES.append((f.__name__, young, what, f)); return f
     return add
 
@@ -73,6 +73,82 @@ def tail_club(P, i, a, c):
     return out * (.185 * k * lump * V(1.25, 1, .85)[None].repeat(len(P), 0).T).T + around(P, c) * (.5 * bump(i - 18.0, .9))[:, None]
 
 
+# ---- more of the trunk: how a neck, a back and a tail are built --------------------------------------------------------------------
+def tall(P, c): return (P - c) * V(0, 1, 1)                      # the part of that which is not to the side
+def wide(P, c): return (P - c) * V(1, 0, 0)
+
+
+@shape_of("trunk", .6)
+def neck_taper(P, i, a, c):
+    """Broad at the chest and thin behind the head, or the other way around."""
+    return around(P, c) * ((.42 * bump(i - 5.9, 1.3) - .24 * bump(i - 1.5, 1.5)) * ss(-.3, .8, i))[:, None]
+
+
+@shape_of("trunk", .6)
+def neck_depth(P, i, a, c):
+    """Deep and narrow as that of a horse, or broad and flat."""
+    k = ss(-.1, 1.4, i) * ss(7.0, 5.0, i); return wide(P, c) * (-.28 * k)[:, None] + tall(P, c) * (.34 * k)[:, None]
+
+
+@shape_of("trunk", .3)
+def hood(P, i, a, c):
+    """Ribs that spread the skin of the neck on both sides, as those of a cobra."""
+    k = np.exp(-np.abs((i - 2.5) / 1.55) ** 2.6); e = np.abs(np.cos(np.radians(a))); return np.outer(k * .46 * e ** 2.2 * ss(0, .05, P[:, 0]), V(1, .10, -.06)) - tall(P, c) * (.20 * k)[:, None]
+
+
+@shape_of("trunk", .4)
+def nape(P, i, a, c):
+    """A high arch of muscle over the neck, as a stallion has."""
+    return np.outer(.27 * np.exp(-np.abs((i - 3.0) / 2.2) ** 2.4) * ss(15, 85, a), V(0, -.25, 1)) - wide(P, c) * (.12 * bump(i - 3.0, 1.8) * ss(20, 80, a))[:, None]
+
+
+@shape_of("trunk", .4)
+def gullet(P, i, a, c):
+    """A round pouch under the jaw and the upper neck."""
+    k = np.exp(-np.abs((i - 2.1) / 1.25) ** 2.5) * ss(12, -55, a); return np.outer(.34 * k, V(0, -.30, -1)) + wide(P, c) * (.38 * k)[:, None]
+
+
+@shape_of("trunk", .5)
+def back_arch(P, i, a, c): return np.outer(.30 * np.exp(-np.abs((i - 9.9) / 1.9) ** 2.2), V(0, 0, 1))
+
+
+@shape_of("trunk", .9)
+def belly(P, i, a, c):
+    k = np.exp(-np.abs((i - 9.9) / 1.9) ** 2.2); return np.outer(-.38 * k * ss(5, -75, a), V(0, 0, 1)) + wide(P, c) * (.42 * k * ss(40, -20, a))[:, None]
+
+
+@shape_of("trunk", .5)
+def hips(P, i, a, c):
+    """Broad haunches."""
+    k = bump(i - 12.0, 1.35); return wide(P, c) * (.55 * k)[:, None] + np.outer(.15 * k * ss(10, 80, a), V(0, 0, 1))
+
+
+@shape_of("trunk", .2)
+def gaunt(P, i, a, c):
+    """Skin and bones: ribs that one can count, hollow flanks, and a spine that stands out."""
+    ribs = np.sin((P[:, 1] + .30 * P[:, 2]) * 2 * np.pi / .205) * .030 * ss(6.7, 7.5, i) * ss(10.7, 9.9, i) * ss(-62, -35, a) * ss(66, 40, a)
+    d = P - c; out = d / np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]; side = ss(-75, -20, a) * ss(80, 45, a)
+    return out * (ribs - .165 * bump(i - 11.1, .95) * side - .050 * bump(i - 6.0, 1.0) * side - .030 * ss(.8, 2, i) * ss(6, 4.5, i) * side - .030 * ss(12.3, 13.5, i) * ss(19, 15, i) * side)[:, None] - wide(P, c) * (.14 * ss(6.5, 7.5, i) * ss(12.5, 11, i) * ss(35, 70, a))[:, None]
+
+
+@shape_of("trunk", .6)
+def tail_taper(P, i, a, c):
+    """Heavy at its root and thin as a whip behind, or as thick all the way to a blunt end."""
+    return around(P, c) * (.50 * bump(i - 13.2, 1.25) * ss(11.4, 12.6, i) - .55 * ss(15.0, 17.5, i) * ss(20.9, 20.0, i))[:, None]
+
+
+@shape_of("trunk", .8)
+def tail_bulge(P, i, a, c):
+    """A tail that is thickest in its middle, where some geckos keep their fat."""
+    return around(P, c) * (1.05 * np.exp(-np.abs((i - 15.3) / 1.5) ** 2.3) - .12 * bump(i - 12.9, .7))[:, None]
+
+
+@shape_of("trunk", .5)
+def tail_depth(P, i, a, c):
+    """High and narrow as the tail of a crocodile, or broad and flat."""
+    k = ss(12.8, 14.8, i) * ss(20.8, 19.4, i); return tall(P, c) * (.75 * k)[:, None] - wide(P, c) * (.34 * k)[:, None]
+
+
 # ---- limbs ------------------------------------------------------------------------------------------------------------------------
 def off_axis(P, J):
     """From the bones of a limb to each point."""
@@ -91,7 +167,39 @@ def limb_thickness(P, fore):
 @shape_of("limbs", .4)
 def paws(P, fore):
     """Broad paws with long toes. They stay flat on the ground."""
-    c = (ARM["paw"] if fore else LEG["foot"]) * V(1, 1, 0); return (P - c) * V(1, 1, .55) * (.30 * ss(.60, .26, P[:, 2]))[:, None]
+    c = (ARM["paw"] if fore else LEG["foot"]) * V(1, 1, 0); return (P - c) * V(1, 1, 0) * (.30 * ss(.60, .26, P[:, 2]))[:, None]
+
+
+@shape_of("limbs", 1.)
+def leg_length(P, fore):
+    """Longer legs reach farther down. The game lifts the body by as much, so paws stay where they are."""
+    top = (ARM["shoulder"] if fore else LEG["hip"])[2]; return np.outer(-.36 * np.clip((top - P[:, 2]) / (top - .42), 0, 1), V(0, 0, 1))
+
+
+@shape_of("limbs", .8)
+def fore_legs(P, fore):
+    """Front legs that are longer than the hind ones. The back of such a dragon slopes."""
+    return leg_length(P, fore) * (1.0 if fore else 0.0)
+
+
+@shape_of("limbs", .4)
+def haunches(P, fore):
+    """Thick muscles at the top of the legs."""
+    J = [ARM[k] for k in ("shoulder", "elbow", "wrist")] if fore else [LEG[k] for k in ("hip", "knee", "hock")]; mid = (J[0] + J[1])[2] / 2
+    return off_axis(P, J) * V(1.15, .8, .3) * (.52 * np.exp(-((P[:, 2] - mid) / .36) ** 2))[:, None]
+
+
+@shape_of("limbs", .5)
+def shanks(P, fore):
+    """Thick from the elbow and the knee down, as if it wore boots."""
+    J = [ARM[k] for k in ("elbow", "wrist", "paw")] if fore else [LEG[k] for k in ("knee", "hock", "foot")]
+    return off_axis(P, J) * V(1, 1, .2) * (.50 * ss(.20, .42, P[:, 2]) * ss(1.25, .85, P[:, 2]))[:, None]
+
+
+@shape_of("limbs", .3)
+def toes(P, fore):
+    """Long toes that stand apart, or short ones."""
+    c = (ARM["paw"] if fore else LEG["foot"]) * V(1, 1, 0); d = (P - c) * V(1, 1, 0); return d * (.34 * ss(.13, .30, np.linalg.norm(d, axis=1)) * ss(.34, .24, P[:, 2]))[:, None]
 
 
 # ---- head: closed jaws, in head lengths. h: x across, y from the joint to the nose, z up. jaw: 1 on the lower jaw ------------------
@@ -167,6 +275,43 @@ def nose_ridge(h, jaw):
     k = ss(.40, .60, h[:, 1]) * ss(.97, .82, h[:, 1]) * ss(.045, .006, np.abs(h[:, 0])) * ss(.05, .10, h[:, 2]) * (1 - jaw); return np.stack([-h[:, 0] * .5 * k, 0 * k, .075 * k], 1)
 
 
+@shape_of("head", .5)
+def skull_height(h, jaw):
+    """A high and narrow head, or one as flat as that of a crocodile."""
+    up = h[:, 2] - LIP; up = np.where(up > 0, .16 * np.tanh(up / .16), up)                                    # above the eyes all goes by the same, so horns stay on
+    return np.outer(up * .52 * ss(-.40, -.16, h[:, 1]), V(0, 0, 1))
+
+
+@shape_of("head", .4)
+def nose_width(h, jaw):
+    """A broad end of the snout, or a pinched one."""
+    k = np.exp(-np.abs((h[:, 1] - .90) / .13) ** 2.4); return np.stack([h[:, 0] * .62 * k, 0 * k, (h[:, 2] - LIP) * .16 * k], 1)
+
+
+@shape_of("head", .2)
+def snout_notch(h, jaw):
+    """A narrow place behind the nose."""
+    k = bump(h[:, 1] - .725, .075); return np.stack([-h[:, 0] * .34 * k, 0 * k, -(h[:, 2] - LIP) * .30 * k * np.where(h[:, 2] > LIP, 1, .5)], 1)
+
+
+@shape_of("head", .3)
+def underbite(h, jaw):
+    """The lower jaw reaches over the upper one, or stays behind it."""
+    k = jaw * ss(.45, .95, h[:, 1]); return np.stack([h[:, 0] * .10 * k, .085 * k, .012 * k], 1)
+
+
+@shape_of("head", .5)
+def profile(h, jaw):
+    """The line from brow to nose bulges, or is hollow."""
+    k = bump(h[:, 1] - .62, .15) * ss(.0, .09, h[:, 2]) * (1 - jaw); return np.stack([-h[:, 0] * .10 * k, 0 * k, .072 * k], 1)
+
+
+@shape_of("head", .3)
+def casque(h, jaw):
+    """The back of the skull is drawn out behind and up, as that of a chameleon. Horns ride on it."""
+    k = ss(.44, .09, h[:, 1]) * ss(-.31, -.19, h[:, 1]) * ss(-.06, .11, h[:, 2]) * (1 - jaw); return np.stack([h[:, 0] * .24 * k, -.155 * k, .135 * k], 1)
+
+
 @shape_of("eye", .5)
 def eye_size(h, jaw):
     d = h - EYE; r = np.linalg.norm(d, axis=1) / EYE_R; return d * (.26 * ss(2.4, 1.15, r))[:, None]
@@ -184,12 +329,13 @@ BROAD = [[(3.10, 1.20, 3.62), (2.98, 2.90, 3.36), (2.70, 4.50, 2.76)], [(3.85, 1
 
 def winged(**kw):
     """The wing, its joints and its fingertips with other numbers in wings.py."""
-    old = {k: getattr(wings, k) for k in kw}
+    arm = kw.pop("ARM", None); old = {k: getattr(wings, k) for k in (*kw, "EL", "WR", "FINGERS")}; bones = dict(WING)
     try:
         for k, v in kw.items(): setattr(wings, k, v)
+        if arm: wings.FINGERS = [F + arm["wrist"] - wings.WR for F in wings.FINGERS]; wings.EL, wings.WR = arm["elbow"], arm["wrist"]; WING.update(arm)
         return wings.build()["v"], rig.bone_table(), [np.array(r)[:, :3] for _, r, _ in wings.tip_claws()]
     finally:
-        for k, v in old.items(): setattr(wings, k, v)
+        WING.update(bones); [setattr(wings, k, v) for k, v in old.items()]
 
 
 def fingers(tips): return [np.array([wings.FINGERS[i][0], *tips[i]]) for i in range(4)]
@@ -208,7 +354,61 @@ def wing_scallops(): return dict(SCALLOP=[.37, .37, .35, .32], FR=[(a, b * 1.25)
 
 
 @shape_of("wing", .8)
-def wing_size(): return dict(FINGERS=[WR + (F - WR) * 1.15 for F in wings.FINGERS])
+def wing_size(): return dict(FINGERS=[WR + (F - WR) * 1.24 for F in wings.FINGERS])
+
+
+HOOK = [[(3.22, .95, 3.62), (3.24, 2.15, 3.40), (3.05, 3.10, 2.95)], [(3.98, .72, 3.90), (4.66, 1.85, 3.74), (4.72, 3.20, 3.16)], [(4.62, .10, 4.12), (5.98, .95, 4.06), (6.22, 2.85, 3.38)], [(5.02, -1.02, 4.30), (6.95, -.62, 4.30), (7.75, 1.75, 3.62)]]
+TAILED = [[(3.20, 1.35, 3.60), (3.22, 3.35, 3.30), (2.95, 5.75, 2.42)], [(3.88, .95, 3.88), (4.48, 2.35, 3.72), (4.72, 3.75, 3.14)], [(4.42, .30, 4.12), (5.50, 1.15, 4.06), (6.20, 2.25, 3.58)], [(4.70, -.55, 4.30), (6.05, .05, 4.36), (7.10, 1.05, 3.96)]]
+
+
+@shape_of("wing", .8)
+def wing_hook():
+    """The long fingers sweep back like a sickle."""
+    return dict(FINGERS=fingers(HOOK))
+
+
+@shape_of("wing", .5)
+def wing_streamers():
+    """The inner finger is the longest, and draws the skin out to a tail behind."""
+    return dict(FINGERS=fingers(TAILED), SCALLOP=[.34, .36, .15, .13])
+
+
+@shape_of("wing", .6)
+def wing_split():
+    """A deep cut between the arm and the hand."""
+    return dict(SCALLOP=[.16, .62, .13, .12])
+
+
+@shape_of("wing", .8)
+def wing_root():
+    """The skin reaches down to the tail, or only to the ribs."""
+    return dict(HIP=V(.15, 2.75, 1.66))
+
+
+@shape_of("wing", .6)
+def wing_billow():
+    """Skin that is too large for its fingers and hangs between them."""
+    return dict(SAG=[.17, .17, .16, .13])
+
+
+def off_arm(P):
+    """From the bones of the arm of a wing to each point, and how far along them that is, from 0 to 2."""
+    J = [WING["root"], WING["elbow"], WING["wrist"]]; d, at, best = np.zeros_like(P), np.zeros(len(P)), np.full(len(P), 99.0)
+    for k, (a, b) in enumerate(zip(J[:-1], J[1:])):
+        t = np.clip((P - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1); q = P - a - t[:, None] * (b - a); l = np.linalg.norm(q, axis=1); m = l < best; best[m], d[m], at[m] = l[m], q[m], k + t[m]
+    return d, at
+
+
+@shape_of("arm", .8)
+def wing_arms(P):
+    """Long arms, so the wrists are far from the body. The wing behind them stays as large."""
+    k = .38; root, elbow, wrist = WING["root"], WING["elbow"], WING["wrist"]; far = np.array([0 * root, (elbow - root) * k, (wrist - root) * k]); return dict(ARM=dict(elbow=elbow + far[1], wrist=wrist + far[2])), np.stack([np.interp(off_arm(P)[1], [0, 1, 2], far[:, j]) for j in range(3)], 1)
+
+
+@shape_of("arm", .6)
+def wing_fingers(P):
+    """Thick arms and fingers with knuckles that one sees from far."""
+    d, at = off_arm(P); return dict(FR=[(a * 1.9, b * 1.8) for a, b in wings.FR]), d * (.60 * ss(.35, .9, at))[:, None]
 
 
 def torn(row, col, cols, v):
@@ -250,6 +450,19 @@ def extra():
     for j, i in enumerate((18.3, 18.95, 19.55)): p, o, t, sd = on(i, 22); spike("thorn", j, p, o + t * .35, t, (.30, .34, .28)[j], .044, .85, sd, .7)
     c, n, rr, t = trunk(19.92); s = V(1, 0, 0)                 # two flat blades that point back make an arrowhead
     q = np.array([(*(c - t * .06), .075), (*(c + s * .06 + t * .00), .080), (*(c + s * .15 - t * .03), .058), (*(c + s * .235 - t * .10), .028), (*(c + s * .275 - t * .165), .0007)]); out.append(("barb", 0, q, .22, n, "spine"))
+    for j in range(10): i = .85 + j * .58; p, o, t, sd = on(i, 12); spike("neckspike", i, p, o + V(0, 0, .12), t, .20 + .14 * np.sin(np.pi * (j + .6) / 10) ** .8, .040, .75, sd, .75)
+    for j in range(10): i = 13.0 + j * .62; p, o, t, sd = on(i, 4); spike("tailspike", i, p, o, t, np.interp(j, [0, 3, 9], [.24, .31, .13]), np.interp(j, [0, 3, 9], [.050, .050, .022]), .6, sd, .6)
+    p, o, t, sd = on(19.3, 90); q = [(p - o * .05, .052), (p + o * .05, .050), (p + o * .30 + t * .22, .046), (p + o * .58 + t * .18, .030), (p + o * .80 - t * .06, .0007)]; out.append(("sickle", 0, np.array([(*a, c) for a, c in q]), .36, V(1, 0, 0), "horn_cheek"))
+    el, wr = WING["elbow"], WING["wrist"]; w = unit(wr - el); n = unit(np.cross(w, V(0, 0, 1))); n = n if n[1] < 0 else -n      # out of the front edge of the arm
+    spike("wingspike", 0, el + V(0, .02, .03), V(-.15, .9, .75), V(.2, .6, .2), .34, .050, .8, None, .5)
+    for j, (u, L) in enumerate(((.22, .17), (.42, .22), (.62, .25), (.82, .22))): spike("wingspike", 1 + j, el + (wr - el) * u + n * .055 + V(0, 0, .02), n + V(0, 0, .35), w, L, .032, .75, None, .7)
+    f, back, up = unit(head_pt(V(0, 1, 0)) - head_pt(V(0, 0, 0))), V(0, -1, 0), V(0, 0, 1)
+    for j, ang in enumerate((78, 51, 24, -3, -30)):                                                             # stout spikes of bone around the back of the head
+        a = np.radians(ang); o = V(np.cos(a), 0, np.sin(a)); c = V(0, -.010, .065); rx = .150 + .030 * np.sin(a); k = (.27, .32, .31, .25, .17)[j]; q = c + o * rx
+        rows = [(*(q - o * .05 + back * -.01), .054), (*(q + o * .02 + back * .03), .052), (*(q + o * k * .34 + back * k * .46), .041), (*(q + o * k * .60 + back * k * .88), .024), (*(q + o * k * .74 + back * k * 1.22), .0006)]
+        out.append(("collar", j, skull(rows), .62, unit(f * .8 + V(o[0] * .55, 0, o[2] * .55)), "horn_cheek"))
+    for j, (jw, rows) in enumerate(((0, [(.080, .872, .000, .016), (.105, .868, -.004, .015), (.205, .800, -.060, .012), (.290, .560, -.190, .0095), (.300, .260, -.290, .0070), (.265, -.010, -.300, .0042), (.245, -.190, -.235, .0008)]), (1, [(.040, .800, -.110, .012), (.046, .792, -.145, .011), (.080, .730, -.240, .0085), (.105, .590, -.340, .0060), (.105, .430, -.390, .0035), (.095, .330, -.380, .0007)]))):
+        q = skull([(*(jaw_open(V(*q[:3])) if jw else q[:3]), q[3]) for q in rows]); out.append(("whisker", j, q, 1.0, V(1, 0, 0), "horn_cheek"))
     return out
 
 
@@ -298,7 +511,9 @@ def main():
             src = "spine30" if template == "spine" else template + (".L" if sd > 0 else ".R"); t = male[template if template != "spine" else "spine30"]; m = np.flatnonzero(which == byname[src]); re = np.full(N, -1); re[m] = np.arange(len(m)) + N + len(new["p"]); own = tri[(re[tri] >= 0).all(1)]
             R = rows * [sd, 1, 1, 1]; nb = near_body(R[1, :3]); grain += [(re[c], len(pieces), local[c] // t[3], local[c] % t[3]) for c in m]; f = re[own]; new["tri"] += list(f if sd > 0 or template != "spine" else f[:, ::-1])
             if kind == "joint": b = ix[("forearm" if at < 2 else "foot") + (".L" if sd > 0 else ".R")]; jw = ([b, 0, 0, 0], [1, 0, 0, 0])
-            elif kind == "horn_second": jw = ([ix["head"], 0, 0, 0], [1, 0, 0, 0])
+            elif kind in ("horn_second", "collar"): jw = ([ix["head"], 0, 0, 0], [1, 0, 0, 0])
+            elif kind == "whisker": jw = ([ix["jaw" if at else "head"], 0, 0, 0], [1, 0, 0, 0])
+            elif kind == "wingspike": jw = ([ix[("wing_forearm" if at else "wing_upper") + (".L" if sd > 0 else ".R")], 0, 0, 0], [1, 0, 0, 0])
             else: jw = (jo[nb], we[nb])
             new["p"] += [R[1, :3]] * len(m); new["uv"] += list(uv[m]); new["jo"] += [jw[0]] * len(m); new["we"] += [jw[1]] * len(m); fr = rows.copy(); fr[:, :3] += fd[nb] * [sd, 1, 1]
             pieces.append(dict(kind=kind, at=float(at), mirror=sd < 0, seg=t[3], rings=t[4], aspect=aspect, sunk=.03 if template != "spine" else 0, side=list(side), male=rows, female=fr, root=nb, new=True, nth=nth(kind), under=under(kind, at)))
@@ -316,13 +531,18 @@ def main():
     for name, young, what, f in SHAPES:
         D, DJ = np.zeros((N, 3)), np.zeros((len(names), 3))
         if what == "trunk":
-            D = f(AP, *RP) * share["trunk"][:, None]; DJ = f(JP, *RJ) * np.array([m == "trunk" for m in mine])[:, None]
+            D = f(AP, *RP) * share["trunk"][:, None]; DJ = np.zeros_like(JP)
+            for ang in (-90, -45, 0, 45, 90):                   # a joint inside goes where the skin around it goes, and not with a bump on one side
+                q = np.array([on_trunk(i, ang) for i in RJ[0]]); DJ += f(q, RJ[0], np.full(len(q), float(ang)), RJ[2]) * V(0, 1, 1) / 5
+            DJ *= np.array([m == "trunk" for m in mine])[:, None]
             for g, r in roots.items(): d = f(r[None], *rows_of(r[None]))[0] * (V(1, 0, 0) if g in ("fore", "hind") else V(1, 1, 1)); D += np.outer(share[g], d); DJ += np.outer([m == g for m in mine], d)
         elif what == "limbs":
             for g in ("fore", "hind"): D += f(AP, g == "fore") * share[g][:, None]; DJ += f(JP, g == "fore") * np.array([m == g for m in mine])[:, None]
         elif what in ("head", "eye"): D = headed(f, AP, lower, what == "head") * hd[:, None]; DJ = headed(f, JP, np.array([float(n.startswith(("jaw", "tongue"))) for n in names]), what == "head") * np.array([m == "head" for m in mine])[:, None]
         else:
-            v, t, tips = winged(**f()); D[is_wing] = (v - old_v)[wi]; DJ = np.array([(t[n][0] - old_T[n][0]) * [s, 1, 1] for n, s in zip(names, js)])
+            if what == "arm": kw, d = f(AP); D = d * share["wing"][:, None]
+            else: kw = f()
+            v, t, tips = winged(**kw); D[is_wing] = (v - old_v)[wi]; DJ = np.array([(t[n][0] - old_T[n][0]) * [s, 1, 1] for n, s in zip(names, js)])
             for i in range(4):
                 for sd in ".L", ".R": D[which == byname[f"wingtip{i}{sd}"]] = (tips[i] - old_tips[i])[1]
         DJ[ix["root"]] = 0; records.append((name, young, D * np.c_[side, np.ones(N), np.ones(N)], DJ * np.c_[js, np.ones(len(js)), np.ones(len(js))]))
@@ -344,8 +564,13 @@ def main():
     g = np.array(grain); order = np.argsort(g[:, 0]); g = g[order]; put("grain", g.astype(np.uint32))
     put("new_position", GAME(np.array(new["p"])).astype(np.float32)); put("new_uv", np.array(new["uv"], np.float32)); put("new_bones", np.array(new["jo"], np.uint8)); put("new_weights", np.array(new["we"], np.float32)); put("new_triangles", np.array(new["tri"], np.uint32))
     owned = np.zeros(N, bool); owned[g[g[:, 0] < N][:, 0]] = True
+    seats = []                                                  # skin right around a horn goes where the horn goes, so no gap opens
+    for p in pieces:
+        if p["kind"] in ("horn_main", "horn_cheek", "horn_side") and not p["new"]:
+            m = p["male"][0]; c = m[:3] * V(-1 if p["mirror"] else 1, 1, 1); seats.append((p["root"], ss(2.1, 1.25, np.linalg.norm(P - c, axis=1) / m[3]) * ~owned))
+    log(f"{len(seats)} seats of horns, with {sum(int((w > 0).sum()) for _, w in seats)} corners")
     for name, young, D, DJ in records:
-        anchor = np.array([D[p["root"]] for p in pieces]); D = np.where(owned[:, None], 0, D); m = np.flatnonzero(np.abs(D).max(1) > 2e-4); out["shapes"].append(dict(name=name, young=young, moves=len(m)))
+        D = D + sum(w[:, None] * (D[root] - D) for root, w in seats); anchor = np.array([D[p["root"]] for p in pieces]); D = np.where(owned[:, None], 0, D); m = np.flatnonzero(np.abs(D).max(1) > 2e-4); out["shapes"].append(dict(name=name, young=young, moves=len(m)))
         put("corners", m.astype(np.uint32)); put("moves", GAME(D[m]).astype(np.float32)); put("joints", GAME(DJ).astype(np.float32)); put("anchors", GAME(anchor).astype(np.float32)); log(f"  {name}: {len(m)} corners, up to {np.linalg.norm(D, axis=1).max():.3f} m, joints up to {np.linalg.norm(DJ, axis=1).max():.3f} m")
     head = json.dumps(out).encode(); path = os.path.join(art, "DragonLooks.bin")
     with open(path, "wb") as w: w.write(struct.pack("<I", len(head))); w.write(head); [w.write(d) for d in data]

@@ -182,6 +182,13 @@ pub fn grow(piece: &Piece, line: &Line, v: &Values) -> Option<Line> {
         "scute" => new(v[Trait::Scutes]),
         "joint" => new(v[Trait::JointSpikes]),
         "thorn" => new(v[Trait::TailThorns]),
+        "neckspike" => new(v[Trait::NeckSpikes]),
+        "tailspike" => new(v[Trait::TailSpikes]),
+        "wingspike" => new(v[Trait::WingSpikes]),
+        "sickle" => new(v[Trait::TailSickle]),
+        "collar" => new(v[Trait::Collar]),
+        // Longer ones are hardly thicker.
+        "whisker" => (v[Trait::Whiskers] >= 0.05).then(|| raise(line, v[Trait::Whiskers], v[Trait::Whiskers].powf(0.25))),
         "barb" => new(v[Trait::TailBarb]),
         _ => Some(line.clone()),
     }

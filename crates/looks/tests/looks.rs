@@ -47,7 +47,8 @@ fn the_usual_look_is_the_model() {
         let kind = &varied.pieces[usize::from(piece)].kind;
         // Those that the usual one doesn't have are nothing but a point below the skin.
         let hidden = corners.iter().all(|&i| place(i) == place(corners[0]));
-        let new = ["barb", "horn_second", "joint", "mane", "scute", "shoulder", "thorn"].contains(&kind.as_str());
+        let new = ["barb", "horn_second", "joint", "mane", "scute", "shoulder", "thorn"];
+        let new = new.iter().chain(&["collar", "neckspike", "sickle", "tailspike", "whisker", "wingspike"]).any(|new| new == kind);
         assert_eq!(hidden, new, "{kind} {piece}");
         let most = corners.iter().map(|&i| off(i)).fold(0.0, f32::max);
         assert!(hidden || most < 0.01, "{kind} {piece} is {most} m off");

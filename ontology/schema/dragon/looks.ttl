@@ -20,7 +20,12 @@ dragon:TraitName a rdfs:Datatype ;
         "CrestChroma" "CrestLight" "IrisHue" "IrisChroma" "IrisLight" "RimHue" "RimChroma" "RimLight" "MouthHue" "MouthChroma"
         "MouthLight" "ClawLight" "BackReach" "BellyReach" "Softness" "Mottle" "Points" "Fade" "FaceAccent" "FaceMask" "ThroatAccent"
         "Bars" "BarCount" "BarWidth" "Spots" "SpotSize" "Rings" "Net" "Stripes" "Speckles" "PatternReach" "WingArm" "WingHem" "WingBars"
-        "WingSpots" "WingEye" "WingVeins" "HornTipReach" "HornRings" "Pupil" "Gloss" "Contrast" "Sheen" "SheenHue" "Layout"
+        "WingSpots" "WingEye" "WingVeins" "HornTipReach" "HornRings" "Pupil" "Gloss" "Contrast" "Sheen" "SheenHue" "Layout" "NeckHeld"
+        "NeckArch" "HeadHeld" "TailHeld" "TailCurl" "LegLength" "ForeLegs" "NeckTaper" "NeckDepth" "Hood" "Nape" "Gullet" "BackArch"
+        "Belly" "Hips" "Gaunt" "TailTaper" "TailBulge" "TailDepth" "Haunches" "Shanks" "Toes" "SkullHeight" "NoseWidth" "SnoutNotch"
+        "Underbite" "Profile" "Casque" "WingArms" "WingRoot" "WingHook" "WingStreamers" "WingSplit" "WingBillow" "WingFingers"
+        "ArchedWings" "FlatWings" "LowWings" "WingsHigh" "WingsOut" "WingsOpen" "Collar" "Whiskers" "NeckSpikes" "TailSpikes"
+        "WingSpikes" "TailSickle"
     ) ;
     rdfs:comment "Everything in which dragons of one kind can look different. The place in this list is the number of a trait in saves, so new ones go to the end. Shapes of the model with the same name follow a trait by themselves." .
 

@@ -478,7 +478,7 @@ impl Game {
         for (dragon, own) in shown.dragons.iter().zip(drawn) {
             let much = self.gusts.tears(dragon, shown.time);
             let Some((anatomy, _)) = self.shown.get(&dragon.id).filter(|_| much > 0.0 || self.trails.spins(own.id)) else { continue };
-            for (tip, thread) in self.rig.tips(anatomy, &own.bones).into_iter().enumerate() {
+            for (tip, thread) in self.rig.tips(anatomy, own.figure(), &own.bones).into_iter().enumerate() {
                 let [much, wide] = [much * thread.much, thread.wide * anatomy.size];
                 self.trails.leave((own.id, tip as u8), own.at + thread.at.as_dvec3(), much, wide, shown.time);
             }
@@ -546,7 +546,7 @@ impl Game {
     /// See [`rig::scorch::apart`].
     fn apart(&self, dragon: &protocol::Dragon, own: &render::Animal) -> Option<[Vec3; flight::hide::PIECES]> {
         let (anatomy, _) = self.shown.get(&dragon.id)?;
-        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, &own.bones)))
+        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, own.figure(), &own.bones)))
     }
 
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
@@ -575,7 +575,7 @@ impl Game {
         let burning = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let skin = self.scorched.of(dragon.id)?;
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let limbs = self.rig.limbs(anatomy, &own.bones);
+            let limbs = self.rig.limbs(anatomy, own.figure(), &own.bones);
             let pieces = limbs.iter().zip(skin.heat).map(|(limb, heat)| render::Hot { ends: limb.ends, radius: limb.radius, heat });
             Some(render::Blaze {
                 id: own.id,

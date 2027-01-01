@@ -26,8 +26,35 @@ pub struct Figure {
     /// Where its joints start, compared with those of the male in the model, all of them at rest. The same if there are
     /// none.
     pub joints: Vec<Vec3>,
-    /// How much of each other way it has to fold its wings: tucked, raised and draped. What is missing to 1 is the usual one.
-    pub fold: [f32; 3],
+    /// How far the skin of each finger of the right wing reaches from its last joint, at rest. 0 is as far as usual.
+    pub tips: [Vec3; 4],
+    /// How far its skin reaches below each joint of the tail, at rest.
+    pub below: [f32; 10],
+    /// How it holds itself.
+    pub bearing: Bearing,
+}
+
+/// How a dragon holds itself while nothing else needs its neck, its tail or its wings. All 0 is the usual way.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bearing {
+    /// How high the neck is held, how far it is bent like an S, and how high the nose points.
+    pub neck: f32,
+    pub arch: f32,
+    pub head: f32,
+    /// How high the tail is held, and how far its end curls up.
+    pub tail: f32,
+    pub curl: f32,
+    /// How much of each other way it has to fold its wings: tucked, raised, draped, arched, flat and low. What is missing to
+    /// 1 is the usual one.
+    pub fold: [f32; 6],
+    /// How far closed wings are turned up behind and away from the flanks, and how far their fingers stay apart.
+    pub high: f32,
+    pub out: f32,
+    pub open: f32,
+}
+
+impl Bearing {
+    pub const USUAL: Self = Self { neck: 0.0, arch: 0.0, head: 0.0, tail: 0.0, curl: 0.0, fold: [0.0; 6], high: 0.0, out: 0.0, open: 0.0 };
 }
 
 /// The model with everything that is needed to give it another shape.
@@ -37,6 +64,10 @@ pub struct Tailor {
     young: Vec<Shape>,
     /// How far the joints of a female and of a hatchling are from those of a male.
     joints: Vec<[Vec3; 2]>,
+    /// The last joint of each finger of the right wing in the male, with its number, and the corners that hang on it. And the
+    /// same for all joints of the tail.
+    fingers: [(usize, Vec3, Vec<u32>); 4],
+    tail: [(usize, Vec3, Vec<u32>); 10],
     triangles: Vec<[u32; 3]>,
     /// Corners in the same place have the same number there, and share a normal.
     places: Vec<u32>,
@@ -81,11 +112,18 @@ impl Tailor {
             own.as_chunks::<3>().0.iter().copied()
         });
         let line = |points: &Vec<[f32; 4]>| pieces::smooth(points);
+        let joint = |name: String| {
+            let bone = skin.bones.iter().position(|bone| bone.name == name).unwrap_or_default();
+            let hang = |corner: &u32| usize::from(skin.corners[*corner as usize].bones[0]) == bone;
+            (bone, skin.bones[bone].at, (0..skin.corners.len() as u32).filter(hang).collect())
+        };
         let mut tailor = Self {
             male: skin.corners.iter().map(|corner| Point { position: corner.position, normal: corner.normal }).collect(),
             female: skin.female.clone(),
             young: skin.young.clone(),
             joints: skin.bones.iter().map(|bone| [bone.female - bone.at, bone.young - bone.at]).collect(),
+            fingers: std::array::from_fn(|i| joint(format!("wing_f{}_03.R", i + 1))),
+            tail: std::array::from_fn(|i| joint(format!("tail_{:02}", i + 1))),
             triangles: triangles.collect(),
             places,
             count: count as usize,
@@ -121,16 +159,37 @@ impl Tailor {
         self.shapes.iter().map(share).filter(|(_, much)| much.abs() > 1e-4)
     }
 
-    /// Where its joints are.
-    pub fn figure(&self, v: &Values, young: f32) -> Figure {
+    /// Where its joints are, and how it holds them. `points` are its corners.
+    pub fn figure(&self, v: &Values, young: f32, points: &[Point]) -> Figure {
         let female = v[Trait::Female] * (1.0 - young);
         let mut joints: Vec<Vec3> = self.joints.iter().map(|&[hers, small]| hers * female + small * young).collect();
         for (i, much) in self.shares(v, young) {
             joints.iter_mut().zip(&self.varied.shapes[i].joints).for_each(|(joint, by)| *joint += *by * much);
         }
-        let fold = [Trait::TuckedWings, Trait::RaisedWings, Trait::DrapedWings].map(|which| v[which].max(0.0));
+        let ways = [Trait::TuckedWings, Trait::RaisedWings, Trait::DrapedWings, Trait::ArchedWings, Trait::FlatWings, Trait::LowWings];
+        let fold = ways.map(|which| v[which].max(0.0));
         let all = fold.iter().sum::<f32>().max(1.0);
-        Figure { joints, fold: fold.map(|much| much / all) }
+        let bearing = Bearing {
+            neck: v[Trait::NeckHeld],
+            arch: v[Trait::NeckArch],
+            head: v[Trait::HeadHeld],
+            tail: v[Trait::TailHeld],
+            curl: v[Trait::TailCurl],
+            fold: fold.map(|much| much / all),
+            high: v[Trait::WingsHigh],
+            out: v[Trait::WingsOut],
+            open: v[Trait::WingsOpen],
+        };
+        let tips = self.fingers.each_ref().map(|(bone, at, corners)| {
+            let from = *at + joints[*bone];
+            let far = corners.iter().map(|&corner| Vec3::from(points[corner as usize].position) - from);
+            far.max_by(|a, b| a.length_squared().total_cmp(&b.length_squared())).unwrap_or_default()
+        });
+        let below = self.tail.each_ref().map(|(bone, at, corners)| {
+            let from = at.y + joints[*bone].y;
+            corners.iter().map(|&corner| from - points[corner as usize].position[1]).fold(0.0, f32::max)
+        });
+        Figure { joints, tips, below, bearing }
     }
 
     /// Its corners at rest, scaled to the size of an adult.

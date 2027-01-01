@@ -14,7 +14,7 @@ use std::sync::Arc;
 use bytemuck::{Pod, Zeroable};
 use defs::Definitions;
 use glam::{Affine3A, DVec3, Vec3, Vec3A, Vec4};
-use looks::body::{Figure, Point};
+use looks::body::{Bearing, Figure, Point};
 use looks::coat::Coat;
 use looks::{Catalogue, Dress, Look};
 use world::skin::{Corner, Fields, Pictures, Shape, Skin};
@@ -91,7 +91,7 @@ const WOUNDS: usize = 6;
 impl Animal {
     /// Where its joints are at rest, for `rig`.
     pub fn figure(&self) -> &Figure {
-        static PLAIN: Figure = Figure { joints: Vec::new(), fold: [0.0; 3] };
+        static PLAIN: Figure = Figure { joints: Vec::new(), tips: [Vec3::ZERO; 4], below: [0.0; 10], bearing: Bearing::USUAL };
         self.dress.as_ref().map_or(&PLAIN, |dress| &dress.figure)
     }
 }
@@ -116,7 +116,11 @@ struct Body {
     wounds: u32,
     /// Its first corner among the shapes, or [`NONE`].
     corners: u32,
+    unused: [u32; 3],
 }
+
+// The shader steps through a list of these in whole 16 bytes. With any other size, only the first one is right.
+const _: () = assert!(size_of::<Body>().is_multiple_of(16) && size_of::<Coat>().is_multiple_of(16));
 
 /// What the last frame showed of one, for motion: where it was, the place of its bones, and its shape in each view.
 struct Last {
@@ -367,6 +371,7 @@ impl Animals {
                 sooty: f32::from(soot.is_some()),
                 wounds,
                 corners: corners[place],
+                unused: [0; 3],
             });
             seen.insert(animal.id, still);
         }
