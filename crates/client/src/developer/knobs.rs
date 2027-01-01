@@ -632,6 +632,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.sprint = x as f32,
             },
             Knob {
+                field: "weakensBelow",
+                about: &WEAKENS_BELOW,
+                get: |game, _| f64::from(game.flight_feel.weakens_below),
+                set: |game, _, x| game.flight_feel.weakens_below = x as f32,
+            },
+            Knob {
                 field: "strollSpeed",
                 about: &STROLL_SPEED,
                 get: |game, _| f64::from(game.flight_feel.stroll_speed),
@@ -662,6 +668,30 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.back_speed = x as f32,
             },
             Knob {
+                field: "curvesFrom",
+                about: &CURVES_FROM,
+                get: |game, _| f64::from(game.flight_feel.curves_from),
+                set: |game, _, x| game.flight_feel.curves_from = x as f32,
+            },
+            Knob {
+                field: "curvesFully",
+                about: &CURVES_FULLY,
+                get: |game, _| f64::from(game.flight_feel.curves_fully),
+                set: |game, _, x| game.flight_feel.curves_fully = x as f32,
+            },
+            Knob {
+                field: "backsFrom",
+                about: &BACKS_FROM,
+                get: |game, _| f64::from(game.flight_feel.backs_from),
+                set: |game, _, x| game.flight_feel.backs_from = x as f32,
+            },
+            Knob {
+                field: "backsFully",
+                about: &BACKS_FULLY,
+                get: |game, _| f64::from(game.flight_feel.backs_fully),
+                set: |game, _, x| game.flight_feel.backs_fully = x as f32,
+            },
+            Knob {
                 field: "riseSpeed",
                 about: &RISE_SPEED,
                 get: |game, _| f64::from(game.flight_feel.rise_speed),
@@ -674,10 +704,22 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.rise_sprint = x as f32,
             },
             Knob {
+                field: "smallRiseFaster",
+                about: &SMALL_RISE_FASTER,
+                get: |game, _| f64::from(game.flight_feel.small_rise_faster),
+                set: |game, _, x| game.flight_feel.small_rise_faster = x as f32,
+            },
+            Knob {
                 field: "sinkSpeed",
                 about: &SINK_SPEED,
                 get: |game, _| f64::from(game.flight_feel.sink_speed),
                 set: |game, _, x| game.flight_feel.sink_speed = x as f32,
+            },
+            Knob {
+                field: "plungesPast",
+                about: &PLUNGES_PAST,
+                get: |game, _| f64::from(game.flight_feel.plunges_past),
+                set: |game, _, x| game.flight_feel.plunges_past = x as f32,
             },
             Knob {
                 field: "glideSpeed",
@@ -690,6 +732,18 @@ pub const GROUPS: &[Group] = &[
                 about: &GLIDES_ABOVE,
                 get: |game, _| f64::from(game.flight_feel.glides_above),
                 set: |game, _, x| game.flight_feel.glides_above = x as f32,
+            },
+            Knob {
+                field: "stillFrom",
+                about: &STILL_FROM,
+                get: |game, _| f64::from(game.flight_feel.still_from),
+                set: |game, _, x| game.flight_feel.still_from = x as f32,
+            },
+            Knob {
+                field: "stillFully",
+                about: &STILL_FULLY,
+                get: |game, _| f64::from(game.flight_feel.still_fully),
+                set: |game, _, x| game.flight_feel.still_fully = x as f32,
             },
             Knob {
                 field: "sags",
@@ -728,10 +782,28 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.bleeds = x as f32,
             },
             Knob {
+                field: "climbBleeds",
+                about: &CLIMB_BLEEDS,
+                get: |game, _| f64::from(game.flight_feel.climb_bleeds),
+                set: |game, _, x| game.flight_feel.climb_bleeds = x as f32,
+            },
+            Knob {
                 field: "threadsSpeed",
                 about: &THREADS_SPEED,
                 get: |game, _| f64::from(game.flight_feel.threads_speed),
                 set: |game, _, x| game.flight_feel.threads_speed = x as f32,
+            },
+            Knob {
+                field: "threadsEarly",
+                about: &THREADS_EARLY,
+                get: |game, _| f64::from(game.flight_feel.threads_early),
+                set: |game, _, x| game.flight_feel.threads_early = x as f32,
+            },
+            Knob {
+                field: "treesStand",
+                about: &TREES_STAND,
+                get: |game, _| f64::from(game.flight_feel.trees_stand),
+                set: |game, _, x| game.flight_feel.trees_stand = x as f32,
             },
             Knob {
                 field: "steepestDive",
@@ -746,6 +818,24 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.steepest_climb = x as f32,
             },
             Knob {
+                field: "divesFrom",
+                about: &DIVES_FROM,
+                get: |game, _| f64::from(game.flight_feel.dives_from),
+                set: |game, _, x| game.flight_feel.dives_from = x as f32,
+            },
+            Knob {
+                field: "divesFully",
+                about: &DIVES_FULLY,
+                get: |game, _| f64::from(game.flight_feel.dives_fully),
+                set: |game, _, x| game.flight_feel.dives_fully = x as f32,
+            },
+            Knob {
+                field: "hurriesDown",
+                about: &HURRIES_DOWN,
+                get: |game, _| f64::from(game.flight_feel.hurries_down),
+                set: |game, _, x| game.flight_feel.hurries_down = x as f32,
+            },
+            Knob {
                 field: "beatRoom",
                 about: &BEAT_ROOM,
                 get: |game, _| f64::from(game.flight_feel.beat_room),
@@ -756,6 +846,36 @@ pub const GROUPS: &[Group] = &[
                 about: &LANDS_BELOW,
                 get: |game, _| f64::from(game.flight_feel.lands_below),
                 set: |game, _, x| game.flight_feel.lands_below = x as f32,
+            },
+            Knob {
+                field: "slowsFully",
+                about: &SLOWS_FULLY,
+                get: |game, _| f64::from(game.flight_feel.slows_fully),
+                set: |game, _, x| game.flight_feel.slows_fully = x as f32,
+            },
+            Knob {
+                field: "followsGroundFrom",
+                about: &FOLLOWS_GROUND_FROM,
+                get: |game, _| f64::from(game.flight_feel.follows_ground_from),
+                set: |game, _, x| game.flight_feel.follows_ground_from = x as f32,
+            },
+            Knob {
+                field: "followsGroundFully",
+                about: &FOLLOWS_GROUND_FULLY,
+                get: |game, _| f64::from(game.flight_feel.follows_ground_fully),
+                set: |game, _, x| game.flight_feel.follows_ground_fully = x as f32,
+            },
+            Knob {
+                field: "groundFalls",
+                about: &GROUND_FALLS,
+                get: |game, _| f64::from(game.flight_feel.ground_falls),
+                set: |game, _, x| game.flight_feel.ground_falls = x as f32,
+            },
+            Knob {
+                field: "groundRises",
+                about: &GROUND_RISES,
+                get: |game, _| f64::from(game.flight_feel.ground_rises),
+                set: |game, _, x| game.flight_feel.ground_rises = x as f32,
             },
             Knob {
                 field: "touchesAhead",
@@ -788,6 +908,24 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.catches_early = x as f32,
             },
             Knob {
+                field: "hastyFrom",
+                about: &HASTY_FROM,
+                get: |game, _| f64::from(game.flight_feel.hasty_from),
+                set: |game, _, x| game.flight_feel.hasty_from = x as f32,
+            },
+            Knob {
+                field: "hastyFully",
+                about: &HASTY_FULLY,
+                get: |game, _| f64::from(game.flight_feel.hasty_fully),
+                set: |game, _, x| game.flight_feel.hasty_fully = x as f32,
+            },
+            Knob {
+                field: "hastyRoom",
+                about: &HASTY_ROOM,
+                get: |game, _| f64::from(game.flight_feel.hasty_room),
+                set: |game, _, x| game.flight_feel.hasty_room = x as f32,
+            },
+            Knob {
                 field: "pushes",
                 about: &PUSHES,
                 get: |game, _| f64::from(game.flight_feel.pushes),
@@ -816,6 +954,18 @@ pub const GROUPS: &[Group] = &[
                 about: &BENDS_BY_SPEED,
                 get: |game, _| f64::from(game.flight_feel.bends_by_speed),
                 set: |game, _, x| game.flight_feel.bends_by_speed = x as f32,
+            },
+            Knob {
+                field: "swiftFrom",
+                about: &SWIFT_FROM,
+                get: |game, _| f64::from(game.flight_feel.swift_from),
+                set: |game, _, x| game.flight_feel.swift_from = x as f32,
+            },
+            Knob {
+                field: "swiftFully",
+                about: &SWIFT_FULLY,
+                get: |game, _| f64::from(game.flight_feel.swift_fully),
+                set: |game, _, x| game.flight_feel.swift_fully = x as f32,
             },
             Knob {
                 field: "dropsDown",
@@ -4553,6 +4703,418 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "TheStamina",
+        knobs: &[
+            Knob {
+                field: "strengthLasts",
+                about: &STRENGTH_LASTS,
+                get: |game, _| f64::from(game.stamina.strength_lasts),
+                set: |game, _, x| game.stamina.strength_lasts = x as f32,
+            },
+            Knob {
+                field: "strengthReturns",
+                about: &STRENGTH_RETURNS,
+                get: |game, _| f64::from(game.stamina.strength_returns),
+                set: |game, _, x| game.stamina.strength_returns = x as f32,
+            },
+            Knob {
+                field: "sprintTires",
+                about: &SPRINT_TIRES,
+                get: |game, _| f64::from(game.stamina.sprint_tires),
+                set: |game, _, x| game.stamina.sprint_tires = x as f32,
+            },
+            Knob {
+                field: "powerFollows",
+                about: &POWER_FOLLOWS,
+                get: |game, _| f64::from(game.stamina.power_follows),
+                set: |game, _, x| game.stamina.power_follows = x as f32,
+            },
+            Knob {
+                field: "levelCosts",
+                about: &LEVEL_COSTS,
+                get: |game, _| f64::from(game.stamina.level_costs),
+                set: |game, _, x| game.stamina.level_costs = x as f32,
+            },
+            Knob {
+                field: "speedingCosts",
+                about: &SPEEDING_COSTS,
+                get: |game, _| f64::from(game.stamina.speeding_costs),
+                set: |game, _, x| game.stamina.speeding_costs = x as f32,
+            },
+            Knob {
+                field: "riseCosts",
+                about: &RISE_COSTS,
+                get: |game, _| f64::from(game.stamina.rise_costs),
+                set: |game, _, x| game.stamina.rise_costs = x as f32,
+            },
+            Knob {
+                field: "burstCosts",
+                about: &BURST_COSTS,
+                get: |game, _| f64::from(game.stamina.burst_costs),
+                set: |game, _, x| game.stamina.burst_costs = x as f32,
+            },
+            Knob {
+                field: "hangCosts",
+                about: &HANG_COSTS,
+                get: |game, _| f64::from(game.stamina.hang_costs),
+                set: |game, _, x| game.stamina.hang_costs = x as f32,
+            },
+            Knob {
+                field: "hangRiseCosts",
+                about: &HANG_RISE_COSTS,
+                get: |game, _| f64::from(game.stamina.hang_rise_costs),
+                set: |game, _, x| game.stamina.hang_rise_costs = x as f32,
+            },
+            Knob {
+                field: "hangDriftCosts",
+                about: &HANG_DRIFT_COSTS,
+                get: |game, _| f64::from(game.stamina.hang_drift_costs),
+                set: |game, _, x| game.stamina.hang_drift_costs = x as f32,
+            },
+            Knob {
+                field: "hangLeastCosts",
+                about: &HANG_LEAST_COSTS,
+                get: |game, _| f64::from(game.stamina.hang_least_costs),
+                set: |game, _, x| game.stamina.hang_least_costs = x as f32,
+            },
+            Knob {
+                field: "foreseesRise",
+                about: &FORESEES_RISE,
+                get: |game, _| f64::from(game.stamina.foresees_rise),
+                set: |game, _, x| game.stamina.foresees_rise = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheSteering",
+        knobs: &[
+            Knob {
+                field: "hurries",
+                about: &HURRIES,
+                get: |game, _| f64::from(game.steering.hurries),
+                set: |game, _, x| game.steering.hurries = x as f32,
+            },
+            Knob {
+                field: "fallHelps",
+                about: &FALL_HELPS,
+                get: |game, _| f64::from(game.steering.fall_helps),
+                set: |game, _, x| game.steering.fall_helps = x as f32,
+            },
+            Knob {
+                field: "turnsIn",
+                about: &TURNS_IN,
+                get: |game, _| f64::from(game.steering.turns_in),
+                set: |game, _, x| game.steering.turns_in = x as f32,
+            },
+            Knob {
+                field: "climbsIn",
+                about: &CLIMBS_IN,
+                get: |game, _| f64::from(game.steering.climbs_in),
+                set: |game, _, x| game.steering.climbs_in = x as f32,
+            },
+            Knob {
+                field: "climbsInUrgently",
+                about: &CLIMBS_IN_URGENTLY,
+                get: |game, _| f64::from(game.steering.climbs_in_urgently),
+                set: |game, _, x| game.steering.climbs_in_urgently = x as f32,
+            },
+            Knob {
+                field: "answers",
+                about: &ANSWERS,
+                get: |game, _| f64::from(game.steering.answers),
+                set: |game, _, x| game.steering.answers = x as f32,
+            },
+            Knob {
+                field: "answersUrgently",
+                about: &ANSWERS_URGENTLY,
+                get: |game, _| f64::from(game.steering.answers_urgently),
+                set: |game, _, x| game.steering.answers_urgently = x as f32,
+            },
+            Knob {
+                field: "throwsFrom",
+                about: &THROWS_FROM,
+                get: |game, _| f64::from(game.steering.throws_from),
+                set: |game, _, x| game.steering.throws_from = x as f32,
+            },
+            Knob {
+                field: "throwsFully",
+                about: &THROWS_FULLY,
+                get: |game, _| f64::from(game.steering.throws_fully),
+                set: |game, _, x| game.steering.throws_fully = x as f32,
+            },
+            Knob {
+                field: "throwsSpeedFrom",
+                about: &THROWS_SPEED_FROM,
+                get: |game, _| f64::from(game.steering.throws_speed_from),
+                set: |game, _, x| game.steering.throws_speed_from = x as f32,
+            },
+            Knob {
+                field: "throwsSpeedFully",
+                about: &THROWS_SPEED_FULLY,
+                get: |game, _| f64::from(game.steering.throws_speed_fully),
+                set: |game, _, x| game.steering.throws_speed_fully = x as f32,
+            },
+            Knob {
+                field: "lowThrows",
+                about: &LOW_THROWS,
+                get: |game, _| f64::from(game.steering.low_throws),
+                set: |game, _, x| game.steering.low_throws = x as f32,
+            },
+            Knob {
+                field: "leansIn",
+                about: &LEANS_IN,
+                get: |game, _| f64::from(game.steering.leans_in),
+                set: |game, _, x| game.steering.leans_in = x as f32,
+            },
+            Knob {
+                field: "banksIn",
+                about: &BANKS_IN,
+                get: |game, _| f64::from(game.steering.banks_in),
+                set: |game, _, x| game.steering.banks_in = x as f32,
+            },
+            Knob {
+                field: "banksUrgently",
+                about: &BANKS_URGENTLY,
+                get: |game, _| f64::from(game.steering.banks_urgently),
+                set: |game, _, x| game.steering.banks_urgently = x as f32,
+            },
+            Knob {
+                field: "banksCalm",
+                about: &BANKS_CALM,
+                get: |game, _| f64::from(game.steering.banks_calm),
+                set: |game, _, x| game.steering.banks_calm = x as f32,
+            },
+            Knob {
+                field: "staysUpright",
+                about: &STAYS_UPRIGHT,
+                get: |game, _| f64::from(game.steering.stays_upright),
+                set: |game, _, x| game.steering.stays_upright = x as f32,
+            },
+            Knob {
+                field: "rollsOver",
+                about: &ROLLS_OVER,
+                get: |game, _| f64::from(game.steering.rolls_over),
+                set: |game, _, x| game.steering.rolls_over = x as f32,
+            },
+            Knob {
+                field: "rollsFrom",
+                about: &ROLLS_FROM,
+                get: |game, _| f64::from(game.steering.rolls_from),
+                set: |game, _, x| game.steering.rolls_from = x as f32,
+            },
+            Knob {
+                field: "rollsFully",
+                about: &ROLLS_FULLY,
+                get: |game, _| f64::from(game.steering.rolls_fully),
+                set: |game, _, x| game.steering.rolls_fully = x as f32,
+            },
+            Knob {
+                field: "facesPath",
+                about: &FACES_PATH,
+                get: |game, _| f64::from(game.steering.faces_path),
+                set: |game, _, x| game.steering.faces_path = x as f32,
+            },
+            Knob {
+                field: "driftsIn",
+                about: &DRIFTS_IN,
+                get: |game, _| f64::from(game.steering.drifts_in),
+                set: |game, _, x| game.steering.drifts_in = x as f32,
+            },
+            Knob {
+                field: "slidesOff",
+                about: &SLIDES_OFF,
+                get: |game, _| f64::from(game.steering.slides_off),
+                set: |game, _, x| game.steering.slides_off = x as f32,
+            },
+            Knob {
+                field: "hoverBrakes",
+                about: &HOVER_BRAKES,
+                get: |game, _| f64::from(game.steering.hover_brakes),
+                set: |game, _, x| game.steering.hover_brakes = x as f32,
+            },
+            Knob {
+                field: "risesIn",
+                about: &RISES_IN,
+                get: |game, _| f64::from(game.steering.rises_in),
+                set: |game, _, x| game.steering.rises_in = x as f32,
+            },
+            Knob {
+                field: "slumpsIn",
+                about: &SLUMPS_IN,
+                get: |game, _| f64::from(game.steering.slumps_in),
+                set: |game, _, x| game.steering.slumps_in = x as f32,
+            },
+            Knob {
+                field: "staysFully",
+                about: &STAYS_FULLY,
+                get: |game, _| f64::from(game.steering.stays_fully),
+                set: |game, _, x| game.steering.stays_fully = x as f32,
+            },
+            Knob {
+                field: "spinsIn",
+                about: &SPINS_IN,
+                get: |game, _| f64::from(game.steering.spins_in),
+                set: |game, _, x| game.steering.spins_in = x as f32,
+            },
+            Knob {
+                field: "spinsAnswer",
+                about: &SPINS_ANSWER,
+                get: |game, _| f64::from(game.steering.spins_answer),
+                set: |game, _, x| game.steering.spins_answer = x as f32,
+            },
+            Knob {
+                field: "youngSpin",
+                about: &YOUNG_SPIN,
+                get: |game, _| f64::from(game.steering.young_spin),
+                set: |game, _, x| game.steering.young_spin = x as f32,
+            },
+            Knob {
+                field: "swaysAlong",
+                about: &SWAYS_ALONG,
+                get: |game, _| f64::from(game.steering.sways_along),
+                set: |game, _, x| game.steering.sways_along = x as f32,
+            },
+            Knob {
+                field: "spinLeans",
+                about: &SPIN_LEANS,
+                get: |game, _| f64::from(game.steering.spin_leans),
+                set: |game, _, x| game.steering.spin_leans = x as f32,
+            },
+            Knob {
+                field: "turnsPast",
+                about: &TURNS_PAST,
+                get: |game, _| f64::from(game.steering.turns_past),
+                set: |game, _, x| game.steering.turns_past = x as f32,
+            },
+            Knob {
+                field: "asksPast",
+                about: &ASKS_PAST,
+                get: |game, _| f64::from(game.steering.asks_past),
+                set: |game, _, x| game.steering.asks_past = x as f32,
+            },
+            Knob {
+                field: "asksBehind",
+                about: &ASKS_BEHIND,
+                get: |game, _| f64::from(game.steering.asks_behind),
+                set: |game, _, x| game.steering.asks_behind = x as f32,
+            },
+            Knob {
+                field: "carriesFully",
+                about: &CARRIES_FULLY,
+                get: |game, _| f64::from(game.steering.carries_fully),
+                set: |game, _, x| game.steering.carries_fully = x as f32,
+            },
+            Knob {
+                field: "facesFrom",
+                about: &FACES_FROM,
+                get: |game, _| f64::from(game.steering.faces_from),
+                set: |game, _, x| game.steering.faces_from = x as f32,
+            },
+            Knob {
+                field: "facesFully",
+                about: &FACES_FULLY,
+                get: |game, _| f64::from(game.steering.faces_fully),
+                set: |game, _, x| game.steering.faces_fully = x as f32,
+            },
+            Knob {
+                field: "creeps",
+                about: &CREEPS,
+                get: |game, _| f64::from(game.steering.creeps),
+                set: |game, _, x| game.steering.creeps = x as f32,
+            },
+            Knob {
+                field: "creepsFrom",
+                about: &CREEPS_FROM,
+                get: |game, _| f64::from(game.steering.creeps_from),
+                set: |game, _, x| game.steering.creeps_from = x as f32,
+            },
+            Knob {
+                field: "creepsFully",
+                about: &CREEPS_FULLY,
+                get: |game, _| f64::from(game.steering.creeps_fully),
+                set: |game, _, x| game.steering.creeps_fully = x as f32,
+            },
+            Knob {
+                field: "fliesOffFrom",
+                about: &FLIES_OFF_FROM,
+                get: |game, _| f64::from(game.steering.flies_off_from),
+                set: |game, _, x| game.steering.flies_off_from = x as f32,
+            },
+            Knob {
+                field: "fliesOffFully",
+                about: &FLIES_OFF_FULLY,
+                get: |game, _| f64::from(game.steering.flies_off_fully),
+                set: |game, _, x| game.steering.flies_off_fully = x as f32,
+            },
+            Knob {
+                field: "slipFliesFrom",
+                about: &SLIP_FLIES_FROM,
+                get: |game, _| f64::from(game.steering.slip_flies_from),
+                set: |game, _, x| game.steering.slip_flies_from = x as f32,
+            },
+            Knob {
+                field: "slipFliesFully",
+                about: &SLIP_FLIES_FULLY,
+                get: |game, _| f64::from(game.steering.slip_flies_fully),
+                set: |game, _, x| game.steering.slip_flies_fully = x as f32,
+            },
+            Knob {
+                field: "plungeFlies",
+                about: &PLUNGE_FLIES,
+                get: |game, _| f64::from(game.steering.plunge_flies),
+                set: |game, _, x| game.steering.plunge_flies = x as f32,
+            },
+            Knob {
+                field: "rockFades",
+                about: &ROCK_FADES,
+                get: |game, _| f64::from(game.steering.rock_fades),
+                set: |game, _, x| game.steering.rock_fades = x as f32,
+            },
+            Knob {
+                field: "rockAway",
+                about: &ROCK_AWAY,
+                get: |game, _| f64::from(game.steering.rock_away),
+                set: |game, _, x| game.steering.rock_away = x as f32,
+            },
+            Knob {
+                field: "rockAround",
+                about: &ROCK_AROUND,
+                get: |game, _| f64::from(game.steering.rock_around),
+                set: |game, _, x| game.steering.rock_around = x as f32,
+            },
+            Knob {
+                field: "touchFades",
+                about: &TOUCH_FADES,
+                get: |game, _| f64::from(game.steering.touch_fades),
+                set: |game, _, x| game.steering.touch_fades = x as f32,
+            },
+            Knob {
+                field: "pressesFrom",
+                about: &PRESSES_FROM,
+                get: |game, _| f64::from(game.steering.presses_from),
+                set: |game, _, x| game.steering.presses_from = x as f32,
+            },
+            Knob {
+                field: "pressesFully",
+                about: &PRESSES_FULLY,
+                get: |game, _| f64::from(game.steering.presses_fully),
+                set: |game, _, x| game.steering.presses_fully = x as f32,
+            },
+            Knob {
+                field: "sitsFrom",
+                about: &SITS_FROM,
+                get: |game, _| f64::from(game.steering.sits_from),
+                set: |game, _, x| game.steering.sits_from = x as f32,
+            },
+            Knob {
+                field: "sitsFully",
+                about: &SITS_FULLY,
+                get: |game, _| f64::from(game.steering.sits_fully),
+                set: |game, _, x| game.steering.sits_fully = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheTroutLife",
         knobs: &[
             Knob {
@@ -6474,6 +7036,15 @@ const SPRINT: About = About {
     help: "How many times as fast with all its strength.",
     more: "strength makes dragons faster in level flight",
 };
+const WEAKENS_BELOW: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "With less of its strength left than this, a dragon can't go all out any more.",
+    more: "a tired dragon loses its sprint sooner",
+};
 const STROLL_SPEED: About = About {
     unit: "Speeds",
     least: 0.1,
@@ -6512,6 +7083,42 @@ const BACK_SPEED: About = About {
     help: "How fast it goes back.",
     more: "dragons fly backwards faster",
 };
+const CURVES_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Without the key for ahead, whoever is faster than this begins to fly a curve instead of slipping to the side.",
+    more: "dragons still slip to the side at a higher speed",
+};
+const CURVES_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Without the key for ahead, whoever is faster than this only flies a curve.",
+    more: "dragons need more speed to fly a curve without the key for ahead",
+};
+const BACKS_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Slower than this it begins to go back with the brakes. Nobody flies backwards before they stop.",
+    more: "dragons begin to fly backwards while they still go ahead faster",
+};
+const BACKS_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Slower than this it goes back as fast as it can.",
+    more: "dragons fly backwards at full speed sooner after they brake",
+};
 const RISE_SPEED: About = About {
     unit: "Speeds",
     least: 0.1,
@@ -6530,6 +7137,15 @@ const RISE_SPRINT: About = About {
     help: "How many times as fast it rises and sinks with all its strength.",
     more: "strength makes dragons rise faster",
 };
+const SMALL_RISE_FASTER: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 2.0,
+    whole: false,
+    short: true,
+    help: "How much quicker small ones rise for their size. At 0 they aren't, and at 0.5 all ages rise equally fast.",
+    more: "small dragons rise faster",
+};
 const SINK_SPEED: About = About {
     unit: "Speeds",
     least: 0.1,
@@ -6538,6 +7154,15 @@ const SINK_SPEED: About = About {
     short: true,
     help: "How fast it sinks straight down.",
     more: "dragons go down faster",
+};
+const PLUNGES_PAST: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How many times its sinkSpeed doesn't count when it falls. What is beyond that is speed to fly on with.",
+    more: "dragons that come out of a steep dive stop sooner",
 };
 const GLIDE_SPEED: About = About {
     unit: "Speeds",
@@ -6556,6 +7181,24 @@ const GLIDES_ABOVE: About = About {
     short: true,
     help: "Without a key, whoever flies faster than this glides on, and whoever is slower stands in the air.",
     more: "a dragon stops in the air earlier when the player lets go of the keys",
+};
+const STILL_FROM: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "From this part of its glideSpeed on its wings begin to rest in a glide.",
+    more: "dragons need more speed to rest their wings in a glide",
+};
+const STILL_FULLY: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "From this part of its glideSpeed on a glide costs it nothing.",
+    more: "dragons need more speed to glide without any effort",
 };
 const SAGS: About = About {
     unit: "Speeds",
@@ -6611,6 +7254,15 @@ const BLEEDS: About = About {
     help: "How much slower it wants to be at any moment when it is only faster than it can fly level.",
     more: "speed from a dive is lost sooner",
 };
+const CLIMB_BLEEDS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 40.0,
+    whole: false,
+    short: true,
+    help: "How much slower than that it wants to be when it goes straight up. Less steep, it is less.",
+    more: "speed from a dive is lost sooner on the way up",
+};
 const THREADS_SPEED: About = About {
     unit: "Speeds",
     least: 0.1,
@@ -6620,10 +7272,55 @@ const THREADS_SPEED: About = About {
     help: "How fast it goes down between trees.",
     more: "dragons go down between trees faster",
 };
+const THREADS_EARLY: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much higher than landsBelow above the treetops it begins to slow down for them.",
+    more: "dragons slow down higher above the trees",
+};
+const TREES_STAND: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How high something has to stand above the ground until a dragon slows down for it.",
+    more: "dragons only slow down for higher trees",
+};
 const STEEPEST_DIVE: About =
     About { unit: "Radians", least: 0.1, most: 1.55, whole: false, short: true, help: "The steepest way down.", more: "dives are steeper" };
 const STEEPEST_CLIMB: About =
     About { unit: "Radians", least: 0.1, most: 1.55, whole: false, short: true, help: "The steepest way up.", more: "climbs are steeper" };
+const DIVES_FROM: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.57,
+    whole: false,
+    short: true,
+    help: "Steeper down than this it begins to get faster than in level flight.",
+    more: "dragons have to look down farther to get faster",
+};
+const DIVES_FULLY: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.57,
+    whole: false,
+    short: true,
+    help: "Steeper down than this it goes for its fastest dive.",
+    more: "only steeper dives are the fastest",
+};
+const HURRIES_DOWN: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far down the player has to look, as the sine of that angle, until the dragon reacts as quickly as it can.",
+    more: "dragons have to look down farther to react at once",
+};
 const BEAT_ROOM: About = About {
     unit: "Sizes",
     least: 0.0,
@@ -6641,6 +7338,51 @@ const LANDS_BELOW: About = About {
     short: true,
     help: "From how far above the ground on it gets ready to land.",
     more: "landings begin higher up",
+};
+const SLOWS_FULLY: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Lower than this above the ground it is as slow as when it touches it.",
+    more: "dragons are slow higher above the ground when they land",
+};
+const FOLLOWS_GROUND_FROM: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "Lower than this above a slope it begins to go up and down with it when it lands.",
+    more: "dragons that land follow a slope from higher up",
+};
+const FOLLOWS_GROUND_FULLY: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 200.0,
+    whole: false,
+    short: true,
+    help: "Lower than this above a slope it goes up and down with it all the way when it lands.",
+    more: "dragons that land follow a slope all the way from higher up",
+};
+const GROUND_FALLS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 40.0,
+    whole: false,
+    short: true,
+    help: "How fast the ground may fall away at most for a dragon that follows it to land.",
+    more: "fast dragons can follow steeper ground down to land",
+};
+const GROUND_RISES: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 40.0,
+    whole: false,
+    short: true,
+    help: "How fast the ground may rise at most for a dragon that follows it to land.",
+    more: "fast dragons can follow steeper ground up to land",
 };
 const TOUCHES_AHEAD: About = About {
     unit: "Speeds",
@@ -6687,6 +7429,33 @@ const CATCHES_EARLY: About = About {
     help: "How long its wings need to begin with that.",
     more: "dragons begin to catch their fall earlier",
 };
+const HASTY_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this over the ground it begins to stay a little above it until it has braked.",
+    more: "dragons land straight on their feet at a higher speed",
+};
+const HASTY_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this over the ground it doesn't go down to it before it has braked.",
+    more: "only faster dragons brake above the ground before they land",
+};
+const HASTY_ROOM: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How much higher than it stands it stays meanwhile.",
+    more: "fast dragons brake higher above the ground",
+};
 const PUSHES: About = About {
     unit: "Weights",
     least: 0.05,
@@ -6731,6 +7500,24 @@ const BENDS_BY_SPEED: About = About {
     short: true,
     help: "The most that it bends for each unit of its speed, so that the slow don't spin around.",
     more: "slow dragons turn tighter",
+};
+const SWIFT_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this its path begins to bend harder than turnsHard, and it reacts quicker.",
+    more: "dragons need a faster dive to turn harder",
+};
+const SWIFT_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this its path bends as hard as pullsOut, and it reacts as quickly as it can.",
+    more: "only the fastest dives have all the strength to pull out",
 };
 const DROPS_DOWN: About = About {
     unit: "Weights",
@@ -8101,6 +8888,609 @@ const RETURN_SECONDS: About = About {
     short: true,
     help: "How long until another sheep joins a flock that lost some, if no dragon is near.",
     more: "flocks grow back more slowly",
+};
+const STRENGTH_LASTS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 3600.0,
+    whole: false,
+    short: true,
+    help: "How long all its strength lasts at full power.",
+    more: "dragons can go all out for longer",
+};
+const STRENGTH_RETURNS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 3600.0,
+    whole: false,
+    short: true,
+    help: "How long it takes at rest until all its strength is back.",
+    more: "dragons have to rest for longer",
+};
+const SPRINT_TIRES: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How much more than its wings have to do a sprint takes out of it, up to full power.",
+    more: "a sprint costs strength even when the wings have little to do",
+};
+const POWER_FOLLOWS: About = About {
+    unit: "PerPace",
+    least: 0.01,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly the power of its muscles follows what flight asks of them.",
+    more: "dragons tire and recover sooner when they begin and end a sprint",
+};
+const LEVEL_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much its wings have to do in level flight, as a part of what they can do for hours.",
+    more: "level flight leaves less rest, and the wings beat more",
+};
+const SPEEDING_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much more they have to do when it gets faster by its own weight, and how much less when it gets slower.",
+    more: "it is harder for dragons to get faster",
+};
+const RISE_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much more they have to do when it climbs at its riseSpeed, and how much less when it sinks.",
+    more: "climbs are harder for dragons",
+};
+const BURST_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much more they have to do when it uses all its strength.",
+    more: "a sprint is harder for dragons",
+};
+const HANG_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much its wings have to do while it stands in the air, as a part of what they can do for hours.",
+    more: "it is harder for dragons to stand in the air",
+};
+const HANG_RISE_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much more they have to do there when it rises at its riseSpeed, and how much less when it sinks.",
+    more: "it is harder for dragons to rise straight up",
+};
+const HANG_DRIFT_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much more they have to do there when it starts or stops to move.",
+    more: "it is harder for dragons to start and stop while they stand in the air",
+};
+const HANG_LEAST_COSTS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much they have to do there at least, even on the way down.",
+    more: "dragons rest less while they sink straight down",
+};
+const FORESEES_RISE: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of that comes from how fast it wants to rise, and not from how fast it does.",
+    more: "the wings work for a climb as soon as the player wants one",
+};
+const HURRIES: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it goes for the speed it wants, for each unit that is missing or too much. pushes and brakesHard are the most.",
+    more: "dragons get to the speed that they want sooner, and brake sooner",
+};
+const FALL_HELPS: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much the earth helps it on the way straight down, and holds it back on the way up.",
+    more: "dives get faster sooner, and climbs are harder",
+};
+const TURNS_IN: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it turns to where it wants to go, for each radian and each unit of its speed. turnsHard and pullsOut are the most.",
+    more: "dragons turn to where the player looks more sharply",
+};
+const CLIMBS_IN: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it goes for the slope it wants, for each radian and each unit of its speed.",
+    more: "dragons change between up and down more sharply",
+};
+const CLIMBS_IN_URGENTLY: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "The same in a fast dive, when it throws itself down, and when the player wants to go down.",
+    more: "fast dragons pull up and dive more sharply",
+};
+const ANSWERS: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly its push follows what it wants.",
+    more: "dragons react to the keys sooner",
+};
+const ANSWERS_URGENTLY: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "The same in a fast dive, when it throws itself down, and when the player wants to go down.",
+    more: "fast dragons react to the keys sooner",
+};
+const THROWS_FROM: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.57,
+    whole: false,
+    short: true,
+    help: "Steeper down than this it begins to throw itself into the dive.",
+    more: "dragons only throw themselves into steeper dives",
+};
+const THROWS_FULLY: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.57,
+    whole: false,
+    short: true,
+    help: "Steeper down than this it throws itself into the dive with all its strength.",
+    more: "only steep dives begin with all its strength",
+};
+const THROWS_SPEED_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this it begins to throw itself into a dive.",
+    more: "dragons need more speed to throw themselves into a dive",
+};
+const THROWS_SPEED_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this it throws itself into a dive with all its strength.",
+    more: "only fast dragons throw themselves into a dive with all their strength",
+};
+const LOW_THROWS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of the strength of throwsDown it uses as soon as the player wants to go down.",
+    more: "dragons go into a gentle dive harder when the player looks down",
+};
+const LEANS_IN: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly it decides how far to lean.",
+    more: "dragons begin to lean into a turn sooner",
+};
+const BANKS_IN: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How quickly its body leans over.",
+    more: "dragons lean into a turn faster",
+};
+const BANKS_URGENTLY: About = About {
+    unit: "Factor",
+    least: 0.1,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How many times as quickly in a fast dive, when it throws itself down, and when the player wants to go down.",
+    more: "fast dragons lean into a turn faster",
+};
+const BANKS_CALM: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much it holds back while it leans over. Below 1 it leans a little too far and swings back.",
+    more: "dragons swing less when they lean over, and take longer",
+};
+const STAYS_UPRIGHT: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much its wings carry at least when it chooses how far to lean in a turn.",
+    more: "dragons lean over less when they turn on the way down",
+};
+const ROLLS_OVER: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much less that is when it turns hard and throws itself into a dive at once. Then it rolls onto its side and beyond.",
+    more: "dragons roll over farther when they throw themselves down to a side",
+};
+const ROLLS_FROM: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "From this hard a turn on it begins to roll over when it throws itself into a dive.",
+    more: "dragons only roll over in harder turns",
+};
+const ROLLS_FULLY: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "From this hard a turn on it rolls over all the way when it throws itself into a dive.",
+    more: "only hard turns make a dragon roll over all the way",
+};
+const FACES_PATH: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly it faces the way that it flies.",
+    more: "the body comes around with the path sooner",
+};
+const DRIFTS_IN: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it goes for the way it wants while it stands in the air, for each unit of speed that is missing. pushes is the most.",
+    more: "dragons that stand in the air start and stop more sharply",
+};
+const SLIDES_OFF: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How much harder it does that to a side, so that it doesn't slide there.",
+    more: "dragons that stand in the air stop to slide to the side sooner",
+};
+const HOVER_BRAKES: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much of brakesHard it uses at most while it stands in the air.",
+    more: "dragons brake harder before they stand in the air",
+};
+const RISES_IN: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it goes up or down while it stands in the air, for each unit of speed that is missing. risesHard and fallsHard are the most.",
+    more: "dragons that stand in the air start and stop to rise and sink more sharply",
+};
+const SLUMPS_IN: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How hard it drops while it stands in the air on one wing, for each unit of speed that is missing. slipsHard is the most.",
+    more: "a dragon on one wing gets to the speed of its drop sooner",
+};
+const STAYS_FULLY: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 0.99,
+    whole: false,
+    short: true,
+    help: "Who wants to move slower than this part of driftSpeed stays there, and needs both wings for that. Faster than driftSpeed, it gets away.",
+    more: "a dragon drops beside a cliff even if it tries to get away a little",
+};
+const SPINS_IN: About = About {
+    unit: "PerPace",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast it turns around while it stands in the air, for each radian that is left. spins is the most.",
+    more: "dragons that stand in the air turn to where the player looks more sharply",
+};
+const SPINS_ANSWER: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly that turn begins and ends.",
+    more: "dragons that stand in the air begin and end a turn sooner",
+};
+const YOUNG_SPIN: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of the quickness of the young, in rollsFaster, counts when it turns around in the air.",
+    more: "small dragons turn around faster while they stand in the air",
+};
+const SWAYS_ALONG: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "How far it leans while it stands in the air when it pushes to a side with its weight.",
+    more: "dragons that stand in the air lean over more when they move to a side",
+};
+const SPIN_LEANS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "How far it leans while it turns around in the air by a radian in each pace.",
+    more: "dragons that stand in the air lean over more when they turn around",
+};
+const TURNS_PAST: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "Who wants to go faster than so many times driftSpeed turns there. Whoever is slower looks where the player does.",
+    more: "dragons that stand in the air move faster without turning there",
+};
+const ASKS_PAST: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 40.0,
+    whole: false,
+    short: true,
+    help: "Who is asked to go faster than this, and not backwards, turns there too.",
+    more: "dragons that stand in the air move faster without turning there",
+};
+const ASKS_BEHIND: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of a way may lead back, away from where the player looks, until it counts as backwards.",
+    more: "dragons also turn to a way that is farther behind them",
+};
+const CARRIES_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 40.0,
+    whole: false,
+    short: true,
+    help: "Faster ahead than this, all its speed comes around with it when it turns in the air.",
+    more: "slow dragons keep less of their way when they turn in the air",
+};
+const FACES_FROM: About = About {
+    unit: "Factor",
+    least: -1.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It begins to fly off when it faces its way this much: 1 is straight at it, 0 beside it and -1 away from it.",
+    more: "dragons turn farther before they fly off",
+};
+const FACES_FULLY: About = About {
+    unit: "Factor",
+    least: -1.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It flies off at full speed when it faces its way this much, as in facesFrom.",
+    more: "dragons have to face their way better to fly off at full speed",
+};
+const CREEPS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of the speed it wants it has straight ahead at least while it still turns there.",
+    more: "dragons fly ahead faster while they turn in the air",
+};
+const CREEPS_FROM: About = About {
+    unit: "Factor",
+    least: -1.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It begins to do that when it faces its way this much, as in facesFrom.",
+    more: "dragons turn farther on the spot before they fly ahead",
+};
+const CREEPS_FULLY: About = About {
+    unit: "Factor",
+    least: -1.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It does that fully when it faces its way this much, as in facesFrom.",
+    more: "dragons have to face their way better to fly ahead while they turn",
+};
+const FLIES_OFF_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Who wants to be faster than this begins to fly and not only to stand in the air, even straight up or down.",
+    more: "only dragons that want to be faster lie down in the air before they are fast",
+};
+const FLIES_OFF_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Who wants to be faster than this flies as soon as it has the speed, even straight up or down.",
+    more: "dragons have to want more speed to fly off at once",
+};
+const SLIP_FLIES_FROM: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this, a way back or to a side begins to count as flying too.",
+    more: "dragons slip backwards and to the side faster without turning there",
+};
+const SLIP_FLIES_FULLY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "Faster than this, a way back or to a side counts as flying as much as one ahead.",
+    more: "dragons need more speed to the side until they turn there",
+};
+const PLUNGE_FLIES: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How fast it goes straight up or down until that begins to count as flying.",
+    more: "dragons rise and sink faster while they still stand in the air",
+};
+const ROCK_FADES: About = About {
+    unit: "PerPace",
+    least: 0.01,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How quickly it forgets a rock that it touched on its way down.",
+    more: "dragons that land forget a rock sooner",
+};
+const ROCK_AWAY: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast it goes away from a rock that it touched on its way down.",
+    more: "dragons that land get away from a rock faster",
+};
+const ROCK_AROUND: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How fast it goes around a rock that it touched on its way down.",
+    more: "dragons that land get around a rock faster",
+};
+const TOUCH_FADES: About = About {
+    unit: "PerPace",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly it forgets that it touched the land.",
+    more: "dragons fly on sooner after they touched the land",
+};
+const PRESSES_FROM: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "When more of its way than this leads into the land it begins to lose speed there.",
+    more: "dragons keep their speed when they touch the land at a wider angle",
+};
+const PRESSES_FULLY: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "When more of its way than this leads into the land it only keeps what squeezed leaves.",
+    more: "only dragons that fly more straight into the land are slowed down fully",
+};
+const SITS_FROM: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It begins to slow down to a walk when it has pressed on its feet this much.",
+    more: "dragons run on for longer after a landing",
+};
+const SITS_FULLY: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "It slows down to a walk fully when it has pressed on its feet this much.",
+    more: "dragons take longer to slow down to a walk after a landing",
 };
 const CRUISE_SPEED: About = About {
     unit: "MetresPerSecond",

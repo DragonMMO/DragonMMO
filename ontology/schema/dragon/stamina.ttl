@@ -1,0 +1,93 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How a dragon on key poses gets tired, and how it gets its strength back.
+
+dragon:Stamina a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheStamina" ;
+    dragon:single true ;
+    dragon:fields ( dragon:strengthLasts dragon:strengthReturns dragon:sprintTires dragon:powerFollows dragon:levelCosts dragon:speedingCosts dragon:riseCosts dragon:burstCosts dragon:hangCosts dragon:hangRiseCosts dragon:hangDriftCosts dragon:hangLeastCosts dragon:foreseesRise ) ;
+    rdfs:comment "How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much as they have to do." .
+
+dragon:strengthLasts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "dragons can go all out for longer" ;
+    rdfs:comment "How long all its strength lasts at full power." .
+
+dragon:strengthReturns a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "dragons have to rest for longer" ;
+    rdfs:comment "How long it takes at rest until all its strength is back." .
+
+dragon:sprintTires a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a sprint costs strength even when the wings have little to do" ;
+    rdfs:comment "How much more than its wings have to do a sprint takes out of it, up to full power." .
+
+dragon:powerFollows a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons tire and recover sooner when they begin and end a sprint" ;
+    rdfs:comment "How quickly the power of its muscles follows what flight asks of them." .
+
+dragon:levelCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "level flight leaves less rest, and the wings beat more" ;
+    rdfs:comment "How much its wings have to do in level flight, as a part of what they can do for hours." .
+
+dragon:speedingCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is harder for dragons to get faster" ;
+    rdfs:comment "How much more they have to do when it gets faster by its own weight, and how much less when it gets slower." .
+
+dragon:riseCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "climbs are harder for dragons" ;
+    rdfs:comment "How much more they have to do when it climbs at its riseSpeed, and how much less when it sinks." .
+
+dragon:burstCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a sprint is harder for dragons" ;
+    rdfs:comment "How much more they have to do when it uses all its strength." .
+
+dragon:hangCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it is harder for dragons to stand in the air" ;
+    rdfs:comment "How much its wings have to do while it stands in the air, as a part of what they can do for hours." .
+
+dragon:hangRiseCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is harder for dragons to rise straight up" ;
+    rdfs:comment "How much more they have to do there when it rises at its riseSpeed, and how much less when it sinks." .
+
+dragon:hangDriftCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is harder for dragons to start and stop while they stand in the air" ;
+    rdfs:comment "How much more they have to do there when it starts or stops to move." .
+
+dragon:hangLeastCosts a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons rest less while they sink straight down" ;
+    rdfs:comment "How much they have to do there at least, even on the way down." .
+
+dragon:foreseesRise a owl:DatatypeProperty ;
+    rdfs:domain dragon:Stamina ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "the wings work for a climb as soon as the player wants one" ;
+    rdfs:comment "How much of that comes from how fast it wants to rise, and not from how fast it does." .

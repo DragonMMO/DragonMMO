@@ -1,0 +1,339 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How a flying dragon on key poses follows what the player wants. Speeds and times are the dragon's own.
+
+dragon:Steering a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheSteering" ;
+    dragon:single true ;
+    dragon:fields ( dragon:hurries dragon:fallHelps dragon:turnsIn dragon:climbsIn dragon:climbsInUrgently dragon:answers dragon:answersUrgently dragon:throwsFrom dragon:throwsFully dragon:throwsSpeedFrom dragon:throwsSpeedFully dragon:lowThrows dragon:leansIn dragon:banksIn dragon:banksUrgently dragon:banksCalm dragon:staysUpright dragon:rollsOver dragon:rollsFrom dragon:rollsFully dragon:facesPath dragon:driftsIn dragon:slidesOff dragon:hoverBrakes dragon:risesIn dragon:slumpsIn dragon:staysFully dragon:spinsIn dragon:spinsAnswer dragon:youngSpin dragon:swaysAlong dragon:spinLeans dragon:turnsPast dragon:asksPast dragon:asksBehind dragon:carriesFully dragon:facesFrom dragon:facesFully dragon:creeps dragon:creepsFrom dragon:creepsFully dragon:fliesOffFrom dragon:fliesOffFully dragon:slipFliesFrom dragon:slipFliesFully dragon:plungeFlies dragon:rockFades dragon:rockAway dragon:rockAround dragon:touchFades dragon:pressesFrom dragon:pressesFully dragon:sitsFrom dragon:sitsFully ) ;
+    rdfs:comment "How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in FlightFeel." .
+
+dragon:hurries a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons get to the speed that they want sooner, and brake sooner" ;
+    rdfs:comment "How hard it goes for the speed it wants, for each unit that is missing or too much. pushes and brakesHard are the most." .
+
+dragon:fallHelps a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dives get faster sooner, and climbs are harder" ;
+    rdfs:comment "How much the earth helps it on the way straight down, and holds it back on the way up." .
+
+dragon:turnsIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons turn to where the player looks more sharply" ;
+    rdfs:comment "How hard it turns to where it wants to go, for each radian and each unit of its speed. turnsHard and pullsOut are the most." .
+
+dragon:climbsIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons change between up and down more sharply" ;
+    rdfs:comment "How hard it goes for the slope it wants, for each radian and each unit of its speed." .
+
+dragon:climbsInUrgently a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "fast dragons pull up and dive more sharply" ;
+    rdfs:comment "The same in a fast dive, when it throws itself down, and when the player wants to go down." .
+
+dragon:answers a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons react to the keys sooner" ;
+    rdfs:comment "How quickly its push follows what it wants." .
+
+dragon:answersUrgently a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "fast dragons react to the keys sooner" ;
+    rdfs:comment "The same in a fast dive, when it throws itself down, and when the player wants to go down." .
+
+dragon:throwsFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "dragons only throw themselves into steeper dives" ;
+    rdfs:comment "Steeper down than this it begins to throw itself into the dive." .
+
+dragon:throwsFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "only steep dives begin with all its strength" ;
+    rdfs:comment "Steeper down than this it throws itself into the dive with all its strength." .
+
+dragon:throwsSpeedFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons need more speed to throw themselves into a dive" ;
+    rdfs:comment "Faster than this it begins to throw itself into a dive." .
+
+dragon:throwsSpeedFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "only fast dragons throw themselves into a dive with all their strength" ;
+    rdfs:comment "Faster than this it throws itself into a dive with all its strength." .
+
+dragon:lowThrows a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons go into a gentle dive harder when the player looks down" ;
+    rdfs:comment "How much of the strength of throwsDown it uses as soon as the player wants to go down." .
+
+dragon:leansIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons begin to lean into a turn sooner" ;
+    rdfs:comment "How quickly it decides how far to lean." .
+
+dragon:banksIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons lean into a turn faster" ;
+    rdfs:comment "How quickly its body leans over." .
+
+dragon:banksUrgently a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "fast dragons lean into a turn faster" ;
+    rdfs:comment "How many times as quickly in a fast dive, when it throws itself down, and when the player wants to go down." .
+
+dragon:banksCalm a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons swing less when they lean over, and take longer" ;
+    rdfs:comment "How much it holds back while it leans over. Below 1 it leans a little too far and swings back." .
+
+dragon:staysUpright a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons lean over less when they turn on the way down" ;
+    rdfs:comment "How much its wings carry at least when it chooses how far to lean in a turn." .
+
+dragon:rollsOver a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons roll over farther when they throw themselves down to a side" ;
+    rdfs:comment "How much less that is when it turns hard and throws itself into a dive at once. Then it rolls onto its side and beyond." .
+
+dragon:rollsFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons only roll over in harder turns" ;
+    rdfs:comment "From this hard a turn on it begins to roll over when it throws itself into a dive." .
+
+dragon:rollsFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "only hard turns make a dragon roll over all the way" ;
+    rdfs:comment "From this hard a turn on it rolls over all the way when it throws itself into a dive." .
+
+dragon:facesPath a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "the body comes around with the path sooner" ;
+    rdfs:comment "How quickly it faces the way that it flies." .
+
+dragon:driftsIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons that stand in the air start and stop more sharply" ;
+    rdfs:comment "How hard it goes for the way it wants while it stands in the air, for each unit of speed that is missing. pushes is the most." .
+
+dragon:slidesOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons that stand in the air stop to slide to the side sooner" ;
+    rdfs:comment "How much harder it does that to a side, so that it doesn't slide there." .
+
+dragon:hoverBrakes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons brake harder before they stand in the air" ;
+    rdfs:comment "How much of brakesHard it uses at most while it stands in the air." .
+
+dragon:risesIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "dragons that stand in the air start and stop to rise and sink more sharply" ;
+    rdfs:comment "How hard it goes up or down while it stands in the air, for each unit of speed that is missing. risesHard and fallsHard are the most." .
+
+dragon:slumpsIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "a dragon on one wing gets to the speed of its drop sooner" ;
+    rdfs:comment "How hard it drops while it stands in the air on one wing, for each unit of speed that is missing. slipsHard is the most." .
+
+dragon:staysFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a dragon drops beside a cliff even if it tries to get away a little" ;
+    rdfs:comment "Who wants to move slower than this part of driftSpeed stays there, and needs both wings for that. Faster than driftSpeed, it gets away." .
+
+dragon:spinsIn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons that stand in the air turn to where the player looks more sharply" ;
+    rdfs:comment "How fast it turns around while it stands in the air, for each radian that is left. spins is the most." .
+
+dragon:spinsAnswer a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons that stand in the air begin and end a turn sooner" ;
+    rdfs:comment "How quickly that turn begins and ends." .
+
+dragon:youngSpin a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "small dragons turn around faster while they stand in the air" ;
+    rdfs:comment "How much of the quickness of the young, in rollsFaster, counts when it turns around in the air." .
+
+dragon:swaysAlong a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "dragons that stand in the air lean over more when they move to a side" ;
+    rdfs:comment "How far it leans while it stands in the air when it pushes to a side with its weight." .
+
+dragon:spinLeans a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "dragons that stand in the air lean over more when they turn around" ;
+    rdfs:comment "How far it leans while it turns around in the air by a radian in each pace." .
+
+dragon:turnsPast a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons that stand in the air move faster without turning there" ;
+    rdfs:comment "Who wants to go faster than so many times driftSpeed turns there. Whoever is slower looks where the player does." .
+
+dragon:asksPast a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons that stand in the air move faster without turning there" ;
+    rdfs:comment "Who is asked to go faster than this, and not backwards, turns there too." .
+
+dragon:asksBehind a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons also turn to a way that is farther behind them" ;
+    rdfs:comment "How much of a way may lead back, away from where the player looks, until it counts as backwards." .
+
+dragon:carriesFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "slow dragons keep less of their way when they turn in the air" ;
+    rdfs:comment "Faster ahead than this, all its speed comes around with it when it turns in the air." .
+
+dragon:facesFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons turn farther before they fly off" ;
+    rdfs:comment "It begins to fly off when it faces its way this much: 1 is straight at it, 0 beside it and -1 away from it." .
+
+dragon:facesFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons have to face their way better to fly off at full speed" ;
+    rdfs:comment "It flies off at full speed when it faces its way this much, as in facesFrom." .
+
+dragon:creeps a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons fly ahead faster while they turn in the air" ;
+    rdfs:comment "How much of the speed it wants it has straight ahead at least while it still turns there." .
+
+dragon:creepsFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons turn farther on the spot before they fly ahead" ;
+    rdfs:comment "It begins to do that when it faces its way this much, as in facesFrom." .
+
+dragon:creepsFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "dragons have to face their way better to fly ahead while they turn" ;
+    rdfs:comment "It does that fully when it faces its way this much, as in facesFrom." .
+
+dragon:fliesOffFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "only dragons that want to be faster lie down in the air before they are fast" ;
+    rdfs:comment "Who wants to be faster than this begins to fly and not only to stand in the air, even straight up or down." .
+
+dragon:fliesOffFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons have to want more speed to fly off at once" ;
+    rdfs:comment "Who wants to be faster than this flies as soon as it has the speed, even straight up or down." .
+
+dragon:slipFliesFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons slip backwards and to the side faster without turning there" ;
+    rdfs:comment "Faster than this, a way back or to a side begins to count as flying too." .
+
+dragon:slipFliesFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons need more speed to the side until they turn there" ;
+    rdfs:comment "Faster than this, a way back or to a side counts as flying as much as one ahead." .
+
+dragon:plungeFlies a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons rise and sink faster while they still stand in the air" ;
+    rdfs:comment "How fast it goes straight up or down until that begins to count as flying." .
+
+dragon:rockFades a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons that land forget a rock sooner" ;
+    rdfs:comment "How quickly it forgets a rock that it touched on its way down." .
+
+dragon:rockAway a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons that land get away from a rock faster" ;
+    rdfs:comment "How fast it goes away from a rock that it touched on its way down." .
+
+dragon:rockAround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons that land get around a rock faster" ;
+    rdfs:comment "How fast it goes around a rock that it touched on its way down." .
+
+dragon:touchFades a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:PerPace ; dragon:moreMeans "dragons fly on sooner after they touched the land" ;
+    rdfs:comment "How quickly it forgets that it touched the land." .
+
+dragon:pressesFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons keep their speed when they touch the land at a wider angle" ;
+    rdfs:comment "When more of its way than this leads into the land it begins to lose speed there." .
+
+dragon:pressesFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "only dragons that fly more straight into the land are slowed down fully" ;
+    rdfs:comment "When more of its way than this leads into the land it only keeps what squeezed leaves." .
+
+dragon:sitsFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons run on for longer after a landing" ;
+    rdfs:comment "It begins to slow down to a walk when it has pressed on its feet this much." .
+
+dragon:sitsFully a owl:DatatypeProperty ;
+    rdfs:domain dragon:Steering ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "dragons take longer to slow down to a walk after a landing" ;
+    rdfs:comment "It slows down to a walk fully when it has pressed on its feet this much." .

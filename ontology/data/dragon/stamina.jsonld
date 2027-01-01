@@ -1,0 +1,22 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheStamina", "@type": "dragon:Stamina",
+      "summary": "A minute of all it has, and less than that to get it back. Whoever glides rests.",
+      "strengthLasts": 60.0,
+      "strengthReturns": 45.0,
+      "sprintTires": 1.5,
+      "powerFollows": 0.5,
+      "levelCosts": 0.36,
+      "speedingCosts": 0.8,
+      "riseCosts": 0.9,
+      "burstCosts": 0.3,
+      "hangCosts": 0.7,
+      "hangRiseCosts": 0.4,
+      "hangDriftCosts": 0.3,
+      "hangLeastCosts": 0.4,
+      "foreseesRise": 0.6
+    }
+  ]
+}
