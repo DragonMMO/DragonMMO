@@ -372,6 +372,8 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
             s.albedo = mix(s.albedo, ground, green * m.ground);
         } else {
             s.albedo = leaf_color(s.albedo, m.transmission);
+            // A twig of needles has no side that could mirror the sky.
+            if m.transmission < BROAD { s.roughness = max(s.roughness, 0.97); }
             s.albedo *= mix(vec3f(1.05, 1.56, 0.78), vec3f(1.66, 1.72, 0.68), dry);
             if leaflet.clear > 0.0 {
                 // Each leaf has its own colour and turn, and those of broad trees have veins.

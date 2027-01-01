@@ -131,23 +131,28 @@ fn corner_shade(uv: vec2f, depth: f32) -> vec4f {
 }
 
 /// What is left of the sun where things touch each other, which the maps are too coarse for: under claws, at the foot of
-/// grass and between scales.
-fn touched(p: vec3f, n: vec3f, far: f32, pixel: vec2f) -> f32 {
+/// grass and between scales. Things are `thin` between leaves and blades. One of them takes little, and many take much.
+fn touched(p: vec3f, n: vec3f, far: f32, pixel: vec2f, thin: bool) -> f32 {
     let fade = 1.0 - smoothstep(60.0, 140.0, far);
     if fade <= 0.0 { return 1.0; }
     let first = 0.004 + far * 0.0016;
     let reach = 0.16 + far * 0.016;
     let start = p + n * first;
     let begin = grain(pixel);
+    var left = 1.0;
     for (var i = 0; i < 8; i++) {
         let t = square((f32(i) + begin) / 8.0) * reach + first;
         let q = g.clip * vec4f(start + g.to_light * t, 1.0);
         let uv = vec2f(q.x, -q.y) / q.w * 0.5 + 0.5;
         if q.w <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { break; }
         let deep = q.w - g.near / max(textureLoad(depth_map, vec2u(uv * g.size), 0), 1e-7);
-        if deep > first * 0.4 && deep < 0.05 + t * 0.8 { return 1.0 - 0.68 * fade * (1.0 - square(t / (reach + first))); }
+        if deep > first * 0.4 && deep < 0.05 + t * 0.8 {
+            let much = fade * (1.0 - square(t / (reach + first)));
+            if !thin { return 1.0 - 0.68 * much; }
+            left *= 1.0 - 0.24 * much;
+        }
     }
-    return 1.0;
+    return left;
 }
 
 /// Takes the sun out of the air close to the eye where things keep it away.
@@ -237,10 +242,14 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let skin = s.w > 0.9;
     let leaf = s.w > 0.1 && !skin;
     let nl = dot(n, g.to_light);
+    // Leaves hang at all angles. Where one can't see single ones any more, a crown has one direction, but is no smooth
+    // surface that mirrors the sun and the sky. It scatters both to all sides instead, still without colour.
+    let crown = select(0.0, smoothstep(0.008, 0.045, far / g.focal) * smoothstep(1.0, 3.0, above), leaf);
+    let gloss = 1.0 - 0.86 * crown;
     // Light gets into the skin of a wing on the side of the sun. Behind it, the wing would be in its own shadow.
     let sunny = select(n, -n, skin && nl < 0.0);
     var direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
-    if direct > 0.01 && (nl > 0.0 || leaf) { direct *= touched(p, sunny, far, corner.position.xy); }
+    if direct > 0.01 && (nl > 0.0 || leaf) { direct *= touched(p, sunny, far, corner.position.xy, leaf); }
     let deep = water_level() - world.y;
     if deep > 0.0 && direct > 0.01 { direct *= bundled(world, deep, far / g.focal); }
     var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
@@ -255,12 +264,13 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         let through = s.w * enters * (1.25 * saturate(-nl * 0.7 + 0.50) + 1.4 * behind);
         result += c.rgb * tint * g.light * direct * through / PI * c.a;
     }
-    result += g.light * direct * shine(n, -way, g.to_light, s.z) * c.a;
+    result += g.light * direct * shine(n, -way, g.to_light, s.z) * c.a * gloss;
 
     // Light of the sky. Light also bounces between bright surfaces, so their corners are less dark.
     let bounced = max(vec3f(open), ((open * (2.0404 * c.rgb - 0.3324) - (4.7951 * c.rgb - 0.6417)) * open + (2.7552 * c.rgb + 0.6903)) * open);
     let around = ambient_on(n) * mix(vec3f(1.0), vec3f(0.95, 1.0, 0.72), under);
     result += c.rgb * around / PI * mix(vec3f(open), bounced, 0.5);
+    result += crown * 0.020 * (around * open + g.light * direct * 0.6) / PI;
     // What things nearby send is in their own colour. Leaves get theirs below.
     result += c.rgb * shade.rgb * select(1.0, 0.5, leaf);
     if leaf {
@@ -305,7 +315,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
             result += mix(vec3f(0.9, 0.09, 0.008), vec3f(1.6, 0.46, 0.06), much) * much * EMBER;
         }
     }
-    result += mirrored(n, way, s.z, open);
+    result += mirrored(n, way, s.z, open) * gloss;
 
     if g.under > 0.0 { return vec4f(through_water(result, p, grain(corner.position.xy)), 1.0); }
     return vec4f(shaded_air(through_air(result, corner.uv, far), corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
