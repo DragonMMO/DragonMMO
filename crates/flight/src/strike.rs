@@ -27,7 +27,7 @@ const RESTS: f32 = 1.1; // fixed: how fast a neck like this one moves without a 
 const COILS: f32 = 1.9; // fixed: follows from the neck of the model
 const RAISES: f32 = 0.55; // fixed: follows from the neck of the model
 pub const REACHES: f32 = 3.15; // fixed: follows from the neck of the model
-/// How long throwing itself aside takes.
+/// How long throwing itself about takes while somebody holds it. In the air it goes much farther, see [`crate::dodge`].
 const THROWS: f32 = 0.22; // fixed: about half a wingbeat, or one wouldn't see where the push comes from
 /// How long a turn of the body by a snap takes, and the fastest one, in radians in its pace.
 const SHAKES: f32 = 0.10; // fixed: only for the eye
@@ -294,26 +294,23 @@ impl Dragon {
         self.fight.gape += (gape - self.fight.gape) * (1.0 - (-quick * dt / pace).exp());
     }
 
-    /// One hard beat of the wings throws it aside. Whoever has its head drawn back keeps that, and bites from there.
-    // fixed: how the body turns with a dodge, which is only for the eye
+    /// Throws itself aside with one hard beat of its wings. Whoever has its head drawn back keeps that, and bites from there.
+    // fixed: how the body turns with a jerk, which is only for the eye
     fn snaps(&mut self, rules: &Dodging, anatomy: &Anatomy, way: Vec3) {
         // On the ground that only helps to shake somebody off.
         if !(self.mode == Mode::Air || self.grapple.bound()) || !self.fight.snaps() || self.reserve < rules.dodge_costs {
             return;
         }
         self.reserve -= rules.dodge_costs;
-        self.fight.snaps = way * (rules.dodge_speed * unit(anatomy));
         self.fight.again = rules.dodge_again * anatomy.pace;
+        if !self.grapple.bound() && self.dodges(rules, anatomy, way) {
+            return;
+        }
+        self.fight.snaps = way * (rules.dodge_speed * unit(anatomy));
         // It rolls to that side, and its nose goes up or down.
         let side = way.dot(self.turn * Vec3::X);
         let up = way.dot(self.turn * Vec3::Y);
         self.fight.whirl += (self.ahead() * side * 2.2 + self.turn * Vec3::X * up * 0.8) / anatomy.pace;
-    }
-
-    /// How much it throws itself to its right and up right now, from -1 to 1. Its wings show that.
-    pub(crate) fn throws(&self, rules: &Dodging, anatomy: &Anatomy) -> [f32; 2] {
-        let snap = self.turn.inverse() * self.fight.snaps / (rules.dodge_speed * unit(anatomy));
-        [snap.x.clamp(-1.0, 1.0), snap.y.clamp(-1.0, 1.0)]
     }
 
     /// Somebody bites a body at a place, from the position of the dragon, and pulls it that `way`. What is hit gives

@@ -439,10 +439,31 @@
     "dodgeAgain": {
       "@type": "xsd:double"
     },
+    "dodgeAhead": {
+      "@type": "xsd:double"
+    },
+    "dodgeAside": {
+      "@type": "xsd:double"
+    },
+    "dodgeBack": {
+      "@type": "xsd:double"
+    },
     "dodgeCallsWithin": {
       "@type": "xsd:double"
     },
     "dodgeCosts": {
+      "@type": "xsd:double"
+    },
+    "dodgeDown": {
+      "@type": "xsd:double"
+    },
+    "dodgeLasts": {
+      "@type": "xsd:double"
+    },
+    "dodgeLoosens": {
+      "@type": "xsd:double"
+    },
+    "dodgeRolls": {
       "@type": "xsd:double"
     },
     "dodgeSafe": {
@@ -451,7 +472,19 @@
     "dodgeSpeed": {
       "@type": "xsd:double"
     },
+    "dodgeTakes": {
+      "@type": "xsd:double"
+    },
+    "dodgeTips": {
+      "@type": "xsd:double"
+    },
+    "dodgeUp": {
+      "@type": "xsd:double"
+    },
     "dodgeWaits": {
+      "@type": "xsd:double"
+    },
+    "dodgeWidens": {
       "@type": "xsd:double"
     },
     "dodgesBites": {

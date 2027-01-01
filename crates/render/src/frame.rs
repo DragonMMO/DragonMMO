@@ -32,6 +32,7 @@ use crate::sky;
 use crate::solids::{self, POINT};
 use crate::streams::PUFF;
 use crate::text::{LETTER, Letter, Letters, Line, Sign, Tile};
+use crate::trails::{self, Trails};
 use crate::water::{self, RIPPLE, WAVES};
 
 /// Columns, rows and slices of the haze in front of the camera.
@@ -256,6 +257,7 @@ struct Programs {
     fresh: Draw,
     mist: Draw,
     dust: Draw,
+    trails: Draw,
     cloud_noise: Compute,
     cloud_map: Compute,
     cloud_shade: Compute,
@@ -359,6 +361,10 @@ impl Programs {
             ),
             dust: build.draw(
                 "dust",
+                Look { targets: &[HDR], blend: Some(OVER), depth: nearer.map(|(compare, _)| (compare, false)), ..Default::default() },
+            ),
+            trails: build.draw(
+                "trails",
                 Look { targets: &[HDR], blend: Some(OVER), depth: nearer.map(|(compare, _)| (compare, false)), ..Default::default() },
             ),
             cloud_noise: build.compute("cloud_noise", "main"),
@@ -541,10 +547,12 @@ pub struct Renderer {
     rings: Rings,
     ringed: wgpu::Buffer,
     dust: Dust,
+    trails: Trails,
     balls: Balls,
     blazes: Blazes,
     wounds: HashMap<u64, Vec<Wound>>,
     dusty: wgpu::Buffer,
+    threads: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
     wave_mips: Vec<[wgpu::TextureView; 2]>,
@@ -742,10 +750,12 @@ impl Renderer {
             rings: Rings::default(),
             ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
             dust: Dust::default(),
+            trails: Trails::default(),
             balls: Balls::default(),
             blazes: Blazes::default(),
             wounds: HashMap::new(),
             dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
+            threads: gpu.buffer("trails", trails::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
             wave_slope,
@@ -982,6 +992,11 @@ impl Renderer {
     /// What flies through the air where something hit the land, until someone says otherwise.
     pub fn dust(&mut self, dust: &Dust) {
         self.dust.clone_from(dust);
+    }
+
+    /// The threads of mist behind the tips of wings, until someone says otherwise.
+    pub fn trails(&mut self, trails: &Trails) {
+        self.trails.clone_from(trails);
     }
 
     /// The balls of fire in the air, and what is left of them, until someone says otherwise.
@@ -1323,6 +1338,10 @@ impl Renderer {
         if !bursts.is_empty() {
             self.gpu.write(&self.dusty, &bursts);
         }
+        let threads = self.trails.packed(camera.eye, frame.time);
+        if !threads.is_empty() {
+            self.gpu.write(&self.threads, &threads);
+        }
         self.burning.show(&self.gpu, frame, (&self.balls, &self.blazes), &self.island, &views[0]);
 
         let gpu = &self.gpu;
@@ -1657,6 +1676,14 @@ impl Renderer {
                 pass.set_bind_group(1, &group, &[]);
                 pass.set_pipeline(&programs.dust.pipeline);
                 pass.draw(0..6, 0..dust::EACH * bursts.len() as u32);
+            }
+            if threads.len() > 1 {
+                let bound: [&dyn Bound; 7] =
+                    [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient, &self.threads];
+                let group = crate::shader::group(gpu, &programs.trails.layout, &bound);
+                pass.set_bind_group(1, &group, &[]);
+                pass.set_pipeline(&programs.trails.pipeline);
+                pass.draw(0..6, 0..threads.len() as u32 - 1);
             }
         }
         self.timers.mark(steps.encoder(), "water");

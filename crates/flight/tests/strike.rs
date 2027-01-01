@@ -115,30 +115,89 @@ fn a_bite_goes_where_it_should() {
     }
 }
 
-/// A snap throws it aside at once, costs strength, and can't be done again right away.
+/// A dodge throws it aside at once, turns it over, costs strength, and can't be done again right away. After that it flies on
+/// as if nothing had happened, only somewhere else.
 #[test]
-fn a_snap_throws_it_aside() {
+fn a_dodge_throws_it_aside_and_leaves_its_path_alone() {
     for share in SHARES {
-        for way in [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y] {
+        for (i, way) in [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y, Vec3::Z].into_iter().enumerate() {
             let mut trial = Trial::new(share, Some(300.0));
             let size = trial.anatomy.size;
             let mut calm = Trial::new(share, Some(300.0));
             let strength = trial.dragon.reserve;
             let snap = Intent { snap: Some(way), ..Default::default() };
-            trial.tick(&snap);
-            assert!(!trial.dragon.fight.snaps());
+            let far = |trial: &Trial, calm: &Trial| (trial.dragon.position - calm.dragon.position).as_vec3() / size;
             // The key stays down, which does nothing more.
-            trial.paces(1.0, &snap);
-            calm.tick(&Intent::default());
-            calm.paces(1.0, &Intent::default());
-            let far = (trial.dragon.position - calm.dragon.position).as_vec3().dot(way) / size;
-            println!("{share:.2} {way}: {far:.2} sizes in its pace, joints {:.1}, body {:.1}", trial.quick, trial.turns);
-            assert!(far > 0.5 * trial.poses.dodging.dodge_speed && far < 1.2 * trial.poses.dodging.dodge_speed, "{far}");
-            assert!(trial.quick < 9.0 && trial.turns < 6.0, "{} {}", trial.quick, trial.turns);
-            assert!(trial.dragon.reserve < strength - 0.04);
-            trial.paces(9.0, &Intent::default());
-            let off = trial.dragon.velocity - calm.dragon.velocity;
-            assert!(trial.dragon.fight.snaps() && off.length() < 2.5 * unit(&trial.anatomy), "{off}");
+            let (mut soon, mut over, mut closed) = (0.0, 1.0f32, 1.0f32);
+            for tick in 0..(2.6 * trial.anatomy.pace / DT) as usize {
+                trial.tick(&snap);
+                calm.tick(&Intent::default());
+                assert!(!trial.dragon.fight.snaps() && (tick > 0 || trial.dragon.reserve < strength - 0.04));
+                if tick as f32 * DT < 0.5 * trial.anatomy.pace {
+                    soon = far(&trial, &calm).dot(way);
+                }
+                let pose = trial.dragon.pose();
+                over = over.min((pose.turn * Vec3::Y).y);
+                closed = closed.min(pose.open[0].max(pose.open[1]));
+            }
+            let rules = &trial.poses.dodging;
+            let reach = [rules.dodge_aside, rules.dodge_aside, rules.dodge_up, rules.dodge_down, rules.dodge_back][i];
+            let gone = far(&trial, &calm);
+            println!(
+                "{share:.2} {way}: {soon:.2} sizes at first and {gone:.2} in all, back at {over:.2}, wings {closed:.2}, joints {:.1}, body {:.1}",
+                trial.quick, trial.turns
+            );
+            // The beat of its wings is another one after that, so it isn't quite as high.
+            assert!((gone.dot(way) - reach).abs() < 0.4 && (gone - way * gone.dot(way)).length() < 0.6, "{gone}");
+            assert!(soon > 0.3 * reach, "it only gets away slowly: {soon}");
+            assert!(trial.quick < 9.0 && trial.turns < 10.0, "{} {}", trial.quick, trial.turns);
+            // To a side it turns over, with closed wings.
+            let side = way.x != 0.0;
+            assert!((over < -0.95) == side && (side || over > 0.7) && (!(side || way.y < 0.0) || closed < 0.45), "{over} {closed}");
+            trial.paces(1.5, &Intent::default());
+            calm.paces(1.5, &Intent::default());
+            let [now, usual] = [&trial, &calm].map(|trial| (trial.dragon.velocity, trial.dragon.pose().turn));
+            let off = (now.0 - usual.0).length() / unit(&trial.anatomy);
+            assert!(
+                trial.dragon.fight.snaps() && off < 0.4 && now.1.angle_between(usual.1) < 0.15,
+                "{off} {}",
+                now.1.angle_between(usual.1)
+            );
+        }
+    }
+}
+
+/// Whoever dodges into a cliff hits it as hard as it flies, and doesn't end up inside of it.
+#[test]
+fn a_dodge_stops_at_a_cliff() {
+    /// A plain that ends at a cliff in the east, so many metres away.
+    struct Cliff(f64);
+    impl Around for Cliff {
+        fn floor(&self, _: DVec3) -> Floor {
+            Floor { height: 0.0, up: Vec3::Y }
+        }
+        fn wall(&self, p: DVec3) -> Option<(f32, Vec3)> {
+            Some(((self.0 - p.x) as f32, Vec3::NEG_X))
+        }
+    }
+    for share in SHARES {
+        for (tucked, far) in [(true, 3.0), (false, 12.0)] {
+            let mut trial = Trial::new(share, Some(300.0));
+            let cliff = Cliff(trial.dragon.position.x + f64::from(far * trial.anatomy.size));
+            let steer = Steer { aim: NORTH, ahead: 1.0, ..Default::default() };
+            let (mut hit, mut deepest) = (0.0f32, f64::MIN);
+            for tick in 0..90 {
+                let goal = steer.goal(&trial.dragon, &trial.anatomy, &trial.poses.feel);
+                let snap = Intent { snap: (tick == 0).then_some(Vec3::X), ..Default::default() };
+                trial.dragon.fights(&trial.biting, &trial.poses.dodging, &trial.anatomy, &snap);
+                trial.dragon.soar(&trial.anatomy, &trial.poses, &cliff, &goal);
+                // What its limbs do after that while it tumbles is something else.
+                hit = hit.max(trial.dragon.crash.blow);
+                deepest = deepest.max(trial.dragon.position.x);
+                assert!(trial.dragon.position.is_finite() && trial.dragon.velocity.length() < 40.0 * unit(&trial.anatomy));
+            }
+            println!("{share:.2}, {far} sizes away: it hits with {hit:.1}");
+            assert!(deepest < cliff.0 && (hit > 2.0) == tucked, "{hit} {deepest}");
         }
     }
 }

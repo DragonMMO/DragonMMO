@@ -147,6 +147,7 @@ Side: **client**
 | [claws.rs](crates/client/examples/claws.rs) | examples | Sheets of pictures of a dragon that swipes with its claws, alone or at another one. This runs the game as it is, only without its window. |
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
+| [dodge.rs](crates/client/examples/dodge.rs) | examples | Sheets of pictures of a dodge: how a dragon throws itself aside, and the wind of that. This runs the game as it is, only without its window. |
 | [fireball.rs](crates/client/examples/fireball.rs) | examples | Sheets of pictures of a ball of fire: how a dragon throws it, how it flies, and how it bursts. This runs the game as it is, only without its window. |
 | [grapple.rs](crates/client/examples/grapple.rs) | examples | Sheets of pictures of two dragons that hold each other, in the air and on the ground. This runs the game as it is, only without its window, and with a second player. |
 | [look.rs](crates/client/examples/look.rs) | examples | Writes down what a player would see and hear, without a window, a graphics card or a sound card: where the camera is and how hits shake it, the symbols in the world, the hints, the hotbar with its slots and the health, the arrow to an opponent, the dust, the rings on the water and every sound. It is for comparing old code with new code on the same PC, like the example `record` in `sim`. |
@@ -208,6 +209,7 @@ Side: **both**
 | [alight.rs](crates/flight/src/alight.rs) | src | Coming down on the feet, however fast it still is. |
 | [anatomy.rs](crates/flight/src/anatomy.rs) | src | What a dragon is made of: where its joints are, how its weight is spread, and how strong it is. |
 | [crash.rs](crates/flight/src/crash.rs) | src | What happens to a dragon that flies into something. |
+| [dodge.rs](crates/flight/src/dodge.rs) | src | How a dragon dodges in the air: one hard beat throws it aside, it closes its wings and turns over once around its own length, and then it opens them again to catch itself. |
 | [dragon.rs](crates/flight/src/dragon.rs) | src | One dragon: its state, its muscles, and how both change from tick to tick. |
 | [drink.rs](crates/flight/src/drink.rs) | src | Drinking, from the first look at the water to the last gulp. |
 | [grapple.rs](crates/flight/src/grapple.rs) | src | Two dragons that hold each other, in the air and on the ground. |
@@ -261,7 +263,7 @@ Side: **client**
 | [blaze.rs](crates/render/src/blaze.rs) | src | Dragons that burn, and the breath of others where it lands on them. |
 | [burn.rs](crates/render/src/burn.rs) | src | What burned on the land and on trees, and the flames on what burns now. |
 | [crowds.rs](crates/render/src/crowds.rs) | src | Trees and rocks on the card. It has a fixed room for them, which is filled from the tiles around the camera and emptied behind it, so a larger world needs no more memory. |
-| [dust.rs](crates/render/src/dust.rs) | src | Dust, clods, chips of stone, leaves and spray that fly up where something hits the land. |
+| [dust.rs](crates/render/src/dust.rs) | src | Dust, clods, chips of stone, leaves and spray that fly up where something hits the land, and air that wings push away. |
 | [frame.rs](crates/render/src/frame.rs) | src | The list of passes that make one picture. |
 | [fumes.rs](crates/render/src/fumes.rs) | src | Black smoke that a breath of fire leaves in the air. While gas burns out, some of it becomes a puff that slows down, rises, gets wider and thins out. |
 | [gpu.rs](crates/render/src/gpu.rs) | src | The graphics card: device, small helpers, and a timer for every pass. |
@@ -278,6 +280,7 @@ Side: **client**
 | [solids.rs](crates/render/src/solids.rs) | src | Meshes that are made when the game starts: the cave and the rock blocks. |
 | [streams.rs](crates/render/src/streams.rs) | src | Streams on their way down, over cliffs as waterfalls. |
 | [text.rs](crates/render/src/text.rs) | src | Smooth letters, shapes and small pictures over the world. |
+| [trails.rs](crates/render/src/trails.rs) | src | Threads of mist that hang in the air behind the tips of wings, where these tear at it. |
 | [water.rs](crates/render/src/water.rs) | src | The spectrum of the waves, and the surfaces of sea, lake and rivers. |
 
 ### rig
@@ -291,6 +294,7 @@ Side: **client**
 | [cast.rs](crates/rig/src/cast.rs) | src | Dragons that nobody steers, such as the family at the lookout. The ontology says where each one stands and how it holds itself. |
 | [clash.rs](crates/rig/src/clash.rs) | src | What two dragons throw up and feel while they hold each other: the jolt when claws catch, each jerk at them, and the dust that feet and wings raise on the ground. |
 | [crash.rs](crates/rig/src/crash.rs) | src | What flies up where a dragon hits the land: dust and clods, chips of stone, leaves, or water. And what whoever steers it feels of that. |
+| [gust.rs](crates/rig/src/gust.rs) | src | The wind of a dodge: the air that the wings push away, what that blows up from the ground and out of the trees nearby, and how hard the air tears at the tips of the wings, which leaves threads of mist there. |
 | [legs.rs](crates/rig/src/legs.rs) | src | Legs: they reach for their feet, and paws roll over their toes. |
 | [lib.rs](crates/rig/src/lib.rs) | src | Puts the model of a dragon on the body that the simulation moves. |
 | [limbs.rs](crates/rig/src/limbs.rs) | src | Where the pieces of a body that others can hit are on the dragon that one sees. A young one has another neck and another head than its body in the simulation. |

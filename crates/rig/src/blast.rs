@@ -21,7 +21,15 @@ pub const SOUND: f32 = 343.0;
 pub fn throws(island: &Island, trunks: &Trunks, blast: &Blast) -> Vec<Puff> {
     let size = blast.size;
     let along = blast.velocity - blast.out * blast.velocity.dot(blast.out);
-    let puff = |at: DVec3, out: Vec3, stuff: Stuff, strong: f32| Puff { at, out, along: along * 0.12, wide: 2.3 * size, strong, stuff };
+    let puff = |at: DVec3, out: Vec3, stuff: Stuff, strong: f32| Puff {
+        at,
+        out,
+        along: along * 0.12,
+        wide: 2.3 * size,
+        strong,
+        stuff,
+        blown: false,
+    };
     let mut all = Vec::new();
     match blast.on {
         Struck::Tree => all.push(puff(blast.at, blast.out, Stuff::Leaves, 0.9)),

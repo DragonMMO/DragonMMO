@@ -238,8 +238,8 @@ impl Program {
             let burst = self.held.fast() && wish != Vec3::ZERO;
             self.game.steer(Steer { aim, walk, ahead: wish.z * share, up: wish.y, burst });
         }
-        if let Some([right, up]) = self.dodge.follow(&self.game.defs.hotbar_feel, &self.held, short) {
-            self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up));
+        if let Some([right, up, back]) = self.dodge.follow(&self.game.defs.hotbar_feel, &self.held, short) {
+            self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up - self.eye.walk(Vec3::Z) * back));
             self.duel.dodges();
         }
         let held_on = self.tap.follow(&self.game.defs.hotbar_feel, self.carries, short);

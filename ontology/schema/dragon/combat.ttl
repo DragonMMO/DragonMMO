@@ -25,7 +25,7 @@ dragon:Dodging a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheDodging" ;
     dragon:single true ;
-    dragon:fields ( dragon:dodgeSpeed dragon:dodgeAgain dragon:dodgeSafe dragon:dodgeCosts ) ;
+    dragon:fields ( dragon:dodgeSpeed dragon:dodgeAside dragon:dodgeUp dragon:dodgeDown dragon:dodgeBack dragon:dodgeAhead dragon:dodgeTakes dragon:dodgeRolls dragon:dodgeAgain dragon:dodgeSafe dragon:dodgeCosts ) ;
     rdfs:comment "How a dragon throws itself aside with one hard beat of its wings." .
 
 dragon:FireHarm a owl:Class ;
@@ -192,8 +192,50 @@ dragon:rakeCuts a owl:DatatypeProperty ;
 dragon:dodgeSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:Dodging ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons throw themselves farther" ;
-    rdfs:comment "How fast it throws itself aside." .
+    dragon:unit dragon:Speeds ; dragon:moreMeans "whoever is held throws itself about harder" ;
+    rdfs:comment "How fast it throws itself about while somebody holds it. In the air and free, it goes much farther." .
+
+dragon:dodgeAside a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "dodges go farther to the sides" ;
+    rdfs:comment "How far a dodge to a side goes." .
+
+dragon:dodgeUp a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "dodges go farther up" ;
+    rdfs:comment "How far a dodge up goes." .
+
+dragon:dodgeDown a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "dodges go farther down, and nearer to the ground" ;
+    rdfs:comment "How far a dodge down goes." .
+
+dragon:dodgeBack a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "dodges go farther back" ;
+    rdfs:comment "How far a dodge back goes. What it flew before goes on below that." .
+
+dragon:dodgeAhead a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Sizes ; dragon:moreMeans "dodges go farther ahead" ;
+    rdfs:comment "How far a dodge ahead goes. No wing can throw a body ahead as well as aside." .
+
+dragon:dodgeTakes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "dodges are slower, and easier to follow" ;
+    rdfs:comment "How long it is on its way there. Most of that way is done in the first half." .
+
+dragon:dodgeRolls a owl:DatatypeProperty ;
+    rdfs:domain dragon:Dodging ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a dragon that dodges turns over more slowly" ;
+    rdfs:comment "How long the body needs to turn over once in a dodge to a side." .
 
 dragon:dodgeAgain a owl:DatatypeProperty ;
     rdfs:domain dragon:Dodging ;

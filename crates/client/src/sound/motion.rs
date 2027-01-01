@@ -392,7 +392,13 @@ impl Track {
             events.play(body.source, Cue::Recover, 0.44 * body.gain, 1.35 * body.rate);
         }
         if before.snaps && !fight.snaps {
-            body.play(events, Cue::Stroke, 0.74);
+            if fight.clinch.is_some() {
+                body.play(events, Cue::Stroke, 0.74);
+            } else {
+                // One beat, deeper and harder than all others, and then the air rushes past.
+                events.play(body.source, Cue::Stroke, 0.92 * body.gain, 0.80 * body.rate);
+                events.play(body.source, Cue::Pass, 0.46 * body.gain, 1.22 * body.rate);
+            }
         }
         if fight.calls > before.calls {
             self.call(events, now, time);

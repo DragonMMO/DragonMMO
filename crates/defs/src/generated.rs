@@ -83,7 +83,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "7be1d72fd8cfc730";
+pub const FINGERPRINT: &str = "5ed4b19ca72f17b7";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -365,9 +365,33 @@ pub struct Diet {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct Dodging {
-    /// How fast it throws itself aside. In Speeds: the dragon's own speed, so the same number fits every age. An
-    /// adult's is 4.1 m/s. With more of it, dragons throw themselves farther.
+    /// How fast it throws itself about while somebody holds it. In the air and free, it goes much farther. In Speeds:
+    /// the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, whoever is
+    /// held throws itself about harder.
     pub dodge_speed: f32,
+    /// How far a dodge to a side goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
+    /// adult's is 1.7 m. With more of it, dodges go farther to the sides.
+    pub dodge_aside: f32,
+    /// How far a dodge up goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's
+    /// is 1.7 m. With more of it, dodges go farther up.
+    pub dodge_up: f32,
+    /// How far a dodge down goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
+    /// adult's is 1.7 m. With more of it, dodges go farther down, and nearer to the ground.
+    pub dodge_down: f32,
+    /// How far a dodge back goes. What it flew before goes on below that. In Sizes: lengths of the dragon's trunk, so
+    /// the same number fits every age. An adult's is 1.7 m. With more of it, dodges go farther back.
+    pub dodge_back: f32,
+    /// How far a dodge ahead goes. No wing can throw a body ahead as well as aside. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dodges go farther ahead.
+    pub dodge_ahead: f32,
+    /// How long it is on its way there. Most of that way is done in the first half. In Paces: the dragon's own time, so
+    /// the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, dodges are
+    /// slower, and easier to follow.
+    pub dodge_takes: f32,
+    /// How long the body needs to turn over once in a dodge to a side. In Paces: the dragon's own time, so the same
+    /// number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a dragon that dodges
+    /// turns over more slowly.
+    pub dodge_rolls: f32,
     /// How long until it can do that again. In Paces: the dragon's own time, so the same number fits every age. An
     /// adult's is 0.42 s, and small ones are quicker. With more of it, dragons can dodge less often.
     pub dodge_again: f32,

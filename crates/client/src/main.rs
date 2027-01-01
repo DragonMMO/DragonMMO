@@ -425,8 +425,8 @@ impl Playing {
                 burst: fast && wish != Vec3::ZERO,
             });
         }
-        if let Some([right, up]) = self.dodge.follow(&self.game.defs.hotbar_feel, &self.held, seconds as f32) {
-            self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up));
+        if let Some([right, up, back]) = self.dodge.follow(&self.game.defs.hotbar_feel, &self.held, seconds as f32) {
+            self.game.send(Command::Snap(self.eye.walk(Vec3::X) * right + Vec3::Y * up - self.eye.walk(Vec3::Z) * back));
             self.duel.dodges();
         }
         let held_on = self.tap.follow(&self.game.defs.hotbar_feel, self.carries, seconds as f32);
@@ -435,6 +435,7 @@ impl Playing {
         self.game.hurl(self.aim.place().filter(|_| self.charges));
         let shown = self.game.pass(seconds);
         let mut dragons = self.game.dragons(seconds as f32, &shown);
+        self.game.spin(&shown, &dragons);
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
         // In the air the player flies where they look, so nobody else may turn the camera.
@@ -445,6 +446,7 @@ impl Playing {
         self.eye.watch(foe.map(|foe| foe.pose.position), self.duel.shake);
         self.eye.wrestle(me, &shown, seconds as f32);
         self.game.felt.drain(..).for_each(|felt| self.eye.hit(felt.way, felt.hard));
+        self.game.dodged.take().into_iter().for_each(|way| self.eye.dodge(way));
         self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
         let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
         self.carries = held.is_some();
@@ -503,6 +505,7 @@ impl Playing {
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
         self.renderer.wounds(self.game.wounds(&shown, &dragons));
+        self.renderer.trails(&self.game.trails);
         self.renderer.balls(&self.game.balls);
         self.renderer.blazes(&self.game.blazes);
         self.window.pre_present_notify();

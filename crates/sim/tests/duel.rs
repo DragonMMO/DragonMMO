@@ -89,7 +89,9 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
         order(&mut sim, &[Command::Duel(Some(mass)), Command::Auto(true)]);
         let anatomy = Anatomy::new(mass);
         let (mut meets, mut last, mut bites, mut deep) = (0, -10.0, 0, [0.0; 2]);
-        let (mut old, mut seconds, mut fastest) = (sim.snapshot(), 0.0, 0.0f32);
+        let (mut old, mut seconds, mut fastest) = (sim.snapshot(), 0.0, [0.0f32; 2]);
+        // Until when each of them turns over in a dodge.
+        let mut rolls = [0.0; 2];
         for tick in 0..90 * 60 {
             order(&mut sim, &[]);
             let now = sim.snapshot();
@@ -109,7 +111,10 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
             }
             // Alone, and while one has hold of the other one.
             deep[usize::from(pair[0].fight.clinch.is_some())] += if inside(pair) > 0.3 * size { TICK } else { 0.0 };
-            for (now, old) in pair.into_iter().zip(before) {
+            for ((now, old), rolls) in pair.into_iter().zip(before).zip(&mut rolls) {
+                if old.fight.snaps && !now.fight.snaps {
+                    *rolls = seconds + 2.5 * f64::from(anatomy.pace);
+                }
                 let blow = now.fight.blow.filter(|blow| Some(blow.count) != old.fight.blow.map(|blow| blow.count));
                 bites += u32::from(blow.is_some());
                 // Nothing jumps, whatever happens to it.
@@ -117,7 +122,8 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
                 let off = (moved - now.velocity).length().min((moved - old.velocity).length());
                 assert!(off < 20.0, "{seed}: it jumps with {off:.0} m/s at {seconds:.2} s");
                 let turned = now.pose.turn.angle_between(old.pose.turn) / TICK as f32 * size.sqrt();
-                fastest = fastest.max(turned);
+                let fastest = &mut fastest[usize::from(seconds < *rolls)];
+                *fastest = fastest.max(turned);
                 assert!(now.pose.position.is_finite() && (0.0..=1.0).contains(&now.fight.life), "{}", now.fight.life);
             }
             old = now;
@@ -129,7 +135,7 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
         running.into_iter().map(|fight| fight.join().unwrap()).collect()
     });
     for (meets, bites, seconds, deep, fastest) in &fights {
-        println!("{meets} meetings, {bites} bites in {seconds:.0} s, {deep:.2?} s inside each other, {fastest:.0} rad/s");
+        println!("{meets} meetings, {bites} bites in {seconds:.0} s, {deep:.2?} s inside each other, {fastest:.0?} rad/s");
     }
     let minutes = fights.iter().map(|fight| fight.2).sum::<f64>() / 60.0;
     let each = |sum: u32| f64::from(sum) / minutes;
@@ -142,7 +148,7 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
     let deep = [0, 1].map(|held| fights.iter().map(|fight| fight.3[held]).sum::<f64>() / (60.0 * minutes));
     println!("inside each other for {:.3} % of the time, and in holds for {:.3} %", 100.0 * deep[0], 100.0 * deep[1]);
     assert!(deep[0] < 0.0005 && deep[1] < 0.005, "they fly inside each other: {deep:?}");
-    assert!(fights.iter().all(|fight| fight.4 < 17.0), "nobody tumbles so fast");
+    assert!(fights.iter().all(|fight| fight.4[0] < 17.0 && fight.4[1] < 32.0), "nobody tumbles so fast");
 }
 
 /// Opponents use their claws as players do: they hold on, bite, let go in time, and throw themselves about to get free.
@@ -334,7 +340,7 @@ fn players_bite_and_snap_with_simple_commands() {
     }
     let now = sim.snapshot();
     let moved = (now.of(ME).unwrap().pose.position - other.snapshot().of(ME).unwrap().pose.position).x;
-    assert!((2.0..6.0).contains(&moved) && !now.of(ME).unwrap().fight.snaps, "{moved}");
+    assert!((7.0..11.0).contains(&moved) && !now.of(ME).unwrap().fight.snaps, "{moved}");
     // A short press bites once, and nonsense does nothing.
     order(&mut sim, &[Command::Snap(Vec3::NAN), Command::Bite(true), Command::Bite(false)]);
     let mut seen = Vec::new();

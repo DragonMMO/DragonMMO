@@ -61,7 +61,7 @@ pub fn drawn(shown: Shown) -> render::Animal {
 /// The same for what flies up from a hit.
 pub fn flung(puff: rig::crash::Puff) -> render::Burst {
     use rig::crash::Stuff;
-    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff, blown } = puff;
     let stuff = match stuff {
         Stuff::Earth => render::Stuff::Earth,
         Stuff::Sand => render::Stuff::Sand,
@@ -69,8 +69,9 @@ pub fn flung(puff: rig::crash::Puff) -> render::Burst {
         Stuff::Leaves => render::Stuff::Leaves,
         Stuff::Water => render::Stuff::Water,
         Stuff::Scales => render::Stuff::Scales,
+        Stuff::Air => render::Stuff::Air,
     };
-    render::Burst { at, out, along, wide, strong, stuff }
+    render::Burst { at, out, along, wide, strong, stuff, blown }
 }
 
 /// The sheep, deer and trout of the island, without a dragon that frightens them.

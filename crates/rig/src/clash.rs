@@ -75,7 +75,7 @@ impl Clashes {
             let floor = f64::from(island.height(at.x, at.z));
             let level = island.water(at.x, at.z).map_or(floor, |level| floor.max(level.into()));
             let at = at.with_y(level);
-            Puff { at, out: Vec3::Y, along, wide: wide * size, strong, stuff: stuff(island, trunks, at, Vec3::Y) }
+            Puff { at, out: Vec3::Y, along, wide: wide * size, strong, stuff: stuff(island, trunks, at, Vec3::Y), blown: false }
         };
         let new = old.with != Some(clinch.with);
         if stands && !island.in_cave(now.pose.position) {

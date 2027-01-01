@@ -348,6 +348,48 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.dodging.dodge_speed = x as f32,
             },
             Knob {
+                field: "dodgeAside",
+                about: &DODGE_ASIDE,
+                get: |game, _| f64::from(game.dodging.dodge_aside),
+                set: |game, _, x| game.dodging.dodge_aside = x as f32,
+            },
+            Knob {
+                field: "dodgeUp",
+                about: &DODGE_UP,
+                get: |game, _| f64::from(game.dodging.dodge_up),
+                set: |game, _, x| game.dodging.dodge_up = x as f32,
+            },
+            Knob {
+                field: "dodgeDown",
+                about: &DODGE_DOWN,
+                get: |game, _| f64::from(game.dodging.dodge_down),
+                set: |game, _, x| game.dodging.dodge_down = x as f32,
+            },
+            Knob {
+                field: "dodgeBack",
+                about: &DODGE_BACK,
+                get: |game, _| f64::from(game.dodging.dodge_back),
+                set: |game, _, x| game.dodging.dodge_back = x as f32,
+            },
+            Knob {
+                field: "dodgeAhead",
+                about: &DODGE_AHEAD,
+                get: |game, _| f64::from(game.dodging.dodge_ahead),
+                set: |game, _, x| game.dodging.dodge_ahead = x as f32,
+            },
+            Knob {
+                field: "dodgeTakes",
+                about: &DODGE_TAKES,
+                get: |game, _| f64::from(game.dodging.dodge_takes),
+                set: |game, _, x| game.dodging.dodge_takes = x as f32,
+            },
+            Knob {
+                field: "dodgeRolls",
+                about: &DODGE_ROLLS,
+                get: |game, _| f64::from(game.dodging.dodge_rolls),
+                set: |game, _, x| game.dodging.dodge_rolls = x as f32,
+            },
+            Knob {
                 field: "dodgeAgain",
                 about: &DODGE_AGAIN,
                 get: |game, _| f64::from(game.dodging.dodge_again),
@@ -6505,6 +6547,30 @@ pub const GROUPS: &[Group] = &[
                 set: |_, client, x| client.camera_feel.hit_shakes = x as f32,
             },
             Knob {
+                field: "dodgeLoosens",
+                about: &DODGE_LOOSENS,
+                get: |_, client| f64::from(client.camera_feel.dodge_loosens),
+                set: |_, client, x| client.camera_feel.dodge_loosens = x as f32,
+            },
+            Knob {
+                field: "dodgeTips",
+                about: &DODGE_TIPS,
+                get: |_, client| f64::from(client.camera_feel.dodge_tips),
+                set: |_, client, x| client.camera_feel.dodge_tips = x as f32,
+            },
+            Knob {
+                field: "dodgeWidens",
+                about: &DODGE_WIDENS,
+                get: |_, client| f64::from(client.camera_feel.dodge_widens),
+                set: |_, client, x| client.camera_feel.dodge_widens = x as f32,
+            },
+            Knob {
+                field: "dodgeLasts",
+                about: &DODGE_LASTS,
+                get: |_, client| f64::from(client.camera_feel.dodge_lasts),
+                set: |_, client, x| client.camera_feel.dodge_lasts = x as f32,
+            },
+            Knob {
                 field: "freeSpeed",
                 about: &FREE_SPEED,
                 get: |_, client| client.camera_feel.free_speed,
@@ -7191,8 +7257,71 @@ const DODGE_SPEED: About = About {
     most: 30.0,
     whole: false,
     short: true,
-    help: "How fast it throws itself aside.",
-    more: "dragons throw themselves farther",
+    help: "How fast it throws itself about while somebody holds it. In the air and free, it goes much farther.",
+    more: "whoever is held throws itself about harder",
+};
+const DODGE_ASIDE: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far a dodge to a side goes.",
+    more: "dodges go farther to the sides",
+};
+const DODGE_UP: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far a dodge up goes.",
+    more: "dodges go farther up",
+};
+const DODGE_DOWN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far a dodge down goes.",
+    more: "dodges go farther down, and nearer to the ground",
+};
+const DODGE_BACK: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far a dodge back goes. What it flew before goes on below that.",
+    more: "dodges go farther back",
+};
+const DODGE_AHEAD: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far a dodge ahead goes. No wing can throw a body ahead as well as aside.",
+    more: "dodges go farther ahead",
+};
+const DODGE_TAKES: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long it is on its way there. Most of that way is done in the first half.",
+    more: "dodges are slower, and easier to follow",
+};
+const DODGE_ROLLS: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How long the body needs to turn over once in a dodge to a side.",
+    more: "a dragon that dodges turns over more slowly",
 };
 const DODGE_AGAIN: About = About {
     unit: "Paces",
@@ -11233,6 +11362,42 @@ const HIT_SHAKES: About = About {
     short: true,
     help: "How much the hardest hit shakes the picture, next to a bite that takes a life.",
     more: "crashes shake the picture more",
+};
+const DODGE_LOOSENS: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 0.95,
+    whole: false,
+    short: true,
+    help: "How much looser the camera holds the dragon while that dodges, so that one sees how it goes aside.",
+    more: "the camera stays farther behind in a dodge",
+};
+const DODGE_TIPS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How far the camera tips over to the side of a dodge.",
+    more: "the camera leans more in a dodge",
+};
+const DODGE_WIDENS: About = About {
+    unit: "Radians",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much more one sees to all sides in a dodge.",
+    more: "the view gets wider in a dodge",
+};
+const DODGE_LASTS: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "How long the camera does all of that.",
+    more: "the camera takes longer to come back after a dodge",
 };
 const FREE_SPEED: About = About {
     unit: "MetresPerSecond",

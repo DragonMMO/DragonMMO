@@ -46,6 +46,13 @@ dragon:DodgingShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:dodgeSpeed ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 30.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeAside ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeUp ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeDown ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeBack ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeAhead ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeTakes ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:dodgeRolls ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:dodgeAgain ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:dodgeSafe ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:dodgeCosts ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .

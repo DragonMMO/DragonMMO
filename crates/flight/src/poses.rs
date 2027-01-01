@@ -249,7 +249,7 @@ impl Poses {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub fn poses() -> Poses {
