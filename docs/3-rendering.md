@@ -62,13 +62,13 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
 
-On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 1.8 GB of video memory at 1080p, and 0.8 GB of RAM.
+On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 2.1 GB of video memory at 1080p, and 0.8 GB of RAM.
 
-`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
+`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held the same amount.
 
 Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.9 and 3.4 ms at every hour, and worst at 17:00, when shadows are long.
 
-**No mid-range card has been measured yet.** An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
+**No mid-range card has been measured yet**, only this one with a seventh of its time. An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
 
 | As if | Usual frame | Slowest twentieth | Frames under 16.7 ms | Usual scale | Lowest scale |
 |---|---|---|---|---|---|
@@ -116,7 +116,26 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 
 So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
 
-**On a slower card** the drawing scale has to help. `slower=7.6` plays the same as if the card took 7.6 times as long, as [above](#measurements). These are milliseconds of that card, and 16.7 are 60 frames per second:
+**On a slower card** the drawing scale has to help. `together=7` runs seven such crowds on this card at once, all at the same moment and each at 60 frames per second, so each one really has only a seventh of it. Each also has 8 cores of this processor with a cache of their own. These are the least and the most of all copies in one to three runs:
+
+| 7 at once | Frames per second | Frames in time | Usual scale |
+|---|---|---|---|
+| High, all fly | 60.0 | 100% | 0.56 to 0.80 |
+| High, all breathe | 60.0 | 100% | 0.36 to 0.46 |
+| High, the forest burns | 60.0 | 100% | 0.36 |
+| High, all fight | 60.0 | 100% | 1.00 |
+| High, all fight in fire | 60.0 | 100% | 0.36 |
+| High, all throw fireballs | 60.0 | 100% | 0.36 to 0.56 |
+| Medium, the same without fireballs | 59.8 to 60.0 | 99.7% to 100% | 0.36 to 0.75 |
+| Low, the same without fireballs | 60.0 | 100% | 0.30 to 0.60 |
+
+A picture is in time if it is done two frames after its tick began: one to prepare it, and one to draw it while the next one is prepared. On Medium, one of seven copies missed one frame.
+
+**The price is sharpness:** while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. With five copies instead of seven it is 0.36 to 0.62 on High.
+
+**The processor matters, too.** Without cores of their own, the seven copies push each other out of the caches, and each one's processor needs almost twice as long for a frame. Then they only reach 57 to 60 frames per second while all fight in fire, and hold 60 before and after that.
+
+`slower=7.6` needs only one copy: it divides the budget by 7.6 and multiplies the times. That says what each part would cost on such a card, in milliseconds, and 16.7 are 60 frames per second:
 
 | As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
@@ -124,11 +143,7 @@ So a full server holds 60 frames per second on this computer, with time to spare
 | Medium | 12.4 and 13.4 | 14.2 and 15.2 | 14.8 and 16.3 | 13.3 and 14.6 |
 | Low | 12.0 and 12.7 | 13.9 and 15.0 | 12.5 and 14.0 | 13.1 and 14.7 |
 
-So at least 19 of 20 frames hold 60 in each of these, also on High while everything around the player burns. In flight, at most 4 of 840 frames came too late. In a fight, the game made at most 7 come too late on High, at most 3 on Low and none on Medium, by about 1 ms, when all 128 begin to breathe at once.
-
-Fights also have up to three stretches of about 185 ms in which each frame takes almost three times as long, so the test counts up to 50 late ones. That is most likely this card and not the game: nothing else is drawn in them, they come at another moment each time the same fight runs, and always while the card has lowered its clock, because this test leaves it idle most of the time. Without `slower`, such a frame takes 5 ms. A card that is busy should not do that, but only a test on one can show it.
-
-The price is sharpness: while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. This is calculated. Nobody has measured it on such a card yet.
+It counts up to 50 of 840 frames as late in a fight. At most 7 of those are real. The others come in stretches of about 185 ms, because this card lowers its clock when one copy leaves it idle most of the time. With `together`, the card is busy, and they are gone.
 
 - **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 1.0 ms, and 1.6 ms in the slowest twentieth. In the fight they fill the picture, and take 2.7 and 3.4 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.

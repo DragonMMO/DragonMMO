@@ -150,6 +150,7 @@ Side: **client**
 | File | Folder | What it does |
 | --- | --- | --- |
 | [claws.rs](crates/client/examples/claws.rs) | examples | Sheets of pictures of a dragon that swipes with its claws, alone or at another one. This runs the game as it is, only without its window. |
+| [together.rs](crates/client/examples/crowd/together.rs) | examples/crowd | Many crowds at once on one card, each at 60 frames per second. When so many of them keep up, a card with that share of this one's power can show one. |
 | [window.rs](crates/client/examples/crowd/window.rs) | examples/crowd | The crowd in a window, to look at. Everybody flies as in the measurements, and it goes on until the window closes. |
 | [crowd.rs](crates/client/examples/crowd.rs) | examples | As many dragons as a server will hold fly over a forest together, and all of them breathe fire into it. This runs the game as it is, only without its window, and measures what each part of it costs. |
 | [dodge.rs](crates/client/examples/dodge.rs) | examples | Sheets of pictures of a dodge: how a dragon throws itself aside, and the wind of that. This runs the game as it is, only without its window. |
