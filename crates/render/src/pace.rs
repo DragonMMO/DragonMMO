@@ -65,7 +65,9 @@ impl Pace {
         self.count += 1;
         // Far too slow is seen at once.
         let hurry = self.count >= 4 && self.sum > self.count as f32 * self.budget * 1.4;
-        if self.count < FRAMES && !hurry {
+        // And what is clearly too slow after half the time.
+        let soon = self.count >= FRAMES / 2 && self.sum > self.count as f32 * self.budget * 1.08;
+        if self.count < FRAMES && !hurry && !soon {
             return None;
         }
         // Two slow frames among sixteen stutter, even when the others are fast. One alone is an accident.
