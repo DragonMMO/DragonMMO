@@ -64,10 +64,10 @@ const LEAF: f32 = 2.8;
 /// So many times the card changes between flames and balls of fire. After that, all balls that are farther away come
 /// before the flames there.
 const CHANGES: usize = 96;
-/// Flames are drawn from near to far in at most about so many parts, and each one covers at least so many pixels. In between,
-/// the card learns where nothing behind would show. That takes a moment, so a small fire is a single part.
-const MOST_PARTS: f32 = 10.0;
-const LEAST_PART: f32 = 1.5e6;
+/// Flames are drawn from near to far in parts, and the first one covers at least so many drawn pixels. In between, the card
+/// learns where nothing behind would show. That takes a moment in which it does little else, so each part is as large as
+/// all before it: there are few of them, and the early ones, which shut the most, come soon.
+const FIRST_PART: f32 = 1.5e6;
 const LAMPS: usize = 16;
 /// Cells along each side of the noise, and how many smaller versions of it there are for what is far away.
 const NOISE: u32 = 128;
@@ -416,7 +416,8 @@ impl Burning {
         self.covers = boxes.iter().map(|(_, one)| one.covers(eye, view.pixels)).sum();
         boxes.truncate(MOST_BOXES);
         let runs = runs(&mut boxes);
-        self.parts = parts(runs, |i| boxes[i as usize].1.covers(eye, view.pixels), (self.covers / MOST_PARTS).max(LEAST_PART));
+        let pixels = view.pixels / self.step as f32;
+        self.parts = parts(runs, |i| boxes[i as usize].1.covers(eye, pixels), FIRST_PART);
         self.box_count = boxes.len() as u32;
         self.page_count = pages.len() as u32;
         let near = || boxes.iter().zip(0u32..).take_while(|(one, _)| one.0 < SPARKLE + 20.0);
@@ -705,20 +706,21 @@ fn runs(boxes: &mut [(f32, Flames)]) -> Vec<(bool, Range<u32>)> {
     runs
 }
 
-/// Cuts runs of boxes into parts that cover about equally many pixels.
-fn parts(runs: Vec<(bool, Range<u32>)>, covers: impl Fn(u32) -> f32, each: f32) -> Vec<Vec<(bool, Range<u32>)>> {
-    let (mut parts, mut sum) = (vec![Vec::new()], 0.0);
+/// Cuts runs of boxes into parts. The first one covers at least `first` pixels, and each next one as many as all before it.
+fn parts(runs: Vec<(bool, Range<u32>)>, covers: impl Fn(u32) -> f32, first: f32) -> Vec<Vec<(bool, Range<u32>)>> {
+    let (mut parts, mut sum, mut full) = (vec![Vec::new()], 0.0, first);
     for (ball, boxes) in runs {
-        let mut first = boxes.start;
+        let mut from = boxes.start;
         for i in boxes.clone() {
             sum += covers(i);
-            if sum >= each || i + 1 == boxes.end {
-                parts.last_mut().expect("there is always one").push((ball, first..i + 1));
-                first = i + 1;
+            let ends = sum >= full;
+            if ends || i + 1 == boxes.end {
+                parts.last_mut().expect("there is always one").push((ball, from..i + 1));
+                from = i + 1;
             }
-            if sum >= each {
+            if ends {
                 parts.push(Vec::new());
-                sum = 0.0;
+                full = sum * 2.0;
             }
         }
     }
@@ -940,9 +942,9 @@ mod tests {
 
     #[test]
     fn parts_have_all_boxes_in_order() {
-        let all = parts(vec![(false, 0..3), (true, 3..4), (false, 4..9)], |_| 1.0, 2.0);
+        let all = parts(vec![(false, 0..3), (true, 3..4), (false, 4..20)], |_| 1.0, 2.0);
         let whole: Vec<Vec<_>> =
-            vec![vec![(false, 0..2)], vec![(false, 2..3), (true, 3..4)], vec![(false, 4..6)], vec![(false, 6..8)], vec![(false, 8..9)]];
+            vec![vec![(false, 0..2)], vec![(false, 2..3), (true, 3..4)], vec![(false, 4..8)], vec![(false, 8..16)], vec![(false, 16..20)]];
         assert_eq!(all, whole);
         assert_eq!(parts(vec![(false, 0..3)], |_| 1.0, 50.0), [[(false, 0..3)]]);
         assert!(parts(Vec::new(), |_| 1.0, 2.0).is_empty());
