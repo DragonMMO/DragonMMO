@@ -22,6 +22,8 @@
 
 // The layer of the ground textures with foam.
 const T_FOAM = 13;
+// What a lake scatters on each metre, next to `SCATTERED` of the sea: less blue, because more lives in it.
+const LAKE: vec3f = vec3f(0.0011, 0.0031, 0.0043);
 const METRES = array<f32, 3>(211.0, 37.0, 6.7);
 // How steep the waves are that are too small for the last square, as a mean square.
 const SMALLEST: f32 = 0.004;
@@ -37,8 +39,8 @@ struct Seen {
     @location(3) kind: vec3f,
     // Where it is across falling water, seconds on the way, metres fallen, and how much of it falls.
     @location(4) sheet: vec4f,
-    // Metres from the middle of a stream, and from its spring.
-    @location(5) run: vec2f,
+    // Metres from the middle of a stream, and from its spring, and how much of the water belongs to the lake.
+    @location(5) run: vec3f,
 }
 
 struct Square {
@@ -133,14 +135,14 @@ fn sea(@builtin(vertex_index) i: u32, square: Square) -> Seen {
     seen.flow = vec2f(0.0);
     seen.kind = vec3f(much, 0.0, 1.0);
     seen.sheet = vec4f(0.0);
-    seen.run = vec2f(0.0);
+    seen.run = vec3f(0.0);
     return seen;
 }
 
 fn square_of(x: f32) -> f32 { return x * x; }
 
 @vertex
-fn fresh(@location(0) p: vec3f, @location(1) flow: vec2f, @location(2) run: vec3f, @location(3) sheet: vec4f) -> Seen {
+fn fresh(@location(0) p: vec3f, @location(1) flow: vec2f, @location(2) run: vec4f, @location(3) sheet: vec4f) -> Seen {
     var seen: Seen;
     seen.away = from_eye(p);
     seen.clip = g.clip * vec4f(seen.away, 1.0);
@@ -148,7 +150,7 @@ fn fresh(@location(0) p: vec3f, @location(1) flow: vec2f, @location(2) run: vec3
     seen.flow = flow;
     seen.kind = vec3f(0.13, run.x, 0.0);
     seen.sheet = sheet;
-    seen.run = run.yz;
+    seen.run = run.yzw;
     return seen;
 }
 
@@ -287,6 +289,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let foot = max(length(dx), length(dy));
     let down = seen.flow / max(length(seen.flow), 1e-3);
     var stream = Brook(0.0, 0.0);
+    let lake = seen.run.z;
     if is_sea {
         // Gusts roughen the sea in patches, which show from high up.
         let gusts = noises(seen.rest - g.wind * g.time * 0.8, 1700.0, max(length(dx), length(dy)));
@@ -311,7 +314,11 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     } else {
         // Ripples ride on the current. Two copies take turns, so they never stretch.
         let pace = length(seen.flow);
-        let lively = 0.10 + min(pace * 0.16, 0.5) + smoothstep(0.07, 0.40, seen.kind.y) * 0.6;
+        var lively = 0.10 + min(pace * 0.16, 0.5) + smoothstep(0.07, 0.40, seen.kind.y) * 0.6;
+        // Gusts roughen a lake in patches that drift over it, and between them it is a mirror.
+        let gusts = noises(seen.rest - g.wind * g.time * 0.5, 230.0, foot);
+        let blown = smoothstep(0.42, 0.68, gusts.r * 0.6 + noises(seen.rest - g.wind * g.time * 0.7, 61.0, foot).b * 0.4);
+        lively *= mix(1.0, mix(0.55, 2.8, blown), lake);
         for (var i = 0; i < 2; i++) {
             let age = fract(g.time * 0.35 + f32(i) * 0.5);
             let p = seen.rest - seen.flow * (age - 0.5) / 0.35 + f32(i) * 3.1;
@@ -324,7 +331,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         let ring = ringed(seen.rest, foot);
         tilt += ring.xy;
         lens = ring.z;
-        stream = brook(seen.run, seen.kind.y, foot);
+        stream = brook(seen.run.xy, seen.kind.y, foot);
     }
     let waves = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
     tilt -= down * min(stream.fall, 1.5);
@@ -357,15 +364,15 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let glow = mix(sun, g.light, 0.22) * max(g.to_light.y, 0.0) + up;
     var result: vec3f;
     if above {
-        // Rivers carry silt.
-        let murky = select(vec3f(0.55, 0.50, 0.62), vec3f(0.0), is_sea);
+        // Rivers carry silt, and it sinks in a lake.
+        let murky = select(vec3f(0.55, 0.50, 0.62) * (1.0 - 0.50 * lake), vec3f(0.0), is_sea);
         let coast = select(0.0, exp(-deep(world.xz) / 16.0), is_sea && far < 12000.0);
-        let sent = SCATTERED + COASTAL * coast;
+        let sent = mix(SCATTERED, LAKE, lake) + COASTAL * coast;
         let lost = TAKEN + sent * 2.0 + murky * 0.35;
         // Light has to get down there first.
         let height = max(seen.away.y - under.y, 0.0);
         let left = exp(-lost * (thick + min(height, 200.0) * 0.8));
-        let scattered = sent * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * 0.022;
+        let scattered = sent * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * mix(0.022, 0.012, lake);
         // Crests glow when the sun stands behind them.
         let crest = 1.0 + 2.5 * pow(saturate(dot(way, g.to_light)), 4.0) * saturate(world.y * 0.6 + 0.2) * f32(is_sea);
         let body = glow * scattered / lost * 0.36 * crest * (1.0 - exp(-lost * thick * 1.8));

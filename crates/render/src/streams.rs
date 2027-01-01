@@ -194,6 +194,13 @@ fn splash(foot: Vec3, fallen: f32, spray: &mut Vec<Puff>) {
     }
 }
 
+/// How much of the water at a place belongs to the lake. Rivers begin and end in it at its level.
+fn in_lake(island: &Island, at: Vec2, high: f32) -> f32 {
+    let lake = &island.info.lake;
+    let off = (at - Vec2::from(lake.middle)).abs() - Vec2::from(lake.size);
+    if off.max_element() > 0.0 { 0.0 } else { smoothstep(0.5, 0.08, (high - lake.level).abs()) }
+}
+
 /// Adds the surface of a stream to a mesh.
 pub fn add(island: &Island, line: &[[f32; 4]], points: &mut Vec<Ripple>, indices: &mut Vec<u32>, spray: &mut Vec<Puff>) {
     let base = points.len() as u32;
@@ -218,6 +225,7 @@ pub fn add(island: &Island, line: &[[f32; 4]], points: &mut Vec<Ripple>, indices
                 position: [p.x, row.high[k] + 0.02, p.y],
                 flow: (row.way * (0.5 + 5.0 * fall.sqrt()).min(6.0)).to_array(),
                 run: [whole, across(k) * row.half, along],
+                lake: in_lake(island, p, row.high[k]),
                 sheet: [across(k), row.seconds, row.fallen, row.sheet],
             });
         }
