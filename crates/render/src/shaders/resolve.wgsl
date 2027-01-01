@@ -7,8 +7,7 @@
 @group(1) @binding(2) var depth_map: texture_depth_2d;
 @group(1) @binding(3) var history: texture_2d<f32>;
 @group(1) @binding(4) var to: texture_storage_2d<rgba16float, write>;
-// How fire moves and its distance, both times how much it covers, and that, at half the size. One empty
-// pixel without a fire.
+// How fire moves and its distance, both times how much it covers, and that. One empty pixel without a fire.
 @group(1) @binding(5) var fire_map: texture_2d<f32>;
 
 var<immediate> fresh: u32;
@@ -86,7 +85,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let now = sum / weight;
     var motion = textureLoad(motion_map, closest, 0).rg;
     // Smooth between its pixels, or the edge of a fire would show them.
-    let fire = textureSampleLevel(fire_map, smooth_clamp, uv, 0.0);
+    let room = vec2f(textureDimensions(fire_map));
+    let fire = textureSampleLevel(fire_map, smooth_clamp, min(at / f32(g.fire_step), ceil(g.size / f32(g.fire_step)) - 0.5) / room, 0.0);
     if fire.a > 0.35 { motion = fire.xy / fire.a; }
     let before = uv - motion;
     if fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
@@ -97,9 +97,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     mean /= 9.0;
     let spread = sqrt(max(squares / 9.0 - mean * mean, vec3f(0.0)));
     let pace = length(motion * g.output);
-    let room = mix(1.35, 0.95, saturate(pace / 12.0));
-    let least = max(mean - spread * room, low);
-    let top = min(mean + spread * room, high);
+    let most_off = mix(1.35, 0.95, saturate(pace / 12.0));
+    let least = max(mean - spread * most_off, low);
+    let top = min(mean + spread * most_off, high);
     var old = split(calm(sharp(before)));
     let d = (old - mean) / max(max((top - least) * 0.5, vec3f(1e-4)), vec3f(1e-4));
     let out = max(abs(d.x), max(abs(d.y), abs(d.z)));

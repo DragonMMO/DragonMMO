@@ -5,6 +5,7 @@
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Quat, Vec2, Vec3, Vec4};
+use rayon::prelude::*;
 
 use crate::balls::Balls;
 use crate::blaze::Blazes;
@@ -54,7 +55,7 @@ const SPEED: f32 = 46.0;
 /// Seconds that a drop of an adult burns.
 const BURNS: f32 = 1.5;
 /// Metres inside the mouth of an adult where the jet begins, and how wide it is there. `flames.wgsl` lets it begin softly.
-const THROAT: [f32; 2] = [0.75, 0.12];
+const THROAT: [f32; 2] = [1.6, 0.10];
 
 /// Where the pieces end, from the youngest drop to the oldest one.
 const AGES: [f32; 11] = [0.0, 0.04, 0.10, 0.18, 0.27, 0.37, 0.48, 0.60, 0.73, 0.86, 1.0];
@@ -137,14 +138,15 @@ impl Jets {
         eye: Vec3,
         wind: Vec2,
     ) -> (Vec<(f32, Flames)>, Lamps) {
-        let (mut boxes, mut lights, mut all) = (Vec::new(), Vec::<(Vec3, f32)>::new(), Vec::<End>::new());
+        let (mut boxes, mut lights, mut all) = (Vec::new(), Lamps::new(), Vec::<End>::new());
         (self.wanted, self.count) = (0, 0);
         self.begin.clear();
         self.fumes.pass(time);
         let balls = balls.show(eye, wind);
         let blazes = blazes.show(eye);
-        for fire in fires {
-            let ends = pieces(fire, time);
+        // Each jet has about a hundred drops, which takes longer than all that comes after.
+        let shapes: Vec<Vec<End>> = fires.par_iter().with_min_len(4).map(|fire| pieces(fire, time)).collect();
+        for (fire, ends) in fires.iter().zip(shapes) {
             if ends.len() < 2 {
                 continue;
             }
@@ -187,7 +189,6 @@ impl Jets {
             (far, one)
         }));
         all.extend(balls.ends);
-        let mut lights: Vec<_> = lights.into_iter().map(|(at, size)| (at, size, 0.0)).collect();
         lights.extend(balls.lamps);
         lights.extend(blazes.lamps);
         gpu.write(&self.ends, &all);
@@ -196,8 +197,10 @@ impl Jets {
 }
 
 /// Lamps that fly with a jet. Each piece shines through the two that are next to it, so none of them jumps.
-fn lamps(ends: &[End]) -> impl Iterator<Item = (Vec3, f32)> {
-    let mut sums = [(Vec3::ZERO, 0.0); LAMPS];
+fn lamps(ends: &[End]) -> impl Iterator<Item = (Vec3, f32, f32)> {
+    let mouth = ends[0].at;
+    // Places, how far those are spread, and light.
+    let mut sums = [(Vec3::ZERO, 0.0, 0.0); LAMPS];
     for two in ends.windows(2) {
         let [a, b] = [two[0], two[1]];
         let (wide, age) = ((a.wide + b.wide) / 2.0, (a.age + b.age) / 2.0);
@@ -206,10 +209,14 @@ fn lamps(ends: &[End]) -> impl Iterator<Item = (Vec3, f32)> {
         let place = age.clamp(0.0, 1.0) * (LAMPS - 1) as f32;
         for (i, sum) in sums.iter_mut().enumerate() {
             let share = size * (1.0 - (place - i as f32).abs()).max(0.0);
-            *sum = (sum.0 + (a.at + b.at) / 2.0 * share, sum.1 + share);
+            let at = (a.at + b.at) / 2.0 - mouth;
+            *sum = (sum.0 + at * share, sum.1 + (at.length_squared() + wide * wide) * share, sum.2 + share);
         }
     }
-    sums.into_iter().filter(|(_, size)| *size > 0.05).map(|(sum, size)| (sum / size, size))
+    sums.into_iter().filter(|(.., size)| *size > 0.05).map(move |(sum, spread, size)| {
+        let at = sum / size;
+        (mouth + at, size, (spread / size - at.length_squared()).max(0.0).sqrt())
+    })
 }
 
 /// The ends of all pieces of a jet, from the mouth on. There are always equally many, and they only slide along

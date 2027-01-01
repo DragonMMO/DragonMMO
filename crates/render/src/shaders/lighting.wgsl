@@ -17,6 +17,7 @@
 @group(1) @binding(8) var air: texture_3d<f32>;
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
+@group(1) @binding(11) var<storage, read> exposure: vec4f;
 
 const TAPS: i32 = 8;
 // How bright embers are, next to things in the sun.
@@ -122,12 +123,36 @@ fn corner_shade(uv: vec2f, depth: f32) -> f32 {
     return sum / weight;
 }
 
+/// How much light of fire gets to a place, from what the picture knows of things in between. Flames are large, so what is far
+/// from the place only takes a part of it.
+fn fire_reaches(p: vec3f, n: vec3f, way: vec3f, far: f32, pixel: vec2f) -> f32 {
+    let eye_far = length(p);
+    let first = eye_far * 0.004 + 0.02;
+    let reach = min(far * 0.7, 4.0 + eye_far * 0.10);
+    let start = p + n * first;
+    var hides = 0.0;
+    // The steps get longer on the way.
+    let begin = grain(pixel);
+    for (var i = 0; i < 10; i++) {
+        let t = square((f32(i) + begin) / 10.0) * reach + first;
+        let q = g.clip * vec4f(start + way * t, 1.0);
+        let uv = vec2f(q.x, -q.y) / q.w * 0.5 + 0.5;
+        if q.w <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { break; }
+        let there = g.near / max(textureLoad(depth_map, vec2u(uv * g.size), 0), 1e-7);
+        let deep = q.w - there;
+        // What is far in front of the way has nothing to do with it.
+        if deep > first * 0.5 && deep < 0.35 + t * 0.6 { hides = max(hides, 1.0 - 0.75 * t / reach); }
+    }
+    return 1.0 - hides * 0.9;
+}
+
 @fragment
 fn fragment(corner: Corner) -> @location(0) vec4f {
     let pixel = vec2u(corner.position.xy);
     let depth = textureLoad(depth_map, pixel, 0);
     if depth == 0.0 {
-        return vec4f(sky_at(normalize(away(corner.uv, 0.5))), 1.0);
+        let way = normalize(away(corner.uv, 0.5));
+        return vec4f(sky_at(way) + glow_along(way, 400.0), 1.0);
     }
     let p = away(corner.uv, depth);
     let far = length(p);
@@ -180,13 +205,22 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         result += c.rgb * within / PI * mix(s.w, 0.50, 0.6) * open;
     }
     // Fire.
-    let glow = glow_on(world, n);
-    result += c.rgb * glow.front / PI * mix(1.0, open, 0.6);
+    var glow = glow_on(world, n);
+    // Only where one could see it, next to all other light.
+    let shows = glow.all.r * 0.10 / max(max(result.r, result.g), 1e-6);
+    if shows > 0.05 {
+        let clear = mix(1.0, fire_reaches(p, n, glow.way, glow.far, corner.position.xy), smoothstep(0.05, 0.25, shows));
+        glow.front *= clear;
+        glow.behind *= mix(1.0, clear, 0.5);
+        glow.all *= clear;
+    }
+    var fire = c.rgb * glow.front / PI * mix(1.0, open, 0.6);
     if s.w > 0.1 {
         let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.55, 0.62, 0.22), skin);
-        result += c.rgb * tint * glow.behind * s.w / PI * c.a;
+        fire += c.rgb * tint * glow.behind * s.w / PI * c.a;
     }
-    result += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
+    fire += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
+    result += bearable(fire, exposure.x);
     // What still glows where it burned.
     if lamps[0].w > 0.0 && above < 0.8 && distance(world, lamps[0].xyz) < lamps[0].w {
         let glows = burnt_at(world.xz, 0.0).glow;
@@ -208,5 +242,5 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     result += ambient_on(normalize(mirror + n)) / PI * (0.04 + 0.96 * edge * square(1.0 - s.z)) * open * open * 0.45;
 
     if g.under > 0.0 { return vec4f(through_water(result, far), 1.0); }
-    return vec4f(through_air(result, corner.uv, far), 1.0);
+    return vec4f(through_air(result, corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
 }

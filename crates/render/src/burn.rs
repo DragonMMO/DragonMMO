@@ -64,8 +64,9 @@ const LEAF: f32 = 2.8;
 /// before the flames there.
 const CHANGES: usize = 96;
 const LAMPS: usize = 16;
-/// Cells along each side of the noise.
-const NOISE: u32 = 64;
+/// Cells along each side of the noise, and how many smaller versions of it there are for what is far away.
+const NOISE: u32 = 128;
+const NOISES: u32 = 4;
 /// Metres of the squares whose flames are one lamp, and whose smoke is one column.
 const CLUSTER: f32 = 10.0;
 /// Metres from which on four columns become one, and then four of those. For a while both are there.
@@ -109,6 +110,15 @@ impl Flames {
         let (middle, half) = ((self.low + self.high) / 2.0 - eye, (self.high - self.low) / 2.0);
         sides.iter().all(|side| side.dot(middle.extend(1.0)) + side.truncate().abs().dot(half) > 0.0)
     }
+
+    /// About how many pixels it covers, if `pixels` show a metre from 1 m away.
+    fn covers(&self, eye: Vec3, pixels: f32) -> f32 {
+        let (off, size) = ((self.low + self.high) / 2.0 - eye, self.high - self.low);
+        // Nobody sees more of a box than the picture holds, however near it is.
+        let far = off.length().max(size.length() * 0.5);
+        let faces = Vec3::new(size.y * size.z, size.x * size.z, size.x * size.y);
+        (off / far).abs().dot(faces) * (pixels / far).powi(2)
+    }
 }
 
 /// Metres from side to side of a block.
@@ -150,6 +160,7 @@ pub(crate) struct Programs {
     sparks: Draw,
     /// Lays all flames over the picture.
     pub over: Draw,
+    pub hot_air: Compute,
 }
 
 impl Programs {
@@ -164,6 +175,7 @@ impl Programs {
             blasts: build.draw("blasts", look()),
             sparks: build.draw("sparks", bright),
             over: build.draw("fire_over", Look { targets: &[HDR], blend: Some(over), ..Default::default() }),
+            hot_air: build.compute("hot_air", "main"),
         }
     }
 }
@@ -200,6 +212,9 @@ pub(crate) struct Burning {
     spark_boxes: [u32; 4],
     /// How many pages with flames and how many boxes are in the picture, also those without room.
     wanted: [usize; 2],
+    /// Pixels that all boxes cover, one behind the other, and how many pixels share one of the flames.
+    covers: f32,
+    step: u32,
     /// How tall and wide trees of each kind are, and how pointed.
     kinds: Vec<Option<[f32; 3]>>,
 }
@@ -228,13 +243,15 @@ impl Burning {
             boxes: gpu.buffer("flames", (MOST_BOXES * size_of::<Flames>()) as u64, B::STORAGE),
             box_count: 0,
             runs: Vec::new(),
-            noise: gpu.texture_with("fire noise", [NOISE; 3], 1, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
+            noise: gpu.texture_with("fire noise", [NOISE; 3], NOISES, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
             noisy: false,
             lamps: gpu.buffer("lamps", size_of::<[Vec4; 2 + 2 * LAMPS]>() as u64, B::STORAGE),
             jets: Jets::new(gpu),
             sparks: gpu.buffer("sparks", MOST_BOXES as u64 * 4, B::STORAGE),
             spark_boxes: [0; 4],
             wanted: [0; 2],
+            covers: 0.0,
+            step: 1,
             kinds: kinds.collect(),
         }
     }
@@ -256,6 +273,15 @@ impl Burning {
     /// Pages of land with flames, and boxes of flames and smoke: how many are in the picture, and how many are drawn.
     pub fn room(&self) -> [[usize; 2]; 2] {
         [[self.wanted[0], self.page_count as usize], [self.wanted[1], self.box_count as usize]]
+    }
+
+    /// How many pixels share one of the flames, along each side. It depends on how much there was to draw in the last frame.
+    /// `most` is how many pixels flames may cover at full size.
+    pub fn step(&mut self, most: f32) -> u32 {
+        // What is just at the edge must not go to and fro.
+        let most = if self.step == 1 { most } else { most * 0.6 };
+        self.step = if self.covers > most { 2 } else { 1 };
+        self.step
     }
 
     /// Hands what burned until this frame to the card.
@@ -374,6 +400,7 @@ impl Burning {
         // The nearest ones first, and each one adds to what is still open behind them.
         boxes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         self.wanted = [wanted_pages, boxes.len()];
+        self.covers = boxes.iter().map(|(_, one)| one.covers(eye, view.pixels)).sum();
         boxes.truncate(MOST_BOXES);
         self.runs = runs(&mut boxes);
         self.box_count = boxes.len() as u32;
@@ -513,7 +540,9 @@ impl Burning {
     /// Works out how high the flames stand.
     pub fn burn(&mut self, steps: &mut Steps, programs: &Programs) {
         if !self.noisy {
-            steps.run(&programs.noise, &[&self.noise], &[], [NOISE / 4; 3]);
+            for i in 0..NOISES {
+                steps.run(&programs.noise, &[&self.noise.mip(i)], &[], [(NOISE >> i) / 4; 3]);
+            }
             self.noisy = true;
         }
         if self.page_count > 0 {
@@ -737,7 +766,7 @@ impl Lights {
         lamps[1].x = all.len() as f32;
         for (to, (_, at, size, wide)) in lamps[2..].chunks_mut(2).zip(all) {
             to[0] = at.extend(wide * wide);
-            to[1] = (Vec3::new(1.0, 0.36, 0.10) * size * BRIGHT).extend(0.0);
+            to[1] = (Vec3::new(1.0, 0.32, 0.075) * size * BRIGHT).extend(0.0);
         }
         lamps
     }

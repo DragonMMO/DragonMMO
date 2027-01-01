@@ -2,7 +2,8 @@
 //use air
 //use boxes
 //use jets
-// Boxes with something inside that the card looks through, at half the size of the picture: flames, smoke, breath and
+//use lamps
+// Boxes with something inside that the card looks through, at half the size of the picture if there are many: flames, smoke, breath and
 // balls of fire. Here is what all of them need: the sides of the boxes, and the part of a ray that is worth a look.
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
@@ -13,10 +14,13 @@
 @group(1) @binding(5) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(6) var<storage, read> exposure: vec4f;
 @group(1) @binding(7) var<storage, read> jets: array<End>;
+@group(1) @binding(8) var<storage, read> lamps: array<vec4f, 34>;
 
 struct Seen {
     @builtin(position) clip: vec4f,
     @location(0) @interpolate(flat) which: u32,
+    // Light of all fire around it, from all sides.
+    @location(1) @interpolate(flat) around: vec3f,
 }
 
 /// The six sides of a box, facing inwards, so that it is also there for an eye inside it.
@@ -30,7 +34,9 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
     var p = vec3f(out, c);
     if side % 3u == 1u { p = vec3f(c.y, out, c.x); } else if side % 3u == 2u { p = vec3f(c, out); }
     let box = boxes[which];
-    return Seen(g.clip * vec4f(from_eye(mix(box.low, box.high, p)), 1.0), which);
+    // Columns of smoke are high, and only their feet are near the fire.
+    let around = glow_in(mix(box.low, box.high, vec3f(0.5, 0.3, 0.5)));
+    return Seen(g.clip * vec4f(from_eye(mix(box.low, box.high, p)), 1.0), which, around);
 }
 
 struct Flame {
@@ -57,7 +63,7 @@ struct Ray {
 
 /// What a pixel sees of a box in front of everything solid.
 fn ray_into(clip: vec4f, box: Box) -> Ray {
-    let pixel = min(vec2u(clip.xy) * 2u + drawn_corner(), vec2u(g.size) - 1u);
+    let pixel = fire_pixel(vec2u(clip.xy));
     let depth = textureLoad(depth_map, pixel, 0);
     let behind = away((vec2f(pixel) + 0.5) / g.size, max(depth, 1e-7));
     let way = normalize(behind);

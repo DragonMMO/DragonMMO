@@ -48,7 +48,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 
 Small things that are known and may be a good start:
 
-- Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
+- Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire only casts shadows of what is in the picture.
 - Fireballs borrow the sounds of the breath, of landings and of hits, only deeper. They need their own. Opponents don't throw any yet.
 - A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.

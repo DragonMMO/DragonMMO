@@ -164,12 +164,16 @@ What the card holds of the world has a fixed size, however large the world is.
 - **Nobody flies blind.** A puff that is close to the eye fades.
 - **Sparks fly along** with jets that are nearer than 220 m.
 - **It begins in the throat**, softly and round. Otherwise its end would float in front of the teeth.
-- **It is drawn at half the size**, together with the flames on the land.
+- **It is drawn as sharp as everything else**, together with the flames on the land, as long as there is not too much of it. Once flames cover the picture about three times, one behind the other, they are drawn at half the size. `fire` in the quality settings says from when on.
+- **Its noise is folded into itself**, like gas that swirls (`fire_noise.wgsl`). It has smaller versions for what is far away, which look calmer and are quicker to read.
+- **Hot air shimmers.** What stands behind flames and the air above them trembles by a few thousandths of the distance (`hot_air.wgsl`).
 - **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
 - **A jet must not flicker.** Its flames move along it at half the speed of the drops, and the noise turns with the jet. Its pieces slide along it and none comes or goes. Never multiply a direction by a distance that keeps growing: the slightest tremble of the head then throws all flames about.
-- **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. They cast no shadows, and a lamp that has to make room fades first.
+- **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine, and a lamp that has to make room fades first. Each is as large as the part of the jet that it stands for, so the light has no bright spot below it.
+- **Fire casts shadows**, but only of what is in the picture and close to the place, because `lighting.wgsl` looks for it in the picture. Smoke and the air take light from it, too.
+- **Its light keeps its colour.** Close to a fire at night, the land would be too bright for eyes that are used to the dark, and turn yellow. `bearable` in `lamps.wgsl` holds that back.
 
-`tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by.
+`tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by. `cargo run --release -p client --example fire -- <folder>` takes pictures at full size, by day and at night, over a meadow and in the forest. Names of shots after the folder choose some of them, and `every` keeps all pictures, to look for flicker.
 
 ### Dragons on fire
 
@@ -201,7 +205,7 @@ The land has a map with a square for each half metre. A square only stores when 
 
 - **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `ontology/data/dragon/fire.jsonld` has the numbers.
 - **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
-- **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
+- **Flames and smoke** are drawn only inside boxes around what burns, as sharp as the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
 - **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
 - **Its lamps** stand where it burns most, and share the sixteen places with those of the breath.
 

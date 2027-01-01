@@ -180,7 +180,8 @@ struct Globals {
     focus: Vec3,
     burn_time: f32,
     trees: f32,
-    unused: [f32; 3],
+    fire_step: u32,
+    unused: [f32; 2],
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -398,8 +399,9 @@ struct Targets {
     depth_behind: Texture,
     clouds: [Texture; 2],
     cloud_far: [Texture; 2],
-    /// The light of fire, and how it moves.
+    /// The light of fire, and how it moves. Many flames only take a quarter of it, see `fire_step`.
     fire: [Texture; 2],
+    hot_air: Texture,
     history: [Texture; 2],
     glow: Vec<Texture>,
     glow_up: Vec<Texture>,
@@ -427,7 +429,8 @@ impl Targets {
             behind: gpu.texture("behind", size, HDR, U::COPY_DST),
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
-            fire: [0, 1].map(|_| gpu.texture("flames", half, HDR, U::STORAGE_BINDING | U::RENDER_ATTACHMENT)),
+            fire: [0, 1].map(|_| gpu.texture("flames", size, HDR, U::RENDER_ATTACHMENT)),
+            hot_air: gpu.texture("hot air", size.map(|x| x.div_ceil(8)), HDR, U::STORAGE_BINDING),
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
             pyramid,
@@ -1217,6 +1220,8 @@ impl Renderer {
         let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
         self.detail_scale = self.pace.scale() + behind * 0.9;
         self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
+        // Flames are drawn as fine as everything else, until there are so many that it would take too long.
+        let fire_step = self.burning.step(self.settings.fire * size.x * size.y);
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
         let blowing = wind::blowing(weather);
@@ -1261,7 +1266,8 @@ impl Renderer {
                 focus,
                 burn_time: self.burning.beat(frame.time),
                 trees: self.crowds.reach()[0],
-                unused: [0.0; 3],
+                fire_step,
+                unused: [0.0; 2],
             }],
         );
 
@@ -1607,7 +1613,7 @@ impl Renderer {
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
         };
-        let bound: [&dyn Bound; 11] = [
+        let bound: [&dyn Bound; 12] = [
             &targets.depth,
             &targets.gbuffer[0],
             &targets.gbuffer[1],
@@ -1619,6 +1625,7 @@ impl Renderer {
             &self.air,
             &self.ambient,
             &self.burning.lamps,
+            &self.exposure,
         ];
         fill(steps.encoder(), &programs.lighting, &bound, &targets.light.view);
         self.timers.mark(steps.encoder(), "lighting");
@@ -1717,10 +1724,13 @@ impl Renderer {
         if burns {
             let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
             let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&programs.burn);
-            let bound: [&dyn Bound; 8] = [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
+            let bound: [&dyn Bound; 9] =
+                [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets, &self.burning.lamps];
             // Both programs need the same.
             let group = group(gpu, &flames.layout, &bound);
             let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
+            let [x, y] = targets.size.map(|x| x.div_ceil(fire_step) as f32);
+            pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             for (ball, boxes) in self.burning.runs() {
@@ -1753,6 +1763,9 @@ impl Renderer {
             pass.set_immediates(0, bytemuck::bytes_of(&self.burning.sparkling()));
             pass.draw(0..corners, 0..count);
         }
+        if burns {
+            steps.run(&programs.burn.hot_air, &[&targets.fire[1], &targets.hot_air], &[], tiles(targets.hot_air.size()));
+        }
         self.timers.mark(steps.encoder(), "flames");
 
         // Many frames become one.
@@ -1781,7 +1794,8 @@ impl Renderer {
         let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.burning.lamps];
         steps.run(&programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
         steps.run(&programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
-        fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
+        let hot_air = if burns { &targets.hot_air } else { &self.empty };
+        fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure, hot_air, &targets.depth], screen);
 
         let letters = self.letters.lay_out(gpu, overlay, frame.signs, frame.text);
         let count = letters.len().min(8192);

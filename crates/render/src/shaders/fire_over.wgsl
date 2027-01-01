@@ -18,9 +18,10 @@ fn far_at(pixel: vec2u) -> f32 { return g.near / max(textureLoad(depth_map, pixe
 @fragment
 fn fragment(corner: Corner) -> @location(0) vec4f {
     let pixel = vec2u(corner.position.xy);
-    let size = vec2i(textureDimensions(flames));
+    let size = vec2i(ceil(g.size / f32(g.fire_step)));
     // Nine pixels around it, because each one saw other places in the fire.
-    let at = (vec2f(pixel) - vec2f(drawn_corner())) * 0.5;
+    let sharp = select(2.0, 3.5, g.fire_step == 1u);
+    let at = (vec2f(pixel) - vec2f(fire_pixel(vec2u(0u)))) / f32(g.fire_step);
     let middle = round(at);
     let own = far_at(pixel);
     var sum = vec4f(0.0);
@@ -32,11 +33,11 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
         let q = vec2u(clamp(vec2i(to), vec2i(0), size - 1));
         let m = textureLoad(motion_map, q, 0);
         // Pixels that see something at another distance don't belong to this one, if that is where the fire is.
-        let other = far_at(min(q * 2u + drawn_corner(), vec2u(g.size) - 1u));
+        let other = far_at(fire_pixel(q));
         let end = m.z / max(m.a, 0.01) * 1.5 + 4.0;
         let apart = abs(min(own, end) - min(other, end)) / (0.02 * min(own, end) + 0.25);
         let off = to - at;
-        let w = exp(-2.0 * dot(off, off) - min(apart, 30.0)) + 1e-5;
+        let w = exp(-sharp * dot(off, off) - min(apart, 30.0)) + 1e-5;
         sum += textureLoad(flames, q, 0) * w;
         weight += w;
         mean += m.z * w;

@@ -60,6 +60,8 @@ struct Globals {
     burn_time: f32,
     // Metres from the camera in which large trees and rocks are on the card.
     trees: f32,
+    // Drawn pixels for each pixel of the flames, along each side: 1, or 2 while there are many.
+    fire_step: u32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -302,6 +304,11 @@ fn grain(pixel: vec2f) -> f32 {
 fn drawn_corner() -> vec2u {
     let i = g.frame & 3u;
     return vec2u((i & 1u) ^ (i >> 1u), i & 1u);
+}
+
+/// The same for flames.
+fn fire_pixel(pixel: vec2u) -> vec2u {
+    return min(pixel * g.fire_step + drawn_corner() * (g.fire_step - 1u), vec2u(g.size) - 1u);
 }
 
 /// Smooth noise from 0 to 1.
