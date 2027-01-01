@@ -87,37 +87,43 @@ fn end(child: &mut Child) -> Result<(), Box<dyn Error>> {
 }
 
 /// Keeps this copy on processors next to each other, which share a cache. There is one part more than copies, for everything
-/// else that runs.
+/// else that runs. It uses `most` of them, as a smaller processor would have. Only a job holds all of its threads there, and
+/// those of the graphics driver, too.
 #[cfg(windows)]
-fn stay_apart(copy: u32, copies: u32) -> std::io::Result<()> {
-    use windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY;
-    use windows_sys::Win32::System::Threading::{
-        ALL_PROCESSOR_GROUPS, GetActiveProcessorCount, GetCurrentProcess, SetProcessDefaultCpuSetMasks,
+fn stay_apart(copy: u32, copies: u32, most: u32) -> std::io::Result<()> {
+    use std::ptr::null;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectGroupInformationEx, SetInformationJobObject,
     };
+    use windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY;
+    use windows_sys::Win32::System::Threading::{ALL_PROCESSOR_GROUPS, GetActiveProcessorCount, GetCurrentProcess};
     // SAFETY: These only read numbers.
     let (all, group) = unsafe { (GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), GetActiveProcessorCount(0)) };
     let each = 1 << (all / (copies + 1)).clamp(1, usize::BITS).ilog2();
     let first = copy * each;
-    let mask = (usize::MAX >> (usize::BITS - each)) << (first % group);
+    let mask = (usize::MAX >> (usize::BITS - most.clamp(1, each))) << (first % group);
     let place = GROUP_AFFINITY { Mask: mask, Group: (first / group) as u16, Reserved: [0; 3] };
-    // SAFETY: It reads the one place that it gets.
-    if unsafe { SetProcessDefaultCpuSetMasks(GetCurrentProcess(), &raw const place, 1) } == 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(())
+    // SAFETY: The job has no name, it reads the one place that it gets, and it ends with this program.
+    let good = unsafe {
+        let job = CreateJobObjectW(null(), null());
+        let size = size_of::<GROUP_AFFINITY>() as u32;
+        SetInformationJobObject(job, JobObjectGroupInformationEx, (&raw const place).cast(), size) != 0
+            && AssignProcessToJobObject(job, GetCurrentProcess()) != 0
+    };
+    if good { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
 /// Other systems have to do that themselves.
 #[cfg(not(windows))]
-fn stay_apart(_: u32, _: u32) -> std::io::Result<()> {
+fn stay_apart(_: u32, _: u32, _: u32) -> std::io::Result<()> {
     Ok(())
 }
 
 /// One of the copies, as `number/copies`. As in the game, the card draws a picture while the processor prepares the next one.
 /// The drawing scale follows the time until a picture is done, with all that the other copies do in between.
-pub fn one(which: &str, show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
+pub fn one(which: &str, most: u32, show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     let (copy, copies) = which.split_once('/').ok_or("only `together` starts these")?;
-    stay_apart(copy.parse()?, copies.parse()?)?;
+    stay_apart(copy.parse()?, copies.parse()?, most)?;
     let mut stage = Stage::new(show)?;
     let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, show.quality.into())?;
     // Pictures always have the full scale, and the game does not.

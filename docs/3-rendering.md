@@ -116,16 +116,16 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 
 So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
 
-**On a slower card** the drawing scale has to help. `together=7` runs seven such crowds on this card at once, all at the same moment and each at 60 frames per second, so each one really has only a seventh of it. Each also has 8 cores of this processor with a cache of their own. These are the least and the most of all copies in one to three runs:
+**On a slower card** the drawing scale has to help. `together=7` runs seven such crowds on this card at once, all at the same moment and each at 60 frames per second, so each one really has only a seventh of it. With `processors=12`, each also has only six cores of this processor, with a cache of their own. These are the least and the most of all copies in one to three runs:
 
 | 7 at once | Frames per second | Frames in time | Usual scale |
 |---|---|---|---|
-| High, all fly | 60.0 | 100% | 0.56 to 0.80 |
-| High, all breathe | 60.0 | 100% | 0.36 to 0.46 |
+| High, all fly | 60.0 | 100% | 0.42 to 0.80 |
+| High, all breathe | 60.0 | 100% | 0.36 to 0.52 |
 | High, the forest burns | 60.0 | 100% | 0.36 |
 | High, all fight | 60.0 | 100% | 1.00 |
 | High, all fight in fire | 60.0 | 100% | 0.36 |
-| High, all throw fireballs | 60.0 | 100% | 0.36 to 0.56 |
+| High, all throw fireballs | 60.0 | 100% | 0.36 to 0.62 |
 | Medium, the same without fireballs | 59.8 to 60.0 | 99.7% to 100% | 0.36 to 0.75 |
 | Low, the same without fireballs | 60.0 | 100% | 0.30 to 0.60 |
 
@@ -133,7 +133,7 @@ A picture is in time if it is done two frames after its tick began: one to prepa
 
 **The price is sharpness:** while everything burns, High and Medium draw 0.36 of the pixels along each side, and Low 0.3. With five copies instead of seven it is 0.36 to 0.62 on High.
 
-**The processor matters, too.** Without cores of their own, the seven copies push each other out of the caches, and each one's processor needs almost twice as long for a frame. Then they only reach 57 to 60 frames per second while all fight in fire, and hold 60 before and after that.
+**Few cores are enough, but they have to be fast.** With four or two cores for each copy, High still holds 60 in flight and in the fight. With a single core, the fight in fire falls to 56 to 60 frames per second. Much of the work comes one after the other, so a slower core costs more than a missing one. When the copies share their caches, each one's processor needs almost twice as long for a frame, and the same fight only reaches 57 to 60. That is about where slow processors stop to hold 60.
 
 `slower=7.6` needs only one copy: it divides the budget by 7.6 and multiplies the times. That says what each part would cost on such a card, in milliseconds, and 16.7 are 60 frames per second:
 

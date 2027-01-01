@@ -10,7 +10,8 @@
 //! breathe. With `brawl`, they don't fly. All stand on a meadow, go for the nearest other one with teeth and claws, and
 //! then breathe fire at it. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and
 //! says how long it would take. `together=7` runs it so many times at once instead, each at 60 frames per second, so each one
-//! really has only a seventh of the card. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let
+//! really has only a seventh of the card. With `processors=12`, each has only so many of those that the system counts, which
+//! are two for each core of most processors. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let
 //! nothing else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
@@ -498,7 +499,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
     let (mut view, mut scene, mut slower) = (View::Player, Scene::Forest, None);
-    let (mut copies, mut copy, mut passed_on) = (None, None, Vec::new());
+    let (mut copies, mut copy, mut processors, mut passed_on) = (None, None, u32::MAX, Vec::new());
     for word in std::env::args().skip(1) {
         if !["low", "medium", "high"].contains(&word.as_str()) && !word.starts_with("together=") {
             passed_on.push(word.clone());
@@ -516,6 +517,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("slower", times)) => slower = Some(times.parse()?),
                 Some(("together", times)) => copies = Some(times.parse()?),
+                Some(("processors", most)) => processors = most.parse()?,
                 // Only `together` starts these.
                 Some(("one", which)) => copy = Some(which.to_owned()),
                 Some(("threads", threads)) => {
@@ -548,6 +550,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let sent = serve(&land, count, scene)?.0;
         return together::one(
             &which,
+            processors,
             &Show { assets: Path::new("assets"), scene, count, quality, view, folder: None, slower: None },
             &sent,
         );
