@@ -1227,9 +1227,9 @@ impl Renderer {
         self.detail_scale = self.pace.scale() + behind * 0.9;
         // What nobody can see in fewer pixels is also left out of shadows, fire and clouds.
         let eased = self.detail_scale / self.settings.scale;
-        let side = shadow_side(self.settings.shadows, eased);
-        let turned = self.map_light.dot(to_light) < 0.99995 || side != self.shadow_side;
-        self.shadow_side = side;
+        let shadow_side = shadow_side(self.settings.shadows, eased);
+        let turned = self.map_light.dot(to_light) < 0.99995 || shadow_side != self.shadow_side;
+        self.shadow_side = shadow_side;
         let mut cascades = self.cascades(camera, to_light);
         let mut fresh_maps = [true; CASCADES];
         for (i, cascade) in cascades.iter_mut().enumerate() {
@@ -1286,7 +1286,7 @@ impl Renderer {
                 patch_area: self.land.patch_area,
                 land_blends: self.land.mosaic.blends(chooser),
                 lawn: self.lawn,
-                shadow_size: side as f32,
+                shadow_size: shadow_side as f32,
                 grass_reach: self.settings.grass,
                 under: self.island.water(camera.eye.x, camera.eye.z).map_or(0.0, |level| (f64::from(level) - camera.eye.y).max(0.0) as f32),
                 ahead: self.pace.scale() / self.detail_scale,
@@ -1294,7 +1294,7 @@ impl Renderer {
                 burn_time: self.burning.beat(frame.time),
                 trees: self.crowds.reach()[0],
                 fire_step,
-                shadow_part: side as f32 / self.settings.shadows as f32,
+                shadow_part: shadow_side as f32 / self.settings.shadows as f32,
                 coarse: (1.0 / eased).clamp(1.0, MOST_COARSE),
             }],
         );
@@ -1584,8 +1584,8 @@ impl Renderer {
         // Shadows.
         for i in (0..CASCADES).filter(|&i| fresh_maps[i]) {
             let mut pass = begin(steps.encoder(), "shadows", &[], Some((&self.shadow_layers[i], clear)));
-            pass.set_viewport(0.0, 0.0, side as f32, side as f32, 0.0, 1.0);
-            pass.set_scissor_rect(0, 0, side, side);
+            pass.set_viewport(0.0, 0.0, shadow_side as f32, shadow_side as f32, 0.0, 1.0);
+            pass.set_scissor_rect(0, 0, shadow_side, shadow_side);
             draw_land(&mut pass, &programs.land_shadow, ranges[i + 1].clone(), Some(i as u32));
             draw_nature(&mut pass, &programs.nature_shadow, i + 1);
             draw_far(&mut pass, &programs.far_trees_shadow, i + 1);
@@ -1827,7 +1827,9 @@ impl Renderer {
         let flames = if burns { &targets.fire[1] } else { &self.empty };
         let bound: [&dyn Bound; 6] =
             [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now], flames];
-        steps.run(&programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
+        // By day, the sun outshines what flickers.
+        let flickers = if burns { 1.0 - crate::jets::smoothstep(-0.12, 0.10, sun(frame.hour).y) } else { 0.0 };
+        steps.run(&programs.resolve, &bound, bytemuck::cast_slice(&[fresh, flickers.to_bits()]), tiles(targets.output));
         self.timers.mark(steps.encoder(), "anti-aliasing");
 
         // Glow and exposure.

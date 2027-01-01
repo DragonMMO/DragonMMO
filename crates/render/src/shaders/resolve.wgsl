@@ -11,7 +11,14 @@
 // How fire moves and its distance, both times how much it covers, and that. One empty pixel without a fire.
 @group(1) @binding(5) var fire_map: texture_2d<f32>;
 
-var<immediate> fresh: u32;
+struct Told {
+    // 1 if there is no last picture.
+    fresh: u32,
+    // How much of the light is that of fire, from 0 by day to 1 in the night.
+    flickers: f32,
+}
+
+var<immediate> told: Told;
 
 // So many frames are put together while nothing moves, and while something does. More would be slow to follow.
 const STILL: f32 = 26.0;
@@ -108,7 +115,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let fire = textureSampleLevel(fire_map, smooth_clamp, min(at / f32(g.fire_step), ceil(g.size / f32(g.fire_step)) - 0.5) / fires, 0.0);
     if fire.a > 0.35 { motion = fire.xy / fire.a; }
     let before = uv - motion;
-    if fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
+    if told.fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
         textureStore(to, id.xy, vec4f(wild(join(soft / soft_weight)), most));
         return;
     }
@@ -123,7 +130,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     var old = split(calm(sharp(before)));
     let room = max((top - least) * 0.5, vec3f(1e-4));
     var out = far_out(old - mean, room);
-    let still = saturate(1.0 - pace / 4.0) * saturate(1.0 - 2.0 * fire.a);
+    let still = told.flickers * saturate(1.0 - pace / 4.0) * saturate(1.0 - 2.0 * fire.a);
     if out > 1.0 && still > 0.0 {
         // Light that flickers changes all colours of a place at once, and the finer things in the last picture are still right.
         // So they move along with it, or all of them would be cut to the same value and show as squares.
