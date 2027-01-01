@@ -137,10 +137,10 @@ mod tests {
         let mut pace = Pace::new(14.5, 1.0);
         run(&mut pace, 600, 5.0, 8.0);
         assert_eq!(pace.scale(), 1.0);
-        let slow = (0..600).filter(|_| run(&mut pace, 1, 9.0, 26.0).0 > 16.7).count();
-        assert!(slow < 40, "{slow} slow frames");
+        let slow = (0..600).filter(|_| run(&mut pace, 1, 11.0, 22.0).0 > 16.7).count();
+        assert!(slow < 25, "{slow} slow frames");
         // And it doesn't go to and fro after that.
-        assert!(run(&mut pace, 3000, 9.0, 26.0).1 < 4);
+        assert!(run(&mut pace, 3000, 11.0, 22.0).1 < 4);
     }
 
     #[test]
