@@ -24,6 +24,8 @@ pub struct Pace {
     /// The two longest times since the last decision.
     long: [f32; 2],
     count: u32,
+    /// Frames since the last decision that took longer than the budget, and those that took far longer.
+    over: [u32; 2],
     /// Frames that don't count yet.
     skip: u32,
     /// Decisions in a row that found time to spare, and how many it takes before the scale rises.
@@ -35,7 +37,7 @@ pub struct Pace {
 
 impl Pace {
     pub fn new(budget: f32, most: f32) -> Self {
-        Self { budget, most, scale: most, sum: 0.0, long: [0.0; 2], count: 0, skip: 60, calm: 0, patience: 4, since: 1000 }
+        Self { budget, most, scale: most, sum: 0.0, long: [0.0; 2], count: 0, over: [0; 2], skip: 30, calm: 0, patience: 4, since: 1000 }
     }
 
     pub fn scale(&self) -> f32 {
@@ -56,23 +58,25 @@ impl Pace {
             self.skip -= 1;
             return None;
         }
-        self.sum += time;
+        // A single hitch says nothing about the card, however long it was.
+        self.sum += time.min(self.budget * 3.0);
+        self.over[0] += u32::from(time > self.budget);
+        self.over[1] += u32::from(time > self.budget * 1.3);
         if time > self.long[0] {
             self.long = [time, self.long[0]];
         } else {
             self.long[1] = self.long[1].max(time);
         }
         self.count += 1;
-        // Far too slow is seen at once.
-        let hurry = self.count >= 4 && self.sum > self.count as f32 * self.budget * 1.4;
-        // And what is clearly too slow after half the time.
-        let soon = self.count >= FRAMES / 2 && self.sum > self.count as f32 * self.budget * 1.08;
+        // Far too slow is seen at once, and too slow after half the time.
+        let hurry = self.over[1] >= 4;
+        let soon = self.over[0] >= 7;
         if self.count < FRAMES && !hurry && !soon {
             return None;
         }
         // Two slow frames among sixteen stutter, even when the others are fast. One alone is an accident.
         let mean = (self.sum / self.count as f32).max(self.long[1] * SLOW);
-        (self.sum, self.long, self.count) = (0.0, [0.0; 2], 0);
+        (self.sum, self.long, self.count, self.over) = (0.0, [0.0; 2], 0, [0; 2]);
         self.since = self.since.saturating_add(1);
         // Pixels and triangles grow with the square of the scale. This aims a little below the budget.
         let fit = self.scale * ((self.budget * 0.90 / mean - FIXED).max(0.0) / (1.0 - FIXED)).sqrt();
@@ -143,6 +147,16 @@ mod tests {
         assert!(slow < 25, "{slow} slow frames");
         // And it doesn't go to and fro after that.
         assert!(run(&mut pace, 3000, 11.0, 22.0).1 < 4);
+    }
+
+    #[test]
+    fn a_single_hitch_changes_nothing() {
+        let mut pace = Pace::new(14.5, 1.0);
+        for _ in 0..40 {
+            run(&mut pace, 37, 5.0, 7.0);
+            pace.feed(150.0);
+        }
+        assert_eq!(pace.scale(), 1.0);
     }
 
     #[test]
