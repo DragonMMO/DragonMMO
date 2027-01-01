@@ -55,10 +55,10 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
-| High | 2.0 ms | 2.7 ms |
+| High | 2.0 ms | 2.8 ms |
 | Medium | 1.6 ms | 2.2 ms |
 | Low | 1.2 ms | 1.8 ms |
-| Processor, held to 6 cores | 1.1 ms | 1.4 ms |
+| Processor, held to 6 cores, without [sending](#how-it-works) | 0.4 ms | 0.9 ms |
 
 Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
 
@@ -66,26 +66,26 @@ On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 an
 
 `tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
 
-Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.8 and 3.3 ms at every hour, and worst at 17:00, when shadows are long.
+Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.9 and 3.4 ms at every hour, and worst at 17:00, when shadows are long.
 
 **No mid-range card has been measured yet.** An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
 
 | As if | Usual frame | Slowest twentieth | Frames under 16.7 ms | Usual scale | Lowest scale |
 |---|---|---|---|---|---|
-| High, 5 times slower | 9.9 ms | 13.8 ms | 98.8% | 1.00 | 0.50 |
-| High, 7.6 times slower | 12.2 ms | 14.9 ms | 99.7% | 0.70 | 0.50 |
-| Medium, 7.6 times slower | 11.4 ms | 14.5 ms | 99.7% | 0.68 | 0.38 |
-| Low, 7.6 times slower | 9.9 ms | 14.1 ms | 98.8% | 0.60 | 0.30 |
+| High, 5 times slower | 9.7 ms | 13.1 ms | 100.0% | 1.00 | 0.72 |
+| High, 7.6 times slower | 12.0 ms | 14.4 ms | 99.9% | 0.78 | 0.50 |
+| Medium, 7.6 times slower | 10.6 ms | 14.2 ms | 100.0% | 0.68 | 0.48 |
+| Low, 7.6 times slower | 9.3 ms | 12.9 ms | 100.0% | 0.60 | 0.46 |
 
 The table above is calculated. `tools speed together` is a real load instead: many copies of the game run on this card at once, each at 1080p and 60 frames per second for two minutes. If seven keep up, a card with a seventh of the power should too.
 
 | Copies at once | Frames per second | Frames in time | Usual scale | Lowest scale |
 |---|---|---|---|---|
-| 7 on High, 10:00 | 58.6 to 59.3 | 97.9% to 99.0% | 0.60 to 0.76 | 0.50 |
-| 7 on High, 17:00 | 58.7 to 59.7 | 97.9% to 99.5% | 0.50 to 0.76 | 0.50 |
-| 7 on Medium, 10:00 | 59.0 to 59.7 | 98.4% to 99.5% | 0.42 to 0.75 | 0.38 |
-| 7 on Low, 10:00 | 59.9 to 60.0 | 99.8% to 99.9% | 0.60 | 0.44 |
-| 5 on High, 10:00 | 59.9 to 60.0 | 99.9% to 100% | 1.00 | 0.84 |
+| 7 on High, 10:00 | 59.4 to 59.8 | 99.0% to 99.7% | 0.74 to 0.96 | 0.50 |
+| 7 on High, 17:00 | 59.5 to 59.8 | 99.2% to 99.7% | 0.76 to 0.98 | 0.62 |
+| 7 on Medium, 10:00 | 59.9 to 60.0 | 99.8% to 99.9% | 0.75 | 0.54 |
+| 7 on Low, 10:00 | 60.0 | 100% | 0.60 | 0.50 |
+| 5 on High, 10:00 | 60.0 | 100% | 1.00 | 0.90 |
 
 This load leaves nothing to spare, so nothing else may use the computer meanwhile. When other programs ran next to it, single runs fell to 23, 49 and 53 frames per second. The same runs held 59 when repeated on a quiet computer.
 
@@ -105,13 +105,14 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 
 | Milliseconds | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
-| **Processor, whole frame** | 3.7 and 4.5 | 8.4 and 10.1 | 7.4 and 9.1 | 11.0 and 12.2 |
-| Simulation tick (budget: 4) | 1.2 and 1.6 | 2.3 and 2.6 | 1.6 and 2.2 | 3.3 and 3.8 |
-| Drops of all breaths, made again by the client | 0 | 0.8 and 0.9 | 0.4 and 0.6 | 1.0 and 1.2 |
-| Preparing the picture (budget: 4) | 1.2 and 1.6 | 3.1 and 4.1 | 3.3 and 4.1 | 3.7 and 4.3 |
-| **Card, whole frame, High** | 2.7 and 2.9 | 4.8 and 6.1 | 5.7 and 6.6 | 4.5 and 5.4 |
-| Card, Medium | 2.1 and 2.3 | 3.7 and 4.6 | 4.3 and 4.9 | 3.5 and 4.0 |
-| Card, Low | 1.6 and 1.7 | 2.6 and 3.3 | 3.1 and 3.5 | 2.7 and 3.2 |
+| **Processor, whole frame** | 3.2 and 4.0 | 7.2 and 9.9 | 5.4 and 6.9 | 8.9 and 9.6 |
+| Simulation tick (budget: 4) | 1.1 and 1.4 | 2.2 and 2.5 | 1.5 and 2.2 | 3.1 and 3.6 |
+| Drops of all breaths, made again by the client | 0 | 0.7 and 0.9 | 0.3 and 0.6 | 1.0 and 1.1 |
+| Preparing the picture (budget: 4) | 0.6 and 0.9 | 1.6 and 2.4 | 1.6 and 2.0 | 1.8 and 2.1 |
+| Sending it to the card, on a thread beside all that | 0.5 and 0.8 | 1.3 and 2.2 | 0.9 and 1.3 | 1.5 and 1.8 |
+| **Card, whole frame, High** | 2.7 and 2.9 | 4.8 and 6.3 | 5.9 and 6.9 | 4.5 and 5.4 |
+| Card, Medium | 2.0 and 2.3 | 3.6 and 4.6 | 4.3 and 4.9 | 3.5 and 3.9 |
+| Card, Low | 1.6 and 1.7 | 2.6 and 3.3 | 3.0 and 3.5 | 2.8 and 3.2 |
 
 So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
 
@@ -119,11 +120,11 @@ So a full server holds 60 frames per second on this computer, with time to spare
 
 | As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
-| High | 13.5 and 20.1 | 13.5 and 16.0 | 14.0 and 15.8 | 13.7 and 16.5 |
-| Medium | 14.1 and 15.3 | 13.2 and 15.6 | 14.0 and 15.5 | 12.9 and 17.1 |
-| Low | 12.0 and 12.8 | 13.0 and 15.8 | 11.9 and 13.1 | 12.0 and 16.5 |
+| High | 13.2 and 13.7 | 13.5 and 15.8 | 14.9 and 16.7 | 14.2 and 16.1 |
+| Medium | 14.2 and 14.8 | 13.1 and 15.6 | 15.0 and 16.4 | 13.5 and 16.3 |
+| Low | 11.9 and 12.6 | 13.5 and 15.2 | 12.5 and 14.5 | 12.8 and 16.4 |
 
-So a usual frame holds 60 everywhere, also on High while everything around the player burns. Slower ones come in the first second, when the scale only watches, and for about half a second after all 128 begin to breathe at once, until it has found its place. The price is sharpness: at the worst, 0.4 of the pixels along each side are drawn. This is calculated. Nobody has measured it on such a card yet.
+So 19 of 20 frames hold 60 everywhere, also on High while everything around the player burns, though barely there. Slower ones come in the first second, until the scale has found its place, and about 20 of them when all 128 begin to breathe at once. Hardly any takes longer than 25 ms. The price is sharpness: while everything burns, High draws 0.4 of the pixels along each side, and Low 0.3. This is calculated. Nobody has measured it on such a card yet.
 
 - **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 1.0 ms, and 1.6 ms in the slowest twentieth. In the fight they fill the picture, and take 2.7 and 3.3 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
@@ -135,6 +136,7 @@ So a usual frame holds 60 everywhere, also on High while everything around the p
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
+- **Frames are sent on a thread of their own.** What was written down for the card goes to another thread, which sends it and shows the picture, while the game already works on the next tick. There is never more than one frame on its way, so nothing is shown later than before.
 - **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through. That light gets in on the side of the sun, so its shadow is looked up there and not on the side one sees, and it fades where the sun only grazes the skin.
 - **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
 - **Fully dynamic light.** The sun moves, so nothing is baked. It is made of sun shadows, sky light, dark corners, and light that things send to each other.
@@ -143,7 +145,7 @@ So a usual frame holds 60 everywhere, also on High while everything around the p
 - **Shade is in the air, not only on things.** `shafts.wgsl` looks how much of the air before the eye gets sun, for the first 160 m, and clouds shade the haze behind it. Without that, woods looked milky.
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest. Each pixel knows how many frames are in it, so what comes into view is smooth after a few of them, and what stands still gets calmer. At night, the last frames follow the flicker of a fire on the ground, or its light would wipe out all fine detail there. Soft parts of the picture are sharpened more than clear edges.
-- **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to 0.4 along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles, shadow maps, and the steps through fire and clouds follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
+- **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to 0.4 along each side, and more again when there is time. It counts slow frames instead of taking their mean: 4 far over the budget or 7 a little over it are enough. So a slow card has its scale within a second, and a single hitch changes nothing. Triangles, shadow maps, and the steps through fire and clouds follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 - **Everything mirrors the sky** as sharply as it is smooth: wet eyes show the horizon, scales only which side is bright (`mirrored` in `lighting.wgsl`).
 - **Skin has more detail than its pictures.** From close by, noise adds pores and scratches to scales and horns and creases to wings. Each scale is worn in its own way. Far away, many scales share a pixel, and it gets less shiny instead of glittering. Eyes are wet, and the iris lies behind the clear skin (`dragon.wgsl`). `tools looks <file> face large usual` shows it.
 
@@ -244,7 +246,9 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 | Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
 | Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
 | Rings on calm water | Where lips touch it, or a trout breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
-| Streams | Water lies on the ground, falls freely where the ground drops away, and tears into strands with spray at the foot | The same |
+| Streams | Water lies on the ground, runs over steps with foam where it is steep, falls freely where the ground drops away, and tears into strands with spray at the foot. Its foam runs downhill and never jumps back | The same |
+| The lake | Clear enough to see its plants. Silt sinks in it, so it is clearer than a river. Gusts roughen it in patches, and between them it is a mirror | The same |
+| Turf on cliffs | Dry and in tufts, with moss at its edges, because little earth holds little water | The same |
 
 - **Nothing swaps at once.** While a model changes to one with less detail or to its picture, both are drawn and share the pixels between them. Anti-aliasing turns that into a soft change. It takes at least 10 m of flight, so near things don't change within two frames, and trees only become pictures 45 m away or farther.
 - **Pop-in is measured.** `tools pops` moves the place that detail is chosen from as a flight would, but not the camera. So everything that differs between two pictures is pop-in. It looks at 60 places on each quality level. Before models shared pixels, 0.33% of the picture jumped in a usual step on High, and 14% at the worst place.
