@@ -310,7 +310,11 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         tilt += vec2f(s.x * 0.829 + s.y * 0.559, s.y * 0.829 - s.x * 0.559) * much;
         rough += max(s.z - dot(s.xy, s.xy), 0.0) * square(much) + SMALLEST * (0.5 + wild);
         if far < 6000.0 { beach = surf(seen.rest); }
-        tilt += beach.tilt;
+        // From behind nobody sees the front of a wave. Where the surface would turn away, it only leans as far as the eye can
+        // see, or it would be a bright line that mirrors the sky.
+        let leans = dot(beach.tilt, -way.xz);
+        let room = 0.55 * max(-way.y, 0.0) - dot(tilt, -way.xz);
+        tilt += beach.tilt * select(1.0, saturate(room / max(leans, 1e-4)), leans > 0.0);
     } else {
         // Ripples ride on the current. Two copies take turns, so they never stretch.
         let pace = length(seen.flow);
