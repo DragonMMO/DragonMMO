@@ -8,7 +8,8 @@
 //! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
 //! back, and `behind` shows all dragons instead. With `fireballs`, all of them throw those as fast as they can and don't
 //! breathe. With `brawl`, they don't fly. All stand on a meadow, go for the nearest other one with teeth and claws, and
-//! then breathe fire at it. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let nothing
+//! then breathe fire at it. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and
+//! says how long it would take. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let nothing
 //! else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
@@ -48,7 +49,7 @@ use dragon_core::{PlayerId, TICK};
 use flight::Mind;
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Order, Snapshot, Steer};
-use render::{Camera, Frame, Quality, Renderer};
+use render::{Camera, Frame, Quality, Renderer, Settings};
 use sim::breath::Jets;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
@@ -337,13 +338,19 @@ struct Show<'a> {
     quality: Quality,
     view: View,
     folder: Option<&'a Path>,
+    /// As if the card took so many times longer.
+    slower: Option<f32>,
 }
 
 /// Plays it again as the game does it, with everything that it does for a picture.
 fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     let mut game = Game::new(show.assets)?;
-    // Without a window, the renderer never draws fewer pixels to save time.
-    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &game.scene, show.quality.into())?;
+    // Without a window, the renderer never draws fewer pixels to save time, unless it has to hold a budget.
+    let settings = Settings::from(show.quality);
+    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &game.scene, settings.clone())?;
+    if let Some(slower) = show.slower {
+        renderer.change(Settings { budget: settings.budget / slower, ..settings });
+    }
     let island = game.scene.island.clone();
     let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
@@ -396,7 +403,12 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         renderer.wait();
         // The first frames after a jump are not like the others.
         let times = renderer.last_times();
-        passes.add(tick, "all of the card", times.iter().map(|time| f64::from(time.1)).sum());
+        let whole: f64 = times.iter().map(|time| f64::from(time.1)).sum();
+        passes.add(tick, "all of the card", whole);
+        if let Some(slower) = show.slower {
+            passes.add(tick, "on the slower one", whole * f64::from(slower));
+            passes.add(tick, "pixels saved, %", 100.0 * (1.0 - f64::from(renderer.scale()).powi(2)));
+        }
         times.iter().for_each(|(name, time)| passes.add(tick, name, f64::from(*time)));
         for (name, [wanted, drawn]) in renderer.room() {
             room.add(tick, &format!("{name}, wanted"), wanted as f64);
@@ -429,7 +441,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
-    let (mut view, mut scene) = (View::Player, Scene::Forest);
+    let (mut view, mut scene, mut slower) = (View::Player, Scene::Forest, None);
     for word in std::env::args().skip(1) {
         match word.as_str() {
             "low" => qualities.push(Quality::Low),
@@ -442,6 +454,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "brawl" => scene = Scene::Brawl,
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
+                Some(("slower", times)) => slower = Some(times.parse()?),
                 Some(("threads", threads)) => {
                     let threads = threads.parse()?;
                     ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(threads).build());
@@ -468,7 +481,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for count in counts {
         let sent = serve(&land, count, scene)?;
         for &quality in qualities.iter().filter(|_| draws) {
-            play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref() }, &sent)?;
+            play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref(), slower }, &sent)?;
         }
     }
     Ok(())

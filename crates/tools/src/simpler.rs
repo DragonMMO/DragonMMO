@@ -1,12 +1,14 @@
 //! Simpler shapes of a model with bones, for greater distances.
 //!
-//! Edges shrink to one of their ends, the ones that change the shape least first. All corners that stay are
-//! corners of the full model, so every shape uses the same ones and only has fewer triangles.
+//! Edges shrink to one of their ends, the ones that change the shape least first. Something small that hangs on nothing,
+//! such as a horn or a scale, can also go as a whole. All corners that stay are corners of the full model, so every shape
+//! uses the same ones and only has fewer triangles.
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use glam::{DMat3, DVec3, Vec3};
+use world::model::unpack_normal;
 use world::skin::{Part, Skin};
 
 /// Adds parts with about so many triangles for each level. The more `bends` is, the longer edges stay whose ends
@@ -33,7 +35,7 @@ pub fn add(skin: &mut Skin, levels: &[usize], bends: f64, forms: &[Vec<Vec3>]) {
 }
 
 /// How far a point is from many planes, squared and weighted by their triangles.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Planes {
     a: DMat3,
     b: DVec3,
@@ -41,6 +43,10 @@ struct Planes {
 }
 
 impl Planes {
+    /// The default of a matrix is not this. With that, edges cost more the farther they were from the middle of the
+    /// model, and dragons had neither wings nor heads far away.
+    const NONE: Self = Self { a: DMat3::ZERO, b: DVec3::ZERO, c: 0.0 };
+
     fn new(normal: DVec3, on: DVec3, weight: f64) -> Self {
         let d = -normal.dot(on);
         let a = DMat3::from_cols(normal * normal.x, normal * normal.y, normal * normal.z);
@@ -56,6 +62,46 @@ impl Planes {
     }
 }
 
+/// How far the normals of a surface turn, squared and weighted by the triangles, for one direction of them. Between the
+/// corners of a triangle they change evenly, and a simpler shape should leave that as it is.
+#[derive(Clone, Copy)]
+struct Turn {
+    a: DMat3,
+    b: DVec3,
+    c: f64,
+    /// Sums of how it changes along the surface, where it begins, and how much counts.
+    run: DVec3,
+    start: f64,
+    weight: f64,
+}
+
+impl Turn {
+    const NONE: Self = Self { a: DMat3::ZERO, b: DVec3::ZERO, c: 0.0, run: DVec3::ZERO, start: 0.0, weight: 0.0 };
+
+    /// `own` are the numbers of the three corners in this direction.
+    fn new([p, q, r]: [DVec3; 3], own: [f64; 3], weight: f64) -> Self {
+        let (u, v) = (q - p, r - p);
+        let across = u.cross(v);
+        let run = ((own[1] - own[0]) * v.cross(across) + (own[2] - own[0]) * across.cross(u)) / across.length_squared();
+        let start = own[0] - run.dot(p);
+        let a = DMat3::from_cols(run * run.x, run * run.y, run * run.z);
+        Self { a: a * weight, b: run * (start * weight), c: start * start * weight, run: run * weight, start: start * weight, weight }
+    }
+
+    fn add(&mut self, other: &Self) {
+        (self.a, self.b, self.c) = (self.a + other.a, self.b + other.b, self.c + other.c);
+        (self.run, self.start, self.weight) = (self.run + other.run, self.start + other.start, self.weight + other.weight);
+    }
+
+    /// What it costs to have a corner with this number there.
+    fn far(&self, p: DVec3, own: f64) -> f64 {
+        p.dot(self.a * p) + 2.0 * self.b.dot(p) + self.c - 2.0 * own * (self.run.dot(p) + self.start) + own * own * self.weight
+    }
+}
+
+/// So many metres that a surface moves are as bad as a normal that turns by 60 degrees.
+const TURNS: f64 = 0.1;
+
 /// Places are positions, and one has several corners where the texture has a seam.
 struct Mesh {
     /// The place of each corner.
@@ -65,6 +111,9 @@ struct Mesh {
     /// Where each place is on each of them, one shape after the other for each place.
     at: Vec<DVec3>,
     planes: Vec<Planes>,
+    /// The normal of each corner, and what it costs to change that.
+    normals: Vec<DVec3>,
+    turns: Vec<[Turn; 3]>,
     /// Corners. `None` for those that are gone.
     triangles: Vec<Option<[u32; 3]>>,
     /// The triangles around each place, also some that are gone.
@@ -75,6 +124,8 @@ struct Mesh {
     bones: Vec<[(u8, f32); 4]>,
     /// See [`add`].
     bends: f64,
+    /// The triangles of everything that hangs on nothing else, and what it costs to leave it out.
+    pieces: Vec<(Vec<u32>, f64)>,
 }
 
 impl Mesh {
@@ -101,12 +152,15 @@ impl Mesh {
         let mut mesh = Self {
             place,
             shapes: all,
-            planes: vec![Default::default(); at.len()],
+            planes: vec![Planes::NONE; at.len()],
+            normals: skin.corners.iter().map(|corner| unpack_normal(corner.normal).as_dvec3()).collect(),
+            turns: vec![[Turn::NONE; 3]; skin.corners.len()],
             around: vec![Vec::new(); bones.len()],
             changes: vec![0; bones.len()],
             at,
             bones,
             bends,
+            pieces: Vec::new(),
             triangles: skin.indices.as_chunks::<3>().0.iter().map(|&t| Some(t)).collect(),
         };
         let mut edges: HashMap<[u32; 2], (u32, u32)> = HashMap::new();
@@ -122,6 +176,15 @@ impl Mesh {
                 let planes = Planes::new(area.normalize_or_zero(), mesh.at(places[0], shape), area.length());
                 places.iter().for_each(|&place| mesh.planes[place as usize * all + shape].add(&planes));
             }
+            let (corners, area) = (mesh.triangles[i].expect("nothing is gone yet"), mesh.area(places, 0).length());
+            // Horns that it doesn't have are only a point.
+            if area > 1e-10 {
+                for way in 0..3 {
+                    let own = corners.map(|corner| mesh.normals[corner as usize][way]);
+                    let turn = Turn::new(places.map(|place| mesh.at(place, 0)), own, area * TURNS * TURNS);
+                    corners.iter().for_each(|&corner| mesh.turns[corner as usize][way].add(&turn));
+                }
+            }
         }
         // A plane that stands on each open edge keeps the edge in its place.
         for ([a, b], (triangle, count)) in edges {
@@ -135,7 +198,45 @@ impl Mesh {
                 }
             }
         }
+        mesh.pieces = mesh.apart();
         mesh
+    }
+
+    /// Finds the pieces. Edges alone would leave four triangles of each horn and scale. Dragons have so many of them,
+    /// most of them hidden, that wings and heads had to go instead.
+    fn apart(&self) -> Vec<(Vec<u32>, f64)> {
+        let mut seen = vec![false; self.triangles.len()];
+        let mut pieces = Vec::new();
+        for first in 0..self.triangles.len() {
+            if std::mem::replace(&mut seen[first], true) {
+                continue;
+            }
+            let mut piece = vec![first as u32];
+            let mut next = 0;
+            while let Some(&triangle) = piece.get(next) {
+                next += 1;
+                for place in self.places(triangle).into_iter().flatten() {
+                    for &other in &self.around[place as usize] {
+                        if !std::mem::replace(&mut seen[other as usize], true) {
+                            piece.push(other);
+                        }
+                    }
+                }
+            }
+            let cost = (0..self.shapes).map(|shape| self.spread(&piece, shape)).sum();
+            pieces.push((piece, cost));
+        }
+        pieces
+    }
+
+    /// What it would cost to shrink a piece to the point in its middle.
+    fn spread(&self, piece: &[u32], shape: usize) -> f64 {
+        let all: Vec<(DVec3, f64)> = (piece.iter().filter_map(|&triangle| self.places(triangle)))
+            .map(|places| (places.map(|place| self.at(place, shape)).iter().sum::<DVec3>() / 3.0, self.area(places, shape).length()))
+            .collect();
+        let whole: f64 = all.iter().map(|(_, area)| area).sum();
+        let middle = all.iter().map(|(at, area)| *at * *area).sum::<DVec3>() / whole.max(1e-12);
+        all.iter().map(|(at, area)| at.distance_squared(middle) * area).sum()
     }
 
     fn at(&self, place: u32, shape: usize) -> DVec3 {
@@ -159,7 +260,28 @@ impl Mesh {
 
     fn cost(&self, from: u32, to: u32) -> f64 {
         let both = self.of(&self.planes, from).iter().zip(self.of(&self.planes, to)).zip(self.of(&self.at, to));
-        both.map(|((a, b), at)| a.far(*at) + b.far(*at)).sum::<f64>().max(0.0) + self.bent(from, to)
+        both.map(|((a, b), at)| a.far(*at) + b.far(*at)).sum::<f64>().max(0.0) + self.bent(from, to) + self.turned(from, to)
+    }
+
+    /// What it costs that the light on the surface changes. Without this, large parts of a wing ended in its rim, where
+    /// normals look sideways, and were as dark or bright as the rim.
+    fn turned(&self, from: u32, to: u32) -> f64 {
+        let mut pairs = Vec::new();
+        for &triangle in &self.around[from as usize] {
+            let (Some(corners), Some(places)) = (self.triangles[triangle as usize], self.places(triangle)) else { continue };
+            let corner = |of: u32| places.iter().position(|&place| place == of).map(|k| corners[k]);
+            if let (Some(own), Some(other)) = (corner(from), corner(to))
+                && !pairs.contains(&(own, other))
+            {
+                pairs.push((own, other));
+            }
+        }
+        let far = |&(own, other): &(u32, u32)| -> f64 {
+            let (at, normal) = (self.at(to, 0), self.normals[other as usize].to_array());
+            let both = self.turns[own as usize].iter().zip(&self.turns[other as usize]).zip(normal);
+            both.map(|((a, b), normal)| a.far(at, normal) + b.far(at, normal)).sum()
+        };
+        pairs.iter().map(far).sum::<f64>().max(0.0)
     }
 
     /// What it costs that both ends of an edge follow different bones.
@@ -238,8 +360,16 @@ impl Mesh {
         for from in 0..self.around.len() as u32 {
             self.weigh(from, &mut plans);
         }
+        for (i, (_, cost)) in self.pieces.iter().enumerate() {
+            plans.push(Reverse((cost.to_bits(), i as u32, WHOLE, [0; 2])));
+        }
         while left > triangles {
             let Some(Reverse((_, from, to, changes))) = plans.pop() else { break };
+            if to == WHOLE {
+                let (piece, _) = &self.pieces[from as usize];
+                left -= piece.iter().filter(|&&triangle| self.triangles[triangle as usize].take().is_some()).count();
+                continue;
+            }
             if changes != [self.changes[from as usize], self.changes[to as usize]] {
                 continue;
             }
@@ -257,6 +387,10 @@ impl Mesh {
             }
             let planes = self.of(&self.planes, from).to_vec();
             self.planes[to as usize * self.shapes..].iter_mut().zip(&planes).for_each(|(own, new)| own.add(new));
+            for (own, other) in swaps {
+                let turns = self.turns[own as usize];
+                self.turns[other as usize].iter_mut().zip(&turns).for_each(|(own, new)| own.add(new));
+            }
             self.changes[from as usize] += 1;
             self.changes[to as usize] += 1;
             let mut near: Vec<u32> = self.around[to as usize].iter().filter_map(|&triangle| self.places(triangle)).flatten().collect();
@@ -282,11 +416,54 @@ impl Mesh {
     }
 }
 
-/// The cost, an edge from its end that goes to the one that stays, and how often each had changed.
+/// The cost, an edge from its end that goes to the one that stays, and how often each had changed. Or a piece and [`WHOLE`].
 type Plan = Reverse<(u64, u32, u32, [u32; 2])>;
+/// In place of an end: the whole piece goes.
+const WHOLE: u32 = u32::MAX;
+
+/// How far most of the surface of a full model is from a simpler shape, in metres, as the renderer wants to know it.
+pub fn off(skin: &Skin, full: &[Part], simple: &[Part]) -> f32 {
+    let at = |i: u32| Vec3::from(skin.corners[i as usize].position);
+    let of = |parts: &[Part]| -> Vec<[Vec3; 3]> {
+        let indices = parts.iter().flat_map(|part| &skin.indices[part.first as usize..][..part.count as usize]);
+        let corners: Vec<Vec3> = indices.map(|&i| at(i)).collect();
+        // Horns that this one doesn't have are only a point.
+        corners.as_chunks::<3>().0.iter().filter(|[a, b, c]| (b - a).cross(c - a).length_squared() > 1e-16).copied().collect()
+    };
+    let (full, simple) = (of(full), of(simple));
+    let areas: Vec<f32> = full.iter().map(|[a, b, c]| (b - a).cross(c - a).length()).collect();
+    const POINTS: usize = 2000;
+    let (step, mut sum) = (areas.iter().sum::<f32>() / POINTS as f32, 0.0);
+    let mut far = Vec::with_capacity(POINTS);
+    for ([a, b, c], area) in full.iter().zip(&areas) {
+        sum += area;
+        while sum > step {
+            sum -= step;
+            let middle = (a + b + c) / 3.0;
+            far.push(simple.iter().map(|triangle| to_triangle(middle, *triangle)).fold(f32::MAX, f32::min));
+        }
+    }
+    far.sort_by(f32::total_cmp);
+    far[far.len() * 9 / 10]
+}
+
+/// Metres from a point to a triangle.
+fn to_triangle(p: Vec3, [a, b, c]: [Vec3; 3]) -> f32 {
+    let normal = (b - a).cross(c - a);
+    let inside = [(a, b), (b, c), (c, a)].iter().all(|(from, to)| (to - from).cross(p - from).dot(normal) >= 0.0);
+    if inside {
+        return (p - a).dot(normal.normalize_or_zero()).abs();
+    }
+    let edge = |from: Vec3, to: Vec3| {
+        let along = to - from;
+        p.distance(from + along * ((p - from).dot(along) / along.length_squared().max(1e-12)).clamp(0.0, 1.0))
+    };
+    edge(a, b).min(edge(b, c)).min(edge(c, a))
+}
 
 #[cfg(test)]
 mod tests {
+    use world::model::pack_normal;
     use world::skin::{Corner, Shape};
 
     use super::*;
@@ -321,6 +498,116 @@ mod tests {
         }
         skin.parts.push(Part { material: 0, first: 0, count: skin.indices.len() as u32 });
         skin
+    }
+
+    /// Puts another model beside one, so many times as large.
+    fn beside(all: &mut Skin, other: &Skin, size: f32, at: Vec3) {
+        let first = all.corners.len() as u32;
+        let place = |p: [f32; 3]| (Vec3::from(p) * size + at).to_array();
+        all.corners.extend(other.corners.iter().map(|own| Corner { position: place(own.position), ..*own }));
+        all.female.extend(other.female.iter().map(|own| Shape { position: place(own.position), ..*own }));
+        all.young.extend(other.young.iter().map(|own| Shape { position: place(own.position), ..*own }));
+        all.indices.extend(other.indices.iter().map(|i| i + first));
+        all.parts = vec![Part { material: 0, first: 0, count: all.indices.len() as u32 }];
+    }
+
+    /// How many triangles of a part lie within 2 m of a place.
+    fn near(skin: &Skin, part: &Part, place: Vec3) -> usize {
+        let all = skin.indices[part.first as usize..][..part.count as usize].as_chunks::<3>().0;
+        all.iter().filter(|t| Vec3::from(skin.corners[t[0] as usize].position).distance(place) < 2.0).count()
+    }
+
+    /// Wings and heads are far from the middle of a dragon, and were gone first.
+    #[test]
+    fn it_does_not_matter_where_something_is() {
+        let (ball, far) = (ball(32, 16), Vec3::new(40.0, 0.0, 0.0));
+        let mut skin = Skin::default();
+        beside(&mut skin, &ball, 1.0, Vec3::ZERO);
+        beside(&mut skin, &ball, 1.0, far);
+        add(&mut skin, &[400], 0.0, &[]);
+        let [here, there] = [Vec3::ZERO, far].map(|place| near(&skin, &skin.parts[1], place));
+        assert!(here.abs_diff(there) < 40, "{here} and {there}");
+    }
+
+    /// Horns that nobody can see far away must not take the triangles of what everybody sees.
+    #[test]
+    fn small_things_go_as_a_whole() {
+        let mut skin = Skin::default();
+        beside(&mut skin, &ball(32, 16), 1.0, Vec3::ZERO);
+        let tiny = ball(4, 3);
+        for i in 0..100 {
+            beside(&mut skin, &tiny, 0.01, Vec3::new(10.0 + i as f32, 0.0, 0.0));
+        }
+        add(&mut skin, &[200], 0.0, &[]);
+        let all = skin.parts[1].count as usize / 3;
+        let large = near(&skin, &skin.parts[1], Vec3::ZERO);
+        assert!(large > 150 && all <= 200, "{large} of {all}");
+    }
+
+    /// The thin rim of a plate looks sideways. Its large sides must not end in it, or they are lit as if they did too.
+    #[test]
+    fn a_plate_is_not_lit_like_its_rim() {
+        const AROUND: u32 = 48;
+        // Over the plate to its edge, around the rim, and back below.
+        let over = (1..=10).map(|i| (i as f32 * 0.1, 0.005, Vec3::Y));
+        let line: Vec<(f32, f32, Vec3)> =
+            over.clone().chain([(1.005, 0.0, Vec3::X)]).chain(over.rev().map(|(far, high, _)| (far, -high, Vec3::NEG_Y))).collect();
+        let mut skin = Skin::default();
+        for i in 0..AROUND {
+            let turn = glam::Quat::from_rotation_y(i as f32 / AROUND as f32 * std::f32::consts::TAU);
+            for &(far, high, normal) in &line {
+                let (position, normal) = ((turn * Vec3::new(far, high, 0.0)).to_array(), pack_normal(turn * normal));
+                skin.corners.push(Corner { position, normal, ..Default::default() });
+                skin.female.push(Shape { position, normal });
+                skin.young.push(Shape { position, normal });
+            }
+        }
+        let wide = line.len() as u32;
+        for i in 0..AROUND {
+            let (here, next) = (i * wide, (i + 1) % AROUND * wide);
+            for x in 0..wide - 1 {
+                skin.indices.extend([here + x, here + x + 1, next + x, here + x + 1, next + x + 1, next + x]);
+            }
+        }
+        skin.parts.push(Part { material: 0, first: 0, count: skin.indices.len() as u32 });
+        add(&mut skin, &[36], 0.0, &[]);
+        let (mut whole, mut fits) = (0.0, 0.0);
+        for t in skin.indices[skin.parts[1].first as usize..].as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| Vec3::from(skin.corners[i as usize].position));
+            let face = (b - a).cross(c - a);
+            let normals: Vec3 = t.iter().map(|&i| unpack_normal(skin.corners[i as usize].normal)).sum();
+            whole += face.length();
+            fits += face.dot(normals / 3.0).abs();
+        }
+        // Without `turned` it is 0.63.
+        assert!(fits / whole > 0.7, "{}", fits / whole);
+    }
+
+    /// These are the files that the game loads, so this also finds old ones.
+    #[test]
+    fn dragons_and_sheep_keep_their_parts_far_away() {
+        for name in ["dragon", "sheep"] {
+            let skin = Skin::load(format!("../../assets/models/{name}.skin")).unwrap();
+            let size = |part: &Part| -> f32 {
+                let all = skin.indices[part.first as usize..][..part.count as usize].as_chunks::<3>().0;
+                let of = |t: &[u32; 3]| {
+                    let [a, b, c] = t.map(|i| Vec3::from(skin.corners[i as usize].position));
+                    (b - a).cross(c - a).length()
+                };
+                all.iter().map(of).sum()
+            };
+            let mut levels = skin.parts.chunks(skin.materials.len());
+            let full = levels.next().unwrap();
+            for (i, level) in levels.enumerate() {
+                for (whole, part) in full.iter().zip(level) {
+                    let share = size(part) / size(whole);
+                    // Horns and eyes are small, and partly hidden, so many of them may go.
+                    let file = &skin.materials[whole.material as usize].male.color;
+                    let least = if file.contains("hard") || file.contains("eye") { 0.3 } else { 0.7 };
+                    assert!(share > least, "{name}, shape {}: {share:.2} of material {} is left", i + 1, whole.material);
+                }
+            }
+        }
     }
 
     #[test]

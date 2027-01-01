@@ -40,14 +40,17 @@ pub const SKIN: [Option<wgpu::VertexBufferLayout>; 2] = [
 ];
 /// So many are drawn of each kind. A server has up to 128 dragons, and the lookout has some of its own.
 const MOST: usize = 160;
-/// How far most of the surface of each simpler shape of a model is off, in metres.
-pub const DRAGON_OFF: [f32; 4] = [0.018, 0.048, 0.10, 0.18];
+/// How far each simpler shape of a model looks off, in metres. That is about five times as far as `tools dragon` and
+/// `tools sheep` say that most of its surface is, because light shows more than an outline does.
+pub const DRAGON_OFF: [f32; 4] = [0.008, 0.020, 0.045, 0.11];
 pub const SHEEP_OFF: [f32; 3] = [0.010, 0.025, 0.069];
 /// These are a third of that off, but the thin legs and antlers of deer show it as much as a fleece does.
 pub const DEER_OFF: [f32; 3] = [0.010, 0.025, 0.069];
 pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
 /// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
 const PIXELS: [f32; 2] = [0.62, 0.68];
+/// In a shadow map it may be so many times more, because only the outline counts there.
+const IN_SHADOW: f32 = 5.0;
 /// So many dragons can have a shape of their own at the same time, first and at most. A shape takes about a megabyte.
 const SHAPES: [usize; 2] = [8, 128];
 /// A body without a shape of its own.
@@ -376,7 +379,8 @@ impl Animals {
                     continue;
                 }
                 let before = old.map_or(0, |old| old.levels[i]);
-                let fits = |(level, off): &(u8, &f32)| **off * size * metre < PIXELS[usize::from(*level <= before)];
+                let most = if i == 0 { 1.0 } else { IN_SHADOW };
+                let fits = |(level, off): &(u8, &f32)| **off * size * metre < most * PIXELS[usize::from(*level <= before)];
                 let level = (1..).zip(self.off).take(self.levels.len() - 1).take_while(fits).last().map_or(0, |(level, _)| level);
                 levels[i] = level;
                 wanted[i].push((animal.female && self.usual.is_none(), level, place as u32));
