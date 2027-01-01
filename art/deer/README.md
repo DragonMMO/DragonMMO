@@ -23,7 +23,7 @@ Only this text is in Git. `cargo run --release -p tools -- fetch deer` gets the 
 A contributor made it for this project with AI tools: they worked out the idea with ChatGPT, Meshy (with a paid plan) made mesh, textures and skeleton, and ChatGPT helped to make the simpler levels in Blender.
 
 - **Our other models come from scripts** that Opus 5.6 writes, see [Style](../../docs/8-style.md#models). This one doesn't, so nobody can make it again from this folder. Changes go into the `.blend` file.
-- **Before it is published**, the contributor has to confirm that they have the rights to give it away under the [MIT licence](../../LICENSE). Their notes leave that open.
+- **The contributor agreed**, before it was published, that it is given away under the [MIT licence](../../LICENSE).
 
 ## Notes
 
