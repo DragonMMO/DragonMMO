@@ -73,11 +73,17 @@ fn in_jet(first: u32, luck: vec3f, more: vec3f, age: f32) -> vec4f {
     return vec4f(mix(a.at, b.at, t) + (side * cos(turn) + cross(along, side) * sin(turn)) * out + flutter + sinks, there);
 }
 
+// The least half width of a spark in pixels. It fades to its sides, so what shines is about half of that. With less, one
+// that flies at a slant would hit some pixels and miss others, and look like a string of beads.
+const LEAST_WIDE: f32 = 1.25;
+
 /// A thin quad from one place to another, and never thinner than a pixel, but darker instead.
 fn streak(corner: u32, now: vec3f, before: vec3f, size: f32, light: vec3f) -> Seen {
     let far = length(now);
     // One that passes close to the eye is out of focus, and neither a beam nor a line across the whole picture.
-    let wide = max(min(size, 0.0035 * far), 0.7 * far / g.focal);
+    let pixel = far / g.focal;
+    let own = max(min(size, 0.0035 * far), 0.7 * pixel);
+    let wide = max(own, LEAST_WIDE * pixel);
     let flew = now - before;
     let then = now - flew * min(1.0, 0.07 * far / max(length(flew), 1e-4));
     let along = now - then + vec3f(0.0, 1e-4, 0.0);
@@ -86,7 +92,7 @@ fn streak(corner: u32, now: vec3f, before: vec3f, size: f32, light: vec3f) -> Se
     let turned = ahead * sign(dot(ahead, along) + 1e-9);
     let i = vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
     let p = select(then - turned, now + turned, i.y > 0.0) + side * i.x;
-    return Seen(g.clip * vec4f(p, 1.0), i, light * square(min(size / wide, 1.0)) * smoothstep(0.25, 1.3, far));
+    return Seen(g.clip * vec4f(p, 1.0), i, light * square(min(size / own, 1.0)) * own / wide * smoothstep(0.25, 1.3, far));
 }
 
 fn of_jet(corner: u32, which: u32) -> Seen {
