@@ -13,6 +13,7 @@ use world::noise::{hash, unit};
 use world::texture::{Format, Packed, versions};
 
 use crate::gpu::{Gpu, Texture};
+use crate::simpler::simpler;
 
 /// Entries of `pictures` in the shaders.
 pub const PICTURES: u32 = 64;
@@ -132,17 +133,17 @@ pub const FACE_SIDE: u32 = 192;
 
 /// One mesh while it is made: corners with their material, and triangles.
 #[derive(Clone, Default)]
-struct Shape {
-    corners: Vec<Loose>,
-    triangles: Vec<[u32; 3]>,
+pub struct Shape {
+    pub corners: Vec<Loose>,
+    pub triangles: Vec<[u32; 3]>,
 }
 
 #[derive(Clone, Copy)]
-struct Loose {
-    position: Vec3,
-    normal: Vec3,
-    uv: Vec2,
-    material: u32,
+pub struct Loose {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub uv: Vec2,
+    pub material: u32,
 }
 
 /// A model with all levels that the game draws, finest first.
@@ -444,6 +445,9 @@ fn point_twigs(shape: &mut Shape, materials: &[world::model::Material]) {
     }
 }
 
+/// Triangles of a rock that is hardly larger than a pixel.
+const LEAST_ROCK: usize = 12;
+
 /// How much light needles and broad leaves let through. `nature.wgsl` tells them apart by it.
 const NEEDLES: f32 = 0.25;
 const LEAVES: f32 = 0.51;
@@ -470,7 +474,11 @@ fn prepare(model: Model, name: &str, sort: Option<Sort>, most: usize) -> Ready {
             let seed = hash(i as i32, name.len() as i32, 77);
             let finest = shapes[0].triangles.len();
             match sort {
-                Some(Sort::Rock | Sort::Cliff) => {}
+                // Thousands of pieces of cliff are in sight, and most of them are only a few pixels large.
+                Some(Sort::Rock | Sort::Cliff) => {
+                    let more = simpler(shapes.last().expect("a model has levels"), LEAST_ROCK);
+                    shapes.extend(more);
+                }
                 // Pictures take over from the coarsest mesh, which would look like cut paper.
                 Some(_) => {
                     shapes.retain(|shape| shape.triangles.len() > 2500 || shape.triangles.len() * 4 > finest);

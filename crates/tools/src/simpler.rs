@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use glam::{DMat3, DVec3, Vec3};
+use render::simpler::Planes;
 use world::model::unpack_normal;
 use world::skin::{Part, Skin};
 
@@ -31,34 +32,6 @@ pub fn add(skin: &mut Skin, levels: &[usize], bends: f64, forms: &[Vec<Vec3>]) {
             skin.indices.extend(own.filter_map(|(triangle, _)| *triangle).flatten());
             skin.parts.push(Part { material, first, count: skin.indices.len() as u32 - first });
         }
-    }
-}
-
-/// How far a point is from many planes, squared and weighted by their triangles.
-#[derive(Clone, Copy)]
-struct Planes {
-    a: DMat3,
-    b: DVec3,
-    c: f64,
-}
-
-impl Planes {
-    /// The default of a matrix is not this. With that, edges cost more the farther they were from the middle of the
-    /// model, and dragons had neither wings nor heads far away.
-    const NONE: Self = Self { a: DMat3::ZERO, b: DVec3::ZERO, c: 0.0 };
-
-    fn new(normal: DVec3, on: DVec3, weight: f64) -> Self {
-        let d = -normal.dot(on);
-        let a = DMat3::from_cols(normal * normal.x, normal * normal.y, normal * normal.z);
-        Self { a: a * weight, b: normal * (d * weight), c: d * d * weight }
-    }
-
-    fn add(&mut self, other: &Self) {
-        (self.a, self.b, self.c) = (self.a + other.a, self.b + other.b, self.c + other.c);
-    }
-
-    fn far(&self, p: DVec3) -> f64 {
-        p.dot(self.a * p) + 2.0 * self.b.dot(p) + self.c
     }
 }
 
@@ -299,7 +272,7 @@ impl Mesh {
 
     /// The triangles that count for a place.
     fn weight(&self, place: u32) -> f64 {
-        self.of(&self.planes, place).iter().map(|planes| planes.a.x_axis.x + planes.a.y_axis.y + planes.a.z_axis.z).sum()
+        self.of(&self.planes, place).iter().map(Planes::weight).sum()
     }
 
     /// The corners that `from` has now and those of `to` that take their place, if the edge between them can shrink

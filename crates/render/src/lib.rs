@@ -17,6 +17,7 @@ mod nature;
 mod pace;
 mod rings;
 mod shader;
+pub mod simpler;
 mod sky;
 pub mod smaller;
 mod solids;

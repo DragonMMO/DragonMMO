@@ -307,6 +307,7 @@ Side: **client**
 | [pace.rs](crates/render/src/pace.rs) | src | Keeps the frame rate steady: when the card needs too long, fewer pixels are drawn, and with them fewer triangles, because detail follows the pixels. |
 | [rings.rs](crates/render/src/rings.rs) | src | Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks or the nose of a trout. |
 | [shader.rs](crates/render/src/shader.rs) | src | Loads shaders and builds pipelines. The layout of a pass is read from its shader, so bindings are written down once. |
+| [simpler.rs](crates/render/src/simpler.rs) | src | Simpler forms of rocks, for what is far away. Corners move into their neighbours, always where that changes the form least. |
 | [sky.rs](crates/render/src/sky.rs) | src | Where sun and moon stand, and how much of their light gets through the air. The same air is in `sky.wgsl`. |
 | [smaller.rs](crates/render/src/smaller.rs) | src | Smaller versions of pictures and maps, for what is far away. |
 | [solids.rs](crates/render/src/solids.rs) | src | Meshes that are made when the game starts: the cave and the rock blocks. |

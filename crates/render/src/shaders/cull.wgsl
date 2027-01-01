@@ -171,7 +171,8 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
         let picture = saturate((past - begin_picture) / (1.0 - begin_picture));
         // Over at least so many metres, but never before this level is there alone.
         let long = square(max(1.0 - FADE * sqrt(much) / max(far, 0.5), 0.0));
-        let begin = min(max(min(select(BEGIN, BEGIN_SMALL, range.plants == 1u), long), start), 0.95);
+        let soon = select(select(BEGIN_ROCK, BEGIN, tree), BEGIN_SMALL, range.plants == 1u);
+        let begin = min(max(min(soon, long), start), 0.95);
         let next = saturate((much - begin) / (1.0 - begin));
         // The smallest things thin out before they are gone.
         let all = saturate((size / view.smallest - 1.0) * 2.0) * there;
@@ -193,6 +194,8 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
 // Small plants are close, where a second of flight changes a lot.
 const BEGIN: f32 = 0.7;
 const BEGIN_SMALL: f32 = 0.25;
+// Rocks have many levels, and thousands of them are in the picture. Both levels are drawn while they change.
+const BEGIN_ROCK: f32 = 0.9;
 const BEGIN_PICTURE: f32 = 0.84;
 // Metres that a change takes at least: a quarter of a second of fast flight.
 const FADE: f32 = 10.0;

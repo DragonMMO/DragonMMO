@@ -1285,6 +1285,7 @@ kbd { font: .8rem var(--code); border: 1px solid var(--line); border-radius: 3px
 {"path":"crates/render/src/pace.rs","side":"client","help":"Keeps the frame rate steady: when the card needs too long, fewer pixels are drawn, and with them fewer triangles, because detail follows the pixels."},
 {"path":"crates/render/src/rings.rs","side":"client","help":"Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks or the nose of a trout."},
 {"path":"crates/render/src/shader.rs","side":"client","help":"Loads shaders and builds pipelines. The layout of a pass is read from its shader, so bindings are written down once."},
+{"path":"crates/render/src/simpler.rs","side":"client","help":"Simpler forms of rocks, for what is far away. Corners move into their neighbours, always where that changes the form least."},
 {"path":"crates/render/src/sky.rs","side":"client","help":"Where sun and moon stand, and how much of their light gets through the air. The same air is in `sky.wgsl`."},
 {"path":"crates/render/src/smaller.rs","side":"client","help":"Smaller versions of pictures and maps, for what is far away."},
 {"path":"crates/render/src/solids.rs","side":"client","help":"Meshes that are made when the game starts: the cave and the rock blocks."},
