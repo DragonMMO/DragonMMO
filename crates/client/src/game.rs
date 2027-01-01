@@ -3,12 +3,14 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use defs::{Definitions, FireBreath, Fireball, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
 use flight::strike::Piece;
 use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
+use looks::{Catalogue, Dress, Wardrobe};
 use protocol::fireball::Struck;
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
@@ -89,6 +91,8 @@ pub struct Game {
     bites: bool,
     swipes: bool,
     rig: Rig,
+    /// The shapes and colours of dragons that are to be seen.
+    wardrobe: Wardrobe,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
     sheep: rig::sheep::Rigs,
@@ -143,8 +147,8 @@ impl<'a> Throws<'a> {
 
 /// As the renderer wants it.
 fn drawn(shown: Shown) -> render::Animal {
-    let Shown { id, at, young, female, toasted, bones } = shown;
-    render::Animal { id, at, young, female, toasted, bones }
+    let Shown { id, at, young, female, dress, toasted, bones } = shown;
+    render::Animal { id, at, young, female, dress, toasted, bones }
 }
 
 /// The same for what flies up from a hit.
@@ -187,11 +191,15 @@ impl Game {
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let family = family(&defs, &island);
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
+        let skin = Skin::load(assets.join("models/dragon.skin"))?;
+        let rig = Rig::new(&skin.bones).map_err(std::io::Error::other)?;
+        let wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs)).map_err(std::io::Error::other)?;
         let sheep = rig::sheep::Rigs::load(&assets.join("models"))?;
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
+        // Each new world has other dragons in it.
+        simulation.seed(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64));
         let new = simulation.snapshot();
         let mut game = Self {
             defs: client,
@@ -230,6 +238,7 @@ impl Game {
             bites: false,
             swipes: false,
             rig,
+            wardrobe,
             shown: HashMap::new(),
             sheep,
             flocks: HashMap::new(),
@@ -434,17 +443,20 @@ impl Game {
         let mut all: Vec<_> = shown.dragons.iter().map(own).collect();
         let (rig, sounds) = (&self.rig, &self.sounds);
         // No dragon needs to know how another one moves.
-        let bones = |(dragon, own): (&protocol::Dragon, &mut (Anatomy, Motion))| {
+        let looks: Vec<_> = shown.dragons.iter().zip(&all).map(|(dragon, own)| (dragon.look, own.0.young())).collect();
+        let dresses = self.wardrobe.dress(&looks);
+        let bones = |((dragon, dress), own): ((&protocol::Dragon, &Arc<Dress>), &mut (Anatomy, Motion))| {
             // The mouth points to where fire goes. While a ball grows in it, it does so long before that one is large.
             let (breath, hurls) = (dragon.breath, dragon.fight.hurls);
             own.1.call(sounds.mouth(dragon.id, shown.time).max(breath.length()).max(hurls.length()));
             own.1.breathe(if hurls == Vec3::ZERO { breath } else { hurls.normalize() * smoothstep(0.0, 0.12, hurls.length()) });
             let before = own.1.breathing().0;
-            let bones = rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
+            let bones = rig.bones(&own.0, &dress.figure, &dragon.pose, &mut own.1, seconds);
             let young = own.0.young();
-            (render::Animal { id: dragon.id.0, at: dragon.pose.position, young, female: false, toasted: 0.0, bones }, before)
+            let (id, at, dress) = (dragon.id.0, dragon.pose.position, Some(dress.clone()));
+            (render::Animal { id, at, young, female: false, dress, toasted: 0.0, bones }, before)
         };
-        let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&mut all).with_min_len(4).map(bones).unzip();
+        let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&dresses).zip(&mut all).with_min_len(4).map(bones).unzip();
         for ((dragon, own), before) in shown.dragons.iter().zip(&all).zip(before) {
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
         }
@@ -466,7 +478,7 @@ impl Game {
         for (dragon, own) in shown.dragons.iter().zip(drawn) {
             let much = self.gusts.tears(dragon, shown.time);
             let Some((anatomy, _)) = self.shown.get(&dragon.id).filter(|_| much > 0.0 || self.trails.spins(own.id)) else { continue };
-            for (tip, thread) in self.rig.tips(anatomy, &own.bones).into_iter().enumerate() {
+            for (tip, thread) in self.rig.tips(anatomy, own.figure(), &own.bones).into_iter().enumerate() {
                 let [much, wide] = [much * thread.much, thread.wide * anatomy.size];
                 self.trails.leave((own.id, tip as u8), own.at + thread.at.as_dvec3(), much, wide, shown.time);
             }
@@ -475,7 +487,7 @@ impl Game {
 
     /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
     pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Animal> {
-        self.family.show(&self.rig, eye, seconds).into_iter().map(drawn)
+        self.family.show(&self.rig, &mut self.wardrobe, eye, seconds).into_iter().map(drawn)
     }
 
     /// The sheep and the deer that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
@@ -490,7 +502,7 @@ impl Game {
             let held = sheep.loose.and_then(|loose| loose.held).and_then(|(by, limb)| {
                 let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
                 let anatomy = &self.shown.get(&by)?.0;
-                Some(self.rig.held(anatomy, &own.bones, &dragon.pose, limb))
+                Some(self.rig.held(anatomy, own.figure(), &own.bones, &dragon.pose, limb))
             });
             drawn(self.sheep.of(sheep.kind).show(sheep, motion, seconds, held, |p| island.floor(p)))
         };
@@ -534,7 +546,7 @@ impl Game {
     /// See [`rig::scorch::apart`].
     fn apart(&self, dragon: &protocol::Dragon, own: &render::Animal) -> Option<[Vec3; flight::hide::PIECES]> {
         let (anatomy, _) = self.shown.get(&dragon.id)?;
-        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, &own.bones)))
+        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, own.figure(), &own.bones)))
     }
 
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
@@ -542,7 +554,7 @@ impl Game {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
+            let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
             let mut drops = self.jets.shown(&self.fire, dragon, before, mouth);
             self.settle(&mut drops, shown, drawn);
             (!drops.is_empty()).then(|| render::Fire {
@@ -563,7 +575,7 @@ impl Game {
         let burning = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let skin = self.scorched.of(dragon.id)?;
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let limbs = self.rig.limbs(anatomy, &own.bones);
+            let limbs = self.rig.limbs(anatomy, own.figure(), &own.bones);
             let pieces = limbs.iter().zip(skin.heat).map(|(limb, heat)| render::Hot { ends: limb.ends, radius: limb.radius, heat });
             Some(render::Blaze {
                 id: own.id,
@@ -612,7 +624,7 @@ impl Game {
         // Metres from where the simulation has the mouth of a dragon to where it is drawn.
         let mut lips = |dragon: &protocol::Dragon, own: &render::Animal| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
+            let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
             let hurls = dragon.fight.hurls;
             if hurls != Vec3::ZERO {
                 all.push(render::Ball {
@@ -644,6 +656,7 @@ impl Game {
         self.family = family(&defs, &self.scene.island);
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
         self.sounds.tune(defs.fire_breath.opens_at);
+        self.wardrobe.tune(Catalogue::new(&defs));
         self.simulation.tune(defs.clone());
         self.numbers = defs;
     }

@@ -390,6 +390,30 @@ GAME = {
         lambda c: c.set("System_Live", uses=["dragon:Diet", "dragon:BalanceTarget"]),
         "uses BalanceTarget, which is not a definition that the simulation gets",
     ),
+    "a style beyond its trait": Case(
+        lambda c: c.edit("ontology/data/dragon/styles.jsonld", '"trait": "Girth", "valueFrom": -', '"trait": "Girth", "valueFrom": -9'),
+        "sets Girth to -9",
+        "check_styles",
+    ),
+    "a style that sets something twice": Case(
+        lambda c: c.edit("ontology/data/dragon/styles.jsonld", '{"trait": "Chest"', '{"trait": "Girth"'),
+        "sets Girth twice",
+        "check_styles",
+    ),
+    "styles that chance never takes": Case(
+        lambda c: c.set("StyleGroup_Layout", styles=[{"styleName": "any", "often": 0.0}]),
+        "has no style that chance could take",
+        "check_styles",
+    ),
+    "a trait out of order": Case(lambda c: c.set("Trait_Girth", traitUsual=5.0), "between its least and its most", "TraitOrderRule"),
+    "a system that looks at looks": Case(
+        lambda c: (
+            c.edit("ontology/data/systems.jsonld", '"dragon:Body"', '"dragon:Appearance"'),
+            c.edit("ontology/schema/state.ttl", 'dragon:usedBesides "A new dragon gets it', 'dragon:planned "A new dragon gets it'),
+        ),
+        "but a look is only a look",
+        "check_looks_are_only_looks",
+    ),
     "a target that nothing can meet": Case(
         lambda c: c.set("BalanceTarget_RegrowMinutes", least=30.0), "The least that is right is at most the most", "TargetRangeRule"
     ),

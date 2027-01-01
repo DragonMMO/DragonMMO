@@ -4,7 +4,6 @@ use dragon_core::glam::{Mat3, Quat, Vec3, Vec3A};
 use dragon_core::{lerp, smoothstep};
 use flight::anatomy::{Anatomy, ROOT};
 use flight::legs::tucked;
-use world::skin::Bone;
 
 use crate::{Body, Placed, Spring, airborne};
 
@@ -45,8 +44,6 @@ pub struct Leg {
     toes: [[usize; 2]; 5],
     /// The middle of the paw on the ground, at rest.
     paw: Vec3A,
-    /// From the line between hip and ankle to the knee, at rest.
-    knee: Vec3A,
 }
 
 /// The heading of a turn around the vertical.
@@ -75,21 +72,18 @@ fn near(turn: Quat) -> Quat {
 }
 
 impl Leg {
-    pub fn new(bones: &[Bone], leg: usize, find: &impl Fn(&str) -> Result<usize, String>) -> Result<Self, String> {
+    pub fn new(leg: usize, find: &impl Fn(&str) -> Result<usize, String>) -> Result<Self, String> {
         let letter = ["R", "L"][leg % 2];
         let (names, short) = if leg < 2 { (FRONT, 'f') } else { (BACK, 'h') };
         let named = |name: &str| if name == "pelvis" { find(name) } else { find(&format!("{name}.{letter}")) };
         let toe = |name: &str| Ok::<_, String>([named(&format!("{short}_{name}_a"))?, named(&format!("{short}_{name}_b"))?]);
         let own = [named(names[0])?, named(names[1])?, named(names[2])?, named(names[3])?];
-        let [_, hip, knee, ankle] = own.map(|bone| Vec3A::from(bones[bone].at));
-        let line = (ankle - hip).normalize();
         let model = Anatomy::new(flight::anatomy::MODEL);
         Ok(Self {
             leg,
             bones: own,
             toes: [toe(TOES[0])?, toe(TOES[1])?, toe(TOES[2])?, toe(TOES[3])?, toe(TOES[4])?],
             paw: model.feet[leg] + ROOT,
-            knee: (knee - hip) - line * (knee - hip).dot(line),
         })
     }
 
@@ -98,7 +92,18 @@ impl Leg {
         (self.bones[3], self.paw)
     }
 
-    pub fn place(&self, rest: &[Vec3A], body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
+    pub fn hip(&self) -> usize {
+        self.bones[1]
+    }
+
+    /// All bones that hang on the hip.
+    pub fn below(&self) -> impl Iterator<Item = usize> + '_ {
+        self.bones[2..].iter().chain(self.toes.as_flattened()).copied()
+    }
+
+    /// `model` is where the bones of the model start at rest, and `rest` where those of this dragon do, with the hips in the
+    /// same place.
+    pub fn place(&self, model: &[Vec3A], rest: &[Vec3A], body: &Body, motion: &mut Motion, placed: &mut [Placed]) {
         let (anatomy, seconds) = (body.anatomy, body.seconds);
         let size = anatomy.size;
         let step = body.pose.feet[self.leg];
@@ -107,6 +112,10 @@ impl Leg {
         let of = Anatomy::leg_body(self.leg);
         let turn = body.turn(of);
         let [blade, hip, knee, ankle] = self.bones.map(|bone| rest[bone]);
+        let sole = self.paw + ankle - model[self.bones[3]];
+        // From the line between hip and ankle to the knee.
+        let old = (ankle - hip).normalize();
+        let bent = (knee - hip) - old * (knee - hip).dot(old);
         let quick = 1.0 / anatomy.pace;
         let ease = |pace: f32| if motion.started { 1.0 - (-pace * quick * seconds).exp() } else { 1.0 };
 
@@ -128,7 +137,7 @@ impl Leg {
         let base = if swings > 0.0 { base.slerp(strikes(paw - start, step.up.into()), smoothstep(0.0, 1.0, swings)) } else { base };
         let ahead = |line: Vec3A| (-line.z).atan2(-line.y);
         let away = turn.inverse() * (paw - start) / size;
-        let swing = (ahead(away) - ahead(self.paw - hip) + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        let swing = (ahead(away) - ahead(sole - hip) + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
 
         // The heel lifts when the body has passed the paw, and the paw hangs down while it is in the air.
         let [tuck, reach] = [0.0, 1.0].map(|out| tucked(anatomy, self.leg, out) / size);
@@ -137,7 +146,7 @@ impl Leg {
         let grip = if front { body.pose.grip[self.leg].clamp(-1.0, 1.0) } else { 0.0 };
         let which = usize::from(grip > 0.0);
         let hanging = lerp(lerp(rolled, reaching, out), GRIPS[which], grip.abs());
-        let high = ((away.length() / (self.paw - hip).length()) - 1.0).min(0.0);
+        let high = ((away.length() / (sole - hip).length()) - 1.0).min(0.0);
         let stepping = (0.10 - 1.5 * high - 0.35 * swing).clamp(-0.1, 0.95);
         let standing = (-0.55 * swing).clamp(-0.10, 0.85);
         let aim = lerp(hanging, lerp(stepping, standing, step.down), motion.stands);
@@ -158,7 +167,7 @@ impl Leg {
         }
 
         // From the ball of the paw to the ankle, as far as the leg can reach.
-        let ball = self.paw + Vec3A::Y * BALL;
+        let ball = sole + Vec3A::Y * BALL;
         let ball_at = paw + base * (Vec3A::Y * BALL * size);
         let heel = (ankle - ball) * size;
         let rolling = base * Quat::from_rotation_x(-roll);
@@ -180,12 +189,11 @@ impl Leg {
         let line = ankle_at - hip_at;
         let far = line.length().clamp(shortest * 0.5, (upper + lower) * 0.999);
         let way = line.normalize_or(Vec3A::NEG_Y);
-        let old = (ankle - hip).normalize();
-        let bends = Quat::from_rotation_arc((turn * old).into(), way.into()) * turn * self.knee;
+        let bends = Quat::from_rotation_arc((turn * old).into(), way.into()) * turn * bent;
         let bends = (bends - way * bends.dot(way)).normalize_or(Vec3A::Z);
         let along = (upper * upper + far * far - lower * lower) / (2.0 * far);
         let knee_at = hip_at + way * along + bends * (upper * upper - along * along).max(0.0).sqrt();
-        let (side, old_side) = (way.cross(bends), old.cross(self.knee));
+        let (side, old_side) = (way.cross(bends), old.cross(bent));
         let moved =
             |from: [Vec3A; 2], to: [Vec3A; 2]| (frame(to[1] - to[0], side) * frame(from[1] - from[0], old_side).inverse()).normalize();
         let turns = [moved([hip, knee], [hip_at, knee_at]), moved([knee, ankle], [knee_at, ankle_at]), paw_turn];

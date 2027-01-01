@@ -11,6 +11,7 @@ publish.workspace = true
 defs.workspace = true
 dragon_core.workspace = true
 flight.workspace = true
+looks.workspace = true
 protocol.workspace = true
 serde.workspace = true
 world.workspace = true

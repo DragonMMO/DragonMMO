@@ -148,6 +148,9 @@
     "beginsWatered": {
       "@type": "xsd:double"
     },
+    "beginsWith": {
+      "@type": "@id"
+    },
     "bellyHolds": {
       "@type": "xsd:double"
     },
@@ -1031,6 +1034,9 @@
     "hoverBrakes": {
       "@type": "xsd:double"
     },
+    "huesTurn": {
+      "@type": "xsd:double"
+    },
     "hungryBelow": {
       "@type": "xsd:double"
     },
@@ -1232,6 +1238,9 @@
     "mindSees": {
       "@type": "xsd:double"
     },
+    "mixes": {
+      "@type": "xsd:double"
+    },
     "moments": {
       "@type": "@id"
     },
@@ -1277,6 +1286,9 @@
     "noticeMetres": {
       "@type": "xsd:double"
     },
+    "often": {
+      "@type": "xsd:double"
+    },
     "onlyWith": {
       "@type": "@id"
     },
@@ -1297,6 +1309,9 @@
     },
     "overThrows": {
       "@type": "xsd:double"
+    },
+    "ownLook": {
+      "@type": "@id"
     },
     "pace": {
       "@type": "xsd:double"
@@ -1553,6 +1568,9 @@
     "sent": {
       "@type": "@id"
     },
+    "sets": {
+      "@type": "@id"
+    },
     "settlesQuickly": {
       "@type": "xsd:double"
     },
@@ -1742,6 +1760,9 @@
     "struggleSeconds": {
       "@type": "xsd:double"
     },
+    "styles": {
+      "@type": "@id"
+    },
     "sways": {
       "@type": "xsd:double"
     },
@@ -1892,6 +1913,24 @@
     "trailsInWind": {
       "@type": "xsd:double"
     },
+    "trait": {
+      "@type": "dragon:TraitName"
+    },
+    "traitLeast": {
+      "@type": "xsd:double"
+    },
+    "traitMost": {
+      "@type": "xsd:double"
+    },
+    "traitName": {
+      "@type": "dragon:TraitName"
+    },
+    "traitSpread": {
+      "@type": "xsd:double"
+    },
+    "traitUsual": {
+      "@type": "xsd:double"
+    },
     "treeCools": {
       "@type": "xsd:double"
     },
@@ -1954,6 +1993,12 @@
     },
     "uses": {
       "@type": "@id"
+    },
+    "valueFrom": {
+      "@type": "xsd:double"
+    },
+    "valueTo": {
+      "@type": "xsd:double"
     },
     "variants": {
       "@type": "xsd:integer"

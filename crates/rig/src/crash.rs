@@ -175,6 +175,7 @@ pub(crate) mod tests {
             water: 1.0,
             fight: Fight::default(),
             style: Style::Poses,
+            look: Default::default(),
         }
     }
 

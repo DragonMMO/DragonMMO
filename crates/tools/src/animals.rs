@@ -4,10 +4,14 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
+use defs::Definitions;
 use glam::{Quat, Vec3};
+use looks::body::Tailor;
+use looks::{Catalogue, Look, Trait};
+use serde::Deserialize;
 use serde_json::Value;
 use world::model::pack_normal;
-use world::skin::{Bone, Corner, Material, Part, Pictures, Shape, Skin};
+use world::skin::{Bone, Corner, Fields, Grain, Material, Move, Named, Part, Pictures, Piece, Shape, Skin, Varied};
 use world::texture::Format;
 
 use crate::blocks::{Picture, to_linear};
@@ -25,6 +29,8 @@ pub struct Animal {
     pub(crate) pupils: [f32; 2],
     /// How long the young one in the art is, compared with an adult.
     pub(crate) small: f32,
+    /// What makes one animal look different from the next, if there is something. It is a file in the art.
+    pub(crate) looks: Option<&'static str>,
     /// How many triangles to keep for each greater distance, and how much more to keep where it bends.
     pub(crate) levels: &'static [usize],
     pub(crate) bends: f64,
@@ -37,6 +43,7 @@ pub const DRAGON: Animal = Animal {
     pupils: [0.036, 0.090],
     // It weighs 5 of 1000 kg.
     small: 0.170_998,
+    looks: Some("DragonLooks.bin"),
     levels: &[40000, 16000, 6000, 2000],
     bends: 0.1,
 };
@@ -47,6 +54,7 @@ pub const SHEEP: Animal = Animal {
     materials: &[("", "", 1024)],
     pupils: [0.0; 2],
     small: rig::sheep::LAMB,
+    looks: None,
     levels: &[5000, 1500, 400],
     bends: 0.0,
 };
@@ -61,25 +69,49 @@ fn turned(p: Vec3) -> Vec3 {
     Vec3::new(-p.x, p.y, -p.z)
 }
 
-pub fn make(animal: &Animal, art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
+/// Without `pictures`, only the shape is new, which is much quicker.
+pub fn make(animal: &Animal, art: &Path, assets: &Path, pictures: bool) -> Result<(), Box<dyn Error>> {
     let art = art.join(animal.name);
     let read = |kind: (&str, &str)| skin(animal, &fs::read(art.join(kind.0).with_extension("glb"))?);
     let [male, female, young] = animal.kinds;
-    let (mut skin, female, young) = (read(male)?, read(female)?, read(young)?);
-    (skin.female, skin.young) = (shape(&skin, &female, 1.0)?, shape(&skin, &young, animal.small)?);
-    for ((bone, female), young) in skin.bones.iter_mut().zip(&female.bones).zip(&young.bones) {
+    let (mut skin, hers, small) = (read(male)?, read(female)?, read(young)?);
+    (skin.female, skin.young) = (shape(&skin, &hers, 1.0)?, shape(&skin, &small, animal.small)?);
+    for ((bone, female), young) in skin.bones.iter_mut().zip(&hers.bones).zip(&small.bones) {
         (bone.female, bone.young) = (female.at, young.at / animal.small);
     }
+    let mut forms = Vec::new();
+    if let Some(name) = animal.looks {
+        let known = skin.corners.len();
+        vary(&mut skin, &fs::read(art.join(name)).map_err(|error| format!("{name}: {error}. art/dragon/build/looks.py makes it"))?)?;
+        let coat = |(i, &(theirs, ours, _)): (usize, &(&str, &str, usize))| Fields {
+            kind: [1, 1, 2, 3, 4][i],
+            detail: [male.1, young.1].map(|kind| joined(&[kind, ours, "detail"])),
+            places: ["Where", "Fields", "Cells"].map(|what| {
+                let file = art.join(format!("textures/T_{}.png", joined(&[male.0, theirs, what])));
+                file.exists().then(|| joined(&[male.1, ours, &what.to_lowercase()]))
+            }),
+        };
+        skin.varied.as_mut().ok_or("it does not vary")?.coats = animal.materials.iter().enumerate().map(coat).collect();
+        forms = extremes(&skin, known, &Catalogue::new(&Definitions::read(&assets.join("data"))?))?;
+    }
     let triangles = skin.indices.len() / 3;
-    simpler::add(&mut skin, animal.levels, animal.bends);
+    simpler::add(&mut skin, animal.levels, animal.bends, &forms);
     let path = assets.join("models").join(animal.name).with_extension("skin");
     fs::write(&path, skin.to_bytes())?;
     println!("{}: {} bones, {} corners, {triangles} triangles", path.display(), skin.bones.len(), skin.corners.len());
     for level in skin.parts.chunks(skin.materials.len()).skip(1) {
         println!("  and {} from farther away", level.iter().map(|part| part.count / 3).sum::<u32>());
     }
+    if !pictures {
+        return Ok(());
+    }
     let textures = assets.join("textures");
     for ((theirs, ours, side), kind) in animal.materials.iter().flat_map(|material| animal.kinds.map(|kind| (*material, kind))) {
+        // Those that differ in their traits have the skin of a male, and no colours yet.
+        let varies = animal.looks.is_some();
+        if varies && kind == female {
+            continue;
+        }
         let picture = |what: &str, format: Format| -> Result<Option<Picture>, Box<dyn Error>> {
             let path = art.join(format!("textures/T_{}.png", joined(&[kind.0, theirs, what])));
             if path.exists() { Ok(Some(open(&path, side, format)?)) } else { Ok(None) }
@@ -93,7 +125,11 @@ pub fn make(animal: &Animal, art: &Path, assets: &Path) -> Result<(), Box<dyn Er
             }
         }
         for (what, picture, format) in [
-            ("color", picture("BaseColor", Format::Color)?, Format::Color),
+            ("color", if varies { None } else { picture("BaseColor", Format::Color)? }, Format::Color),
+            ("detail", picture("Detail", Format::Data)?, Format::Data),
+            ("where", picture("Where", Format::Data)?, Format::Data),
+            ("fields", picture("Fields", Format::Data)?, Format::Data),
+            ("cells", picture("Cells", Format::Data)?, Format::Data),
             ("normal", picture("Normal", Format::Normal)?, Format::Normal),
             ("surface", surface, Format::Data),
         ] {
@@ -105,6 +141,153 @@ pub fn make(animal: &Animal, art: &Path, assets: &Path) -> Result<(), Box<dyn Er
         }
     }
     Ok(())
+}
+
+/// The list at the start of the file with shapes. Arrays follow it: their name, kind of numbers, and how many there are.
+#[derive(Deserialize)]
+struct Listed {
+    corners: usize,
+    joints: Vec<String>,
+    pieces: Vec<Grown>,
+    shapes: Vec<ShapeName>,
+    arrays: Vec<(String, String, Vec<usize>)>,
+}
+
+#[derive(Deserialize)]
+struct ShapeName {
+    name: String,
+    young: f32,
+}
+
+#[derive(Deserialize)]
+struct Grown {
+    kind: String,
+    at: f32,
+    nth: u32,
+    mirror: bool,
+    seg: u32,
+    rings: u32,
+    aspect: f32,
+    side: Vec3,
+    sunk: f32,
+    under: [f32; 2],
+    male: Vec<[f32; 4]>,
+    female: Vec<[f32; 4]>,
+}
+
+/// Adds the shapes and pieces that `art/dragon/build/looks.py` made for a model.
+fn vary(skin: &mut Skin, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
+    let length = u32::from_le_bytes(bytes.get(..4).ok_or("too short")?.try_into()?) as usize;
+    let listed: Listed = serde_json::from_slice(bytes.get(4..4 + length).ok_or("too short")?)?;
+    if listed.corners != skin.corners.len() || !listed.joints.iter().eq(skin.bones.iter().map(|bone| &bone.name)) {
+        return Err("the shapes belong to another model. Run art/dragon/build/looks.py again".into());
+    }
+    let mut rest = &bytes[4 + length..];
+    let mut arrays = listed.arrays.iter();
+    // Every number has four bytes, or one.
+    let mut next = |name: &str| -> Result<Vec<u8>, Box<dyn Error>> {
+        let (own, kind, size) = arrays.next().ok_or("an array is missing")?;
+        let long = size.iter().product::<usize>() * if kind.ends_with('1') { 1 } else { 4 };
+        if own != name || rest.len() < long {
+            return Err(format!("{own} is where {name} should be").into());
+        }
+        let (own, more) = rest.split_at(long);
+        rest = more;
+        Ok(own.to_vec())
+    };
+    let vectors = |bytes: &[u8]| bytemuck::pod_collect_to_vec::<u8, [f32; 3]>(bytes);
+    let mut varied = Varied::default();
+    for &[corner, piece, ring, around] in &bytemuck::pod_collect_to_vec::<u8, [u32; 4]>(&next("grain")?) {
+        varied.grain.push(Grain { corner, piece: piece.try_into()?, ring: ring.try_into()?, around: around.try_into()? });
+    }
+    let (at, uv) = (vectors(&next("new_position")?), bytemuck::pod_collect_to_vec::<u8, [f32; 2]>(&next("new_uv")?));
+    let (bones, weights) = (next("new_bones")?, bytemuck::pod_collect_to_vec::<u8, [f32; 4]>(&next("new_weights")?));
+    let triangles: Vec<u32> = bytemuck::pod_collect_to_vec(&next("new_triangles")?);
+    // A hatchling has only a point there, as the others have, so it is where the skin of a hatchling is.
+    let skins = |p: Vec3, from: &[Corner]| {
+        let far = |(_, corner): &(usize, &Corner)| Vec3::from(corner.position).distance_squared(p);
+        from.iter().enumerate().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(0, |(i, _)| i)
+    };
+    let grown = skin.corners.len();
+    let mut last = (Vec3::NAN, 0);
+    for (((at, uv), bones), weights) in at.iter().zip(uv).zip(bones.as_chunks::<4>().0).zip(weights) {
+        let at = Vec3::from(*at);
+        if at != last.0 {
+            last = (at, skins(at, &skin.corners[..grown]));
+        }
+        let (normal, weights) = (skin.corners[last.1].normal, shares(&weights));
+        let bones = std::array::from_fn(|k| if weights[k] == 0 { 0 } else { bones[k] });
+        skin.corners.push(Corner { position: at.to_array(), normal, uv, bones, weights });
+        skin.female.push(skin.female[last.1]);
+        skin.young.push(skin.young[last.1]);
+    }
+    // They are of the same stuff as the horns.
+    let hard = skin.parts.iter().position(|part| skin.materials[part.material as usize].male.color.contains("hard")).ok_or("no horns")?;
+    let end = skin.parts[hard].first + skin.parts[hard].count;
+    skin.indices.splice(end as usize..end as usize, triangles.iter().copied());
+    skin.parts[hard].count += triangles.len() as u32;
+    skin.parts[hard + 1..].iter_mut().for_each(|part| part.first += triangles.len() as u32);
+    for ShapeName { name, young } in listed.shapes {
+        let corners: Vec<u32> = bytemuck::pod_collect_to_vec(&next("corners")?);
+        let first = varied.moves.len() as u32;
+        varied.moves.extend(corners.iter().zip(vectors(&next("moves")?)).map(|(&corner, by)| Move { corner, by }));
+        let mut all = |name: &str| Ok::<_, Box<dyn Error>>(vectors(&next(name)?).into_iter().map(Vec3::from).collect());
+        varied.shapes.push(Named { name, young, first, count: corners.len() as u32, joints: all("joints")?, anchors: all("anchors")? });
+    }
+    let piece = |own: Grown| {
+        let Grown { kind, at, nth, mirror, seg, rings, aspect, side, sunk, under, male, female } = own;
+        Piece { kind, at, nth, mirror, around: seg, rings, aspect, side, sunk, under, male, female }
+    };
+    varied.pieces = listed.pieces.into_iter().map(piece).collect();
+    skin.varied = Some(varied);
+    Ok(())
+}
+
+/// Dragons that have all there is, so that no simpler shape loses it.
+fn extremes(skin: &Skin, known: usize, catalogue: &Catalogue) -> Result<Vec<Vec<Vec3>>, Box<dyn Error>> {
+    use Trait::*;
+    let tailor = Tailor::new(skin)?;
+    let usual = tailor.points(&catalogue.values(&Look::default()), 0.0);
+    // Horns that a male doesn't have are inside its skin, so where exactly doesn't matter.
+    let far = usual.iter().zip(&skin.corners).take(known).map(|(own, corner)| Vec3::from(own.position).distance(corner.position.into()));
+    let mut far: Vec<f32> = far.collect();
+    far.sort_by(f32::total_cmp);
+    println!("the usual look is at most {:.4} m away from the model, and for 99 % {:.5} m", far[known - 1], far[known * 99 / 100]);
+    let spiky = [
+        CrestNeck,
+        CrestBack,
+        CrestTail,
+        SecondHorns,
+        SideHorns,
+        CheekHorns,
+        NoseHorn,
+        BrowSpikes,
+        JawSpikes,
+        ChinSpikes,
+        Mane,
+        ShoulderSpikes,
+        Scutes,
+        JointSpikes,
+        TailThorns,
+        TailBarb,
+    ];
+    let form = |most: &[Trait]| {
+        let mut look = Look::default();
+        most.iter().for_each(|&which| look.set(which, 210));
+        tailor.points(&catalogue.values(&look), 0.0).iter().map(|point| point.position.into()).collect()
+    };
+    Ok(vec![form(&spiky), form(&[WingLength, WingScallops, WingTears, TailClub, HornCurl, HornLength, Crown, NoseBump, Beak])])
+}
+
+/// Weights as bytes that add up to 255.
+fn shares(own: &[f32]) -> [u8; 4] {
+    let sum: f32 = own.iter().sum();
+    let mut shares: [u8; 4] = std::array::from_fn(|k| (own[k] / sum * 255.0).round() as u8);
+    // Rounding must not make it grow or shrink.
+    let left = 255 - shares.iter().map(|&share| i32::from(share)).sum::<i32>();
+    let most = (0..4).max_by_key(|&k| shares[k]).unwrap_or(0);
+    shares[most] = (i32::from(shares[most]) + left) as u8;
+    shares
 }
 
 fn open(path: &Path, side: usize, format: Format) -> Result<Picture, Box<dyn Error>> {
@@ -123,7 +306,7 @@ pub(crate) fn decode(bytes: &[u8], side: usize, format: Format) -> Result<Pictur
         let get = |i: usize| f32::from(pixel[if channels < 3 { 0 } else { i }]);
         let color = [get(0), get(1), get(2)];
         let [r, g, b] = if format == Format::Color { color.map(to_linear) } else { color };
-        [r, g, b, 255.0]
+        [r, g, b, if channels == 4 && format == Format::Data { get(3) } else { 255.0 }]
     });
     let mut picture = Picture { width: about.width as usize, height: about.height as usize, pixels: pixels.collect() };
     while picture.width > side {
@@ -309,13 +492,7 @@ pub(crate) fn skin(animal: &Animal, bytes: &[u8]) -> Result<Skin, Box<dyn Error>
         let base = skin.corners.len() as u32;
         for i in 0..positions.len() / 3 {
             let v = |from: &[f32]| turned(Vec3::from_slice(&from[i * 3..]));
-            let own = &weights[i * 4..i * 4 + 4];
-            let sum: f32 = own.iter().sum();
-            let mut shares: [u8; 4] = std::array::from_fn(|k| (own[k] / sum * 255.0).round() as u8);
-            // Rounding must not make it grow or shrink.
-            let left = 255 - shares.iter().map(|&share| i32::from(share)).sum::<i32>();
-            let most = (0..4).max_by_key(|&k| shares[k]).unwrap_or(0);
-            shares[most] = (i32::from(shares[most]) + left) as u8;
+            let shares = shares(&weights[i * 4..i * 4 + 4]);
             skin.corners.push(Corner {
                 position: v(&positions).to_array(),
                 normal: pack_normal(v(&normals)),

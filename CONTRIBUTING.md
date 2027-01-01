@@ -105,6 +105,7 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
+| N | Makes your dragon [look](docs/11-looks.md) like another one |
 | F2 | Low, Medium, High |
 | P | Free camera, to get to any place on the island |
 | [ and ], T and G | Age, and hour of the day |
@@ -122,6 +123,7 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `flowers` | Makes the models of flowers and tall grass, and their textures |
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
+| `looks <picture> <view> <look>...` | Draws dragons that [look different](docs/11-looks.md) side by side |
 | `dragon`, `sheep`, `deer`, `trout` | Turn `art/dragon`, `art/sheep`, `art/deer` and `art/trout` into the files that the game reads |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |

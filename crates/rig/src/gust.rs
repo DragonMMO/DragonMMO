@@ -14,8 +14,8 @@ use protocol::{Dragon, Mode};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::Rig;
 use crate::crash::{Puff, Stuff, stuff};
+use crate::{Figure, Rig};
 
 /// How much faster it is at least in the first tick of a dodge, in units. A gentle turn never does that.
 const JUMPS: f32 = 0.5;
@@ -48,8 +48,8 @@ pub struct Tip {
 
 impl Rig {
     /// Where the air tears at a dragon as [`Self::bones`] places it.
-    pub fn tips(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> Vec<Tip> {
-        let limbs = self.limbs(anatomy, bones);
+    pub fn tips(&self, anatomy: &Anatomy, figure: &Figure, bones: &[Affine3A]) -> Vec<Tip> {
+        let limbs = self.limbs(anatomy, figure, bones);
         // The hands are the outer half of each wing.
         let hands = [limbs[limbs.len() - 3], limbs[limbs.len() - 1]];
         let tips = hands.iter().flat_map(|hand| {

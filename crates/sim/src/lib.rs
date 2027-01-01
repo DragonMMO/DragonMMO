@@ -5,6 +5,7 @@
 //! `components.rs`, `schedule.rs` and `contracts.rs` are generated from it. How dragons move is the business of the
 //! `flight` crate.
 
+mod appearance;
 mod births;
 mod body;
 pub mod breath;
@@ -47,8 +48,8 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders, SheepEntity,
-    SheepIs, Stand, Swimmer, Thirst, Toasted,
+    Appearance, BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders,
+    SheepEntity, SheepIs, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
@@ -97,6 +98,7 @@ impl Simulation {
         world.insert_resource(Clock { tick: 0, hour: defs.weather.begins_at_hour.into() });
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
+        world.insert_resource(WorldSeed::default());
         world.insert_resource(Orders::default());
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
@@ -109,6 +111,11 @@ impl Simulation {
         sheep::settle(&mut simulation.world);
         trout::settle(&mut simulation.world);
         simulation
+    }
+
+    /// Gives this world its own luck. Dragons of another world look different.
+    pub fn seed(&mut self, seed: u64) {
+        self.world.insert_resource(WorldSeed { begins_with: seed });
     }
 
     /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.
@@ -152,7 +159,8 @@ impl Simulation {
         // Whoever is held shows the same as whoever holds it.
         let mut all = self.world.query::<(&Body, &Grip)>();
         let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&grappling, &body.dragon)).collect();
-        let mut all = self.world.query::<(&Id, Option<&Pilot>, &Body, &BreathReserve, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
+        let mut all =
+            self.world.query::<(&Id, Option<&Pilot>, (&Body, &Appearance), &BreathReserve, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
         let pose = |body: &Body, thirst: &Thirst| {
             let mut pose = body.dragon.pose();
             thirst.drink.show(&mut pose);
@@ -160,7 +168,7 @@ impl Simulation {
         };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, body, breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
+            .map(|(id, pilot, (body, appearance), breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: pose(body, thirst),
@@ -187,6 +195,7 @@ impl Simulation {
                     grip.shown(id.0, &holds, &grappling, &body.dragon),
                 ),
                 style: body.style,
+                look: appearance.look,
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);

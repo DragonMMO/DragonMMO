@@ -3,6 +3,13 @@
 use bevy_ecs::prelude::{Component, Resource, World};
 use serde::{Deserialize, Serialize};
 
+/// How one dragon looks. It stays the same however old the dragon gets.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Appearance {
+    /// All traits of it.
+    pub look: looks::Look,
+}
+
 /// What a dragon has left to breathe, and how it breathes now.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct BreathReserve {
@@ -297,12 +304,20 @@ pub(crate) struct Orders {
     pub sent: Vec<protocol::Order>,
 }
 
+/// What chance starts from in this world, so that another world has other dragons.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct WorldSeed {
+    /// Any number. The same one always gives the same dragons.
+    pub begins_with: u64,
+}
+
 /// Everything that a save keeps of it. One dragon.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct DragonEntity {
     pub id: crate::Id,
     pub intent: crate::components::Intent,
     pub body: crate::body::Body,
+    pub appearance: crate::components::Appearance,
     pub breath_reserve: crate::components::BreathReserve,
     pub jet: crate::breath::Jet,
     pub hunt: crate::components::Hunt,
@@ -322,6 +337,7 @@ impl DragonEntity {
             &crate::Id,
             &crate::components::Intent,
             &crate::body::Body,
+            &crate::components::Appearance,
             &crate::components::BreathReserve,
             &crate::breath::Jet,
             &crate::components::Hunt,
@@ -334,10 +350,11 @@ impl DragonEntity {
         )>();
         let mut all: Vec<_> = all
             .iter(world)
-            .map(|(id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival)| Self {
+            .map(|(id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival)| Self {
                 id: id.clone(),
                 intent: intent.clone(),
                 body: body.clone(),
+                appearance: appearance.clone(),
                 breath_reserve: breath_reserve.clone(),
                 jet: jet.clone(),
                 hunt: hunt.clone(),
@@ -354,8 +371,8 @@ impl DragonEntity {
     }
 
     pub fn spawn(self, world: &mut World) {
-        let Self { id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival } = self;
-        let mut new = world.spawn((id, intent, body, breath_reserve, jet, hunt, needs, thirst, fighter, grip));
+        let Self { id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival } = self;
+        let mut new = world.spawn((id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip));
         if let Some(pilot) = pilot {
             new.insert(pilot);
         }
@@ -445,6 +462,7 @@ pub(crate) struct SavedWorld {
     pub clock: crate::components::Clock,
     pub fireballs: crate::components::Fireballs,
     pub next_id: crate::components::NextId,
+    pub world_seed: crate::components::WorldSeed,
 }
 
 impl SavedWorld {
@@ -454,6 +472,7 @@ impl SavedWorld {
             clock: world.resource::<crate::components::Clock>().clone(),
             fireballs: world.resource::<crate::components::Fireballs>().clone(),
             next_id: world.resource::<crate::components::NextId>().clone(),
+            world_seed: world.resource::<crate::components::WorldSeed>().clone(),
         }
     }
 
@@ -462,8 +481,9 @@ impl SavedWorld {
         world.insert_resource(self.clock);
         world.insert_resource(self.fireballs);
         world.insert_resource(self.next_id);
+        world.insert_resource(self.world_seed);
     }
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 29;
+pub(crate) const SAVE_VERSION: u32 = 30;

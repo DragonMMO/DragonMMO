@@ -12,7 +12,7 @@ use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
 use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Fate, Frame, Renderer};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use sim::breath::Jets;
 use sim::splash::Met;
 use sim::{Land, Reflexes, Simulation};
@@ -733,8 +733,16 @@ fn drop(drop: &sim::breath::Drop) -> render::Drop {
 }
 
 /// The fire that a dragon breathes, as the game draws it.
-fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine3A], jets: &Jets, spray: &FireBreath) -> Vec<render::Fire> {
-    let mouth = dragon.pose.position + rig.lips(anatomy, bones).as_dvec3();
+fn fire(
+    rig: &Rig,
+    anatomy: &Anatomy,
+    figure: &Figure,
+    dragon: &protocol::Dragon,
+    bones: &[Affine3A],
+    jets: &Jets,
+    spray: &FireBreath,
+) -> Vec<render::Fire> {
+    let mouth = dragon.pose.position + rig.lips(anatomy, figure, bones).as_dvec3();
     let drops = jets.shown(spray, dragon, 0.0, mouth);
     if drops.is_empty() {
         return Vec::new();
@@ -828,6 +836,7 @@ fn flocks(
     own: &rig::sheep::Rigs,
     rig: &Rig,
     anatomy: &Anatomy,
+    figure: &Figure,
     now: &Snapshot,
     dragon: &protocol::Dragon,
     bones: &[Affine3A],
@@ -838,7 +847,7 @@ fn flocks(
     let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
     let mut show = |sheep: &protocol::Sheep| {
         let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
-        let held = limb.map(|limb| rig.held(anatomy, bones, &dragon.pose, limb));
+        let held = limb.map(|limb| rig.held(anatomy, figure, bones, &dragon.pose, limb));
         shots::drawn(own.of(sheep.kind).show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
     };
     let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
@@ -849,7 +858,6 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let scene = shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
-    let rig = Rig::new(&skin.bones)?;
     let sheep_rig = rig::sheep::Rigs::load(Path::new("assets/models"))?;
     let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
@@ -863,9 +871,14 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
-    let names: Vec<_> = names.iter().filter(|name| !["reflexes", "deer"].contains(&name.as_str())).collect();
+    // And "look=" is followed by the name of a look, or by a number that chance starts from.
+    let look = names.iter().find_map(|name| name.strip_prefix("look=")).unwrap_or("usual");
+    let names: Vec<_> = names.iter().filter(|name| !["reflexes", "deer"].contains(&name.as_str()) && !name.starts_with("look=")).collect();
     let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), &scene, render::Quality::High.into())?;
     let anatomy = Anatomy::new(mass);
+    let (rig, mut wardrobe) = shots::dragons()?;
+    let look = wardrobe.catalogue().named(look)?;
+    let dress = wardrobe.dress(&[(look, anatomy.young())]).remove(0);
     let slow = anatomy.size.sqrt();
     for scene_now in SCENES.iter().filter(|scene| names.is_empty() || names.iter().any(|name| *name == scene.name)) {
         let trunks = Arc::new(Trunks::new(&scene.island, &scene.nature));
@@ -970,7 +983,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let pose = &dragon.pose;
             motion.call(dragon.breath.length());
             motion.breathe(dragon.breath);
-            let bones = rig.bones(&anatomy, false, pose, &mut motion, 1.0 / 60.0);
+            let bones = rig.bones(&anatomy, &dress.figure, pose, &mut motion, 1.0 / 60.0);
             rings.pass(snapshot.time);
             if let Some(at) = dragon.wet(&anatomy) {
                 rings.touch(1, at, 0.32 * anatomy.size, 0.6 + 0.4 * pose.gulps[1], snapshot.time);
@@ -1003,9 +1016,18 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             }
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
-            let fires = fire(&rig, &anatomy, dragon, &bones, &jets, &spray);
-            let [sheep, deer] = flocks(&sheep_rig, &rig, &anatomy, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
-            let dragons = [render::Animal { id: 1, at: pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }];
+            let fires = fire(&rig, &anatomy, &dress.figure, dragon, &bones, &jets, &spray);
+            let [sheep, deer] =
+                flocks(&sheep_rig, &rig, &anatomy, &dress.figure, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
+            let dragons = [render::Animal {
+                id: 1,
+                at: pose.position,
+                young: anatomy.young(),
+                female: false,
+                dress: Some(dress.clone()),
+                toasted: 0.0,
+                bones,
+            }];
             let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
             let trout: Vec<_> = near
                 .map(|trout| {

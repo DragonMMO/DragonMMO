@@ -8,16 +8,16 @@
             bytes: 19714682,
         ),
         "dragon": (
-            sha256: "7dc6c53669d959782647cafea4e7e55877eec08b4742483d68f97eebb4c88584",
-            bytes: 565813246,
+            sha256: "abdb11d2614d2fb13e842ec6884a1aae23254294ee290f27134e523d9e7cd08e",
+            bytes: 608621688,
         ),
         "island": (
             sha256: "28b674f862a20ffa6a74a4af9e70e7c14b051da4720b4f32198b6016ba810cd0",
             bytes: 207112430,
         ),
         "models": (
-            sha256: "9fd2fe1211107f21f0bd68b39a1001a806140641e8afc6d762b967e63bcf88d7",
-            bytes: 284921950,
+            sha256: "f2af9c4b0a7cd6553ce6a3f717bd43781b26236c55ba7eeb653cdcd058ac38fd",
+            bytes: 288857937,
         ),
         "sheep": (
             sha256: "3d66ab62c9eebe0aa82a3a2aba1531b08cd6d31bf4971c17e05e8e729326638a",
@@ -28,8 +28,8 @@
             bytes: 28311421,
         ),
         "textures": (
-            sha256: "bb37c11eab6ecfbf122723aefa09246f5ff1bc83efbf5adc70193d2aacf50df1",
-            bytes: 358962377,
+            sha256: "ffb9f9614760e49370ccbee3bc9b57a4f9be5e81348dc849c43068e188c40154",
+            bytes: 340291161,
         ),
         "trout": (
             sha256: "411f933d704ee85957c948e9b56e150a5e9e87077fdbcba09e59c7968646a9b0",

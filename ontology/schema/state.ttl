@@ -7,7 +7,7 @@
 
 dragon:DragonEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
-    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter dragon:Grip ) ;
+    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:Appearance dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter dragon:Grip ) ;
     dragon:mayHave ( dragon:Pilot dragon:Rival ) ;
     rdfs:comment "One dragon." .
 
@@ -80,6 +80,10 @@ dragon:TroutDoing a dragon:RustType ; dragon:rustPath "protocol::trout::Doing" ;
     dragon:because "It is a part of the messages." ;
     rdfs:comment "What a trout does: swim about, stay, feed, jump, flee or hide." .
 
+dragon:LookOfADragon a dragon:RustType ; dragon:rustPath "looks::Look" ; dragon:bytesFollow dragon:TraitName ;
+    dragon:because "It is a part of the messages, and whoever draws a dragon has to know it without an ECS." ;
+    rdfs:comment "A step from 0 to 255 for each trait, in the order of TraitName." .
+
 # ---- Components ----
 
 dragon:Id a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::Id" ;
@@ -93,6 +97,14 @@ dragon:Body a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten 
     dragon:because "All joints of a body are solved together, and the trainer moves the same bodies without an ECS." ;
     dragon:writersBecause "Whoever holds it takes it along, bites, fireballs and fire make it flinch, others push it out of their way, and a catch changes what its paws and jaws do, all besides its own way to move." ;
     rdfs:comment "The body of a dragon: its joints, speed, strength and what its limbs do." .
+dragon:Appearance a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:ownLook ) ;
+    dragon:usedBesides "A new dragon gets it from chance, and snapshots tell clients how to draw it. No system asks for it, because a look is only a look." ;
+    rdfs:comment "How one dragon looks. It stays the same however old the dragon gets." .
+dragon:ownLook a owl:ObjectProperty ;
+    rdfs:domain dragon:Appearance ; rdfs:range dragon:LookOfADragon ;
+    dragon:rustName "look" ;
+    rdfs:comment "All traits of it." .
 dragon:BreathReserve a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:fields ( dragon:fuel dragon:ranDry dragon:flame dragon:bends ) ;
     rdfs:comment "What a dragon has left to breathe, and how it breathes now." .
@@ -467,6 +479,15 @@ dragon:NextId a owl:Class ; rdfs:subClassOf dragon:WorldState ;
 dragon:next a owl:ObjectProperty ;
     rdfs:domain dragon:NextId ; rdfs:range dragon:Whole64 ;
     rdfs:comment "The next number that nobody has yet." .
+dragon:WorldSeed a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:beginsWith ) ;
+    dragon:usedBesides "Whoever starts a world sets it, and each new dragon gets its look from it and from its id." ;
+    rdfs:comment "What chance starts from in this world, so that another world has other dragons." .
+dragon:beginsWith a owl:ObjectProperty ;
+    rdfs:domain dragon:WorldSeed ; rdfs:range dragon:Whole64 ;
+    rdfs:comment "Any number. The same one always gives the same dragons." .
 dragon:Orders a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:sent ) ;

@@ -164,7 +164,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 rings.splash(trout.id.0, at, wide, strong, time);
             }
             let shown = rig.show(trout, motions.entry(trout.id).or_default(), TICK as f32);
-            render::Animal { id: shown.id, at: shown.at, young: 0.0, female: false, toasted: 0.0, bones: shown.bones }
+            render::Animal { id: shown.id, at: shown.at, young: 0.0, female: false, dress: None, toasted: 0.0, bones: shown.bones }
         };
         let trout: Vec<_> = all.iter().map(show).collect();
         renderer.rings(&rings);

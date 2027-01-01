@@ -1,0 +1,159 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What makes one dragon look different from the next. Nothing here changes how a dragon flies, fights or grows.
+
+dragon:TraitName a rdfs:Datatype ;
+    owl:oneOf (
+        "Female" "Girth" "Chest" "Shoulders" "NeckLength" "NeckThickness" "TailLength" "TailThickness" "Throat" "LimbThickness" "Paws"
+        "HeadSize" "SnoutLength" "SnoutWidth" "SnoutDepth" "SnoutBend" "Beak" "SkullWidth" "Crown" "Brow" "Cheeks" "JawDepth" "Chin"
+        "NoseBump" "NoseRidge" "EyeSize" "Fangs" "WingSize" "WingLength" "WingBreadth" "WingScallops" "WingTears" "WingClaws"
+        "TuckedWings" "RaisedWings" "DrapedWings" "Claws" "HornLength" "HornThickness" "HornBluntness" "HornSweep" "HornSpread"
+        "HornCurl" "HornFlare" "HornTwist" "SecondHorns" "SideHorns" "SideHornCurl" "CheekHorns" "NoseHorn" "BrowSpikes" "JawSpikes"
+        "ChinSpikes" "CrestNeck" "CrestBack" "CrestTail" "CrestLean" "CrestPlates" "CrestGaps" "CrestSplit" "Mane" "ShoulderSpikes"
+        "Scutes" "JointSpikes" "TailClub" "TailThorns" "TailBarb" "BackHue" "BackChroma" "BackLight" "FlankHue" "FlankChroma"
+        "FlankLight" "MottleHue" "MottleChroma" "MottleLight" "BellyHue" "BellyChroma" "BellyLight" "PatternHue" "PatternChroma"
+        "PatternLight" "AccentHue" "AccentChroma" "AccentLight" "PointsHue" "PointsChroma" "PointsLight" "MembraneHue" "MembraneChroma"
+        "MembraneLight" "HemHue" "HemChroma" "HemLight" "HornHue" "HornChroma" "HornLight" "TipHue" "TipChroma" "TipLight" "CrestHue"
+        "CrestChroma" "CrestLight" "IrisHue" "IrisChroma" "IrisLight" "RimHue" "RimChroma" "RimLight" "MouthHue" "MouthChroma"
+        "MouthLight" "ClawLight" "BackReach" "BellyReach" "Softness" "Mottle" "Points" "Fade" "FaceAccent" "FaceMask" "ThroatAccent"
+        "Bars" "BarCount" "BarWidth" "Spots" "SpotSize" "Rings" "Net" "Stripes" "Speckles" "PatternReach" "WingArm" "WingHem" "WingBars"
+        "WingSpots" "WingEye" "WingVeins" "HornTipReach" "HornRings" "Pupil" "Gloss" "Contrast" "Sheen" "SheenHue" "Layout" "NeckHeld"
+        "NeckArch" "HeadHeld" "TailHeld" "TailCurl" "LegLength" "ForeLegs" "NeckTaper" "NeckDepth" "Hood" "Nape" "Gullet" "BackArch"
+        "Belly" "Hips" "Gaunt" "TailTaper" "TailBulge" "TailDepth" "Haunches" "Shanks" "Toes" "SkullHeight" "NoseWidth" "SnoutNotch"
+        "Underbite" "Profile" "Casque" "WingArms" "WingRoot" "WingHook" "WingStreamers" "WingSplit" "WingBillow" "WingFingers"
+        "ArchedWings" "FlatWings" "LowWings" "WingsHigh" "WingsOut" "WingsOpen" "Collar" "Whiskers" "NeckSpikes" "TailSpikes"
+        "WingSpikes" "TailSickle"
+    ) ;
+    rdfs:comment "Everything in which dragons of one kind can look different. The place in this list is the number of a trait in saves, so new ones go to the end. Shapes of the model with the same name follow a trait by themselves." .
+
+dragon:TraitRange a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Trait" ;
+    dragon:listedAs "traits" ;
+    dragon:oneForEach dragon:TraitName ;
+    dragon:tunedByHand "There are hundreds of these numbers, and one sees what they do on a sheet of `tools looks`." ;
+    dragon:fields ( dragon:traitName dragon:traitLeast dragon:traitUsual dragon:traitMost dragon:traitSpread ) ;
+    rdfs:comment "How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any mix makes a whole dragon, and each can later depend on genes." .
+
+dragon:TraitValue a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:trait dragon:valueFrom dragon:valueTo ) ;
+    rdfs:comment "A trait, and between which numbers chance puts it." .
+
+dragon:LookStyle a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:styleName dragon:often dragon:huesTurn dragon:sets ) ;
+    rdfs:comment "One way in which a part of a dragon can look. What it doesn't say is usual." .
+
+dragon:StyleGroup a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "StyleGroup" ;
+    dragon:tunedByHand "There are hundreds of these numbers, and one sees what they do on a sheet of `tools looks`." ;
+    dragon:fields ( dragon:mixes dragon:styles ) ;
+    rdfs:comment "Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several groups set the same trait, the last one in the list wins." .
+
+dragon:KnownLook a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "KnownLook" ;
+    dragon:tunedByHand "It is how a certain dragon was painted." ;
+    dragon:fields ( dragon:lookName dragon:sets ) ;
+    rdfs:comment "The look of a certain dragon. What it doesn't say is usual." .
+
+dragon:traitName a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitRange ;
+    rdfs:range dragon:TraitName ;
+    dragon:onlyForTheBuild true ;
+    rdfs:comment "Which trait it is." .
+
+dragon:traitLeast a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitRange ;
+    rdfs:range xsd:double ;
+    dragon:rustName "least" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "it goes less far down" ;
+    rdfs:comment "The least that any dragon has of it." .
+
+dragon:traitUsual a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitRange ;
+    rdfs:range xsd:double ;
+    dragon:rustName "usual" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "most dragons have more of it" ;
+    rdfs:comment "What the model shows." .
+
+dragon:traitMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitRange ;
+    rdfs:range xsd:double ;
+    dragon:rustName "most" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "it goes farther up" ;
+    rdfs:comment "The most that any dragon has of it." .
+
+dragon:traitSpread a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitRange ;
+    rdfs:range xsd:double ;
+    dragon:rustName "spread" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "dragons with the same styles differ more in it" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far chance usually moves it from what the styles of a dragon say, or from what is usual." .
+
+dragon:trait a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitValue ;
+    rdfs:range dragon:TraitName ;
+    dragon:rustName "which" ;
+    rdfs:comment "Which trait it sets." .
+
+dragon:valueFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitValue ;
+    rdfs:range xsd:double ;
+    dragon:rustName "from" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "there is more of it" ;
+    rdfs:comment "One end of what chance takes." .
+
+dragon:valueTo a owl:DatatypeProperty ;
+    rdfs:domain dragon:TraitValue ;
+    rdfs:range xsd:double ;
+    dragon:rustName "to" ;
+    dragon:unit dragon:OfTheTrait ; dragon:moreMeans "there is more of it" ;
+    rdfs:comment "The other end." .
+
+dragon:styleName a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookStyle ;
+    rdfs:range xsd:string ;
+    dragon:onlyForTheBuild true ;
+    rdfs:comment "What people call it." .
+
+dragon:often a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookStyle ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Points ; dragon:moreMeans "more dragons have it" ;
+    rdfs:comment "How often chance takes it, compared with the other styles of its group." .
+
+dragon:huesTurn a owl:DatatypeProperty ;
+    rdfs:domain dragon:LookStyle ;
+    rdfs:range xsd:double ;
+    dragon:rustName "turns" ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "its colours differ more from dragon to dragon" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How far chance turns all its hues, together and in either direction, so they still go well with each other." .
+
+dragon:sets a owl:ObjectProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:LookStyle dragon:KnownLook ) ] ;
+    rdfs:range dragon:TraitValue ;
+    rdfs:comment "The traits that it is about." .
+
+dragon:mixes a owl:DatatypeProperty ;
+    rdfs:domain dragon:StyleGroup ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "more dragons have something of two styles" ;
+    rdfs:comment "How often a dragon has a mix of two styles instead of one." .
+
+dragon:styles a owl:ObjectProperty ;
+    rdfs:domain dragon:StyleGroup ;
+    rdfs:range dragon:LookStyle ;
+    rdfs:comment "All of them." .
+
+dragon:lookName a owl:DatatypeProperty ;
+    rdfs:domain dragon:KnownLook ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What tools and the code call it." .

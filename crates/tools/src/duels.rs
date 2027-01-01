@@ -14,7 +14,7 @@ use protocol::combat::{Bite, Side};
 use protocol::{Command, Dragon, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Camera, Frame, Renderer};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
@@ -235,8 +235,16 @@ fn film(
         let animals: Vec<_> = (now.dragons.iter().zip(&anatomies).zip(&mut motions))
             .map(|((dragon, anatomy), motion)| {
                 motion.call(dragon.breath.length());
-                let bones = rig.bones(anatomy, false, &dragon.pose, motion, TICK as f32);
-                render::Animal { id: dragon.id.0, at: dragon.pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }
+                let bones = rig.bones(anatomy, &Figure::default(), &dragon.pose, motion, TICK as f32);
+                render::Animal {
+                    id: dragon.id.0,
+                    at: dragon.pose.position,
+                    young: anatomy.young(),
+                    female: false,
+                    dress: None,
+                    toasted: 0.0,
+                    bones,
+                }
             })
             .collect();
         let [Some(a), Some(b)] = [0, 1].map(|i| now.dragons.get(i)) else { break };

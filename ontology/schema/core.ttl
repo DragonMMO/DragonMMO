@@ -71,6 +71,7 @@ dragon:Gain a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 2.0 ; rdfs:commen
 dragon:Health a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Points of health. Everybody has 100 of them." .
 dragon:KilojoulesPerSquareMetre a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Heat that something got on each square metre. Bare skin gets red from 87 and has blisters from 109." .
 dragon:Points a dragon:Unit ; rdfs:comment "What a sheep or a dragon adds up to choose. Only compared with other points." .
+dragon:OfTheTrait a dragon:Unit ; rdfs:comment "Whatever a trait of a look measures: how much of a change of shape, degrees on the circle of colours, or a share." .
 
 # =============================================================================
 # Rules. They are in ontology/rules.ttl.
@@ -107,6 +108,7 @@ dragon:onlyForTools a owl:AnnotationProperty ; rdfs:comment "On a definition: tr
 dragon:readBy a owl:AnnotationProperty ; rdfs:comment "On a definition that is only for the build: what the build does with it, when no other entry refers to it." .
 dragon:listedAs a owl:AnnotationProperty ; rdfs:comment "On a definition: what the code calls the list of all entries, when that is not its name with an s." .
 dragon:needsRestart a owl:AnnotationProperty ; rdfs:comment "On a definition: why a change only counts after a restart. All others count as soon as F5 reads them again." .
+dragon:tunedByHand a owl:AnnotationProperty ; rdfs:comment "On a definition: why the tune panel leaves it out. A change in the data still counts as soon as F5 reads it again." .
 dragon:checksItself a owl:AnnotationProperty ; rdfs:comment "On a definition: true when the entries need an order that a check of the build looks after." .
 
 dragon:unit a owl:AnnotationProperty ; rdfs:comment "On a property that holds a number: what it measures." .
@@ -119,6 +121,7 @@ dragon:oneForEach a owl:AnnotationProperty ; rdfs:comment "On a definition: ther
 dragon:transient a owl:AnnotationProperty ; rdfs:comment "On a component's property: true when each tick makes it anew, so that no save has it." .
 
 dragon:RustType a owl:Class ; rdfs:comment "A type that is written by hand in Rust and that a component can hold." .
+dragon:bytesFollow a owl:AnnotationProperty ; rdfs:comment "On a RustType: the list of choices whose order its bytes follow, so a save changes with that list." .
 dragon:rustPath a owl:AnnotationProperty ; rdfs:comment "On a RustType: how generated code names it." .
 dragon:because a owl:AnnotationProperty ; rdfs:comment "On something that is written by hand or kept whole: why the ontology doesn't describe what is inside." .
 dragon:handWritten a owl:AnnotationProperty ; rdfs:comment "On a component or a state of the world: the Rust path of the type, when it isn't generated." .

@@ -41,6 +41,8 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/flight/tests/strike.rs::a_snap_slips_away_for_a_moment`.
 14. **Nobody dies. Whoever loses a fight gives up and gets better, and a crash never takes the last of anyone's health.**
    - A shape: A crash alone never takes the last of its health, so crashLeaves is more than 0. (`CrashLeavesRule`)
+15. **A look is only a look. Nobody flies faster, reaches farther or is easier to hit because of a trait.** *Why:* Whoever likes short wings must not lose fights for it. What makes dragons stronger or weaker is a matter of its own.
+   - A check: No system knows how a dragon looks. The dice for it are for whoever makes a new dragon. (`check_looks_are_only_looks`)
 
 ## The ontology
 

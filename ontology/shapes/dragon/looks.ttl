@@ -1,0 +1,57 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What makes one dragon look different from the next. A check of the build looks if each style stays inside its traits.
+
+dragon:TraitRangeShape a sh:NodeShape ;
+    sh:targetClass dragon:TraitRange ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:traitName ; sh:datatype dragon:TraitName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:traitLeast ; sh:datatype xsd:double ; sh:minInclusive -360.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:traitUsual ; sh:datatype xsd:double ; sh:minInclusive -360.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:traitMost ; sh:datatype xsd:double ; sh:minInclusive -360.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:traitSpread ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] .
+
+dragon:TraitOrderRule a sh:NodeShape ;
+    sh:targetClass dragon:TraitRange ;
+    sh:message "What is usual for a trait is between its least and its most, and those are not the same." ;
+    sh:property [ sh:path dragon:traitLeast ; sh:lessThan dragon:traitMost ] ;
+    sh:property [ sh:path dragon:traitLeast ; sh:lessThanOrEquals dragon:traitUsual ] ;
+    sh:property [ sh:path dragon:traitUsual ; sh:lessThanOrEquals dragon:traitMost ] .
+
+dragon:TraitValueShape a sh:NodeShape ;
+    sh:targetClass dragon:TraitValue ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:trait ; sh:datatype dragon:TraitName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:valueFrom ; sh:datatype xsd:double ; sh:minInclusive -360.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:valueTo ; sh:datatype xsd:double ; sh:minInclusive -360.0 ; sh:maxInclusive 360.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:LookStyleShape a sh:NodeShape ;
+    sh:targetClass dragon:LookStyle ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:styleName ; sh:datatype xsd:string ; sh:minLength 2 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:often ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:huesTurn ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 180.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sets ; sh:class dragon:TraitValue ] .
+
+dragon:StyleGroupShape a sh:NodeShape ;
+    sh:targetClass dragon:StyleGroup ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:mixes ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:styles ; sh:class dragon:LookStyle ; sh:minCount 1 ] .
+
+dragon:KnownLookShape a sh:NodeShape ;
+    sh:targetClass dragon:KnownLook ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:lookName ; sh:datatype xsd:string ; sh:minLength 2 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sets ; sh:class dragon:TraitValue ; sh:minCount 1 ] .

@@ -23,6 +23,7 @@ def test_crates_are_where_they_are_needed() -> None:
         "core": "both",
         "defs": "both",
         "flight": "both",
+        "looks": "both",
         "protocol": "both",
         "world": "both",
         "tools": "tools",

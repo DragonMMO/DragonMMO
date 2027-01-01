@@ -25,6 +25,7 @@ pub const DEER: Animal = Animal {
     materials: &[("", "", SIDE)],
     pupils: [0.0; 2],
     small: 1.0,
+    looks: None,
     levels: &[],
     bends: 0.0,
 };

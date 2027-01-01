@@ -130,6 +130,8 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **Age also shows in the shape.** The young have a large head, short horns, neck and tail, and brighter colours. The game blends the hatchling and the adult of `art/dragon` by weight, so that a juvenile and a subadult look as they were made (`young` in `crates/flight/src/anatomy.rs`). Hips, spine, legs and wings are alike at every age, and the bodies that the simulation moves always have the shape of an adult.
 
+**No two dragons look the same.** [Looks](11-looks.md) says in what they differ, and why that changes nothing about how they fly.
+
 ## The air
 
 **The air stands still for dragons.** It has no thermals, no lift at cliffs and no gusts, so a dragon goes where the player steers it and nowhere else. Height comes from beating wings, from speed, or from starting high.

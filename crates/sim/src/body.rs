@@ -5,12 +5,13 @@ use defs::Diet;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::pilot::{CRUISE, unit};
 use flight::{Anatomy, Dragon, Style};
+use looks::Look;
 use serde::{Deserialize, Serialize};
 use world::island::Island;
 
 use crate::Id;
 use crate::breath::Jet;
-use crate::components::{BreathReserve, Fighter, Hunt, Intent, Needs, Thirst};
+use crate::components::{Appearance, BreathReserve, Fighter, Hunt, Intent, Needs, Thirst};
 use crate::grapple::Grip;
 
 /// All joints of a body are solved together, so this stays in one piece.
@@ -24,14 +25,14 @@ pub(crate) struct Body {
 }
 
 /// All that a new dragon has, but for whoever controls it.
-pub(crate) type NewDragonBundle = (Id, Intent, Body, BreathReserve, Jet, Hunt, Needs, Thirst, Fighter, Grip);
+pub(crate) type NewDragonBundle = (Id, Intent, Body, Appearance, BreathReserve, Jet, Hunt, Needs, Thirst, Fighter, Grip);
 
 /// A dragon that wants nothing yet.
-pub(crate) fn hatched(id: Id, diet: &Diet, anatomy: Anatomy, dragon: Dragon) -> NewDragonBundle {
+pub(crate) fn hatched(id: Id, diet: &Diet, anatomy: Anatomy, dragon: Dragon, look: Look) -> NewDragonBundle {
     let body = Body { anatomy, dragon, style: Style::default() };
     let own = (BreathReserve::full(), Jet::default(), Hunt::default(), Needs::new(diet), Thirst::default(), Fighter::new());
     let (breath, jet, hunt, needs, thirst, fighter) = own;
-    (id, Intent::default(), body, breath, jet, hunt, needs, thirst, fighter, Grip::default())
+    (id, Intent::default(), body, Appearance { look }, breath, jet, hunt, needs, thirst, fighter, Grip::default())
 }
 
 /// What a save keeps of it.

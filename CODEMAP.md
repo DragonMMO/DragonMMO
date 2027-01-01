@@ -10,7 +10,7 @@ The build finds this out from the code: which crates each side needs, and who re
 | --- | --- | --- |
 | **server** | The simulation in `crates/sim`. It decides what is true, and other players see that too. A server would run it. There is no such program yet, so for now each game has one inside. | `sim` |
 | **client** | What one player sees, hears and presses. It can't change the world, only ask for that with a command. | `client`, `packs`, `render`, `rig` |
-| **both** | Each side needs it for itself. For numbers that means that both have to have the same ones, or a player sees something else than what happens. | `core`, `defs`, `flight`, `protocol`, `world` |
+| **both** | Each side needs it for itself. For numbers that means that both have to have the same ones, or a player sees something else than what happens. | `core`, `defs`, `flight`, `looks`, `protocol`, `world` |
 | **tools** | Programs for whoever works on the game. No player runs them. | `tools`, `trainer` |
 | **build** | Only the ontology's build reads it. Nothing of it is in the game. |  |
 
@@ -52,6 +52,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 
 | State | Belongs to | What it is | Changed by | Read by |
 | --- | --- | --- | --- | --- |
+| **Appearance** | DragonEntity | How one dragon looks. It stays the same however old the dragon gets. | nobody | nobody else |
 | **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | clinch, fly, wrestle, meet, hurl, scorch, grab | scout, live, decide, choose, seek, aim, breathe, spray, burn, roast, think, digest, restock, swim |
 | **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | breathe | live, aim, spray, roast |
 | **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, meet, hurl, scorch | seek, fly |
@@ -82,6 +83,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Orders** | the world | What the players sent since the last tick. | nobody | nobody else |
 | **Reflexes** | the world | What dragons learned about flying. Nothing changes it. | nobody | fly |
 | **Waters** | the world | The water where trout live, as far as somebody has looked at it. A save doesn't need it. | swim | nobody else |
+| **WorldSeed** | the world | What chance starts from in this world, so that another world has other dragons. | nobody | nobody else |
 
 ## What is fixed
 
@@ -110,13 +112,14 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **FlockMark** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | The symbol above a flock of sheep, which turns into the key when the dragon could grab one. | the client |
 | **Grappling** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon takes hold of another one, from behind or face to face, and how that one gets free. | clinch, aim, fly, wrestle, meet |
 | **Healing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | Who gets how much of a hit, and how a dragon recovers. | aim, wrestle, meet, hurl, scorch |
-| **HelpLine** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 36 | A line of the help on the screen. | the client |
+| **HelpLine** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 37 | A line of the help on the screen. | the client |
 | **HintTimes** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | When hints come and go. | the client |
 | **HotbarFeel** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here. | the client |
 | **HotbarSlot** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 8 | A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet. | the client |
 | **Hunting** | both | [data/dragon/hunt.jsonld](ontology/data/dragon/hunt.jsonld) | 1 | Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size. | decide, choose, grab |
-| **KeyBinding** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 40 | What a key does. | the client |
+| **KeyBinding** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 41 | What a key does. | the client |
 | **KeyPose** | server | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 13 | One key pose. There is one for each name, in the order of the names. | code that reads `key_poses` |
+| **KnownLook** | both | [data/dragon/styles.jsonld](ontology/data/dragon/styles.jsonld) | 1 | The look of a certain dragon. What it doesn't say is usual. | code that reads `known_looks` |
 | **LookoutDragon** | client | [data/lookout.jsonld](ontology/data/lookout.jsonld) | 5 | A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut. | code that reads `lookout_dragons` |
 | **NewDragon** | server | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The dragon that a new player gets. | code that reads `new_dragon` |
 | **OpponentMind** | server | [data/dragon/minds.jsonld](ontology/data/dragon/minds.jsonld) | 1 | How a dragon without a player fights. All that makes an opponent good or bad is here. | decide |
@@ -131,6 +134,8 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **SoundMix** | client | [data/client/sound.jsonld](ontology/data/client/sound.jsonld) | 1 | The mix. The player's own volume comes on top of it. | the client |
 | **Stamina** | server | [data/dragon/stamina.jsonld](ontology/data/dragon/stamina.jsonld) | 1 | How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much as they have to do. | code that reads `stamina` |
 | **Steering** | server | [data/dragon/steering.jsonld](ontology/data/dragon/steering.jsonld) | 1 | How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in FlightFeel. | code that reads `steering` |
+| **StyleGroup** | server | [data/dragon/styles.jsonld](ontology/data/dragon/styles.jsonld) | 29 | Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several groups set the same trait, the last one in the list wins. | code that reads `style_groups` |
+| **TraitRange** | server | [data/dragon/traits.jsonld](ontology/data/dragon/traits.jsonld) | 193 | How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any mix makes a whole dragon, and each can later depend on genes. | code that reads `traits` |
 | **TroutLife** | server | [data/trout.jsonld](ontology/data/trout.jsonld) | 1 | How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer. | swim |
 | **Weather** | both | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon. | pass_time |
 | **Wingbeat** | server | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 1 | A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first. | code that reads `wingbeat` |
@@ -240,6 +245,20 @@ Side: **both**
 | [soar.rs](crates/flight/tests/soar.rs) | tests | Whole dragons that fly and walk on key poses, over a plain. |
 | [strike.rs](crates/flight/tests/strike.rs) | tests | Dragons that bite, throw themselves aside and are bitten, over a plain. |
 
+### looks
+
+Side: **both**
+
+| File | Folder | What it does |
+| --- | --- | --- |
+| [body.rs](crates/looks/src/body.rs) | src | The shape of one dragon: the corners of the model, moved by all shapes that its traits ask for, with its own horns and spines. That takes a few milliseconds, so it happens when a dragon appears or grows, and not for each picture. |
+| [chance.rs](crates/looks/src/chance.rs) | src | Looks by chance. Each dragon gets a style of every group, and then everything about it moves a little. |
+| [coat.rs](crates/looks/src/coat.rs) | src | The colours of one dragon, as the shader wants them. The textures of the model say where on the body something is, how its scales break up the light, and how blotches and bars run there. |
+| [lib.rs](crates/looks/src/lib.rs) | src | What one dragon looks like, as a list of traits: how long its horns are, how its tail ends, which colour its belly has. |
+| [pieces.rs](crates/looks/src/pieces.rs) | src | Horns, spines and all else that grows out of the skin. Each is a line from its root to its tip with a thickness, which traits lengthen, turn and bend, and a tube around that. |
+| [wardrobe.rs](crates/looks/src/wardrobe.rs) | src | Keeps the shapes and colours of all dragons that are to be seen, so each is only made once. |
+| [looks.rs](crates/looks/tests/looks.rs) | tests | Checks the catalogue of traits together with the real model. |
+
 ### packs
 
 Side: **client**
@@ -336,6 +355,7 @@ Side: **server**
 | [tally.rs](crates/sim/examples/record/tally.rs) | examples/record | Counts what happened in a recording. It is its last lines, so one sees at once whether a scenario still does what it is for. |
 | [waters.rs](crates/sim/examples/record/waters.rs) | examples/record | Dragons that drink, and trout. |
 | [same.rs](crates/sim/examples/same.rs) | examples | Many dragons do the same all over the island each time this runs, and it prints a number for all that came of it. If a change should leave the simulation as it is, the numbers before and after it are equal. |
+| [appearance.rs](crates/sim/src/appearance.rs) | src | How dragons look. Chance decides that once, when one is born, and no system asks for it again. |
 | [births.rs](crates/sim/src/births.rs) | src | How a system brings entities into the world and takes them out of it. Plain `Commands` could do anything to anyone, and nobody would see it from outside. |
 | [body.rs](crates/sim/src/body.rs) | src | The body of a dragon in the simulation, and how it gets to a place. How it moves is the business of `flight`. |
 | [breath.rs](crates/sim/src/breath.rs) | src | Breath: a dragon sprays two liquids that burn as soon as they meet. The drops fly, fall, and slide over what they hit, until they have burned up. |
@@ -393,6 +413,7 @@ Side: **server**
 | [grapple.rs](crates/sim/tests/grapple.rs) | tests | Dragons that grab each other on the real island, in the air and on the ground, with players who only look and press keys. |
 | [headless.rs](crates/sim/tests/headless.rs) | tests | The simulation without a window, on the real island. |
 | [hunt.rs](crates/sim/tests/hunt.rs) | tests | Dragons that catch, toast and eat sheep on the real island, with players who only look and press keys. |
+| [looks.rs](crates/sim/tests/looks.rs) | tests | Every dragon looks like no other, and stays that way. |
 | [scald.rs](crates/sim/tests/scald.rs) | tests | Fire that hits another dragon stops there, and that one feels it. |
 | [sheep.rs](crates/sim/tests/sheep.rs) | tests | Flocks of sheep without a window, on the real island. |
 | [trout.rs](crates/sim/tests/trout.rs) | tests | Shoals of trout without a window, in the water of the real island. |
@@ -425,6 +446,7 @@ Side: **tools**
 | [water.rs](crates/tools/src/island/water.rs) | src/island | Streams, the river and the lake: where they run, how high they stand, and the beds they cut. |
 | [woods.rs](crates/tools/src/island/woods.rs) | src/island | What leaves, hollows and the kind of rock do to the light and the colour of the land, on a map of 4 m squares. |
 | [write.rs](crates/tools/src/island/write.rs) | src/island | Cuts the finished maps into tiles of all scales, and writes them with the list of them. |
+| [looks.rs](crates/tools/src/looks.rs) | src | Sheets of dragons that look different, drawn as the game draws them. |
 | [main.rs](crates/tools/src/main.rs) | src | Tools for making and checking what the game needs. |
 | [models.rs](crates/tools/src/models.rs) | src | Lists the models and textures, and fails on damaged files or missing textures. |
 | [picture.rs](crates/tools/src/picture.rs) | src | Writes PNG files. |

@@ -50,12 +50,13 @@ Before there can be a server, this has to change:
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
 | `defs` | The types of all definitions, generated from the [ontology](#the-ontology), and the reader of their numbers | nothing of ours |
 | `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core`, `defs` |
-| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep and deer, and lets trout swim | `core`, `defs`, `flight`, `protocol`, `world` |
-| `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `world` |
+| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of the sheep and deer, and lets trout swim | `core`, `defs`, `flight`, `looks`, `protocol`, `world` |
+| `looks` | The [traits](11-looks.md) in which dragons differ, and the shapes and colours that follow from them | `core`, `defs`, `world` |
+| `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `looks`, `world` |
 | `world` | Terrain tiles, weather, content file formats | `core`, `defs` |
 | `packs` | Makes the packs of large assets, and gets them when the game starts | `world` |
-| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `defs`, `flight`, `protocol`, `world` |
-| `render` | Everything that touches wgpu | `core`, `defs`, `world` |
+| `sim` | The simulation: entities, time, saves. Biology, AI and combat belong here too | `core`, `defs`, `flight`, `looks`, `protocol`, `world` |
+| `render` | Everything that touches wgpu | `core`, `defs`, `looks`, `world` |
 | `client` | The game program: window, input, camera, UI, audio | all of the above |
 | `tools` | Asset cooking, terrain generation, benchmarks, films of moving dragons | all of the above |
 | `trainer` | Teaches the reflexes to fly. Runs before the game, never in it | `core`, `flight` |
