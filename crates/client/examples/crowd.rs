@@ -9,8 +9,9 @@
 //! back, and `behind` shows all dragons instead. With `fireballs`, all of them throw those as fast as they can and don't
 //! breathe. With `brawl`, they don't fly. All stand on a meadow, go for the nearest other one with teeth and claws, and
 //! then breathe fire at it. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and
-//! says how long it would take. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let nothing
-//! else run meanwhile.
+//! says how long it would take. `together=7` runs it so many times at once instead, each at 60 frames per second, so each one
+//! really has only a seventh of the card. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let
+//! nothing else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
 
@@ -31,6 +32,8 @@ mod picture;
 #[allow(unused)]
 #[path = "../src/sound/mod.rs"]
 mod sound;
+#[path = "crowd/together.rs"]
+mod together;
 #[allow(unused)]
 #[path = "../src/tuning.rs"]
 mod tuning;
@@ -49,7 +52,7 @@ use dragon_core::{PlayerId, TICK};
 use flight::Mind;
 use glam::{DVec3, Vec3};
 use protocol::{Command, Mode, Order, Snapshot, Steer};
-use render::{Camera, Frame, Quality, Renderer, Settings};
+use render::{Animal, Camera, Fire, Frame, Quality, Renderer, Settings};
 use sim::breath::Jets;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
@@ -269,8 +272,14 @@ impl Table {
     }
 }
 
+/// What a server had to do.
+struct Said {
+    about: String,
+    table: Table,
+}
+
 /// Runs only the simulation, as a server would, and gives all that the players sent.
-fn serve(land: &Land, count: usize, scene: Scene) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
+fn serve(land: &Land, count: usize, scene: Scene) -> Result<(Vec<Vec<Order>>, Said), Box<dyn Error>> {
     let data = Path::new("assets/data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     let numbers = Definitions::read(data)?;
@@ -317,9 +326,8 @@ fn serve(land: &Land, count: usize, scene: Scene) -> Result<Vec<Vec<Order>>, Box
         now = Some(snapshot);
         sent.push(all);
     }
-    println!("\n{count} dragons: at least {fly} in the air, {breathe} breathing, and {close} within 50 m of their places");
-    table.print("Server", scene);
-    Ok(sent)
+    let about = format!("{count} dragons: at least {fly} in the air, {breathe} breathing, and {close} within 50 m of their places");
+    Ok((sent, Said { about, table }))
 }
 
 /// Where the picture is taken from.
@@ -342,65 +350,103 @@ struct Show<'a> {
     slower: Option<f32>,
 }
 
-/// Plays it again as the game does it, with everything that it does for a picture.
-fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
-    let mut game = Game::new(show.assets)?;
-    // Without a window, the renderer never draws fewer pixels to save time, unless it has to hold a budget.
-    let settings = Settings::from(show.quality);
-    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &game.scene, settings.clone())?;
-    if let Some(slower) = show.slower {
-        renderer.change(Settings { budget: settings.budget / slower, ..settings });
+/// The game with the eye of the first player.
+struct Stage {
+    game: Game,
+    eye: Eye,
+    island: Arc<Island>,
+}
+
+/// What a picture shows, and when the work on it began.
+struct Shown {
+    now: Snapshot,
+    camera: Camera,
+    dragons: Vec<Animal>,
+    sheep: Vec<Animal>,
+    deer: Vec<Animal>,
+    trout: Vec<Animal>,
+    fires: Vec<Fire>,
+    start: Instant,
+}
+
+impl Stage {
+    fn new(show: &Show) -> Result<Self, Box<dyn Error>> {
+        let game = Game::new(show.assets)?;
+        let eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
+        Ok(Self { island: game.scene.island.clone(), game, eye })
     }
-    let island = game.scene.island.clone();
-    let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
-    let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
-    let (mut late, mut frames) = (0, 0);
-    for (tick, all) in sent.iter().enumerate() {
+
+    /// Everything that the game does in a tick and for its picture, except for drawing it.
+    fn pass(&mut self, show: &Show, tick: usize, all: &[Order], table: &mut Table) -> Shown {
+        let Self { game, eye, island } = self;
         all.iter().for_each(|order| game.link.send(order.clone()));
         let start = Instant::now();
-        let shown = game.pass(TICK);
+        let now = game.pass(TICK);
         let mut next = table.took(tick, "tick and messages", start);
-        let mut dragons = game.dragons(TICK as f32, &shown);
+        let mut dragons = game.dragons(TICK as f32, &now);
         next = table.took(tick, "bones of dragons", next);
-        let followed = Followed::new(game.me(&shown));
+        let followed = Followed::new(game.me(&now));
         eye.follow(None, &followed, TICK as f32);
         let camera = match show.view {
-            View::Player => eye.look(&followed, &island, TICK),
-            View::All => behind(&island, tick, show.count),
+            View::Player => eye.look(&followed, island, TICK),
+            View::All => behind(island, tick, show.count),
         };
         dragons.extend(game.family(TICK as f32, camera.eye));
         next = table.took(tick, "camera", next);
-        let fires = game.fires(&shown, &dragons);
-        game.throws(&shown, &dragons);
-        game.blaze(&shown, &dragons);
+        let fires = game.fires(&now, &dragons);
+        game.throws(&now, &dragons);
+        game.blaze(&now, &dragons);
         next = table.took(tick, "fires", next);
-        let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
+        let [sheep, deer] = game.sheep(TICK as f32, &now, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
-        let trout = game.trout(TICK as f32, &shown, camera.eye);
-        next = table.took(tick, "trout", next);
-        if tick < DRAWN {
-            continue;
-        }
+        let trout = game.trout(TICK as f32, &now, camera.eye);
+        table.took(tick, "trout", next);
+        Shown { now, camera, dragons, sheep, deer, trout, fires, start }
+    }
+
+    fn draw(&self, renderer: &mut Renderer, shown: &Shown) {
+        let game = &self.game;
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
         renderer.balls(&game.balls);
         renderer.blazes(&game.blazes);
         renderer.draw(&Frame {
-            camera,
-            hour: shown.hour,
-            time: shown.time,
+            camera: shown.camera,
+            hour: shown.now.hour,
+            time: shown.now.time,
             weather: &game.weather,
-            dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
-            trout: &trout,
-            fires: &fires,
+            dragons: &shown.dragons,
+            sheep: &shown.sheep,
+            deer: &shown.deer,
+            trout: &shown.trout,
+            fires: &shown.fires,
             burns: Some(&game.burns),
             signs: &[],
             text: &[],
         });
+    }
+}
+
+/// Plays it again as the game does it, with everything that it does for a picture.
+fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
+    let mut stage = Stage::new(show)?;
+    // Without a window, the renderer never draws fewer pixels to save time, unless it has to hold a budget.
+    let settings = Settings::from(show.quality);
+    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, settings.clone())?;
+    if let Some(slower) = show.slower {
+        renderer.change(Settings { budget: settings.budget / slower, ..settings });
+    }
+    let (mut table, mut passes, mut room) = (Table::default(), Table::default(), Table::default());
+    let (mut late, mut frames) = (0, 0);
+    for (tick, all) in sent.iter().enumerate() {
+        let shown = stage.pass(show, tick, all, &mut table);
+        if tick < DRAWN {
+            continue;
+        }
+        let next = Instant::now();
+        stage.draw(&mut renderer, &shown);
         table.took(tick, "draw", next);
-        table.took(tick, "all of the processor", start);
+        table.took(tick, "all of the processor", shown.start);
         table.add(tick, "beside it: sending", f64::from(renderer.sending()));
         renderer.wait();
         // The first frames after a jump are not like the others.
@@ -452,7 +498,11 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
     let (mut view, mut scene, mut slower) = (View::Player, Scene::Forest, None);
+    let (mut copies, mut copy, mut passed_on) = (None, None, Vec::new());
     for word in std::env::args().skip(1) {
+        if !["low", "medium", "high"].contains(&word.as_str()) && !word.starts_with("together=") {
+            passed_on.push(word.clone());
+        }
         match word.as_str() {
             "low" => qualities.push(Quality::Low),
             "medium" => qualities.push(Quality::Medium),
@@ -465,6 +515,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("slower", times)) => slower = Some(times.parse()?),
+                Some(("together", times)) => copies = Some(times.parse()?),
+                // Only `together` starts these.
+                Some(("one", which)) => copy = Some(which.to_owned()),
                 Some(("threads", threads)) => {
                     let threads = threads.parse()?;
                     ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(threads).build());
@@ -487,9 +540,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     if qualities.is_empty() {
         qualities.push(Quality::High);
     }
+    if let Some(copies) = copies {
+        return qualities.iter().try_for_each(|&quality| together::start(copies, &passed_on, quality, scene));
+    }
+    if let Some(which) = copy {
+        let (count, quality) = (counts[0], qualities[0]);
+        let sent = serve(&land, count, scene)?.0;
+        return together::one(
+            &which,
+            &Show { assets: Path::new("assets"), scene, count, quality, view, folder: None, slower: None },
+            &sent,
+        );
+    }
     println!("Each phase has the usual number, and the one of the slowest twentieth.");
     for count in counts {
-        let sent = serve(&land, count, scene)?;
+        let (sent, mut said) = serve(&land, count, scene)?;
+        println!("\n{}", said.about);
+        said.table.print("Server", scene);
         for &quality in qualities.iter().filter(|_| draws) {
             play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref(), slower }, &sent)?;
         }

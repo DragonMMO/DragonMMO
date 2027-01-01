@@ -36,3 +36,6 @@ bevy_tasks = { version = "0.20.1", default-features = false, features = ["multi_
 hound = "3.5.1"
 png.workspace = true
 postcard.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Threading"] }
