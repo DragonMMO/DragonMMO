@@ -146,6 +146,31 @@ fn fire_reaches(p: vec3f, n: vec3f, way: vec3f, far: f32, pixel: vec2f) -> f32 {
     return 1.0 - hides * 0.9;
 }
 
+/// What a surface mirrors of the sky and of the land around it. Smooth ones show where the sky ends, and rough ones only from
+/// which side the light comes. `open` says how much of it is in the way.
+fn mirrored(n: vec3f, way: vec3f, rough: f32, open: f32) -> vec3f {
+    let mirror = reflect(way, n);
+    // Rough surfaces throw it back more towards where they face.
+    let to = normalize(mix(mirror, n, rough * rough * 0.7));
+    var light = ambient_on(to) / PI;
+    if rough < 0.55 {
+        let ahead = textureSampleLevel(sky, smooth_repeat, sky_uv(vec3f(to.x, abs(to.y), to.z), eye_height()), 0.0).rgb;
+        let white = brightness(ahead) * vec3f(1.12, 1.08, 1.0) * 1.15;
+        let above = mix(ahead, white, g.cloud_cover * 0.5);
+        let land = ambient_on(vec3f(0.0, -1.0, 0.0)) / PI * 0.8;
+        // The edge between them is as soft as the surface is rough.
+        let soft = 0.06 + rough * 0.9;
+        light = mix(mix(land, above, smoothstep(-soft, soft, to.y)), light, smoothstep(0.25, 0.55, rough));
+    }
+    // How much a surface of this kind gives back for all angles, after Karis.
+    let nv = saturate(dot(n, -way));
+    let r = rough * vec4f(-1.0, -0.0275, -0.572, 0.022) + vec4f(1.0, 0.0425, 1.04, -0.04);
+    let edge = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    let much = 0.04 * (r.z - 1.04 * edge) + (r.w + 1.04 * edge);
+    // Small dents hide what comes in flat.
+    return light * max(much, 0.0) * saturate(pow(nv + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open);
+}
+
 @fragment
 fn fragment(corner: Corner) -> @location(0) vec4f {
     let pixel = vec2u(corner.position.xy);
@@ -216,7 +241,8 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     }
     var fire = c.rgb * glow.front / PI * mix(1.0, open, 0.6);
     if s.w > 0.1 {
-        let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.55, 0.62, 0.22), skin);
+        // Light of fire is red already, so blood takes less of it.
+        let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.15, 0.80, 0.50), skin);
         fire += c.rgb * tint * glow.behind * s.w / PI * c.a;
     }
     fire += glow.all * shine(n, -way, glow.way, max(s.z, 0.25)) * open * 0.7;
@@ -237,9 +263,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
             result += mix(vec3f(0.9, 0.09, 0.008), vec3f(1.6, 0.46, 0.06), much) * much * EMBER;
         }
     }
-    let edge = pow(1.0 - saturate(dot(n, -way)), 5.0);
-    let mirror = reflect(way, n);
-    result += ambient_on(normalize(mirror + n)) / PI * (0.04 + 0.96 * edge * square(1.0 - s.z)) * open * open * 0.45;
+    result += mirrored(n, way, s.z, open);
 
     if g.under > 0.0 { return vec4f(through_water(result, far), 1.0); }
     return vec4f(through_air(result, corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);

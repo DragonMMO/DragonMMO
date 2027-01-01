@@ -128,6 +128,8 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
+- **Everything mirrors the sky** as sharply as it is smooth: wet eyes show the horizon, scales only which side is bright (`mirrored` in `lighting.wgsl`).
+- **Skin has more detail than its pictures.** From close by, noise adds pores and scratches to scales and horns and creases to wings. Each scale is worn in its own way. Far away, many scales share a pixel, and it gets less shiny instead of glittering. Eyes are wet, and the iris lies behind the clear skin (`dragon.wgsl`). `tools looks <file> face large usual` shows it.
 
 Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: DLSS.
 
