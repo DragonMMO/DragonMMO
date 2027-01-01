@@ -76,6 +76,10 @@ impl Playing {
                 self.game.sounds.ui(Cue::On);
                 self.say(text);
             }
+            Action::AnotherLook => {
+                self.game.send(Command::SetLook(None));
+                self.game.sounds.ui(Cue::On);
+            }
             Action::Tune => {
                 self.panel.open = !self.panel.open;
                 self.game.sounds.toggle(self.panel.open);

@@ -368,6 +368,10 @@ def save_layout(o: Ontology) -> str:
         f"{c.name} {{ {', '.join(f'{f.name}: {held_type(o, f)}' for f in c.fields.values() if not f.transient) or c.hand_written} }}"
         for c in states
     ]
+    for rust in o.rust_types.values():
+        follows = o.schema.value(o_term(rust.name), o_term("bytesFollow"))
+        if follows is not None:
+            lines.append(f"{rust.path} {{ {', '.join(o.choices(follows))} }}")
     return "\n".join(lines) + "\n"
 
 

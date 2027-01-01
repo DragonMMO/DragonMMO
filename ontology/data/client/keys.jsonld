@@ -200,6 +200,13 @@
       "forDevelopers": true
     },
     {
+      "@id": "dragon:KeyBinding_AnotherLook", "@type": "dragon:KeyBinding",
+      "summary": "Makes the own dragon look like another one.",
+      "does": "AnotherLook",
+      "keys": ["KeyN"],
+      "forDevelopers": true
+    },
+    {
       "@id": "dragon:KeyBinding_Tune", "@type": "dragon:KeyBinding",
       "summary": "Opens the panel that changes numbers while the game runs.",
       "does": "Tune",
@@ -480,6 +487,13 @@
       "summary": "What the help says about f8.",
       "aboutKeys": "F8",
       "says": "change numbers while the game runs",
+      "helpsDevelopers": true
+    },
+    {
+      "@id": "dragon:HelpLine_AnotherLook", "@type": "dragon:HelpLine",
+      "summary": "What the help says about N.",
+      "aboutKeys": "N",
+      "says": "look like another dragon",
       "helpsDevelopers": true
     },
     {

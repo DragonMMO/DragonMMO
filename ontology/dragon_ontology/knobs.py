@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import PREFIX, Entry, Field, Ontology, OntologyError, snake
-from .rust import BY, definitions, formatted, plural, said_in_game
+from .rust import BY, definitions, formatted, o_term, plural, said_in_game
 
 KNOBS = "crates/client/src/developer/knobs.rs"
 
@@ -37,7 +37,7 @@ def text(words: str) -> str:
 
 
 def knobs(o: Ontology) -> str:
-    """What counts at once when it changes. What needs a restart isn't in the panel."""
+    """What counts at once when it changes. What needs a restart isn't in the panel, nor what says that it is tuned by hand."""
     # What the schema says about a field is the same for all entries.
     about: dict[str, str] = {}
     out = [
@@ -51,7 +51,7 @@ def knobs(o: Ontology) -> str:
         for cls in definitions(o, client):
             # Without a number there is nothing to tune, such as in a line of the help.
             has_numbers = any(f.kind in ("number", "nested") and said_in_game(f) for f in cls.fields.values())
-            if cls.needs_restart or not has_numbers:
+            if cls.needs_restart or o._said(cls.uri, o_term("tunedByHand")) or not has_numbers:
                 continue
             for index, entry in enumerate(o.all(cls.name)):
                 rust = f"{whole}.{snake(cls.name)}" if cls.single else f"{whole}.{plural(o, cls)}[{index}]"

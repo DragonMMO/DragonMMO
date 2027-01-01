@@ -141,3 +141,7 @@ dragon:Game13 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 13 ;
 dragon:Game14 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 14 ;
     dragon:statement "Nobody dies. Whoever loses a fight gives up and gets better, and a crash never takes the last of anyone's health." ;
     dragon:enforcedBy "Shape" .
+dragon:Game15 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 15 ;
+    dragon:statement "A look is only a look. Nobody flies faster, reaches farther or is easier to hit because of a trait." ;
+    dragon:why "Whoever likes short wings must not lose fights for it. What makes dragons stronger or weaker is a matter of its own." ;
+    dragon:enforcedBy "Check" .

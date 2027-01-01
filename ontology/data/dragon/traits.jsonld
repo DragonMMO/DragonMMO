@@ -1,0 +1,881 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Trait_Female", "@type": "dragon:TraitRange",
+      "summary": "How much of the shape of a female it has.",
+      "traitName": "Female",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Girth", "@type": "dragon:TraitRange",
+      "summary": "A stout trunk, or a slim one.",
+      "traitName": "Girth",
+      "traitLeast": -0.9, "traitUsual": 0.0, "traitMost": 1.5, "traitSpread": 0.22
+    },
+    {
+      "@id": "dragon:Trait_Chest", "@type": "dragon:TraitRange",
+      "summary": "A deep chest and a narrow waist.",
+      "traitName": "Chest",
+      "traitLeast": -0.6, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Shoulders", "@type": "dragon:TraitRange",
+      "summary": "A high hump of muscle over the shoulders.",
+      "traitName": "Shoulders",
+      "traitLeast": -0.5, "traitUsual": 0.0, "traitMost": 1.5, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_NeckLength", "@type": "dragon:TraitRange",
+      "summary": "The length of the neck.",
+      "traitName": "NeckLength",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.1, "traitSpread": 0.18
+    },
+    {
+      "@id": "dragon:Trait_NeckThickness", "@type": "dragon:TraitRange",
+      "summary": "The thickness of the neck.",
+      "traitName": "NeckThickness",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_TailLength", "@type": "dragon:TraitRange",
+      "summary": "The length of the tail.",
+      "traitName": "TailLength",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.1, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_TailThickness", "@type": "dragon:TraitRange",
+      "summary": "The thickness of the tail.",
+      "traitName": "TailThickness",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Throat", "@type": "dragon:TraitRange",
+      "summary": "Loose skin that hangs from the throat.",
+      "traitName": "Throat",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_LimbThickness", "@type": "dragon:TraitRange",
+      "summary": "The thickness of the legs.",
+      "traitName": "LimbThickness",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Paws", "@type": "dragon:TraitRange",
+      "summary": "The size of the paws.",
+      "traitName": "Paws",
+      "traitLeast": -0.6, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_HeadSize", "@type": "dragon:TraitRange",
+      "summary": "The size of the head.",
+      "traitName": "HeadSize",
+      "traitLeast": -0.9, "traitUsual": 0.0, "traitMost": 1.1, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_SnoutLength", "@type": "dragon:TraitRange",
+      "summary": "The length of the snout.",
+      "traitName": "SnoutLength",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.1, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_SnoutWidth", "@type": "dragon:TraitRange",
+      "summary": "The width of the snout.",
+      "traitName": "SnoutWidth",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_SnoutDepth", "@type": "dragon:TraitRange",
+      "summary": "The height of the snout.",
+      "traitName": "SnoutDepth",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.2, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_SnoutBend", "@type": "dragon:TraitRange",
+      "summary": "A snout that bows down, or turns up.",
+      "traitName": "SnoutBend",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.2, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_Beak", "@type": "dragon:TraitRange",
+      "summary": "A hook at the tip of the upper jaw.",
+      "traitName": "Beak",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.5, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_SkullWidth", "@type": "dragon:TraitRange",
+      "summary": "The width of the skull.",
+      "traitName": "SkullWidth",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.3, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Crown", "@type": "dragon:TraitRange",
+      "summary": "A high helmet of bone behind the eyes.",
+      "traitName": "Crown",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_Brow", "@type": "dragon:TraitRange",
+      "summary": "Thick ridges over the eyes.",
+      "traitName": "Brow",
+      "traitLeast": -0.6, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Cheeks", "@type": "dragon:TraitRange",
+      "summary": "Wide muscles of the jaw.",
+      "traitName": "Cheeks",
+      "traitLeast": -0.5, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_JawDepth", "@type": "dragon:TraitRange",
+      "summary": "The depth of the lower jaw.",
+      "traitName": "JawDepth",
+      "traitLeast": -0.5, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Chin", "@type": "dragon:TraitRange",
+      "summary": "A chin that stands out.",
+      "traitName": "Chin",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_NoseBump", "@type": "dragon:TraitRange",
+      "summary": "A round boss of bone on the nose.",
+      "traitName": "NoseBump",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_NoseRidge", "@type": "dragon:TraitRange",
+      "summary": "A thin keel along the snout.",
+      "traitName": "NoseRidge",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.04
+    },
+    {
+      "@id": "dragon:Trait_EyeSize", "@type": "dragon:TraitRange",
+      "summary": "The size of the eyes.",
+      "traitName": "EyeSize",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_Fangs", "@type": "dragon:TraitRange",
+      "summary": "The length of the front teeth.",
+      "traitName": "Fangs",
+      "traitLeast": -0.5, "traitUsual": 0.0, "traitMost": 1.2, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_WingSize", "@type": "dragon:TraitRange",
+      "summary": "The size of the wings.",
+      "traitName": "WingSize",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_WingLength", "@type": "dragon:TraitRange",
+      "summary": "Long and narrow wings.",
+      "traitName": "WingLength",
+      "traitLeast": -0.45, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_WingBreadth", "@type": "dragon:TraitRange",
+      "summary": "Broad and round wings.",
+      "traitName": "WingBreadth",
+      "traitLeast": -0.45, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_WingScallops", "@type": "dragon:TraitRange",
+      "summary": "How deep the edge is cut between the fingers.",
+      "traitName": "WingScallops",
+      "traitLeast": -0.8, "traitUsual": 0.0, "traitMost": 1.1, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_WingTears", "@type": "dragon:TraitRange",
+      "summary": "Notches in the edge, as after many fights.",
+      "traitName": "WingTears",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_WingClaws", "@type": "dragon:TraitRange",
+      "summary": "The size of the claws on the wings.",
+      "traitName": "WingClaws",
+      "traitLeast": -0.6, "traitUsual": 0.0, "traitMost": 1.6, "traitSpread": 0.25
+    },
+    {
+      "@id": "dragon:Trait_TuckedWings", "@type": "dragon:TraitRange",
+      "summary": "Folded wings that lie narrow along the flanks, as those of a bird.",
+      "traitName": "TuckedWings",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_RaisedWings", "@type": "dragon:TraitRange",
+      "summary": "Folded wings with the wrists high above the shoulders.",
+      "traitName": "RaisedWings",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_DrapedWings", "@type": "dragon:TraitRange",
+      "summary": "Folded wings that hang from high elbows like a cloak.",
+      "traitName": "DrapedWings",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Claws", "@type": "dragon:TraitRange",
+      "summary": "The size of the claws on the paws.",
+      "traitName": "Claws",
+      "traitLeast": -0.5, "traitUsual": 0.0, "traitMost": 1.4, "traitSpread": 0.2
+    },
+    {
+      "@id": "dragon:Trait_HornLength", "@type": "dragon:TraitRange",
+      "summary": "The length of the large horns. At 0 it has none.",
+      "traitName": "HornLength",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.4, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_HornThickness", "@type": "dragon:TraitRange",
+      "summary": "The thickness of the horns.",
+      "traitName": "HornThickness",
+      "traitLeast": 0.55, "traitUsual": 1.0, "traitMost": 1.9, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_HornBluntness", "@type": "dragon:TraitRange",
+      "summary": "How little the horns narrow to the tip.",
+      "traitName": "HornBluntness",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 0.8, "traitSpread": 0.06
+    },
+    {
+      "@id": "dragon:Trait_HornSweep", "@type": "dragon:TraitRange",
+      "summary": "Degrees that the horns point higher.",
+      "traitName": "HornSweep",
+      "traitLeast": -35.0, "traitUsual": 0.0, "traitMost": 75.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_HornSpread", "@type": "dragon:TraitRange",
+      "summary": "Degrees that the horns point to the sides.",
+      "traitName": "HornSpread",
+      "traitLeast": -14.0, "traitUsual": 0.0, "traitMost": 60.0, "traitSpread": 4.0
+    },
+    {
+      "@id": "dragon:Trait_HornCurl", "@type": "dragon:TraitRange",
+      "summary": "Degrees that the horns turn up and to the front on their way. Below 0 they curl down as those of a ram.",
+      "traitName": "HornCurl",
+      "traitLeast": -330.0, "traitUsual": 0.0, "traitMost": 170.0, "traitSpread": 10.0
+    },
+    {
+      "@id": "dragon:Trait_HornFlare", "@type": "dragon:TraitRange",
+      "summary": "Degrees that the horns bend apart on their way.",
+      "traitName": "HornFlare",
+      "traitLeast": -50.0, "traitUsual": 0.0, "traitMost": 80.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_HornTwist", "@type": "dragon:TraitRange",
+      "summary": "Horns like a corkscrew.",
+      "traitName": "HornTwist",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_SecondHorns", "@type": "dragon:TraitRange",
+      "summary": "The length of a second pair of large horns.",
+      "traitName": "SecondHorns",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.6
+    },
+    {
+      "@id": "dragon:Trait_SideHorns", "@type": "dragon:TraitRange",
+      "summary": "The length of the horns behind the cheeks.",
+      "traitName": "SideHorns",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_SideHornCurl", "@type": "dragon:TraitRange",
+      "summary": "Degrees that these turn up on their way, or down.",
+      "traitName": "SideHornCurl",
+      "traitLeast": -150.0, "traitUsual": 0.0, "traitMost": 120.0, "traitSpread": 10.0
+    },
+    {
+      "@id": "dragon:Trait_CheekHorns", "@type": "dragon:TraitRange",
+      "summary": "The length of the horns on the jaw.",
+      "traitName": "CheekHorns",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_NoseHorn", "@type": "dragon:TraitRange",
+      "summary": "The length of the horn on the nose.",
+      "traitName": "NoseHorn",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 6.0, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_BrowSpikes", "@type": "dragon:TraitRange",
+      "summary": "The length of the spikes over the eyes.",
+      "traitName": "BrowSpikes",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 3.0, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_JawSpikes", "@type": "dragon:TraitRange",
+      "summary": "The length of the spikes on the jaw.",
+      "traitName": "JawSpikes",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_ChinSpikes", "@type": "dragon:TraitRange",
+      "summary": "The length of the spikes on the chin.",
+      "traitName": "ChinSpikes",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 3.2, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_CrestNeck", "@type": "dragon:TraitRange",
+      "summary": "The height of the spines on the neck.",
+      "traitName": "CrestNeck",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_CrestBack", "@type": "dragon:TraitRange",
+      "summary": "The height of the spines on the back.",
+      "traitName": "CrestBack",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_CrestTail", "@type": "dragon:TraitRange",
+      "summary": "The height of the spines on the tail.",
+      "traitName": "CrestTail",
+      "traitLeast": 0.0, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_CrestLean", "@type": "dragon:TraitRange",
+      "summary": "How far the spines lie back.",
+      "traitName": "CrestLean",
+      "traitLeast": -0.7, "traitUsual": 0.0, "traitMost": 1.2, "traitSpread": 0.15
+    },
+    {
+      "@id": "dragon:Trait_CrestPlates", "@type": "dragon:TraitRange",
+      "summary": "Spines as broad as plates.",
+      "traitName": "CrestPlates",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_CrestGaps", "@type": "dragon:TraitRange",
+      "summary": "Fewer and larger spines.",
+      "traitName": "CrestGaps",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_CrestSplit", "@type": "dragon:TraitRange",
+      "summary": "Two rows of spines instead of one.",
+      "traitName": "CrestSplit",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Mane", "@type": "dragon:TraitRange",
+      "summary": "Long quills on the back of the head and the neck.",
+      "traitName": "Mane",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.6
+    },
+    {
+      "@id": "dragon:Trait_ShoulderSpikes", "@type": "dragon:TraitRange",
+      "summary": "Spikes on the shoulders.",
+      "traitName": "ShoulderSpikes",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.6
+    },
+    {
+      "@id": "dragon:Trait_Scutes", "@type": "dragon:TraitRange",
+      "summary": "Rows of bone along the sides.",
+      "traitName": "Scutes",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.6
+    },
+    {
+      "@id": "dragon:Trait_JointSpikes", "@type": "dragon:TraitRange",
+      "summary": "Spikes on elbows and heels.",
+      "traitName": "JointSpikes",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.6
+    },
+    {
+      "@id": "dragon:Trait_TailClub", "@type": "dragon:TraitRange",
+      "summary": "A knob of bone at the end of the tail.",
+      "traitName": "TailClub",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.1
+    },
+    {
+      "@id": "dragon:Trait_TailThorns", "@type": "dragon:TraitRange",
+      "summary": "Long thorns at the end of the tail.",
+      "traitName": "TailThorns",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.5
+    },
+    {
+      "@id": "dragon:Trait_TailBarb", "@type": "dragon:TraitRange",
+      "summary": "A sharp barb as the tip of the tail.",
+      "traitName": "TailBarb",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.5
+    },
+    {
+      "@id": "dragon:Trait_BackHue", "@type": "dragon:TraitRange",
+      "summary": "The hue along the back.",
+      "traitName": "BackHue",
+      "traitLeast": 0.0, "traitUsual": 149.829, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_BackChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is along the back.",
+      "traitName": "BackChroma",
+      "traitLeast": 0.0, "traitUsual": 0.032, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_BackLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is along the back.",
+      "traitName": "BackLight",
+      "traitLeast": 0.04, "traitUsual": 0.215, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_FlankHue", "@type": "dragon:TraitRange",
+      "summary": "The hue on the sides.",
+      "traitName": "FlankHue",
+      "traitLeast": 0.0, "traitUsual": 139.604, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_FlankChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is on the sides.",
+      "traitName": "FlankChroma",
+      "traitLeast": 0.0, "traitUsual": 0.057, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_FlankLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is on the sides.",
+      "traitName": "FlankLight",
+      "traitLeast": 0.04, "traitUsual": 0.321, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_MottleHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the blotches on the sides.",
+      "traitName": "MottleHue",
+      "traitLeast": 0.0, "traitUsual": 124.824, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_MottleChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the blotches on the sides.",
+      "traitName": "MottleChroma",
+      "traitLeast": 0.0, "traitUsual": 0.071, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_MottleLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the blotches on the sides.",
+      "traitName": "MottleLight",
+      "traitLeast": 0.04, "traitUsual": 0.417, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_BellyHue", "@type": "dragon:TraitRange",
+      "summary": "The hue on the belly.",
+      "traitName": "BellyHue",
+      "traitLeast": 0.0, "traitUsual": 100.406, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_BellyChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is on the belly.",
+      "traitName": "BellyChroma",
+      "traitLeast": 0.0, "traitUsual": 0.068, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_BellyLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is on the belly.",
+      "traitName": "BellyLight",
+      "traitLeast": 0.04, "traitUsual": 0.594, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_PatternHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of bars, spots and all other patterns.",
+      "traitName": "PatternHue",
+      "traitLeast": 0.0, "traitUsual": 152.449, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_PatternChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of bars, spots and all other patterns.",
+      "traitName": "PatternChroma",
+      "traitLeast": 0.0, "traitUsual": 0.023, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_PatternLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of bars, spots and all other patterns.",
+      "traitName": "PatternLight",
+      "traitLeast": 0.04, "traitUsual": 0.198, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_AccentHue", "@type": "dragon:TraitRange",
+      "summary": "The hue on lips and cheeks, and of other flashes.",
+      "traitName": "AccentHue",
+      "traitLeast": 0.0, "traitUsual": 96.093, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_AccentChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is on lips and cheeks, and of other flashes.",
+      "traitName": "AccentChroma",
+      "traitLeast": 0.0, "traitUsual": 0.078, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_AccentLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is on lips and cheeks, and of other flashes.",
+      "traitName": "AccentLight",
+      "traitLeast": 0.04, "traitUsual": 0.498, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_PointsHue", "@type": "dragon:TraitRange",
+      "summary": "The hue on paws, face and the end of the tail.",
+      "traitName": "PointsHue",
+      "traitLeast": 0.0, "traitUsual": 150.416, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_PointsChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is on paws, face and the end of the tail.",
+      "traitName": "PointsChroma",
+      "traitLeast": 0.0, "traitUsual": 0.034, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_PointsLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is on paws, face and the end of the tail.",
+      "traitName": "PointsLight",
+      "traitLeast": 0.04, "traitUsual": 0.202, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_MembraneHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the wing skin.",
+      "traitName": "MembraneHue",
+      "traitLeast": 0.0, "traitUsual": 70.32, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_MembraneChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the wing skin.",
+      "traitName": "MembraneChroma",
+      "traitLeast": 0.0, "traitUsual": 0.085, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_MembraneLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the wing skin.",
+      "traitName": "MembraneLight",
+      "traitLeast": 0.04, "traitUsual": 0.493, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_HemHue", "@type": "dragon:TraitRange",
+      "summary": "The hue along the edge of the wings.",
+      "traitName": "HemHue",
+      "traitLeast": 0.0, "traitUsual": 43.452, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_HemChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is along the edge of the wings.",
+      "traitName": "HemChroma",
+      "traitLeast": 0.0, "traitUsual": 0.117, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_HemLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is along the edge of the wings.",
+      "traitName": "HemLight",
+      "traitLeast": 0.04, "traitUsual": 0.462, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_HornHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the horns.",
+      "traitName": "HornHue",
+      "traitLeast": 0.0, "traitUsual": 75.687, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_HornChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the horns.",
+      "traitName": "HornChroma",
+      "traitLeast": 0.0, "traitUsual": 0.053, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_HornLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the horns.",
+      "traitName": "HornLight",
+      "traitLeast": 0.04, "traitUsual": 0.51, "traitMost": 0.95, "traitSpread": 0.04
+    },
+    {
+      "@id": "dragon:Trait_TipHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the tips of horns.",
+      "traitName": "TipHue",
+      "traitLeast": 0.0, "traitUsual": 60.5, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_TipChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the tips of horns.",
+      "traitName": "TipChroma",
+      "traitLeast": 0.0, "traitUsual": 0.014, "traitMost": 0.24, "traitSpread": 0.006
+    },
+    {
+      "@id": "dragon:Trait_TipLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the tips of horns.",
+      "traitName": "TipLight",
+      "traitLeast": 0.04, "traitUsual": 0.199, "traitMost": 0.95, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_CrestHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the spines on the back.",
+      "traitName": "CrestHue",
+      "traitLeast": 0.0, "traitUsual": 97.557, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_CrestChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the spines on the back.",
+      "traitName": "CrestChroma",
+      "traitLeast": 0.0, "traitUsual": 0.031, "traitMost": 0.24, "traitSpread": 0.008
+    },
+    {
+      "@id": "dragon:Trait_CrestLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the spines on the back.",
+      "traitName": "CrestLight",
+      "traitLeast": 0.04, "traitUsual": 0.284, "traitMost": 0.95, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_IrisHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the eyes near the pupil.",
+      "traitName": "IrisHue",
+      "traitLeast": 0.0, "traitUsual": 72.234, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_IrisChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the eyes near the pupil.",
+      "traitName": "IrisChroma",
+      "traitLeast": 0.0, "traitUsual": 0.157, "traitMost": 0.24, "traitSpread": 0.012
+    },
+    {
+      "@id": "dragon:Trait_IrisLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the eyes near the pupil.",
+      "traitName": "IrisLight",
+      "traitLeast": 0.04, "traitUsual": 0.76, "traitMost": 0.95, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_RimHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of the eyes near their edge.",
+      "traitName": "RimHue",
+      "traitLeast": 0.0, "traitUsual": 38.934, "traitMost": 360.0, "traitSpread": 6.0
+    },
+    {
+      "@id": "dragon:Trait_RimChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is: the colour of the eyes near their edge.",
+      "traitName": "RimChroma",
+      "traitLeast": 0.0, "traitUsual": 0.181, "traitMost": 0.24, "traitSpread": 0.012
+    },
+    {
+      "@id": "dragon:Trait_RimLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is: the colour of the eyes near their edge.",
+      "traitName": "RimLight",
+      "traitLeast": 0.04, "traitUsual": 0.574, "traitMost": 0.95, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_MouthHue", "@type": "dragon:TraitRange",
+      "summary": "The hue in the mouth.",
+      "traitName": "MouthHue",
+      "traitLeast": 0.0, "traitUsual": 27.183, "traitMost": 360.0, "traitSpread": 5.0
+    },
+    {
+      "@id": "dragon:Trait_MouthChroma", "@type": "dragon:TraitRange",
+      "summary": "How colourful it is in the mouth.",
+      "traitName": "MouthChroma",
+      "traitLeast": 0.0, "traitUsual": 0.104, "traitMost": 0.24, "traitSpread": 0.01
+    },
+    {
+      "@id": "dragon:Trait_MouthLight", "@type": "dragon:TraitRange",
+      "summary": "How light it is in the mouth.",
+      "traitName": "MouthLight",
+      "traitLeast": 0.04, "traitUsual": 0.511, "traitMost": 0.95, "traitSpread": 0.03
+    },
+    {
+      "@id": "dragon:Trait_ClawLight", "@type": "dragon:TraitRange",
+      "summary": "How light the claws are.",
+      "traitName": "ClawLight",
+      "traitLeast": 0.1, "traitUsual": 0.27, "traitMost": 0.85, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_BackReach", "@type": "dragon:TraitRange",
+      "summary": "How far the colour of the back comes down the sides.",
+      "traitName": "BackReach",
+      "traitLeast": 0.0, "traitUsual": 0.6, "traitMost": 1.0, "traitSpread": 0.06
+    },
+    {
+      "@id": "dragon:Trait_BellyReach", "@type": "dragon:TraitRange",
+      "summary": "How far the colour of the belly goes up the sides.",
+      "traitName": "BellyReach",
+      "traitLeast": 0.0, "traitUsual": 0.25, "traitMost": 1.0, "traitSpread": 0.06
+    },
+    {
+      "@id": "dragon:Trait_Softness", "@type": "dragon:TraitRange",
+      "summary": "How gently one colour turns into the next.",
+      "traitName": "Softness",
+      "traitLeast": 0.05, "traitUsual": 0.85, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_Mottle", "@type": "dragon:TraitRange",
+      "summary": "How much of the sides is covered by blotches.",
+      "traitName": "Mottle",
+      "traitLeast": 0.0, "traitUsual": 0.53, "traitMost": 1.0, "traitSpread": 0.1
+    },
+    {
+      "@id": "dragon:Trait_Points", "@type": "dragon:TraitRange",
+      "summary": "How much paws, face and tail have a colour of their own.",
+      "traitName": "Points",
+      "traitLeast": 0.0, "traitUsual": 0.1, "traitMost": 1.0, "traitSpread": 0.04
+    },
+    {
+      "@id": "dragon:Trait_Fade", "@type": "dragon:TraitRange",
+      "summary": "Patterns only in front, or only behind.",
+      "traitName": "Fade",
+      "traitLeast": -1.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_FaceAccent", "@type": "dragon:TraitRange",
+      "summary": "How strong the flashes on lips and cheeks are.",
+      "traitName": "FaceAccent",
+      "traitLeast": 0.0, "traitUsual": 0.7, "traitMost": 1.0, "traitSpread": 0.1
+    },
+    {
+      "@id": "dragon:Trait_FaceMask", "@type": "dragon:TraitRange",
+      "summary": "How dark the mask around the eyes is.",
+      "traitName": "FaceMask",
+      "traitLeast": 0.0, "traitUsual": 0.54, "traitMost": 1.0, "traitSpread": 0.1
+    },
+    {
+      "@id": "dragon:Trait_ThroatAccent", "@type": "dragon:TraitRange",
+      "summary": "A bright throat.",
+      "traitName": "ThroatAccent",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.02
+    },
+    {
+      "@id": "dragon:Trait_Bars", "@type": "dragon:TraitRange",
+      "summary": "How strong the bars across the body are.",
+      "traitName": "Bars",
+      "traitLeast": 0.0, "traitUsual": 0.72, "traitMost": 1.0, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_BarCount", "@type": "dragon:TraitRange",
+      "summary": "How many bars there are, compared with usual.",
+      "traitName": "BarCount",
+      "traitLeast": 0.5, "traitUsual": 1.0, "traitMost": 3.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_BarWidth", "@type": "dragon:TraitRange",
+      "summary": "How broad they are.",
+      "traitName": "BarWidth",
+      "traitLeast": 0.1, "traitUsual": 0.27, "traitMost": 0.9, "traitSpread": 0.05
+    },
+    {
+      "@id": "dragon:Trait_Spots", "@type": "dragon:TraitRange",
+      "summary": "How strong the spots are.",
+      "traitName": "Spots",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_SpotSize", "@type": "dragon:TraitRange",
+      "summary": "How large the spots are.",
+      "traitName": "SpotSize",
+      "traitLeast": 0.0, "traitUsual": 0.5, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_Rings", "@type": "dragon:TraitRange",
+      "summary": "Spots with a pale heart.",
+      "traitName": "Rings",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Net", "@type": "dragon:TraitRange",
+      "summary": "A net of lines, as on a giraffe.",
+      "traitName": "Net",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Stripes", "@type": "dragon:TraitRange",
+      "summary": "How strong the stripes along the body are.",
+      "traitName": "Stripes",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_Speckles", "@type": "dragon:TraitRange",
+      "summary": "Single scales of another colour.",
+      "traitName": "Speckles",
+      "traitLeast": 0.0, "traitUsual": 0.1, "traitMost": 1.0, "traitSpread": 0.04
+    },
+    {
+      "@id": "dragon:Trait_PatternReach", "@type": "dragon:TraitRange",
+      "summary": "How far down the sides patterns go.",
+      "traitName": "PatternReach",
+      "traitLeast": 0.0, "traitUsual": 0.17, "traitMost": 1.0, "traitSpread": 0.06
+    },
+    {
+      "@id": "dragon:Trait_WingArm", "@type": "dragon:TraitRange",
+      "summary": "How far the colour of the body reaches onto the wings.",
+      "traitName": "WingArm",
+      "traitLeast": 0.0, "traitUsual": 0.5, "traitMost": 1.0, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_WingHem", "@type": "dragon:TraitRange",
+      "summary": "How strong the colour along the edge of the wings is.",
+      "traitName": "WingHem",
+      "traitLeast": 0.0, "traitUsual": 0.6, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_WingBars", "@type": "dragon:TraitRange",
+      "summary": "Bands across the wings.",
+      "traitName": "WingBars",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_WingSpots", "@type": "dragon:TraitRange",
+      "summary": "Blotches on the wings.",
+      "traitName": "WingSpots",
+      "traitLeast": 0.0, "traitUsual": 0.4, "traitMost": 1.0, "traitSpread": 0.06
+    },
+    {
+      "@id": "dragon:Trait_WingEye", "@type": "dragon:TraitRange",
+      "summary": "A large eye on each wing.",
+      "traitName": "WingEye",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_WingVeins", "@type": "dragon:TraitRange",
+      "summary": "How well one sees the veins of the wings.",
+      "traitName": "WingVeins",
+      "traitLeast": 0.0, "traitUsual": 0.7, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_HornTipReach", "@type": "dragon:TraitRange",
+      "summary": "How much of the horns has the colour of the tips.",
+      "traitName": "HornTipReach",
+      "traitLeast": 0.0, "traitUsual": 0.5, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_HornRings", "@type": "dragon:TraitRange",
+      "summary": "How well one sees the rings of the horns.",
+      "traitName": "HornRings",
+      "traitLeast": 0.0, "traitUsual": 0.5, "traitMost": 1.0, "traitSpread": 0.08
+    },
+    {
+      "@id": "dragon:Trait_Pupil", "@type": "dragon:TraitRange",
+      "summary": "The width of the pupils, compared with usual.",
+      "traitName": "Pupil",
+      "traitLeast": 0.6, "traitUsual": 1.0, "traitMost": 2.6, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_Gloss", "@type": "dragon:TraitRange",
+      "summary": "Scales that shine, or dull ones.",
+      "traitName": "Gloss",
+      "traitLeast": -1.0, "traitUsual": 0.0, "traitMost": 1.0, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_Contrast", "@type": "dragon:TraitRange",
+      "summary": "How much one scale differs from the next.",
+      "traitName": "Contrast",
+      "traitLeast": 0.2, "traitUsual": 1.0, "traitMost": 2.0, "traitSpread": 0.12
+    },
+    {
+      "@id": "dragon:Trait_Sheen", "@type": "dragon:TraitRange",
+      "summary": "How much the scales shimmer in another colour.",
+      "traitName": "Sheen",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    },
+    {
+      "@id": "dragon:Trait_SheenHue", "@type": "dragon:TraitRange",
+      "summary": "The hue of that.",
+      "traitName": "SheenHue",
+      "traitLeast": 0.0, "traitUsual": 160.0, "traitMost": 360.0, "traitSpread": 20.0
+    },
+    {
+      "@id": "dragon:Trait_Layout", "@type": "dragon:TraitRange",
+      "summary": "Where on the body spots and blotches are.",
+      "traitName": "Layout",
+      "traitLeast": 0.0, "traitUsual": 0.0, "traitMost": 1.0
+    }
+  ]
+}

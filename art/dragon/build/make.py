@@ -39,6 +39,9 @@ together(*[("bake.py", work, tex, s, r, pup, "Baby") for s, r in (("body", size 
 her = os.path.join(work, "female"); step("fit.py", work, her, "female"); step("ao.py", her, min(size, 2048), form="female"); say("female fitted")
 together(*[("bake.py", work, tex, s, r, her, "Female") for s, r in (("body", size), ("head", size), ("wing", size), ("hard", size // 2), ("eye", 1024))]); step("grow.py", "prep", her, form="female"); say("female painted")
 step("export.py", work, tex, out); step("grow.py", "blend", pup, her, out, tex); step("grow.py", "glb", pup, her, out); say("exported")
+plain = os.path.join(out, "textures"); half = size // 2                 # what the game needs to colour each dragon by its own traits
+together(*[("coat.py", work, plain, s, r) for s, r in (("body", half), ("head", half), ("wing", half), ("hard", half // 2), ("eye", 512))])
+together(*[("coat.py", work, plain, s, r, pup, "Baby") for s, r in (("body", half), ("head", half // 2), ("wing", half // 2), ("hard", half // 4), ("eye", 512))]); step("looks.py", out); say("shapes and patterns made")
 if renders:
     for pair in (("perch", "portrait"), ("calm", "glide")): together(*[("beauty.py", work, tex, shots, s, 100, 256) for s in pair])
     b, parts = os.path.join(out, "Dragon.blend"), os.path.join(work, "shots"); os.makedirs(parts, exist_ok=True); together(("growth.py", b, shots, "hatchling", 100, 256), ("growth.py", b, shots, "family", 100, 256))

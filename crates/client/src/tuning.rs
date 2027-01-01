@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "f24f04c83f221c50";
+pub const FINGERPRINT: &str = "5ef12965d6f88b8e";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -81,6 +81,7 @@ pub enum Action {
     Transport,
     Reload,
     Style,
+    AnotherLook,
     Tune,
     TuneUp,
     TuneDown,
@@ -94,7 +95,7 @@ pub enum Action {
 
 #[allow(dead_code)]
 impl Action {
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::Ahead,
         Self::Back,
         Self::ToTheLeft,
@@ -126,6 +127,7 @@ impl Action {
         Self::Transport,
         Self::Reload,
         Self::Style,
+        Self::AnotherLook,
         Self::Tune,
         Self::TuneUp,
         Self::TuneDown,
@@ -149,6 +151,7 @@ pub enum Key {
     KeyG,
     KeyL,
     KeyM,
+    KeyN,
     KeyO,
     KeyP,
     KeyQ,
@@ -200,7 +203,7 @@ pub enum Key {
 
 #[allow(dead_code)]
 impl Key {
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::KeyA,
         Self::KeyC,
         Self::KeyD,
@@ -209,6 +212,7 @@ impl Key {
         Self::KeyG,
         Self::KeyL,
         Self::KeyM,
+        Self::KeyN,
         Self::KeyO,
         Self::KeyP,
         Self::KeyQ,

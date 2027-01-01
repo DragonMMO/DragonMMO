@@ -1,0 +1,20 @@
+[package]
+name = "looks"
+description = "The traits that make one dragon look different from the next"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+defs.workspace = true
+dragon_core.workspace = true
+world.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+rayon.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+postcard.workspace = true

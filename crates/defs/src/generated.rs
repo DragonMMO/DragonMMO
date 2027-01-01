@@ -46,6 +46,8 @@ pub struct Definitions {
     pub hunting: Hunting,
     /// One key pose. There is one for each name, in the order of the names.
     pub key_poses: Vec<KeyPose>,
+    /// The look of a certain dragon. What it doesn't say is usual.
+    pub known_looks: Vec<KnownLook>,
     /// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
     pub lookout_dragons: Vec<LookoutDragon>,
     /// The dragon that a new player gets.
@@ -71,6 +73,12 @@ pub struct Definitions {
     /// How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in
     /// FlightFeel.
     pub steering: Steering,
+    /// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several
+    /// groups set the same trait, the last one in the list wins.
+    pub style_groups: Vec<StyleGroup>,
+    /// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so
+    /// any mix makes a whole dragon, and each can later depend on genes.
+    pub traits: Vec<TraitRange>,
     /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower.
     /// Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
     pub trout_life: TroutLife,
@@ -83,7 +91,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "5ed4b19ca72f17b7";
+pub const FINGERPRINT: &str = "0d87ea94c100c77f";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -171,6 +179,310 @@ pub enum SheepKindName {
 #[allow(dead_code)]
 impl SheepKindName {
     pub const ALL: [Self; 4] = [Self::Ram, Self::Ewe, Self::Lamb, Self::Deer];
+}
+
+/// Everything in which dragons of one kind can look different. The place in this list is the number of a trait in
+/// saves, so new ones go to the end. Shapes of the model with the same name follow a trait by themselves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum TraitName {
+    Female,
+    Girth,
+    Chest,
+    Shoulders,
+    NeckLength,
+    NeckThickness,
+    TailLength,
+    TailThickness,
+    Throat,
+    LimbThickness,
+    Paws,
+    HeadSize,
+    SnoutLength,
+    SnoutWidth,
+    SnoutDepth,
+    SnoutBend,
+    Beak,
+    SkullWidth,
+    Crown,
+    Brow,
+    Cheeks,
+    JawDepth,
+    Chin,
+    NoseBump,
+    NoseRidge,
+    EyeSize,
+    Fangs,
+    WingSize,
+    WingLength,
+    WingBreadth,
+    WingScallops,
+    WingTears,
+    WingClaws,
+    TuckedWings,
+    RaisedWings,
+    DrapedWings,
+    Claws,
+    HornLength,
+    HornThickness,
+    HornBluntness,
+    HornSweep,
+    HornSpread,
+    HornCurl,
+    HornFlare,
+    HornTwist,
+    SecondHorns,
+    SideHorns,
+    SideHornCurl,
+    CheekHorns,
+    NoseHorn,
+    BrowSpikes,
+    JawSpikes,
+    ChinSpikes,
+    CrestNeck,
+    CrestBack,
+    CrestTail,
+    CrestLean,
+    CrestPlates,
+    CrestGaps,
+    CrestSplit,
+    Mane,
+    ShoulderSpikes,
+    Scutes,
+    JointSpikes,
+    TailClub,
+    TailThorns,
+    TailBarb,
+    BackHue,
+    BackChroma,
+    BackLight,
+    FlankHue,
+    FlankChroma,
+    FlankLight,
+    MottleHue,
+    MottleChroma,
+    MottleLight,
+    BellyHue,
+    BellyChroma,
+    BellyLight,
+    PatternHue,
+    PatternChroma,
+    PatternLight,
+    AccentHue,
+    AccentChroma,
+    AccentLight,
+    PointsHue,
+    PointsChroma,
+    PointsLight,
+    MembraneHue,
+    MembraneChroma,
+    MembraneLight,
+    HemHue,
+    HemChroma,
+    HemLight,
+    HornHue,
+    HornChroma,
+    HornLight,
+    TipHue,
+    TipChroma,
+    TipLight,
+    CrestHue,
+    CrestChroma,
+    CrestLight,
+    IrisHue,
+    IrisChroma,
+    IrisLight,
+    RimHue,
+    RimChroma,
+    RimLight,
+    MouthHue,
+    MouthChroma,
+    MouthLight,
+    ClawLight,
+    BackReach,
+    BellyReach,
+    Softness,
+    Mottle,
+    Points,
+    Fade,
+    FaceAccent,
+    FaceMask,
+    ThroatAccent,
+    Bars,
+    BarCount,
+    BarWidth,
+    Spots,
+    SpotSize,
+    Rings,
+    Net,
+    Stripes,
+    Speckles,
+    PatternReach,
+    WingArm,
+    WingHem,
+    WingBars,
+    WingSpots,
+    WingEye,
+    WingVeins,
+    HornTipReach,
+    HornRings,
+    Pupil,
+    Gloss,
+    Contrast,
+    Sheen,
+    SheenHue,
+    Layout,
+}
+
+#[allow(dead_code)]
+impl TraitName {
+    pub const ALL: [Self; 146] = [
+        Self::Female,
+        Self::Girth,
+        Self::Chest,
+        Self::Shoulders,
+        Self::NeckLength,
+        Self::NeckThickness,
+        Self::TailLength,
+        Self::TailThickness,
+        Self::Throat,
+        Self::LimbThickness,
+        Self::Paws,
+        Self::HeadSize,
+        Self::SnoutLength,
+        Self::SnoutWidth,
+        Self::SnoutDepth,
+        Self::SnoutBend,
+        Self::Beak,
+        Self::SkullWidth,
+        Self::Crown,
+        Self::Brow,
+        Self::Cheeks,
+        Self::JawDepth,
+        Self::Chin,
+        Self::NoseBump,
+        Self::NoseRidge,
+        Self::EyeSize,
+        Self::Fangs,
+        Self::WingSize,
+        Self::WingLength,
+        Self::WingBreadth,
+        Self::WingScallops,
+        Self::WingTears,
+        Self::WingClaws,
+        Self::TuckedWings,
+        Self::RaisedWings,
+        Self::DrapedWings,
+        Self::Claws,
+        Self::HornLength,
+        Self::HornThickness,
+        Self::HornBluntness,
+        Self::HornSweep,
+        Self::HornSpread,
+        Self::HornCurl,
+        Self::HornFlare,
+        Self::HornTwist,
+        Self::SecondHorns,
+        Self::SideHorns,
+        Self::SideHornCurl,
+        Self::CheekHorns,
+        Self::NoseHorn,
+        Self::BrowSpikes,
+        Self::JawSpikes,
+        Self::ChinSpikes,
+        Self::CrestNeck,
+        Self::CrestBack,
+        Self::CrestTail,
+        Self::CrestLean,
+        Self::CrestPlates,
+        Self::CrestGaps,
+        Self::CrestSplit,
+        Self::Mane,
+        Self::ShoulderSpikes,
+        Self::Scutes,
+        Self::JointSpikes,
+        Self::TailClub,
+        Self::TailThorns,
+        Self::TailBarb,
+        Self::BackHue,
+        Self::BackChroma,
+        Self::BackLight,
+        Self::FlankHue,
+        Self::FlankChroma,
+        Self::FlankLight,
+        Self::MottleHue,
+        Self::MottleChroma,
+        Self::MottleLight,
+        Self::BellyHue,
+        Self::BellyChroma,
+        Self::BellyLight,
+        Self::PatternHue,
+        Self::PatternChroma,
+        Self::PatternLight,
+        Self::AccentHue,
+        Self::AccentChroma,
+        Self::AccentLight,
+        Self::PointsHue,
+        Self::PointsChroma,
+        Self::PointsLight,
+        Self::MembraneHue,
+        Self::MembraneChroma,
+        Self::MembraneLight,
+        Self::HemHue,
+        Self::HemChroma,
+        Self::HemLight,
+        Self::HornHue,
+        Self::HornChroma,
+        Self::HornLight,
+        Self::TipHue,
+        Self::TipChroma,
+        Self::TipLight,
+        Self::CrestHue,
+        Self::CrestChroma,
+        Self::CrestLight,
+        Self::IrisHue,
+        Self::IrisChroma,
+        Self::IrisLight,
+        Self::RimHue,
+        Self::RimChroma,
+        Self::RimLight,
+        Self::MouthHue,
+        Self::MouthChroma,
+        Self::MouthLight,
+        Self::ClawLight,
+        Self::BackReach,
+        Self::BellyReach,
+        Self::Softness,
+        Self::Mottle,
+        Self::Points,
+        Self::Fade,
+        Self::FaceAccent,
+        Self::FaceMask,
+        Self::ThroatAccent,
+        Self::Bars,
+        Self::BarCount,
+        Self::BarWidth,
+        Self::Spots,
+        Self::SpotSize,
+        Self::Rings,
+        Self::Net,
+        Self::Stripes,
+        Self::Speckles,
+        Self::PatternReach,
+        Self::WingArm,
+        Self::WingHem,
+        Self::WingBars,
+        Self::WingSpots,
+        Self::WingEye,
+        Self::WingVeins,
+        Self::HornTipReach,
+        Self::HornRings,
+        Self::Pupil,
+        Self::Gloss,
+        Self::Contrast,
+        Self::Sheen,
+        Self::SheenHue,
+        Self::Layout,
+    ];
 }
 
 /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
@@ -1052,6 +1364,17 @@ pub struct KeyPose {
     pub wings: WingPose,
 }
 
+/// The look of a certain dragon. What it doesn't say is usual.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct KnownLook {
+    /// What tools and the code call it.
+    pub look_name: String,
+    /// The traits that it is about.
+    pub sets: Vec<TraitValue>,
+}
+
 /// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1625,6 +1948,36 @@ pub struct Steering {
     pub sits_fully: f32,
 }
 
+/// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several groups
+/// set the same trait, the last one in the list wins.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct StyleGroup {
+    /// How often a dragon has a mix of two styles instead of one. With more of it, more dragons have something of two
+    /// styles.
+    pub mixes: f32,
+    /// All of them.
+    pub styles: Vec<LookStyle>,
+}
+
+/// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any
+/// mix makes a whole dragon, and each can later depend on genes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct TraitRange {
+    /// The least that any dragon has of it. With more of it, it goes less far down.
+    pub least: f32,
+    /// What the model shows. With more of it, most dragons have more of it.
+    pub usual: f32,
+    /// The most that any dragon has of it. With more of it, it goes farther up.
+    pub most: f32,
+    /// How far chance usually moves it from what the styles of a dragon say, or from what is usual. With more of it,
+    /// dragons with the same styles differ more in it.
+    pub spread: f32,
+}
+
 /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances
 /// to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1763,6 +2116,19 @@ pub struct Bend {
     pub rolled: f32,
 }
 
+/// One way in which a part of a dragon can look. What it doesn't say is usual.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LookStyle {
+    /// How often chance takes it, compared with the other styles of its group. With more of it, more dragons have it.
+    pub often: f32,
+    /// How far chance turns all its hues, together and in either direction, so they still go well with each other. With
+    /// more of it, its colours differ more from dragon to dragon.
+    pub turns: f32,
+    /// The traits that it is about.
+    pub sets: Vec<TraitValue>,
+}
+
 /// Where a paw is, compared with its usual place, for a dragon of the size of the model.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1773,6 +2139,18 @@ pub struct PawPlace {
     pub ahead: f32,
     /// How far above the ground it is. With more of it, the paw is lifted higher.
     pub above_ground: f32,
+}
+
+/// A trait, and between which numbers chance puts it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TraitValue {
+    /// Which trait it sets.
+    pub which: TraitName,
+    /// One end of what chance takes. With more of it, there is more of it.
+    pub from: f32,
+    /// The other end. With more of it, there is more of it.
+    pub to: f32,
 }
 
 /// How a flying dragon holds its wings and its body. Whatever is left out is at rest.
@@ -1823,6 +2201,7 @@ impl Definitions {
         world.insert_resource(self.healing);
         world.insert_resource(self.hunting);
         world.insert_resource(crate::Every(self.key_poses.clone()));
+        world.insert_resource(crate::Every(self.known_looks.clone()));
         world.insert_resource(crate::Every(self.lookout_dragons.clone()));
         world.insert_resource(self.new_dragon.clone());
         world.insert_resource(self.opponent_mind);
@@ -1834,6 +2213,8 @@ impl Definitions {
         world.insert_resource(crate::Every(self.shoals.clone()));
         world.insert_resource(self.stamina);
         world.insert_resource(self.steering);
+        world.insert_resource(crate::Every(self.style_groups.clone()));
+        world.insert_resource(crate::Every(self.traits.clone()));
         world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
         world.insert_resource(self.wingbeat.clone());

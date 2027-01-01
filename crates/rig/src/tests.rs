@@ -7,7 +7,8 @@ use world::skin::Skin;
 
 use super::cast::{Cast, pose};
 use super::*;
-use defs::{Bend, Definitions, LookoutDragon, PawPlace, PoseName};
+use defs::{Definitions, LookoutDragon, PoseName};
+use looks::{Catalogue, Wardrobe};
 
 struct Plain;
 
@@ -29,12 +30,7 @@ fn defs() -> Definitions {
 
 /// One of the lookout that only stands there.
 fn straight() -> LookoutDragon {
-    let none = Bend { raised: 0.0, right: 0.0, rolled: 0.0 };
-    let paw = PawPlace { to_the_right: 0.0, ahead: 0.0, above_ground: 0.0 };
-    let (east, south, heading, lowered, mouth_open) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    let turns =
-        LookoutDragon { hips: none, chest: none, head: none, neck: [none; 2], tail_parts: [none; 4], ..defs().lookout_dragons.remove(0) };
-    LookoutDragon { east, south, heading, lowered, mouth_open, paws: [paw; 4], ..turns }
+    cast::straight(defs().lookout_dragons.remove(0))
 }
 
 fn model() -> (Skin, Rig) {
@@ -48,7 +44,7 @@ fn a_standing_dragon_looks_like_the_model_at_rest() {
     let (skin, rig) = model();
     let anatomy = Anatomy::new(MODEL);
     let dragon = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z);
-    let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut Motion::default(), 1.0 / 60.0);
+    let bones = rig.bones(&anatomy, &Figure::default(), &dragon.pose(), &mut Motion::default(), 1.0 / 60.0);
     for (bone, moved) in skin.bones.iter().zip(&bones) {
         // Its wings are closed, and its mouth is shut.
         if ["wing", "tongue"].iter().any(|name| bone.name.starts_with(name)) {
@@ -72,7 +68,7 @@ fn follow(mass: f32, mut each: impl FnMut(&Dragon, &[Affine3A], &[Affine3A])) {
         let steer = Steer { aim: walk, walk, burst: tick > 675, up: f32::from(tick > 800), ahead: 0.0 };
         let goal: Goal = steer.plan(&dragon, &anatomy).0;
         dragon.step(&anatomy, &Plain, &goal);
-        let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
+        let bones = rig.bones(&anatomy, &Figure::default(), &dragon.pose(), &mut motion, TICK as f32);
         if let Some(last) = &last {
             each(&dragon, last, &bones);
         }
@@ -153,7 +149,7 @@ fn heads_of_all_ages_have_room_between_closed_wings() {
             for tick in 0..1500 {
                 let goal = Steer { aim: Vec3::NEG_Z, walk, ..Default::default() }.goal(&dragon, &anatomy, &poses.feel);
                 dragon.soar(&anatomy, &poses, &Plain, &goal);
-                let bones = rig.bones(&anatomy, false, &dragon.pose(), &mut motion, TICK as f32);
+                let bones = rig.bones(&anatomy, &Figure::default(), &dragon.pose(), &mut motion, TICK as f32);
                 if tick % 15 > 0 {
                     continue;
                 }
@@ -174,11 +170,16 @@ fn the_skin_of_closed_wings_is_not_inside_out() {
     let (skin, rig) = model();
     let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains("wing")).unwrap();
     let faces = &skin.indices[part.first as usize..(part.first + part.count) as usize];
-    for (mass, female) in [(HATCHLING, false), (980.0, false), (ADULT, false), (ADULT, true)] {
+    let ways = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.5, 0.0], [0.0, 0.5, 0.5]];
+    let bodies = [(HATCHLING, false), (980.0, false), (ADULT, false), (ADULT, true)];
+    for ((mass, female), fold) in bodies.into_iter().flat_map(|body| ways.map(|fold| (body, fold))) {
         let anatomy = Anatomy::new(mass);
+        let hers = if female { 1.0 - anatomy.young() } else { 0.0 };
+        let far = |bone: &Bone| (bone.female - bone.at) * hers + (bone.young - bone.at) * anatomy.young();
         let folded = defs().key_poses[PoseName::Folded as usize].wings;
         let stance = LookoutDragon { both_wings: [folded; 2], ..straight() };
-        let bones = rig.bones(&anatomy, female, &pose(&stance, &anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
+        let figure = Figure { joints: skin.bones.iter().map(far).collect(), fold };
+        let bones = rig.bones(&anatomy, &figure, &pose(&stance, &anatomy, 1.0, |_| 0.0), &mut Motion::default(), TICK as f32);
         // Where a corner is, and the way out of the skin there.
         let place = |i: u32| {
             let (corner, young) = (&skin.corners[i as usize], &skin.young[i as usize]);
@@ -198,7 +199,7 @@ fn the_skin_of_closed_wings_is_not_inside_out() {
             all += double.length();
             wrong += if double.dot(a.1 + b.1 + c.1) < 0.0 { double.length() } else { 0.0 };
         }
-        println!("{mass} kg: {:.1}% of the skin of its closed wings is inside out", 100.0 * wrong / all);
+        println!("{mass} kg, folded {fold:?}: {:.1}% of the skin of its closed wings is inside out", 100.0 * wrong / all);
         assert!(wrong < 0.12 * all, "the closed wings of {mass} kg are folded in the wrong order");
     }
 }
@@ -209,7 +210,8 @@ fn the_family_at_the_lookout_stands_on_the_rocks() {
     let island = Island::load("../../assets/island".as_ref()).unwrap();
     let actors = defs().lookout_dragons;
     let mut cast = Cast::new(actors.clone(), &island);
-    let shown = cast.show(&rig, island.info.lookout.eye, 0.0);
+    let mut wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs())).unwrap();
+    let shown = cast.show(&rig, &mut wardrobe, island.info.lookout.eye, 0.0);
     assert_eq!(shown.len(), 5);
     for (one, actor) in shown.iter().zip(&actors) {
         // The first bone is only the origin of the model. No skin follows it.
@@ -223,7 +225,7 @@ fn the_family_at_the_lookout_stands_on_the_rocks() {
             }
         }
     }
-    assert!(cast.show(&rig, DVec3::ZERO, 0.0).is_empty(), "nobody sees them from there");
+    assert!(cast.show(&rig, &mut wardrobe, DVec3::ZERO, 0.0).is_empty(), "nobody sees them from there");
 }
 
 #[test]
@@ -234,17 +236,17 @@ fn the_open_mouth_points_along_the_breath() {
         let pose = Dragon::standing(&anatomy, DVec3::ZERO, Vec3::NEG_Z).pose();
         for way in [Vec3::NEG_Z, Vec3::new(0.4, 0.0, -1.0), Vec3::new(0.0, -0.4, -1.0)].map(Vec3::normalize) {
             let mut motion = Motion::default();
-            let shut = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+            let shut = rig.bones(&anatomy, &Figure::default(), &pose, &mut motion, TICK as f32);
             let mut last = shut.clone();
             for _ in 0..90 {
                 motion.breathe(way);
-                last = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+                last = rig.bones(&anatomy, &Figure::default(), &pose, &mut motion, TICK as f32);
             }
             let (head, jaw) = (rig.head[0], rig.mouth[0]);
             let start = |bones: &[Affine3A], bone: usize| {
                 Vec3::from(bones[bone].transform_point3a(rig.rest[bone] + rig.young[bone] * anatomy.young()))
             };
-            let mouth = rig.lips(&anatomy, &last) - start(&last, head).midpoint(start(&last, jaw));
+            let mouth = rig.lips(&anatomy, &Figure::default(), &last) - start(&last, head).midpoint(start(&last, jaw));
             assert!(mouth.angle_between(way) < 0.25, "{mass} {way} {}", mouth.normalize());
             // The jaw stays on the head, and the head on the neck.
             let apart = |bones: &[Affine3A], a: usize, b: usize| start(bones, a).distance(start(bones, b));
@@ -254,7 +256,7 @@ fn the_open_mouth_points_along_the_breath() {
             // Afterwards all is as it was.
             for _ in 0..180 {
                 motion.breathe(Vec3::ZERO);
-                last = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+                last = rig.bones(&anatomy, &Figure::default(), &pose, &mut motion, TICK as f32);
             }
             assert!(start(&last, head).distance(start(&shut, head)) < 0.02);
         }
@@ -275,8 +277,8 @@ fn the_lips_are_where_the_flight_code_thinks() {
                     *angle = 0.7 * (1.3 * i as f32 + 2.1 * k as f32).sin();
                 }
                 let pose = dragon.pose();
-                let bones = rig.bones(&anatomy, false, &pose, &mut Motion::default(), TICK as f32);
-                pose.lips(&anatomy).distance(rig.lips(&anatomy, &bones)) / anatomy.size
+                let bones = rig.bones(&anatomy, &Figure::default(), &pose, &mut Motion::default(), TICK as f32);
+                pose.lips(&anatomy).distance(rig.lips(&anatomy, &Figure::default(), &bones)) / anatomy.size
             })
             .collect();
         let [least, most] = [far.iter().copied().fold(1.0, f32::min), far.iter().copied().fold(0.0, f32::max)];
@@ -292,7 +294,7 @@ fn flames_burn_where_the_body_is() {
         let anatomy = Anatomy::new(mass);
         let mut pose = Dragon::flying(DVec3::ZERO, Vec3::NEG_Z * 20.0, Quat::IDENTITY).pose();
         pose.open = [1.0; 2];
-        let bones = rig.bones(&anatomy, false, &pose, &mut Motion::default(), 1.0 / 60.0);
+        let bones = rig.bones(&anatomy, &Figure::default(), &pose, &mut Motion::default(), 1.0 / 60.0);
         let (limbs, hide) = (rig.limbs(&anatomy, &bones), flight::Hide::new(&anatomy, &pose));
         assert_eq!(limbs.len(), hide.pieces.len());
         // The young are drawn with a shorter neck and a shorter tail. Of a wing, only the side is the same.

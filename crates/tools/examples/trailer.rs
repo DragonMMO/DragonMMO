@@ -323,12 +323,14 @@ fn main() -> Result<()> {
     };
     let island = &scene.island;
     let trunks = Trunks::new(island, &scene.nature);
-    let weather = Definitions::read(Path::new("assets/data"))?.weather;
-    let actors = Definitions::read(Path::new("assets/data"))?.lookout_dragons;
+    let defs = Definitions::read(Path::new("assets/data"))?;
     let feel = tuning::ClientDefinitions::read(Path::new("assets/data"))?.camera_feel;
-    let aiming = Definitions::read(Path::new("assets/data"))?.aiming;
-    let poses = Poses::new(&Definitions::read(Path::new("assets/data"))?);
-    let rig = Rig::new(&Skin::load("assets/models/dragon.skin")?.bones)?;
+    let poses = Poses::new(&defs);
+    let skin = Skin::load("assets/models/dragon.skin")?;
+    let rig = Rig::new(&skin.bones)?;
+    let mut wardrobe = looks::Wardrobe::new(&skin, looks::Catalogue::new(&defs))?;
+    let hers = wardrobe.catalogue().known("hers").unwrap_or_default();
+    let (weather, actors, aiming) = (defs.weather, defs.lookout_dragons, defs.aiming);
     let settings = render::Settings { budget: 0., shadows: 4096, cloud_steps: 72, ..render::Quality::High.into() };
     let mut renderer = Renderer::for_pictures([width, height], Path::new("assets"), &scene, settings)?;
     for shot in shots {
@@ -425,7 +427,9 @@ fn main() -> Result<()> {
                     body.soar(&player.anatomy, &poses, &place, &goal);
                     body.pose()
                 };
-                let mut bones = rig.bones(&player.anatomy, actor.female, &pose, &mut player.motion, DT);
+                let look = if actor.female { hers } else { Default::default() };
+                let dress = wardrobe.dress(&[(look, player.anatomy.young())]).remove(0);
+                let mut bones = rig.bones(&player.anatomy, &dress.figure, &pose, &mut player.motion, DT);
                 if ground {
                     let scale = Affine3A::from_scale(Vec3::splat(actor.drawn_size));
                     for bone in &mut bones {
@@ -454,6 +458,7 @@ fn main() -> Result<()> {
                         fed: 1.,
                         water: 1.,
                         style: flight::Style::Poses,
+                        look,
                     };
                     camera = eye.look(&eye::Followed::new(Some(&dragon)), island, 1. / 60.);
                 }
@@ -469,6 +474,7 @@ fn main() -> Result<()> {
                     at: pose.position,
                     young: player.anatomy.young(),
                     female: actor.female,
+                    dress: Some(dress),
                     toasted: 0.0,
                     bones,
                 });

@@ -33,7 +33,7 @@ macro_rules! buttons {
 }
 
 fn button(key: Key) -> Button {
-    buttons!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyL KeyM KeyO KeyP KeyQ KeyR KeyS KeyT KeyV KeyW
+    buttons!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyL KeyM KeyN KeyO KeyP KeyQ KeyR KeyS KeyT KeyV KeyW
         Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 F1 F2 F3 F4 F5 F6 F7 F8 F9 F11
         Space ControlLeft ShiftLeft AltLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight
         ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Backspace Enter)

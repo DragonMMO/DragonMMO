@@ -100,7 +100,7 @@ impl Rig {
     /// One as the renderer needs it, some seconds after the last time.
     pub fn show(&self, trout: &Trout, motion: &mut Motion, seconds: f32) -> Shown {
         let bones = self.bones(trout, motion, seconds);
-        Shown { id: trout.id.0, at: trout.position, young: 0.0, female: false, toasted: 0.0, bones }
+        Shown { id: trout.id.0, at: trout.position, young: 0.0, female: false, dress: None, toasted: 0.0, bones }
     }
 
     /// For each bone of the model, the way from there at rest to metres around the place of the trout.

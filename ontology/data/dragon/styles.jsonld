@@ -1,0 +1,1122 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:StyleGroup_Sex", "@type": "dragon:StyleGroup",
+      "summary": "Half of all dragons are female, which shows in their shape.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "male", "often": 1.0, "sets": [{"trait": "Female", "valueFrom": 0.0, "valueTo": 0.0}]},
+        {"styleName": "female", "often": 1.0, "sets": [{"trait": "Female", "valueFrom": 1.0, "valueTo": 1.0}]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Build", "@type": "dragon:StyleGroup",
+      "summary": "How stout, deep or gaunt the trunk is, and how high the shoulders.",
+      "mixes": 0.5,
+      "styles": [
+        {"styleName": "usual", "often": 6.0},
+        {"styleName": "lean", "often": 3.0, "sets": [
+          {"trait": "Girth", "valueFrom": -0.8, "valueTo": -0.4}, {"trait": "Chest", "valueFrom": 0.3, "valueTo": 0.9},
+          {"trait": "NeckLength", "valueFrom": 0.2, "valueTo": 0.7}, {"trait": "NeckThickness", "valueFrom": -0.6, "valueTo": -0.2},
+          {"trait": "TailLength", "valueFrom": 0.3, "valueTo": 0.8}, {"trait": "TailThickness", "valueFrom": -0.4, "valueTo": 0.0},
+          {"trait": "LimbThickness", "valueFrom": -0.5, "valueTo": -0.2}
+        ]},
+        {"styleName": "stout", "often": 3.0, "sets": [
+          {"trait": "Girth", "valueFrom": 0.6, "valueTo": 1.3}, {"trait": "NeckLength", "valueFrom": -0.6, "valueTo": -0.2},
+          {"trait": "NeckThickness", "valueFrom": 0.5, "valueTo": 1.2}, {"trait": "TailLength", "valueFrom": -0.6, "valueTo": -0.1},
+          {"trait": "TailThickness", "valueFrom": 0.4, "valueTo": 1.1}, {"trait": "LimbThickness", "valueFrom": 0.5, "valueTo": 1.1},
+          {"trait": "Paws", "valueFrom": 0.3, "valueTo": 0.9}
+        ]},
+        {"styleName": "bull", "often": 3.0, "sets": [
+          {"trait": "Shoulders", "valueFrom": 0.7, "valueTo": 1.4}, {"trait": "Chest", "valueFrom": 0.5, "valueTo": 1.1},
+          {"trait": "NeckThickness", "valueFrom": 0.4, "valueTo": 1.0}, {"trait": "NeckLength", "valueFrom": -0.4, "valueTo": 0.1},
+          {"trait": "LimbThickness", "valueFrom": 0.2, "valueTo": 0.7}, {"trait": "HeadSize", "valueFrom": 0.0, "valueTo": 0.5}
+        ]},
+        {"styleName": "swan", "often": 2.5, "sets": [
+          {"trait": "NeckLength", "valueFrom": 0.7, "valueTo": 1.1}, {"trait": "NeckThickness", "valueFrom": -0.5, "valueTo": 0.0},
+          {"trait": "HeadSize", "valueFrom": -0.6, "valueTo": -0.1}, {"trait": "Girth", "valueFrom": -0.3, "valueTo": 0.3}
+        ]},
+        {"styleName": "hound", "often": 2.5, "sets": [
+          {"trait": "Chest", "valueFrom": 0.8, "valueTo": 1.4}, {"trait": "Girth", "valueFrom": -0.5, "valueTo": -0.1},
+          {"trait": "LimbThickness", "valueFrom": -0.3, "valueTo": 0.1}
+        ]},
+        {"styleName": "crocodile", "often": 2.0, "sets": [
+          {"trait": "Girth", "valueFrom": 0.2, "valueTo": 0.8}, {"trait": "TailThickness", "valueFrom": 0.6, "valueTo": 1.3},
+          {"trait": "TailLength", "valueFrom": 0.2, "valueTo": 0.8}, {"trait": "NeckLength", "valueFrom": -0.5, "valueTo": -0.1},
+          {"trait": "NeckThickness", "valueFrom": 0.3, "valueTo": 0.9}
+        ]},
+        {"styleName": "long tail", "often": 2.0, "sets": [
+          {"trait": "TailLength", "valueFrom": 0.7, "valueTo": 1.1}, {"trait": "TailThickness", "valueFrom": -0.3, "valueTo": 0.3}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Head", "@type": "dragon:StyleGroup",
+      "summary": "The shape of snout, skull and jaws.",
+      "mixes": 0.5,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "narrow", "often": 3.0, "sets": [
+          {"trait": "SnoutLength", "valueFrom": 0.4, "valueTo": 1.0}, {"trait": "SnoutWidth", "valueFrom": -0.6, "valueTo": -0.2},
+          {"trait": "SnoutDepth", "valueFrom": -0.5, "valueTo": -0.1}, {"trait": "SkullWidth", "valueFrom": -0.6, "valueTo": -0.2},
+          {"trait": "Cheeks", "valueFrom": -0.4, "valueTo": 0.0}
+        ]},
+        {"styleName": "broad", "often": 3.0, "sets": [
+          {"trait": "SnoutLength", "valueFrom": -0.7, "valueTo": -0.2}, {"trait": "SnoutWidth", "valueFrom": 0.4, "valueTo": 1.2},
+          {"trait": "SnoutDepth", "valueFrom": 0.2, "valueTo": 0.8}, {"trait": "SkullWidth", "valueFrom": 0.4, "valueTo": 1.1},
+          {"trait": "Cheeks", "valueFrom": 0.4, "valueTo": 1.2}, {"trait": "JawDepth", "valueFrom": 0.3, "valueTo": 1.0}
+        ]},
+        {"styleName": "eagle", "often": 2.5, "sets": [
+          {"trait": "Beak", "valueFrom": 0.8, "valueTo": 1.5}, {"trait": "SnoutBend", "valueFrom": 0.4, "valueTo": 1.1},
+          {"trait": "SnoutLength", "valueFrom": -0.6, "valueTo": -0.1}, {"trait": "Brow", "valueFrom": 0.4, "valueTo": 1.1},
+          {"trait": "SnoutWidth", "valueFrom": -0.4, "valueTo": 0.0}
+        ]},
+        {"styleName": "helmet", "often": 2.5, "sets": [
+          {"trait": "Crown", "valueFrom": 0.7, "valueTo": 1.4}, {"trait": "SkullWidth", "valueFrom": 0.0, "valueTo": 0.5},
+          {"trait": "Brow", "valueFrom": 0.0, "valueTo": 0.6}
+        ]},
+        {"styleName": "boss", "often": 2.0, "sets": [
+          {"trait": "NoseBump", "valueFrom": 0.6, "valueTo": 1.4}, {"trait": "SnoutDepth", "valueFrom": 0.1, "valueTo": 0.7}
+        ]},
+        {"styleName": "keel", "often": 2.0, "sets": [
+          {"trait": "NoseRidge", "valueFrom": 0.6, "valueTo": 1.4}, {"trait": "SnoutLength", "valueFrom": 0.0, "valueTo": 0.6}
+        ]},
+        {"styleName": "frowning", "often": 2.5, "sets": [
+          {"trait": "Brow", "valueFrom": 0.8, "valueTo": 1.4}, {"trait": "JawDepth", "valueFrom": 0.2, "valueTo": 0.9},
+          {"trait": "Fangs", "valueFrom": 0.3, "valueTo": 1.0}
+        ]},
+        {"styleName": "turned up", "often": 2.0, "sets": [
+          {"trait": "SnoutBend", "valueFrom": -0.7, "valueTo": -0.35}, {"trait": "SnoutLength", "valueFrom": 0.0, "valueTo": 0.5},
+          {"trait": "Chin", "valueFrom": 0.0, "valueTo": 0.4}
+        ]},
+        {"styleName": "heavy jaw", "often": 2.5, "sets": [
+          {"trait": "JawDepth", "valueFrom": 0.8, "valueTo": 1.4}, {"trait": "Chin", "valueFrom": 0.2, "valueTo": 0.6},
+          {"trait": "Cheeks", "valueFrom": 0.3, "valueTo": 1.0}, {"trait": "Fangs", "valueFrom": 0.2, "valueTo": 0.9}
+        ]},
+        {"styleName": "large eyes", "often": 2.0, "sets": [
+          {"trait": "EyeSize", "valueFrom": 0.4, "valueTo": 1.0}, {"trait": "HeadSize", "valueFrom": -0.3, "valueTo": 0.2},
+          {"trait": "SnoutLength", "valueFrom": -0.4, "valueTo": 0.1}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Horns", "@type": "dragon:StyleGroup",
+      "summary": "The two large horns: how long they are, and which way they bend.",
+      "mixes": 0.35,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "none", "often": 1.5, "sets": [
+          {"trait": "HornLength", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "SideHorns", "valueFrom": 0.0, "valueTo": 0.6},
+          {"trait": "CheekHorns", "valueFrom": 0.0, "valueTo": 0.8}
+        ]},
+        {"styleName": "ram", "often": 3.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.5, "valueTo": 2.3}, {"trait": "HornThickness", "valueFrom": 1.25, "valueTo": 1.8},
+          {"trait": "HornBluntness", "valueFrom": 0.1, "valueTo": 0.4}, {"trait": "HornSweep", "valueFrom": 10.0, "valueTo": 30.0},
+          {"trait": "HornSpread", "valueFrom": 12.0, "valueTo": 30.0}, {"trait": "HornCurl", "valueFrom": -330.0, "valueTo": -200.0},
+          {"trait": "HornFlare", "valueFrom": 0.0, "valueTo": 30.0}, {"trait": "SideHorns", "valueFrom": 0.0, "valueTo": 0.8}
+        ]},
+        {"styleName": "spear", "often": 3.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.5, "valueTo": 2.4}, {"trait": "HornThickness", "valueFrom": 0.8, "valueTo": 1.1},
+          {"trait": "HornCurl", "valueFrom": -15.0, "valueTo": 15.0}, {"trait": "HornSweep", "valueFrom": -10.0, "valueTo": 20.0}
+        ]},
+        {"styleName": "bull", "often": 3.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.1, "valueTo": 1.8}, {"trait": "HornThickness", "valueFrom": 1.1, "valueTo": 1.6},
+          {"trait": "HornSpread", "valueFrom": 35.0, "valueTo": 60.0}, {"trait": "HornCurl", "valueFrom": 30.0, "valueTo": 110.0},
+          {"trait": "HornSweep", "valueFrom": 0.0, "valueTo": 20.0}, {"trait": "HornFlare", "valueFrom": -50.0, "valueTo": -15.0}
+        ]},
+        {"styleName": "lyre", "often": 3.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.3, "valueTo": 2.1}, {"trait": "HornThickness", "valueFrom": 0.8, "valueTo": 1.15},
+          {"trait": "HornSweep", "valueFrom": 30.0, "valueTo": 60.0}, {"trait": "HornCurl", "valueFrom": 20.0, "valueTo": 80.0},
+          {"trait": "HornFlare", "valueFrom": -45.0, "valueTo": 45.0}
+        ]},
+        {"styleName": "goat", "often": 3.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.3, "valueTo": 2.2}, {"trait": "HornSweep", "valueFrom": 40.0, "valueTo": 75.0},
+          {"trait": "HornCurl", "valueFrom": -130.0, "valueTo": -60.0}, {"trait": "HornThickness", "valueFrom": 0.9, "valueTo": 1.4}
+        ]},
+        {"styleName": "corkscrew", "often": 2.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.4, "valueTo": 2.2}, {"trait": "HornTwist", "valueFrom": 0.5, "valueTo": 1.0},
+          {"trait": "HornBluntness", "valueFrom": 0.0, "valueTo": 0.1}, {"trait": "HornSweep", "valueFrom": 0.0, "valueTo": 40.0},
+          {"trait": "HornSpread", "valueFrom": 5.0, "valueTo": 25.0}, {"trait": "HornThickness", "valueFrom": 0.8, "valueTo": 1.1}
+        ]},
+        {"styleName": "low", "often": 2.5, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.0, "valueTo": 1.8}, {"trait": "HornSweep", "valueFrom": -35.0, "valueTo": -15.0},
+          {"trait": "HornCurl", "valueFrom": 20.0, "valueTo": 110.0}, {"trait": "HornSpread", "valueFrom": 5.0, "valueTo": 30.0}
+        ]},
+        {"styleName": "stumps", "often": 2.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 0.3, "valueTo": 0.7}, {"trait": "HornThickness", "valueFrom": 1.1, "valueTo": 1.7},
+          {"trait": "HornBluntness", "valueFrom": 0.4, "valueTo": 0.8}
+        ]},
+        {"styleName": "four", "often": 3.0, "sets": [
+          {"trait": "SecondHorns", "valueFrom": 0.7, "valueTo": 1.4}, {"trait": "HornLength", "valueFrom": 1.0, "valueTo": 1.7},
+          {"trait": "HornSweep", "valueFrom": -5.0, "valueTo": 25.0}, {"trait": "HornCurl", "valueFrom": -40.0, "valueTo": 50.0},
+          {"trait": "SideHorns", "valueFrom": 0.0, "valueTo": 1.0}
+        ]},
+        {"styleName": "swept forward", "often": 2.0, "sets": [
+          {"trait": "HornLength", "valueFrom": 1.1, "valueTo": 1.7}, {"trait": "HornSweep", "valueFrom": 30.0, "valueTo": 65.0},
+          {"trait": "HornCurl", "valueFrom": 110.0, "valueTo": 170.0}, {"trait": "HornThickness", "valueFrom": 0.9, "valueTo": 1.3}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_SmallHorns", "@type": "dragon:StyleGroup",
+      "summary": "Horns on cheeks, nose and brow, and a second pair of large ones.",
+      "mixes": 0.5,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "smooth", "often": 2.5, "sets": [
+          {"trait": "SideHorns", "valueFrom": 0.0, "valueTo": 0.4}, {"trait": "CheekHorns", "valueFrom": 0.0, "valueTo": 0.3},
+          {"trait": "BrowSpikes", "valueFrom": 0.0, "valueTo": 0.4}, {"trait": "JawSpikes", "valueFrom": 0.0, "valueTo": 0.3},
+          {"trait": "ChinSpikes", "valueFrom": 0.0, "valueTo": 0.4}, {"trait": "NoseHorn", "valueFrom": 0.0, "valueTo": 0.6}
+        ]},
+        {"styleName": "cheeks", "often": 3.0, "sets": [
+          {"trait": "SideHorns", "valueFrom": 1.5, "valueTo": 2.6}, {"trait": "CheekHorns", "valueFrom": 1.4, "valueTo": 2.6},
+          {"trait": "SideHornCurl", "valueFrom": -60.0, "valueTo": 90.0}
+        ]},
+        {"styleName": "tusks", "often": 2.0, "sets": [
+          {"trait": "SideHorns", "valueFrom": 1.6, "valueTo": 2.5}, {"trait": "SideHornCurl", "valueFrom": -150.0, "valueTo": -70.0}
+        ]},
+        {"styleName": "nose", "often": 3.0, "sets": [{"trait": "NoseHorn", "valueFrom": 2.8, "valueTo": 6.0}]},
+        {"styleName": "brows", "often": 2.5, "sets": [{"trait": "BrowSpikes", "valueFrom": 1.6, "valueTo": 3.0}]},
+        {"styleName": "thorny jaw", "often": 2.5, "sets": [
+          {"trait": "JawSpikes", "valueFrom": 1.5, "valueTo": 2.6}, {"trait": "ChinSpikes", "valueFrom": 1.6, "valueTo": 3.2},
+          {"trait": "CheekHorns", "valueFrom": 1.0, "valueTo": 2.0}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Crest", "@type": "dragon:StyleGroup",
+      "summary": "The row of spines or plates along neck, back and tail.",
+      "mixes": 0.35,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "none", "often": 2.0, "sets": [
+          {"trait": "CrestNeck", "valueFrom": 0.0, "valueTo": 0.2}, {"trait": "CrestBack", "valueFrom": 0.0, "valueTo": 0.2},
+          {"trait": "CrestTail", "valueFrom": 0.0, "valueTo": 0.2}
+        ]},
+        {"styleName": "low", "often": 2.5, "sets": [
+          {"trait": "CrestNeck", "valueFrom": 0.3, "valueTo": 0.7}, {"trait": "CrestBack", "valueFrom": 0.3, "valueTo": 0.7},
+          {"trait": "CrestTail", "valueFrom": 0.3, "valueTo": 0.7}
+        ]},
+        {"styleName": "high", "often": 3.0, "sets": [
+          {"trait": "CrestNeck", "valueFrom": 1.5, "valueTo": 2.4}, {"trait": "CrestBack", "valueFrom": 1.5, "valueTo": 2.6},
+          {"trait": "CrestTail", "valueFrom": 1.2, "valueTo": 2.2}, {"trait": "CrestLean", "valueFrom": -0.3, "valueTo": 0.5}
+        ]},
+        {"styleName": "neck", "often": 2.5, "sets": [
+          {"trait": "CrestNeck", "valueFrom": 1.6, "valueTo": 2.6}, {"trait": "CrestBack", "valueFrom": 0.2, "valueTo": 0.8},
+          {"trait": "CrestTail", "valueFrom": 0.0, "valueTo": 0.6}
+        ]},
+        {"styleName": "tail", "often": 2.0, "sets": [
+          {"trait": "CrestNeck", "valueFrom": 0.2, "valueTo": 0.8}, {"trait": "CrestBack", "valueFrom": 0.5, "valueTo": 1.1},
+          {"trait": "CrestTail", "valueFrom": 1.7, "valueTo": 2.6}
+        ]},
+        {"styleName": "plates", "often": 3.0, "sets": [
+          {"trait": "CrestPlates", "valueFrom": 0.7, "valueTo": 1.0}, {"trait": "CrestGaps", "valueFrom": 0.7, "valueTo": 1.0},
+          {"trait": "CrestNeck", "valueFrom": 1.0, "valueTo": 1.8}, {"trait": "CrestBack", "valueFrom": 1.3, "valueTo": 2.2},
+          {"trait": "CrestTail", "valueFrom": 1.0, "valueTo": 1.8}
+        ]},
+        {"styleName": "few", "often": 2.5, "sets": [
+          {"trait": "CrestGaps", "valueFrom": 0.8, "valueTo": 1.0}, {"trait": "CrestNeck", "valueFrom": 1.2, "valueTo": 2.0},
+          {"trait": "CrestBack", "valueFrom": 1.2, "valueTo": 2.0}, {"trait": "CrestTail", "valueFrom": 1.0, "valueTo": 1.8},
+          {"trait": "CrestLean", "valueFrom": -0.4, "valueTo": 0.8}
+        ]},
+        {"styleName": "two rows", "often": 3.0, "sets": [
+          {"trait": "CrestSplit", "valueFrom": 0.8, "valueTo": 1.0}, {"trait": "CrestNeck", "valueFrom": 0.8, "valueTo": 1.8},
+          {"trait": "CrestBack", "valueFrom": 0.8, "valueTo": 1.8}, {"trait": "CrestTail", "valueFrom": 0.7, "valueTo": 1.6}
+        ]},
+        {"styleName": "quills", "often": 2.5, "sets": [
+          {"trait": "Mane", "valueFrom": 0.8, "valueTo": 1.6}, {"trait": "CrestNeck", "valueFrom": 0.0, "valueTo": 0.8}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Armour", "@type": "dragon:StyleGroup",
+      "summary": "Plates and spikes along the back, at the shoulders and at the joints.",
+      "mixes": 0.4,
+      "styles": [
+        {"styleName": "none", "often": 11.0},
+        {"styleName": "shoulders", "often": 2.0, "sets": [{"trait": "ShoulderSpikes", "valueFrom": 0.7, "valueTo": 1.6}]},
+        {"styleName": "rows", "often": 2.5, "sets": [{"trait": "Scutes", "valueFrom": 0.6, "valueTo": 1.6}]},
+        {"styleName": "joints", "often": 2.0, "sets": [{"trait": "JointSpikes", "valueFrom": 0.7, "valueTo": 1.6}]},
+        {"styleName": "all", "often": 1.2, "sets": [
+          {"trait": "ShoulderSpikes", "valueFrom": 0.6, "valueTo": 1.4}, {"trait": "Scutes", "valueFrom": 0.6, "valueTo": 1.4},
+          {"trait": "JointSpikes", "valueFrom": 0.6, "valueTo": 1.4}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_EndOfTheTail", "@type": "dragon:StyleGroup",
+      "summary": "What the tail ends in, such as a club, thorns or a barb.",
+      "mixes": 0.2,
+      "styles": [
+        {"styleName": "usual", "often": 8.0},
+        {"styleName": "club", "often": 2.0, "sets": [
+          {"trait": "TailClub", "valueFrom": 0.7, "valueTo": 1.1}, {"trait": "CrestTail", "valueFrom": 0.0, "valueTo": 0.8}
+        ]},
+        {"styleName": "thorns", "often": 2.5, "sets": [{"trait": "TailThorns", "valueFrom": 0.7, "valueTo": 1.5}]},
+        {"styleName": "barb", "often": 2.5, "sets": [{"trait": "TailBarb", "valueFrom": 0.7, "valueTo": 1.5}]},
+        {"styleName": "mace", "often": 1.0, "sets": [
+          {"trait": "TailClub", "valueFrom": 0.5, "valueTo": 0.9}, {"trait": "TailThorns", "valueFrom": 0.5, "valueTo": 1.0}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Wings", "@type": "dragon:StyleGroup",
+      "summary": "How long and broad the wings are, and how their edges look.",
+      "mixes": 0.4,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "long", "often": 3.0, "sets": [
+          {"trait": "TuckedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingLength", "valueFrom": 0.6, "valueTo": 1.0},
+          {"trait": "WingBreadth", "valueFrom": -0.3, "valueTo": 0.0}, {"trait": "WingScallops", "valueFrom": -0.6, "valueTo": 0.1}
+        ]},
+        {"styleName": "broad", "often": 3.0, "sets": [
+          {"trait": "DrapedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingBreadth", "valueFrom": 0.6, "valueTo": 1.0},
+          {"trait": "WingLength", "valueFrom": -0.3, "valueTo": 0.0}, {"trait": "WingScallops", "valueFrom": -0.3, "valueTo": 0.4}
+        ]},
+        {"styleName": "bat", "often": 3.0, "sets": [
+          {"trait": "RaisedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingScallops", "valueFrom": 0.6, "valueTo": 1.1}
+        ]},
+        {"styleName": "smooth", "often": 2.0, "sets": [
+          {"trait": "TuckedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingScallops", "valueFrom": -0.8, "valueTo": -0.5}
+        ]},
+        {"styleName": "torn", "often": 2.0, "sets": [
+          {"trait": "DrapedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingTears", "valueFrom": 0.5, "valueTo": 1.0},
+          {"trait": "WingScallops", "valueFrom": -0.1, "valueTo": 0.6}
+        ]},
+        {"styleName": "large", "often": 2.0, "sets": [
+          {"trait": "RaisedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingSize", "valueFrom": 0.5, "valueTo": 1.0},
+          {"trait": "WingClaws", "valueFrom": 0.3, "valueTo": 1.5}
+        ]},
+        {"styleName": "small", "often": 1.5, "sets": [
+          {"trait": "TuckedWings", "valueFrom": 0.92, "valueTo": 1.0}, {"trait": "WingSize", "valueFrom": -0.7, "valueTo": -0.35},
+          {"trait": "Girth", "valueFrom": 0.1, "valueTo": 0.8}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Coat", "@type": "dragon:StyleGroup",
+      "summary": "The colours of the whole body, which belong together. Most dragons have those of a real reptile.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "forest", "often": 8.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 155.0, "valueTo": 155.0}, {"trait": "BackChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "BackLight", "valueFrom": 0.22, "valueTo": 0.28}, {"trait": "FlankHue", "valueFrom": 140.0, "valueTo": 140.0},
+          {"trait": "FlankChroma", "valueFrom": 0.064, "valueTo": 0.086}, {"trait": "FlankLight", "valueFrom": 0.33, "valueTo": 0.39},
+          {"trait": "MottleHue", "valueFrom": 116.0, "valueTo": 116.0}, {"trait": "MottleChroma", "valueFrom": 0.064, "valueTo": 0.086},
+          {"trait": "MottleLight", "valueFrom": 0.43, "valueTo": 0.49}, {"trait": "BellyHue", "valueFrom": 92.0, "valueTo": 92.0},
+          {"trait": "BellyChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "BellyLight", "valueFrom": 0.61, "valueTo": 0.67},
+          {"trait": "PatternHue", "valueFrom": 155.0, "valueTo": 155.0}, {"trait": "PatternChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PatternLight", "valueFrom": 0.18, "valueTo": 0.24}, {"trait": "AccentHue", "valueFrom": 75.0, "valueTo": 75.0},
+          {"trait": "AccentChroma", "valueFrom": 0.076, "valueTo": 0.103}, {"trait": "AccentLight", "valueFrom": 0.51, "valueTo": 0.57},
+          {"trait": "PointsHue", "valueFrom": 155.0, "valueTo": 155.0}, {"trait": "PointsChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PointsLight", "valueFrom": 0.16, "valueTo": 0.22}, {"trait": "MembraneHue", "valueFrom": 76.0, "valueTo": 76.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "MembraneLight", "valueFrom": 0.39, "valueTo": 0.45},
+          {"trait": "HemHue", "valueFrom": 42.0, "valueTo": 42.0}, {"trait": "HemChroma", "valueFrom": 0.085, "valueTo": 0.115},
+          {"trait": "HemLight", "valueFrom": 0.33, "valueTo": 0.39}
+        ]},
+        {"styleName": "moss", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 120.0, "valueTo": 120.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "FlankHue", "valueFrom": 118.0, "valueTo": 118.0},
+          {"trait": "FlankChroma", "valueFrom": 0.068, "valueTo": 0.093}, {"trait": "FlankLight", "valueFrom": 0.41, "valueTo": 0.47},
+          {"trait": "MottleHue", "valueFrom": 108.0, "valueTo": 108.0}, {"trait": "MottleChroma", "valueFrom": 0.075, "valueTo": 0.102},
+          {"trait": "MottleLight", "valueFrom": 0.53, "valueTo": 0.59}, {"trait": "BellyHue", "valueFrom": 98.0, "valueTo": 98.0},
+          {"trait": "BellyChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "BellyLight", "valueFrom": 0.73, "valueTo": 0.79},
+          {"trait": "PatternHue", "valueFrom": 125.0, "valueTo": 125.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.2, "valueTo": 0.26}, {"trait": "AccentHue", "valueFrom": 90.0, "valueTo": 90.0},
+          {"trait": "AccentChroma", "valueFrom": 0.102, "valueTo": 0.138}, {"trait": "AccentLight", "valueFrom": 0.65, "valueTo": 0.71},
+          {"trait": "PointsHue", "valueFrom": 120.0, "valueTo": 120.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "MembraneHue", "valueFrom": 100.0, "valueTo": 100.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "MembraneLight", "valueFrom": 0.47, "valueTo": 0.53},
+          {"trait": "HemHue", "valueFrom": 125.0, "valueTo": 125.0}, {"trait": "HemChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "HemLight", "valueFrom": 0.25, "valueTo": 0.31}
+        ]},
+        {"styleName": "jade", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 168.0, "valueTo": 168.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "FlankHue", "valueFrom": 162.0, "valueTo": 162.0},
+          {"trait": "FlankChroma", "valueFrom": 0.068, "valueTo": 0.093}, {"trait": "FlankLight", "valueFrom": 0.43, "valueTo": 0.49},
+          {"trait": "MottleHue", "valueFrom": 155.0, "valueTo": 155.0}, {"trait": "MottleChroma", "valueFrom": 0.066, "valueTo": 0.089},
+          {"trait": "MottleLight", "valueFrom": 0.55, "valueTo": 0.61}, {"trait": "BellyHue", "valueFrom": 110.0, "valueTo": 110.0},
+          {"trait": "BellyChroma", "valueFrom": 0.043, "valueTo": 0.057}, {"trait": "BellyLight", "valueFrom": 0.77, "valueTo": 0.83},
+          {"trait": "PatternHue", "valueFrom": 172.0, "valueTo": 172.0}, {"trait": "PatternChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PatternLight", "valueFrom": 0.21, "valueTo": 0.27}, {"trait": "AccentHue", "valueFrom": 85.0, "valueTo": 85.0},
+          {"trait": "AccentChroma", "valueFrom": 0.093, "valueTo": 0.127}, {"trait": "AccentLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PointsHue", "valueFrom": 170.0, "valueTo": 170.0}, {"trait": "PointsChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PointsLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "MembraneHue", "valueFrom": 168.0, "valueTo": 168.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "MembraneLight", "valueFrom": 0.43, "valueTo": 0.49},
+          {"trait": "HemHue", "valueFrom": 172.0, "valueTo": 172.0}, {"trait": "HemChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "HemLight", "valueFrom": 0.25, "valueTo": 0.31}
+        ]},
+        {"styleName": "river", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 205.0, "valueTo": 205.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.26, "valueTo": 0.32}, {"trait": "FlankHue", "valueFrom": 195.0, "valueTo": 195.0},
+          {"trait": "FlankChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "FlankLight", "valueFrom": 0.41, "valueTo": 0.47},
+          {"trait": "MottleHue", "valueFrom": 185.0, "valueTo": 185.0}, {"trait": "MottleChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "MottleLight", "valueFrom": 0.51, "valueTo": 0.57}, {"trait": "BellyHue", "valueFrom": 95.0, "valueTo": 95.0},
+          {"trait": "BellyChroma", "valueFrom": 0.038, "valueTo": 0.052}, {"trait": "BellyLight", "valueFrom": 0.75, "valueTo": 0.81},
+          {"trait": "PatternHue", "valueFrom": 212.0, "valueTo": 212.0}, {"trait": "PatternChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PatternLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "AccentHue", "valueFrom": 60.0, "valueTo": 60.0},
+          {"trait": "AccentChroma", "valueFrom": 0.102, "valueTo": 0.138}, {"trait": "AccentLight", "valueFrom": 0.59, "valueTo": 0.65},
+          {"trait": "PointsHue", "valueFrom": 210.0, "valueTo": 210.0}, {"trait": "PointsChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PointsLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "MembraneHue", "valueFrom": 200.0, "valueTo": 200.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "MembraneLight", "valueFrom": 0.39, "valueTo": 0.45},
+          {"trait": "HemHue", "valueFrom": 212.0, "valueTo": 212.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.23, "valueTo": 0.29}
+        ]},
+        {"styleName": "sky", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 248.0, "valueTo": 248.0}, {"trait": "BackChroma", "valueFrom": 0.071, "valueTo": 0.096},
+          {"trait": "BackLight", "valueFrom": 0.33, "valueTo": 0.39}, {"trait": "FlankHue", "valueFrom": 240.0, "valueTo": 240.0},
+          {"trait": "FlankChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "FlankLight", "valueFrom": 0.49, "valueTo": 0.55},
+          {"trait": "MottleHue", "valueFrom": 225.0, "valueTo": 225.0}, {"trait": "MottleChroma", "valueFrom": 0.055, "valueTo": 0.075},
+          {"trait": "MottleLight", "valueFrom": 0.63, "valueTo": 0.69}, {"trait": "BellyHue", "valueFrom": 95.0, "valueTo": 95.0},
+          {"trait": "BellyChroma", "valueFrom": 0.017, "valueTo": 0.023}, {"trait": "BellyLight", "valueFrom": 0.83, "valueTo": 0.89},
+          {"trait": "PatternHue", "valueFrom": 255.0, "valueTo": 255.0}, {"trait": "PatternChroma", "valueFrom": 0.076, "valueTo": 0.103},
+          {"trait": "PatternLight", "valueFrom": 0.24, "valueTo": 0.3}, {"trait": "AccentHue", "valueFrom": 75.0, "valueTo": 75.0},
+          {"trait": "AccentChroma", "valueFrom": 0.093, "valueTo": 0.127}, {"trait": "AccentLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PointsHue", "valueFrom": 252.0, "valueTo": 252.0}, {"trait": "PointsChroma", "valueFrom": 0.066, "valueTo": 0.089},
+          {"trait": "PointsLight", "valueFrom": 0.24, "valueTo": 0.3}, {"trait": "MembraneHue", "valueFrom": 238.0, "valueTo": 238.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "MembraneLight", "valueFrom": 0.51, "valueTo": 0.57},
+          {"trait": "HemHue", "valueFrom": 255.0, "valueTo": 255.0}, {"trait": "HemChroma", "valueFrom": 0.085, "valueTo": 0.115},
+          {"trait": "HemLight", "valueFrom": 0.29, "valueTo": 0.35}
+        ]},
+        {"styleName": "deep blue", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 268.0, "valueTo": 268.0}, {"trait": "BackChroma", "valueFrom": 0.071, "valueTo": 0.096},
+          {"trait": "BackLight", "valueFrom": 0.21, "valueTo": 0.27}, {"trait": "FlankHue", "valueFrom": 262.0, "valueTo": 262.0},
+          {"trait": "FlankChroma", "valueFrom": 0.082, "valueTo": 0.112}, {"trait": "FlankLight", "valueFrom": 0.32, "valueTo": 0.38},
+          {"trait": "MottleHue", "valueFrom": 245.0, "valueTo": 245.0}, {"trait": "MottleChroma", "valueFrom": 0.071, "valueTo": 0.096},
+          {"trait": "MottleLight", "valueFrom": 0.42, "valueTo": 0.48}, {"trait": "BellyHue", "valueFrom": 230.0, "valueTo": 230.0},
+          {"trait": "BellyChroma", "valueFrom": 0.034, "valueTo": 0.046}, {"trait": "BellyLight", "valueFrom": 0.65, "valueTo": 0.71},
+          {"trait": "PatternHue", "valueFrom": 275.0, "valueTo": 275.0}, {"trait": "PatternChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "PatternLight", "valueFrom": 0.14, "valueTo": 0.2}, {"trait": "AccentHue", "valueFrom": 195.0, "valueTo": 195.0},
+          {"trait": "AccentChroma", "valueFrom": 0.076, "valueTo": 0.103}, {"trait": "AccentLight", "valueFrom": 0.59, "valueTo": 0.65},
+          {"trait": "PointsHue", "valueFrom": 270.0, "valueTo": 270.0}, {"trait": "PointsChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "PointsLight", "valueFrom": 0.15, "valueTo": 0.21}, {"trait": "MembraneHue", "valueFrom": 265.0, "valueTo": 265.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.08, "valueTo": 0.108}, {"trait": "MembraneLight", "valueFrom": 0.31, "valueTo": 0.37},
+          {"trait": "HemHue", "valueFrom": 195.0, "valueTo": 195.0}, {"trait": "HemChroma", "valueFrom": 0.068, "valueTo": 0.092},
+          {"trait": "HemLight", "valueFrom": 0.45, "valueTo": 0.51}
+        ]},
+        {"styleName": "slate", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "BackChroma", "valueFrom": 0.013, "valueTo": 0.017},
+          {"trait": "BackLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "FlankHue", "valueFrom": 245.0, "valueTo": 245.0},
+          {"trait": "FlankChroma", "valueFrom": 0.017, "valueTo": 0.023}, {"trait": "FlankLight", "valueFrom": 0.41, "valueTo": 0.47},
+          {"trait": "MottleHue", "valueFrom": 235.0, "valueTo": 235.0}, {"trait": "MottleChroma", "valueFrom": 0.015, "valueTo": 0.021},
+          {"trait": "MottleLight", "valueFrom": 0.52, "valueTo": 0.58}, {"trait": "BellyHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "BellyChroma", "valueFrom": 0.017, "valueTo": 0.023}, {"trait": "BellyLight", "valueFrom": 0.71, "valueTo": 0.77},
+          {"trait": "PatternHue", "valueFrom": 255.0, "valueTo": 255.0}, {"trait": "PatternChroma", "valueFrom": 0.013, "valueTo": 0.017},
+          {"trait": "PatternLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "AccentHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "AccentChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "AccentLight", "valueFrom": 0.52, "valueTo": 0.58},
+          {"trait": "PointsHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "PointsChroma", "valueFrom": 0.012, "valueTo": 0.016},
+          {"trait": "PointsLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "MembraneHue", "valueFrom": 30.0, "valueTo": 30.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.043, "valueTo": 0.057}, {"trait": "MembraneLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "HemHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "HemChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "HemLight", "valueFrom": 0.21, "valueTo": 0.27}
+        ]},
+        {"styleName": "coal", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "BackChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "BackLight", "valueFrom": 0.12, "valueTo": 0.18}, {"trait": "FlankHue", "valueFrom": 280.0, "valueTo": 280.0},
+          {"trait": "FlankChroma", "valueFrom": 0.014, "valueTo": 0.018}, {"trait": "FlankLight", "valueFrom": 0.19, "valueTo": 0.25},
+          {"trait": "MottleHue", "valueFrom": 275.0, "valueTo": 275.0}, {"trait": "MottleChroma", "valueFrom": 0.015, "valueTo": 0.021},
+          {"trait": "MottleLight", "valueFrom": 0.26, "valueTo": 0.32}, {"trait": "BellyHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "BellyChroma", "valueFrom": 0.025, "valueTo": 0.034}, {"trait": "BellyLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "PatternHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "PatternChroma", "valueFrom": 0.009, "valueTo": 0.011},
+          {"trait": "PatternLight", "valueFrom": 0.07, "valueTo": 0.13}, {"trait": "AccentHue", "valueFrom": 28.0, "valueTo": 28.0},
+          {"trait": "AccentChroma", "valueFrom": 0.119, "valueTo": 0.161}, {"trait": "AccentLight", "valueFrom": 0.42, "valueTo": 0.48},
+          {"trait": "PointsHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "PointsChroma", "valueFrom": 0.009, "valueTo": 0.011},
+          {"trait": "PointsLight", "valueFrom": 0.08, "valueTo": 0.14}, {"trait": "MembraneHue", "valueFrom": 24.0, "valueTo": 24.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "MembraneLight", "valueFrom": 0.25, "valueTo": 0.31},
+          {"trait": "HemHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "HemChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "HemLight", "valueFrom": 0.11, "valueTo": 0.17}
+        ]},
+        {"styleName": "ember", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 30.0, "valueTo": 30.0}, {"trait": "BackChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "BackLight", "valueFrom": 0.14, "valueTo": 0.2}, {"trait": "FlankHue", "valueFrom": 32.0, "valueTo": 32.0},
+          {"trait": "FlankChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "FlankLight", "valueFrom": 0.22, "valueTo": 0.28},
+          {"trait": "MottleHue", "valueFrom": 35.0, "valueTo": 35.0}, {"trait": "MottleChroma", "valueFrom": 0.075, "valueTo": 0.102},
+          {"trait": "MottleLight", "valueFrom": 0.31, "valueTo": 0.37}, {"trait": "BellyHue", "valueFrom": 58.0, "valueTo": 58.0},
+          {"trait": "BellyChroma", "valueFrom": 0.099, "valueTo": 0.134}, {"trait": "BellyLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PatternHue", "valueFrom": 28.0, "valueTo": 28.0}, {"trait": "PatternChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "PatternLight", "valueFrom": 0.09, "valueTo": 0.15}, {"trait": "AccentHue", "valueFrom": 52.0, "valueTo": 52.0},
+          {"trait": "AccentChroma", "valueFrom": 0.145, "valueTo": 0.196}, {"trait": "AccentLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PointsHue", "valueFrom": 25.0, "valueTo": 25.0}, {"trait": "PointsChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "PointsLight", "valueFrom": 0.09, "valueTo": 0.15}, {"trait": "MembraneHue", "valueFrom": 38.0, "valueTo": 38.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.099, "valueTo": 0.134}, {"trait": "MembraneLight", "valueFrom": 0.39, "valueTo": 0.45},
+          {"trait": "HemHue", "valueFrom": 28.0, "valueTo": 28.0}, {"trait": "HemChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "HemLight", "valueFrom": 0.13, "valueTo": 0.19}
+        ]},
+        {"styleName": "ash", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 75.0, "valueTo": 75.0}, {"trait": "BackChroma", "valueFrom": 0.007, "valueTo": 0.009},
+          {"trait": "BackLight", "valueFrom": 0.42, "valueTo": 0.48}, {"trait": "FlankHue", "valueFrom": 75.0, "valueTo": 75.0},
+          {"trait": "FlankChroma", "valueFrom": 0.009, "valueTo": 0.011}, {"trait": "FlankLight", "valueFrom": 0.55, "valueTo": 0.61},
+          {"trait": "MottleHue", "valueFrom": 75.0, "valueTo": 75.0}, {"trait": "MottleChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "MottleLight", "valueFrom": 0.65, "valueTo": 0.71}, {"trait": "BellyHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "BellyChroma", "valueFrom": 0.015, "valueTo": 0.021}, {"trait": "BellyLight", "valueFrom": 0.79, "valueTo": 0.85},
+          {"trait": "PatternHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "PatternChroma", "valueFrom": 0.009, "valueTo": 0.011},
+          {"trait": "PatternLight", "valueFrom": 0.3, "valueTo": 0.36}, {"trait": "AccentHue", "valueFrom": 30.0, "valueTo": 30.0},
+          {"trait": "AccentChroma", "valueFrom": 0.076, "valueTo": 0.103}, {"trait": "AccentLight", "valueFrom": 0.52, "valueTo": 0.58},
+          {"trait": "PointsHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "PointsChroma", "valueFrom": 0.009, "valueTo": 0.011},
+          {"trait": "PointsLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "MembraneHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.038, "valueTo": 0.052}, {"trait": "MembraneLight", "valueFrom": 0.49, "valueTo": 0.55},
+          {"trait": "HemHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "HemChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "HemLight", "valueFrom": 0.31, "valueTo": 0.37}
+        ]},
+        {"styleName": "bone", "often": 3.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 82.0, "valueTo": 82.0}, {"trait": "BackChroma", "valueFrom": 0.021, "valueTo": 0.029},
+          {"trait": "BackLight", "valueFrom": 0.69, "valueTo": 0.75}, {"trait": "FlankHue", "valueFrom": 82.0, "valueTo": 82.0},
+          {"trait": "FlankChroma", "valueFrom": 0.025, "valueTo": 0.034}, {"trait": "FlankLight", "valueFrom": 0.77, "valueTo": 0.83},
+          {"trait": "MottleHue", "valueFrom": 75.0, "valueTo": 75.0}, {"trait": "MottleChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "MottleLight", "valueFrom": 0.69, "valueTo": 0.75}, {"trait": "BellyHue", "valueFrom": 85.0, "valueTo": 85.0},
+          {"trait": "BellyChroma", "valueFrom": 0.021, "valueTo": 0.029}, {"trait": "BellyLight", "valueFrom": 0.87, "valueTo": 0.93},
+          {"trait": "PatternHue", "valueFrom": 65.0, "valueTo": 65.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.47, "valueTo": 0.53}, {"trait": "AccentHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "AccentChroma", "valueFrom": 0.076, "valueTo": 0.103}, {"trait": "AccentLight", "valueFrom": 0.57, "valueTo": 0.63},
+          {"trait": "PointsHue", "valueFrom": 60.0, "valueTo": 60.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.45, "valueTo": 0.51}, {"trait": "MembraneHue", "valueFrom": 40.0, "valueTo": 40.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "MembraneLight", "valueFrom": 0.61, "valueTo": 0.67},
+          {"trait": "HemHue", "valueFrom": 50.0, "valueTo": 50.0}, {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "HemLight", "valueFrom": 0.45, "valueTo": 0.51}
+        ]},
+        {"styleName": "snow", "often": 2.5, "sets": [
+          {"trait": "BackHue", "valueFrom": 240.0, "valueTo": 240.0}, {"trait": "BackChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "BackLight", "valueFrom": 0.77, "valueTo": 0.83}, {"trait": "FlankHue", "valueFrom": 230.0, "valueTo": 230.0},
+          {"trait": "FlankChroma", "valueFrom": 0.007, "valueTo": 0.009}, {"trait": "FlankLight", "valueFrom": 0.85, "valueTo": 0.91},
+          {"trait": "MottleHue", "valueFrom": 245.0, "valueTo": 245.0}, {"trait": "MottleChroma", "valueFrom": 0.019, "valueTo": 0.025},
+          {"trait": "MottleLight", "valueFrom": 0.75, "valueTo": 0.81}, {"trait": "BellyHue", "valueFrom": 90.0, "valueTo": 90.0},
+          {"trait": "BellyChroma", "valueFrom": 0.01, "valueTo": 0.014}, {"trait": "BellyLight", "valueFrom": 0.91, "valueTo": 0.95},
+          {"trait": "PatternHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "PatternChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PatternLight", "valueFrom": 0.47, "valueTo": 0.53}, {"trait": "AccentHue", "valueFrom": 235.0, "valueTo": 235.0},
+          {"trait": "AccentChroma", "valueFrom": 0.068, "valueTo": 0.092}, {"trait": "AccentLight", "valueFrom": 0.59, "valueTo": 0.65},
+          {"trait": "PointsHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "PointsChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PointsLight", "valueFrom": 0.52, "valueTo": 0.58}, {"trait": "MembraneHue", "valueFrom": 245.0, "valueTo": 245.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.03, "valueTo": 0.04}, {"trait": "MembraneLight", "valueFrom": 0.73, "valueTo": 0.79},
+          {"trait": "HemHue", "valueFrom": 250.0, "valueTo": 250.0}, {"trait": "HemChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "HemLight", "valueFrom": 0.53, "valueTo": 0.59}
+        ]},
+        {"styleName": "sand", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "BackChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "BackLight", "valueFrom": 0.47, "valueTo": 0.53}, {"trait": "FlankHue", "valueFrom": 78.0, "valueTo": 78.0},
+          {"trait": "FlankChroma", "valueFrom": 0.047, "valueTo": 0.063}, {"trait": "FlankLight", "valueFrom": 0.61, "valueTo": 0.67},
+          {"trait": "MottleHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "MottleChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "MottleLight", "valueFrom": 0.53, "valueTo": 0.59}, {"trait": "BellyHue", "valueFrom": 88.0, "valueTo": 88.0},
+          {"trait": "BellyChroma", "valueFrom": 0.034, "valueTo": 0.046}, {"trait": "BellyLight", "valueFrom": 0.79, "valueTo": 0.85},
+          {"trait": "PatternHue", "valueFrom": 55.0, "valueTo": 55.0}, {"trait": "PatternChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PatternLight", "valueFrom": 0.33, "valueTo": 0.39}, {"trait": "AccentHue", "valueFrom": 48.0, "valueTo": 48.0},
+          {"trait": "AccentChroma", "valueFrom": 0.093, "valueTo": 0.127}, {"trait": "AccentLight", "valueFrom": 0.55, "valueTo": 0.61},
+          {"trait": "PointsHue", "valueFrom": 55.0, "valueTo": 55.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.33, "valueTo": 0.39}, {"trait": "MembraneHue", "valueFrom": 66.0, "valueTo": 66.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "MembraneLight", "valueFrom": 0.55, "valueTo": 0.61},
+          {"trait": "HemHue", "valueFrom": 50.0, "valueTo": 50.0}, {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "HemLight", "valueFrom": 0.37, "valueTo": 0.43}
+        ]},
+        {"styleName": "bronze", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 68.0, "valueTo": 68.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "FlankHue", "valueFrom": 72.0, "valueTo": 72.0},
+          {"trait": "FlankChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "FlankLight", "valueFrom": 0.4, "valueTo": 0.46},
+          {"trait": "MottleHue", "valueFrom": 85.0, "valueTo": 85.0}, {"trait": "MottleChroma", "valueFrom": 0.073, "valueTo": 0.099},
+          {"trait": "MottleLight", "valueFrom": 0.51, "valueTo": 0.57}, {"trait": "BellyHue", "valueFrom": 88.0, "valueTo": 88.0},
+          {"trait": "BellyChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "BellyLight", "valueFrom": 0.69, "valueTo": 0.75},
+          {"trait": "PatternHue", "valueFrom": 62.0, "valueTo": 62.0}, {"trait": "PatternChroma", "valueFrom": 0.03, "valueTo": 0.04},
+          {"trait": "PatternLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "AccentHue", "valueFrom": 185.0, "valueTo": 185.0},
+          {"trait": "AccentChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "AccentLight", "valueFrom": 0.52, "valueTo": 0.58},
+          {"trait": "PointsHue", "valueFrom": 65.0, "valueTo": 65.0}, {"trait": "PointsChroma", "valueFrom": 0.03, "valueTo": 0.04},
+          {"trait": "PointsLight", "valueFrom": 0.18, "valueTo": 0.24}, {"trait": "MembraneHue", "valueFrom": 60.0, "valueTo": 60.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "MembraneLight", "valueFrom": 0.39, "valueTo": 0.45},
+          {"trait": "HemHue", "valueFrom": 62.0, "valueTo": 62.0}, {"trait": "HemChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "HemLight", "valueFrom": 0.22, "valueTo": 0.28}
+        ]},
+        {"styleName": "copper", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 38.0, "valueTo": 38.0}, {"trait": "BackChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "BackLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "FlankHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "FlankChroma", "valueFrom": 0.08, "valueTo": 0.108}, {"trait": "FlankLight", "valueFrom": 0.43, "valueTo": 0.49},
+          {"trait": "MottleHue", "valueFrom": 58.0, "valueTo": 58.0}, {"trait": "MottleChroma", "valueFrom": 0.082, "valueTo": 0.112},
+          {"trait": "MottleLight", "valueFrom": 0.54, "valueTo": 0.6}, {"trait": "BellyHue", "valueFrom": 78.0, "valueTo": 78.0},
+          {"trait": "BellyChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "BellyLight", "valueFrom": 0.74, "valueTo": 0.8},
+          {"trait": "PatternHue", "valueFrom": 30.0, "valueTo": 30.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.19, "valueTo": 0.25}, {"trait": "AccentHue", "valueFrom": 180.0, "valueTo": 180.0},
+          {"trait": "AccentChroma", "valueFrom": 0.068, "valueTo": 0.092}, {"trait": "AccentLight", "valueFrom": 0.55, "valueTo": 0.61},
+          {"trait": "PointsHue", "valueFrom": 32.0, "valueTo": 32.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.18, "valueTo": 0.24}, {"trait": "MembraneHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "MembraneLight", "valueFrom": 0.47, "valueTo": 0.53},
+          {"trait": "HemHue", "valueFrom": 32.0, "valueTo": 32.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.24, "valueTo": 0.3}
+        ]},
+        {"styleName": "rust", "often": 5.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 30.0, "valueTo": 30.0}, {"trait": "BackChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "BackLight", "valueFrom": 0.22, "valueTo": 0.28}, {"trait": "FlankHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "FlankChroma", "valueFrom": 0.08, "valueTo": 0.108}, {"trait": "FlankLight", "valueFrom": 0.36, "valueTo": 0.42},
+          {"trait": "MottleHue", "valueFrom": 48.0, "valueTo": 48.0}, {"trait": "MottleChroma", "valueFrom": 0.08, "valueTo": 0.108},
+          {"trait": "MottleLight", "valueFrom": 0.46, "valueTo": 0.52}, {"trait": "BellyHue", "valueFrom": 72.0, "valueTo": 72.0},
+          {"trait": "BellyChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "BellyLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PatternHue", "valueFrom": 28.0, "valueTo": 28.0}, {"trait": "PatternChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PatternLight", "valueFrom": 0.15, "valueTo": 0.21}, {"trait": "AccentHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "AccentChroma", "valueFrom": 0.111, "valueTo": 0.149}, {"trait": "AccentLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PointsHue", "valueFrom": 28.0, "valueTo": 28.0}, {"trait": "PointsChroma", "valueFrom": 0.03, "valueTo": 0.04},
+          {"trait": "PointsLight", "valueFrom": 0.15, "valueTo": 0.21}, {"trait": "MembraneHue", "valueFrom": 62.0, "valueTo": 62.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "MembraneLight", "valueFrom": 0.49, "valueTo": 0.55},
+          {"trait": "HemHue", "valueFrom": 30.0, "valueTo": 30.0}, {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "HemLight", "valueFrom": 0.23, "valueTo": 0.29}
+        ]},
+        {"styleName": "crimson", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 22.0, "valueTo": 22.0}, {"trait": "BackChroma", "valueFrom": 0.071, "valueTo": 0.096},
+          {"trait": "BackLight", "valueFrom": 0.22, "valueTo": 0.28}, {"trait": "FlankHue", "valueFrom": 25.0, "valueTo": 25.0},
+          {"trait": "FlankChroma", "valueFrom": 0.099, "valueTo": 0.134}, {"trait": "FlankLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "MottleHue", "valueFrom": 35.0, "valueTo": 35.0}, {"trait": "MottleChroma", "valueFrom": 0.099, "valueTo": 0.134},
+          {"trait": "MottleLight", "valueFrom": 0.44, "valueTo": 0.5}, {"trait": "BellyHue", "valueFrom": 65.0, "valueTo": 65.0},
+          {"trait": "BellyChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "BellyLight", "valueFrom": 0.69, "valueTo": 0.75},
+          {"trait": "PatternHue", "valueFrom": 15.0, "valueTo": 15.0}, {"trait": "PatternChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PatternLight", "valueFrom": 0.13, "valueTo": 0.19}, {"trait": "AccentHue", "valueFrom": 75.0, "valueTo": 75.0},
+          {"trait": "AccentChroma", "valueFrom": 0.111, "valueTo": 0.149}, {"trait": "AccentLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PointsHue", "valueFrom": 18.0, "valueTo": 18.0}, {"trait": "PointsChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PointsLight", "valueFrom": 0.13, "valueTo": 0.19}, {"trait": "MembraneHue", "valueFrom": 28.0, "valueTo": 28.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.099, "valueTo": 0.134}, {"trait": "MembraneLight", "valueFrom": 0.37, "valueTo": 0.43},
+          {"trait": "HemHue", "valueFrom": 15.0, "valueTo": 15.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.16, "valueTo": 0.22}
+        ]},
+        {"styleName": "wine", "often": 3.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 5.0, "valueTo": 5.0}, {"trait": "BackChroma", "valueFrom": 0.055, "valueTo": 0.075},
+          {"trait": "BackLight", "valueFrom": 0.2, "valueTo": 0.26}, {"trait": "FlankHue", "valueFrom": 8.0, "valueTo": 8.0},
+          {"trait": "FlankChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "FlankLight", "valueFrom": 0.31, "valueTo": 0.37},
+          {"trait": "MottleHue", "valueFrom": 20.0, "valueTo": 20.0}, {"trait": "MottleChroma", "valueFrom": 0.073, "valueTo": 0.099},
+          {"trait": "MottleLight", "valueFrom": 0.4, "valueTo": 0.46}, {"trait": "BellyHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "BellyChroma", "valueFrom": 0.043, "valueTo": 0.057}, {"trait": "BellyLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PatternHue", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.13, "valueTo": 0.19}, {"trait": "AccentHue", "valueFrom": 70.0, "valueTo": 70.0},
+          {"trait": "AccentChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "AccentLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PointsHue", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "PointsChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PointsLight", "valueFrom": 0.13, "valueTo": 0.19}, {"trait": "MembraneHue", "valueFrom": 355.0, "valueTo": 355.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "MembraneLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "HemHue", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.17, "valueTo": 0.23}
+        ]},
+        {"styleName": "plum", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 310.0, "valueTo": 310.0}, {"trait": "BackChroma", "valueFrom": 0.047, "valueTo": 0.063},
+          {"trait": "BackLight", "valueFrom": 0.21, "valueTo": 0.27}, {"trait": "FlankHue", "valueFrom": 312.0, "valueTo": 312.0},
+          {"trait": "FlankChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "FlankLight", "valueFrom": 0.33, "valueTo": 0.39},
+          {"trait": "MottleHue", "valueFrom": 325.0, "valueTo": 325.0}, {"trait": "MottleChroma", "valueFrom": 0.064, "valueTo": 0.086},
+          {"trait": "MottleLight", "valueFrom": 0.43, "valueTo": 0.49}, {"trait": "BellyHue", "valueFrom": 65.0, "valueTo": 65.0},
+          {"trait": "BellyChroma", "valueFrom": 0.034, "valueTo": 0.046}, {"trait": "BellyLight", "valueFrom": 0.69, "valueTo": 0.75},
+          {"trait": "PatternHue", "valueFrom": 300.0, "valueTo": 300.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.14, "valueTo": 0.2}, {"trait": "AccentHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "AccentChroma", "valueFrom": 0.093, "valueTo": 0.127}, {"trait": "AccentLight", "valueFrom": 0.65, "valueTo": 0.71},
+          {"trait": "PointsHue", "valueFrom": 305.0, "valueTo": 305.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.14, "valueTo": 0.2}, {"trait": "MembraneHue", "valueFrom": 330.0, "valueTo": 330.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "MembraneLight", "valueFrom": 0.39, "valueTo": 0.45},
+          {"trait": "HemHue", "valueFrom": 300.0, "valueTo": 300.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.19, "valueTo": 0.25}
+        ]},
+        {"styleName": "dusk", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 285.0, "valueTo": 285.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.22, "valueTo": 0.28}, {"trait": "FlankHue", "valueFrom": 292.0, "valueTo": 292.0},
+          {"trait": "FlankChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "FlankLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "MottleHue", "valueFrom": 320.0, "valueTo": 320.0}, {"trait": "MottleChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "MottleLight", "valueFrom": 0.47, "valueTo": 0.53}, {"trait": "BellyHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "BellyChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "BellyLight", "valueFrom": 0.71, "valueTo": 0.77},
+          {"trait": "PatternHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.15, "valueTo": 0.21}, {"trait": "AccentHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "AccentChroma", "valueFrom": 0.111, "valueTo": 0.149}, {"trait": "AccentLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PointsHue", "valueFrom": 282.0, "valueTo": 282.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.15, "valueTo": 0.21}, {"trait": "MembraneHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "MembraneLight", "valueFrom": 0.51, "valueTo": 0.57},
+          {"trait": "HemHue", "valueFrom": 290.0, "valueTo": 290.0}, {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "HemLight", "valueFrom": 0.23, "valueTo": 0.29}
+        ]},
+        {"styleName": "gold", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 74.0, "valueTo": 74.0}, {"trait": "BackChroma", "valueFrom": 0.064, "valueTo": 0.086},
+          {"trait": "BackLight", "valueFrom": 0.39, "valueTo": 0.45}, {"trait": "FlankHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "FlankChroma", "valueFrom": 0.073, "valueTo": 0.099}, {"trait": "FlankLight", "valueFrom": 0.55, "valueTo": 0.61},
+          {"trait": "MottleHue", "valueFrom": 86.0, "valueTo": 86.0}, {"trait": "MottleChroma", "valueFrom": 0.075, "valueTo": 0.102},
+          {"trait": "MottleLight", "valueFrom": 0.64, "valueTo": 0.7}, {"trait": "BellyHue", "valueFrom": 90.0, "valueTo": 90.0},
+          {"trait": "BellyChroma", "valueFrom": 0.047, "valueTo": 0.063}, {"trait": "BellyLight", "valueFrom": 0.8, "valueTo": 0.86},
+          {"trait": "PatternHue", "valueFrom": 60.0, "valueTo": 60.0}, {"trait": "PatternChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "PatternLight", "valueFrom": 0.27, "valueTo": 0.33}, {"trait": "AccentHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "AccentChroma", "valueFrom": 0.111, "valueTo": 0.149}, {"trait": "AccentLight", "valueFrom": 0.49, "valueTo": 0.55},
+          {"trait": "PointsHue", "valueFrom": 58.0, "valueTo": 58.0}, {"trait": "PointsChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "PointsLight", "valueFrom": 0.25, "valueTo": 0.31}, {"trait": "MembraneHue", "valueFrom": 74.0, "valueTo": 74.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "MembraneLight", "valueFrom": 0.53, "valueTo": 0.59},
+          {"trait": "HemHue", "valueFrom": 50.0, "valueTo": 50.0}, {"trait": "HemChroma", "valueFrom": 0.068, "valueTo": 0.092},
+          {"trait": "HemLight", "valueFrom": 0.31, "valueTo": 0.37}
+        ]},
+        {"styleName": "poison", "often": 3.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 115.0, "valueTo": 115.0}, {"trait": "BackChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "BackLight", "valueFrom": 0.14, "valueTo": 0.2}, {"trait": "FlankHue", "valueFrom": 116.0, "valueTo": 116.0},
+          {"trait": "FlankChroma", "valueFrom": 0.03, "valueTo": 0.04}, {"trait": "FlankLight", "valueFrom": 0.22, "valueTo": 0.28},
+          {"trait": "MottleHue", "valueFrom": 118.0, "valueTo": 118.0}, {"trait": "MottleChroma", "valueFrom": 0.082, "valueTo": 0.112},
+          {"trait": "MottleLight", "valueFrom": 0.57, "valueTo": 0.63}, {"trait": "BellyHue", "valueFrom": 112.0, "valueTo": 112.0},
+          {"trait": "BellyChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "BellyLight", "valueFrom": 0.67, "valueTo": 0.73},
+          {"trait": "PatternHue", "valueFrom": 110.0, "valueTo": 110.0}, {"trait": "PatternChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "PatternLight", "valueFrom": 0.09, "valueTo": 0.15}, {"trait": "AccentHue", "valueFrom": 115.0, "valueTo": 115.0},
+          {"trait": "AccentChroma", "valueFrom": 0.119, "valueTo": 0.161}, {"trait": "AccentLight", "valueFrom": 0.69, "valueTo": 0.75},
+          {"trait": "PointsHue", "valueFrom": 110.0, "valueTo": 110.0}, {"trait": "PointsChroma", "valueFrom": 0.017, "valueTo": 0.023},
+          {"trait": "PointsLight", "valueFrom": 0.09, "valueTo": 0.15}, {"trait": "MembraneHue", "valueFrom": 118.0, "valueTo": 118.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.071, "valueTo": 0.096}, {"trait": "MembraneLight", "valueFrom": 0.47, "valueTo": 0.53},
+          {"trait": "HemHue", "valueFrom": 110.0, "valueTo": 110.0}, {"trait": "HemChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "HemLight", "valueFrom": 0.13, "valueTo": 0.19}
+        ]},
+        {"styleName": "reef", "often": 3.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 200.0, "valueTo": 200.0}, {"trait": "BackChroma", "valueFrom": 0.066, "valueTo": 0.089},
+          {"trait": "BackLight", "valueFrom": 0.35, "valueTo": 0.41}, {"trait": "FlankHue", "valueFrom": 190.0, "valueTo": 190.0},
+          {"trait": "FlankChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "FlankLight", "valueFrom": 0.53, "valueTo": 0.59},
+          {"trait": "MottleHue", "valueFrom": 170.0, "valueTo": 170.0}, {"trait": "MottleChroma", "valueFrom": 0.073, "valueTo": 0.099},
+          {"trait": "MottleLight", "valueFrom": 0.65, "valueTo": 0.71}, {"trait": "BellyHue", "valueFrom": 70.0, "valueTo": 70.0},
+          {"trait": "BellyChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "BellyLight", "valueFrom": 0.79, "valueTo": 0.85},
+          {"trait": "PatternHue", "valueFrom": 265.0, "valueTo": 265.0}, {"trait": "PatternChroma", "valueFrom": 0.076, "valueTo": 0.103},
+          {"trait": "PatternLight", "valueFrom": 0.25, "valueTo": 0.31}, {"trait": "AccentHue", "valueFrom": 42.0, "valueTo": 42.0},
+          {"trait": "AccentChroma", "valueFrom": 0.136, "valueTo": 0.184}, {"trait": "AccentLight", "valueFrom": 0.63, "valueTo": 0.69},
+          {"trait": "PointsHue", "valueFrom": 262.0, "valueTo": 262.0}, {"trait": "PointsChroma", "valueFrom": 0.066, "valueTo": 0.089},
+          {"trait": "PointsLight", "valueFrom": 0.25, "valueTo": 0.31}, {"trait": "MembraneHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.094, "valueTo": 0.127}, {"trait": "MembraneLight", "valueFrom": 0.59, "valueTo": 0.65},
+          {"trait": "HemHue", "valueFrom": 265.0, "valueTo": 265.0}, {"trait": "HemChroma", "valueFrom": 0.085, "valueTo": 0.115},
+          {"trait": "HemLight", "valueFrom": 0.29, "valueTo": 0.35}
+        ]},
+        {"styleName": "chestnut", "often": 4.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 48.0, "valueTo": 48.0}, {"trait": "BackChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "BackLight", "valueFrom": 0.21, "valueTo": 0.27}, {"trait": "FlankHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "FlankChroma", "valueFrom": 0.055, "valueTo": 0.075}, {"trait": "FlankLight", "valueFrom": 0.32, "valueTo": 0.38},
+          {"trait": "MottleHue", "valueFrom": 60.0, "valueTo": 60.0}, {"trait": "MottleChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "MottleLight", "valueFrom": 0.41, "valueTo": 0.47}, {"trait": "BellyHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "BellyChroma", "valueFrom": 0.038, "valueTo": 0.052}, {"trait": "BellyLight", "valueFrom": 0.69, "valueTo": 0.75},
+          {"trait": "PatternHue", "valueFrom": 45.0, "valueTo": 45.0}, {"trait": "PatternChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PatternLight", "valueFrom": 0.13, "valueTo": 0.19}, {"trait": "AccentHue", "valueFrom": 85.0, "valueTo": 85.0},
+          {"trait": "AccentChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "AccentLight", "valueFrom": 0.73, "valueTo": 0.79},
+          {"trait": "PointsHue", "valueFrom": 45.0, "valueTo": 45.0}, {"trait": "PointsChroma", "valueFrom": 0.025, "valueTo": 0.034},
+          {"trait": "PointsLight", "valueFrom": 0.12, "valueTo": 0.18}, {"trait": "MembraneHue", "valueFrom": 55.0, "valueTo": 55.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.064, "valueTo": 0.086}, {"trait": "MembraneLight", "valueFrom": 0.35, "valueTo": 0.41},
+          {"trait": "HemHue", "valueFrom": 48.0, "valueTo": 48.0}, {"trait": "HemChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "HemLight", "valueFrom": 0.18, "valueTo": 0.24}
+        ]},
+        {"styleName": "any hue", "often": 12.0, "huesTurn": 180.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 160.0, "valueTo": 160.0}, {"trait": "BackChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "BackLight", "valueFrom": 0.25, "valueTo": 0.31}, {"trait": "FlankHue", "valueFrom": 150.0, "valueTo": 150.0},
+          {"trait": "FlankChroma", "valueFrom": 0.073, "valueTo": 0.099}, {"trait": "FlankLight", "valueFrom": 0.4, "valueTo": 0.46},
+          {"trait": "MottleHue", "valueFrom": 130.0, "valueTo": 130.0}, {"trait": "MottleChroma", "valueFrom": 0.071, "valueTo": 0.096},
+          {"trait": "MottleLight", "valueFrom": 0.51, "valueTo": 0.57}, {"trait": "BellyHue", "valueFrom": 100.0, "valueTo": 100.0},
+          {"trait": "BellyChroma", "valueFrom": 0.051, "valueTo": 0.069}, {"trait": "BellyLight", "valueFrom": 0.73, "valueTo": 0.79},
+          {"trait": "PatternHue", "valueFrom": 170.0, "valueTo": 170.0}, {"trait": "PatternChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "PatternLight", "valueFrom": 0.17, "valueTo": 0.23}, {"trait": "AccentHue", "valueFrom": 60.0, "valueTo": 60.0},
+          {"trait": "AccentChroma", "valueFrom": 0.102, "valueTo": 0.138}, {"trait": "AccentLight", "valueFrom": 0.61, "valueTo": 0.67},
+          {"trait": "PointsHue", "valueFrom": 165.0, "valueTo": 165.0}, {"trait": "PointsChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PointsLight", "valueFrom": 0.17, "valueTo": 0.23}, {"trait": "MembraneHue", "valueFrom": 135.0, "valueTo": 135.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.075, "valueTo": 0.102}, {"trait": "MembraneLight", "valueFrom": 0.44, "valueTo": 0.5},
+          {"trait": "HemHue", "valueFrom": 170.0, "valueTo": 170.0}, {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081},
+          {"trait": "HemLight", "valueFrom": 0.23, "valueTo": 0.29}
+        ]},
+        {"styleName": "any two hues", "often": 8.0, "huesTurn": 180.0, "sets": [
+          {"trait": "BackHue", "valueFrom": 160.0, "valueTo": 160.0}, {"trait": "BackChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "BackLight", "valueFrom": 0.23, "valueTo": 0.29}, {"trait": "FlankHue", "valueFrom": 155.0, "valueTo": 155.0},
+          {"trait": "FlankChroma", "valueFrom": 0.066, "valueTo": 0.089}, {"trait": "FlankLight", "valueFrom": 0.37, "valueTo": 0.43},
+          {"trait": "MottleHue", "valueFrom": 145.0, "valueTo": 145.0}, {"trait": "MottleChroma", "valueFrom": 0.066, "valueTo": 0.089},
+          {"trait": "MottleLight", "valueFrom": 0.47, "valueTo": 0.53}, {"trait": "BellyHue", "valueFrom": 120.0, "valueTo": 120.0},
+          {"trait": "BellyChroma", "valueFrom": 0.043, "valueTo": 0.057}, {"trait": "BellyLight", "valueFrom": 0.71, "valueTo": 0.77},
+          {"trait": "PatternHue", "valueFrom": 165.0, "valueTo": 165.0}, {"trait": "PatternChroma", "valueFrom": 0.038, "valueTo": 0.052},
+          {"trait": "PatternLight", "valueFrom": 0.16, "valueTo": 0.22}, {"trait": "AccentHue", "valueFrom": 335.0, "valueTo": 335.0},
+          {"trait": "AccentChroma", "valueFrom": 0.111, "valueTo": 0.149}, {"trait": "AccentLight", "valueFrom": 0.57, "valueTo": 0.63},
+          {"trait": "PointsHue", "valueFrom": 165.0, "valueTo": 165.0}, {"trait": "PointsChroma", "valueFrom": 0.034, "valueTo": 0.046},
+          {"trait": "PointsLight", "valueFrom": 0.16, "valueTo": 0.22}, {"trait": "MembraneHue", "valueFrom": 335.0, "valueTo": 335.0},
+          {"trait": "MembraneChroma", "valueFrom": 0.085, "valueTo": 0.115}, {"trait": "MembraneLight", "valueFrom": 0.44, "valueTo": 0.5},
+          {"trait": "HemHue", "valueFrom": 165.0, "valueTo": 165.0}, {"trait": "HemChroma", "valueFrom": 0.051, "valueTo": 0.069},
+          {"trait": "HemLight", "valueFrom": 0.21, "valueTo": 0.27}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Edges", "@type": "dragon:StyleGroup",
+      "summary": "How softly the colours go over into each other.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "usual", "often": 5.0, "sets": [{"trait": "Softness", "valueFrom": 0.35, "valueTo": 0.65}]},
+        {"styleName": "soft", "often": 2.0, "sets": [{"trait": "Softness", "valueFrom": 0.7, "valueTo": 1.0}]},
+        {"styleName": "sharp", "often": 3.0, "sets": [{"trait": "Softness", "valueFrom": 0.05, "valueTo": 0.25}]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Shading", "@type": "dragon:StyleGroup",
+      "summary": "How far the dark back and the pale belly reach, and how blotched the skin is.",
+      "mixes": 0.4,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "blotches", "often": 3.0, "sets": [{"trait": "Mottle", "valueFrom": 0.6, "valueTo": 0.8}]},
+        {"styleName": "dark back", "often": 3.0, "sets": [{"trait": "BackReach", "valueFrom": 0.65, "valueTo": 1.0}]},
+        {"styleName": "thin line", "often": 2.5, "sets": [{"trait": "BackReach", "valueFrom": 0.0, "valueTo": 0.25}]},
+        {"styleName": "pale below", "often": 3.0, "sets": [{"trait": "BellyReach", "valueFrom": 0.65, "valueTo": 1.0}]},
+        {"styleName": "one colour", "often": 2.0, "sets": [
+          {"trait": "BackReach", "valueFrom": 0.0, "valueTo": 0.1}, {"trait": "BellyReach", "valueFrom": 0.0, "valueTo": 0.15},
+          {"trait": "Mottle", "valueFrom": 0.0, "valueTo": 0.2}
+        ]},
+        {"styleName": "sharp", "often": 2.0, "sets": [
+          {"trait": "Softness", "valueFrom": 0.05, "valueTo": 0.2}, {"trait": "BackReach", "valueFrom": 0.4, "valueTo": 0.8},
+          {"trait": "BellyReach", "valueFrom": 0.4, "valueTo": 0.8}
+        ]},
+        {"styleName": "marbled", "often": 3.0, "sets": [
+          {"trait": "Mottle", "valueFrom": 0.85, "valueTo": 1.0}, {"trait": "Softness", "valueFrom": 0.1, "valueTo": 0.5}
+        ]},
+        {"styleName": "dark points", "often": 3.0, "sets": [{"trait": "Points", "valueFrom": 0.6, "valueTo": 1.0}]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Pattern", "@type": "dragon:StyleGroup",
+      "summary": "Bars, spots, rings, a net or stripes on the skin.",
+      "mixes": 0.35,
+      "styles": [
+        {"styleName": "bars", "often": 4.0, "sets": [
+          {"trait": "Bars", "valueFrom": 0.6, "valueTo": 1.0}, {"trait": "BarCount", "valueFrom": 0.8, "valueTo": 1.3},
+          {"trait": "BarWidth", "valueFrom": 0.25, "valueTo": 0.6}
+        ]},
+        {"styleName": "plain", "often": 4.0, "sets": [{"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.08}]},
+        {"styleName": "broad bars", "often": 2.5, "sets": [
+          {"trait": "Bars", "valueFrom": 0.7, "valueTo": 1.0}, {"trait": "BarCount", "valueFrom": 0.5, "valueTo": 0.8},
+          {"trait": "BarWidth", "valueFrom": 0.5, "valueTo": 0.85}
+        ]},
+        {"styleName": "fine bars", "often": 2.5, "sets": [
+          {"trait": "Bars", "valueFrom": 0.6, "valueTo": 1.0}, {"trait": "BarCount", "valueFrom": 1.8, "valueTo": 3.0},
+          {"trait": "BarWidth", "valueFrom": 0.25, "valueTo": 0.6}
+        ]},
+        {"styleName": "spots", "often": 3.0, "sets": [
+          {"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "Spots", "valueFrom": 0.7, "valueTo": 1.0},
+          {"trait": "SpotSize", "valueFrom": 0.2, "valueTo": 1.0}
+        ]},
+        {"styleName": "rings", "often": 3.0, "sets": [
+          {"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "Rings", "valueFrom": 0.7, "valueTo": 1.0},
+          {"trait": "SpotSize", "valueFrom": 0.3, "valueTo": 0.9}
+        ]},
+        {"styleName": "net", "often": 3.0, "sets": [
+          {"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "Net", "valueFrom": 0.6, "valueTo": 1.0}
+        ]},
+        {"styleName": "stripes", "often": 2.5, "sets": [
+          {"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "Stripes", "valueFrom": 0.6, "valueTo": 1.0}
+        ]},
+        {"styleName": "speckles", "often": 2.5, "sets": [
+          {"trait": "Bars", "valueFrom": 0.0, "valueTo": 0.0}, {"trait": "Speckles", "valueFrom": 0.5, "valueTo": 1.0}
+        ]},
+        {"styleName": "spots and bars", "often": 2.0, "sets": [
+          {"trait": "Bars", "valueFrom": 0.5, "valueTo": 0.9}, {"trait": "Spots", "valueFrom": 0.5, "valueTo": 0.9},
+          {"trait": "SpotSize", "valueFrom": 0.1, "valueTo": 0.6}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_PlaceOfThePattern", "@type": "dragon:StyleGroup",
+      "summary": "Which part of the body has the pattern.",
+      "mixes": 0.3,
+      "styles": [
+        {"styleName": "above", "often": 5.0, "sets": [{"trait": "PatternReach", "valueFrom": 0.45, "valueTo": 0.75}]},
+        {"styleName": "whole", "often": 2.0, "sets": [{"trait": "PatternReach", "valueFrom": 0.85, "valueTo": 1.0}]},
+        {"styleName": "only above", "often": 2.0, "sets": [{"trait": "PatternReach", "valueFrom": 0.2, "valueTo": 0.4}]},
+        {"styleName": "in front", "often": 1.2, "sets": [{"trait": "Fade", "valueFrom": -1.0, "valueTo": -0.5}]},
+        {"styleName": "behind", "often": 1.8, "sets": [{"trait": "Fade", "valueFrom": 0.5, "valueTo": 1.0}]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_ColourOfThePattern", "@type": "dragon:StyleGroup",
+      "summary": "Mostly the pattern has the colour that belongs to the coat.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "that of the coat", "often": 7.0},
+        {"styleName": "pale", "often": 2.0, "sets": [
+          {"trait": "PatternLight", "valueFrom": 0.68, "valueTo": 0.86}, {"trait": "PatternChroma", "valueFrom": 0.02, "valueTo": 0.06}
+        ]},
+        {"styleName": "bright", "often": 1.5, "sets": [
+          {"trait": "PatternLight", "valueFrom": 0.5, "valueTo": 0.7}, {"trait": "PatternChroma", "valueFrom": 0.1, "valueTo": 0.17},
+          {"trait": "PatternHue", "valueFrom": 20.0, "valueTo": 110.0}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Face", "@type": "dragon:StyleGroup",
+      "summary": "How face and throat stand out from the rest of the body.",
+      "mixes": 0.3,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "plain", "often": 2.5, "sets": [
+          {"trait": "FaceAccent", "valueFrom": 0.0, "valueTo": 0.2}, {"trait": "FaceMask", "valueFrom": 0.0, "valueTo": 0.2}
+        ]},
+        {"styleName": "mask", "often": 2.0, "sets": [
+          {"trait": "FaceMask", "valueFrom": 0.9, "valueTo": 1.0}, {"trait": "FaceAccent", "valueFrom": 0.0, "valueTo": 0.5}
+        ]},
+        {"styleName": "bright throat", "often": 2.5, "sets": [
+          {"trait": "ThroatAccent", "valueFrom": 0.7, "valueTo": 1.0}, {"trait": "FaceAccent", "valueFrom": 0.6, "valueTo": 1.0}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_ColourOfTheWings", "@type": "dragon:StyleGroup",
+      "summary": "Mostly the skin of the wings has the colour that belongs to the coat.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "that of the coat", "often": 9.0},
+        {"styleName": "amber", "often": 2.0, "sets": [
+          {"trait": "MembraneHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "MembraneChroma", "valueFrom": 0.102, "valueTo": 0.138},
+          {"trait": "MembraneLight", "valueFrom": 0.54, "valueTo": 0.62}, {"trait": "HemHue", "valueFrom": 42.0, "valueTo": 42.0},
+          {"trait": "HemChroma", "valueFrom": 0.093, "valueTo": 0.127}, {"trait": "HemLight", "valueFrom": 0.34, "valueTo": 0.42}
+        ]},
+        {"styleName": "red", "often": 2.0, "sets": [
+          {"trait": "MembraneHue", "valueFrom": 27.0, "valueTo": 27.0}, {"trait": "MembraneChroma", "valueFrom": 0.119, "valueTo": 0.161},
+          {"trait": "MembraneLight", "valueFrom": 0.36, "valueTo": 0.44}, {"trait": "HemHue", "valueFrom": 20.0, "valueTo": 20.0},
+          {"trait": "HemChroma", "valueFrom": 0.068, "valueTo": 0.092}, {"trait": "HemLight", "valueFrom": 0.18, "valueTo": 0.26}
+        ]},
+        {"styleName": "dark", "often": 2.0, "sets": [
+          {"trait": "MembraneHue", "valueFrom": 280.0, "valueTo": 280.0}, {"trait": "MembraneChroma", "valueFrom": 0.01, "valueTo": 0.014},
+          {"trait": "MembraneLight", "valueFrom": 0.16, "valueTo": 0.24}, {"trait": "HemHue", "valueFrom": 280.0, "valueTo": 280.0},
+          {"trait": "HemChroma", "valueFrom": 0.01, "valueTo": 0.014}, {"trait": "HemLight", "valueFrom": 0.08, "valueTo": 0.16}
+        ]},
+        {"styleName": "cream", "often": 1.5, "sets": [
+          {"trait": "MembraneHue", "valueFrom": 80.0, "valueTo": 80.0}, {"trait": "MembraneChroma", "valueFrom": 0.043, "valueTo": 0.057},
+          {"trait": "MembraneLight", "valueFrom": 0.72, "valueTo": 0.8}, {"trait": "HemHue", "valueFrom": 55.0, "valueTo": 55.0},
+          {"trait": "HemChroma", "valueFrom": 0.06, "valueTo": 0.081}, {"trait": "HemLight", "valueFrom": 0.46, "valueTo": 0.54}
+        ]},
+        {"styleName": "any", "often": 3.0, "huesTurn": 180.0, "sets": [
+          {"trait": "MembraneHue", "valueFrom": 180.0, "valueTo": 180.0}, {"trait": "MembraneChroma", "valueFrom": 0.085, "valueTo": 0.115},
+          {"trait": "MembraneLight", "valueFrom": 0.44, "valueTo": 0.52}, {"trait": "HemHue", "valueFrom": 215.0, "valueTo": 215.0},
+          {"trait": "HemChroma", "valueFrom": 0.076, "valueTo": 0.103}, {"trait": "HemLight", "valueFrom": 0.24, "valueTo": 0.32}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_PatternOfTheWings", "@type": "dragon:StyleGroup",
+      "summary": "Hems, bands, blotches, eyes and veins on the skin of the wings.",
+      "mixes": 0.35,
+      "styles": [
+        {"styleName": "usual", "often": 5.0},
+        {"styleName": "plain", "often": 2.0, "sets": [
+          {"trait": "WingHem", "valueFrom": 0.0, "valueTo": 0.15}, {"trait": "WingSpots", "valueFrom": 0.0, "valueTo": 0.15},
+          {"trait": "WingVeins", "valueFrom": 0.2, "valueTo": 0.6}
+        ]},
+        {"styleName": "hem", "often": 3.0, "sets": [{"trait": "WingHem", "valueFrom": 0.85, "valueTo": 1.0}]},
+        {"styleName": "bands", "often": 2.5, "sets": [{"trait": "WingBars", "valueFrom": 0.6, "valueTo": 1.0}]},
+        {"styleName": "blotches", "often": 2.0, "sets": [{"trait": "WingSpots", "valueFrom": 0.8, "valueTo": 1.0}]},
+        {"styleName": "eyes", "often": 2.0, "sets": [
+          {"trait": "WingEye", "valueFrom": 0.7, "valueTo": 1.0}, {"trait": "WingSpots", "valueFrom": 0.0, "valueTo": 0.3}
+        ]},
+        {"styleName": "veins", "often": 1.5, "sets": [
+          {"trait": "WingVeins", "valueFrom": 0.95, "valueTo": 1.0}, {"trait": "WingSpots", "valueFrom": 0.0, "valueTo": 0.3}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_ColourOfTheHorns", "@type": "dragon:StyleGroup",
+      "summary": "Horns are pale, dark, or of the colour of bone.",
+      "mixes": 0.15,
+      "styles": [
+        {"styleName": "bone with dark tips", "often": 5.0, "sets": [
+          {"trait": "HornHue", "valueFrom": 76.0, "valueTo": 76.0}, {"trait": "HornChroma", "valueFrom": 0.055, "valueTo": 0.055},
+          {"trait": "HornLight", "valueFrom": 0.48, "valueTo": 0.56}, {"trait": "TipHue", "valueFrom": 52.0, "valueTo": 52.0},
+          {"trait": "TipChroma", "valueFrom": 0.02, "valueTo": 0.02}, {"trait": "TipLight", "valueFrom": 0.17, "valueTo": 0.25},
+          {"trait": "ClawLight", "valueFrom": 0.2, "valueTo": 0.32}
+        ]},
+        {"styleName": "ivory", "often": 3.0, "sets": [
+          {"trait": "HornHue", "valueFrom": 85.0, "valueTo": 85.0}, {"trait": "HornChroma", "valueFrom": 0.04, "valueTo": 0.04},
+          {"trait": "HornLight", "valueFrom": 0.78, "valueTo": 0.86}, {"trait": "TipHue", "valueFrom": 75.0, "valueTo": 75.0},
+          {"trait": "TipChroma", "valueFrom": 0.05, "valueTo": 0.05}, {"trait": "TipLight", "valueFrom": 0.58, "valueTo": 0.66},
+          {"trait": "ClawLight", "valueFrom": 0.6, "valueTo": 0.78}, {"trait": "HornTipReach", "valueFrom": 0.1, "valueTo": 0.6}
+        ]},
+        {"styleName": "black", "often": 3.5, "sets": [
+          {"trait": "HornHue", "valueFrom": 60.0, "valueTo": 60.0}, {"trait": "HornChroma", "valueFrom": 0.008, "valueTo": 0.008},
+          {"trait": "HornLight", "valueFrom": 0.16, "valueTo": 0.24}, {"trait": "TipHue", "valueFrom": 60.0, "valueTo": 60.0},
+          {"trait": "TipChroma", "valueFrom": 0.006, "valueTo": 0.006}, {"trait": "TipLight", "valueFrom": 0.09, "valueTo": 0.17},
+          {"trait": "ClawLight", "valueFrom": 0.12, "valueTo": 0.2}
+        ]},
+        {"styleName": "brown", "often": 3.0, "sets": [
+          {"trait": "HornHue", "valueFrom": 58.0, "valueTo": 58.0}, {"trait": "HornChroma", "valueFrom": 0.05, "valueTo": 0.05},
+          {"trait": "HornLight", "valueFrom": 0.32, "valueTo": 0.4}, {"trait": "TipHue", "valueFrom": 50.0, "valueTo": 50.0},
+          {"trait": "TipChroma", "valueFrom": 0.03, "valueTo": 0.03}, {"trait": "TipLight", "valueFrom": 0.16, "valueTo": 0.24},
+          {"trait": "ClawLight", "valueFrom": 0.18, "valueTo": 0.3}
+        ]},
+        {"styleName": "dark with pale tips", "often": 2.5, "sets": [
+          {"trait": "HornHue", "valueFrom": 50.0, "valueTo": 50.0}, {"trait": "HornChroma", "valueFrom": 0.02, "valueTo": 0.02},
+          {"trait": "HornLight", "valueFrom": 0.18, "valueTo": 0.26}, {"trait": "TipHue", "valueFrom": 82.0, "valueTo": 82.0},
+          {"trait": "TipChroma", "valueFrom": 0.045, "valueTo": 0.045}, {"trait": "TipLight", "valueFrom": 0.7, "valueTo": 0.78},
+          {"trait": "ClawLight", "valueFrom": 0.5, "valueTo": 0.72}
+        ]},
+        {"styleName": "red", "often": 1.5, "sets": [
+          {"trait": "HornHue", "valueFrom": 30.0, "valueTo": 30.0}, {"trait": "HornChroma", "valueFrom": 0.09, "valueTo": 0.09},
+          {"trait": "HornLight", "valueFrom": 0.32, "valueTo": 0.4}, {"trait": "TipHue", "valueFrom": 25.0, "valueTo": 25.0},
+          {"trait": "TipChroma", "valueFrom": 0.03, "valueTo": 0.03}, {"trait": "TipLight", "valueFrom": 0.14, "valueTo": 0.22},
+          {"trait": "ClawLight", "valueFrom": 0.15, "valueTo": 0.25}
+        ]},
+        {"styleName": "grey", "often": 2.0, "sets": [
+          {"trait": "HornHue", "valueFrom": 240.0, "valueTo": 240.0}, {"trait": "HornChroma", "valueFrom": 0.01, "valueTo": 0.01},
+          {"trait": "HornLight", "valueFrom": 0.44, "valueTo": 0.52}, {"trait": "TipHue", "valueFrom": 250.0, "valueTo": 250.0},
+          {"trait": "TipChroma", "valueFrom": 0.012, "valueTo": 0.012}, {"trait": "TipLight", "valueFrom": 0.22, "valueTo": 0.3},
+          {"trait": "ClawLight", "valueFrom": 0.25, "valueTo": 0.4}
+        ]},
+        {"styleName": "honey", "often": 1.5, "sets": [
+          {"trait": "HornHue", "valueFrom": 72.0, "valueTo": 72.0}, {"trait": "HornChroma", "valueFrom": 0.1, "valueTo": 0.1},
+          {"trait": "HornLight", "valueFrom": 0.58, "valueTo": 0.66}, {"trait": "TipHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "TipChroma", "valueFrom": 0.07, "valueTo": 0.07}, {"trait": "TipLight", "valueFrom": 0.3, "valueTo": 0.38},
+          {"trait": "ClawLight", "valueFrom": 0.3, "valueTo": 0.45}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_ColourOfTheCrest", "@type": "dragon:StyleGroup",
+      "summary": "Mostly the crest has the colour that belongs to the coat.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "as the back", "often": 4.0, "sets": [
+          {"trait": "CrestHue", "valueFrom": 95.0, "valueTo": 115.0}, {"trait": "CrestChroma", "valueFrom": 0.02, "valueTo": 0.05},
+          {"trait": "CrestLight", "valueFrom": 0.24, "valueTo": 0.36}
+        ]},
+        {"styleName": "as horn", "often": 3.0, "sets": [
+          {"trait": "CrestHue", "valueFrom": 65.0, "valueTo": 85.0}, {"trait": "CrestChroma", "valueFrom": 0.03, "valueTo": 0.06},
+          {"trait": "CrestLight", "valueFrom": 0.45, "valueTo": 0.62}
+        ]},
+        {"styleName": "dark", "often": 3.0, "sets": [
+          {"trait": "CrestHue", "valueFrom": 0.0, "valueTo": 360.0}, {"trait": "CrestChroma", "valueFrom": 0.0, "valueTo": 0.02},
+          {"trait": "CrestLight", "valueFrom": 0.12, "valueTo": 0.2}
+        ]},
+        {"styleName": "red", "often": 1.8, "sets": [
+          {"trait": "CrestHue", "valueFrom": 20.0, "valueTo": 40.0}, {"trait": "CrestChroma", "valueFrom": 0.1, "valueTo": 0.16},
+          {"trait": "CrestLight", "valueFrom": 0.34, "valueTo": 0.48}
+        ]},
+        {"styleName": "gold", "often": 1.8, "sets": [
+          {"trait": "CrestHue", "valueFrom": 70.0, "valueTo": 92.0}, {"trait": "CrestChroma", "valueFrom": 0.09, "valueTo": 0.13},
+          {"trait": "CrestLight", "valueFrom": 0.56, "valueTo": 0.7}
+        ]},
+        {"styleName": "blue", "often": 1.2, "sets": [
+          {"trait": "CrestHue", "valueFrom": 215.0, "valueTo": 265.0}, {"trait": "CrestChroma", "valueFrom": 0.07, "valueTo": 0.12},
+          {"trait": "CrestLight", "valueFrom": 0.35, "valueTo": 0.52}
+        ]},
+        {"styleName": "pale", "often": 1.2, "sets": [
+          {"trait": "CrestHue", "valueFrom": 75.0, "valueTo": 95.0}, {"trait": "CrestChroma", "valueFrom": 0.01, "valueTo": 0.04},
+          {"trait": "CrestLight", "valueFrom": 0.74, "valueTo": 0.86}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Eyes", "@type": "dragon:StyleGroup",
+      "summary": "The colour of the iris, and how wide the pupil is.",
+      "mixes": 0.2,
+      "styles": [
+        {"styleName": "amber", "often": 5.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 70.0, "valueTo": 70.0}, {"trait": "IrisChroma", "valueFrom": 0.16, "valueTo": 0.16},
+          {"trait": "IrisLight", "valueFrom": 0.73, "valueTo": 0.79}, {"trait": "RimHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "RimChroma", "valueFrom": 0.17, "valueTo": 0.17}, {"trait": "RimLight", "valueFrom": 0.55, "valueTo": 0.61}
+        ]},
+        {"styleName": "gold", "often": 4.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 92.0, "valueTo": 92.0}, {"trait": "IrisChroma", "valueFrom": 0.15, "valueTo": 0.15},
+          {"trait": "IrisLight", "valueFrom": 0.79, "valueTo": 0.85}, {"trait": "RimHue", "valueFrom": 80.0, "valueTo": 80.0},
+          {"trait": "RimChroma", "valueFrom": 0.13, "valueTo": 0.13}, {"trait": "RimLight", "valueFrom": 0.61, "valueTo": 0.67}
+        ]},
+        {"styleName": "green", "often": 3.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 110.0, "valueTo": 110.0}, {"trait": "IrisChroma", "valueFrom": 0.15, "valueTo": 0.15},
+          {"trait": "IrisLight", "valueFrom": 0.77, "valueTo": 0.83}, {"trait": "RimHue", "valueFrom": 140.0, "valueTo": 140.0},
+          {"trait": "RimChroma", "valueFrom": 0.13, "valueTo": 0.13}, {"trait": "RimLight", "valueFrom": 0.53, "valueTo": 0.59}
+        ]},
+        {"styleName": "copper", "often": 3.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 55.0, "valueTo": 55.0}, {"trait": "IrisChroma", "valueFrom": 0.15, "valueTo": 0.15},
+          {"trait": "IrisLight", "valueFrom": 0.65, "valueTo": 0.71}, {"trait": "RimHue", "valueFrom": 35.0, "valueTo": 35.0},
+          {"trait": "RimChroma", "valueFrom": 0.13, "valueTo": 0.13}, {"trait": "RimLight", "valueFrom": 0.41, "valueTo": 0.47}
+        ]},
+        {"styleName": "red", "often": 2.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 40.0, "valueTo": 40.0}, {"trait": "IrisChroma", "valueFrom": 0.17, "valueTo": 0.17},
+          {"trait": "IrisLight", "valueFrom": 0.61, "valueTo": 0.67}, {"trait": "RimHue", "valueFrom": 25.0, "valueTo": 25.0},
+          {"trait": "RimChroma", "valueFrom": 0.17, "valueTo": 0.17}, {"trait": "RimLight", "valueFrom": 0.39, "valueTo": 0.45}
+        ]},
+        {"styleName": "ice", "often": 2.5, "sets": [
+          {"trait": "IrisHue", "valueFrom": 215.0, "valueTo": 215.0}, {"trait": "IrisChroma", "valueFrom": 0.06, "valueTo": 0.06},
+          {"trait": "IrisLight", "valueFrom": 0.83, "valueTo": 0.89}, {"trait": "RimHue", "valueFrom": 245.0, "valueTo": 245.0},
+          {"trait": "RimChroma", "valueFrom": 0.1, "valueTo": 0.1}, {"trait": "RimLight", "valueFrom": 0.57, "valueTo": 0.63}
+        ]},
+        {"styleName": "blue", "often": 2.0, "sets": [
+          {"trait": "IrisHue", "valueFrom": 225.0, "valueTo": 225.0}, {"trait": "IrisChroma", "valueFrom": 0.1, "valueTo": 0.1},
+          {"trait": "IrisLight", "valueFrom": 0.71, "valueTo": 0.77}, {"trait": "RimHue", "valueFrom": 262.0, "valueTo": 262.0},
+          {"trait": "RimChroma", "valueFrom": 0.13, "valueTo": 0.13}, {"trait": "RimLight", "valueFrom": 0.45, "valueTo": 0.51}
+        ]},
+        {"styleName": "silver", "often": 1.5, "sets": [
+          {"trait": "IrisHue", "valueFrom": 95.0, "valueTo": 95.0}, {"trait": "IrisChroma", "valueFrom": 0.015, "valueTo": 0.015},
+          {"trait": "IrisLight", "valueFrom": 0.81, "valueTo": 0.87}, {"trait": "RimHue", "valueFrom": 250.0, "valueTo": 250.0},
+          {"trait": "RimChroma", "valueFrom": 0.02, "valueTo": 0.02}, {"trait": "RimLight", "valueFrom": 0.53, "valueTo": 0.59}
+        ]},
+        {"styleName": "violet", "often": 1.2, "sets": [
+          {"trait": "IrisHue", "valueFrom": 320.0, "valueTo": 320.0}, {"trait": "IrisChroma", "valueFrom": 0.09, "valueTo": 0.09},
+          {"trait": "IrisLight", "valueFrom": 0.69, "valueTo": 0.75}, {"trait": "RimHue", "valueFrom": 300.0, "valueTo": 300.0},
+          {"trait": "RimChroma", "valueFrom": 0.12, "valueTo": 0.12}, {"trait": "RimLight", "valueFrom": 0.43, "valueTo": 0.49}
+        ]},
+        {"styleName": "two colours", "often": 1.5, "sets": [
+          {"trait": "IrisHue", "valueFrom": 85.0, "valueTo": 85.0}, {"trait": "IrisChroma", "valueFrom": 0.16, "valueTo": 0.16},
+          {"trait": "IrisLight", "valueFrom": 0.77, "valueTo": 0.83}, {"trait": "RimHue", "valueFrom": 230.0, "valueTo": 230.0},
+          {"trait": "RimChroma", "valueFrom": 0.1, "valueTo": 0.1}, {"trait": "RimLight", "valueFrom": 0.49, "valueTo": 0.55}
+        ]},
+        {"styleName": "dark", "often": 1.5, "sets": [
+          {"trait": "IrisHue", "valueFrom": 55.0, "valueTo": 55.0}, {"trait": "IrisChroma", "valueFrom": 0.06, "valueTo": 0.06},
+          {"trait": "IrisLight", "valueFrom": 0.37, "valueTo": 0.43}, {"trait": "RimHue", "valueFrom": 45.0, "valueTo": 45.0},
+          {"trait": "RimChroma", "valueFrom": 0.03, "valueTo": 0.03}, {"trait": "RimLight", "valueFrom": 0.21, "valueTo": 0.27}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Mouth", "@type": "dragon:StyleGroup",
+      "summary": "The colour inside the mouth, which shows when it bites or roars.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "flesh", "often": 6.0},
+        {"styleName": "dark", "often": 2.5, "sets": [
+          {"trait": "MouthHue", "valueFrom": 290.0, "valueTo": 350.0}, {"trait": "MouthChroma", "valueFrom": 0.01, "valueTo": 0.05},
+          {"trait": "MouthLight", "valueFrom": 0.2, "valueTo": 0.32}
+        ]},
+        {"styleName": "yellow", "often": 1.0, "sets": [
+          {"trait": "MouthHue", "valueFrom": 80.0, "valueTo": 95.0}, {"trait": "MouthChroma", "valueFrom": 0.08, "valueTo": 0.12},
+          {"trait": "MouthLight", "valueFrom": 0.68, "valueTo": 0.8}
+        ]},
+        {"styleName": "blue", "often": 1.0, "sets": [
+          {"trait": "MouthHue", "valueFrom": 240.0, "valueTo": 280.0}, {"trait": "MouthChroma", "valueFrom": 0.05, "valueTo": 0.09},
+          {"trait": "MouthLight", "valueFrom": 0.32, "valueTo": 0.48}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Scales", "@type": "dragon:StyleGroup",
+      "summary": "How much single scales stand out, and how they shine.",
+      "mixes": 0.2,
+      "styles": [
+        {"styleName": "usual", "often": 8.0},
+        {"styleName": "glossy", "often": 3.0, "sets": [{"trait": "Gloss", "valueFrom": 0.5, "valueTo": 1.0}]},
+        {"styleName": "dull", "often": 2.5, "sets": [{"trait": "Gloss", "valueFrom": -1.0, "valueTo": -0.5}]},
+        {"styleName": "rough", "often": 2.0, "sets": [{"trait": "Contrast", "valueFrom": 1.5, "valueTo": 2.0}]},
+        {"styleName": "even", "often": 2.0, "sets": [{"trait": "Contrast", "valueFrom": 0.5, "valueTo": 0.75}]},
+        {"styleName": "shimmering", "often": 2.0, "sets": [
+          {"trait": "Sheen", "valueFrom": 0.5, "valueTo": 1.0}, {"trait": "SheenHue", "valueFrom": 0.0, "valueTo": 360.0},
+          {"trait": "Gloss", "valueFrom": 0.2, "valueTo": 0.8}
+        ]}
+      ]
+    },
+    {
+      "@id": "dragon:StyleGroup_Layout", "@type": "dragon:StyleGroup",
+      "summary": "Where spots and blotches are, so that no two dragons have them in the same places.",
+      "mixes": 0.0,
+      "styles": [
+        {"styleName": "any", "often": 1.0, "sets": [{"trait": "Layout", "valueFrom": 0.0, "valueTo": 1.0}]}
+      ]
+    },
+    {
+      "@id": "dragon:KnownLook_Hers", "@type": "dragon:KnownLook",
+      "summary": "The female of the lookout, as she was painted before dragons had traits.",
+      "lookName": "hers",
+      "sets": [
+        {"trait": "Female", "valueFrom": 1.0, "valueTo": 1.0}, {"trait": "BackHue", "valueFrom": 145.104, "valueTo": 145.104},
+        {"trait": "BackChroma", "valueFrom": 0.048, "valueTo": 0.048}, {"trait": "BackLight", "valueFrom": 0.244, "valueTo": 0.244},
+        {"trait": "FlankHue", "valueFrom": 137.263, "valueTo": 137.263}, {"trait": "FlankChroma", "valueFrom": 0.073, "valueTo": 0.073},
+        {"trait": "FlankLight", "valueFrom": 0.355, "valueTo": 0.355}, {"trait": "MottleHue", "valueFrom": 132.212, "valueTo": 132.212},
+        {"trait": "MottleChroma", "valueFrom": 0.088, "valueTo": 0.088}, {"trait": "MottleLight", "valueFrom": 0.423, "valueTo": 0.423},
+        {"trait": "BellyHue", "valueFrom": 103.694, "valueTo": 103.694}, {"trait": "BellyChroma", "valueFrom": 0.08, "valueTo": 0.08},
+        {"trait": "BellyLight", "valueFrom": 0.646, "valueTo": 0.646}, {"trait": "PatternHue", "valueFrom": 146.642, "valueTo": 146.642},
+        {"trait": "PatternChroma", "valueFrom": 0.037, "valueTo": 0.037}, {"trait": "PatternLight", "valueFrom": 0.221, "valueTo": 0.221},
+        {"trait": "AccentHue", "valueFrom": 106.897, "valueTo": 106.897}, {"trait": "AccentChroma", "valueFrom": 0.105, "valueTo": 0.105},
+        {"trait": "AccentLight", "valueFrom": 0.585, "valueTo": 0.585}, {"trait": "PointsHue", "valueFrom": 146.303, "valueTo": 146.303},
+        {"trait": "PointsChroma", "valueFrom": 0.029, "valueTo": 0.029}, {"trait": "PointsLight", "valueFrom": 0.189, "valueTo": 0.189},
+        {"trait": "MembraneHue", "valueFrom": 78.338, "valueTo": 78.338}, {"trait": "MembraneChroma", "valueFrom": 0.096, "valueTo": 0.096},
+        {"trait": "MembraneLight", "valueFrom": 0.571, "valueTo": 0.571}, {"trait": "HemHue", "valueFrom": 146.404, "valueTo": 146.404},
+        {"trait": "HemChroma", "valueFrom": 0.036, "valueTo": 0.036}, {"trait": "HemLight", "valueFrom": 0.216, "valueTo": 0.216},
+        {"trait": "HornHue", "valueFrom": 82.096, "valueTo": 82.096}, {"trait": "HornChroma", "valueFrom": 0.053, "valueTo": 0.053},
+        {"trait": "HornLight", "valueFrom": 0.683, "valueTo": 0.683}, {"trait": "TipHue", "valueFrom": 52.902, "valueTo": 52.902},
+        {"trait": "TipChroma", "valueFrom": 0.012, "valueTo": 0.012}, {"trait": "TipLight", "valueFrom": 0.249, "valueTo": 0.249},
+        {"trait": "CrestHue", "valueFrom": 117.189, "valueTo": 117.189}, {"trait": "CrestChroma", "valueFrom": 0.068, "valueTo": 0.068},
+        {"trait": "CrestLight", "valueFrom": 0.428, "valueTo": 0.428}, {"trait": "IrisHue", "valueFrom": 89.01, "valueTo": 89.01},
+        {"trait": "IrisChroma", "valueFrom": 0.153, "valueTo": 0.153}, {"trait": "IrisLight", "valueFrom": 0.816, "valueTo": 0.816},
+        {"trait": "RimHue", "valueFrom": 128.259, "valueTo": 128.259}, {"trait": "RimChroma", "valueFrom": 0.141, "valueTo": 0.141},
+        {"trait": "RimLight", "valueFrom": 0.615, "valueTo": 0.615}, {"trait": "Bars", "valueFrom": 0.1, "valueTo": 0.1},
+        {"trait": "FaceMask", "valueFrom": 0.3, "valueTo": 0.3}, {"trait": "Rings", "valueFrom": 0.85, "valueTo": 0.85},
+        {"trait": "SpotSize", "valueFrom": 0.6, "valueTo": 0.6}, {"trait": "PatternReach", "valueFrom": 0.7, "valueTo": 0.7},
+        {"trait": "WingHem", "valueFrom": 0.9, "valueTo": 0.9}, {"trait": "HornTipReach", "valueFrom": 0.4, "valueTo": 0.4}
+      ]
+    }
+  ]
+}

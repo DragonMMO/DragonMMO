@@ -1,6 +1,8 @@
 //use shared
 //use surface
+//use coat
 // Dragons, sheep, deer and trout: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
+// Each dragon has corners and colours of its own.
 
 struct Body {
     // From the eye to the animal, and its first bone. Then the same in the last frame.
@@ -16,6 +18,8 @@ struct Body {
     sooty: f32,
     // The place of its first wound among the bones, and in the upper 8 bits how many it has.
     wounds: u32,
+    // Its first corner in `shapes`, or NONE if it looks like the model.
+    corners: u32,
 }
 
 struct Bone {
@@ -40,12 +44,23 @@ struct Bone {
 @group(1) @binding(6) var young_colors: texture_2d<f32>;
 @group(1) @binding(7) var young_normals: texture_2d<f32>;
 @group(1) @binding(8) var young_surfaces: texture_2d<f32>;
+// For dragons, `colors` only has light and dark, and these say where something is.
+@group(1) @binding(9) var places: texture_2d<f32>;
+@group(1) @binding(10) var fields: texture_2d<f32>;
+@group(1) @binding(11) var cells: texture_2d<f32>;
+// Position and packed normal of each corner, for each dragon with a shape of its own.
+@group(1) @binding(12) var<storage, read> shapes: array<vec4u>;
+// In the order of the bodies.
+@group(1) @binding(13) var<storage, read> coats: array<Coat>;
+
 
 struct Now {
     view: u32,
     // Half the width of the pupil in the pictures of an adult and of a hatchling. 0 if this is no eye.
     grown_pupil: f32,
     young_pupil: f32,
+    // 0 if the picture has all colours. Else it is a dragon, and this is its skin, a wing, horn or an eye.
+    kind: u32,
 }
 
 var<immediate> now: Now;
@@ -74,6 +89,8 @@ struct Seen {
     @location(7) soot: f32,
     // The first of its wounds, and the one after the last.
     @location(8) @interpolate(flat) wounds: vec2u,
+    // Its place in `coats`.
+    @location(9) @interpolate(flat) coat: u32,
 }
 
 fn placed(point: Point, first: u32) -> mat3x4f {
@@ -90,21 +107,32 @@ fn sooty(point: Point, first: u32) -> f32 {
     return all;
 }
 
-fn shape(point: Point, young: f32) -> vec4f {
-    return vec4f(mix(point.position, point.young_position, young), 1.0);
+struct Rest {
+    at: vec4f,
+    normal: vec3f,
+}
+
+fn at_rest(point: Point, i: u32, body: Body) -> Rest {
+    if body.corners != NONE {
+        let own = shapes[body.corners + i];
+        return Rest(vec4f(bitcast<vec3f>(own.xyz), 1.0), unpack_direction(unpack2x16snorm(own.w)));
+    }
+    let normal = mix(unpack_direction(point.normal), unpack_direction(point.young_normal), body.young);
+    return Rest(vec4f(mix(point.position, point.young_position, body.young), 1.0), normal);
 }
 
 @vertex
-fn vertex(point: Point, @builtin(instance_index) place: u32) -> Seen {
+fn vertex(point: Point, @builtin(vertex_index) i: u32, @builtin(instance_index) place: u32) -> Seen {
     let body = bodies[lists[place]];
     let bone = placed(point, body.bones);
-    let at = shape(point, body.young);
+    let rest = at_rest(point, i, body);
+    let at = rest.at;
     let away = body.away + at * bone;
     var seen: Seen;
     seen.clip = g.clip * vec4f(away, 1.0);
     seen.away = away;
-    let normal = mix(unpack_direction(point.normal), unpack_direction(point.young_normal), body.young);
-    seen.normal = normalize(vec4f(normal, 0.0) * bone);
+    seen.normal = normalize(vec4f(rest.normal, 0.0) * bone);
+    seen.coat = lists[place];
     seen.uv = point.uv;
     seen.model = at.xyz;
     seen.now = g.steady * vec4f(away, 1.0);
@@ -118,16 +146,16 @@ fn vertex(point: Point, @builtin(instance_index) place: u32) -> Seen {
 }
 
 @vertex
-fn shadow(point: Point, @builtin(instance_index) place: u32) -> @builtin(position) vec4f {
+fn shadow(point: Point, @builtin(vertex_index) i: u32, @builtin(instance_index) place: u32) -> @builtin(position) vec4f {
     let body = bodies[lists[place]];
-    return g.shadow_clip[now.view] * vec4f(body.away + shape(point, body.young) * placed(point, body.bones), 1.0);
+    return g.shadow_clip[now.view] * vec4f(body.away + at_rest(point, i, body).at * placed(point, body.bones), 1.0);
 }
 
 // Pupils narrow to slits with age. This squeezes the picture of an eye sideways, so that a pupil that
 // is `own` wide has the width for this age. Both pictures then show the same pupil, and it stays sharp.
-fn squeezed(uv: vec2f, own: f32, age: f32) -> vec2f {
+fn squeezed(uv: vec2f, own: f32, age: f32, wider: f32) -> vec2f {
     if now.grown_pupil == 0.0 { return uv; }
-    let wide = mix(now.grown_pupil, now.young_pupil, age);
+    let wide = min(mix(now.grown_pupil, now.young_pupil, age) * wider, 0.2);
     let iris = 0.27;
     let x = abs(uv.x - 0.5);
     var there = x;
@@ -139,10 +167,10 @@ fn squeezed(uv: vec2f, own: f32, age: f32) -> vec2f {
     return vec2f(0.5 + there * sign(uv.x - 0.5), uv.y);
 }
 
-fn blend(grown: texture_2d<f32>, young: texture_2d<f32>, uv: vec2f, age: f32) -> vec4f {
-    let old = textureSample(grown, fine_repeat, squeezed(uv, now.grown_pupil, age));
+fn blend(grown: texture_2d<f32>, young: texture_2d<f32>, uv: vec2f, age: f32, wider: f32) -> vec4f {
+    let old = textureSample(grown, fine_repeat, squeezed(uv, now.grown_pupil, age, wider));
     // The next pixel may belong to an animal of another age, so this comes before the question.
-    let at = squeezed(uv, now.young_pupil, age);
+    let at = squeezed(uv, now.young_pupil, age, wider);
     let dx = dpdx(at);
     let dy = dpdy(at);
     if age < 0.001 { return old; }
@@ -236,7 +264,7 @@ fn tear(s: ptr<function, Surface>, wound: Bone, p: vec3f, px: array<vec3f, 2>, p
 @fragment
 fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let young = seen.own.x;
-    let surface = blend(surfaces, young_surfaces, seen.uv, young);
+    let surface = blend(surfaces, young_surfaces, seen.uv, young, 1.0);
     var n = normalize(seen.normal);
     // Wings are thin: from below their upper side is seen from inside.
     if !front { n = -n; }
@@ -253,14 +281,38 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let u = a * dx.y + b * dy.y;
     let size = max(dot(t, t), dot(u, u));
     if size > 1e-20 {
-        let bumps = blend(normals, young_normals, seen.uv, young).xy * 2.0 - 1.0;
+        let bumps = blend(normals, young_normals, seen.uv, young, 1.0).xy * 2.0 - 1.0;
         let bent = n + (t * bumps.x - u * bumps.y) * inverseSqrt(size) * sign(dot(cross(px, py), n) + 1e-30);
         n = normalize(bent);
     }
     var s: Surface;
-    s.albedo = blend(colors, young_colors, seen.uv, young).rgb;
+    var gloss = 0.0;
+    if now.kind == 0u {
+        s.albedo = blend(colors, young_colors, seen.uv, young, 1.0).rgb;
+    } else {
+        let wider = select(1.0, coats[seen.coat].numbers[7].w, now.kind == 4u);
+        let detail = blend(colors, young_colors, seen.uv, young, wider);
+        let there = textureSample(places, fine_repeat, squeezed(seen.uv, now.grown_pupil, young, wider));
+        let own_fields = textureSample(fields, fine_repeat, seen.uv);
+        let own_cells = textureSample(cells, fine_repeat, seen.uv);
+        gloss = coats[seen.coat].numbers[6].w;
+        var color: vec3f;
+        switch now.kind {
+            case 1u: { color = skin_color(seen.coat, detail, there, own_fields, own_cells); }
+            case 2u: { color = wing_color(seen.coat, detail, there, own_fields); }
+            case 3u: { color = hard_color(seen.coat, detail, there); }
+            default: { color = eye_color(seen.coat, detail, there); gloss = 0.0; }
+        }
+        if now.kind == 1u {
+            // Scales that shimmer show their other colour where one looks along them.
+            let slant = 1.0 - abs(dot(n, normalize(seen.away)));
+            let sheen = coats[seen.coat].numbers[8].yzw;
+            color = mix(color, sheen * (0.35 + 0.65 * own_cells.y), coats[seen.coat].numbers[7].y * smoothstep(0.15, 0.95, slant) * 0.7);
+        }
+        s.albedo = from_srgb(saturate(color));
+    }
     s.normal = n;
-    s.roughness = surface.g;
+    s.roughness = clamp(surface.g - 0.20 * gloss, 0.12, 0.97);
     s.occlusion = surface.r;
     // 1 stands for the skin of wings, and leaves have less.
     s.transmission = step(0.35, surface.b);

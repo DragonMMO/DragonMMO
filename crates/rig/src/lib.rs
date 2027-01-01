@@ -25,6 +25,7 @@ use flight::grasp::{SNOUT, bitten};
 use flight::tree::Places;
 use flight::{Dragon, Limb, Mode, Pose};
 use limp::{Held, Jaws};
+pub use looks::body::Figure;
 use world::skin::Bone;
 
 /// Bones along the back, the two bodies that they are between, and how near they are to the second.
@@ -119,8 +120,7 @@ impl Motion {
 pub struct Rig {
     /// Where each one starts while the model is at rest.
     rest: Vec<Vec3A>,
-    /// From there to where it starts in a female and in a hatchling. The rest is that of a male.
-    female: Vec<Vec3A>,
+    /// From there to where it starts in a hatchling.
     young: Vec<Vec3A>,
     parents: Vec<Option<usize>>,
     back: [usize; BACK.len()],
@@ -137,6 +137,8 @@ struct Body<'a> {
     pose: &'a Pose,
     places: Places,
     seconds: f32,
+    /// How much of each way it has to fold its wings.
+    fold: [f32; 4],
 }
 
 impl Body<'_> {
@@ -166,7 +168,7 @@ impl Rig {
         }
         let model = Anatomy::new(MODEL);
         let pose = Dragon::standing(&model, DVec3::ZERO, Vec3::NEG_Z).pose();
-        let standing = Body { anatomy: &model, pose: &pose, places: pose.places(&model), seconds: 0.0 };
+        let standing = Body { anatomy: &model, pose: &pose, places: pose.places(&model), seconds: 0.0, fold: [1.0, 0.0, 0.0, 0.0] };
         let rest: Vec<Vec3A> = bones.iter().map(|bone| bone.at.into()).collect();
         let [back, head] = [&all(BACK.map(|bone| bone.0), find)?[..], &[find(HEAD[0])?]];
         // The skin of a wing is on both sides of its third finger.
@@ -177,7 +179,6 @@ impl Rig {
         Ok(Self {
             limbs,
             rest,
-            female: bones.iter().map(|bone| (bone.female - bone.at).into()).collect(),
             young: bones.iter().map(|bone| (bone.young - bone.at).into()).collect(),
             parents: bones.iter().map(|bone| bone.parent.map(|parent| parent as usize)).collect(),
             back: all(BACK.map(|bone| bone.0), find)?,
@@ -194,8 +195,10 @@ impl Rig {
     }
 
     /// One matrix for each bone, from the model at rest to metres around the position of the dragon.
-    pub fn bones(&self, anatomy: &Anatomy, female: bool, pose: &Pose, motion: &mut Motion, seconds: f32) -> Vec<Affine3A> {
-        let body = Body { anatomy, pose, places: pose.places(anatomy), seconds };
+    pub fn bones(&self, anatomy: &Anatomy, figure: &Figure, pose: &Pose, motion: &mut Motion, seconds: f32) -> Vec<Affine3A> {
+        let [tucked, raised, draped] = figure.fold;
+        let fold = [1.0 - tucked - raised - draped, tucked, raised, draped];
+        let body = Body { anatomy, pose, places: pose.places(anatomy), seconds, fold };
         let none = Placed { turn: body.turn(PELVIS), at: Vec3A::ZERO };
         let mut placed = vec![none; self.rest.len()];
         for (&bone, &(_, from, to, share)) in self.back.iter().zip(&BACK) {
@@ -233,7 +236,7 @@ impl Rig {
             leg.place(&self.rest, &body, motion, &mut placed);
         }
         motion.started = true;
-        let rest = self.shorten(anatomy, female, &mut placed);
+        let rest = self.shorten(anatomy, figure, &mut placed);
 
         let mut bones: Vec<Affine3A> = (placed.iter().zip(&rest))
             .map(|(placed, &rest)| {
@@ -311,8 +314,8 @@ impl Rig {
     }
 
     /// Where the drawn paw or the drawn jaws hold something, from the position of the dragon.
-    pub fn hold(&self, anatomy: &Anatomy, bones: &[Affine3A], limb: Limb) -> Vec3 {
-        let at = |bone: usize, rest: Vec3A| bones[bone].transform_point3a(rest + self.young[bone] * anatomy.young());
+    pub fn hold(&self, anatomy: &Anatomy, figure: &Figure, bones: &[Affine3A], limb: Limb) -> Vec3 {
+        let at = |bone: usize, rest: Vec3A| bones[bone].transform_point3a(rest + self.off(anatomy, figure, bone));
         match limb {
             Limb::Jaws => ((at(self.head[0], bitten()) + at(self.mouth[0], bitten())) * 0.5).into(),
             _ => {
@@ -323,14 +326,14 @@ impl Rig {
     }
 
     /// The same for what hangs there, from where the simulation has it.
-    pub fn held(&self, anatomy: &Anatomy, bones: &[Affine3A], pose: &Pose, limb: Limb) -> Held {
-        let at = self.hold(anatomy, bones, limb);
+    pub fn held(&self, anatomy: &Anatomy, figure: &Figure, bones: &[Affine3A], pose: &Pose, limb: Limb) -> Held {
+        let at = self.hold(anatomy, figure, bones, limb);
         let jaws = (limb == Limb::Jaws).then(|| {
             let [head, jaw] = [self.head[0], self.mouth[0]].map(|bone| Quat::from_mat3a(&(bones[bone].matrix3 / anatomy.size)).normalize());
             let turned = head.inverse() * jaw;
             let middle = head * Quat::from_rotation_x(-SNOUT);
             let bone = self.mouth[0];
-            let joint = bones[bone].transform_point3a(self.rest[bone] + self.young[bone] * anatomy.young());
+            let joint = bones[bone].transform_point3a(self.rest[bone] + self.off(anatomy, figure, bone));
             Jaws {
                 at: pose.position + at.as_dvec3(),
                 joint: pose.position + joint.as_dvec3(),
@@ -345,19 +348,22 @@ impl Rig {
     }
 
     /// Between the jaws at the tip of the tongue, where breath comes out. From the position of the dragon.
-    pub fn lips(&self, anatomy: &Anatomy, bones: &[Affine3A]) -> Vec3 {
+    pub fn lips(&self, anatomy: &Anatomy, figure: &Figure, bones: &[Affine3A]) -> Vec3 {
         let tip = self.mouth[3];
-        let rest = self.rest[tip] + self.young[tip] * anatomy.young() + Vec3A::new(0.0, 0.025, -0.245);
+        let rest = self.rest[tip] + self.off(anatomy, figure, tip) + Vec3A::new(0.0, 0.025, -0.245);
         ((bones[self.head[0]].transform_point3a(rest) + bones[self.mouth[0]].transform_point3a(rest)) * 0.5).into()
     }
 
-    /// The bodies of the simulation have the shape of an adult male at every size. The young have a
-    /// shorter neck and tail and a larger head, and females longer ones, so their bones move along the
-    /// same bends. Gives where their bones start while the model is at rest.
-    fn shorten(&self, anatomy: &Anatomy, female: bool, placed: &mut [Placed]) -> Vec<Vec3A> {
-        let much = anatomy.young();
-        let grown = if female { 1.0 - much } else { 0.0 };
-        let off: Vec<Vec3A> = self.female.iter().zip(&self.young).map(|(&female, &young)| female * grown + young * much).collect();
+    /// How far a bone of this dragon is from where the model has it, at rest. Without a figure it looks like the model.
+    fn off(&self, anatomy: &Anatomy, figure: &Figure, bone: usize) -> Vec3A {
+        figure.joints.get(bone).map_or_else(|| self.young[bone] * anatomy.young(), |&off| off.into())
+    }
+
+    /// The bodies of the simulation have the shape of the model at every size. The young have a shorter neck and tail
+    /// and a larger head, and each dragon has its own proportions, so their bones move along the same bends. Gives where
+    /// their bones start while the model is at rest.
+    fn shorten(&self, anatomy: &Anatomy, figure: &Figure, placed: &mut [Placed]) -> Vec<Vec3A> {
+        let off: Vec<Vec3A> = (0..placed.len()).map(|bone| self.off(anatomy, figure, bone)).collect();
         let mut moved = vec![Vec3A::ZERO; placed.len()];
         for (bone, parent) in self.parents.iter().enumerate() {
             let Some(parent) = *parent else { continue };

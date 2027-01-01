@@ -1,7 +1,8 @@
-29
+30
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }
+DragonEntity.Appearance { ownLook: looks::Look }
 DragonEntity.BreathReserve { fuel: f32, ranDry: bool, flame: dragon_core::glam::Vec3, bends: dragon_core::glam::Vec3 }
 DragonEntity.Jet { crate::breath::Jet }
 DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
@@ -25,3 +26,5 @@ Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collec
 Clock { tick: u64, hour: f64 }
 Fireballs { balls: Vec<crate::fireball::Ball>, blasts: Vec<crate::fireball::Blast> }
 NextId { next: u64 }
+WorldSeed { beginsWith: u64 }
+looks::Look { Female, Girth, Chest, Shoulders, NeckLength, NeckThickness, TailLength, TailThickness, Throat, LimbThickness, Paws, HeadSize, SnoutLength, SnoutWidth, SnoutDepth, SnoutBend, Beak, SkullWidth, Crown, Brow, Cheeks, JawDepth, Chin, NoseBump, NoseRidge, EyeSize, Fangs, WingSize, WingLength, WingBreadth, WingScallops, WingTears, WingClaws, TuckedWings, RaisedWings, DrapedWings, Claws, HornLength, HornThickness, HornBluntness, HornSweep, HornSpread, HornCurl, HornFlare, HornTwist, SecondHorns, SideHorns, SideHornCurl, CheekHorns, NoseHorn, BrowSpikes, JawSpikes, ChinSpikes, CrestNeck, CrestBack, CrestTail, CrestLean, CrestPlates, CrestGaps, CrestSplit, Mane, ShoulderSpikes, Scutes, JointSpikes, TailClub, TailThorns, TailBarb, BackHue, BackChroma, BackLight, FlankHue, FlankChroma, FlankLight, MottleHue, MottleChroma, MottleLight, BellyHue, BellyChroma, BellyLight, PatternHue, PatternChroma, PatternLight, AccentHue, AccentChroma, AccentLight, PointsHue, PointsChroma, PointsLight, MembraneHue, MembraneChroma, MembraneLight, HemHue, HemChroma, HemLight, HornHue, HornChroma, HornLight, TipHue, TipChroma, TipLight, CrestHue, CrestChroma, CrestLight, IrisHue, IrisChroma, IrisLight, RimHue, RimChroma, RimLight, MouthHue, MouthChroma, MouthLight, ClawLight, BackReach, BellyReach, Softness, Mottle, Points, Fade, FaceAccent, FaceMask, ThroatAccent, Bars, BarCount, BarWidth, Spots, SpotSize, Rings, Net, Stripes, Speckles, PatternReach, WingArm, WingHem, WingBars, WingSpots, WingEye, WingVeins, HornTipReach, HornRings, Pupil, Gloss, Contrast, Sheen, SheenHue, Layout }
