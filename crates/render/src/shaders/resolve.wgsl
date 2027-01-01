@@ -120,6 +120,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     // its first frames counts as much as all before, and it is smooth after a few.
     let frames = textureSampleLevel(history, smooth_clamp, before, 0.0).a / max(out * 0.7, 1.0);
     now = mix(soft / soft_weight, now, smoothstep(0.5, 4.0, frames));
-    let much = clamp(most / (frames + most) + saturate(pace / 60.0) * 0.06 + 0.10 * fire.a, 0.02, 1.0);
+    // With few drawn pixels, most of the screen is far from all of them. In fire nothing lives long enough to even that out,
+    // and sparks would show it as dots. So there all pixels count the same.
+    let even = saturate(fire.a * 2.0) * smoothstep(0.8, 0.5, ratio.x);
+    now = mix(now, soft / soft_weight, even);
+    let counts = mix(most, 0.35, even);
+    let much = clamp(counts / (frames + counts) + saturate(pace / 60.0) * 0.06 + 0.10 * fire.a, 0.02, 1.0);
     textureStore(to, id.xy, vec4f(max(wild(join(mix(old, now, much))), vec3f(0.0)), min(frames + most, mix(STILL, MOVING, saturate(pace * 4.0)))));
 }
