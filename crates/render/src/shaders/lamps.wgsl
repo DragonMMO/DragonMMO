@@ -19,7 +19,8 @@ fn bearable(light: vec3f, exposure: f32) -> vec3f {
     return light / (1.0 + max(light.r, max(light.g, light.b)) * exposure * 0.95);
 }
 
-/// Light of fire that the air throws to the eye, along so many metres of a way.
+/// Light of fire that the air throws to the eye, along so many metres of a way. That is a halo around the flames, wider for
+/// large ones and in mist. It never gets far, or a single breath would be a veil over the whole night, and the stars were gone.
 fn glow_along(way: vec3f, far: f32) -> vec3f {
     if lamps[0].w <= 0.0 { return vec3f(0.0); }
     var all = vec3f(0.0);
@@ -28,9 +29,12 @@ fn glow_along(way: vec3f, far: f32) -> vec3f {
         let along = dot(to, way);
         // Metres from the lamp to the way, and not less than the flames are wide.
         let beside = sqrt(max(dot(to, to) - along * along, 0.0) + 9.0 + lamps[i * 2].w);
-        all += lamps[i * 2 + 1].rgb * (atan((far - along) / beside) + atan(along / beside)) / beside;
+        let halo = 64.0 + 4.0 * lamps[i * 2].w;
+        let wide = halo * 2.5;
+        let air = 0.000030 * g.haze * square(halo / (halo + beside * beside)) + 0.00045 * g.mist * square(wide / (wide + beside * beside));
+        all += lamps[i * 2 + 1].rgb * (atan((far - along) / beside) + atan(along / beside)) / beside * air;
     }
-    return all * (0.000030 * g.haze + 0.0007 * g.mist) / (4.0 * PI);
+    return all / (4.0 * PI);
 }
 
 /// Light that comes to a place in the air, from all sides.
