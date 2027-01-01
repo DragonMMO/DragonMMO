@@ -83,7 +83,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "5c824750eb42831a";
+pub const FINGERPRINT: &str = "7be1d72fd8cfc730";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -272,6 +272,14 @@ pub struct Clawing {
     /// Whoever is this close to the claws on their way is hurt. In Sizes: lengths of the dragon's trunk, so the same
     /// number fits every age. An adult's is 1.7 m. With more of it, swipes hit more easily.
     pub claw_wide: f32,
+    /// How long it draws back its paw before the claws are on their way. Others can see that. In Paces: the dragon's
+    /// own time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it,
+    /// others have more time to get away from a swipe.
+    pub claw_winds: f32,
+    /// How long the claws are on their way. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, swipes arrive later, so others are more often
+    /// somewhere else by then.
+    pub claw_cuts: f32,
     /// What a rake with both paws takes from someone of the same weight on whose back it hangs. With more of it, raking
     /// a back hurts more.
     pub rake_damage: f32,
@@ -281,6 +289,13 @@ pub struct Clawing {
     /// How hard it kicks itself off with that. Whoever only lets go pushes with 0.8. With more of it, dragons get away
     /// faster after they raked a back.
     pub rake_leaves: f32,
+    /// How long it rears up on the back of the other one before it rakes that. In Paces: the dragon's own time, so the
+    /// same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, whoever is held
+    /// from behind has more time to throw somebody off before the claws come down.
+    pub rake_winds: f32,
+    /// How long both paws are on their way down that back. In Paces: the dragon's own time, so the same number fits
+    /// every age. An adult's is 0.42 s, and small ones are quicker. With more of it, raking a back takes longer.
+    pub rake_cuts: f32,
 }
 
 /// What it costs to fly into something.
@@ -536,6 +551,19 @@ pub struct Fireball {
     pub ball_leaves: f32,
     /// What a full one does to whoever it hits. Half of one does half of that. With more of it, fireballs hurt more.
     pub ball_damage: f32,
+    /// How long the head takes at least to draw back before it throws. In Paces: the dragon's own time, so the same
+    /// number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, even the smallest
+    /// fireball can be seen coming for longer.
+    pub ball_winds: f32,
+    /// How long the head takes to dart forward. The ball leaves it before the end of that. In Paces: the dragon's own
+    /// time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it,
+    /// fireballs leave later after the key is up.
+    pub ball_throws: f32,
+    /// How long a full one takes to go out. With more of it, a fireball that isn't thrown takes longer to go out.
+    pub ball_fades_seconds: f32,
+    /// How far to the side of where its body points it can throw one. With more of it, dragons can throw fireballs
+    /// farther to the side and behind them.
+    pub ball_aside: f32,
     /// How much heat does nothing to an adult. Small ones have a thinner skin. With more of it, only those who are
     /// closer to a burst are hurt.
     pub heat_stands: f32,
@@ -855,16 +883,50 @@ pub struct Grappling {
     /// How much strength it costs the one on its back when somebody throws itself aside. With more of it, throwing
     /// itself aside helps the one who is held from behind more.
     pub cling_tears: f32,
+    /// The most speed against the other one that it keeps when it takes hold. The rest goes into both of them. In
+    /// Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it,
+    /// dragons slam harder into whoever they grab.
+    pub cling_comes: f32,
+    /// How quickly it gets to its place on the other one. With more of it, dragons get to where they hold on sooner.
+    pub cling_settles: f32,
     /// How long two that face each other hold on, until they come apart by themselves. With more of it, dragons hold
     /// each other face to face for longer.
     pub wrestles_seconds: f32,
     /// How much of a hold face to face tears when one of them throws itself aside. With more of it, throwing itself
     /// aside ends a hold face to face sooner.
     pub wrestle_tears: f32,
+    /// How fast two that face each other whirl around each other in the air. With more of it, two that hold each other
+    /// in the air whirl around each other faster.
+    pub wrestle_whirls: f32,
+    /// How quickly they get to that. With more of it, two that hold each other in the air whirl at full speed sooner.
+    pub wrestle_quickens: f32,
+    /// How far they tip over while they whirl. With more of it, two that hold each other in the air tip over farther.
+    pub wrestle_tips: f32,
+    /// The most that they speed up downwards. With 1, that is as if they had no wings. With more of it, two that hold
+    /// each other in the air fall fast sooner.
+    pub wrestle_falls: f32,
+    /// How fast they fall in the end, if they pull neither up nor down. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, two that hold each other in the air hit the
+    /// ground sooner and harder.
+    pub wrestle_fall_speed: f32,
+    /// How much slower they fall if both pull up, and how much faster if both pull down. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, pulling up gives two that hold
+    /// each other more time in the air.
+    pub wrestle_saves: f32,
+    /// How fast they go where both of them pull to in the air. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, two that hold each other in the air get farther to where
+    /// they pull.
+    pub wrestle_drifts_air: f32,
+    /// How fast they go where both of them pull to on the ground. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, two that wrestle on the ground push each other farther.
+    pub wrestle_drifts_ground: f32,
     /// How long after a hold until it can take hold again. With more of it, dragons can grab others less often.
     pub grab_rests_seconds: f32,
     /// How long nobody can take hold of the one who got free. With more of it, whoever got free is safe for longer.
     pub grab_spares_seconds: f32,
+    /// How fast it leaves whoever it lets go of. In Speeds: the dragon's own speed, so the same number fits every age.
+    /// An adult's is 4.1 m/s. With more of it, dragons are farther apart after a hold.
+    pub part_speed: f32,
     /// How fast it still is with one of its own weight on its back. With more of it, a dragon stays faster with another
     /// one on its back.
     pub carry_slows: f32,

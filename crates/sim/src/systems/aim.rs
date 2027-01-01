@@ -39,6 +39,8 @@ pub(crate) fn run(
         let swipe = (swipe || dragon.fight.rake.winds(anatomy)).then(|| Swipe {
             again: claws.claw_again_seconds,
             costs: if grip.rides() { claws.rake_costs } else { claws.claw_costs },
+            winds: if grip.rides() { claws.rake_winds } else { claws.claw_winds },
+            cuts: if grip.rides() { claws.rake_cuts } else { claws.claw_cuts },
             mark: match with {
                 Some(other) => grapple::mark(other, dragon.fight.rake.count(), anatomy.size),
                 None => mark(own, look, rake::REACHES, [claws.claw_helps_within, claws.claw_front_within], &shapes),
@@ -63,6 +65,10 @@ pub(crate) fn run(
             charges: ball.ball_fills_seconds * anatomy.growth.sqrt(),
             least: ball.ball_least,
             again: ball.ball_again_seconds,
+            winds: ball.ball_winds,
+            throws: ball.ball_throws,
+            fades: ball.ball_fades_seconds,
+            aside: ball.ball_aside,
         });
         let intent = flight::Intent { bite, again, snap: fighter.dodge, aim: look, mark: bitten, watches, hurl: throw, swipe };
         // Jaws and claws take turns, so a press for one waits until the other one is done.

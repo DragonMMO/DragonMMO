@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, OpponentMind};
+use defs::{Biting, Clawing, OpponentMind};
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::pilot::unit;
@@ -214,7 +214,7 @@ impl Rival {
     pub fn fly(
         &mut self,
         rules: &OpponentMind,
-        biting: &Biting,
+        (biting, clawing): (&Biting, &Clawing),
         anatomy: &Anatomy,
         dragon: &Dragon,
         wish: &mut Steer,
@@ -261,7 +261,7 @@ impl Rival {
         self.wrong += (self.drifts - self.wrong) * (3.0 * dt).min(1.0);
 
         *wish = self.steer(rules, dragon, &view, (unit, size));
-        self.strike((rules, biting), anatomy, dragon, fighter, &view, &old, wish);
+        self.strike((rules, biting, clawing), anatomy, dragon, fighter, &view, &old, wish);
     }
 
     /// Whether it grabs the other one, now that this is close enough. It decides that only once each time.
@@ -518,7 +518,7 @@ impl Rival {
     #[allow(clippy::too_many_arguments)]
     fn strike(
         &mut self,
-        (rules, biting): (&OpponentMind, &Biting),
+        (rules, biting, clawing): (&OpponentMind, &Biting, &Clawing),
         anatomy: &Anatomy,
         dragon: &Dragon,
         fighter: &mut Fighter,
@@ -573,7 +573,7 @@ impl Rival {
             fighter.press(takes);
         }
         // Claws don't reach as far, but there they are as good.
-        let when = rake::LANDS * pace;
+        let when = rake::lands(clawing.claw_winds, clawing.claw_cuts) * pace;
         let (far, off) = reach(when);
         let near = fights && far < rake::REACHES && off < 1.1 && dragon.reserve > 0.15;
         let swipes = near && self.swipes.unwrap_or_else(|| self.luck() < rules.takes_swipes);

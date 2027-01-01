@@ -73,10 +73,16 @@
     "ballAgainSeconds": {
       "@type": "xsd:double"
     },
+    "ballAside": {
+      "@type": "xsd:double"
+    },
     "ballCosts": {
       "@type": "xsd:double"
     },
     "ballDamage": {
+      "@type": "xsd:double"
+    },
+    "ballFadesSeconds": {
       "@type": "xsd:double"
     },
     "ballFeeds": {
@@ -98,6 +104,12 @@
       "@type": "xsd:double"
     },
     "ballSpeed": {
+      "@type": "xsd:double"
+    },
+    "ballThrows": {
+      "@type": "xsd:double"
+    },
+    "ballWinds": {
       "@type": "xsd:double"
     },
     "balls": {
@@ -265,6 +277,9 @@
     "clawCosts": {
       "@type": "xsd:double"
     },
+    "clawCuts": {
+      "@type": "xsd:double"
+    },
     "clawDamage": {
       "@type": "xsd:double"
     },
@@ -275,6 +290,9 @@
       "@type": "xsd:double"
     },
     "clawWide": {
+      "@type": "xsd:double"
+    },
+    "clawWinds": {
       "@type": "xsd:double"
     },
     "clawsCallWithin": {
@@ -304,10 +322,16 @@
     "clingAgain": {
       "@type": "xsd:double"
     },
+    "clingComes": {
+      "@type": "xsd:double"
+    },
     "clingDrains": {
       "@type": "xsd:double"
     },
     "clingHarm": {
+      "@type": "xsd:double"
+    },
+    "clingSettles": {
       "@type": "xsd:double"
     },
     "clingTears": {
@@ -1247,6 +1271,9 @@
     "painting": {
       "@type": "xsd:integer"
     },
+    "partSpeed": {
+      "@type": "xsd:double"
+    },
     "passesAt": {
       "@type": "xsd:double"
     },
@@ -1331,10 +1358,16 @@
     "rakeCosts": {
       "@type": "xsd:double"
     },
+    "rakeCuts": {
+      "@type": "xsd:double"
+    },
     "rakeDamage": {
       "@type": "xsd:double"
     },
     "rakeLeaves": {
+      "@type": "xsd:double"
+    },
+    "rakeWinds": {
       "@type": "xsd:double"
     },
     "rakesBelow": {
@@ -1979,7 +2012,31 @@
     "workCosts": {
       "@type": "xsd:double"
     },
+    "wrestleDriftsAir": {
+      "@type": "xsd:double"
+    },
+    "wrestleDriftsGround": {
+      "@type": "xsd:double"
+    },
+    "wrestleFallSpeed": {
+      "@type": "xsd:double"
+    },
+    "wrestleFalls": {
+      "@type": "xsd:double"
+    },
+    "wrestleQuickens": {
+      "@type": "xsd:double"
+    },
+    "wrestleSaves": {
+      "@type": "xsd:double"
+    },
     "wrestleTears": {
+      "@type": "xsd:double"
+    },
+    "wrestleTips": {
+      "@type": "xsd:double"
+    },
+    "wrestleWhirls": {
       "@type": "xsd:double"
     },
     "wrestlesSeconds": {

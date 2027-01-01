@@ -62,7 +62,7 @@ pub(crate) fn run(
             list[i].grip.held = None;
             if side == Side::Front {
                 let Body { anatomy, dragon, .. } = &mut *list[i].body;
-                dragon.lets_go(anatomy, Vec3::ZERO, 0.0);
+                dragon.lets_go(&rules, anatomy, Vec3::ZERO, 0.0);
             }
         }
     }
@@ -106,7 +106,7 @@ pub(crate) fn run(
         if let Some(side) = from
             && let Ok([own, other]) = list.get_disjoint_mut([i, j])
         {
-            seize(&land, own, other, side);
+            seize(&rules, &land, own, other, side);
         }
     }
 
