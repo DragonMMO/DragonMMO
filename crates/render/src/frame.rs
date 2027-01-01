@@ -43,6 +43,8 @@ pub(crate) const VIEWS: usize = 5;
 const LISTS: usize = 6;
 const CHANGING: usize = 5;
 const CASCADES: usize = 4;
+/// So many times coarser shadows, steps through fire and steps through clouds get at most, when the card is too slow.
+const MOST_COARSE: f32 = 2.0;
 /// Room for small plants around the camera.
 const PLANTS: u32 = 60_000;
 /// Room for what one view sees. From high above the first island, with 4K, that is nearly half a million.
@@ -181,7 +183,8 @@ struct Globals {
     burn_time: f32,
     trees: f32,
     fire_step: u32,
-    unused: [f32; 2],
+    shadow_part: f32,
+    coarse: f32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -507,6 +510,8 @@ pub struct Renderer {
     pace: Pace,
     /// The scale that detail is chosen for. It follows the one in use.
     detail_scale: f32,
+    /// Pixels along each side of the shadow maps that are in use. The rest is empty.
+    shadow_side: u32,
     /// Milliseconds that the last frame took, if somebody knows them better than the timers. They don't
     /// see how long a frame waits for other programs.
     pub took: Option<f32>,
@@ -731,6 +736,7 @@ impl Renderer {
             targets: Targets::new(&gpu, size, settings.scale),
             pace: Pace::new(settings.budget, settings.scale),
             detail_scale: settings.scale,
+            shadow_side: settings.shadows,
             took: None,
             timers: Timers::new(&gpu),
             views: gpu.buffer("views", VIEWS as u64 * size_of::<View>() as u64, B::UNIFORM),
@@ -1148,7 +1154,7 @@ impl Renderer {
             let middle = ((start + end) / 2.0 * (1.0 + wide * wide)).min(end);
             let radius = (middle - end).hypot(end * wide).max((middle - start).hypot(start * wide));
             start = end * 0.92;
-            let texel = 2.0 * radius / self.settings.shadows as f32;
+            let texel = 2.0 * radius / self.shadow_side as f32;
             // Steps of whole texels in the world keep edges still.
             let middle = (ahead * middle).as_dvec3() + camera.eye;
             let snap = |axis: Vec3| {
@@ -1216,8 +1222,15 @@ impl Renderer {
 
         // The light.
         let (to_light, light) = sky::light(frame.hour, camera.eye.y as f32, weather.haze);
+        // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
+        let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
+        self.detail_scale = self.pace.scale() + behind * 0.9;
+        // What nobody can see in fewer pixels is also left out of shadows, fire and clouds.
+        let eased = self.detail_scale / self.settings.scale;
+        let side = shadow_side(self.settings.shadows, eased);
+        let turned = self.map_light.dot(to_light) < 0.99995 || side != self.shadow_side;
+        self.shadow_side = side;
         let mut cascades = self.cascades(camera, to_light);
-        let turned = self.map_light.dot(to_light) < 0.99995;
         let mut fresh_maps = [true; CASCADES];
         for (i, cascade) in cascades.iter_mut().enumerate() {
             // The third in every second frame, and the last in every fourth, but never both.
@@ -1233,9 +1246,6 @@ impl Renderer {
         if fresh_maps == [true; CASCADES] || turned {
             self.map_light = to_light;
         }
-        // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
-        let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
-        self.detail_scale = self.pace.scale() + behind * 0.9;
         self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
         // Flames are drawn as fine as everything else, until there are so many that it would take too long.
         let fire_step = self.burning.step(self.settings.fire * size.x * size.y);
@@ -1276,7 +1286,7 @@ impl Renderer {
                 patch_area: self.land.patch_area,
                 land_blends: self.land.mosaic.blends(chooser),
                 lawn: self.lawn,
-                shadow_size: self.settings.shadows as f32,
+                shadow_size: side as f32,
                 grass_reach: self.settings.grass,
                 under: self.island.water(camera.eye.x, camera.eye.z).map_or(0.0, |level| (f64::from(level) - camera.eye.y).max(0.0) as f32),
                 ahead: self.pace.scale() / self.detail_scale,
@@ -1284,12 +1294,13 @@ impl Renderer {
                 burn_time: self.burning.beat(frame.time),
                 trees: self.crowds.reach()[0],
                 fire_step,
-                unused: [0.0; 2],
+                shadow_part: side as f32 / self.settings.shadows as f32,
+                coarse: (1.0 / eased).clamp(1.0, MOST_COARSE),
             }],
         );
 
         // What each view sees. Shadows get simpler together with the picture.
-        let share = (self.detail_scale / self.settings.scale).powi(2);
+        let share = eased.powi(2);
         let pixels = focal * self.detail_scale / self.pace.scale();
         let camera_sides = frustum(&steady, true);
         let mut views =
@@ -1573,6 +1584,8 @@ impl Renderer {
         // Shadows.
         for i in (0..CASCADES).filter(|&i| fresh_maps[i]) {
             let mut pass = begin(steps.encoder(), "shadows", &[], Some((&self.shadow_layers[i], clear)));
+            pass.set_viewport(0.0, 0.0, side as f32, side as f32, 0.0, 1.0);
+            pass.set_scissor_rect(0, 0, side, side);
             draw_land(&mut pass, &programs.land_shadow, ranges[i + 1].clone(), Some(i as u32));
             draw_nature(&mut pass, &programs.nature_shadow, i + 1);
             draw_far(&mut pass, &programs.far_trees_shadow, i + 1);
@@ -1908,6 +1921,13 @@ fn canvas(gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat) -> Texture {
     gpu.texture("picture", size, format, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC)
 }
 
+/// Pixels along each side of the shadow maps for a picture with fewer pixels than the settings want. `eased` is how many
+/// there are along each side, next to that. Half of a map takes half the time. In steps, because all maps change with it.
+fn shadow_side(most: u32, eased: f32) -> u32 {
+    const STEP: u32 = 256;
+    (((most as f32 * eased.max(1.0 / MOST_COARSE)) as u32).next_multiple_of(STEP)).min(most)
+}
+
 fn shadow_maps(gpu: &Gpu, side: u32) -> (Texture, Vec<wgpu::TextureView>) {
     let maps = gpu.texture_with(
         "shadows",
@@ -2065,6 +2085,19 @@ fn pictures_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, library: &Library) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadow_maps_follow_the_picture() {
+        for most in [1024, 1536, 2048] {
+            assert_eq!(shadow_side(most, 1.0), most);
+            // A moment after a change, detail may still be ahead of the scale.
+            assert_eq!(shadow_side(most, 1.3), most);
+            assert_eq!(shadow_side(most, 0.5), most / 2);
+            assert_eq!(shadow_side(most, 0.1), most / 2);
+            let sides: Vec<_> = (0..=50).map(|i| shadow_side(most, 0.5 + i as f32 / 100.0)).collect();
+            assert!(sides.is_sorted() && sides.iter().all(|side| side % 256 == 0), "{sides:?}");
+        }
+    }
 
     /// Needs a graphics card. Without one there is nothing to check.
     #[test]

@@ -46,7 +46,7 @@ fn sun_on(p: vec3f, n: vec3f, leaf: bool, pixel: vec2f, taps: i32) -> f32 {
         for (var i = 0; i < 5; i++) {
             let r = sqrt((f32(i) + 0.5) / 5.0) * search;
             let a = f32(i) * 2.399963 + turn;
-            let depth = textureSampleLevel(shadow_maps, sharp_clamp, at.xy + vec2f(cos(a), sin(a)) * r, which, 0i);
+            let depth = textureSampleLevel(shadow_maps, sharp_clamp, (at.xy + vec2f(cos(a), sin(a)) * r) * g.shadow_part, which, 0i);
             if depth > at.z {
                 sum += depth;
                 count += 1.0;
@@ -60,7 +60,7 @@ fn sun_on(p: vec3f, n: vec3f, leaf: bool, pixel: vec2f, taps: i32) -> f32 {
     for (var i = 0; i < taps; i++) {
         let r = sqrt((f32(i) + 0.5) / f32(taps)) * wide;
         let a = f32(i) * 2.399963 + turn;
-        open += textureSampleCompareLevel(shadow_maps, compare, at.xy + vec2f(cos(a), sin(a)) * r, which, at.z);
+        open += textureSampleCompareLevel(shadow_maps, compare, (at.xy + vec2f(cos(a), sin(a)) * r) * g.shadow_part, which, at.z);
     }
     return lit * open / f32(taps);
 }

@@ -284,6 +284,7 @@ fn fragment(seen: Seen) -> Drawn {
         if ray.end <= ray.begin { discard; }
         step = max(wide * 0.10, ray.begin * 0.004);
     }
+    step *= g.coarse;
     // Whole steps between both ends, or the place of the last one would show as a pattern.
     step = (ray.end - ray.begin) / clamp(ceil((ray.end - ray.begin) / step), 1.0, select(f32(STEPS), 40.0, smoke));
     sees = max(pixel_shows, step * 0.25);

@@ -7,8 +7,10 @@ const FRAMES: u32 = 16;
 const LATE: u32 = 6;
 /// What a slow frame counts for, so that it may take a little longer than the budget.
 const SLOW: f32 = 0.88;
-/// The smallest share of the wanted scale.
+/// The smallest share of the wanted scale, and the scale from which on it may always go down so far. A full server that
+/// burns everything around a player needs that on a midrange card.
 const LEAST: f32 = 0.5;
+const ENOUGH: f32 = 0.4;
 
 pub struct Pace {
     /// Milliseconds that a frame may take.
@@ -87,7 +89,7 @@ impl Pace {
             self.calm = 0;
             return None;
         };
-        let new = ((new * 50.0).floor() / 50.0).clamp(self.most * LEAST, self.most);
+        let new = ((new * 50.0).floor() / 50.0).clamp((self.most * LEAST).min(ENOUGH), self.most);
         if new == self.scale {
             return None;
         }
@@ -138,8 +140,10 @@ mod tests {
 
     #[test]
     fn there_is_a_limit() {
-        let mut pace = Pace::new(14.0, 0.8);
-        run(&mut pace, 3000, 30.0, 30.0);
-        assert_eq!(pace.scale(), 0.4);
+        for (most, least) in [(1.0, 0.4), (0.8, 0.4), (0.6, 0.3)] {
+            let mut pace = Pace::new(14.0, most);
+            run(&mut pace, 3000, 30.0, 30.0);
+            assert_eq!(pace.scale(), least);
+        }
     }
 }

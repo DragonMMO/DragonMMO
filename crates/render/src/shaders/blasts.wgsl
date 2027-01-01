@@ -170,6 +170,7 @@ fn fragment(seen: Seen) -> Drawn {
     }
     if ray.end <= ray.begin { discard; }
     pixel_shows = ray.begin * f32(g.fire_step) / g.focal;
+    step *= g.coarse;
     // Whole steps between both ends, or the place of the last one would show as a pattern.
     step = (ray.end - ray.begin) / clamp(ceil((ray.end - ray.begin) / step), 1.0, f32(STEPS));
     // Light of the day on smoke. Only fire is too bright for eyes in the dark.

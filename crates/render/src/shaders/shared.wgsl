@@ -62,6 +62,10 @@ struct Globals {
     trees: f32,
     // Drawn pixels for each pixel of the flames, along each side: 1, or 2 while there are many.
     fire_step: u32,
+    // Share of the shadow maps that is in use, along each side.
+    shadow_part: f32,
+    // How many times longer the steps through fire and clouds are, because there are fewer pixels than the settings want.
+    coarse: f32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

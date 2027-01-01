@@ -13,7 +13,7 @@ fn lit_at(p: vec3f) -> f32 {
     for (var i = 0; i < 4; i++) {
         let clip = g.shadow_clip[i] * vec4f(p, 1.0);
         if max(abs(clip.x), abs(clip.y)) < 0.98 && clip.z > 0.0 {
-            return textureSampleCompareLevel(shadow_maps, compare, clip.xy * vec2f(0.5, -0.5) + 0.5, i, clip.z);
+            return textureSampleCompareLevel(shadow_maps, compare, (clip.xy * vec2f(0.5, -0.5) + 0.5) * g.shadow_part, i, clip.z);
         }
     }
     return 1.0;

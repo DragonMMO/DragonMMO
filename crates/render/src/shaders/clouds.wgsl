@@ -75,7 +75,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let bottom = ambient_on(vec3f(0.0, -1.0, 0.0)) / (4.0 * PI) * 0.7 + above * 0.80;
         // Steps get longer with distance, and where there is nothing.
         let noise = grain(vec2f(id.xy));
-        let coarse = 48.0 / f32(STEPS);
+        // Never longer than twice, or edges would get grainy.
+        let coarse = max(48.0 / f32(STEPS), min(48.0 / f32(STEPS) * g.coarse, 2.0));
         var t = start + max(18.0, start * 0.013) * coarse * noise;
         // Metres of the last leap through clear air, and how much of it is searched again.
         var leap = 0.0;
