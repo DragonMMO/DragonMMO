@@ -7,7 +7,8 @@
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
 @group(1) @binding(1) var flame_map: texture_2d<f32>;
-// The boxes with sparks: first trees, and then land. Then for each jet, where its ends begin, and its own number.
+// The boxes with sparks: first trees, and then land. Then for each jet, where its ends begin, its own number,
+// and the bits of the seconds that its drops burn.
 @group(1) @binding(2) var<storage, read> sparkling: array<u32>;
 @group(1) @binding(3) var depth_map: texture_depth_2d;
 
@@ -18,9 +19,10 @@ var<immediate> many: vec2u;
 
 // Sparks of a tree, of a box of land, and of a jet.
 const EACH: vec3u = vec3u(40u, 9u, 130u);
-// Ends of a jet, and seconds that a drop of an adult burns, see `jets.rs`.
+// Ends of a jet, see `jets.rs`.
 const ENDS: u32 = 11u;
-const BURNS: f32 = 1.5;
+// How many numbers each jet has in `sparkling`. `shader.rs` puts in the one of `jets.rs`.
+const SPARK_NUMBERS: u32 = 3u;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -82,11 +84,11 @@ fn streak(corner: u32, now: vec3f, then: vec3f, size: f32, light: vec3f) -> Seen
 
 fn of_jet(corner: u32, which: u32) -> Seen {
     let nothing = Seen(vec4f(0.0), vec2f(0.0), vec3f(0.0));
-    let place = many.x + many.y + which / EACH.z * 2u;
+    let place = many.x + many.y + which / EACH.z * SPARK_NUMBERS;
     let first = sparkling[place];
     let number = which % EACH.z;
     let key = vec3u(sparkling[place + 1u] * 7919u + 5u, number, number * 31u);
-    let lasts = BURNS * sqrt(abs(jets[first].size));
+    let lasts = bitcast<f32>(sparkling[place + 2u]);
     // Each flies once through the jet, and is another one after that.
     let turns = g.time / lasts + random3(key).x * 7.0;
     let age = fract(turns);

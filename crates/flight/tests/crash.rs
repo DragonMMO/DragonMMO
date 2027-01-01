@@ -2,7 +2,6 @@
 
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::anatomy::{ADULT, BODIES, HATCHLING};
-use flight::crash::TUMBLES;
 use flight::pilot::unit;
 use flight::{Anatomy, Around, Dragon, Floor, Mode, Poses, Steer};
 
@@ -63,9 +62,15 @@ struct Came {
     fast: f32,
 }
 
+fn poses() -> Poses {
+    Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap())
+}
+
 fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl Fn(&Dragon) -> Steer) -> (Came, Dragon) {
-    let poses =
-        Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
+    flies_with(&poses(), share, what, from, fast, way, steer)
+}
+
+fn flies_with(poses: &Poses, share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl Fn(&Dragon) -> Steer) -> (Came, Dragon) {
     let anatomy = Anatomy::new(share * ADULT);
     let (unit, size) = (unit(&anatomy), anatomy.size);
     let land = Land(what, f64::from(size));
@@ -76,7 +81,7 @@ fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl F
     for tick in 0..(40.0 * size.sqrt() / DT) as usize {
         let before = dragon.clone();
         let goal = steer(&dragon).goal(&dragon, &anatomy, &poses.feel);
-        dragon.soar(&anatomy, &poses, &land, &goal);
+        dragon.soar(&anatomy, poses, &land, &goal);
         let turned = before.turn.angle_between(dragon.turn) / DT * anatomy.pace;
         let bent = (0..BODIES).map(|i| (before.angles[i] - dragon.angles[i]).abs()).fold(0.0, f32::max) / DT * anatomy.pace;
         assert!(dragon.position.is_finite() && dragon.velocity.is_finite() && dragon.turn.is_finite());
@@ -204,12 +209,13 @@ fn it_slides_along_where_it_only_grazes_something() {
 
 #[test]
 fn a_crash_takes_its_hold_away_for_a_moment() {
+    let tumbles = poses().tumbles;
     for share in SHARES {
         let crashes = |what: String, (came, _): (Came, Dragon)| {
             let what = format!("{:.0} kg, {what}", share * ADULT);
             sound(&what, &came);
             assert!(came.limp > 0.4, "{what}: limp for {:.2} s", came.limp);
-            assert!((1..6).contains(&came.blows.len()) && came.blows[0] > TUMBLES, "{what}: {:?}", came.blows);
+            assert!((1..6).contains(&came.blows.len()) && came.blows[0] > tumbles, "{what}: {:?}", came.blows);
             came
         };
         for steep in [45.0f32, 53.0, 70.0] {
@@ -230,6 +236,22 @@ fn a_crash_takes_its_hold_away_for_a_moment() {
         crashes("into a trunk".into(), flies(share, What::Trunk(0.0), Vec3::new(0.0, 12.0, 20.0), 8.6, NORTH, then(NORTH, -NORTH)));
         let way = down(35.0);
         crashes("into a slope".into(), flies(share, What::Slope, Vec3::Y * 12.0, 12.0, way, then(way, -NORTH)));
+    }
+}
+
+/// At both ends of what the ontology allows, it goes on, and the number alone says who loses hold.
+#[test]
+fn the_ontology_says_from_which_speed_on_it_loses_hold() {
+    for share in SHARES {
+        for (tumbles, loses) in [(1.5, true), (50.0, false)] {
+            let poses = Poses { tumbles, ..poses() };
+            let steep = down(53.0);
+            for (what, from, way) in [(What::Cliff, Vec3::new(0.0, 40.0, 14.0), NORTH), (What::Plain, Vec3::Y * 12.0, steep)] {
+                let (came, _) = flies_with(&poses, share, what, from, 14.0, way, ahead(way));
+                assert!(came.hit > 1.5, "{:.0} kg: it hits nothing", share * ADULT);
+                assert_eq!(came.limp > 0.0, loses, "{:.0} kg, {tumbles}: {came:.2?}", share * ADULT);
+            }
+        }
     }
 }
 

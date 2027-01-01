@@ -405,7 +405,7 @@ impl Dragon {
         let moved = self.velocity * dt;
         self.position += moved.as_dvec3();
         // Who stands on its feet lifts neck, head and tail out of the way.
-        let (_, blow) = self.knock(anatomy, &moment, moved, 2);
+        let (_, blow) = self.knock(anatomy, &moment, moved, 2, poses.tumbles);
         if let Some(Blow { at, out, .. }) = blow {
             let out = Vec3::from(out);
             self.touch = Touch { at: at.into(), out, slides: self.velocity - out * self.velocity.dot(out) };

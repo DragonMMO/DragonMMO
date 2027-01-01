@@ -342,6 +342,7 @@ impl Game {
                 velocity: dragon.velocity,
                 on: dragon.breath.length() >= self.fire.opens_at,
                 drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+                spray: self.fire,
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()

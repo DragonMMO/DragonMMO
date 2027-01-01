@@ -5,7 +5,8 @@
 //! itself: it is a limp body with weight in all its parts then, which tumbles, slides and falls, until it finds its
 //! wings or its feet again. Whatever hangs on the trunk still flies on when that stops, so neck, tail and wings swing.
 //!
-//! Speeds are in units of the dragon here, see [`unit`], and times in its pace, so all sizes crash alike.
+//! Speeds are in units of the dragon here, see [`unit`], and times in its pace, so all sizes crash alike. `tumbles` is the
+//! speed from which on it loses hold of itself. That one is in the ontology.
 
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
@@ -19,9 +20,8 @@ use crate::pilot::unit;
 use crate::room::outline;
 use crate::tree::{Drive, Places, Push, momentum};
 
-/// So fast into something, it only grazes that, and from the second speed on it loses hold of itself.
+/// So fast into something, it only grazes that.
 pub const GRAZES: f32 = 1.2;
-pub const TUMBLES: f32 = 5.2;
 /// The fastest that still makes a difference.
 const WORST: f32 = 18.0;
 /// How long it has no hold of itself after the lightest crash and after the worst one.
@@ -131,8 +131,8 @@ pub(crate) struct Blow {
 }
 
 /// The velocity after a hit. `into` is how fast it was in the way that is not free, in metres per second.
-pub(crate) fn bounced(velocity: Vec3, out: Vec3, into: f32, unit: f32) -> Vec3 {
-    let hard = smoothstep(GRAZES, TUMBLES, into / unit);
+pub(crate) fn bounced(velocity: Vec3, out: Vec3, into: f32, unit: f32, tumbles: f32) -> Vec3 {
+    let hard = smoothstep(GRAZES, tumbles, into / unit);
     let slide = velocity + out * into;
     let loses = (lerp(RUBS[0], RUBS[1], hard) * into / slide.length().max(0.1)).min(lerp(0.5, 0.8, hard));
     let fast = into / unit;
@@ -141,8 +141,9 @@ pub(crate) fn bounced(velocity: Vec3, out: Vec3, into: f32, unit: f32) -> Vec3 {
 }
 
 /// How long a blow leaves it without hold of itself.
-fn limps(hard: f32) -> f32 {
-    lerp(LIMP[0], LIMP[1], smoothstep(TUMBLES, WORST, hard))
+fn limps(hard: f32, tumbles: f32) -> f32 {
+    // Somebody may tune it beyond the worst crash there is.
+    lerp(LIMP[0], LIMP[1], smoothstep(tumbles, WORST.max(tumbles), hard))
 }
 
 impl Dragon {
@@ -180,7 +181,7 @@ impl Dragon {
 
     /// Something hits a part of the body, which gives way. `before` is how fast it flew until now. Gives how fast that
     /// turns the whole body, or nothing if it loses hold of itself.
-    pub(crate) fn struck(&mut self, anatomy: &Anatomy, blow: &Blow, before: Vec3) -> Option<Vec3> {
+    pub(crate) fn struck(&mut self, anatomy: &Anatomy, blow: &Blow, before: Vec3, tumbles: f32) -> Option<Vec3> {
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         let out = Vec3::from(blow.out);
         self.touch = Touch { at: blow.at.into(), out, slides: before - out * before.dot(out) };
@@ -191,18 +192,18 @@ impl Dragon {
         self.crash.counts(hard);
         let places = self.places(anatomy);
         let changed = self.velocity - before;
-        self.whips(anatomy, &places, changed, lerp(3.0, 9.0, smoothstep(GRAZES, 2.0 * TUMBLES, hard)));
+        self.whips(anatomy, &places, changed, lerp(3.0, 9.0, smoothstep(GRAZES, 2.0 * tumbles, hard)));
         // Neck and tail bend before they turn the trunk.
         let trunk = matches!(blow.body, PELVIS..=CHEST);
         let mut whirl = self.whirls(anatomy, &places, blow.at, changed) * if trunk { 1.0 } else { 0.4 };
         // The ground throws its nose up, but then its belly slams down behind that. Over its head it can still go.
         let right = self.turn * Vec3::X;
         whirl -= right * (whirl.dot(right).max(0.0) * SLAMS * smoothstep(0.4, 0.8, out.y));
-        if hard < TUMBLES {
-            self.crash.daze = self.crash.daze.max(smoothstep(0.8 * GRAZES, TUMBLES, hard));
+        if hard < tumbles {
+            self.crash.daze = self.crash.daze.max(smoothstep(0.8 * GRAZES, tumbles, hard));
             return Some(whirl);
         }
-        self.falls(anatomy, hard);
+        self.falls(anatomy, limps(hard, tumbles));
         self.spin = (self.spin + whirl).clamp_length_max(WHIRLS / pace);
         // It turns around its middle, and not around the root of its tail.
         let flies = self.velocity;
@@ -210,9 +211,9 @@ impl Dragon {
         None
     }
 
-    /// Loses hold of itself, and of all that it holds.
-    fn falls(&mut self, anatomy: &Anatomy, hard: f32) {
-        let long = limps(hard) * anatomy.pace;
+    /// Loses hold of itself for so long, and of all that it holds.
+    fn falls(&mut self, anatomy: &Anatomy, limps: f32) {
+        let long = limps * anatomy.pace;
         let crash = &mut self.crash;
         if !crash.tumbles || long > crash.limp {
             (crash.limp, crash.long) = (long, long);
@@ -286,7 +287,7 @@ impl Dragon {
     }
 
     /// Goes on for one tick as a limp body.
-    pub(crate) fn tumble(&mut self, anatomy: &Anatomy, around: &impl Around, goal: &Goal) {
+    pub(crate) fn tumble(&mut self, anatomy: &Anatomy, around: &impl Around, goal: &Goal, tumbles: f32) {
         let dt = TICK as f32;
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         self.since += dt;
@@ -328,7 +329,7 @@ impl Dragon {
                 *rate = rate.clamp(-WHIPS / pace, WHIPS / pace);
             }
         }
-        self.lands(anatomy, &moment, dt);
+        self.lands(anatomy, &moment, tumbles, dt);
         self.drapes(anatomy, &moment);
         let lies = self.touch.out != Vec3::ZERO && self.under.y > 0.7;
         let places = self.places(anatomy);
@@ -390,7 +391,7 @@ impl Dragon {
     }
 
     /// The ground catches a trunk that falls too fast for its springs, and that is a blow.
-    fn lands(&mut self, anatomy: &Anatomy, moment: &Moment, dt: f32) {
+    fn lands(&mut self, anatomy: &Anatomy, moment: &Moment, tumbles: f32, dt: f32) {
         let (unit, size) = (unit(anatomy), anatomy.size);
         let places = self.places(anatomy);
         let before = self.velocity;
@@ -413,7 +414,7 @@ impl Dragon {
                     let out = Vec3::from(out);
                     self.position += (out * (deep - soft).min((2.0 * unit + into.max(0.0)) * dt)).as_dvec3();
                     if into > 0.0 {
-                        self.velocity = bounced(self.velocity, out, into, unit);
+                        self.velocity = bounced(self.velocity, out, into, unit, tumbles);
                     }
                 }
             }
@@ -426,8 +427,8 @@ impl Dragon {
         if hard > GRAZES {
             self.crash.counts(hard);
             // Another crash takes its hold away again, but not for ever.
-            if hard > TUMBLES {
-                self.crash.limp = self.crash.limp.max(0.6 * limps(hard) * anatomy.pace);
+            if hard > tumbles {
+                self.crash.limp = self.crash.limp.max(0.6 * limps(hard, tumbles) * anatomy.pace);
                 self.crash.long = self.crash.long.max(self.crash.limp);
             }
         }

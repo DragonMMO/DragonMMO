@@ -32,7 +32,7 @@ dragon:CrashHarm a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheCrashHarm" ;
     dragon:single true ;
-    dragon:fields ( dragon:crashBegins dragon:crashFull dragon:crashDamage dragon:waterSofter dragon:crashLeaves ) ;
+    dragon:fields ( dragon:crashBegins dragon:crashTumbles dragon:crashFull dragon:crashDamage dragon:waterSofter dragon:crashLeaves ) ;
     rdfs:comment "What it costs to fly into something." .
 
 dragon:Healing a owl:Class ;
@@ -137,6 +137,12 @@ dragon:crashBegins a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Speeds ; dragon:moreMeans "only harder crashes hurt" ;
     rdfs:comment "Nothing happens to whoever flies into something more slowly than this." .
+
+dragon:crashTumbles a owl:DatatypeProperty ;
+    rdfs:domain dragon:CrashHarm ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "dragons keep hold of themselves in harder crashes, and land on their feet from faster falls" ;
+    rdfs:comment "Whoever flies into something faster than this loses hold of itself and tumbles. Legs can't catch a faster fall either." .
 
 dragon:crashFull a owl:DatatypeProperty ;
     rdfs:domain dragon:CrashHarm ;

@@ -715,6 +715,7 @@ fn fire(rig: &Rig, anatomy: &Anatomy, dragon: &protocol::Dragon, bones: &[Affine
         velocity: dragon.velocity,
         on: dragon.breath.length() >= spray.opens_at,
         drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+        spray: *spray,
     }]
 }
 

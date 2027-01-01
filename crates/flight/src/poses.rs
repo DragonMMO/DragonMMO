@@ -149,6 +149,8 @@ pub struct Poses {
     pub steering: Steering,
     pub stamina: Stamina,
     pub dodging: Dodging,
+    /// So fast into something, in units, it loses hold of itself. See [`crate::crash`].
+    pub tumbles: f32,
 }
 
 impl Poses {
@@ -194,6 +196,7 @@ impl Poses {
             steering: defs.steering,
             stamina: defs.stamina,
             dodging: defs.dodging,
+            tumbles: defs.crash_harm.crash_tumbles,
         }
     }
 

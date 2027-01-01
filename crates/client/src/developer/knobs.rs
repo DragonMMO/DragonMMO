@@ -147,6 +147,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.crash_harm.crash_begins = x as f32,
             },
             Knob {
+                field: "crashTumbles",
+                about: &CRASH_TUMBLES,
+                get: |game, _| f64::from(game.crash_harm.crash_tumbles),
+                set: |game, _, x| game.crash_harm.crash_tumbles = x as f32,
+            },
+            Knob {
                 field: "crashFull",
                 about: &CRASH_FULL,
                 get: |game, _| f64::from(game.crash_harm.crash_full),
@@ -6424,6 +6430,15 @@ const CRASH_BEGINS: About = About {
     help: "Nothing happens to whoever flies into something more slowly than this.",
     more: "only harder crashes hurt",
 };
+const CRASH_TUMBLES: About = About {
+    unit: "Speeds",
+    least: 1.5,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "Whoever flies into something faster than this loses hold of itself and tumbles. Legs can't catch a faster fall either.",
+    more: "dragons keep hold of themselves in harder crashes, and land on their feet from faster falls",
+};
 const CRASH_FULL: About = About {
     unit: "Speeds",
     least: 0.1,
@@ -7607,7 +7622,7 @@ const SLUMPS_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast it drops at most while it stands in the air on one wing.",
-    more: "a dragon drops faster beside a cliff. Above about 5 it loses hold of itself on the ground",
+    more: "a dragon drops faster beside a cliff. Above crashTumbles it loses hold of itself on the ground",
 };
 const TOPPLES: About = About {
     unit: "Radians",

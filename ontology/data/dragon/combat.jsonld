@@ -32,6 +32,7 @@
       "@id": "dragon:TheCrashHarm", "@type": "dragon:CrashHarm",
       "summary": "A crash hurts, but never takes the last of anyone's health.",
       "crashBegins": 5.0,
+      "crashTumbles": 5.2,
       "crashFull": 20.0,
       "crashDamage": 45.0,
       "waterSofter": 0.4,

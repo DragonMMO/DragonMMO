@@ -4,7 +4,7 @@
 
 const BEAT: f32 = 8.0 / 60.0;
 const LONG_AGO: f32 = 1e4;
-// Metres in a second that fire goes through a crown.
+// Metres in a second that fire goes through a crown. `shader.rs` puts in the one of `world::burns`.
 const PACE: f32 = 2.6;
 
 struct Fired {

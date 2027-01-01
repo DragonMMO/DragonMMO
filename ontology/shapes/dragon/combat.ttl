@@ -46,6 +46,7 @@ dragon:CrashHarmShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:crashBegins ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:crashTumbles ; sh:datatype xsd:double ; sh:minInclusive 1.5 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:crashFull ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:crashDamage ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:waterSofter ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -74,6 +75,11 @@ dragon:CrashRangeRule a sh:NodeShape ;
     sh:targetClass dragon:CrashHarm ;
     sh:message "A crash begins to hurt before it does its full damage: crashBegins is less than crashFull." ;
     sh:property [ sh:path dragon:crashBegins ; sh:lessThan dragon:crashFull ] .
+
+dragon:TumblesHurtRule a sh:NodeShape ;
+    sh:targetClass dragon:CrashHarm ;
+    sh:message "Whoever loses hold of itself in a crash is hurt too: crashBegins is at most crashTumbles." ;
+    sh:property [ sh:path dragon:crashBegins ; sh:lessThanOrEquals dragon:crashTumbles ] .
 
 dragon:DodgePauseRule a sh:NodeShape ;
     sh:targetClass dragon:Dodging ;

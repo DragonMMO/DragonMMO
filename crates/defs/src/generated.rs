@@ -75,7 +75,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "d1f6c2dd268e01a3";
+pub const FINGERPRINT: &str = "c5fddacf549def75";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -247,6 +247,10 @@ pub struct CrashHarm {
     /// Nothing happens to whoever flies into something more slowly than this. In Speeds: the dragon's own speed, so the
     /// same number fits every age. An adult's is 4.1 m/s. With more of it, only harder crashes hurt.
     pub crash_begins: f32,
+    /// Whoever flies into something faster than this loses hold of itself and tumbles. Legs can't catch a faster fall
+    /// either. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more
+    /// of it, dragons keep hold of themselves in harder crashes, and land on their feet from faster falls.
+    pub crash_tumbles: f32,
     /// So fast, a crash does crashDamage. Between crashBegins and that it does a part of it, and even faster up to a
     /// quarter more. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With
     /// more of it, fast crashes hurt less.
@@ -677,8 +681,8 @@ pub struct FlightFeel {
     /// in the way of a wing.
     pub slips_hard: f32,
     /// How fast it drops at most while it stands in the air on one wing. In Speeds: the dragon's own speed, so the same
-    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon drops faster beside a cliff. Above about
-    /// 5 it loses hold of itself on the ground.
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon drops faster beside a cliff. Above
+    /// crashTumbles it loses hold of itself on the ground.
     pub slumps_speed: f32,
     /// How far the wing that still beats tips it over. With more of it, a dragon tips over more when one of its wings
     /// has no room.

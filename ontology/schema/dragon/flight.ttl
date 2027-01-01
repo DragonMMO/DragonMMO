@@ -419,7 +419,7 @@ dragon:slipsHard a owl:DatatypeProperty ;
 dragon:slumpsSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:FlightFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon drops faster beside a cliff. Above about 5 it loses hold of itself on the ground" ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon drops faster beside a cliff. Above crashTumbles it loses hold of itself on the ground" ;
     rdfs:comment "How fast it drops at most while it stands in the air on one wing." .
 
 dragon:topples a owl:DatatypeProperty ;

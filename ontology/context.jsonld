@@ -247,6 +247,9 @@
     "crashLeaves": {
       "@type": "xsd:double"
     },
+    "crashTumbles": {
+      "@type": "xsd:double"
+    },
     "creepChance": {
       "@type": "xsd:double"
     },
