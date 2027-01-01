@@ -87,7 +87,7 @@ impl From<Quality> for Settings {
             Quality::Low => Self {
                 scale: 0.6,
                 budget: BUDGET,
-                detail: 0.60,
+                detail: 0.80,
                 pictures: 140.0,
                 land: 270.0,
                 grass: 90.0,

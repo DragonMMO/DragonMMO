@@ -222,7 +222,7 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 |---|---|---|
 | Grass | Single blades, up to 400 per square metre in front of a hatchling. With distance there are fewer and wider ones, until they sink into the ground | A ground texture with the same colours, flowers and wind. It rises and falls like the tufts |
 | Flowers and tall grass | Whole plants with every petal, for eyes a hand's breadth away. A second, simple form has the same stems, and small cones for flowers | Drifts of colour on the ground |
-| Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
+| Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them. Between two levels the game makes another one when it starts, with leaves of a size in the middle, so each step is small | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
 | Cliffs | Models of real rock layers, placed in front of everything steep | The same models with less detail |
 | Mirrors in water | What the picture shows | The land from the map in plain colours, where the picture ends |
 | Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |

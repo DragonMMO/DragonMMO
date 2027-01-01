@@ -1,11 +1,11 @@
 //! Loads trees, rocks and plants into the big buffers that the card draws from.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+use glam::{IVec3, Vec2, Vec3};
 use rayon::prelude::*;
 use world::model::{Level, Model, unpack_normal};
 use world::nature::{Nature, Sort};
@@ -459,6 +459,12 @@ fn prepare(model: Model, name: &str, sort: Option<Sort>, most: usize) -> Ready {
                 // Pictures take over from the coarsest mesh, which would look like cut paper.
                 Some(_) => {
                     shapes.retain(|shape| shape.triangles.len() > 2500 || shape.triangles.len() * 4 > finest);
+                    // The steps between the models are large, so one goes into each of them.
+                    for i in (1..shapes.len()).rev() {
+                        if let Some(shape) = between(&shapes[i - 1], &shapes[i], &model.materials, seed) {
+                            shapes.insert(i, shape);
+                        }
+                    }
                     lay_bark(&mut shapes, &model.materials);
                     if matches!(sort, Some(Sort::Grand | Sort::Pine)) {
                         shapes.iter_mut().for_each(|shape| point_twigs(shape, &model.materials));
@@ -527,6 +533,52 @@ fn gather(model: &Model, level: &Level) -> Shape {
         }
     }
     shape
+}
+
+/// A tree between two levels of detail. It has the wood of the coarser one, and its leaves are in the middle:
+/// fewer than in the finer one, and larger, so the crown stays as full. Leaves that are in both are also here.
+fn between(finer: &Shape, coarser: &Shape, materials: &[world::model::Material], seed: u32) -> Option<Shape> {
+    let leafy = |shape: &Shape, t: &[u32; 3]| materials[shape.corners[t[0] as usize].material as usize].transmission > 0.0;
+    // Each leaf is two triangles that begin at its stalk.
+    let leaves = |shape: &Shape| -> Vec<[u32; 4]> {
+        let pairs = shape.triangles.windows(2).filter(|t| t[0][0] == t[1][0] && t[0][2] == t[1][1] && leafy(shape, &t[0]));
+        pairs.map(|t| [t[0][0], t[0][1], t[0][2], t[1][2]]).collect()
+    };
+    let (fine, coarse) = (leaves(finer), leaves(coarser));
+    if coarse.is_empty() || fine.len() < coarse.len() * 2 {
+        return None;
+    }
+    // They grow around their middle, which is the same in all levels.
+    let middle = |shape: &Shape, leaf: &[u32; 4]| leaf.iter().map(|&i| shape.corners[i as usize].position).sum::<Vec3>() / 4.0;
+    let place = |shape: &Shape, leaf: &[u32; 4]| (middle(shape, leaf) * 500.0).round().as_ivec3();
+    let stay: HashSet<IVec3> = coarse.iter().map(|leaf| place(coarser, leaf)).collect();
+    let both = fine.iter().filter(|leaf| stay.contains(&place(finer, leaf))).count();
+    let target = ((fine.len() * coarse.len()) as f32).sqrt();
+    let share = (target - both as f32) / (fine.len() - both).max(1) as f32;
+    let mut result = Shape::default();
+    let mut known = HashMap::new();
+    for t in coarser.triangles.iter().filter(|t| !leafy(coarser, t)) {
+        result.triangles.push(t.map(|i| {
+            *known.entry(i).or_insert_with(|| {
+                result.corners.push(coarser.corners[i as usize]);
+                result.corners.len() as u32 - 1
+            })
+        }));
+    }
+    let wider = (fine.len() as f32 / target).sqrt();
+    for (i, leaf) in fine.iter().enumerate() {
+        if !stay.contains(&place(finer, leaf)) && unit(hash(i as i32, 1, seed)) >= share {
+            continue;
+        }
+        let middle = middle(finer, leaf);
+        let base = result.corners.len() as u32;
+        result.corners.extend(leaf.map(|i| {
+            let corner = finer.corners[i as usize];
+            Loose { position: middle + (corner.position - middle) * wider, ..corner }
+        }));
+        result.triangles.extend([[base, base + 1, base + 2], [base, base + 2, base + 3]]);
+    }
+    Some(result)
 }
 
 /// Keeps some of the blades and leaves of a small plant and makes them wider, so the whole covers as

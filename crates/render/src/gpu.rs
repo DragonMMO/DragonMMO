@@ -61,6 +61,7 @@ impl Gpu {
             | wgpu::Features::RG11B10UFLOAT_RENDERABLE
             | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | wgpu::Features::DEPTH_CLIP_CONTROL
+            | wgpu::Features::SHADER_EARLY_DEPTH_TEST
             | wgpu::Features::IMMEDIATES;
         let missing = needed - adapter.features();
         if !missing.is_empty() {

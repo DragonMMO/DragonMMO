@@ -152,9 +152,10 @@ fn find(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
         // How much there is where this level has just taken over from the one before it.
         var start = 0.0;
         while level + 1u < variant.levels {
-            // Trees keep finer leaves in the picture, and their shadows make do with coarser ones.
+            // Trees keep finer leaves in the picture, and their shadows make do with coarser ones. With less
+            // than this, steps of trees close by are seen in `tools pops`, and more only costs time.
             let before = much;
-            much = batches[variant.first + level].triangles / (wanted * select(2.0, 7.0, tree && v == 0u && level > 0u));
+            much = batches[variant.first + level].triangles / (wanted * select(2.0, 1.5, tree && v == 0u));
             start = select(0.0, much / max(before, 0.001), level > 0u);
             if much <= 1.0 { break; }
             level++;
