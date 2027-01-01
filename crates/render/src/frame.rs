@@ -804,7 +804,7 @@ impl Renderer {
             cloud_shade: lut("cloud shade", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             island: scene.island.clone(),
             burning,
-            bare: Bare::new(&gpu),
+            bare: Bare::new(&gpu, library.portraits.len()),
             empty: gpu.texture("empty", [1; 2], HDR, U::COPY_DST),
             bins: gpu.buffer("bins", 64 * 4, B::STORAGE),
             exposure: gpu.buffer("exposure", 32, B::STORAGE | B::COPY_SRC),

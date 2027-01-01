@@ -2,7 +2,8 @@
 //! branches behind the leaves.
 //!
 //! The card takes them itself, for each kind of tree when the first one of it burns. Most often that is when much else burns
-//! too, so each frame only does a small part: a few rows of the pictures of one tree.
+//! too, so each frame only does a small part: a few rows of the pictures of one tree. The textures are there from the start,
+//! because it takes several frames' time to make and empty them.
 
 use std::collections::VecDeque;
 
@@ -45,7 +46,7 @@ pub struct Bare {
     /// How much of each pixel wood covers, and that times its depth. One layer for each tree.
     pub pictures: Texture,
     /// The same twice as large, with four samples for each pixel, and those together.
-    large: Option<[Texture; 2]>,
+    large: [Texture; 2],
     /// The trees that someone asked for, and those of them that aren't done yet, with the rows of the first one that are.
     asked: Vec<bool>,
     waiting: VecDeque<usize>,
@@ -53,8 +54,16 @@ pub struct Bare {
 }
 
 impl Bare {
-    pub fn new(gpu: &Gpu) -> Self {
-        Self { pictures: layers(gpu, 1, 2, 1), large: None, asked: Vec::new(), waiting: VecDeque::new(), rows: 0 }
+    /// For so many kinds of trees.
+    pub fn new(gpu: &Gpu, trees: usize) -> Self {
+        let (side, usage) = (SIDE * FACES, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        Self {
+            pictures: gpu.texture_with("bare trees", [side, side, trees.max(2) as u32], MIPS, wgpu::TextureDimension::D2, FORMAT, usage),
+            large: [4, 1].map(|samples| gpu.texture_of("bare trees", [2 * side; 2], FORMAT, usage, samples)),
+            asked: Vec::new(),
+            waiting: VecDeque::new(),
+            rows: 0,
+        }
     }
 
     /// These trees will be seen without leaves. They are places in `Library::portraits`.
@@ -83,15 +92,9 @@ impl Bare {
         [shared, textures]: [&wgpu::BindGroup; 2],
         [objects, visible]: [&dyn Bound; 2],
     ) {
-        let side = 2 * SIDE * FACES;
-        let count = library.portraits.len();
         let Some(&tree) = self.waiting.front() else { return };
         let portrait = &library.portraits[tree];
-        if self.pictures.size()[0] == 1 {
-            self.pictures = layers(gpu, SIDE * FACES, count.max(2) as u32, MIPS);
-        }
-        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-        let large = self.large.get_or_insert_with(|| [4, 1].map(|samples| gpu.texture_of("bare trees", [side; 2], FORMAT, usage, samples)));
+        let large = &self.large;
         if self.rows < FACES {
             // Leaves are gone after a second, so many kinds at once have to go faster.
             let first = self.rows;
@@ -135,15 +138,7 @@ impl Bare {
         }
         self.waiting.pop_front();
         self.rows = 0;
-        if self.waiting.is_empty() {
-            self.large = None;
-        }
     }
-}
-
-fn layers(gpu: &Gpu, side: u32, count: u32, mips: u32) -> Texture {
-    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
-    gpu.texture_with("bare trees", [side, side, count], mips, wgpu::TextureDimension::D2, FORMAT, usage)
 }
 
 /// Goes on with a picture, or begins it `anew`. At the end its samples can be put `together`.
