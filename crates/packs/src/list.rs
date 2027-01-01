@@ -38,7 +38,7 @@ impl Packs {
     }
 
     pub fn read(assets: &Path) -> io::Result<Self> {
-        crate::read_text(Self::path(assets))
+        world::read_text(Self::path(assets))
     }
 }
 
@@ -57,13 +57,6 @@ impl Here {
     /// Nothing, if this pack never came to this PC.
     pub fn read(assets: &Path, name: &str) -> io::Result<Option<Self>> {
         let path = Self::path(assets, name);
-        if path.is_file() { crate::read_text(path).map(Some) } else { Ok(None) }
+        if path.is_file() { world::read_text(path).map(Some) } else { Ok(None) }
     }
-}
-
-/// Packs on this PC that belong to another version of the code. Finished builds have no list, and there it is empty.
-pub fn behind(assets: &Path) -> Vec<String> {
-    let Ok(list) = Packs::read(assets) else { return Vec::new() };
-    let old = |(name, pack): &(String, Pack)| matches!(Here::read(assets, name), Ok(Some(here)) if here.pack != pack.sha256);
-    list.packs.into_iter().filter(old).map(|(name, _)| name).collect()
 }

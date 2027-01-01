@@ -12,7 +12,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 
 | # | Need | Done when | Who can do it | State |
 |---|---|---|---|---|
-| 2 | **A download for testers** who don't have Rust | Anyone can download a current build for Windows and start it with a double-click. The [licences of the libraries](CREDITS.md#libraries) are in it | Anyone who can build it | Started: the speed test folder of need 4 has a playable build in it. It can go into a release on GitHub |
+| 2 | **A download for testers** who don't have Rust | Anyone can download a current build for Windows and start it with a double-click. The [licences of the libraries](CREDITS.md#libraries) are in it | Anyone who can build it | [Built](CONTRIBUTING.md#the-download-for-players). Missing: the first release, and the link to it in the README |
 | 3 | **Test flights** by people who didn't build it, also from the beach to the summit as an adult | We know if they want to keep flying, and what annoys them | Anyone who plays | After 2 |
 | 4 | **Speed on a midrange PC** (RTX 4060 class) | `tools speed` ran there, and the numbers are in [Rendering](docs/3-rendering.md#measurements) | Anyone with such a PC | Free. A test folder for Windows is ready, ask the project owner for it |
 | 6 | **Split the renderer**, so that each effect has its own file | [Split 2](docs/6-modules.md#where-we-still-collide) is in, and pictures and times are the same | Rust and graphics | Free |

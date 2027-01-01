@@ -9,7 +9,7 @@ The build finds this out from the code: which crates each side needs, and who re
 | Side | What that is | Crates |
 | --- | --- | --- |
 | **server** | The simulation in `crates/sim`. It decides what is true, and other players see that too. A server would run it. There is no such program yet, so for now each game has one inside. | `sim` |
-| **client** | What one player sees, hears and presses. It can't change the world, only ask for that with a command. | `client`, `render`, `rig` |
+| **client** | What one player sees, hears and presses. It can't change the world, only ask for that with a command. | `client`, `packs`, `render`, `rig` |
 | **both** | Each side needs it for itself. For numbers that means that both have to have the same ones, or a player sees something else than what happens. | `core`, `defs`, `flight`, `protocol`, `world` |
 | **tools** | Programs for whoever works on the game. No player runs them. | `tools`, `trainer` |
 | **build** | Only the ontology's build reads it. Nothing of it is in the game. |  |
@@ -154,6 +154,7 @@ Side: **client**
 | [scald.rs](crates/client/examples/scald.rs) | examples | Sheets of pictures of a dragon whose breath hits another one. This runs the game as it is, only without its window. |
 | [abilities.rs](crates/client/src/abilities.rs) | src | How the abilities of the dragon are doing: what would work now, what is worth it, and what has to rest first. [`crate::hotbar`] shows it. |
 | [arrow.rs](crates/client/src/arrow.rs) | src | A small arrow that says where the opponent is: at the edge of the picture while that one is outside of it, and above it while it is far away. Close to it nobody needs one. |
+| [boot.rs](crates/client/src/boot.rs) | src | How the program begins, and how it says what went wrong. Most players start it with a double-click, and then its text is gone together with the program. |
 | [knobs.rs](crates/client/src/developer/knobs.rs) | src/developer | *Generated.* |
 | [tune.rs](crates/client/src/developer/tune.rs) | src/developer | The tune panel: changes numbers of the ontology while the game runs. F8 opens it. |
 | [developer.rs](crates/client/src/developer.rs) | src | What only builds for development can do: orders that change the world at once, other ways to move, and looking under the hood. Everything of this kind is in this file, and the feature `developer` brings it in. |
@@ -238,6 +239,16 @@ Side: **both**
 | [moves.rs](crates/flight/tests/moves.rs) | tests | Whole dragons with their trained reflexes, over a plain. |
 | [soar.rs](crates/flight/tests/soar.rs) | tests | Whole dragons that fly and walk on key poses, over a plain. |
 | [strike.rs](crates/flight/tests/strike.rs) | tests | Dragons that bite, throw themselves aside and are bitten, over a plain. |
+
+### packs
+
+Side: **client**
+
+| File | Folder | What it does |
+| --- | --- | --- |
+| [lib.rs](crates/packs/src/lib.rs) | src | Makes and gets the packs of large assets. Git would keep every old version of them forever, so they are files of a release on GitHub instead. |
+| [list.rs](crates/packs/src/list.rs) | src | The large assets aren't in Git. They come as packs, and the list of packs that fit this version of the code is in `assets/packs.ron`. |
+| [start.rs](crates/packs/src/start.rs) | src | What the game does about its large assets when it starts: it gets those that are missing or old. |
 
 ### protocol
 
@@ -416,7 +427,6 @@ Side: **tools**
 | [write.rs](crates/tools/src/island/write.rs) | src/island | Cuts the finished maps into tiles of all scales, and writes them with the list of them. |
 | [main.rs](crates/tools/src/main.rs) | src | Tools for making and checking what the game needs. |
 | [models.rs](crates/tools/src/models.rs) | src | Lists the models and textures, and fails on damaged files or missing textures. |
-| [packs.rs](crates/tools/src/packs.rs) | src | Makes and gets the packs of large assets. Git would keep every old version of them forever, so they are files of a release on GitHub instead. |
 | [picture.rs](crates/tools/src/picture.rs) | src | Writes PNG files. |
 | [pops.rs](crates/tools/src/pops.rs) | src | Looks for things that pop in. The camera stands still, and only the place that detail is chosen from flies on. |
 | [portraits.rs](crates/tools/src/portraits.rs) | src | Pictures of trees from many sides, which the game shows far away. |
@@ -455,7 +465,6 @@ Side: **both**
 | [nature.rs](crates/world/src/nature.rs) | src | Trees, rocks and ground plants. The ontology lists them. |
 | [nets.rs](crates/world/src/nets.rs) | src | Makes meshes from functions that say how far a point is from a surface. |
 | [noise.rs](crates/world/src/noise.rs) | src | Noise that is the same on every PC, for making the land and for things scattered at run time. |
-| [packs.rs](crates/world/src/packs.rs) | src | The large assets aren't in Git. They come as packs, and the list of packs that fit this version of the code is in `assets/packs.ron`. |
 | [skin.rs](crates/world/src/skin.rs) | src | Models with bones: the dragon, the sheep, the deer and the trout. Commands with their names in `tools` make the files. |
 | [texture.rs](crates/world/src/texture.rs) | src | Compressed textures with all their smaller versions, in the form that graphics cards read. |
 | [tile.rs](crates/world/src/tile.rs) | src | The land is cut into square tiles, which load one by one. A tile holds a height map, ground materials, water and placed objects. |

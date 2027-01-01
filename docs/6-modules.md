@@ -22,7 +22,8 @@ The crates already keep most areas apart. Inside some of them, single files stil
 | **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/core`, `world` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
 | **Controls, camera and UI** | the rest of `crates/client`, `client/keys`, `client/camera`, `client/words` | Sends commands, shows snapshots | `cargo test --release -p client`, play it |
 | **Ontology and its build** | `ontology`, `crates/defs`, and every file that says it is generated | [What the build promises](RULES.md#the-ontology). Each module owns its own data in it | `uv run dragon-ontology check` and `uv run pytest` in `ontology` |
-| **Measuring and tools** | `film`, `shots`, `speed`, `pops`, `packs` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
+| **Measuring and tools** | `film`, `shots`, `speed`, `pops` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
+| **Start and download** | `crates/packs`, `boot.rs` in `crates/client/src`, `download`, `.github` | Fills the folder `assets` before the game reads it | `cargo test --release -p packs`, `download/make.sh` |
 
 `tools film` is short for `cargo run --release -p tools -- film`. Names without an ending, such as `dragon/needs`, are files in `ontology/schema`, `ontology/shapes` and `ontology/data`. `flight.mind` is in `assets/data`.
 

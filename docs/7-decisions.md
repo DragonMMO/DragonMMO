@@ -46,6 +46,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Other life | Flocks of sheep and smaller herds of deer as food for dragons, and trout, which all exist. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | Biomes | Each is an island of its own. The desert comes first, and volcanoes later. They grow beside the demo and don't hold it up | [Architecture](1-architecture.md#world-data) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
+| Getting the game | A small zip for Windows. The game gets its large assets by itself, so there is no installer and no launcher. New versions are downloaded by hand | [Contributing](../CONTRIBUTING.md#the-download-for-players) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
 | Music | None, only a natural soundscape | [Sound](5-sound.md) |
 | Online shape | 64-128 players on a server, one server process for each world | [Demo](4-demo.md#build-order) |
