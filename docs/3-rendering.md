@@ -122,7 +122,7 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
-- **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through.
+- **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through. That light gets in on the side of the sun, so its shadow is looked up there and not on the side one sees, and it fades where the sun only grazes the skin.
 - **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
 - **Fully dynamic light.** The sun moves, so nothing is baked. The demo uses sun shadows, sky light and ambient occlusion.
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
