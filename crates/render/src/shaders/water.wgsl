@@ -1,5 +1,6 @@
 //use sky
 //use shadows
+//use cloud_shadow
 //use air
 //use lamps
 //use rings
@@ -324,7 +325,10 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             shown = mix(shown, near.rgb, near.a);
         }
         result = mix(below, shown, mirror);
-        result += sun * min(glint(n, -way, g.to_light, 0.0006 + rough * 0.5), 60.0);
+        // No eye sees how bright the middle of the sun's path is, but where it ends and its colour. So it gets there gently.
+        let path = glint(n, -way, g.to_light, 0.0006 + rough * 0.5);
+        let most = mix(0.3, 5.0, smoothstep(0.05, 0.40, g.to_light.y));
+        result += sun * most * (1.0 - exp(-path / most));
         // Fire over the water: its picture in the waves, and what it lights in the water.
         let fire = glow_on(world, vec3f(0.0, 1.0, 0.0));
         result += fire.all * min(glint(n, -way, fire.way, 0.02 + rough * 0.5), 6.0);

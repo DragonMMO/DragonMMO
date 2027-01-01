@@ -1,18 +1,13 @@
 //use mountains
 // How much of the sun gets to a point. The file that uses this has the maps.
 
+/// Metres in which trees and dragons throw shadows into the air.
+const SHAFTS: f32 = 160.0;
+
 struct Lit {
     // Trees, rocks and land nearby, and mountains.
     direct: f32,
     clouds: f32,
-}
-
-fn cloud_shadow(p: vec3f) -> f32 {
-    // Along the light to the height of the sea, where the map is.
-    let q = p.xz - g.to_light.xz / max(g.to_light.y, 0.08) * p.y;
-    let uv = q / 16000.0 + 0.5;
-    let edge = smoothstep(0.5, 0.42, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
-    return mix(1.0, textureSampleLevel(cloud_shade, smooth_clamp, uv, 0.0).r, edge);
 }
 
 /// `p` is relative to the eye and `n` is the way the surface faces. Leaves shade each other, so in the

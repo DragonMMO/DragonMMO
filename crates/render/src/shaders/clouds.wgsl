@@ -83,7 +83,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         for (var i = 0; i < STEPS * 5 && t < end && left > 0.02; i++) {
             let step = max(18.0, t * 0.013) * coarse;
             let p = g.eye + way * t;
-            let d = cloud_at(p, select(select(1, 2, t < 5000.0), 3, t < 1400.0));
+            let d = cloud_at(p, select(select(1, 2, t < 16000.0), 3, t < 3500.0));
             if d <= 0.0 {
                 leap = select(max(step, -d * 220.0), step, again > 0.0);
                 again -= leap;

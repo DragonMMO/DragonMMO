@@ -1,4 +1,5 @@
 //use shadows
+//use cloud_shadow
 //use air
 // Spray of waterfalls: soft pictures that drift with the wind, with a rainbow away from the sun.
 

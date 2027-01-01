@@ -230,6 +230,7 @@ struct Programs {
     pyramid: Compute,
     corners: Compute,
     corners_blur: Compute,
+    shafts: Compute,
     resolve: Compute,
     count: Compute,
     expose: Compute,
@@ -315,6 +316,7 @@ impl Programs {
             pyramid: build.compute("pyramid", "main"),
             corners: build.compute_with("corners", "main", &slices),
             corners_blur: build.compute("corners_blur", "main"),
+            shafts: build.compute("shafts", "main"),
             resolve: build.compute("resolve", "main"),
             count: build.compute("expose", "count"),
             expose: build.compute("expose", "settle"),
@@ -392,7 +394,12 @@ struct Targets {
     gbuffer: [Texture; 3],
     pyramid: Texture,
     pyramid_mips: Vec<wgpu::TextureView>,
-    corners: [Texture; 2],
+    corners: Texture,
+    /// The same without noise, in this frame and in the last one.
+    smooth_corners: [Texture; 2],
+    shafts: Texture,
+    /// What was solid in the last frame, as it was lit. It is the same as `behind`, but for the first frame of a new scale.
+    last_light: Texture,
     light: Texture,
     /// Copies of light and depth for looking through water.
     behind: Texture,
@@ -423,10 +430,12 @@ impl Targets {
         );
         let attached = |label, format| gpu.texture(label, size, format, U::RENDER_ATTACHMENT);
         let glow = |i: u32| output.map(|x| (x >> (i + 1)).max(1));
+        let behind = gpu.texture("behind", size, HDR, U::COPY_DST);
         Self {
             depth: gpu.texture("depth", size, DEPTH, U::RENDER_ATTACHMENT | U::COPY_SRC),
             depth_behind: gpu.texture("depth behind", size, DEPTH, U::COPY_DST),
-            behind: gpu.texture("behind", size, HDR, U::COPY_DST),
+            last_light: behind.clone(),
+            behind,
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
             fire: [0, 1].map(|_| gpu.texture("flames", size, HDR, U::RENDER_ATTACHMENT)),
@@ -434,7 +443,9 @@ impl Targets {
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
             pyramid,
-            corners: [0, 1].map(|_| gpu.texture("corners", half, wgpu::TextureFormat::Rg16Float, U::STORAGE_BINDING)),
+            corners: gpu.texture("corners", half, HDR, U::STORAGE_BINDING),
+            smooth_corners: [0, 1].map(|_| gpu.texture("smooth corners", half, HDR, U::STORAGE_BINDING)),
+            shafts: gpu.texture("shafts", half, wgpu::TextureFormat::R16Float, U::STORAGE_BINDING),
             light: gpu.texture("light", size, HDR, U::RENDER_ATTACHMENT | U::STORAGE_BINDING | U::COPY_SRC),
             history: [0, 1].map(|_| gpu.texture("history", output, HDR, U::STORAGE_BINDING)),
             glow: (0..GLOW_STEPS).map(|i| gpu.texture("glow", glow(i), HDR, U::STORAGE_BINDING)).collect(),
@@ -450,20 +461,23 @@ impl Targets {
         Self {
             clouds: copy(&self.clouds),
             cloud_far: copy(&self.cloud_far),
+            smooth_corners: copy(&self.smooth_corners),
             history: copy(&self.history),
+            last_light: self.last_light.clone(),
             glow: self.glow.clone(),
             glow_up: self.glow_up.clone(),
             ..Self::new(gpu, self.output, scale)
         }
     }
 
-    /// Clouds are drawn at half size. After a change of scale the old ones have another size.
-    fn fit_clouds(&mut self, gpu: &Gpu, now: usize) {
+    /// Clouds and dark corners are drawn at half size. After a change of scale the old ones have another size.
+    fn fit_halves(&mut self, gpu: &Gpu, now: usize) {
         let half = self.pyramid.size();
         if self.clouds[now].size() != half {
             let texture = |label, format| gpu.texture(label, half, format, wgpu::TextureUsages::STORAGE_BINDING);
             self.clouds[now] = texture("clouds", HDR);
             self.cloud_far[now] = texture("cloud distance", wgpu::TextureFormat::R32Float);
+            self.smooth_corners[now] = texture("smooth corners", HDR);
         }
     }
 }
@@ -1167,7 +1181,7 @@ impl Renderer {
         self.island.tiles.rest();
         let weather = frame.weather;
         let [now, old] = if self.frame.is_multiple_of(2) { [0, 1] } else { [1, 0] };
-        self.targets.fit_clouds(&self.gpu, now);
+        self.targets.fit_halves(&self.gpu, now);
         let size = Vec2::from(self.targets.size.map(|x| x as f32));
         let output = Vec2::from(self.targets.output.map(|x| x as f32));
         let fresh = u32::from(self.last.is_none());
@@ -1383,7 +1397,12 @@ impl Renderer {
         self.shaded_from[self.shade_turn] = here;
         self.shade_turn = (self.shade_turn + 1) % SHADE_TURNS;
         steps.run(&programs.view, &[&self.transmittance, &self.scatter, &self.sky], &[], tiles([256, 128]));
-        steps.run(&programs.air, &[&self.transmittance, &self.scatter, &self.shade, &self.air], &[], tiles([AIR[0], AIR[1]]));
+        steps.run(
+            &programs.air,
+            &[&self.transmittance, &self.scatter, &self.shade, &self.cloud_shade, &self.air],
+            &[],
+            tiles([AIR[0], AIR[1]]),
+        );
         steps.run(&programs.ambient, &[&self.sky, &self.ambient], &[], [1, 1, 1]);
         // Clouds drift slowly, so their map and their shadows take turns.
         let turn = self.shade_turn % 4;
@@ -1600,8 +1619,12 @@ impl Renderer {
             let size = half.map(|x| (x >> i).max(1));
             steps.run(&programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
         }
-        steps.run(&programs.corners, &[&targets.pyramid, &targets.gbuffer[1], &targets.corners[0]], &[], tiles(half));
-        steps.run(&programs.corners_blur, &[&targets.corners[0], &targets.corners[1]], &[], tiles(half));
+        let bound: [&dyn Bound; 4] = [&targets.pyramid, &targets.gbuffer[1], &targets.corners, &targets.last_light];
+        steps.run(&programs.corners, &bound, bytemuck::bytes_of(&fresh), tiles(half));
+        let [smooth, was] = [now, old].map(|i| &targets.smooth_corners[i]);
+        let bound: [&dyn Bound; 4] = [&targets.corners, &targets.pyramid, was, smooth];
+        steps.run(&programs.corners_blur, &bound, bytemuck::bytes_of(&fresh), tiles(half));
+        steps.run(&programs.shafts, &[&targets.pyramid, &self.shadow_maps, &self.shade, &targets.shafts], &[], tiles(half));
         self.timers.mark(steps.encoder(), "corners");
 
         // Light.
@@ -1613,11 +1636,11 @@ impl Renderer {
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
         };
-        let bound: [&dyn Bound; 12] = [
+        let bound: [&dyn Bound; 14] = [
             &targets.depth,
             &targets.gbuffer[0],
             &targets.gbuffer[1],
-            &targets.corners[1],
+            smooth,
             &self.shadow_maps,
             &self.shade,
             &self.cloud_shade,
@@ -1626,6 +1649,8 @@ impl Renderer {
             &self.ambient,
             &self.burning.lamps,
             &self.exposure,
+            &targets.pyramid,
+            &targets.shafts,
         ];
         fill(steps.encoder(), &programs.lighting, &bound, &targets.light.view);
         self.timers.mark(steps.encoder(), "lighting");
@@ -1811,6 +1836,7 @@ impl Renderer {
         }
         self.timers.mark(steps.encoder(), "glow, display");
         self.last = Some(Last { steady, eye: camera.eye, time: frame.time });
+        self.targets.last_light = self.targets.behind.clone();
     }
 }
 

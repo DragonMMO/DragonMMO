@@ -1,6 +1,7 @@
 //use fullscreen
 //use sky
 //use shadows
+//use cloud_shadow
 //use air
 //use lamps
 //use burnt
@@ -9,6 +10,7 @@
 @group(1) @binding(0) var depth_map: texture_depth_2d;
 @group(1) @binding(1) var color_map: texture_2d<f32>;
 @group(1) @binding(2) var shape_map: texture_2d<f32>;
+// Light from things nearby, and how much of the sky they leave.
 @group(1) @binding(3) var corners: texture_2d<f32>;
 @group(1) @binding(4) var shadow_maps: texture_depth_2d_array;
 @group(1) @binding(5) var shade_map: texture_2d_array<f32>;
@@ -18,6 +20,10 @@
 @group(1) @binding(9) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(10) var<storage, read> lamps: array<vec4f, 34>;
 @group(1) @binding(11) var<storage, read> exposure: vec4f;
+// How far it is at each pixel of `corners`, as depth.
+@group(1) @binding(12) var half_depth: texture_2d<f32>;
+// See `shafts.wgsl`.
+@group(1) @binding(13) var shafts: texture_2d<f32>;
 
 const TAPS: i32 = 8;
 // How bright embers are, next to things in the sun.
@@ -103,24 +109,51 @@ fn sky_at(way: vec3f) -> vec3f {
     return light;
 }
 
-/// The occlusion of the four nearest pixels of the smaller picture, if they are as far away.
-fn corner_shade(uv: vec2f, depth: f32) -> f32 {
+/// The four nearest pixels of the smaller picture, if they are as far away: light from around, and how open it is.
+fn corner_shade(uv: vec2f, depth: f32) -> vec4f {
     let size = vec2f(textureDimensions(corners));
     let at = uv * size - 0.5;
     let low = floor(at);
     let f = at - low;
-    var sum = 0.0;
+    var sum = vec4f(0.0);
     var weight = 0.0;
     for (var i = 0; i < 4; i++) {
         let o = vec2f(f32(i & 1), f32(i >> 1));
         let q = clamp(low + o, vec2f(0.0), size - 1.0);
-        let c = textureLoad(corners, vec2u(q), 0).rg;
-        let near = abs(g.near / depth - c.g) / (g.near / depth);
+        let c = textureLoad(corners, vec2u(q), 0);
+        let near = abs(1.0 - depth / max(textureLoad(half_depth, vec2u(q), 0).r, 1e-7));
         let w = (1.0 - abs(o.x - f.x)) * (1.0 - abs(o.y - f.y)) * exp(-near * 40.0) + 1e-4;
-        sum += c.r * w;
+        sum += c * w;
         weight += w;
     }
     return sum / weight;
+}
+
+/// What is left of the sun where things touch each other, which the maps are too coarse for: under claws, at the foot of
+/// grass and between scales.
+fn touched(p: vec3f, n: vec3f, far: f32, pixel: vec2f) -> f32 {
+    let fade = 1.0 - smoothstep(60.0, 140.0, far);
+    if fade <= 0.0 { return 1.0; }
+    let first = 0.004 + far * 0.0016;
+    let reach = 0.16 + far * 0.016;
+    let start = p + n * first;
+    let begin = grain(pixel);
+    for (var i = 0; i < 8; i++) {
+        let t = square((f32(i) + begin) / 8.0) * reach + first;
+        let q = g.clip * vec4f(start + g.to_light * t, 1.0);
+        let uv = vec2f(q.x, -q.y) / q.w * 0.5 + 0.5;
+        if q.w <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) { break; }
+        let deep = q.w - g.near / max(textureLoad(depth_map, vec2u(uv * g.size), 0), 1e-7);
+        if deep > first * 0.4 && deep < 0.05 + t * 0.8 { return 1.0 - 0.68 * fade * (1.0 - square(t / (reach + first))); }
+    }
+    return 1.0;
+}
+
+/// Takes the sun out of the air close to the eye where things keep it away.
+fn shaded_air(light: vec3f, uv: vec2f, far: f32) -> vec3f {
+    let open = textureSampleLevel(shafts, smooth_clamp, uv, 0.0).r;
+    let near = through_air(vec3f(0.0), uv, min(far, SHAFTS));
+    return max(light - near * (1.0 - open) * 0.8, light * 0.1);
 }
 
 /// How much light of fire gets to a place, from what the picture knows of things in between. Flames are large, so what is far
@@ -177,7 +210,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let depth = textureLoad(depth_map, pixel, 0);
     if depth == 0.0 {
         let way = normalize(away(corner.uv, 0.5));
-        return vec4f(sky_at(way) + glow_along(way, 400.0), 1.0);
+        return vec4f(shaded_air(sky_at(way), corner.uv, SHAFTS) + glow_along(way, 400.0), 1.0);
     }
     let p = away(corner.uv, depth);
     let far = length(p);
@@ -196,7 +229,7 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let top = p + vec3f(0.0, max(woods.high - above, 0.0) * (1.0 - left), 0.0);
     let shade = corner_shade(corner.uv, depth);
     // Leaves know themselves how deep in the crown they are.
-    let open = min(c.a, shade) * (1.0 - select(0.62, 0.30, s.w > 0.1 && s.w <= 0.9) * under);
+    let open = min(c.a, shade.a) * (1.0 - select(0.62, 0.30, s.w > 0.1 && s.w <= 0.9) * under);
 
     let clouds = cloud_shadow(world);
     let skin = s.w > 0.9;
@@ -204,7 +237,8 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let nl = dot(n, g.to_light);
     // Light gets into the skin of a wing on the side of the sun. Behind it, the wing would be in its own shadow.
     let sunny = select(n, -n, skin && nl < 0.0);
-    let direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
+    var direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
+    if direct > 0.01 && (nl > 0.0 || leaf) { direct *= touched(p, sunny, far, corner.position.xy); }
     var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
     var result = c.rgb * light;
     if s.w > 0.1 {
@@ -222,7 +256,9 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     // Light of the sky. Light also bounces between bright surfaces, so their corners are less dark.
     let bounced = max(vec3f(open), ((open * (2.0404 * c.rgb - 0.3324) - (4.7951 * c.rgb - 0.6417)) * open + (2.7552 * c.rgb + 0.6903)) * open);
     let around = ambient_on(n) * mix(vec3f(1.0), vec3f(0.95, 1.0, 0.72), under);
-    result += c.rgb * around / PI * bounced;
+    result += c.rgb * around / PI * mix(vec3f(open), bounced, 0.5);
+    // What things nearby send is in their own colour. Leaves get theirs below.
+    result += c.rgb * shade.rgb * select(1.0, 0.5, leaf);
     if leaf {
         // Light from the sky and from leaves around, which goes through many of them.
         let within = ambient_on(-n) * 0.5 + vec3f(0.55, 0.75, 0.20) * g.light * clouds * saturate(g.to_light.y) * 0.22;
@@ -266,5 +302,5 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     result += mirrored(n, way, s.z, open);
 
     if g.under > 0.0 { return vec4f(through_water(result, far), 1.0); }
-    return vec4f(through_air(result, corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
+    return vec4f(shaded_air(through_air(result, corner.uv, far), corner.uv, far) + glow_along(way, min(far, 400.0)), 1.0);
 }

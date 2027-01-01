@@ -124,7 +124,10 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
 - **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through. That light gets in on the side of the sun, so its shadow is looked up there and not on the side one sees, and it fades where the sun only grazes the skin.
 - **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
-- **Fully dynamic light.** The sun moves, so nothing is baked. The demo uses sun shadows, sky light and ambient occlusion.
+- **Fully dynamic light.** The sun moves, so nothing is baked. It is made of sun shadows, sky light, dark corners, and light that things send to each other.
+- **What hides the sky also sends light.** `corners.wgsl` looks around each place for what stands in the way of the sky, and takes its light from the last frame. So grass colours the belly above it, and a sunlit cliff warms the shade next to it. It only knows what is in the picture.
+- **Small things have shadows, too.** A shadow map misses what is smaller than its pixels, so `touched` in `lighting.wgsl` looks a little way towards the sun in the picture. Blades, scales and stones then stand on the ground.
+- **Shade is in the air, not only on things.** `shafts.wgsl` looks how much of the air before the eye gets sun, for the first 160 m, and clouds shade the haze behind it. Without that, woods looked milky.
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
@@ -242,12 +245,14 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 
 What is left near the ground are mostly single blades of grass.
 
+It also says how much the picture flickers from frame to frame while nothing moves, which is what anti-aliasing has to keep low.
+
 - **Textures are read finer than the drawn pixels need.** Anti-aliasing puts the picture together from many frames, so it can show that. Low and Medium get nearly the same sharpness on rock and ground as High.
 - **Only shadows that can be seen are drawn.** A tree is left out if its shadow can't fall into the picture, or if it stands in the shadow of a mountain. With a low sun, the map of the woods takes over far shadows sooner. Before that, the slowest places at sunset took more than twice as long as at noon.
 - **What is too small to see makes a surface rougher.** Bumps vanish in the smaller versions of a ground texture, so those get a higher roughness (`mean_shape` in `land.rs`). Blades and small plants, which are lit like the ground, do the same. Otherwise a meadow would shine like a polished floor in front of a low sun.
 - **Colours come from one place.** `ground.wgsl` and `meadow.wgsl` decide them for land, cliffs, blades and the far view alike.
 - **Trees shade each other** in the far shadow maps through the depth in their pictures. Without it, forests looked flat from above.
-- **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land.
+- **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land and in the haze. Their edges are thin and drawn out, because real ones dissolve in dry air.
 - **Bark is laid when a tree loads**, so that its picture has natural proportions on every trunk.
 - **At night** stars turn around the pole, the Milky Way shines, and colours fade to blue as they do for our eyes.
 - **Right in front of the eye** leaves shrink away and small plants bend aside, so that nothing fills the picture. Leaves that a kite would cut move inwards.
