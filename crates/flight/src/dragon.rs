@@ -67,7 +67,8 @@ pub struct Goal {
 
 /// The share of their full power that muscles can give for hours.
 pub const STEADY: f32 = 0.4;
-/// Seconds that the reserve lasts at full power, and that it needs to fill up again at rest.
+/// Seconds that the reserve lasts at full power, and that it needs to fill up again at rest, where nobody has the numbers
+/// of the ontology, as in training.
 const RESERVE: f32 = 60.0;
 const RECOVERY: f32 = 45.0;
 /// In water: the speed above that it brakes hard, how hard, and how fast it comes up again, in units and sizes.
@@ -315,6 +316,11 @@ impl Dragon {
 
     /// Goes on for one tick of the simulation.
     pub fn step(&mut self, anatomy: &Anatomy, around: &impl Around, goal: &Goal) {
+        self.step_with(anatomy, around, goal, [RESERVE, RECOVERY]);
+    }
+
+    /// The same, where the reserve `lasts` and comes back in so many seconds.
+    pub(crate) fn step_with(&mut self, anatomy: &Anatomy, around: &impl Around, goal: &Goal, lasts: [f32; 2]) {
         let dt = TICK as f32;
         (self.soar, self.tread) = (None, None);
         self.since += dt;
@@ -336,7 +342,7 @@ impl Dragon {
         for _ in 0..steps {
             self.substep(anatomy, goal, &way, &moment, dt / steps as f32);
         }
-        self.tire(goal, dt);
+        self.tire_with(goal, lasts, dt);
     }
 
     pub(crate) fn look_around(&mut self, anatomy: &Anatomy, around: &impl Around) -> Moment {
@@ -1028,9 +1034,14 @@ impl Dragon {
     }
 
     pub(crate) fn tire(&mut self, goal: &Goal, dt: f32) {
+        self.tire_with(goal, [RESERVE, RECOVERY], dt);
+    }
+
+    /// Uses up the reserve, or fills it. It `lasts` and comes back in so many seconds.
+    pub(crate) fn tire_with(&mut self, goal: &Goal, [lasts, returns]: [f32; 2], dt: f32) {
         let legs = if self.mode == Mode::Ground && goal.effort > STEADY { 0.25 * self.legs.gait } else { 0.0 };
         let used = self.power.max(legs);
-        let change = if used > STEADY { -(used - STEADY) / (1.0 - STEADY) / RESERVE } else { (1.0 - used / STEADY) / RECOVERY };
+        let change = if used > STEADY { -(used - STEADY) / (1.0 - STEADY) / lasts } else { (1.0 - used / STEADY) / returns };
         self.reserve = (self.reserve + change * dt).clamp(0.0, 1.0);
     }
 }

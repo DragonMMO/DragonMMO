@@ -61,6 +61,7 @@ dragon:Sizes a dragon:Unit ; rdfs:comment "Lengths of the dragon's trunk, so the
 dragon:Paces a dragon:Unit ; rdfs:comment "The dragon's own time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker." .
 dragon:Speeds a dragon:Unit ; rdfs:comment "The dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s." .
 dragon:RadiansPerPace a dragon:Unit ; rdfs:comment "How far something turns in the dragon's own time." .
+dragon:PerPace a dragon:Unit ; rdfs:comment "How quickly something follows, in the dragon's own time." .
 dragon:SizesPerPace a dragon:Unit ; rdfs:comment "Lengths of the dragon's trunk in its own time." .
 dragon:Weights a dragon:Unit ; rdfs:comment "How hard something pushes, compared with the weight that it pushes." .
 dragon:PerMetre a dragon:Unit ; rdfs:comment "How much of it for each metre." .

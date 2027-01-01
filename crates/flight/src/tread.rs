@@ -387,7 +387,7 @@ impl Dragon {
         let moment = self.look_around(anatomy, around);
         if moment.swims(anatomy) && self.legs.leap == 0.0 {
             self.change(Mode::Water);
-            self.step(anatomy, around, goal);
+            self.step_with(anatomy, around, goal, poses.lasts());
             return;
         }
         self.since += dt;
@@ -429,7 +429,7 @@ impl Dragon {
             self.beat = 0.0;
             self.change(Mode::Air);
         }
-        self.tire(goal, dt);
+        self.tire_with(goal, poses.lasts(), dt);
         if self.mode == Mode::Ground {
             self.tread = Some(tread);
         }

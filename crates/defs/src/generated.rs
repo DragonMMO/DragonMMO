@@ -62,6 +62,12 @@ pub struct Definitions {
     pub sheep_life: SheepLife,
     /// A shoal and its water.
     pub shoals: Vec<Shoal>,
+    /// How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much
+    /// as they have to do.
+    pub stamina: Stamina,
+    /// How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in
+    /// FlightFeel.
+    pub steering: Steering,
     /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower.
     /// Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
     pub trout_life: TroutLife,
@@ -74,7 +80,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "8d45e922f58b3594";
+pub const FINGERPRINT: &str = "915512c9489b27b7";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -512,6 +518,9 @@ pub struct FlightFeel {
     pub level_speed: f32,
     /// How many times as fast with all its strength. With more of it, strength makes dragons faster in level flight.
     pub sprint: f32,
+    /// With less of its strength left than this, a dragon can't go all out any more. With more of it, a tired dragon
+    /// loses its sprint sooner.
+    pub weakens_below: f32,
     /// How fast it flies to a side if the player doesn't also hold ahead. In Speeds: the dragon's own speed, so the
     /// same number fits every age. An adult's is 4.1 m/s. With more of it, dragons fly faster to a side.
     pub stroll_speed: f32,
@@ -528,15 +537,36 @@ pub struct FlightFeel {
     /// How fast it goes back. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1
     /// m/s. With more of it, dragons fly backwards faster.
     pub back_speed: f32,
+    /// Without the key for ahead, whoever is faster than this begins to fly a curve instead of slipping to the side. In
+    /// Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it,
+    /// dragons still slip to the side at a higher speed.
+    pub curves_from: f32,
+    /// Without the key for ahead, whoever is faster than this only flies a curve. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons need more speed to fly a curve
+    /// without the key for ahead.
+    pub curves_fully: f32,
+    /// Slower than this it begins to go back with the brakes. Nobody flies backwards before they stop. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons begin to
+    /// fly backwards while they still go ahead faster.
+    pub backs_from: f32,
+    /// Slower than this it goes back as fast as it can. In Speeds: the dragon's own speed, so the same number fits
+    /// every age. An adult's is 4.1 m/s. With more of it, dragons fly backwards at full speed sooner after they brake.
+    pub backs_fully: f32,
     /// How fast an adult rises. Small ones are quicker for their size. In Speeds: the dragon's own speed, so the same
     /// number fits every age. An adult's is 4.1 m/s. With more of it, dragons rise faster.
     pub rise_speed: f32,
     /// How many times as fast it rises and sinks with all its strength. With more of it, strength makes dragons rise
     /// faster.
     pub rise_sprint: f32,
+    /// How much quicker small ones rise for their size. At 0 they aren't, and at 0.5 all ages rise equally fast. With
+    /// more of it, small dragons rise faster.
+    pub small_rise_faster: f32,
     /// How fast it sinks straight down. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dragons go down faster.
     pub sink_speed: f32,
+    /// How many times its sinkSpeed doesn't count when it falls. What is beyond that is speed to fly on with. With more
+    /// of it, dragons that come out of a steep dive stop sooner.
+    pub plunges_past: f32,
     /// How fast it glides without a key. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dragons glide faster while the player holds no key.
     pub glide_speed: f32,
@@ -544,6 +574,12 @@ pub struct FlightFeel {
     /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, a dragon stops in
     /// the air earlier when the player lets go of the keys.
     pub glides_above: f32,
+    /// From this part of its glideSpeed on its wings begin to rest in a glide. With more of it, dragons need more speed
+    /// to rest their wings in a glide.
+    pub still_from: f32,
+    /// From this part of its glideSpeed on a glide costs it nothing. With more of it, dragons need more speed to glide
+    /// without any effort.
+    pub still_fully: f32,
     /// How fast it sinks while the player holds neither up nor down. In Speeds: the dragon's own speed, so the same
     /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon sinks faster while it glides or stands
     /// in the air.
@@ -566,19 +602,59 @@ pub struct FlightFeel {
     /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, speed from a dive
     /// is lost sooner.
     pub bleeds: f32,
+    /// How much slower than that it wants to be when it goes straight up. Less steep, it is less. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, speed from a dive
+    /// is lost sooner on the way up.
+    pub climb_bleeds: f32,
     /// How fast it goes down between trees. In Speeds: the dragon's own speed, so the same number fits every age. An
     /// adult's is 4.1 m/s. With more of it, dragons go down between trees faster.
     pub threads_speed: f32,
+    /// How much higher than landsBelow above the treetops it begins to slow down for them. In Sizes: lengths of the
+    /// dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons slow down
+    /// higher above the trees.
+    pub threads_early: f32,
+    /// How high something has to stand above the ground until a dragon slows down for it. In Sizes: lengths of the
+    /// dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons only slow down
+    /// for higher trees.
+    pub trees_stand: f32,
     /// The steepest way down. With more of it, dives are steeper.
     pub steepest_dive: f32,
     /// The steepest way up. With more of it, climbs are steeper.
     pub steepest_climb: f32,
+    /// Steeper down than this it begins to get faster than in level flight. With more of it, dragons have to look down
+    /// farther to get faster.
+    pub dives_from: f32,
+    /// Steeper down than this it goes for its fastest dive. With more of it, only steeper dives are the fastest.
+    pub dives_fully: f32,
+    /// How far down the player has to look, as the sine of that angle, until the dragon reacts as quickly as it can.
+    /// With more of it, dragons have to look down farther to react at once.
+    pub hurries_down: f32,
     /// Opponents keep this much room below them for their wings. In Sizes: lengths of the dragon's trunk, so the same
     /// number fits every age. An adult's is 1.7 m. With more of it, opponents stay higher above the ground.
     pub beat_room: f32,
     /// From how far above the ground on it gets ready to land. In Sizes: lengths of the dragon's trunk, so the same
     /// number fits every age. An adult's is 1.7 m. With more of it, landings begin higher up.
     pub lands_below: f32,
+    /// Lower than this above the ground it is as slow as when it touches it. In Sizes: lengths of the dragon's trunk,
+    /// so the same number fits every age. An adult's is 1.7 m. With more of it, dragons are slow higher above the
+    /// ground when they land.
+    pub slows_fully: f32,
+    /// Lower than this above a slope it begins to go up and down with it when it lands. In Sizes: lengths of the
+    /// dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons that land
+    /// follow a slope from higher up.
+    pub follows_ground_from: f32,
+    /// Lower than this above a slope it goes up and down with it all the way when it lands. In Sizes: lengths of the
+    /// dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons that land
+    /// follow a slope all the way from higher up.
+    pub follows_ground_fully: f32,
+    /// How fast the ground may fall away at most for a dragon that follows it to land. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, fast dragons can follow
+    /// steeper ground down to land.
+    pub ground_falls: f32,
+    /// How fast the ground may rise at most for a dragon that follows it to land. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, fast dragons can follow steeper ground
+    /// up to land.
+    pub ground_rises: f32,
     /// How fast it still goes ahead when it touches the ground. In Speeds: the dragon's own speed, so the same number
     /// fits every age. An adult's is 4.1 m/s. With more of it, dragons run on after a landing.
     pub touches_ahead: f32,
@@ -593,6 +669,17 @@ pub struct FlightFeel {
     /// How long its wings need to begin with that. In Paces: the dragon's own time, so the same number fits every age.
     /// An adult's is 0.42 s, and small ones are quicker. With more of it, dragons begin to catch their fall earlier.
     pub catches_early: f32,
+    /// Faster than this over the ground it begins to stay a little above it until it has braked. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons land
+    /// straight on their feet at a higher speed.
+    pub hasty_from: f32,
+    /// Faster than this over the ground it doesn't go down to it before it has braked. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, only faster dragons brake
+    /// above the ground before they land.
+    pub hasty_fully: f32,
+    /// How much higher than it stands it stays meanwhile. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, fast dragons brake higher above the ground.
+    pub hasty_room: f32,
     /// How hard it gets faster. With more of it, dragons get faster sooner.
     pub pushes: f32,
     /// How hard it brakes. With more of it, dragons brake harder.
@@ -605,6 +692,14 @@ pub struct FlightFeel {
     /// The most that it bends for each unit of its speed, so that the slow don't spin around. With more of it, slow
     /// dragons turn tighter.
     pub bends_by_speed: f32,
+    /// Faster than this its path begins to bend harder than turnsHard, and it reacts quicker. In Speeds: the dragon's
+    /// own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons need a faster dive
+    /// to turn harder.
+    pub swift_from: f32,
+    /// Faster than this its path bends as hard as pullsOut, and it reacts as quickly as it can. In Speeds: the dragon's
+    /// own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, only the fastest dives
+    /// have all the strength to pull out.
+    pub swift_fully: f32,
     /// How hard its path bends down. With more of it, dragons go into a gentle dive faster.
     pub drops_down: f32,
     /// How hard its path bends down when it throws itself into a dive. With more of it, dragons throw themselves into a
@@ -1180,6 +1275,226 @@ pub struct Shoal {
     pub longest: f32,
 }
 
+/// How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much as
+/// they have to do.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Stamina {
+    /// How long all its strength lasts at full power. With more of it, dragons can go all out for longer.
+    pub strength_lasts: f32,
+    /// How long it takes at rest until all its strength is back. With more of it, dragons have to rest for longer.
+    pub strength_returns: f32,
+    /// How much more than its wings have to do a sprint takes out of it, up to full power. With more of it, a sprint
+    /// costs strength even when the wings have little to do.
+    pub sprint_tires: f32,
+    /// How quickly the power of its muscles follows what flight asks of them. With more of it, dragons tire and recover
+    /// sooner when they begin and end a sprint.
+    pub power_follows: f32,
+    /// How much its wings have to do in level flight, as a part of what they can do for hours. With more of it, level
+    /// flight leaves less rest, and the wings beat more.
+    pub level_costs: f32,
+    /// How much more they have to do when it gets faster by its own weight, and how much less when it gets slower. With
+    /// more of it, it is harder for dragons to get faster.
+    pub speeding_costs: f32,
+    /// How much more they have to do when it climbs at its riseSpeed, and how much less when it sinks. With more of it,
+    /// climbs are harder for dragons.
+    pub rise_costs: f32,
+    /// How much more they have to do when it uses all its strength. With more of it, a sprint is harder for dragons.
+    pub burst_costs: f32,
+    /// How much its wings have to do while it stands in the air, as a part of what they can do for hours. With more of
+    /// it, it is harder for dragons to stand in the air.
+    pub hang_costs: f32,
+    /// How much more they have to do there when it rises at its riseSpeed, and how much less when it sinks. With more
+    /// of it, it is harder for dragons to rise straight up.
+    pub hang_rise_costs: f32,
+    /// How much more they have to do there when it starts or stops to move. With more of it, it is harder for dragons
+    /// to start and stop while they stand in the air.
+    pub hang_drift_costs: f32,
+    /// How much they have to do there at least, even on the way down. With more of it, dragons rest less while they
+    /// sink straight down.
+    pub hang_least_costs: f32,
+    /// How much of that comes from how fast it wants to rise, and not from how fast it does. With more of it, the wings
+    /// work for a climb as soon as the player wants one.
+    pub foresees_rise: f32,
+}
+
+/// How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in
+/// FlightFeel.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Steering {
+    /// How hard it goes for the speed it wants, for each unit that is missing or too much. pushes and brakesHard are
+    /// the most. With more of it, dragons get to the speed that they want sooner, and brake sooner.
+    pub hurries: f32,
+    /// How much the earth helps it on the way straight down, and holds it back on the way up. With more of it, dives
+    /// get faster sooner, and climbs are harder.
+    pub fall_helps: f32,
+    /// How hard it turns to where it wants to go, for each radian and each unit of its speed. turnsHard and pullsOut
+    /// are the most. With more of it, dragons turn to where the player looks more sharply.
+    pub turns_in: f32,
+    /// How hard it goes for the slope it wants, for each radian and each unit of its speed. With more of it, dragons
+    /// change between up and down more sharply.
+    pub climbs_in: f32,
+    /// The same in a fast dive, when it throws itself down, and when the player wants to go down. With more of it, fast
+    /// dragons pull up and dive more sharply.
+    pub climbs_in_urgently: f32,
+    /// How quickly its push follows what it wants. With more of it, dragons react to the keys sooner.
+    pub answers: f32,
+    /// The same in a fast dive, when it throws itself down, and when the player wants to go down. With more of it, fast
+    /// dragons react to the keys sooner.
+    pub answers_urgently: f32,
+    /// Steeper down than this it begins to throw itself into the dive. With more of it, dragons only throw themselves
+    /// into steeper dives.
+    pub throws_from: f32,
+    /// Steeper down than this it throws itself into the dive with all its strength. With more of it, only steep dives
+    /// begin with all its strength.
+    pub throws_fully: f32,
+    /// Faster than this it begins to throw itself into a dive. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, dragons need more speed to throw themselves into a dive.
+    pub throws_speed_from: f32,
+    /// Faster than this it throws itself into a dive with all its strength. In Speeds: the dragon's own speed, so the
+    /// same number fits every age. An adult's is 4.1 m/s. With more of it, only fast dragons throw themselves into a
+    /// dive with all their strength.
+    pub throws_speed_fully: f32,
+    /// How much of the strength of throwsDown it uses as soon as the player wants to go down. With more of it, dragons
+    /// go into a gentle dive harder when the player looks down.
+    pub low_throws: f32,
+    /// How quickly it decides how far to lean. With more of it, dragons begin to lean into a turn sooner.
+    pub leans_in: f32,
+    /// How quickly its body leans over. With more of it, dragons lean into a turn faster.
+    pub banks_in: f32,
+    /// How many times as quickly in a fast dive, when it throws itself down, and when the player wants to go down. With
+    /// more of it, fast dragons lean into a turn faster.
+    pub banks_urgently: f32,
+    /// How much it holds back while it leans over. Below 1 it leans a little too far and swings back. With more of it,
+    /// dragons swing less when they lean over, and take longer.
+    pub banks_calm: f32,
+    /// How much its wings carry at least when it chooses how far to lean in a turn. With more of it, dragons lean over
+    /// less when they turn on the way down.
+    pub stays_upright: f32,
+    /// How much less that is when it turns hard and throws itself into a dive at once. Then it rolls onto its side and
+    /// beyond. With more of it, dragons roll over farther when they throw themselves down to a side.
+    pub rolls_over: f32,
+    /// From this hard a turn on it begins to roll over when it throws itself into a dive. With more of it, dragons only
+    /// roll over in harder turns.
+    pub rolls_from: f32,
+    /// From this hard a turn on it rolls over all the way when it throws itself into a dive. With more of it, only hard
+    /// turns make a dragon roll over all the way.
+    pub rolls_fully: f32,
+    /// How quickly it faces the way that it flies. With more of it, the body comes around with the path sooner.
+    pub faces_path: f32,
+    /// How hard it goes for the way it wants while it stands in the air, for each unit of speed that is missing. pushes
+    /// is the most. With more of it, dragons that stand in the air start and stop more sharply.
+    pub drifts_in: f32,
+    /// How much harder it does that to a side, so that it doesn't slide there. With more of it, dragons that stand in
+    /// the air stop to slide to the side sooner.
+    pub slides_off: f32,
+    /// How much of brakesHard it uses at most while it stands in the air. With more of it, dragons brake harder before
+    /// they stand in the air.
+    pub hover_brakes: f32,
+    /// How hard it goes up or down while it stands in the air, for each unit of speed that is missing. risesHard and
+    /// fallsHard are the most. With more of it, dragons that stand in the air start and stop to rise and sink more
+    /// sharply.
+    pub rises_in: f32,
+    /// How hard it drops while it stands in the air on one wing, for each unit of speed that is missing. slipsHard is
+    /// the most. With more of it, a dragon on one wing gets to the speed of its drop sooner.
+    pub slumps_in: f32,
+    /// Who wants to move slower than this part of driftSpeed stays there, and needs both wings for that. Faster than
+    /// driftSpeed, it gets away. With more of it, a dragon drops beside a cliff even if it tries to get away a little.
+    pub stays_fully: f32,
+    /// How fast it turns around while it stands in the air, for each radian that is left. spins is the most. With more
+    /// of it, dragons that stand in the air turn to where the player looks more sharply.
+    pub spins_in: f32,
+    /// How quickly that turn begins and ends. With more of it, dragons that stand in the air begin and end a turn
+    /// sooner.
+    pub spins_answer: f32,
+    /// How much of the quickness of the young, in rollsFaster, counts when it turns around in the air. With more of it,
+    /// small dragons turn around faster while they stand in the air.
+    pub young_spin: f32,
+    /// How far it leans while it stands in the air when it pushes to a side with its weight. With more of it, dragons
+    /// that stand in the air lean over more when they move to a side.
+    pub sways_along: f32,
+    /// How far it leans while it turns around in the air by a radian in each pace. With more of it, dragons that stand
+    /// in the air lean over more when they turn around.
+    pub spin_leans: f32,
+    /// Who wants to go faster than so many times driftSpeed turns there. Whoever is slower looks where the player does.
+    /// With more of it, dragons that stand in the air move faster without turning there.
+    pub turns_past: f32,
+    /// Who is asked to go faster than this, and not backwards, turns there too. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons that stand in the air move
+    /// faster without turning there.
+    pub asks_past: f32,
+    /// How much of a way may lead back, away from where the player looks, until it counts as backwards. With more of
+    /// it, dragons also turn to a way that is farther behind them.
+    pub asks_behind: f32,
+    /// Faster ahead than this, all its speed comes around with it when it turns in the air. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, slow dragons keep less of
+    /// their way when they turn in the air.
+    pub carries_fully: f32,
+    /// It begins to fly off when it faces its way this much: 1 is straight at it, 0 beside it and -1 away from it. With
+    /// more of it, dragons turn farther before they fly off.
+    pub faces_from: f32,
+    /// It flies off at full speed when it faces its way this much, as in facesFrom. With more of it, dragons have to
+    /// face their way better to fly off at full speed.
+    pub faces_fully: f32,
+    /// How much of the speed it wants it has straight ahead at least while it still turns there. With more of it,
+    /// dragons fly ahead faster while they turn in the air.
+    pub creeps: f32,
+    /// It begins to do that when it faces its way this much, as in facesFrom. With more of it, dragons turn farther on
+    /// the spot before they fly ahead.
+    pub creeps_from: f32,
+    /// It does that fully when it faces its way this much, as in facesFrom. With more of it, dragons have to face their
+    /// way better to fly ahead while they turn.
+    pub creeps_fully: f32,
+    /// Who wants to be faster than this begins to fly and not only to stand in the air, even straight up or down. In
+    /// Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, only
+    /// dragons that want to be faster lie down in the air before they are fast.
+    pub flies_off_from: f32,
+    /// Who wants to be faster than this flies as soon as it has the speed, even straight up or down. In Speeds: the
+    /// dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons have to
+    /// want more speed to fly off at once.
+    pub flies_off_fully: f32,
+    /// Faster than this, a way back or to a side begins to count as flying too. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons slip backwards and to the side
+    /// faster without turning there.
+    pub slip_flies_from: f32,
+    /// Faster than this, a way back or to a side counts as flying as much as one ahead. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons need more speed to the
+    /// side until they turn there.
+    pub slip_flies_fully: f32,
+    /// How fast it goes straight up or down until that begins to count as flying. In Speeds: the dragon's own speed, so
+    /// the same number fits every age. An adult's is 4.1 m/s. With more of it, dragons rise and sink faster while they
+    /// still stand in the air.
+    pub plunge_flies: f32,
+    /// How quickly it forgets a rock that it touched on its way down. With more of it, dragons that land forget a rock
+    /// sooner.
+    pub rock_fades: f32,
+    /// How fast it goes away from a rock that it touched on its way down. In Speeds: the dragon's own speed, so the
+    /// same number fits every age. An adult's is 4.1 m/s. With more of it, dragons that land get away from a rock
+    /// faster.
+    pub rock_away: f32,
+    /// How fast it goes around a rock that it touched on its way down. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, dragons that land get around a rock faster.
+    pub rock_around: f32,
+    /// How quickly it forgets that it touched the land. With more of it, dragons fly on sooner after they touched the
+    /// land.
+    pub touch_fades: f32,
+    /// When more of its way than this leads into the land it begins to lose speed there. With more of it, dragons keep
+    /// their speed when they touch the land at a wider angle.
+    pub presses_from: f32,
+    /// When more of its way than this leads into the land it only keeps what squeezed leaves. With more of it, only
+    /// dragons that fly more straight into the land are slowed down fully.
+    pub presses_fully: f32,
+    /// It begins to slow down to a walk when it has pressed on its feet this much. With more of it, dragons run on for
+    /// longer after a landing.
+    pub sits_from: f32,
+    /// It slows down to a walk fully when it has pressed on its feet this much. With more of it, dragons take longer to
+    /// slow down to a walk after a landing.
+    pub sits_fully: f32,
+}
+
 /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances
 /// to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1386,6 +1701,8 @@ impl Definitions {
         world.insert_resource(crate::Every(self.sheep_kinds.clone()));
         world.insert_resource(self.sheep_life);
         world.insert_resource(crate::Every(self.shoals.clone()));
+        world.insert_resource(self.stamina);
+        world.insert_resource(self.steering);
         world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
         world.insert_resource(self.wingbeat.clone());
