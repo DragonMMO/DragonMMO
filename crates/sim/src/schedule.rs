@@ -12,10 +12,10 @@ use bevy_ecs::prelude::*;
 /// 6. clinch: Dragons that are close take hold of each other, and let go.
 /// 7. choose: Every dragon looks for something to catch.
 /// 8. seek: Every thirsty dragon looks for water, and drinks if its player wants that.
-/// 9. aim: Whoever bites aims, and everyone looks at whom they fight.
+/// 9. aim: Whoever bites or swipes aims, and everyone looks at whom they fight.
 /// 10. fly: Every dragon does what its muscles, the air and the ground make of its wish.
 /// 11. wrestle: Dragons that hold each other move together, after all others have moved.
-/// 12. meet: Jaws close, crashes hurt, and nobody stays inside somebody else.
+/// 12. meet: Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.
 /// 13. breathe: Dragons breathe fire or charge a ball of it, or get their reserve back.
 /// 14. spray: Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.
 /// 15. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.

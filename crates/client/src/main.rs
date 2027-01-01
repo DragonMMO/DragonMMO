@@ -269,10 +269,11 @@ impl Playing {
 
     fn does(&mut self, ability: AbilityName, down: bool) {
         // The free camera has other uses for these, but one can look at the fire from everywhere.
-        let away = self.eye.free.is_some() && matches!(ability, AbilityName::Bite | AbilityName::Dodge);
+        let away = self.eye.free.is_some() && matches!(ability, AbilityName::Bite | AbilityName::Claws | AbilityName::Dodge);
         let down = down && !away;
         match ability {
             AbilityName::Bite => self.game.bite(down),
+            AbilityName::Claws => self.game.swipe(down),
             AbilityName::Fire => self.game.breathe(down),
             AbilityName::Fireball => self.charges = down,
             AbilityName::Dodge if down && self.flies => self.dodge.press(),
@@ -501,6 +502,7 @@ impl Playing {
         }
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
+        self.renderer.wounds(self.game.wounds(&shown, &dragons));
         self.renderer.balls(&self.game.balls);
         self.renderer.blazes(&self.game.blazes);
         self.window.pre_present_notify();

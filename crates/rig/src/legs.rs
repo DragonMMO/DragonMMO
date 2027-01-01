@@ -62,6 +62,13 @@ fn frame(along: Vec3A, side: Vec3A) -> Quat {
     Quat::from_mat3(&Mat3::from_cols(along.into(), side.into(), along.cross(side).into()))
 }
 
+/// How a paw is turned that strikes: its toes point away from the shoulder, and its back is `up`.
+fn strikes(away: Vec3A, up: Vec3A) -> Quat {
+    let up = up.normalize_or(Vec3A::Y);
+    let ahead = (away - up * away.dot(up)).normalize_or(up.any_orthonormal_vector());
+    Quat::from_mat3(&Mat3::from_cols(ahead.cross(up).into(), up.into(), (-ahead).into()))
+}
+
 /// The same turn, the short way around.
 fn near(turn: Quat) -> Quat {
     if turn.w < 0.0 { -turn } else { turn }
@@ -105,7 +112,10 @@ impl Leg {
 
         // How the paw stands: with the ground, or with the body in the air.
         let air = airborne(body.pose);
-        motion.stands += (if air { step.down } else { 1.0 } - motion.stands) * ease(3.0);
+        // A paw that strikes belongs to neither of them. It has its palm where it goes.
+        let swings = if front { body.pose.swings[self.leg].clamp(0.0, 1.0) } else { 0.0 };
+        let stands = if air { step.down } else { 1.0 } * (1.0 - swings);
+        motion.stands += (stands - motion.stands) * ease(lerp(3.0, 12.0, swings));
         motion.flat += (step.down - motion.flat) * ease(if step.down > 0.5 { 3.0 } else { 2.0 });
         if step.down < 0.5 || !motion.started {
             motion.heading = heading(turn);
@@ -115,6 +125,7 @@ impl Leg {
 
         // The angle of the leg, where more is farther ahead than at rest.
         let start = body.carried(of, hip);
+        let base = if swings > 0.0 { base.slerp(strikes(paw - start, step.up.into()), smoothstep(0.0, 1.0, swings)) } else { base };
         let ahead = |line: Vec3A| (-line.z).atan2(-line.y);
         let away = turn.inverse() * (paw - start) / size;
         let swing = (ahead(away) - ahead(self.paw - hip) + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;

@@ -86,17 +86,41 @@ struct Sheet {
     jerks: f64,
     bites: f64,
     leaves: f64,
+    /// When it rakes the other one.
+    rakes: f64,
 }
 
 const LONG: [f64; 9] = [-0.4, -0.05, 0.15, 0.35, 0.6, 1.0, 1.6, 2.3, 3.0];
-const PLAIN: Sheet =
-    Sheet { name: "", view: View::Player, high: Some(90.0), front: false, masses: [1.0; 2], at: LONG, jerks: 1e9, bites: 1e9, leaves: 1e9 };
+const PLAIN: Sheet = Sheet {
+    name: "",
+    view: View::Player,
+    high: Some(90.0),
+    front: false,
+    masses: [1.0; 2],
+    at: LONG,
+    jerks: 1e9,
+    bites: 1e9,
+    leaves: 1e9,
+    rakes: 1e9,
+};
 
 /// A hatchling and an adult, and the other way around.
 const YOUNG_FIRST: [f32; 2] = [0.127, 1.0];
 const OLD_FIRST: [f32; 2] = [1.0, 0.127];
 
-const SHEETS: [Sheet; 19] = [
+/// A rake from its beginning on, with claws that come down after about half a second.
+const RAKES: [f64; 9] = [1.0, 1.2, 1.35, 1.46, 1.53, 1.60, 1.70, 1.90, 2.3];
+const RAKE: Sheet = Sheet { at: RAKES, rakes: 1.0, ..PLAIN };
+
+const SHEETS: [Sheet; 27] = [
+    Sheet { name: "rake", view: View::Beside([80.0, 8.0, 22.0]), ..RAKE },
+    Sheet { name: "rake-close", view: View::Beside([55.0, 12.0, 14.0]), ..RAKE },
+    Sheet { name: "rake-marks", view: View::Beside([140.0, 38.0, 7.5]), at: [1.5, 1.6, 1.7, 1.8, 2.0, 2.3, 2.6, 3.0, 3.5], ..RAKE },
+    Sheet { name: "rake-player", ..RAKE },
+    Sheet { name: "rake-ground", view: View::Beside([80.0, 7.0, 18.0]), high: None, ..RAKE },
+    Sheet { name: "rake-ground-player", high: None, ..RAKE },
+    Sheet { name: "rake-small", view: View::Beside([80.0, 8.0, 20.0]), masses: [0.2, 1.0], ..RAKE },
+    Sheet { name: "rake-big", view: View::Beside([80.0, 8.0, 27.0]), masses: OLD_FIRST, ..RAKE },
     Sheet { name: "back", view: View::Beside([80.0, 8.0, 27.0]), bites: 0.8, ..PLAIN },
     Sheet { name: "back-close", view: View::Beside([125.0, 22.0, 16.0]), bites: 0.8, ..PLAIN },
     Sheet { name: "back-player", bites: 0.8, ..PLAIN },
@@ -238,6 +262,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
             game.hunt(since < sheet.leaves);
         }
         game.bite(held.is_some() && since > sheet.bites);
+        game.send(Command::Swipe(held.is_some() && (0.0..0.1).contains(&(since - sheet.rakes))));
         if held.is_some() && (since - sheet.jerks).abs() < 0.5 * TICK {
             other(&mut game, Command::Snap(Vec3::X));
         }
@@ -303,6 +328,8 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
         if settled < -0.5 {
             continue;
         }
+        // Only the back of the one that was raked.
+        let (middle, ahead) = if sheet.name == "rake-marks" { (foe.pose.position, foe.pose.ahead()) } else { (middle, ahead) };
         let mut camera = match sheet.view {
             View::Player => seen,
             View::Beside(look) => beside(middle + (ahead * 2.0).as_dvec3() + DVec3::Y * 1.0, ahead, look),
@@ -314,6 +341,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
         let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
+        renderer.wounds(game.wounds(&shown, &dragons));
         renderer.balls(&game.balls);
         let (mut signs, mut text, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
         if matches!(sheet.view, View::Player) {

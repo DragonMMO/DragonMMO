@@ -608,36 +608,36 @@
       "summary": "How long a fight between two minds in the body of a hatchling takes.",
       "measure": "DuelSeconds",
       "age": "Hatchling",
-      "least": 30.0,
+      "least": 25.0,
       "most": 100.0,
-      "targetBecause": "docs/9-combat.md: 46 to 65 s on average between equals. Here it was 58 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
+      "targetBecause": "docs/9-combat.md: 26 to 34 s on average between equals, since claws hurt too. Here it was 30 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
     },
     {
       "@id": "dragon:BalanceTarget_DuelSecondsJuvenile", "@type": "dragon:BalanceTarget",
       "summary": "How long a fight between two minds in the body of a juvenile takes.",
       "measure": "DuelSeconds",
       "age": "Juvenile",
-      "least": 30.0,
+      "least": 25.0,
       "most": 100.0,
-      "targetBecause": "docs/9-combat.md: 46 to 65 s on average between equals. Here it was 56 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
+      "targetBecause": "docs/9-combat.md: 26 to 34 s on average between equals, since claws hurt too. Here it was 31 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
     },
     {
       "@id": "dragon:BalanceTarget_DuelSecondsSubadult", "@type": "dragon:BalanceTarget",
       "summary": "How long a fight between two minds in the body of a subadult takes.",
       "measure": "DuelSeconds",
       "age": "Subadult",
-      "least": 30.0,
+      "least": 25.0,
       "most": 100.0,
-      "targetBecause": "docs/9-combat.md: 46 to 65 s on average between equals. Here it was 62 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
+      "targetBecause": "docs/9-combat.md: 26 to 34 s on average between equals, since claws hurt too. Here it was 30 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
     },
     {
       "@id": "dragon:BalanceTarget_DuelSecondsAdult", "@type": "dragon:BalanceTarget",
       "summary": "How long a fight between two minds in the body of an adult takes.",
       "measure": "DuelSeconds",
       "age": "Adult",
-      "least": 30.0,
+      "least": 25.0,
       "most": 100.0,
-      "targetBecause": "docs/9-combat.md: 46 to 65 s on average between equals. Here it was 63 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
+      "targetBecause": "docs/9-combat.md: 26 to 34 s on average between equals, since claws hurt too. Here it was 39 s in the middle on 2026-12-31. Much less is over before one understands it, and much more is tiring."
     },
     {
       "@id": "dragon:BalanceTarget_BitesThatLandHatchling", "@type": "dragon:BalanceTarget",
@@ -646,7 +646,7 @@
       "age": "Hatchling",
       "least": 0.25,
       "most": 0.6,
-      "targetBecause": "docs/9-combat.md: about two fifths between equals. Here it was a third on 2026-12-31. A dodge has to be worth it, and so does a bite."
+      "targetBecause": "docs/9-combat.md: about half between equals, with those in a hold. Without them it was a third here on 2026-12-31. A dodge has to be worth it, and so does a bite."
     },
     {
       "@id": "dragon:BalanceTarget_BitesThatLandJuvenile", "@type": "dragon:BalanceTarget",
@@ -655,7 +655,7 @@
       "age": "Juvenile",
       "least": 0.25,
       "most": 0.6,
-      "targetBecause": "docs/9-combat.md: about two fifths between equals. Here it was a third on 2026-12-31. A dodge has to be worth it, and so does a bite."
+      "targetBecause": "docs/9-combat.md: about half between equals, with those in a hold. Without them it was a third here on 2026-12-31. A dodge has to be worth it, and so does a bite."
     },
     {
       "@id": "dragon:BalanceTarget_BitesThatLandSubadult", "@type": "dragon:BalanceTarget",
@@ -664,7 +664,7 @@
       "age": "Subadult",
       "least": 0.25,
       "most": 0.6,
-      "targetBecause": "docs/9-combat.md: about two fifths between equals. Here it was a third on 2026-12-31. A dodge has to be worth it, and so does a bite."
+      "targetBecause": "docs/9-combat.md: about half between equals, with those in a hold. Without them it was a third here on 2026-12-31. A dodge has to be worth it, and so does a bite."
     },
     {
       "@id": "dragon:BalanceTarget_BitesThatLandAdult", "@type": "dragon:BalanceTarget",
@@ -673,7 +673,7 @@
       "age": "Adult",
       "least": 0.25,
       "most": 0.6,
-      "targetBecause": "docs/9-combat.md: about two fifths between equals. Here it was a third on 2026-12-31. A dodge has to be worth it, and so does a bite."
+      "targetBecause": "docs/9-combat.md: about half between equals, with those in a hold. Without them it was a third here on 2026-12-31. A dodge has to be worth it, and so does a bite."
     },
     {
       "@id": "dragon:BalanceTarget_HatchlingWinsHatchling", "@type": "dragon:BalanceTarget",

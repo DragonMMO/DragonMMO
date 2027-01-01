@@ -14,7 +14,8 @@ struct Body {
     toasted: f32,
     // 1 if some of its bones have soot.
     sooty: f32,
-    unused: f32,
+    // The place of its first wound among the bones, and in the upper 8 bits how many it has.
+    wounds: u32,
 }
 
 struct Bone {
@@ -23,6 +24,9 @@ struct Bone {
     // How black the skin there is, from 0 to 1. The rest is unused.
     soot: vec4f,
 }
+// Wounds have the size of a bone, too. In `placed` they have their middle and half their length, the way of the claws and
+// the gap between two of them, and the way out of the skin and how fresh they are, all on the model at rest. In `soot`
+// they have another number for each.
 
 @group(1) @binding(0) var<storage, read> bones: array<Bone>;
 @group(1) @binding(1) var<storage, read> bodies: array<Body>;
@@ -68,6 +72,8 @@ struct Seen {
     // How young it is, and what fire did to it.
     @location(6) @interpolate(flat) own: vec2f,
     @location(7) soot: f32,
+    // The first of its wounds, and the one after the last.
+    @location(8) @interpolate(flat) wounds: vec2u,
 }
 
 fn placed(point: Point, first: u32) -> mat3x4f {
@@ -106,6 +112,8 @@ fn vertex(point: Point, @builtin(instance_index) place: u32) -> Seen {
     seen.own = vec2f(body.young, body.toasted);
     seen.soot = 0.0;
     if body.sooty > 0.0 { seen.soot = sooty(point, body.bones); }
+    let first = body.wounds & 0xffffffu;
+    seen.wounds = vec2u(first, first + (body.wounds >> 24u));
     return seen;
 }
 
@@ -162,6 +170,69 @@ fn blacken(s: ptr<function, Surface>, p: vec3f, soot: f32) {
     (*s).roughness = mix((*s).roughness, 0.88, much);
 }
 
+fn uneven(p: vec3f) -> f32 {
+    return 0.5 * (value_noise(p.xz + p.y * 0.71) + value_noise(p.zy + p.x * 0.63 + 7.3));
+}
+
+// Claws tear four lines into the skin. They dig in deep where they begin, and get thinner until they leave. `px` and `py`
+// are how the place on the model at rest and the one in the world change from pixel to pixel.
+fn tear(s: ptr<function, Surface>, wound: Bone, p: vec3f, px: array<vec3f, 2>, py: array<vec3f, 2>) {
+    let there = p - wound.placed[0].xyz;
+    let along = wound.placed[1].xyz;
+    let out = wound.placed[2].xyz;
+    let fresh = wound.placed[2].w;
+    let gap = wound.placed[1].w;
+    let l = dot(there, along) / wound.placed[0].w;
+    let deep = dot(there, out);
+    if abs(l) > 1.2 || abs(deep) > 0.45 { return; }
+    let side = cross(out, along);
+    let luck = wound.soot.x;
+    // No paw goes in a straight line.
+    let bend = (l * l - 0.4) * gap * (luck * 2.0 - 1.0) * 1.6;
+    let shakes = (uneven(p * 11.0 + luck * 37.0) - 0.5) * gap * 0.34;
+    let w = dot(there, side) + bend + shakes;
+    let which = clamp(round(w / gap + 1.5), 0.0, 3.0);
+    let off = w - (which - 1.5) * gap;
+    let own = fract(vec2f(which * 0.618, which * 0.381) + luck * vec2f(1.0, 3.7));
+    // The two in the middle are longer.
+    let starts = -1.0 + 0.22 * own.x + 0.10 * abs(which - 1.5);
+    let ends = 1.0 - 0.38 * own.y - 0.12 * abs(which - 1.5);
+    let t = saturate((l - starts) / (ends - starts));
+    // Claws jump from scale to scale.
+    let ragged = 0.42 + 0.72 * uneven(p * 34.0 + which * 5.0) + 0.50 * uneven(p * 13.0 + which * 9.0);
+    let half = gap * 0.21 * smoothstep(0.0, 0.14, t) * pow(1.0 - t, 0.62) * ragged * smoothstep(0.0, 0.55, fresh);
+    if half < 1e-4 { return; }
+    // Metres of the model in a pixel.
+    let pixel = 0.7 * max(length(px[0]), length(py[0]));
+    let soft = max(0.45 * half, pixel);
+    let covers = saturate(2.0 * half / pixel);
+    let far = abs(off);
+    let open = smoothstep(half + 0.5 * soft, max(half - 0.5 * soft, 0.0), far) * covers;
+    let rim = smoothstep(2.6 * half + pixel, half, far) * (1.0 - open) * covers;
+    // It dries while it closes.
+    let dry = 1.0 - smoothstep(0.35, 1.0, fresh);
+    let middle = saturate(1.0 - far / half);
+    // Raw at the edges, and dark in the depth.
+    let raw = mix(vec3f(0.118, 0.018, 0.013), vec3f(0.050, 0.022, 0.015), dry);
+    let flesh = mix(raw, raw * vec3f(0.26, 0.20, 0.22), smoothstep(0.15, 0.85, middle)) * (0.55 + 0.6 * uneven(p * 61.0));
+    // Torn scales stand up beside it, and the skin around is a little darker.
+    let around = smoothstep(4.5 * half + pixel, half, far) * covers;
+    (*s).albedo *= mix(vec3f(1.0), vec3f(0.78, 0.60, 0.52), around * mix(0.8, 0.35, dry));
+    let chips = rim * smoothstep(0.46, 0.66, uneven(p * 47.0 + 3.0));
+    (*s).albedo = mix((*s).albedo, (*s).albedo * 0.6 + vec3f(0.110, 0.092, 0.062), chips * 0.6);
+    (*s).albedo = mix((*s).albedo, flesh, open);
+    (*s).roughness = mix((*s).roughness, mix(0.34, 0.78, dry), open);
+    (*s).occlusion *= 1.0 - 0.35 * open * middle;
+    // Its walls go down from both sides.
+    let n = (*s).normal;
+    let aside = cross(py[1], n) * dot(px[0], side) + cross(n, px[1]) * dot(py[0], side);
+    let size = length(aside) * sign(dot(cross(px[1], py[1]), n) + 1e-30);
+    if abs(size) > 1e-20 {
+        let steep = sign(off) * (0.95 * open * (1.0 - middle * middle) - 0.45 * chips);
+        (*s).normal = normalize(n - aside / size * steep);
+    }
+}
+
 @fragment
 fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let young = seen.own.x;
@@ -172,6 +243,8 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     // The ways of u and v on the surface, from the picture itself.
     let px = dpdx(seen.away);
     let py = dpdy(seen.away);
+    let along = array<vec3f, 2>(dpdx(seen.model), px);
+    let across = array<vec3f, 2>(dpdy(seen.model), py);
     let dx = dpdx(seen.uv);
     let dy = dpdy(seen.uv);
     let a = cross(py, n);
@@ -192,6 +265,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     // 1 stands for the skin of wings, and leaves have less.
     s.transmission = step(0.35, surface.b);
     if seen.own.y > 0.0 { toast(&s, seen.model, seen.own.y); }
+    for (var i = seen.wounds.x; i < seen.wounds.y; i++) { tear(&s, bones[i], seen.model, along, across); }
     if seen.soot > 0.004 { blacken(&s, seen.model, seen.soot); }
     return write(s, moved(seen.now, seen.before));
 }

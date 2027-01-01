@@ -14,7 +14,7 @@ use world::nature::Nature;
 use world::wind::{self, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
+use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF, Wound};
 use crate::balls::Balls;
 use crate::bare::{self, Bare};
 use crate::blaze::Blazes;
@@ -543,6 +543,7 @@ pub struct Renderer {
     dust: Dust,
     balls: Balls,
     blazes: Blazes,
+    wounds: HashMap<u64, Vec<Wound>>,
     dusty: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
@@ -743,6 +744,7 @@ impl Renderer {
             dust: Dust::default(),
             balls: Balls::default(),
             blazes: Blazes::default(),
+            wounds: HashMap::new(),
             dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
@@ -985,6 +987,11 @@ impl Renderer {
     /// The balls of fire in the air, and what is left of them, until someone says otherwise.
     pub fn balls(&mut self, balls: &Balls) {
         self.balls.clone_from(balls);
+    }
+
+    /// What claws did to dragons, for the number of each that has any of that, until someone says otherwise.
+    pub fn wounds(&mut self, wounds: HashMap<u64, Vec<Wound>>) {
+        self.wounds = wounds;
     }
 
     /// The dragons that burn, and the breath that lands on them, until someone says otherwise.
@@ -1306,8 +1313,8 @@ impl Renderer {
             })
             .collect();
         self.gpu.write(&self.bodies, &instances);
-        self.dragons.show(&self.gpu, frame.dragons, &self.blazes.soot(), camera.eye, self.last.is_some(), &views);
-        let clean = &HashMap::new();
+        self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
+        let clean = (&HashMap::new(), &HashMap::new());
         self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
         self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
         self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);

@@ -21,6 +21,21 @@ dragon:BitingShape a sh:NodeShape ;
     sh:property [ sh:path dragon:lunges ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:pressesEarly ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
+dragon:ClawingShape a sh:NodeShape ;
+    sh:targetClass dragon:Clawing ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:clawDamage ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawAgainSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 60.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawCosts ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawHelpsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawFrontWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawWide ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rakeDamage ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rakeCosts ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:rakeLeaves ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
 dragon:DodgingShape a sh:NodeShape ;
     sh:targetClass dragon:Dodging ;
     sh:closed true ;

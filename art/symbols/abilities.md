@@ -1,6 +1,6 @@
 # Ember & Sky ability paintings
 
-[The sheet](../../assets/ui/abilities.png) holds six 192 × 192 paintings in one row. The game uses fire breath, fireball, bite, dodge and roar. Grab stays in the third cell for reference. The client draws the frames, meters and key labels separately, including labels for empty slots.
+[The sheet](../../assets/ui/abilities.png) holds six 192 × 192 paintings in one row. The game uses all of them. The third one was made for grabbing, and shows a paw with claws, so it stands for the swipe now. The client draws the frames, meters and key labels separately, including labels for empty slots.
 
 ![Fire breath, fireball, grab, bite, dodge and roar](../../assets/ui/abilities.png)
 

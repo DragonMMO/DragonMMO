@@ -293,8 +293,8 @@ dragon:looksAgain a owl:DatatypeProperty ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "it takes longer to notice water" ;
     rdfs:comment "How long until it looks for a place at the water again." .
 dragon:Fighter a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, crashes, fireballs and fire hurt it." ;
-    dragon:fields ( dragon:bite dragon:tapped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
+    dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, claws, crashes, fireballs and fire hurt it." ;
+    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
     rdfs:comment "How a dragon is doing in a fight, and what it wants there." .
 dragon:bite a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
@@ -302,6 +302,12 @@ dragon:bite a owl:DatatypeProperty ;
 dragon:tapped a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
     rdfs:comment "Whether the key went down since the last tick. A press shorter than a tick counts too." .
+dragon:swipe a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it wants to use its claws, again and again." .
+dragon:swiped a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether the key for that went down since the last tick." .
 dragon:dodge a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybeWay ;
     rdfs:comment "Where it wants to throw itself." .

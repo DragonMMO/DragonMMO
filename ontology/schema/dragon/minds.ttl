@@ -11,7 +11,7 @@ dragon:OpponentMind a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheOpponentMind" ;
     dragon:single true ;
-    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:grabsBehind dragon:grabsFront dragon:grabsWith dragon:dropsBelow dragon:nerveAbove dragon:jerksSeconds dragon:fleesBelow dragon:goneBeyond ) ;
+    dragon:fields ( dragon:reactsSeconds dragon:thinksSeconds dragon:aimsWrong dragon:mindSees dragon:warnsSeconds dragon:showsAhead dragon:likesClimb dragon:likesDive dragon:likesPress dragon:likesRound dragon:likesBreak dragon:keepsPlan dragon:wantsAbove dragon:lowBelow dragon:climbsInTurns dragon:zoomsUp dragon:turnsSpeed dragon:tightWithin dragon:tightLater dragon:dartsFarther dragon:tanglesSeconds dragon:hangsSeconds dragon:hangsOften dragon:takesBites dragon:takesSwipes dragon:dodgesBites dragon:threatWithin dragon:threatAngle dragon:grabsBehind dragon:grabsFront dragon:grabsWith dragon:rakesBelow dragon:dropsBelow dragon:nerveAbove dragon:jerksSeconds dragon:fleesBelow dragon:goneBeyond ) ;
     rdfs:comment "How a dragon without a player fights. All that makes an opponent good or bad is here." .
 
 dragon:reactsSeconds a owl:DatatypeProperty ;
@@ -159,6 +159,12 @@ dragon:takesBites a owl:DatatypeProperty ;
     dragon:unit dragon:Chance ; dragon:moreMeans "opponents bite more often" ;
     rdfs:comment "How many of the chances to bite that it sees it takes." .
 
+dragon:takesSwipes a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "opponents use their claws more often" ;
+    rdfs:comment "How many of the chances to use its claws it takes. It does that mostly while its jaws rest." .
+
 dragon:dodgesBites a owl:DatatypeProperty ;
     rdfs:domain dragon:OpponentMind ;
     rdfs:range xsd:double ;
@@ -194,6 +200,12 @@ dragon:grabsWith a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Share ; dragon:moreMeans "opponents only grab others while they are fresh" ;
     rdfs:comment "How much of its strength it wants to have for that." .
+
+dragon:rakesBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:OpponentMind ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "opponents rake a back earlier, and bite it less before that" ;
+    rdfs:comment "On a back it uses its claws as soon as less strength than this is left. It has to be more than rakeCosts, or it only lets go." .
 
 dragon:dropsBelow a owl:DatatypeProperty ;
     rdfs:domain dragon:OpponentMind ;

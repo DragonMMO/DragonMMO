@@ -2,7 +2,7 @@
 
 *Updated on 31 December 2026*
 
-**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, dodges, claws that hold on, and fire. Growing is not built, and most of its design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -27,7 +27,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
-| Play the [first fights](docs/9-combat.md), and decide what is missing: claws, tail, what losing costs | |
+| Play the [first fights](docs/9-combat.md), and decide what is missing: the tail, lasting wounds, what losing costs | |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
 | Menus and guidance, and [split 3](docs/6-modules.md#where-we-still-collide) before them | 8 |
 

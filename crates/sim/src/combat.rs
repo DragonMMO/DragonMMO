@@ -5,19 +5,21 @@
 //! off its way, so each player can go on flying before the server has said what happened. Bodies that touch only glide
 //! apart.
 //!
-//! How a body bites, throws itself aside and flinches is the business of [`flight::strike`]. The systems `aim`, `meet`,
+//! How a body bites, throws itself aside and flinches is the business of [`flight::strike`], and what its claws do is that
+//! of [`flight::rake`]. The systems `aim`, `meet`,
 //! `hurl` and `scorch` say when.
 
 use std::cell::OnceCell;
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing};
+use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
+use flight::anatomy::CHEST;
 use flight::grapple::line;
 use flight::strike::{Piece, REACHES, closest};
 use flight::{Intent as Wish, Mark, Mode, Part};
-use protocol::combat::{self, Bite, Blow, Clinch};
+use protocol::combat::{self, Bite, Blow, Claws, Clinch, Scratch};
 
 use crate::Id;
 use crate::body::Body;
@@ -67,6 +69,8 @@ impl Fighter {
         Self {
             bite: false,
             tapped: false,
+            swipe: false,
+            swiped: false,
             dodge: None,
             charges: false,
             throws_at: None,
@@ -87,6 +91,12 @@ impl Fighter {
         self.bite = on;
     }
 
+    /// The same for its claws.
+    pub fn swipe(&mut self, on: bool) {
+        self.swiped |= on && !self.swipe;
+        self.swipe = on;
+    }
+
     /// Wants to throw itself aside.
     pub fn throw(&mut self, way: Vec3) {
         self.dodge = way.is_finite().then_some(way);
@@ -100,16 +110,24 @@ impl Fighter {
 
     pub fn shown(
         &self,
-        (biting, dodging, fire, ball): (&Biting, &Dodging, &FireBreath, &Fireball),
+        (biting, clawing, dodging, fire, ball): (&Biting, &Clawing, &Dodging, &FireBreath, &Fireball),
         Body { dragon, anatomy, .. }: &Body,
         breath: &BreathReserve,
         clinch: Option<Clinch>,
     ) -> combat::Fight {
         let fight = &dragon.fight;
-        let bite = match (fight.winds(), fight.lunges()) {
+        let doing = |winds: bool, lunges: bool| match (winds, lunges) {
             (true, _) => Bite::Winds,
             (_, true) => Bite::Lunges,
             _ => Bite::Rest,
+        };
+        let bite = doing(fight.winds(), fight.lunges());
+        let rides = clinch.is_some_and(|clinch| clinch.holds && clinch.side == combat::Side::Back);
+        let claws = Claws {
+            bite: doing(fight.rake.winds(anatomy), fight.rake.cuts(anatomy)),
+            // Whoever has just got on a back can use them there at once.
+            ready: fight.rake.ready(clawing.claw_again_seconds),
+            costs: if rides { clawing.rake_costs } else { clawing.claw_costs },
         };
         let Self { life, beaten, foe, calls, blow, .. } = *self;
         let (ready, rested) = (fight.ready(biting.bite_again_seconds), fight.rested(dodging, anatomy));
@@ -118,15 +136,15 @@ impl Fighter {
         let costs = if breath.recharging(fire) { ball.ball_costs.max(fire.restarts_at) } else { ball.ball_costs };
         let loads = fight.hurl.ready(ball.ball_again_seconds).min(if costs > 0.0 { breath.fuel / costs } else { 1.0 });
         let (burns, snaps) = (self.burns_for > 0.0, fight.snaps());
-        combat::Fight { life, beaten, burns, bite, ready, snaps, rested, hurls, loads, foe, calls, blow, clinch }
+        combat::Fight { life, beaten, burns, bite, ready, claws, snaps, rested, hurls, loads, foe, calls, blow, clinch }
     }
 
     /// Something hits a part of it at a place, from the position of the dragon.
-    pub fn struck(&mut self, by: EntityId, part: Part, at: Vec3, harm: f32) {
+    pub fn struck(&mut self, by: EntityId, part: Part, at: Vec3, harm: f32, scratch: Option<Scratch>) {
         self.hurt(harm);
         self.foe = Some(by);
         let count = self.blow.map_or(0, |old| old.count) + 1;
-        self.blow = Some(Blow { count, by, part, at, harm });
+        self.blow = Some(Blow { count, by, part, at, harm, scratch });
     }
 
     /// Fire catches it, and it burns for a while. Both weights are in kilograms.
@@ -188,7 +206,7 @@ impl<'a> Shape<'a> {
     }
 }
 
-/// What the jaws of a dragon would close around.
+/// What the jaws of a dragon would close around, or what its claws would catch on.
 pub(crate) struct Target {
     pub entity: Entity,
     pub id: EntityId,
@@ -198,17 +216,48 @@ pub(crate) struct Target {
     velocity: Vec3,
 }
 
-/// Whom the jaws of a dragon go for: whoever is in reach and closest to where its player looks, or else whoever is
-/// right in front of it.
-pub(crate) fn mark(rules: &Biting, own: &Shape, look: Vec3, shapes: &[Shape]) -> Option<Mark> {
+/// Whom jaws or claws that reach so far go for: whoever is in reach and closest to where the player looks, or else whoever
+/// is right in front of the dragon. `wide` says how far beside that somebody can be, all in sizes.
+pub(crate) fn mark(own: &Shape, look: Vec3, reach: f32, wide: [f32; 2], shapes: &[Shape]) -> Option<Mark> {
     let Body { anatomy, dragon, .. } = own.body;
     let throat = dragon.throat(anatomy);
     let near = |way: Vec3, wide: f32| {
-        let line = [Vec3A::ZERO, Vec3A::from(way) * (REACHES * anatomy.size)];
+        let line = [Vec3A::ZERO, Vec3A::from(way) * (reach * anatomy.size)];
         nearest(own, throat, line, wide, shapes.iter())
     };
-    let target = near(look, rules.bite_helps_within).or_else(|| near(dragon.ahead(), rules.bite_front_within))?;
+    let target = near(look, wide[0]).or_else(|| near(dragon.ahead(), wide[1]))?;
     Some(Mark { at: target.at, velocity: target.velocity })
+}
+
+// fixed: the lower half of the leg and a little more, and how much farther claws find somebody whom it holds anyway
+/// What the claws of a swipe catch on right now. Whoever dodges at the right moment is not among that, unless it is `held`.
+pub(crate) fn clawed(rules: &Clawing, own: &Shape, shapes: &[Shape], held: bool) -> Option<Target> {
+    let Body { anatomy, dragon, .. } = own.body;
+    let rake = &dragon.fight.rake;
+    let places = dragon.places(anatomy);
+    let shoulder = places.point(CHEST, anatomy.hips[rake.paw()] - anatomy.hinges[CHEST].at);
+    let paw = (dragon.legs.feet[rake.paw()].at - dragon.position).as_vec3a() - shoulder;
+    // Whoever holds somebody doesn't miss.
+    let wide = rules.claw_wide * if held && rake.passes(anatomy) { 5.0 } else { 1.0 };
+    let shapes = shapes.iter().filter(|shape| held || !shape.slips);
+    nearest(own, dragon.position + shoulder.as_dvec3(), [paw * 0.4, paw * 1.1], wide, shapes)
+}
+
+// fixed: how much farther a rake turns the body around than a swipe
+/// Claws go over a part of a dragon at some place, from its position, and pull it along. `both` is for a rake with both paws.
+pub(crate) fn scratched(
+    Body { anatomy, dragon, .. }: &mut Body,
+    fighter: &mut Fighter,
+    by: EntityId,
+    (part, body): (Part, usize),
+    (at, way): (Vec3, Vec3A),
+    (harm, both): (f32, bool),
+) {
+    let places = dragon.places(anatomy);
+    let way = way.normalize_or(Vec3A::NEG_Y);
+    dragon.recoils(anatomy, &places, body, at.into(), way, if both { 1.8 } else { 1.2 });
+    let scratch = Scratch { body: body as u8, along: way.into(), both };
+    fighter.struck(by, part, at, harm, Some(scratch));
 }
 
 // fixed: the front of the mouth

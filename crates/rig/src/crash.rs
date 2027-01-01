@@ -26,6 +26,8 @@ pub enum Stuff {
     Stone,
     Leaves,
     Water,
+    /// What claws tear off a dragon.
+    Scales,
 }
 
 /// Dust and pieces that fly up from a place.

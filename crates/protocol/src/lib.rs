@@ -40,6 +40,9 @@ pub enum Command {
     Drop,
     /// Whether it wants to bite where it looks, again and again as soon as it can.
     Bite(bool),
+    /// Whether it wants to use its claws, again and again as soon as it can. On the back of another dragon it rakes that
+    /// one with both, and gets away.
+    Swipe(bool),
     /// Throws itself aside with one hard beat of its wings.
     Snap(Vec3),
     /// For testing only: calls an opponent of so many kilograms, or sends all of them away.

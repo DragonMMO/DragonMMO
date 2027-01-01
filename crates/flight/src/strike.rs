@@ -1,4 +1,4 @@
-//! What a body does in a fight: it bites, throws itself aside, and flinches.
+//! What a body does in a fight: it bites, throws itself aside, and flinches. Its claws are in [`crate::rake`].
 //!
 //! Nothing here knows who fights whom, or how much a bite hurts. That is the business of the simulation. A
 //! bite never bends the path of a dragon either, neither its own nor that of the other one.
@@ -16,6 +16,7 @@ use crate::grasp::{Limb, arrive, mouth};
 use crate::hurl::{Hurl, Throw};
 use crate::pilot::unit;
 use crate::pose::Pose;
+use crate::rake::{Rake, Swipe};
 use crate::tree::Places;
 
 /// The jaws can close around something once only this share of the way there is left.
@@ -49,6 +50,8 @@ pub struct Intent {
     pub watches: Option<Vec3>,
     /// A ball of fire grows between its jaws while this is there, and flies as soon as it is gone.
     pub hurl: Option<Throw>,
+    /// Uses its claws as soon as it can, and again and again while this is there.
+    pub swipe: Option<Swipe>,
 }
 
 /// A place on somebody else.
@@ -92,6 +95,8 @@ pub struct Fight {
     whirl: Vec3,
     /// What it does with a ball of fire.
     pub hurl: Hurl,
+    /// And with its claws.
+    pub rake: Rake,
 }
 
 impl Fight {
@@ -217,6 +222,10 @@ impl Dragon {
         let (dt, pace, size) = (TICK as f32, anatomy.pace, anatomy.size);
         let awake = self.mode != Mode::Water;
         let free = awake && !self.grasp.holds(Limb::Jaws) && !self.grasp.reaches();
+        // A blow comes from the whole body, so jaws and claws take turns.
+        let claws = self.fight.rake.busy(pace);
+        // On a back jaws never rest, so claws would never have their turn if they didn't come first.
+        let claws = claws || free && self.claws(anatomy, intent.swipe).is_some() && !self.fight.winds() && !self.fight.lunges();
         self.fight.again = (self.fight.again - dt).max(0.0);
         self.fight.waits = (self.fight.waits - dt).max(0.0);
         if let Some(way) = intent.snap.and_then(|way| way.try_normalize()).filter(|_| awake) {
@@ -241,7 +250,7 @@ impl Dragon {
         };
         self.fight.bite = match self.fight.bite {
             _ if !free => Bite::Rests,
-            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 && !self.fight.hurl.busy() => {
+            Bite::Rests | Bite::Returns(_) if intent.bite && self.fight.waits <= 0.0 && !self.fight.hurl.busy() && !claws => {
                 self.fight.waits = intent.again;
                 self.fight.bites += 1;
                 Bite::Winds(0.0)
@@ -274,12 +283,13 @@ impl Dragon {
             _ => {}
         }
         let bites = matches!(self.fight.bite, Bite::Winds(_) | Bite::Lunges { .. });
-        self.hurls(anatomy, &places, intent.hurl, free && !bites);
+        self.hurls(anatomy, &places, intent.hurl, free && !bites && !self.fight.rake.busy(pace));
+        self.rakes(anatomy, &places, intent.swipe, aim, free && !bites && !self.fight.hurl.busy());
         // It opens its mouth while it waits, and snaps it shut.
         let (gape, quick) = match self.fight.bite {
             Bite::Winds(_) => (0.70, 6.0),
             Bite::Lunges { left, .. } if left > 0.0 => (1.0, 12.0),
-            _ => self.fight.hurl.gape(anatomy).unwrap_or((0.0, 24.0)),
+            _ => self.fight.hurl.gape(anatomy).or(self.fight.rake.gape(pace)).unwrap_or((0.0, 24.0)),
         };
         self.fight.gape += (gape - self.fight.gape) * (1.0 - (-quick * dt / pace).exp());
     }
@@ -324,6 +334,11 @@ impl Dragon {
             self.rates[joint] = (self.rates[joint] + bends * fastest * much).clamp(-2.0 * fastest, 2.0 * fastest);
             joint = anatomy.hinges[joint].parent;
         }
+    }
+
+    /// Something throws its body around, in radians per second. It comes back by itself.
+    pub fn bucks(&mut self, spin: Vec3) {
+        self.fight.jolts(spin);
     }
 
     /// Ends everything that a fight did to it.

@@ -74,6 +74,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::grapple::Grip>()
             .writes::<crate::components::Fighter>()
             .uses::<defs::Biting>()
+            .uses::<defs::Clawing>()
             .uses::<defs::Dodging>()
             .uses::<defs::Healing>()
             .uses::<defs::FireBreath>()
@@ -104,6 +105,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::grapple::Grip>()
             .writes::<crate::components::Hunt>()
             .uses::<defs::Grappling>()
+            .uses::<defs::Clawing>()
             .uses::<defs::Healing>(),
         Contract::of("meet", crate::systems::meet::run)
             .reads::<crate::Id>()
@@ -111,6 +113,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::body::Body>()
             .writes::<crate::components::Fighter>()
             .uses::<defs::Biting>()
+            .uses::<defs::Clawing>()
             .uses::<defs::Dodging>()
             .uses::<defs::CrashHarm>()
             .uses::<defs::Healing>()

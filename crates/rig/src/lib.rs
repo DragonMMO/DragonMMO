@@ -15,6 +15,7 @@ pub mod scorch;
 pub mod sheep;
 pub mod trout;
 mod wings;
+pub mod wounds;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::lerp;

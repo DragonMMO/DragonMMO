@@ -9,7 +9,7 @@ use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{PlayerId, TICK};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use flight::{Anatomy, Mind};
-use protocol::combat::{Clinch, Side};
+use protocol::combat::{Bite, Clinch, Side};
 use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
@@ -278,6 +278,67 @@ fn face_to_face_both_bite_and_tear_themselves_free() {
     }
 }
 
+/// From a back, claws do a lot of harm, cost a lot of strength, and end the hold. The other one is hurt and flies on.
+#[test]
+fn a_rake_hurts_a_lot_and_ends_the_hold() {
+    std::thread::scope(|scope| {
+        for (masses, flies) in SIZES.into_iter().flat_map(|masses| [(masses, true), (masses, false)]) {
+            scope.spawn(move || {
+                let mut pair = grabbed(masses, (flies, false));
+                pair.waits(0.5);
+                let (life, strength) = (pair.life(YOU), pair.reserve(ME));
+                let costs = pair.dragon(ME).fight.claws.costs;
+                // Whoever carries it can't use its own claws. One press is enough, and the key for the hold may go up.
+                pair.step(&[(ME, Command::Swipe(true)), (YOU, Command::Swipe(true))]);
+                pair.step(&[(ME, Command::Swipe(false)), (ME, Command::Hunt(false))]);
+                assert!((strength - pair.reserve(ME) - costs).abs() < 0.02, "{masses:?}: it costs {}", strength - pair.reserve(ME));
+                let mut ticks = 0;
+                while pair.clinch(ME).is_some() {
+                    pair.step(&[]);
+                    assert!(pair.dragon(YOU).fight.claws.bite == Bite::Rest, "{masses:?}: it can't reach its own back");
+                    ticks += 1;
+                    assert!(ticks < 90, "{masses:?}: it never lands");
+                }
+                let harm = life - pair.life(YOU);
+                let what = format!("{masses:.0?} kg, in the air {flies}");
+                println!("{what}: harm {harm:.2} after {:.2} s", f64::from(ticks) * TICK);
+                let blow = pair.dragon(YOU).fight.blow.expect("it landed");
+                assert!(blow.scratch.is_some_and(|scratch| scratch.both) && blow.by == pair.dragon(ME).id, "{what}: {blow:?}");
+                assert!(harm > 0.12 && (masses != [ADULT; 2] || (0.3..0.4).contains(&harm)), "{what}: {harm}");
+                let near = pair.apart();
+                pair.waits(1.0);
+                assert!(pair.clinch(ME).is_none() && pair.clinch(YOU).is_none() && pair.life(ME) == 1.0, "{what}");
+                assert!(pair.apart() > near + 1.0, "{what}: it gets away, from {near:.1} to {:.1} m", pair.apart());
+            });
+        }
+    });
+}
+
+/// Whoever waits too long has no strength left for it, and whoever is thrown off before the claws come down has lost it.
+#[test]
+fn a_rake_can_come_too_late() {
+    let mut pair = grabbed([ADULT; 2], (true, false));
+    while pair.clinch(ME).is_some() && pair.reserve(ME) >= pair.dragon(ME).fight.claws.costs {
+        pair.step(&[]);
+    }
+    let life = pair.life(YOU);
+    pair.step(&[(ME, Command::Swipe(true))]);
+    while pair.clinch(ME).is_some() {
+        pair.step(&[]);
+        assert!(pair.dragon(ME).fight.claws.bite == Bite::Rest, "it has too little strength");
+    }
+    assert_eq!(pair.life(YOU), life);
+
+    let mut pair = grabbed([ADULT; 2], (true, false));
+    while pair.reserve(ME) > pair.dragon(ME).fight.claws.costs + 0.03 {
+        pair.step(&[]);
+    }
+    let life = pair.life(YOU);
+    pair.step(&[(ME, Command::Swipe(true)), (YOU, Command::Snap(Vec3::X))]);
+    pair.waits(1.5);
+    assert!(pair.clinch(ME).is_none() && pair.life(YOU) == life, "it is thrown off: {:?}", pair.clinch(ME));
+}
+
 #[test]
 fn letting_go_of_the_key_lets_go_of_the_other_one() {
     for way in WAYS {
@@ -345,6 +406,7 @@ fn a_hold_can_be_saved() {
                 for tick in 0..240 {
                     let orders = match tick {
                         10 => vec![(ME, Command::Bite(true)), (YOU, Command::Snap(Vec3::X))],
+                        90 => vec![(ME, Command::Swipe(true))],
                         150 => vec![(ME, Command::Hunt(false))],
                         _ => vec![],
                     };

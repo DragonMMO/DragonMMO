@@ -240,6 +240,7 @@ mod tests {
         let keys = Keys::new(&defs);
         assert_eq!(keys.key_of(AbilityName::Bite), Some("LMB"));
         assert_eq!(keys.key_of(AbilityName::Dodge), Some("Q"));
+        assert_eq!(keys.key_of(AbilityName::Claws), Some("2"));
         (defs.hotbar_slots[0].holds, defs.hotbar_slots[6].holds) = (None, Some(AbilityName::Bite));
         let keys = Keys::new(&defs);
         assert_eq!(keys.key_of(AbilityName::Bite), Some("3"));
