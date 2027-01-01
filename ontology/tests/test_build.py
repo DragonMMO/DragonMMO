@@ -302,6 +302,15 @@ GAME = {
     "a dragon that sinks before it begins to": Case(
         lambda c: c.set("TheFlightFeel", sagsFully=99.0), "begins to sink before it sinks fully", "FlightSpeedsRule"
     ),
+    "a dragon that is slow before it gets ready to land": Case(
+        lambda c: c.set("TheFlightFeel", slowsFully=9.5), "gets ready to land before it is slow", "FlightFadesRule"
+    ),
+    "a dragon that flies a curve before it begins to": Case(
+        lambda c: c.set("TheFlightFeel", curvesFully=2.0), "begins before it is complete", "FlightFadesRule"
+    ),
+    "a dragon that flies off before it begins to": Case(
+        lambda c: c.set("TheSteering", fliesOffFully=4.0), "each number with From is less than the one with Fully", "SteeringFadesRule"
+    ),
     "a reason that belongs to something else": Case(
         lambda c: c.append(
             "crates/client/src/hints.rs", "// fixed: a colour\n#[allow(dead_code)] const A: f32 = 9.9;\nfn b() -> f32 {\n    8.8\n}"

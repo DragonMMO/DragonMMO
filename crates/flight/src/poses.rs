@@ -1,7 +1,7 @@
 //! Key poses: what a dragon looks like at the moments that matter, such as the lowest point of a
 //! wingbeat or a steep dive. They come from the ontology, and everything between them is blended. See [`crate::soar`].
 
-use defs::{Definitions, Dodging, FlightFeel, PoseName, WingPose};
+use defs::{Definitions, Dodging, FlightFeel, PoseName, Stamina, Steering, WingPose};
 use dragon_core::{lerp, smoothstep};
 
 /// How a flying dragon holds its wings and its body. All angles are in degrees.
@@ -146,6 +146,8 @@ pub struct Poses {
     pub young: Manner,
     /// What the keys mean, and how hard it goes for that.
     pub feel: FlightFeel,
+    pub steering: Steering,
+    pub stamina: Stamina,
     pub dodging: Dodging,
 }
 
@@ -189,8 +191,15 @@ impl Poses {
                 rolls: youth.rolls_faster,
             },
             feel: defs.flight_feel,
+            steering: defs.steering,
+            stamina: defs.stamina,
             dodging: defs.dodging,
         }
+    }
+
+    /// Seconds that its strength lasts at full power, and that it needs to come back at rest.
+    pub(crate) fn lasts(&self) -> [f32; 2] {
+        [self.stamina.strength_lasts, self.stamina.strength_returns]
     }
 
     /// How a dragon moves that has this share of the length of an adult. A hatchling has about half of it.

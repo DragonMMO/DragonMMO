@@ -31,6 +31,7 @@ GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "cra
 CONVERTED = (
     "crates/sim/src/",
     "crates/flight/src/helm.rs",
+    "crates/flight/src/soar.rs",
     "crates/flight/src/strike.rs",
     "crates/client/src/abilities.rs",
     "crates/client/src/arrow.rs",
