@@ -60,7 +60,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let last = vec2i(g.size) - 1;
     var sum = vec3f(0.0);
     var weight = 0.0;
-    // The same with a wider filter.
+    // The same with a wider filter, for what has no past. It is as wide as drawn pixels are apart, or they would show as
+    // blocks.
     var soft = vec3f(0.0);
     var soft_weight = 0.0;
     var mean = vec3f(0.0);
@@ -74,11 +75,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         for (var x = -1; x <= 1; x++) {
             let q = clamp(middle + vec2i(x, y), vec2i(0), last);
             let c = split(calm(max(textureLoad(current, q, 0).rgb, vec3f(0.0))));
-            let d = (vec2f(q) + 0.5 - g.jitter - at) / max(ratio, vec2f(0.5));
+            let apart = vec2f(q) + 0.5 - g.jitter - at;
+            let d = apart / max(ratio, vec2f(0.5));
             let w = exp(-2.1 * dot(d, d));
             sum += c * w;
             weight += w;
-            let wide = exp(-0.75 * dot(d, d));
+            let wide = exp(-0.75 * dot(apart, apart));
             soft += c * wide;
             soft_weight += wide;
             most = max(most, w);
