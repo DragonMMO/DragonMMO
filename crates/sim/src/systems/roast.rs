@@ -10,6 +10,7 @@ use crate::body::Body;
 use crate::breath::Jet;
 use crate::carcass::{Loose, tossed};
 use crate::components::{BreathReserve, Burning, Clock, Fireballs, Handling, SheepIs, Stand, Toasted};
+use crate::splash::around;
 use crate::{Id, Land};
 
 pub(crate) fn run(
@@ -18,15 +19,15 @@ pub(crate) fn run(
     dragons: Query<(&Id, &Body, &BreathReserve, &Jet)>,
     mut sheep: Query<(&SheepIs, &Stand, &mut Handling, &mut Toasted)>,
 ) {
-    let mut fires: Vec<_> = dragons.iter().filter(|(.., jet)| !jet.drops.is_empty()).collect();
-    fires.sort_by_key(|(id, ..)| id.0);
+    let mut fires: Vec<_> = dragons.iter().filter_map(|fire| Some((fire, around(&fire.3.drops)?))).collect();
+    fires.sort_by_key(|((id, ..), _)| id.0);
     sheep.par_iter_mut().for_each(|(is, stand, mut handling, mut toasted)| {
         let (middle, size) = (stand.middle(is.kind, &handling), size(is.kind));
         for blast in &balls.blasts {
             tossed(blast, is, stand, &mut handling, &mut toasted);
         }
         let mut heat = 0.0;
-        for (id, body, breath, jet) in &fires {
+        for ((id, body, breath, jet), [low, high]) in &fires {
             let reach = f64::from(0.45 * size + 0.75 * body.anatomy.growth); // fixed: how thick a sheep and the flames are
             // fixed: metres, farther than any breath
             if middle.distance(body.dragon.position) > 160.0 {
@@ -35,6 +36,9 @@ pub(crate) fn run(
             if handling.held() == Some((id.0, Limb::Jaws)) {
                 // Between its own teeth, behind where the jet begins.
                 heat += rules.jaws_heat * smoothstep(fire.opens_at, 1.0, breath.flame.length());
+                continue;
+            }
+            if middle.cmplt(*low - reach).any() || middle.cmpgt(*high + reach).any() {
                 continue;
             }
             let near = jet.drops.iter().filter(|drop| drop.at.distance_squared(middle) < reach * reach);

@@ -22,7 +22,7 @@ use crate::eye::{Eye, Followed};
 use crate::game::{self, Game};
 use crate::keys::{Held, Keys};
 use crate::sound::Audio;
-use crate::{DRAWN, View, behind, orders};
+use crate::{DRAWN, Scene, View, behind, orders};
 
 const HELP: &[&str] = &[
     "Click\tlook around with the mouse, Esc to stop",
@@ -71,7 +71,7 @@ impl Crowd {
     }
 
     fn say(&mut self, wish: &Wish, now: Option<&Snapshot>) {
-        orders(wish.land, now, self.tick, wish.count, false).into_iter().for_each(|order| self.game.link.send(order));
+        orders(wish.land, now, self.tick, wish.count, Scene::Forest).into_iter().for_each(|order| self.game.link.send(order));
     }
 
     /// Lets time pass, one tick after the other, because everybody says something new for each.

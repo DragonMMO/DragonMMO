@@ -33,6 +33,8 @@ struct Flap {
 #[derive(Clone, Debug)]
 pub struct Hide {
     pub pieces: Vec<Piece>,
+    /// A ball around each piece: its middle and how far it reaches.
+    balls: Vec<(Vec3A, f32)>,
     flaps: Vec<Flap>,
     places: Places,
     low: Vec3A,
@@ -75,7 +77,10 @@ impl Hide {
         let mut reach = |at: Vec3A, wide: f32| (low, high) = (low.min(at - wide), high.max(at + wide));
         pieces.iter().for_each(|piece| piece.ends.iter().for_each(|end| reach(*end, piece.radius)));
         flaps.iter().for_each(|flap| reach(flap.front + flap.chord * flap.depth, flap.half));
-        Self { pieces, flaps, places, low, high }
+        // A little more than that, because numbers are rounded.
+        let ball = |Piece { ends: [a, b], radius, .. }: &Piece| ((*a + *b) * 0.5, (a.distance(*b) * 0.5 + radius) * 1.001 + 0.001);
+        let balls = pieces.iter().map(ball).collect();
+        Self { pieces, balls, flaps, places, low, high }
     }
 
     /// Whether something so wide is anywhere near on its way.
@@ -97,7 +102,12 @@ impl Hide {
                 best = Some((far, hit));
             }
         };
-        for (i, piece) in self.pieces.iter().enumerate() {
+        let (middle, room) = ((from + to) * 0.5, long * 0.5 + wide);
+        for (i, (piece, ball)) in self.pieces.iter().zip(&self.balls).enumerate() {
+            // Most are far away from it, and this is much quicker.
+            if middle.distance_squared(ball.0) > (ball.1 + room).powi(2) {
+                continue;
+            }
             let (on, there) = closest(way, piece.ends);
             let gap = on.distance(there);
             if gap < piece.radius + wide {

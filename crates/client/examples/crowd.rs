@@ -7,8 +7,9 @@
 //! several of each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes
 //! pictures. `server` leaves out everything that needs a graphics card. The picture is the one of the player at the
 //! back, and `behind` shows all dragons instead. With `fireballs`, all of them throw those as fast as they can and don't
-//! breathe. Without words, 1, 64 and 128 dragons fly on High. Each run takes
-//! half a minute. Let nothing else run meanwhile.
+//! breathe. With `brawl`, they don't fly. All stand on a meadow, go for the nearest other one with teeth and claws, and
+//! then breathe fire at it. Without words, 1, 64 and 128 dragons fly on High. Each run takes half a minute. Let nothing
+//! else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
 
@@ -73,11 +74,34 @@ const ABOVE: [f64; 2] = [42.0, 5.0];
 const ROWS: usize = 240;
 const DRAWN: usize = 300;
 const FIRE: usize = 480;
-const PHASES: [(&str, Range<usize>); 3] = [("all fly", 360..FIRE), ("all breathe", FIRE + 30..900), ("forest burns", 930..1200)];
+const PHASES: [Range<usize>; 3] = [360..FIRE, FIRE + 30..900, 930..1200];
 const TICKS: usize = 1200;
 
 /// The way of the whole crowd is north.
 const NORTH: DVec3 = DVec3::NEG_Z;
+
+/// What all of them do.
+#[derive(Clone, Copy, PartialEq)]
+enum Scene {
+    /// They breathe fire into a forest.
+    Forest,
+    /// They throw balls of fire into it instead.
+    Fireballs,
+    /// They fight each other on the ground.
+    Brawl,
+}
+
+impl Scene {
+    fn phases(self) -> [&'static str; PHASES.len()] {
+        match self {
+            Scene::Forest | Scene::Fireballs => ["all fly", "all breathe", "forest burns"],
+            Scene::Brawl => ["all fight", "with fire", "after that"],
+        }
+    }
+}
+
+/// Metres to the next one on the meadow.
+const CLOSE: f64 = 17.0;
 
 fn order(player: usize, command: Command) -> Order {
     Order { player: PlayerId(player as _), command }
@@ -112,8 +136,56 @@ fn top(land: &Land, x: f64, z: f64) -> f64 {
     land.trunks.top(p, 12.0).map_or(ground, |tree| tree.max(ground))
 }
 
-/// What all players send in a tick. `balls` says whether they throw balls of fire, and don't breathe.
-fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, balls: bool) -> Vec<Order> {
+/// The place of a player on the meadow. They stand in a spiral, so the first one is in the middle of it all.
+fn stand(land: &Land, player: usize) -> DVec3 {
+    let [x, _, z] = land.island.place("meadow").expect("a meadow on the island").to_array();
+    let (turn, far) = ((player - 1) as f64 * 2.399_963, CLOSE * 0.56 * ((player - 1) as f64).sqrt());
+    let (x, z) = (x + turn.cos() * far, z + turn.sin() * far);
+    DVec3::new(x, f64::from(land.island.height(x, z)) + 3.0, z)
+}
+
+/// What all players send in a tick of a fight on the ground.
+fn fights(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize) -> Vec<Order> {
+    let mut all = Vec::new();
+    for player in 1..=count {
+        let mut say = |command| all.push(order(player, command));
+        let place = stand(land, player);
+        if tick == 0 {
+            say(Command::Join);
+        }
+        if tick == ROWS {
+            say(Command::Move(place));
+            say(Command::Bite(true));
+        }
+        if tick == FIRE || tick == PHASES[1].end {
+            say(Command::Breathe(tick == FIRE));
+        }
+        let Some((now, me)) = now.and_then(|now| Some((now, now.of(PlayerId(player as _))?))) else { continue };
+        if tick <= ROWS {
+            continue;
+        }
+        let at = me.pose.position;
+        // Who lost comes back at the nest, and has to get here again.
+        if (at - place).length() > 120.0 {
+            say(Command::Move(place));
+        }
+        say(Command::Swipe((tick + player * 7) % 90 < 45));
+        let others = now.dragons.iter().filter(|other| other.id != me.id).map(|other| other.pose.position - at);
+        let Some(way) = others.min_by(|a, b| a.length().total_cmp(&b.length())) else { continue };
+        let aim = way.as_vec3().normalize_or(Vec3::NEG_Z);
+        // Closer than this they would only push.
+        let walk = if way.length() > 9.0 { aim.with_y(0.0).normalize_or_zero() } else { Vec3::ZERO };
+        say(Command::Steer(Steer { aim, walk, ahead: 1.0, up: 0.0, burst: false }));
+    }
+    all
+}
+
+/// What all players send in a tick.
+fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, scene: Scene) -> Vec<Order> {
+    if scene == Scene::Brawl {
+        return fights(land, now, tick, count);
+    }
+    let balls = scene == Scene::Fireballs;
     let mut all = Vec::new();
     for player in 1..=count {
         let [right, ahead] = slot(player, count);
@@ -165,7 +237,7 @@ struct Table(Vec<(String, [Vec<f64>; PHASES.len()])>);
 
 impl Table {
     fn add(&mut self, tick: usize, name: &str, number: f64) {
-        let Some(phase) = PHASES.iter().position(|(_, ticks)| ticks.contains(&tick)) else { return };
+        let Some(phase) = PHASES.iter().position(|ticks| ticks.contains(&tick)) else { return };
         let row = self.0.iter().position(|row| row.0 == name).unwrap_or_else(|| {
             self.0.push((name.into(), Default::default()));
             self.0.len() - 1
@@ -180,9 +252,9 @@ impl Table {
         now
     }
 
-    fn print(&mut self, title: &str) {
+    fn print(&mut self, title: &str, scene: Scene) {
         print!("\n{title:26}");
-        PHASES.iter().for_each(|(name, _)| print!("{name:>22}"));
+        scene.phases().iter().for_each(|name| print!("{name:>22}"));
         println!();
         for (name, phases) in &mut self.0 {
             print!("  {name:24}");
@@ -197,7 +269,7 @@ impl Table {
 }
 
 /// Runs only the simulation, as a server would, and gives all that the players sent.
-fn serve(land: &Land, count: usize, balls: bool) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
+fn serve(land: &Land, count: usize, scene: Scene) -> Result<Vec<Vec<Order>>, Box<dyn Error>> {
     let data = Path::new("assets/data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     let numbers = Definitions::read(data)?;
@@ -209,7 +281,7 @@ fn serve(land: &Land, count: usize, balls: bool) -> Result<Vec<Vec<Order>>, Box<
     let mut now: Option<Snapshot> = None;
     let (mut fly, mut breathe, mut close) = (usize::MAX, usize::MAX, usize::MAX);
     for tick in 0..TICKS {
-        let all = orders(land, now.as_ref(), tick, count, balls);
+        let all = orders(land, now.as_ref(), tick, count, scene);
         let start = Instant::now();
         simulation.step(&all);
         let next = table.took(tick, "tick, ms", start);
@@ -225,23 +297,27 @@ fn serve(land: &Land, count: usize, balls: bool) -> Result<Vec<Vec<Order>>, Box<
         table.add(tick, "drops of fire", snapshot.dragons.iter().map(|dragon| jets.of(dragon.id).len()).sum::<usize>() as f64);
         table.add(tick, "balls of fire in the air", snapshot.balls.len() as f64);
         table.add(tick, "trees that burned", burns.trees().0.len() as f64);
-        if tick >= PHASES[0].1.start {
+        if tick >= PHASES[0].start {
             fly = fly.min(snapshot.dragons.iter().filter(|dragon| dragon.pose.mode == Mode::Air).count());
             let near = |(dragon, player): &(&protocol::Dragon, usize)| {
                 let [right, ahead] = slot(*player, count);
-                let off = dragon.pose.position - DVec3::new(START[0] + right, 0.0, START[1] - ahead - way(tick));
+                let place = match scene {
+                    Scene::Brawl => stand(land, *player),
+                    _ => DVec3::new(START[0] + right, 0.0, START[1] - ahead - way(tick)),
+                };
+                let off = dragon.pose.position - place;
                 off.x.hypot(off.z) < 50.0
             };
             close = close.min(snapshot.dragons.iter().zip(1..).filter(near).count());
         }
-        if PHASES[1].1.contains(&tick) {
+        if PHASES[1].contains(&tick) {
             breathe = breathe.min(snapshot.dragons.iter().filter(|dragon| dragon.breath.length() >= spray.opens_at).count());
         }
         now = Some(snapshot);
         sent.push(all);
     }
-    println!("\n{count} flying: at least {fly} in the air, {breathe} breathing, and {close} within 50 m of their places");
-    table.print("Server");
+    println!("\n{count} dragons: at least {fly} in the air, {breathe} breathing, and {close} within 50 m of their places");
+    table.print("Server", scene);
     Ok(sent)
 }
 
@@ -256,6 +332,7 @@ enum View {
 
 struct Show<'a> {
     assets: &'a Path,
+    scene: Scene,
     count: usize,
     quality: Quality,
     view: View,
@@ -336,9 +413,9 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     }
     let view = if show.view == View::All { "seen from behind all" } else { "seen by the player at the back" };
     println!("\n{} dragons, {:?} at 1920x1080 on {}, {view}", show.count, show.quality, renderer.card());
-    table.print("Processor, ms");
-    passes.print("Card, ms");
-    room.print("Room in the renderer");
+    table.print("Processor, ms", show.scene);
+    passes.print("Card, ms", show.scene);
+    room.print("Room in the renderer", show.scene);
     Ok(())
 }
 
@@ -352,7 +429,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
-    let (mut view, mut balls) = (View::Player, false);
+    let (mut view, mut scene) = (View::Player, Scene::Forest);
     for word in std::env::args().skip(1) {
         match word.as_str() {
             "low" => qualities.push(Quality::Low),
@@ -361,7 +438,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             "server" => draws = false,
             "window" => shows = true,
             "behind" => view = View::All,
-            "fireballs" => balls = true,
+            "fireballs" => scene = Scene::Fireballs,
+            "brawl" => scene = Scene::Brawl,
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("threads", threads)) => {
@@ -388,9 +466,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     println!("Each phase has the usual number, and the one of the slowest twentieth.");
     for count in counts {
-        let sent = serve(&land, count, balls)?;
+        let sent = serve(&land, count, scene)?;
         for &quality in qualities.iter().filter(|_| draws) {
-            play(&Show { assets: Path::new("assets"), count, quality, view, folder: folder.as_deref() }, &sent)?;
+            play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref() }, &sent)?;
         }
     }
     Ok(())
