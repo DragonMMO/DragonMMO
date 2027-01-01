@@ -201,6 +201,8 @@ pub(crate) struct Burning {
     free: Vec<usize>,
     /// What is known about trees, and the place of each one.
     known: BTreeMap<u32, (usize, Tree)>,
+    /// Kind and luck of the trees that caught fire since someone asked for them.
+    fresh: Vec<[u16; 2]>,
     trees_changed: Option<Stamp>,
     page_list: wgpu::Buffer,
     page_count: u32,
@@ -245,6 +247,7 @@ impl Burning {
             turn: 0,
             free: (0..SHELF * SHELF).rev().collect(),
             known: BTreeMap::new(),
+            fresh: Vec::new(),
             trees_changed: None,
             page_list: gpu.buffer("flame pages", MOST_PAGES as u64 * 16, B::STORAGE),
             page_count: 0,
@@ -275,8 +278,9 @@ impl Burning {
         self.box_count > 0
     }
 
-    pub fn has_trees(&self) -> bool {
-        !self.known.is_empty()
+    /// Kind and luck of the trees that caught fire since the last time.
+    pub fn fresh(&mut self) -> impl Iterator<Item = [u16; 2]> + '_ {
+        self.fresh.drain(..)
     }
 
     /// Pages of land with flames, and boxes of flames and smoke: how many are in the picture, and how many are drawn.
@@ -539,6 +543,9 @@ impl Burning {
                 unused: [0.0; 2],
             };
             gpu.write_at(&self.trees, (place * size_of::<Burnt>()) as u64, &[burnt]);
+            if old.is_none() {
+                self.fresh.push([object.kind, object.luck]);
+            }
             if old.is_none()
                 && let Some(at) = crowds.place(*number)
             {

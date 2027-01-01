@@ -111,6 +111,8 @@ pub struct Library {
     pub faces: [Texture; 2],
     /// Name of the files, the finest mesh and the batch of each tree that has pictures.
     pub portraits: Vec<Portrait>,
+    /// For each kind, up to which luck each of its variants goes, and its place in `portraits` if it has one.
+    looks: Vec<Vec<(u32, Option<usize>)>>,
     /// Height of the middle, and radius, of a ball around each kind.
     pub balls: Vec<[f32; 2]>,
 }
@@ -177,6 +179,7 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
     let (mut kinds, mut variants, mut batches) = (Vec::new(), Vec::new(), Vec::new());
     let mut materials = Vec::new();
     let mut portraits = Vec::new();
+    let mut looks = Vec::new();
     let mut far = Vec::new();
     for (model, &(name, sort, _)) in ready.iter().zip(&jobs) {
         let first_material = materials.len() as u32;
@@ -207,7 +210,9 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
             shadow: u32::from(sort.is_some() || name.ends_with("fern") || name.ends_with("reeds")),
             unused: [0; 3],
         });
+        let mut own = Vec::new();
         for (number, (limit, levels)) in model.variants.iter().enumerate() {
+            own.push((*limit, is_tree(sort).then_some(portraits.len())));
             let first = batches.len() as u32;
             variants.push(Variant { limit: *limit, first, levels: levels.len() as u32, far: NONE });
             if is_tree(sort) {
@@ -271,6 +276,7 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
                 }));
             }
         }
+        looks.push(own);
     }
     let batch_count = batches.len();
     for (portrait, (variant, batch)) in portraits.iter_mut().zip(far) {
@@ -307,8 +313,17 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
         batch_count,
         faces,
         portraits,
+        looks,
         balls: kinds.iter().map(|kind| [kind.middle, kind.radius]).collect(),
     })
+}
+
+impl Library {
+    /// The place in `portraits` of a tree of this kind and luck, as `cull.wgsl` picks it.
+    pub fn portrait(&self, kind: u16, luck: u16) -> Option<usize> {
+        let looks = self.looks.get(usize::from(kind))?;
+        looks.iter().find(|(limit, _)| u32::from(luck) < *limit).or(looks.last())?.1
+    }
 }
 
 fn is_tree(sort: Option<Sort>) -> bool {

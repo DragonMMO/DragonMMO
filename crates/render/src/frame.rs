@@ -1441,7 +1441,8 @@ impl Renderer {
         }
         self.timers.mark(steps.encoder(), "sky");
         self.burning.burn(steps, &programs.burn);
-        if self.burning.has_trees() {
+        self.bare.want(self.burning.fresh().filter_map(|[kind, luck]| self.library.portrait(kind, luck)));
+        if self.bare.waits() {
             let lists: [&dyn Bound; 2] = [&self.crowds.objects, &self.visible];
             self.bare.take(gpu, steps.encoder(), &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
         }
