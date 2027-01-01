@@ -123,7 +123,7 @@ So a full server holds 60 frames per second on this computer, with time to spare
 | Medium | 14.5 and 15.3 | 15.5 and 18.8 | 17.5 and 20.8 | 16.9 and 19.8 |
 | Low | 11.9 and 12.6 | 14.3 and 16.3 | 14.3 and 15.4 | 14.5 and 19.0 |
 
-So Low holds 60 in nearly all frames, Medium about 55 to 60, and High falls to 50 when 128 dragons burn everything around one player. This is calculated. Nobody has measured it on such a card yet.
+So a usual frame holds 60 on Low everywhere, 57 on Medium and 50 on High while everything around the player burns. In the slowest twentieth, that is 53 on Low in the fight, 48 on Medium and 42 on High. This is calculated. Nobody has measured it on such a card yet.
 
 - **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 1.0 ms, and 1.6 ms in the slowest twentieth. In the fight they fill the picture, and take 2.7 and 3.3 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
