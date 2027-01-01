@@ -12,6 +12,9 @@ pub struct Definitions {
     pub biting: Biting,
     /// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
     pub carcass: Carcass,
+    /// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the
+    /// body moves then is in crates/flight/src/rake.rs.
+    pub clawing: Clawing,
     /// What it costs to fly into something.
     pub crash_harm: CrashHarm,
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
@@ -80,7 +83,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "915512c9489b27b7";
+pub const FINGERPRINT: &str = "5c824750eb42831a";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -208,8 +211,8 @@ pub struct Biting {
     /// adult's is 0.42 s, and small ones are quicker. With more of it, bites arrive later, so others are more often
     /// somewhere else by then.
     pub lunges: f32,
-    /// A press counts from this long before the jaws are ready. With more of it, pressing the key too early counts more
-    /// often.
+    /// A press counts from this long before the jaws or the claws are ready. With more of it, pressing the key too
+    /// early counts more often.
     pub presses_early: f32,
 }
 
@@ -243,6 +246,41 @@ pub struct Carcass {
     /// How long one lies there that lived through its fall, before it runs. With more of it, a sheep that was dropped
     /// lies there for longer.
     pub gets_up_seconds: f32,
+}
+
+/// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body
+/// moves then is in crates/flight/src/rake.rs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Clawing {
+    /// What a swipe with one paw takes from someone of the same weight, at a soft place that counts once. With more of
+    /// it, swipes hurt more.
+    pub claw_damage: f32,
+    /// How long after a swipe begins the next one can begin. With more of it, dragons use their claws less often.
+    pub claw_again_seconds: f32,
+    /// How much of its strength a swipe costs. With more of it, dragons can swipe less often before they are tired.
+    pub claw_costs: f32,
+    /// The paw goes to whoever is no farther than this beside where the player looks. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the paw also goes for someone
+    /// who is farther beside where the player looks.
+    pub claw_helps_within: f32,
+    /// Without anyone there, it goes to whoever is no farther than this beside the way that the dragon points. In
+    /// Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it,
+    /// the paw finds someone in front of the dragon more easily, wherever the player looks.
+    pub claw_front_within: f32,
+    /// Whoever is this close to the claws on their way is hurt. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, swipes hit more easily.
+    pub claw_wide: f32,
+    /// What a rake with both paws takes from someone of the same weight on whose back it hangs. With more of it, raking
+    /// a back hurts more.
+    pub rake_damage: f32,
+    /// How much of its strength it needs for that, and uses up. With more of it, dragons have to rake a back earlier,
+    /// before too little strength is left.
+    pub rake_costs: f32,
+    /// How hard it kicks itself off with that. Whoever only lets go pushes with 0.8. With more of it, dragons get away
+    /// faster after they raked a back.
+    pub rake_leaves: f32,
 }
 
 /// What it costs to fly into something.
@@ -1049,6 +1087,9 @@ pub struct OpponentMind {
     pub hangs_often: f32,
     /// How many of the chances to bite that it sees it takes. With more of it, opponents bite more often.
     pub takes_bites: f32,
+    /// How many of the chances to use its claws it takes. It does that mostly while its jaws rest. With more of it,
+    /// opponents use their claws more often.
+    pub takes_swipes: f32,
     /// How many of the bites that it sees coming it dodges. With more of it, opponents are harder to hit.
     pub dodges_bites: f32,
     /// How near someone who winds up has to be for it to see that as a threat. In Sizes: lengths of the dragon's trunk,
@@ -1066,6 +1107,9 @@ pub struct OpponentMind {
     /// How much of its strength it wants to have for that. With more of it, opponents only grab others while they are
     /// fresh.
     pub grabs_with: f32,
+    /// On a back it uses its claws as soon as less strength than this is left. It has to be more than rakeCosts, or it
+    /// only lets go. With more of it, opponents rake a back earlier, and bite it less before that.
+    pub rakes_below: f32,
     /// With less strength than this it lets go. With more of it, opponents let go of a back earlier.
     pub drops_below: f32,
     /// So low above the ground it lets go in a fast fall. In Sizes: lengths of the dragon's trunk, so the same number
@@ -1678,6 +1722,7 @@ impl Definitions {
         world.insert_resource(self.aiming);
         world.insert_resource(self.biting);
         world.insert_resource(self.carcass);
+        world.insert_resource(self.clawing);
         world.insert_resource(self.crash_harm);
         world.insert_resource(self.diet);
         world.insert_resource(self.dodging);

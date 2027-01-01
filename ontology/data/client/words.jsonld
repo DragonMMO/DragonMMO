@@ -33,6 +33,7 @@
       "keyTapSeconds": 0.25,
       "dodgeWaits": 0.1,
       "biteCallsWithin": 8.0,
+      "clawsCallWithin": 6.0,
       "dodgeCallsWithin": 16.0
     },
     {
@@ -58,6 +59,14 @@
       "caption": "Fireball",
       "abilityHelp": "hold it to charge a ball of fire, and let go to throw it to the ring",
       "painting": 1
+    },
+    {
+      "@id": "dragon:Ability_Claws", "@type": "dragon:Ability",
+      "summary": "Quick and cheap in front, and strong on the back of another dragon.",
+      "ability": "Claws",
+      "caption": "Claws",
+      "abilityHelp": "swipe with your claws, and from the back of a dragon rake it with both and get off",
+      "painting": 2
     },
     {
       "@id": "dragon:Ability_Dodge", "@type": "dragon:Ability",
@@ -112,19 +121,20 @@
     },
     {
       "@id": "dragon:HotbarSlot_Sixth", "@type": "dragon:HotbarSlot",
-      "summary": "It waits for claws and tail.",
+      "summary": "Next to the fireball, because both are for the moment when the jaws rest.",
       "slotKey": "Digit2",
-      "slotLabel": "2"
+      "slotLabel": "2",
+      "holds": "Claws"
     },
     {
       "@id": "dragon:HotbarSlot_Seventh", "@type": "dragon:HotbarSlot",
-      "summary": "It waits for claws and tail.",
+      "summary": "It waits for the tail and others.",
       "slotKey": "Digit3",
       "slotLabel": "3"
     },
     {
       "@id": "dragon:HotbarSlot_Eighth", "@type": "dragon:HotbarSlot",
-      "summary": "It waits for claws and tail.",
+      "summary": "It waits for the tail and others.",
       "slotKey": "Digit4",
       "slotLabel": "4"
     }

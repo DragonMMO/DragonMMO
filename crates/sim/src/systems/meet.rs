@@ -1,20 +1,23 @@
-//! Jaws close, crashes hurt, and nobody stays inside somebody else, but for those who hold each other.
+//! Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else, but for those who hold each other.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, CrashHarm, Dodging, Grappling, Healing};
+use defs::{Biting, Clawing, CrashHarm, Dodging, Grappling, Healing};
 use dragon_core::glam::Vec3A;
 use flight::Mode;
+use flight::anatomy::CHEST;
 
 use crate::Id;
 use crate::body::Body;
-use crate::combat::{Shape, bitten, crashes, harm, keep_apart, soft};
+use crate::combat::{Shape, bitten, clawed, crashes, harm, keep_apart, scratched, soft};
 use crate::components::Fighter;
 use crate::grapple::Grip;
 
+type Everybody<'w, 's, 'a> = Query<'w, 's, (Entity, &'a Id, &'a Grip, &'a mut Body, &'a mut Fighter)>;
+
 pub(crate) fn run(
-    (rules, dodging, crash, healing): (Res<Biting>, Res<Dodging>, Res<CrashHarm>, Res<Healing>),
-    grappling: Res<Grappling>,
-    mut all: Query<(Entity, &Id, &Grip, &mut Body, &mut Fighter)>,
+    (rules, claws, dodging): (Res<Biting>, Res<Clawing>, Res<Dodging>),
+    (crash, healing, grappling): (Res<CrashHarm>, Res<Healing>, Res<Grappling>),
+    mut all: Everybody,
 ) {
     for (.., mut body, mut fighter) in &mut all {
         if fighter.beaten && body.dragon.fight.hurl.holds() {
@@ -57,7 +60,43 @@ pub(crate) fn run(
         let places = dragon.places(anatomy);
         let way = (places.at[target.piece] - Vec3A::from(at)).normalize_or(Vec3A::Y);
         dragon.flinch(anatomy, &places, target.piece, at.into(), way);
-        fighter.struck(id, target.part, at, harm);
+        fighter.struck(id, target.part, at, harm, None);
     }
+    swipes((&claws, &dodging, &healing), &mut all);
     keep_apart(&mut all);
+}
+
+/// Claws of a swipe catch on whoever is there. What a rake does to a back is the business of the system `wrestle`.
+fn swipes((claws, dodging, healing): (&Clawing, &Dodging, &Healing), all: &mut Everybody) {
+    let swipes = {
+        if !all.iter().any(|(.., body, _)| body.dragon.fight.rake.catches(&body.anatomy)) {
+            return;
+        }
+        let mut shapes: Vec<_> =
+            all.iter().map(|(entity, id, _, body, fighter)| Shape::new(dodging, entity, id.0, body, fighter.beaten)).collect();
+        shapes.sort_by_key(|shape| shape.id);
+        let swipes = shapes.iter().filter(|own| own.body.dragon.fight.rake.catches(&own.body.anatomy) && !own.beaten);
+        let swipes = swipes.filter_map(|own| {
+            let grip = all.get(own.entity).ok()?.2;
+            let target = match grip.with().and_then(|with| shapes.iter().find(|shape| shape.id == with)) {
+                Some(other) => clawed(claws, own, std::slice::from_ref(other), true)?,
+                None => clawed(claws, own, &shapes, false)?,
+            };
+            let Body { anatomy, dragon, .. } = own.body;
+            // How the paw goes over the skin.
+            let paw = dragon.legs.feet[dragon.fight.rake.paw()];
+            Some((own.entity, own.id, anatomy.mass, dragon.places(anatomy).turn[CHEST] * Vec3A::from(paw.drift()), target))
+        });
+        swipes.collect::<Vec<_>>()
+    };
+    for (entity, id, mass, way, target) in swipes {
+        if let Ok((.., mut body, mut fighter)) = all.get_mut(entity) {
+            body.dragon.fight.rake.lands();
+            fighter.foe = Some(target.id);
+        }
+        let Ok((.., mut body, mut fighter)) = all.get_mut(target.entity) else { continue };
+        let harm = harm(healing, claws.claw_damage * soft(healing, target.part), mass, body.anatomy.mass);
+        let at = (target.at - body.dragon.position).as_vec3();
+        scratched(&mut body, &mut fighter, id, (target.part, target.piece), (at, way), (harm, false));
+    }
 }

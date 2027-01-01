@@ -7,22 +7,26 @@
 //! its jaws move, and the other one can't bite back. Face to face both have hold of each other, and bite as always. In
 //! the air they fall together until somebody lets go, or until there is no air left below them.
 //!
+//! Whoever hangs on a back can also rake it with both front paws. That hurts a lot and kicks it off, so it ends the hold.
+//! It needs a good part of its strength for that, and has to do it before too little is left.
+//!
 //! Whoever is held throws itself aside to get free, with the key for that. From behind that costs whoever holds it a part
 //! of its strength, and face to face it tears a part of the hold. How the bodies move is the business of
 //! [`flight::grapple`]. The system `clinch` lets them take hold and let go, and `wrestle` moves them.
 
 use bevy_ecs::prelude::*;
-use defs::Grappling;
+use defs::{Clawing, Grappling, Healing};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
+use flight::anatomy::{CHEST, ROOT};
 use flight::grapple::{Knot, One, Side};
 use flight::pilot::unit;
-use flight::{Anatomy, Dragon, Goal, Limb, Mark, Mode, Style};
+use flight::{Anatomy, Dragon, Goal, Limb, Mark, Mode, Part, Style};
 use protocol::combat::Clinch;
 use serde::{Deserialize, Serialize};
 
 use crate::body::Body;
-use crate::combat::Shape;
+use crate::combat::{Shape, harm, scratched, soft};
 use crate::components::{Fighter, Hunt, Intent};
 use crate::place::Place;
 use crate::{Id, Land};
@@ -35,6 +39,10 @@ const LOW: f32 = 2.6; // fixed: how high two bodies are that stand up against ea
 pub(crate) const STRETCHES: f32 = 2.4; // fixed: only a look, and it does nothing else
 /// Parts of a neck and of a chest that jaws go for in turn, and where on them, from their lower end to the upper one.
 const BITES: [(usize, f32); 4] = [(5, 0.75), (7, 0.35), (3, 0.9), (5, 0.35)]; // fixed: follows from the shape of the model
+/// Where a rake with both paws hurts, in the model at rest: between the wings.
+const WITHERS: Vec3A = Vec3A::new(0.0, 2.50, -0.45); // fixed: follows from the shape of the model
+/// How hard the one below is thrown around by that, as a spin in its pace.
+const BUCKS: f32 = 1.5; // fixed: it only has to look right, because it comes back by itself
 
 /// Whom a dragon holds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -279,4 +287,34 @@ pub(crate) fn part(rules: &Grappling, own: &mut Wrestler, other: &mut Wrestler, 
     }
     other.grip.held = None;
     other.grip.spared = rules.grab_spares_seconds;
+}
+
+// fixed: which way both go, which only has to look right. How hard is in the ontology
+/// Whoever hangs on a back tears that open with both front paws, and kicks itself off.
+pub(crate) fn rake((rules, claws, healing): (&Grappling, &Clawing, &Healing), own: &mut Wrestler, other: &mut Wrestler) {
+    let turn = other.body.dragon.turn;
+    let harm = harm(healing, claws.rake_damage * soft(healing, Part::Body), own.body.anatomy.mass, other.body.anatomy.mass);
+    let Body { anatomy, dragon, .. } = &*other.body;
+    let withers = (WITHERS - ROOT) * anatomy.size - anatomy.hinges[CHEST].at;
+    let at = dragon.places(anatomy).point(CHEST, withers);
+    let along = Vec3A::from(turn * Vec3::new(0.0, -0.25, 1.0));
+    scratched(other.body, other.fighter, own.id, (Part::Body, CHEST), (at.into(), along), (harm, true));
+    let Body { anatomy, dragon, .. } = &mut *other.body;
+    // Its front goes down under the kick, and it rolls away from there.
+    let side = if own.id.0.is_multiple_of(2) { 1.0 } else { -1.0 };
+    dragon.bucks((turn * Vec3::new(-0.8, 0.0, 0.7 * side)) * (BUCKS / anatomy.pace));
+    // Nobody stays quiet when that happens.
+    other.fighter.calls += 1;
+    other.grip.held = None;
+    other.grip.spared = rules.grab_spares_seconds;
+
+    let way = turn * Vec3::new(0.25 * side, 0.9, 0.75);
+    let Body { anatomy, dragon, .. } = &mut *own.body;
+    dragon.fight.rake.lands();
+    dragon.kicks_off(anatomy, way, claws.rake_leaves);
+    own.grip.hold = None;
+    own.grip.waits = rules.grab_rests_seconds;
+    // The same press doesn't take hold again.
+    (own.hunt.prey, own.hunt.aim, own.hunt.away) = (None, None, None);
+    own.hunt.spent = true;
 }

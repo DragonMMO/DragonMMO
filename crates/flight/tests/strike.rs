@@ -4,7 +4,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, CHEST, HATCHLING, SKULL, TAIL};
 use flight::pilot::unit;
 use flight::strike::REACHES;
-use flight::{Anatomy, Around, Dragon, Floor, Intent, Mark, Mode, Poses, Steer, Throw};
+use flight::{Anatomy, Around, Dragon, Floor, Intent, Mark, Mode, Poses, Steer, Swipe, Throw};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
 const DT: f32 = 1.0 / 60.0;
@@ -315,4 +315,86 @@ fn jaws_do_one_thing_at_a_time() {
     trial.dragon.mode = Mode::Water;
     trial.dragon.fights(&trial.biting, &trial.poses.dodging, &trial.anatomy, &Intent { hurl: throw(NORTH), ..both });
     assert!(!trial.dragon.fight.hurl.holds() && trial.dragon.fight.hurl.grown() == 0.0);
+}
+
+/// Claws that cost a tenth of its strength each time.
+fn swipe(mark: Option<Mark>) -> Option<Swipe> {
+    Some(Swipe { again: 1.0, costs: 0.1, mark })
+}
+
+/// Claws go through whoever is in reach, the paws take turns, and nothing about that is a jerk or changes the way it goes.
+#[test]
+fn a_swipe_goes_through_its_mark() {
+    for share in SHARES {
+        for (high, off) in [
+            (Some(200.0), Vec3::new(0.0, 0.0, -1.7)),
+            (Some(200.0), Vec3::new(0.8, 0.3, -1.4)),
+            (Some(200.0), Vec3::new(-0.8, -0.5, -1.4)),
+            (None, Vec3::new(0.0, -0.4, -1.7)),
+        ] {
+            let mut calm = Trial::new(share, high);
+            let mut trial = Trial::new(share, high);
+            let (size, reserve) = (trial.anatomy.size, trial.dragon.reserve);
+            let mut paws = Vec::new();
+            for _ in 0..2 {
+                let mut nearest = f32::MAX;
+                let mut caught = 0;
+                for tick in 0..(4.0 * trial.anatomy.pace / DT) as usize {
+                    let there = |dragon: &Dragon, anatomy: &Anatomy| dragon.throat(anatomy) + (off * size).as_dvec3();
+                    let mark = Mark { at: there(&trial.dragon, &trial.anatomy), velocity: trial.dragon.velocity };
+                    trial.tick(&Intent { swipe: swipe(Some(mark)).filter(|_| tick < 3), aim: off, ..Default::default() });
+                    calm.tick(&Intent { aim: off, ..Default::default() });
+                    if trial.dragon.fight.rake.catches(&trial.anatomy) {
+                        let paw = trial.dragon.legs.feet[trial.dragon.fight.rake.paw()].at;
+                        nearest = nearest.min((paw - there(&trial.dragon, &trial.anatomy)).as_vec3().length() / size);
+                        caught += 1;
+                    }
+                }
+                paws.push(trial.dragon.fight.rake.paw());
+                assert!(caught >= 2 && nearest < 0.75, "{share} of an adult misses {off} by {nearest:.2} sizes in {caught} ticks");
+                println!("{share:.2} to {off}: {nearest:.2} sizes away for {caught} ticks, joints {:.1}", trial.quick);
+            }
+            assert!(paws[0] != paws[1], "the paws take turns");
+            assert!(trial.quick < 9.0, "{}", trial.quick);
+            assert!(!trial.dragon.fight.rake.winds(&trial.anatomy) && trial.dragon.fight.rake.ready(1.0) == 1.0);
+            let off = (trial.dragon.position - calm.dragon.position).length() as f32 / size;
+            println!("{share:.2}: {off:.3} sizes off its way");
+            assert!(off < 0.35, "a swipe moves it by {off} sizes");
+            assert!(reserve <= 1.0 && trial.dragon.reserve < calm.dragon.reserve, "it costs strength");
+        }
+    }
+}
+
+/// It takes strength to strike, and without enough of it nothing happens. Claws and jaws take turns.
+#[test]
+fn claws_need_strength_and_take_turns_with_jaws() {
+    let mut trial = Trial::new(1.0, Some(200.0));
+    trial.dragon.reserve = 0.0;
+    trial.tick(&Intent { swipe: swipe(None), aim: NORTH, ..Default::default() });
+    assert!(!trial.dragon.fight.rake.winds(&trial.anatomy) && trial.dragon.fight.rake.count() == 0);
+    trial.dragon.reserve = 1.0;
+    let mut before = trial.dragon.fight.bites();
+    let (mut bites, from) = (0, trial.dragon.fight.rake.count());
+    for _ in 0..60 * 10 {
+        trial.tick(&Intent { bite: true, again: AGAIN, swipe: swipe(None), aim: NORTH, ..Default::default() });
+        let fight = &trial.dragon.fight;
+        let claws = fight.rake.winds(&trial.anatomy) || fight.rake.cuts(&trial.anatomy);
+        assert!(!(claws && (fight.winds() || fight.lunges())), "both at once");
+        bites += fight.bites() - before;
+        before = fight.bites();
+        trial.dragon.reserve = 1.0;
+    }
+    let swipes = trial.dragon.fight.rake.count() - from;
+    println!("{bites} bites and {swipes} swipes");
+    assert!(bites >= 3 && swipes >= 3);
+    trial.dragon.mode = Mode::Water;
+    trial.paces(4.0, &Intent::default());
+    trial.dragon.mode = Mode::Water;
+    trial.dragon.fights(
+        &trial.biting,
+        &trial.poses.dodging,
+        &trial.anatomy,
+        &Intent { swipe: swipe(None), aim: NORTH, ..Default::default() },
+    );
+    assert!(!trial.dragon.fight.rake.winds(&trial.anatomy), "not in water");
 }

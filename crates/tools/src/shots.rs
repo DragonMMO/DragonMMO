@@ -68,6 +68,7 @@ pub fn flung(puff: rig::crash::Puff) -> render::Burst {
         Stuff::Stone => render::Stuff::Stone,
         Stuff::Leaves => render::Stuff::Leaves,
         Stuff::Water => render::Stuff::Water,
+        Stuff::Scales => render::Stuff::Scales,
     };
     render::Burst { at, out, along, wide, strong, stuff }
 }

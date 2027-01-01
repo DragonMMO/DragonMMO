@@ -486,6 +486,7 @@ impl Dragon {
                 self.legs.hang(anatomy, places, self.position, out, dt);
                 self.paws(anatomy, places, &before, dt);
                 self.stretches(anatomy, places, dt);
+                self.slashes(anatomy, places, &before, dt);
                 // Its chest may hang over an edge when it wants to land.
                 let low = !slides && (goal.land || (moment.above * anatomy.span < 4.0 * size && !self.skims(anatomy)));
                 if low && (goal.land || self.since > 1.2 * anatomy.pace) && self.velocity.y < 0.3 {

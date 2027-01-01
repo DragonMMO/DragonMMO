@@ -45,6 +45,7 @@ fn follow(world: &mut World, order: &Order) {
         }
         (Command::Drop, Some(own)) => change::<Hunt>(world, own, |hunt| hunt.drops = true),
         (Command::Bite(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.press(*on)),
+        (Command::Swipe(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.swipe(*on)),
         (Command::Fireball(at), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.hurl(*at)),
         (Command::Snap(way), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.throw(*way)),
         (Command::Duel(mass), Some(own)) => duel(world, own, *mass),

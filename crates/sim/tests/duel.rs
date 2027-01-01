@@ -88,7 +88,7 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
         (0..seed).for_each(|_| order(&mut sim, &[]));
         order(&mut sim, &[Command::Duel(Some(mass)), Command::Auto(true)]);
         let anatomy = Anatomy::new(mass);
-        let (mut meets, mut last, mut bites, mut deep) = (0, -10.0, 0, 0.0);
+        let (mut meets, mut last, mut bites, mut deep) = (0, -10.0, 0, [0.0; 2]);
         let (mut old, mut seconds, mut fastest) = (sim.snapshot(), 0.0, 0.0f32);
         for tick in 0..90 * 60 {
             order(&mut sim, &[]);
@@ -107,7 +107,8 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
                 meets += u32::from(seconds - last > 2.0);
                 last = seconds;
             }
-            deep += if inside(pair) > 0.3 * size { TICK } else { 0.0 };
+            // Alone, and while one has hold of the other one.
+            deep[usize::from(pair[0].fight.clinch.is_some())] += if inside(pair) > 0.3 * size { TICK } else { 0.0 };
             for (now, old) in pair.into_iter().zip(before) {
                 let blow = now.fight.blow.filter(|blow| Some(blow.count) != old.fight.blow.map(|blow| blow.count));
                 bites += u32::from(blow.is_some());
@@ -128,7 +129,7 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
         running.into_iter().map(|fight| fight.join().unwrap()).collect()
     });
     for (meets, bites, seconds, deep, fastest) in &fights {
-        println!("{meets} meetings, {bites} bites in {seconds:.0} s, {deep:.2} s inside each other, {fastest:.0} rad/s");
+        println!("{meets} meetings, {bites} bites in {seconds:.0} s, {deep:.2?} s inside each other, {fastest:.0} rad/s");
     }
     let minutes = fights.iter().map(|fight| fight.2).sum::<f64>() / 60.0;
     let each = |sum: u32| f64::from(sum) / minutes;
@@ -137,7 +138,10 @@ fn equal_minds_meet_often_and_nobody_passes_through_the_other() {
     println!("{meets:.1} meetings and {bites:.1} bites in a minute");
     assert!(meets >= 5.0 && bites >= 2.0, "{meets} {bites}");
     // They are pushed apart softly, so two in full flight may be inside each other for a tick or two.
-    assert!(fights.iter().map(|fight| fight.3).sum::<f64>() < 0.002 * 60.0 * minutes, "they fly inside each other");
+    // Whoever has hold of somebody is as close as that gets, and is pressed into that one a little while both struggle.
+    let deep = [0, 1].map(|held| fights.iter().map(|fight| fight.3[held]).sum::<f64>() / (60.0 * minutes));
+    println!("inside each other for {:.3} % of the time, and in holds for {:.3} %", 100.0 * deep[0], 100.0 * deep[1]);
+    assert!(deep[0] < 0.0005 && deep[1] < 0.005, "they fly inside each other: {deep:?}");
     assert!(fights.iter().all(|fight| fight.4 < 17.0), "nobody tumbles so fast");
 }
 

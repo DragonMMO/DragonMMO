@@ -24,7 +24,7 @@ mod streams;
 mod text;
 mod water;
 
-pub use animals::Animal;
+pub use animals::{Animal, Wound};
 pub use balls::{Ball, Balls, Blast};
 pub use blaze::{Blaze, Blazes, Hot, Splash};
 pub use dust::{Burst, Dust, Stuff};

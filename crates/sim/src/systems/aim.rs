@@ -1,9 +1,10 @@
-//! Turns wishes into what the flight code needs to know: where the jaws and a ball of fire go, and whom to look at.
+//! Turns wishes into what the flight code needs to know: where jaws, claws and a ball of fire go, and whom to look at.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Dodging, FireBreath, Fireball, Grappling, Healing};
+use defs::{Biting, Clawing, Dodging, FireBreath, Fireball, Grappling, Healing};
 use dragon_core::glam::Vec3;
-use flight::Throw;
+use flight::strike::REACHES;
+use flight::{Swipe, Throw, rake};
 
 use crate::Id;
 use crate::body::Body;
@@ -12,7 +13,7 @@ use crate::components::{BreathReserve, Fighter, Intent};
 use crate::grapple::{self, Grip};
 
 pub(crate) fn run(
-    (rules, dodging, healing): (Res<Biting>, Res<Dodging>, Res<Healing>),
+    (rules, claws, dodging, healing): (Res<Biting>, Res<Clawing>, Res<Dodging>, Res<Healing>),
     (fire, ball, grappling): (Res<FireBreath>, Res<Fireball>, Res<Grappling>),
     mut all: Query<(Entity, &Id, &Intent, &Body, &BreathReserve, &Grip, &mut Fighter)>,
 ) {
@@ -28,12 +29,21 @@ pub(crate) fn run(
         let look = if aim.is_finite() { aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
         // Nobody reaches whoever is on its back.
         let bite = (fighter.bite || fighter.tapped) && !fighter.beaten && !grip.carries();
+        let swipe = (fighter.swipe || fighter.swiped) && !fighter.beaten && !grip.carries();
         let with = grip.with().and_then(|with| shapes.iter().find(|shape| shape.id == with));
-        let mark = match with {
+        let bitten = match with {
             _ if !(bite || dragon.fight.winds() || dragon.fight.lunges()) => None,
             Some(other) => grapple::mark(other, dragon.fight.bites(), anatomy.size),
-            None => mark(&rules, own, look, &shapes),
+            None => mark(own, look, REACHES, [rules.bite_helps_within, rules.bite_front_within], &shapes),
         };
+        let swipe = (swipe || dragon.fight.rake.winds(anatomy)).then(|| Swipe {
+            again: claws.claw_again_seconds,
+            costs: if grip.rides() { claws.rake_costs } else { claws.claw_costs },
+            mark: match with {
+                Some(other) => grapple::mark(other, dragon.fight.rake.count(), anatomy.size),
+                None => mark(own, look, rake::REACHES, [claws.claw_helps_within, claws.claw_front_within], &shapes),
+            },
+        });
         let again = if grip.rides() { grappling.cling_again } else { rules.bite_again_seconds };
         let foe = fighter.foe.and_then(|foe| shapes.iter().find(|shape| shape.id == foe));
         let off = foe.map(|foe| (foe.body.dragon.position - dragon.position).as_vec3());
@@ -54,9 +64,14 @@ pub(crate) fn run(
             least: ball.ball_least,
             again: ball.ball_again_seconds,
         });
-        let intent = flight::Intent { bite, again, snap: fighter.dodge, aim: look, mark, watches, hurl: throw };
+        let intent = flight::Intent { bite, again, snap: fighter.dodge, aim: look, mark: bitten, watches, hurl: throw, swipe };
+        // Jaws and claws take turns, so a press for one waits until the other one is done.
         // fixed: with nothing left to wait for, it bites at once
-        let early = (0.01..rules.presses_early).contains(&dragon.fight.waits());
+        let soon = |waits: f32| (0.01..rules.presses_early).contains(&waits);
+        let early = [
+            soon(dragon.fight.waits()) || dragon.fight.rake.cuts(anatomy),
+            soon(dragon.fight.rake.waits()) || dragon.fight.winds() || dragon.fight.lunges(),
+        ];
         intents.push((own.entity, intent, off.is_some(), early));
     }
     for (entity, intent, near, early) in intents {
@@ -64,7 +79,8 @@ pub(crate) fn run(
         fighter.intent = intent;
         fighter.dodge = None;
         // A press that comes a little too early still counts.
-        fighter.tapped &= early;
+        fighter.tapped &= early[0];
+        fighter.swiped &= early[1];
         if !near {
             fighter.foe = None;
         }

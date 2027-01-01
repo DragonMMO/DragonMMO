@@ -18,6 +18,7 @@ use rig::cast::{Cast, Shown};
 use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
 use rig::scorch::{Hit, Scorched};
+use rig::wounds::Wounds;
 use rig::{Motion, Rig, blast};
 use sim::breath::{Jets, Mouth};
 use sim::fireball::{Course, Thrower};
@@ -68,6 +69,8 @@ pub struct Game {
     /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
     crashes: Crashes,
     clashes: Clashes,
+    /// What claws did to them.
+    wounds: Wounds,
     pub dust: render::Dust,
     pub felt: Vec<Felt>,
     /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
@@ -79,6 +82,7 @@ pub struct Game {
     breathes: bool,
     hunts: bool,
     bites: bool,
+    swipes: bool,
     rig: Rig,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
@@ -148,6 +152,7 @@ fn flung(puff: rig::crash::Puff) -> render::Burst {
         Stuff::Stone => render::Stuff::Stone,
         Stuff::Leaves => render::Stuff::Leaves,
         Stuff::Water => render::Stuff::Water,
+        Stuff::Scales => render::Stuff::Scales,
     };
     render::Burst { at, out, along, wide, strong, stuff }
 }
@@ -199,6 +204,7 @@ impl Game {
             land,
             jets: Jets::default(),
             scorched: Scorched::default(),
+            wounds: Wounds::default(),
             blazes: render::Blazes::default(),
             burns: Burns::default(),
             rings: Rings::default(),
@@ -213,6 +219,7 @@ impl Game {
             breathes: false,
             hunts: false,
             bites: false,
+            swipes: false,
             rig,
             shown: HashMap::new(),
             sheep,
@@ -282,6 +289,14 @@ impl Game {
         }
     }
 
+    /// Uses its claws again and again while this is on.
+    pub fn swipe(&mut self, on: bool) {
+        if self.swipes != on {
+            self.swipes = on;
+            self.send(Command::Swipe(on));
+        }
+    }
+
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
@@ -343,6 +358,8 @@ impl Game {
             let pulled = self.clashes.follow((&self.scene.island, &self.land.trunks), dragon, with, &mut puffs);
             self.felt.extend(felt.into_iter().chain(pulled).filter(|_| dragon.player == Some(ME)));
         }
+        let me = now.of(ME).map(|me| me.id);
+        self.felt.extend(self.wounds.follow(now, me, &mut puffs));
         self.dust.pass(time);
         for puff in puffs {
             if puff.stuff == rig::crash::Stuff::Water && puff.strong > 0.25 {
@@ -549,6 +566,18 @@ impl Game {
         self.blazes.follow(bodies, splashes, world::wind::blowing(&self.weather), shown.time);
     }
 
+    /// The wounds to draw, for the number of each dragon that has some. `drawn` are all dragons of this picture, and those of
+    /// the simulation come first.
+    pub fn wounds(&self, shown: &Snapshot, drawn: &[render::Animal]) -> HashMap<u64, Vec<render::Wound>> {
+        let torn = |wound: rig::wounds::Wound| {
+            let rig::wounds::Wound { at, along, out, long, gap, fresh, luck } = wound;
+            render::Wound { at, along, out, long, gap, fresh, luck }
+        };
+        let all = shown.dragons.iter().zip(drawn);
+        let all = all.map(|(dragon, own)| (own.id, self.wounds.of(dragon.id, shown.time).map(torn).collect::<Vec<_>>()));
+        all.filter(|(_, wounds)| !wounds.is_empty()).collect()
+    }
+
     /// The balls of fire to draw. Those that grow are between the drawn jaws, and all others leave from there. `drawn` are
     /// all dragons of this picture, and those of the simulation come first.
     pub fn throws(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
@@ -616,10 +645,12 @@ impl Game {
         (self.sent, self.throw, self.charges) = (None, None, false);
         self.pushes.clear();
         self.scorched.clear();
-        (self.breathes, self.hunts, self.bites) = (false, false, false);
+        self.wounds.clear();
+        (self.breathes, self.hunts, self.bites, self.swipes) = (false, false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));
         self.send(Command::Bite(false));
+        self.send(Command::Swipe(false));
         self.send(Command::Fireball(None));
         Ok(())
     }

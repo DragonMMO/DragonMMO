@@ -21,6 +21,8 @@ pub enum Stuff {
     Stone = 2,
     Leaves = 3,
     Water = 4,
+    /// Scales that claws tear off, with only a little dust.
+    Scales = 5,
 }
 
 #[derive(Clone, Copy, Debug)]

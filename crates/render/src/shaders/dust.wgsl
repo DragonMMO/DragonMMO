@@ -29,6 +29,7 @@ const EACH: u32 = 64u;
 const SOFT: u32 = 26u;
 const LEAVES: u32 = 3u;
 const WATER: u32 = 4u;
+const SCALES: u32 = 5u;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -54,6 +55,7 @@ fn dust_color(stuff: u32) -> vec4f {
         case 1u: { return vec4f(0.520, 0.430, 0.300, 1.10); }
         case 2u: { return vec4f(0.370, 0.350, 0.315, 1.20); }
         case 3u: { return vec4f(0.230, 0.220, 0.150, 0.30); }
+        case 5u: { return vec4f(0.300, 0.250, 0.200, 0.13); }
         default: { return vec4f(0.780, 0.820, 0.850, 0.62); }
     }
 }
@@ -65,6 +67,8 @@ fn piece_color(stuff: u32, luck: f32) -> vec3f {
         case 1u: { return vec3f(0.420, 0.340, 0.230) * (0.7 + 0.5 * luck); }
         case 2u: { return vec3f(0.300, 0.285, 0.260) * (0.5 + 0.9 * luck); }
         case 3u: { return mix(vec3f(0.060, 0.130, 0.022), vec3f(0.150, 0.190, 0.035), luck); }
+        // Dark ones from the back, pale ones from the belly, and some with torn skin on them.
+        case 5u: { return select(select(vec3f(0.022, 0.060, 0.026), vec3f(0.240, 0.215, 0.110), luck > 0.55), vec3f(0.105, 0.016, 0.011), luck > 0.80); }
         default: { return vec3f(0.80, 0.85, 0.88); }
     }
 }
@@ -107,6 +111,8 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
         let life = (1.1 + 2.3 * luck.y) * (0.55 + 0.75 * strong) * select(1.0, 0.42, burst.stuff == WATER);
         if t >= life { return seen; }
         size = burst.wide * (0.30 + 0.36 * more.z) * (0.60 + 2.1 * (1.0 - exp(-t * 1.8))) * (0.55 + 0.55 * strong);
+        // Skin gives far less dust than earth.
+        if burst.stuff == SCALES { size *= 0.55; }
         let left = 1.0 - t / life;
         much = look.a * (0.45 + 0.55 * strong) * smoothstep(0.0, 0.04, t) * left * (0.35 + 0.65 * left);
         seen.color = look.rgb;
@@ -132,6 +138,7 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
             middle += start * flown - vec3f(0.0, 4.905 * flown * flown, 0.0);
             pull = start - vec3f(0.0, 9.81 * flown, 0.0);
             size = burst.wide * (0.020 + 0.085 * more.y * more.y * more.y) * (0.7 + 0.6 * strong);
+            if burst.stuff == SCALES { size = burst.wide * (0.018 + 0.030 * more.y); }
             if burst.stuff == WATER {
                 life = lands;
                 // Higher than earth, and finer.
