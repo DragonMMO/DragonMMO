@@ -4,9 +4,9 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Creature, Definitions, FormName};
+use defs::{Creature, Definitions};
 use dragon_core::glam::{DVec3, Vec3};
-use dragon_core::{EntityId, PlayerId, TICK_RATE, lerp};
+use dragon_core::{EntityId, PlayerId, TICK_RATE};
 use flight::Mind;
 use flight::anatomy::size_of;
 use protocol::{Animal, Command, Dragon, Mode, Order, Snapshot, Steer};
@@ -29,8 +29,8 @@ pub struct World {
     pub land: Land,
     mind: Reflexes,
     pub numbers: Definitions,
-    /// Sheep and deer at places that never change, so that changes of the map don't count as changes of the balance. Some
-    /// herds are as small as there can be, some as large, and the one on the meadow is the largest.
+    /// The same as in the recordings, at places and in numbers that never change. So a change of the map or of how large
+    /// herds are doesn't count as a change of the balance. The one on the meadow is the largest.
     pub herds: Vec<Pasture>,
     /// How heavy a dragon of each age is, in kilograms.
     pub ages: [f32; TargetAge::ALL.len()],
@@ -44,15 +44,7 @@ impl World {
         let nature = world::nature::Nature::read(&data)?;
         let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
         let numbers = Definitions::read(&data)?;
-        let size = |(i, herd): (usize, Pasture)| {
-            let share = [0.5, 0.25, 1.0, 0.0, 0.75][i % 5]; // fixed: from the smallest to the largest herd of its creature
-            let own = &numbers.creatures[herd.creature as usize].forms;
-            let form = |name: FormName| own.iter().find(|form| form.form == name);
-            let count = |name| form(name).map_or(0, |form| lerp(form.fewest as f32, form.most as f32, share).round() as u32);
-            let [males, females, young] = FormName::ALL.map(count);
-            Pasture { males, females, young, ..herd }
-        };
-        let herds = herds(&numbers, &HERDS).into_iter().enumerate().map(size).collect();
+        let herds = herds(&numbers, &HERDS);
         Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers, herds, ages })
     }
 
