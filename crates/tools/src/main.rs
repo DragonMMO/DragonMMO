@@ -32,8 +32,8 @@ cargo run --release -p tools -- <what>
   pack <folder>     makes packs of the large assets that have changed
   island [folder]   makes the island in assets/island, and pictures of it in the folder
   looks <file> <view> <looks>  a sheet of dragons that look different. The view is stands, side, behind, above, open, head,
-                    face, flank, neck or young, and a look is a number for one by chance, usual, or the name of a
-                    known look. With the word large, each picture is as large as a screen
+                    face, flank, neck, shoulders or young, and a look is a number for one by chance, usual, or the
+                    name of a known look. With the word large, each picture is as large as a screen
   dragon, sheep, deer, trout   turn the models in art into the files that the game loads. dragon shape
                     leaves the textures as they are, which is quicker
   rocks             makes the models of cliffs and boulders

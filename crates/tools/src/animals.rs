@@ -44,7 +44,7 @@ pub const DRAGON: Animal = Animal {
     // It weighs 5 of 1000 kg.
     small: 0.170_998,
     looks: Some("DragonLooks.bin"),
-    levels: &[40000, 16000, 6000, 2000],
+    levels: &[40000, 16000, 6000, 2200],
     bends: 0.1,
 };
 

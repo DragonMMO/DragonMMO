@@ -1,6 +1,6 @@
 """Stage 1: sculpt -> clean, symmetric quad mesh with extra density in the head and feet.
-blender -b -P retopo.py -- workdir prep | remesh SEED FACES | finish | shots"""
-import sys, os, time, glob
+blender -b -P retopo.py -- workdir prep | remesh SEED FACES | finish | shots | mend"""
+import sys, os, time, glob, heapq
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import numpy as np
@@ -183,6 +183,68 @@ def half(v, F):
     return v, F
 
 
+def rims(F, v):
+    """Loops of edges that only one face has, without the one in the middle of the body. Each goes around as its faces do."""
+    D = np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2); both = {(a, b) for a, b in D.tolist()}; nxt = {a: b for a, b in D.tolist() if (b, a) not in both and (v[a, 0] > 0 or v[b, 0] > 0)}; out = []
+    while nxt:
+        a, b = nxt.popitem(); loop = [a]
+        while b != loop[0]: loop.append(b); b = nxt.pop(b)
+        out.append(loop)
+    return sorted(out, key=len)
+
+
+def widen(v, F, A, B):
+    """One more row of faces along the shortest way from rim A to rim B, so that both get one more edge."""
+    near = [set() for _ in v]; [(near[a].add(b), near[b].add(a)) for a, b in np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2).tolist()]; far, back, todo, B = {a: 0.0 for a in A}, {}, [(0.0, a) for a in A], set(B)
+    while True:
+        l, a = heapq.heappop(todo)
+        if a in B: break
+        for b in near[a]:
+            if l + np.linalg.norm(v[a] - v[b]) < far.get(b, 9): far[b] = l + np.linalg.norm(v[a] - v[b]); back[b] = a; heapq.heappush(todo, (far[b], b))
+    way = [a]
+    while way[-1] in back: way.append(back[way[-1]])
+    steps = set(zip(way, way[1:])); own = {a: len(v) + i for i, a in enumerate(way)}; G = F.copy(); edges = lambda f: list(zip(f, f[1:] + f[:1]))
+    for a in way:                                               # the faces on the left of the way get corners of their own
+        fan = [(i, F[i].tolist()) for i in np.flatnonzero((F == a).any(1))]; left = {i for i, f in fan if steps & set(edges(f))}; grew = True
+        while grew:
+            line = {frozenset(e) for i, f in fan if i in left for e in edges(f) if a in e} - {frozenset(e) for e in steps}; more = {i for i, f in fan if line & {frozenset(e) for e in edges(f)}} - left; grew = bool(more); left |= more
+        for i in left: G[i][F[i] == a] = own[a]
+    return np.vstack([v, v[way]]), np.vstack([G, [[a, b, own[b], own[a]] for a, b in zip(way, way[1:])]])
+
+
+def cover(v, F, loop):
+    """A grid of faces over a rim, turned and shaped so that they are as square as can be."""
+    loop = loop[::-1]; n = len(loop); assert n % 2 == 0; L = v[loop]; best = (9e9,); has = np.bincount(F.ravel(), minlength=len(v))[loop] + 2     # faces at each corner of the rim, once it is covered
+    for a in range(2, n // 2 - 1):
+        b = n // 2 - a; s, t = np.linspace(0, 1, a + 1)[:, None, None], np.linspace(0, 1, b + 1)[None, :, None]
+        for o in range(n):
+            q = np.roll(L, -o, 0); q = np.vstack([q, q[:1]]); lo, hi, up, dn = q[:a + 1][:, None], q[a + b:2 * a + b + 1][::-1][:, None], q[a:a + b + 1][None], q[2 * a + b:][::-1][None]
+            P = lo * (1 - t) + hi * t + dn * (1 - s) + up * s - (q[0] * (1 - s) * (1 - t) + q[a] * s * (1 - t) + q[a + b] * s * t + q[2 * a + b] * (1 - s) * t); x, y = np.diff(P, axis=0), np.diff(P, axis=1); lx, ly = np.linalg.norm(x, axis=2), np.linalg.norm(y, axis=2)
+            bad = (np.log(np.maximum(lx[:, :-1], 1e-4) / np.maximum(ly[:-1], 1e-4)) ** 2).mean() + 3 * (((x[:, :-1] * y[:-1]).sum(2) / np.maximum(lx[:, :-1] * ly[:-1], 1e-8)) ** 2).mean()
+            k = has.copy(); k[[o % n, (o + a) % n, (o + a + b) % n, (o + 2 * a + b) % n]] -= 1; bad += .06 * ((k - 4) ** 2).sum() + 9 * (k < 3).sum()       # best are four
+            if bad < best[0]: best = (bad, a, b, o, P)
+    _, a, b, o, P = best; ids = np.full((a + 1, b + 1), -1); q = np.roll(loop, -o); ids[:, 0] = q[:a + 1]; ids[a] = q[a:a + b + 1]; ids[:, b] = q[a + b:2 * a + b + 1][::-1]; ids[0, 1:] = q[2 * a + b:][::-1][:b]; inner = ids < 0; ids[inner] = len(v) + np.arange(inner.sum())
+    return np.vstack([v, P[inner]]), np.vstack([F, np.stack([ids[:-1, :-1], ids[1:, :-1], ids[1:, 1:], ids[:-1, 1:]], 2).reshape(-1, 4)])
+
+
+def mend(S, deep=.01):
+    """For a sculpt in which a gap was filled: cuts the walls of the gap out of retopo.npz, because they are under the skin now, and covers both ends. Nothing else moves, so there is no need to pick a new layout."""
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "retopo.npz"); d = np.load(f); v, F = d["v"][:int(d["nh"])].astype(float), d["f"][:int(d["fh"])]; old = len(v)
+    under = S.eval(v) < -deep; e = np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2)
+    for _ in range(3): k = np.bincount(e[:, 0], under[e[:, 1]], len(v)) + np.bincount(e[:, 1], under[e[:, 0]], len(v)); under &= k > 4    # not a lone corner in some crease
+    F = F[~under[F].any(1)]; A, B = rims(F, v); log(f"{under.sum()} corners were under the skin, rims of {len(A)} and {len(B)} edges are left")
+    if len(A) % 2: v, F = widen(v, F, A, B)
+    for loop in rims(F, v): v, F = cover(v, F, loop); log(f"covered a rim of {len(loop)} edges")
+    assert not rims(F, v); e = np.unique(np.sort(np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2), 1), axis=0); deg = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1)[:, None]
+    avg = lambda x: np.stack([np.bincount(e[:, 0], x[e[:, 1], c], len(v)) + np.bincount(e[:, 1], x[e[:, 0], c], len(v)) for c in range(x.shape[1])], 1) / deg
+    w = (np.arange(len(v)) >= old).astype(float)[:, None]
+    for _ in range(3): w = np.maximum(w, avg(w) ** .5 * .8)
+    w[(w < .05) | (v[:, :1] <= 0)] = 0; m = w[:, 0] > 0; log(f"{m.sum()} corners may move a little")
+    for k in range(100): v[m] += ((avg(v) - v) * w * .5)[m]; v[m] = S.project(v[m], 1)[0]
+    used = np.unique(F); re = np.full(len(v), -1); re[used] = np.arange(len(used)); v, F = v[used].astype(np.float32), re[F]; vf, Ff, mir = mirrored(v, F); n = S.grad(vf); n /= np.linalg.norm(n, axis=1, keepdims=True); bad = folded(S, vf, Ff)
+    log(f"{len(F)} faces per half, {len(bad)} folded", np.round(vf[Ff[bad]].mean(1)[:6], 2).tolist()); np.savez_compressed(f, v=vf, n=n.astype(np.float32), f=Ff.astype(np.int32), nh=len(v), fh=len(F))
+
+
 def shots():
     d = np.load(path("low_body.npz"))
     ob = stage.mesh("low", d["v"], d["f"], mat=stage.clay())
@@ -202,4 +264,4 @@ elif MODE == "shots": shots()
 elif MODE == "clean":
     S = shape.build()
     for c in argv[2:]: clean(S, path(c))
-else: {"prep": prep, "finish": finish}[MODE](shape.build())
+else: {"prep": prep, "finish": finish, "mend": mend}[MODE](shape.build())

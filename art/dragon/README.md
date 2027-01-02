@@ -1,6 +1,6 @@
 # Dragon
 
-Four-legged winged dragon that grows from hatchling (5 kg, 1.4 m long, 2.5 m wingspan) to adult (1000 kg, 11.8 m long, 14.8 m wingspan). 95,508 triangles, 120 bones, at most 4 bones per vertex, the same at every age and for both sexes. The female is slimmer and 12.3 m long, with a longer neck and tail, a narrower head, shorter horns, a low crest instead of spines, and a brighter green skin with rings. These are the sizes of the model. In the game an adult is 1.7 times as long and a hatchling weighs 625 kg (`SCALE` and `HATCHLING` in `crates/flight/src/anatomy.rs`).
+Four-legged winged dragon that grows from hatchling (5 kg, 1.4 m long, 2.5 m wingspan) to adult (1000 kg, 11.8 m long, 14.8 m wingspan). 95,484 triangles, 120 bones, at most 4 bones per vertex, the same at every age and for both sexes. The female is slimmer and 12.3 m long, with a longer neck and tail, a narrower head, shorter horns, a low crest instead of spines, and a brighter green skin with rings. These are the sizes of the model. In the game an adult is 1.7 times as long and a hatchling weighs 625 kg (`SCALE` and `HATCHLING` in `crates/flight/src/anatomy.rs`).
 
 Only the scripts in `build/` and one picture are in Git. `cargo run --release -p tools -- fetch dragon` gets the other files, 566 MB. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 
@@ -27,7 +27,7 @@ Only the scripts in `build/` and one picture are in Git. `cargo run --release -p
 
 At the adult's scale, the hips, spine, legs and wings keep the same joints at every age. Only the neck, tail, head and toes change.
 
-The game does this itself: `tools dragon` packs both models into one file, with four simpler levels of 40,000 to 2,000 triangles for dragons farther away. Its weights run from 625 to 4913 kg instead, and `young` in `crates/flight/src/anatomy.rs` bends `g` so that its juvenile and subadult look like the ones here.
+The game does this itself: `tools dragon` packs both models into one file, with four simpler levels of 40,000 to 2,200 triangles for dragons farther away. Its weights run from 625 to 4913 kg instead, and `young` in `crates/flight/src/anatomy.rs` bends `g` so that its juvenile and subadult look like the ones here.
 
 To grow a female, use `DragonFemale.glb` and its textures as the adult in the same steps. She keeps the male's hip, spine, leg and wing joints, so his animations work on her. In the game she is one [trait](../../docs/11-looks.md) of a look among many, so there are also dragons between the two.
 
@@ -41,6 +41,7 @@ Eyes: the pupil is 0.036 of the texture wide (half width) on both adults and 0.0
 - FBX cannot carry the `ORM` or `Transmission` maps: connect them in the engine material.
 - Left and right share the same texture space, so unique markings on one side need a second UV set.
 - Fold a wing so that all fingers hang below the forearm and the leading one is the lowest. In any other order the skin turns inside out and cuts through itself. When it is folded flat, its upper and lower side still touch in places, which only shows without back-face culling. `crates/rig/src/wings.rs` has the angles that the game uses.
+- `wing_shoulder` carries the skin between the flank and the upper arm. Turn it half as far as `wing_upper`, around the joint of that one, or the skin there is wrung when a wing folds: the arm turns by some 80 degrees around its own length. The poses in `Dragon.blend` and the game do that.
 - Rebuilding overwrites the files here, including hand edits to `Dragon.blend`. Save edited versions under another name.
 
 Rebuild (needs Blender 5.2 and Rust). `build/retopo.npz` holds the chosen low-poly layout, so the result is the same every time:

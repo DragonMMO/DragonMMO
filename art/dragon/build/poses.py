@@ -126,3 +126,11 @@ def tend(P):
 def gaze(P):
     """The hatchling, sitting, looks up."""
     sit(P); P.turn("head", (0, 1, 0), -10); _bend(P, NECK[3:], X, (-5, -7, -8)); P.turn("head", X, -14); P.turn("jaw", X, 5)
+
+
+def _whole(pose):
+    def struck(P): pose(P); P.shoulders()
+    return struck
+
+
+for _name in ("rest", "folded", "jawtest", "perch", "calm", "glide", "sit", "play", "tend", "gaze"): globals()[_name] = _whole(globals()[_name])

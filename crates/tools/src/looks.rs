@@ -27,13 +27,14 @@ fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
         "face" => ([-0.95, 0.22, 0.15], [0.0, 0.02, -0.28]),
         "flank" => ([-2.6, 0.9, 0.9], [0.0, 0.0, 0.3]),
         "neck" => ([-2.8, 2.3, 2.6], [0.0, 0.3, 1.0]),
+        "shoulders" => ([-0.9, 2.3, 2.1], [0.0, 0.35, 0.75]),
         _ => return None,
     })
 }
 
 /// `what` is a view, and `looks` are names of known looks or numbers that chance starts from.
 pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Error>> {
-    let (eye, at) = view(what).ok_or("the view is stands, side, behind, above, open, head, face, flank, neck or young")?;
+    let (eye, at) = view(what).ok_or("the view is stands, side, behind, above, open, head, face, flank, neck, shoulders or young")?;
     let (words, looks): (Vec<&String>, Vec<&String>) = looks.iter().partition(|look| *look == "large");
     let size = if words.is_empty() { SIZE } else { LARGE };
     let scene = shots::scene()?;

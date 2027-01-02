@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+
 use dragon_core::TICK;
 use flight::anatomy::{ADULT, HATCHLING, SCALE};
 use flight::{Around, Floor, Goal, Poses, Steer};
@@ -164,12 +166,63 @@ fn heads_of_all_ages_have_room_between_closed_wings() {
     }
 }
 
-/// If the fingers close in the wrong order, the skin between them turns over and cuts through itself.
+/// The triangles of the finest shape that have this material.
+fn faces<'a>(skin: &'a Skin, material: &str) -> &'a [[u32; 3]] {
+    let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains(material)).unwrap();
+    skin.indices[part.first as usize..(part.first + part.count) as usize].as_chunks().0
+}
+
+/// There was a gap between two muscles of each wing, from above the shoulder down to the armpit. Everyone saw it as a hole.
+#[test]
+fn nobody_can_look_through_the_body() {
+    let (skin, _) = model();
+    // Corners at the same place are one, and the tongue is a piece of its own.
+    let mut places = HashMap::new();
+    let mut one = |i: u32| {
+        let next = places.len();
+        *places.entry(skin.corners[i as usize].position.map(f32::to_bits)).or_insert(next)
+    };
+    let faces: Vec<[usize; 3]> = ["body", "head"].iter().flat_map(|name| faces(&skin, name)).map(|face| face.map(&mut one)).collect();
+    let mut piece: Vec<usize> = (0..places.len()).collect();
+    fn first(piece: &mut [usize], mut i: usize) -> usize {
+        while piece[i] != i {
+            piece[i] = piece[piece[i]];
+            i = piece[i];
+        }
+        i
+    }
+    for [a, b, c] in &faces {
+        for other in [b, c] {
+            let (from, to) = (first(&mut piece, *a), first(&mut piece, *other));
+            piece[from] = to;
+        }
+    }
+    let body = first(&mut piece, faces[0][0]);
+    let faces: Vec<_> = faces.into_iter().filter(|face| first(&mut piece, face[0]) == body).collect();
+    let mut edges = HashMap::new();
+    for [a, b, c] in &faces {
+        for (a, b) in [(a, b), (b, c), (c, a)] {
+            *edges.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    assert!(edges.values().all(|&faces| faces == 2), "the skin is open somewhere");
+    let corners: HashSet<usize> = faces.iter().flatten().copied().collect();
+    // Euler's rule: each tunnel takes 2 from the 2 that a ball has.
+    let tunnels = (2 + edges.len() as i64 - corners.len() as i64 - faces.len() as i64) / 2;
+    assert_eq!(tunnels, 0, "there are tunnels through the body");
+}
+
+/// If the fingers close in the wrong order, the skin between them turns over and cuts through itself. And the skin of the
+/// shoulder has to take all of the turn of the arm, without being wrung.
 #[test]
 fn the_skin_of_closed_wings_is_not_inside_out() {
     let (skin, rig) = model();
-    let part = skin.parts.iter().find(|part| skin.materials[part.material as usize].male.color.contains("wing")).unwrap();
-    let faces = &skin.indices[part.first as usize..(part.first + part.count) as usize];
+    let arm = |i: u32| {
+        let corner = &skin.corners[i as usize];
+        (0..4).any(|k| corner.weights[k] > 25 && skin.bones[usize::from(corner.bones[k])].name.starts_with("wing"))
+    };
+    let shoulders: Vec<_> = faces(&skin, "body").iter().copied().filter(|face| face.iter().any(|&i| arm(i))).collect();
+    let parts = [("wings", faces(&skin, "wing"), 0.12), ("arms", &shoulders[..], 0.01)];
     // Each of the ways alone, and some halfway between two.
     let mut ways = vec![[0.0; 6]];
     ways.extend((0..6).map(|i| std::array::from_fn(|k| if k == i { 1.0 } else { 0.0 })));
@@ -196,15 +249,85 @@ fn the_skin_of_closed_wings_is_not_inside_out() {
                 (sum.0 + bone.transform_point3a(at) * much, sum.1 + bone.matrix3 * out * much)
             })
         };
-        let (mut wrong, mut all) = (0.0, 0.0);
-        for face in faces.as_chunks::<3>().0 {
-            let [a, b, c] = [0, 1, 2].map(|k| place(face[k]));
-            let double = (b.0 - a.0).cross(c.0 - a.0);
-            all += double.length();
-            wrong += if double.dot(a.1 + b.1 + c.1) < 0.0 { double.length() } else { 0.0 };
+        for (name, faces, most) in parts {
+            let (mut wrong, mut all) = (0.0, 0.0);
+            for face in faces {
+                let [a, b, c] = face.map(place);
+                let double = (b.0 - a.0).cross(c.0 - a.0);
+                all += double.length();
+                wrong += if double.dot(a.1 + b.1 + c.1) < 0.0 { double.length() } else { 0.0 };
+            }
+            println!("{mass} kg, folded {fold:?}: {:.2}% of the skin of its closed {name} is inside out", 100.0 * wrong / all);
+            assert!(wrong < most * all, "the skin of the closed {name} of {mass} kg is folded in the wrong order");
         }
-        println!("{mass} kg, folded {fold:?}: {:.1}% of the skin of its closed wings is inside out", 100.0 * wrong / all);
-        assert!(wrong < 0.12 * all, "the closed wings of {mass} kg are folded in the wrong order");
+    }
+}
+
+/// How long the line is in which two triangles go through each other.
+fn cut(a: &[Vec3A; 3], b: &[Vec3A; 3]) -> f32 {
+    // Where an edge goes through a triangle.
+    let through = |from: Vec3A, to: Vec3A, face: &[Vec3A; 3]| {
+        let out = (face[1] - face[0]).cross(face[2] - face[0]);
+        let (before, behind) = (out.dot(from - face[0]), out.dot(to - face[0]));
+        let at = from + (to - from) * (before / (before - behind));
+        let inside = || (0..3).all(|i| out.dot((face[(i + 1) % 3] - face[i]).cross(at - face[i])) >= 0.0);
+        (before * behind < 0.0 && inside()).then_some(at)
+    };
+    let edges = [(a, b), (b, a)].into_iter().flat_map(|(a, b)| (0..3).map(move |i| (a[i], a[(i + 1) % 3], b)));
+    let points: Vec<Vec3A> = edges.filter_map(|(from, to, face)| through(from, to, face)).collect();
+    points.iter().flat_map(|a| points.iter().map(|b| a.distance(*b))).fold(0.0, f32::max)
+}
+
+/// Traits make fingers longer, skin larger and bodies broader, and each dragon folds its wings in its own way. Where one
+/// layer of skin goes through another, its wings look broken.
+#[test]
+fn closed_wings_of_all_looks_hardly_cut_through_anything() {
+    let (skin, rig) = model();
+    let catalogue = Catalogue::new(&defs());
+    let mut wardrobe = Wardrobe::new(&skin, catalogue.clone()).unwrap();
+    let grown: HashSet<u32> = skin.varied.as_ref().unwrap().grain.iter().map(|grain| grain.corner).collect();
+    let wings = faces(&skin, "wing");
+    let faces: Vec<[u32; 3]> = wings.iter().chain(faces(&skin, "body")).copied().filter(|face| !grown.contains(&face[0])).collect();
+    let folded = defs().key_poses[PoseName::Folded as usize].wings;
+    let stance = LookoutDragon { both_wings: [folded; 2], ..straight() };
+    for (mass, mean, most) in [(ADULT, 2.2, 27.0), (HATCHLING, 1.3, 17.0)] {
+        let anatomy = Anatomy::new(mass);
+        let pose = pose(&stance, &anatomy, 1.0, |_| 0.0);
+        let looks: Vec<_> = (1..=60).map(|number| (catalogue.any(number), anatomy.young())).collect();
+        let cuts: Vec<f32> = wardrobe
+            .dress(&looks)
+            .iter()
+            .map(|dress| {
+                let bones = rig.bones(&anatomy, &dress.figure, &pose, &mut Motion::default(), TICK as f32);
+                let open = |i: u32| Vec3A::from(dress.points[i as usize].position);
+                let place = |i: u32| {
+                    let corner = &skin.corners[i as usize];
+                    let share = |k: usize| f32::from(corner.weights[k]) / 255.0 / anatomy.size;
+                    (0..4).map(|k| bones[usize::from(corner.bones[k])].transform_point3a(open(i)) * share(k)).sum::<Vec3A>()
+                };
+                let middles: Vec<Vec3A> = faces.iter().map(|face| face.iter().map(|&i| open(i)).sum::<Vec3A>() / 3.0).collect();
+                let placed: Vec<[Vec3A; 3]> = faces.iter().map(|face| face.map(place)).collect();
+                // Only triangles in the same cell of a grid can touch.
+                let mut cells: HashMap<[i32; 3], Vec<usize>> = HashMap::new();
+                let mut pairs = HashSet::new();
+                for (i, face) in placed.iter().enumerate() {
+                    let cell = |v: Vec3A| (v * 10.0).floor().as_ivec3();
+                    let (low, high) = (cell(face[0].min(face[1]).min(face[2])), cell(face[0].max(face[1]).max(face[2])));
+                    for (x, y, z) in
+                        (low.x..=high.x).flat_map(|x| (low.y..=high.y).flat_map(move |y| (low.z..=high.z).map(move |z| (x, y, z))))
+                    {
+                        let here = cells.entry([x, y, z]).or_default();
+                        // Skin that is close together in an open wing may touch.
+                        pairs.extend(here.iter().filter(|&&k| k < wings.len() && middles[i].distance(middles[k]) > 0.35).map(|&k| (k, i)));
+                        here.push(i);
+                    }
+                }
+                pairs.iter().map(|&(a, b)| cut(&placed[a], &placed[b])).sum()
+            })
+            .collect();
+        let (average, worst) = (cuts.iter().sum::<f32>() / cuts.len() as f32, cuts.iter().copied().fold(0.0, f32::max));
+        println!("{mass} kg: closed wings cut through skin for {average:.2} m on average, and {worst:.1} m at most");
+        assert!(average < mean && worst < most, "{mass} kg: {cuts:.1?}");
     }
 }
 

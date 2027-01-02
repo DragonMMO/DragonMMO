@@ -155,6 +155,20 @@ def smooth(W, F, n, it):
     return W
 
 
+def wring(W, v, F, ix, far=.95, least=.01):
+    """A folded wing turns its upper arm by some 80 degrees around its own length. So the skin takes that turn evenly all the way from the flank to beyond the middle of the arm, as it would if it were stretched between them. The bone of the shoulder makes half of the turn, and carries what is in between."""
+    W = W.copy(); e = np.unique(np.sort(np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2), 1), axis=0); e = np.vstack([e, e[:, ::-1]]); along = unit(WING["elbow"] - WING["root"])
+    for sd, sg in SIDES:
+        arm, out = ([ix[f"{n}.{sd}"] for n in names] for names in (("wing_shoulder", "wing_upper"), ("wing_forearm", "wing_hand", "wing_thumb"))); rest = np.delete(np.arange(W.shape[1]), arm)
+        flank = W[:, arm].sum(1) <= least; free = ~flank & ((v * V(sg, 1, 1) - WING["root"]) @ along <= far) & (W[:, out].sum(1) < 1e-3); n = np.flatnonzero(free); at = np.cumsum(free) - 1
+        t = (~flank & ~free).astype(float); own = W[:, rest] * (flank & (t == 0))[:, None]             # 0 on the flank and 1 on the arm, and the bones of the flank
+        a, b = e[free[e[:, 0]]].T; inner = free[b]; L = np.zeros((len(n), len(n))); known = np.zeros((len(n), 1 + len(rest)))
+        np.add.at(L, (at[a], at[a]), 1); np.add.at(L, (at[a[inner]], at[b[inner]]), -1); np.add.at(known, at[a[~inner]], np.c_[t, own][b[~inner]])
+        x = np.linalg.solve(L, known); t, own = x[:, 0], x[:, 1:] / np.maximum(x[:, 1:].sum(1, keepdims=True), 1e-9)      # each corner is the mean of those around it
+        W[np.ix_(n, rest)] = own * np.maximum(1 - 2 * t, 0)[:, None]; W[n, arm[0]] = 1 - np.abs(2 * t - 1); W[n, arm[1]] = np.maximum(2 * t - 1, 0)
+    return W
+
+
 def limit(W, k=4):
     o = np.argsort(-W, 1)[:, k:]; W = W.copy(); np.put_along_axis(W, o, 0, 1); W[W < .01] = 0
     return W / W.sum(1, keepdims=True)
@@ -181,7 +195,7 @@ def bind(S, A):
     v = coords(A["skin"]); W = skin_weights(S, v, names, T)
     jaws = np.isin(np.arange(len(names)), [ix["jaw"]]); h = shape.head_inv(v)
     keep = (h[:, 1] > .25) & (np.minimum(regions.region_dist(S, v)[:, 4], regions.region_dist(S, v)[:, 5]) < .02)
-    Ws = smooth(W, faces(A["skin"]), len(v), 6); Ws[keep] = W[keep]; W = limit(Ws)
+    Ws = smooth(W, faces(A["skin"]), len(v), 6); Ws[keep] = W[keep]; W = limit(wring(Ws, v, faces(A["skin"]), ix))
     assign(A["skin"], W, names, arm)
     kd = KDTree(len(v)); [kd.insert(c, i) for i, c in enumerate(v.tolist())]; kd.balance()
     def near(p, k=6): return np.array([W[[i for _, i, _ in kd.find_n(c, k)]].mean(0) for c in np.asarray(p).tolist()])
@@ -275,3 +289,10 @@ class Pose:
         k = a + d * (L1 * c) + p * (L1 * np.sqrt(max(0, 1 - c * c)))
         self.aim(upper, k - a, B[upper].z_axis); self.aim(lower, a + d * r - k, B[lower].z_axis)
         m = keep.to_4x4() if foot_dir is None else foot_dir @ keep.to_4x4(); b = B[foot]; b.matrix = Matrix.Translation(b.head.copy()) @ m; self.up()
+
+    def shoulders(self):
+        """Each wing_shoulder takes half the turn of its arm, around the same joint, as in the game. See `wring`."""
+        B = self.arm.pose.bones; turned = lambda b: (b.matrix @ b.bone.matrix_local.inverted()).to_quaternion()
+        for sd, _ in SIDES:
+            a, b = B[f"wing_upper.{sd}"], B[f"wing_shoulder.{sd}"]; keep = a.matrix.copy(); q = turned(B["spine_03"]).slerp(turned(a), .5)
+            b.matrix = Matrix.Translation(keep.to_translation()) @ q.to_matrix().to_4x4() @ Matrix.Translation(-a.bone.head_local) @ b.bone.matrix_local; self.up(); a.matrix = keep; self.up()

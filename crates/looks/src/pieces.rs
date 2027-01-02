@@ -102,10 +102,12 @@ fn stretch(line: &Line, long: f32, thick: f32) -> Line {
     line.iter().map(|&(p, r)| (root + (p - root) * long, r * thick)).collect()
 }
 
-/// The same for something that begins at the skin, and not below it. That is where the second point of the model is.
+/// The same for something that begins at the skin, and not below it. That is where the second point of the model is. What is
+/// below doesn't get longer, or it would come out on the other side of a thin neck or tail.
 fn raise(line: &Line, long: f32, thick: f32) -> Line {
     let root = line[FINE].0;
-    line.iter().map(|&(p, r)| (root + (p - root) * long, r * thick)).collect()
+    let long = |i: usize| if i < FINE { long.min(1.0) } else { long };
+    line.iter().enumerate().map(|(i, &(p, r))| (root + (p - root) * long(i), r * thick)).collect()
 }
 
 /// A spine on the back. Its place on the trunk is a row: the neck ends at 6, and the tail starts at 12.
@@ -130,6 +132,8 @@ fn spine(piece: &Piece, line: &Line, v: &Values) -> Option<Line> {
     let grown = line.iter().enumerate().map(|(i, &(p, r))| {
         let away = p - root;
         let (rise, back) = (up * away.dot(up), away - up * away.dot(up));
+        // See `raise`.
+        let high = if i < FINE { high.min(1.0) } else { high };
         let t = i as f32 / last;
         // Broadest below the middle, with straight edges up to the tip.
         let kite = line[0].1 * if t < 0.3 { 1.1 + 0.9 * t / 0.3 } else { 2.0 * ((1.0 - t) / 0.7).powf(1.25) + 0.01 };
@@ -171,7 +175,7 @@ pub fn grow(piece: &Piece, line: &Line, v: &Values) -> Option<Line> {
             // The front one grows into a horn, and the one behind it follows from far.
             let long = v[Trait::NoseHorn];
             let long = if piece.nth == 0 { long } else { 1.0 + (long - 1.0) * if long < 1.0 { 1.0 } else { 0.4 } };
-            (long >= 0.05).then(|| stretch(line, long, long.powf(0.75)))
+            (long >= 0.05).then(|| stretch(line, long, long.powf(0.68)))
         }
         "brow" => spike(v[Trait::BrowSpikes]),
         "jaw" => spike(v[Trait::JawSpikes]),

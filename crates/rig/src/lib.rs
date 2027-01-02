@@ -25,6 +25,7 @@ use flight::grasp::{SNOUT, bitten};
 use flight::tree::Places;
 use flight::{Dragon, Limb, Mode, Pose};
 use limp::{Held, Jaws};
+use looks::body::SHUT;
 pub use looks::body::{Bearing, Figure};
 use world::skin::Bone;
 
@@ -58,8 +59,6 @@ const NECKS: std::ops::Range<usize> = 5..11;
 const TAIL_BONES: std::ops::Range<usize> = 11..21;
 const HEAD: [&str; 3] = ["head", "eye.L", "eye.R"];
 const MOUTH: [&str; 4] = ["jaw", "tongue_01", "tongue_02", "tongue_03"];
-/// Radians from the open mouth of the model at rest to a closed one.
-const SHUT: f32 = 0.20;
 /// How much thicker a gulp of water makes the throat.
 const GULP: f32 = 0.13;
 /// Bones that raise the head for breath: their places in `BACK`, and their share of the turn.
