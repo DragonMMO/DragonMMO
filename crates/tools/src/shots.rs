@@ -10,11 +10,10 @@ use dragon_core::{EntityId, TICK};
 use flight::Mind;
 use glam::DVec3;
 use looks::{Catalogue, Wardrobe};
-use protocol::Sheep;
-use protocol::sheep::Kind;
 use render::{Camera, Frame, Renderer, Scene, Settings};
 use rig::Rig;
 use rig::cast::{Cast, Shown};
+use rig::creatures::Rigs;
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
@@ -81,53 +80,50 @@ pub fn flung(puff: rig::crash::Puff) -> render::Burst {
     render::Burst { at, out, along, wide, strong, stuff, blown }
 }
 
-/// The sheep, deer and trout of the island, without a dragon that frightens them.
-struct Flocks {
+/// The animals of the island, without a dragon that frightens them.
+struct Herds {
     simulation: Simulation,
-    rigs: rig::sheep::Rigs,
-    motions: HashMap<EntityId, rig::sheep::Motion>,
-    trout: rig::trout::Rig,
-    shoals: HashMap<EntityId, rig::trout::Motion>,
+    rigs: Rigs,
+    motions: HashMap<EntityId, rig::hoofed::Motion>,
+    fish: rig::fish::Rigs,
+    shoals: HashMap<EntityId, rig::fish::Motion>,
     rings: render::Rings,
 }
 
-impl Flocks {
+impl Herds {
     fn new(scene: &Scene) -> Result<Self, Box<dyn Error>> {
         let data = Path::new("assets/data");
         let land = Land { island: scene.island.clone(), trunks: Arc::new(Trunks::new(&scene.island, &scene.nature)) };
         let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
+        let numbers = Definitions::read(data)?;
         Ok(Self {
-            simulation: Simulation::new(land, mind, Definitions::read(data)?),
-            rigs: rig::sheep::Rigs::load(Path::new("assets/models"))?,
+            rigs: Rigs::new(Path::new("assets"), &numbers.creatures),
+            fish: rig::fish::Rigs::new(Path::new("assets"), &numbers.fish),
+            simulation: Simulation::new(land, mind, numbers),
             motions: HashMap::new(),
-            trout: rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?,
             shoals: HashMap::new(),
             rings: render::Rings::default(),
         })
     }
 
-    /// One tick later: the sheep, the deer, and then the trout.
-    fn show(&mut self, island: &Island, eye: DVec3, time: f64) -> [Vec<render::Animal>; 3] {
+    /// One tick later: the animals and the fish, as [`Frame::animals`] has them.
+    fn show(&mut self, island: &Island, eye: DVec3, time: f64) -> [Vec<(u32, Vec<render::Animal>)>; 2] {
         self.simulation.step(&[]);
         let now = self.simulation.snapshot();
         self.rings.pass(time);
-        let near = now.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
-        let show = |trout: &protocol::Trout| {
-            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                self.rings.splash(trout.id.0, at, wide, strong, time);
+        for fish in now.fish.iter().filter(|fish| fish.position.distance(eye) < rig::fish::SEEN) {
+            if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                self.rings.splash(fish.id.0, at, wide, strong, time);
             }
-            drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), TICK as f32))
-        };
-        let trout = near.map(show).collect();
-        let near = now.sheep.into_iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN);
-        let mut show = |sheep: Sheep| {
-            let motion = self.motions.entry(sheep.id).or_default();
-            drawn(self.rigs.of(sheep.kind).show(&sheep, motion, TICK as f32, None, |p| island.floor(p)))
-        };
-        let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
-        let [sheep, deer] = [sheep, deer].map(|all| all.into_iter().map(&mut show).collect());
-        [sheep, deer, trout]
+        }
+        let animals = self.rigs.show(&now.animals, &mut self.motions, eye, TICK as f32, |_| None, |p| island.floor(p));
+        [animals, self.fish.show(&now.fish, &mut self.shoals, eye, TICK as f32)].map(all_drawn)
     }
+}
+
+/// All animals of a picture, by the number of their creature.
+pub fn all_drawn(all: Vec<(u32, Vec<rig::cast::Shown>)>) -> Vec<(u32, Vec<render::Animal>)> {
+    all.into_iter().map(|(creature, same)| (creature, same.into_iter().map(drawn).collect())).collect()
 }
 
 pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings) -> Result<(), Box<dyn Error>> {
@@ -137,7 +133,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
     let mut renderer = Renderer::for_pictures(size, Path::new("assets"), &scene, settings)?;
     println!("{}, ready after {:.1} s", renderer.card(), start.elapsed().as_secs_f32());
     let (rig, mut wardrobe) = dragons()?;
-    let mut flocks = Flocks::new(&scene)?;
+    let mut herds = Herds::new(&scene)?;
     let mut cast = Cast::new(Definitions::read(Path::new("assets/data"))?.lookout_dragons, &scene.island);
     cast.dress(&mut wardrobe);
     let mut time = 100.0;
@@ -149,17 +145,16 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             time += 1.0 / 60.0;
             let hour = hour.unwrap_or(weather.begins_at_hour);
             let dragons: Vec<_> = cast.show(&rig, &mut wardrobe, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
-            let [sheep, deer, trout] = flocks.show(&scene.island, camera.eye, time);
-            renderer.rings(&flocks.rings);
+            let [animals, fish] = herds.show(&scene.island, camera.eye, time);
+            renderer.rings(&herds.rings);
             renderer.draw(&Frame {
                 camera,
                 hour,
                 time,
                 weather: &weather,
                 dragons: &dragons,
-                sheep: &sheep,
-                deer: &deer,
-                trout: &trout,
+                animals: &animals,
+                fish: &fish,
                 fires: &[],
                 burns: None,
                 signs: &[],

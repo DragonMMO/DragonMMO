@@ -5,7 +5,7 @@ use std::ops::Range;
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::anatomy::size_of;
-use protocol::{Command, Dragon, Limb, Mode, Order, Sheep, Snapshot, Steer};
+use protocol::{Animal, Command, Dragon, Limb, Mode, Order, Snapshot, Steer};
 use sim::{Save, Simulation};
 
 use crate::setup::{Drops, Tuned, World};
@@ -136,19 +136,19 @@ impl<'a> Play<'a> {
 
     pub fn held(&self, player: u32) -> Option<(EntityId, Limb)> {
         let me = self.me(player)?.id;
-        self.now.sheep.iter().find_map(|sheep| Some((sheep.id, sheep.held_by(me)?.0)))
+        self.now.animals.iter().find_map(|sheep| Some((sheep.id, sheep.held_by(me)?.0)))
     }
 
-    pub fn nearest(&self, player: u32) -> Option<&Sheep> {
+    pub fn nearest(&self, player: u32) -> Option<&Animal> {
         let at = self.me(player)?.pose.position;
-        let free = self.now.sheep.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none()));
+        let free = self.now.animals.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none()));
         free.min_by(|a, b| a.position.distance(at).total_cmp(&b.position.distance(at)).then(a.id.cmp(&b.id)))
     }
 
     /// Looks at the nearest sheep and goes there. In the air it turns around in a wide bow after it missed.
     pub fn chase(&mut self, player: u32) {
         let (Some(me), Some(sheep)) = (self.me(player), self.nearest(player)) else { return };
-        let to = (sheep.middle() - me.pose.position).as_vec3();
+        let to = (self.world.middle(sheep) - me.pose.position).as_vec3();
         let way = me.velocity.with_y(0.0).normalize_or(me.pose.ahead().with_y(0.0));
         let off = way.angle_between(to.with_y(0.0));
         let near = to.length() / size_of(me.mass);
@@ -192,7 +192,7 @@ impl<'a> Play<'a> {
     pub fn bank(&self, trout: Range<usize>, away: f64) -> (DVec3, Vec3) {
         let island = &self.world.island;
         let wet = |p: DVec3| island.water(p.x, p.z).is_some();
-        let ways = self.now.trout[trout].iter().flat_map(|trout| (0..24).map(move |i| (trout.position, i)));
+        let ways = self.now.fish[trout].iter().flat_map(|trout| (0..24).map(move |i| (trout.position, i)));
         let places = ways.filter_map(|(middle, i)| {
             let out = DVec3::new(f64::from(i).sin(), 0.0, f64::from(i).cos());
             let far = (1..400).map(|k| 0.25 * f64::from(k)).find(|far| !wet(middle + out * *far))?;

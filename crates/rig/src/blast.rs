@@ -35,7 +35,7 @@ pub fn throws(island: &Island, trunks: &Trunks, blast: &Blast) -> Vec<Puff> {
         Struck::Tree => all.push(puff(blast.at, blast.out, Stuff::Leaves, 0.9)),
         Struck::Water => all.push(puff(blast.at, Vec3::Y, Stuff::Water, 1.0)),
         Struck::Land => all.push(puff(blast.at, blast.out, stuff(island, trunks, blast.at, blast.out), 0.85)),
-        Struck::Air | Struck::Dragon(_) | Struck::Sheep(_) => {}
+        Struck::Air | Struck::Dragon(_) | Struck::Animal(_) => {}
     }
     if blast.on != Struck::Land && blast.on != Struck::Water {
         let floor = island.floor(blast.at);

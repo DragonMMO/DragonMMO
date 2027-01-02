@@ -108,7 +108,7 @@ fn state(rules: &Rules, ability: AbilityName, me: &Dragon, shown: &Snapshot, hel
     }
 }
 
-/// All abilities, in the order of their slots. `held` is the limb that holds a sheep, and whether that is being eaten.
+/// All abilities, in the order of their slots. `held` is the limb that holds an animal, and whether that is being eaten.
 /// `voice` says how ready the dragon is to roar again.
 pub fn states(rules: &Rules, slots: &[HotbarSlot], me: &Dragon, shown: &Snapshot, held: Option<(Limb, bool)>, voice: f32) -> States {
     slots.iter().map(|slot| slot.holds.map(|ability| (ability, state(rules, ability, me, shown, held, voice)))).collect()
@@ -116,7 +116,6 @@ pub fn states(rules: &Rules, slots: &[HotbarSlot], me: &Dragon, shown: &Snapshot
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use dragon_core::TICK;
     use protocol::{Command, Steer};
@@ -126,12 +125,12 @@ mod tests {
     use crate::keys::{Tap, Wish};
 
     fn game() -> Game {
-        Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
+        Game::for_tests()
     }
 
     fn now(game: &Game, shown: &Snapshot) -> States {
         let me = game.me(shown).unwrap();
-        let held = shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id));
+        let held = shown.animals.iter().find_map(|sheep| sheep.held_by(me.id));
         states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, shown, held, game.sounds.voice(me.id, shown.time))
     }
 
@@ -285,7 +284,7 @@ mod tests {
         let mut game = game();
         let shown = game.pass(0.1);
         assert!(game.me(&shown).unwrap().prey.is_none(), "no sheep are in the nest");
-        let sheep = shown.sheep[0].middle();
+        let sheep = shown.animals[0].middle(&game.numbers.creatures);
         game.send(Command::Move(sheep + glam::DVec3::new(0.0, 60.0, 170.0)));
         let (mut seen, mut past) = (false, false);
         for _ in 0..60 * 60 {
@@ -299,9 +298,9 @@ mod tests {
                 return game;
             }
             let near = shown
-                .sheep
+                .animals
                 .iter()
-                .map(|sheep| (sheep.middle() - me.pose.position).as_vec3())
+                .map(|sheep| (sheep.middle(&game.numbers.creatures) - me.pose.position).as_vec3())
                 .min_by(|a, b| a.length().total_cmp(&b.length()));
             // It flies low over them with open claws. Once past them, it flies on for a bit and turns around then.
             let (to, flat) = (near.unwrap(), me.velocity.with_y(0.0));
@@ -316,7 +315,7 @@ mod tests {
 
     fn holds(game: &Game, shown: &Snapshot) -> Option<(Limb, bool)> {
         let me = game.me(shown).unwrap();
-        shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id))
+        shown.animals.iter().find_map(|sheep| sheep.held_by(me.id))
     }
 
     /// Presses the key for so many ticks, as the window does, and says what becomes of the sheep.
@@ -325,7 +324,7 @@ mod tests {
         let mut tap = Tap::default();
         let mut shown = game.pass(0.0);
         let me = game.me(&shown).unwrap().id;
-        let id = shown.sheep.iter().find(|sheep| sheep.held_by(me).is_some()).unwrap().id;
+        let id = shown.animals.iter().find(|sheep| sheep.held_by(me).is_some()).unwrap().id;
         // A meal takes a while: it goes from the paw to the jaws first.
         for tick in 0..60 * 12 {
             let carries = holds(&game, &shown).is_some();
@@ -336,7 +335,7 @@ mod tests {
                 None => {}
             }
             shown = game.pass(TICK);
-            match shown.sheep.iter().find(|sheep| sheep.id == id) {
+            match shown.animals.iter().find(|sheep| sheep.id == id) {
                 None => return "eaten",
                 Some(sheep) if sheep.held_by(me).is_none() => return "dropped",
                 _ => {}

@@ -1,4 +1,4 @@
-"""Draws the symbols on the screen as outlines, and writes them to crates/client/src/symbols.rs.
+"""Draws the symbols on the screen as outlines, and writes them to crates/client/src/symbols.rs and to the data of creatures.
 
 Run it from the project folder: python art/symbols/make.py [picture.png]
 With a file name it also shows all symbols in three sizes, which needs FFmpeg.
@@ -7,10 +7,13 @@ A symbol is a list of pieces on a square of 100 units, with x to the right and y
 right way round, or the other way for a hole. Pieces may overlap.
 """
 import math
+import os
+import re
 import subprocess
 import sys
 
 TARGET = "crates/client/src/symbols.rs"
+DATA = "ontology/data/creatures"
 
 
 def number(v):
@@ -144,8 +147,6 @@ def deer():
 SYMBOLS = [
     ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
     ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
-    ("SHEEP", "", sheep()),
-    ("DEER", "", deer()),
     ("FLAME", "Element charge.", [solid(path(
         "M 41 95 C 10 84 8 55 25 36 Q 23 52 35 55 C 24 33 56 23 44 1 "
         "C 68 15 69 32 62 48 Q 77 41 76 24 C 102 58 84 89 58 95 "
@@ -168,6 +169,10 @@ SYMBOLS = [
     ("GLINT", "Light on the heart.", [solid(path("M 12 35 Q 15 9 37 18 Q 22 18 12 35"))]),
     ("ARROW", "Points up.", [solid([("M", 50, 5), ("L", 83, 83), ("Q", 50, 62, 17, 83)])]),
 ]
+
+
+# A herd shows what it is. These go into the files of the creatures, `ontology/data/creatures`, and one without any has a dot.
+CREATURES = {"sheep": sheep(), "deer": deer()}
 
 
 def written(pieces):
@@ -201,9 +206,10 @@ def cover(pieces, size, fine=6):
 
 def show(file, sizes=(160, 48, 30)):
     behind, front = (66, 84, 72), (247, 244, 235)
-    wide, high = len(SYMBOLS) * 180 + 20, sum(sizes) + 14 * (len(sizes) + 1)
+    everything = [pieces for _, _, pieces in SYMBOLS] + list(CREATURES.values())
+    wide, high = len(everything) * 180 + 20, sum(sizes) + 14 * (len(sizes) + 1)
     picture = [[behind] * wide for _ in range(high)]
-    for i, (_, _, pieces) in enumerate(SYMBOLS):
+    for i, pieces in enumerate(everything):
         top = 14
         for size in sizes:
             for y, line in enumerate(cover(pieces, size)):
@@ -221,5 +227,14 @@ for name, about, pieces in SYMBOLS:
 with open(TARGET, "w", encoding="utf8", newline="\n") as file:
     file.write(text)
 subprocess.run(["rustfmt", TARGET], check=True)
+for name, pieces in CREATURES.items():
+    path = os.path.join(DATA, f"{name}.jsonld")
+    with open(path, encoding="utf8") as file:
+        text = file.read()
+    text, found = re.subn(r'("symbol": ")[^"]*"', lambda match: f'{match[1]}{written(pieces)}"', text)
+    if found != 1:
+        sys.exit(f'{path} needs one line with "symbol": ""')
+    with open(path, "w", encoding="utf8", newline="\n") as file:
+        file.write(text)
 if len(sys.argv) > 1:
     show(sys.argv[1])

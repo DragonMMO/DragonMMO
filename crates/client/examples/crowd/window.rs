@@ -60,7 +60,7 @@ struct Crowd {
 
 impl Crowd {
     fn new(wish: &Wish) -> Result<Self, Box<dyn Error>> {
-        let mut crowd = Self { game: Game::new(wish.assets)?, tick: 0 };
+        let mut crowd = Self { game: Game::with_luck(wish.assets, 0)?, tick: 0 };
         crowd.say(wish, None);
         // At first they only turn around and find their places.
         while crowd.tick < DRAWN {
@@ -188,7 +188,7 @@ impl Open {
         let size = window.inner_size();
         let scene = &crowd.game.scene;
         let renderer = Renderer::for_window(window.clone(), [size.width, size.height], wish.assets, scene, wish.quality.into())?;
-        let audio = Audio::new(wish.assets, crowd.game.defs.sound_mix, game::data_folder().ok());
+        let audio = Audio::new(wish.assets, crowd.game.sounds.voices(), crowd.game.defs.sound_mix, game::data_folder().ok());
         Ok(Self {
             window,
             renderer,
@@ -281,8 +281,8 @@ impl Open {
         self.camera = camera.eye;
         dragons.extend(game.family(seconds as f32, camera.eye));
         let fires = game.fires(&shown, &dragons);
-        let [sheep, deer] = game.sheep(seconds as f32, &shown, &dragons, camera.eye);
-        let trout = game.trout(seconds as f32, &shown, camera.eye);
+        let animals = game.animals(seconds as f32, &shown, &dragons, camera.eye);
+        let fish = game.fish(seconds as f32, &shown, camera.eye);
         self.audio.listen(game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(wish);
         self.window.pre_present_notify();
@@ -292,9 +292,8 @@ impl Open {
             time: shown.time,
             weather: &self.crowd.game.weather,
             dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
-            trout: &trout,
+            animals: &animals,
+            fish: &fish,
             fires: &fires,
             burns: Some(&self.crowd.game.burns),
             signs: &[],

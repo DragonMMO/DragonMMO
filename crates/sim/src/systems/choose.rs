@@ -1,24 +1,28 @@
 //! Every dragon looks for something to catch.
 
 use bevy_ecs::prelude::*;
-use defs::{Aiming, Every, Hunting, SheepKind};
+use defs::{Aiming, Creature, Every, Hunting};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, TICK, smoothstep};
 use flight::{Limb, Mode, Style};
 
 use crate::body::Body;
-use crate::components::{Handling, Hunt, Intent, SheepIs, Stand, Thirst, Toasted};
+use crate::components::{Breed, Handling, Hunt, Intent, Stand, Thirst, Toasted};
 use crate::grapple::Grip;
 use crate::hunt::Seen;
 use crate::place::Place;
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (rules, aiming, kinds, land): (Res<Hunting>, Res<Aiming>, Res<Every<SheepKind>>, Res<Land>),
-    sheep: Query<(&Id, &SheepIs, &Stand, &Handling, &Toasted)>,
+    (rules, aiming, creatures, land): (Res<Hunting>, Res<Aiming>, Res<Every<Creature>>, Res<Land>),
+    animals: Query<(&Id, &Breed, &Stand, &Handling, &Toasted)>,
     mut dragons: Query<(&Id, &Intent, &Body, &Thirst, &Grip, &mut Hunt)>,
 ) {
-    let all = || sheep.iter().map(|(id, is, stand, handling, toasted)| (id.0, Seen { is, stand, handling }, toasted.toasted));
+    let all = || {
+        animals
+            .iter()
+            .map(|(id, is, stand, handling, toasted)| (id.0, Seen { body: is.body(&creatures), stand, handling }, toasted.toasted))
+    };
     // No dragon needs to know what another one looks at.
     dragons.par_iter_mut().for_each(|(id, intent, body, thirst, grip, mut hunt)| {
         let hunt = &mut *hunt;
@@ -44,14 +48,14 @@ pub(crate) fn run(
         let from = dragon.position + DVec3::Y * f64::from(0.9 * anatomy.size); // fixed: the shoulders of the model
         let flies = dragon.mode == Mode::Air;
         let far = if flies { rules.reach_flying } else { rules.reach_on_foot };
-        // How well one could catch a sheep, where less is better.
-        let cost = |sheep: &Seen, far: f32| {
-            let to = (sheep.middle() - from).as_vec3();
+        // How well one could catch an animal, where less is better.
+        let cost = |animal: &Seen, far: f32| {
+            let to = (animal.middle() - from).as_vec3();
             let away = to.length() / anatomy.size;
-            if sheep.handling.held().is_some() || away > far {
+            if animal.handling.held().is_some() || away > far {
                 return None;
             }
-            if sheep.handling.falls() && away < rules.snaps_within {
+            if animal.handling.falls() && away < rules.snaps_within {
                 return Some(0.02 * away - 1.0); // fixed: better than anything on the ground, and the nearest first
             }
             // What is close is hard to have in the middle of the picture.
@@ -63,13 +67,13 @@ pub(crate) fn run(
         let reaches = dragon.grasp.reaches();
         // The key is for the water if that is closer.
         let wants = hunt.wants(intent) && thirst.spot.is_none() || reaches && !flies;
-        let old = hunt.prey.and_then(|prey| all().find(|(id, ..)| *id == prey)).map(|(_, sheep, _)| sheep);
-        let old = old.filter(|sheep| sheep.handling.held().is_none());
+        let old = hunt.prey.and_then(|prey| all().find(|(id, ..)| *id == prey)).map(|(_, animal, _)| animal);
+        let old = old.filter(|animal| animal.handling.held().is_none());
         // Something in the air doesn't wait.
-        let falls = all().any(|(_, sheep, _)| sheep.handling.falls() && cost(&sheep, far).is_some());
-        let stays = old.filter(|sheep| !flies && (reaches || !falls || sheep.handling.falls())).is_some_and(|sheep| {
+        let falls = all().any(|(_, animal, _)| animal.handling.falls() && cost(&animal, far).is_some());
+        let stays = old.filter(|animal| !flies && (reaches || !falls || animal.handling.falls())).is_some_and(|animal| {
             // fixed: a little farther than where the hunt began, so that it doesn't end at once
-            if cost(&sheep, 1.5 * far).is_some() {
+            if cost(&animal, 1.5 * far).is_some() {
                 hunt.look = aim;
                 return wants;
             }
@@ -78,28 +82,28 @@ pub(crate) fn run(
         });
         if !stays {
             let better = |a: &(f32, EntityId), b: &(f32, EntityId)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
-            let costs = all().filter_map(|(id, sheep, _)| {
+            let costs = all().filter_map(|(id, animal, _)| {
                 let again = if hunt.prey == Some(id) { rules.keeps_prey } else { 0.0 };
-                cost(&sheep, far).map(|cost| (cost - again, id))
+                cost(&animal, far).map(|cost| (cost - again, id))
             });
             hunt.prey = costs.min_by(better).map(|(_, id)| id);
             hunt.look = aim;
         }
 
         let chosen = all().find(|(id, ..)| Some(*id) == hunt.prey);
-        hunt.away = chosen.map(|(_, sheep, _)| {
-            let to = (sheep.middle() - from).as_vec3();
-            // fixed: whoever looks straight at a sheep means that
+        hunt.away = chosen.map(|(_, animal, _)| {
+            let to = (animal.middle() - from).as_vec3();
+            // fixed: whoever looks straight at an animal means that
             to.length() * smoothstep(0.08, 0.22, to.angle_between(aim))
         });
 
         // Fire goes for it too, until it is done.
         let raw = all().find(|(id, _, toasted)| Some(*id) == hunt.prey && *toasted < rules.done_at);
-        hunt.sees = raw.map(|(_, sheep, _)| (sheep.middle(), sheep.moves()));
+        hunt.sees = raw.map(|(_, animal, _)| (animal.middle(), animal.moves()));
 
         // It needs a moment after it tossed something.
-        let own = |sheep: &Seen| {
-            let loose = sheep.handling.loose.as_ref();
+        let own = |animal: &Seen| {
+            let loose = animal.handling.loose.as_ref();
             loose.is_some_and(|loose| loose.by == Some(id.0) && loose.since < rules.toss_pause * anatomy.pace)
         };
         if flies {
@@ -110,11 +114,11 @@ pub(crate) fn run(
             // Its claws take what comes closest to them, wherever the player looks.
             let place = Place::new(&land.island, &land.trunks, dragon.position);
             let near = f64::from(rules.claws_notice * anatomy.size);
-            let meets = all().filter_map(|(id, sheep, _)| {
-                if sheep.handling.held().is_some() || own(&sheep) || sheep.middle().distance_squared(dragon.position) > near * near {
+            let meets = all().filter_map(|(id, animal, _)| {
+                if animal.handling.held().is_some() || own(&animal) || animal.middle().distance_squared(dragon.position) > near * near {
                     return None;
                 }
-                let prey = sheep.prey(&land, &kinds);
+                let prey = animal.prey(&land);
                 let again = if reaches && hunt.prey == Some(id) { 1.0 } else { 0.0 };
                 dragon.meets(anatomy, &place, &prey).map(|cost| (cost - again, id, prey))
             });
@@ -130,7 +134,7 @@ pub(crate) fn run(
             && let Some((_, prey, _)) = all().find(|(id, ..)| Some(*id) == hunt.prey)
             && !own(&prey)
         {
-            hunt.aim = Some(prey.prey(&land, &kinds));
+            hunt.aim = Some(prey.prey(&land));
             hunt.goes = true;
         }
     });

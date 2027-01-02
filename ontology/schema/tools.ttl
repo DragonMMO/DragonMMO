@@ -15,7 +15,7 @@ dragon:BalanceMeasure a rdfs:Datatype ;
         "MealsToFill" "BellyMinutes" "ToastSeconds" "ToastedFillsMore"
         "RegrowMinutes" "MeadowFeedsMinutes" "MeadowFeedsAdults"
         "BurntSquareMetres" "CreptShare"
-        "LevelSpeed" "SprintSpeed" "DiveSpeed" "PullOutSeconds" "PullOutMetres"
+        "RunSpeed" "LevelSpeed" "SprintSpeed" "DiveSpeed" "PullOutSeconds" "PullOutMetres"
         "DrinkSeconds" "DuelSeconds" "BitesThatLand" "HatchlingWins"
     ) ;
     rdfs:comment "What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0 to 1. Speeds are in metres per second. MealsToFill counts sheep as heavy as an ewe, ToastedFillsMore is how many times as much, and MeadowFeedsAdults counts dragons. BitesThatLand is a share of all bites between two of the same size while neither holds the other, and HatchlingWins a share of all fights against an adult. Where sheep are hunted or grow back, herds of deer are left out." .
@@ -23,6 +23,14 @@ dragon:BalanceMeasure a rdfs:Datatype ;
 dragon:TargetAge a rdfs:Datatype ;
     owl:oneOf ( "Hatchling" "Juvenile" "Subadult" "Adult" ) ;
     rdfs:comment "The ages for which balance is measured." .
+
+dragon:DragonAge a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "DragonAge" ;
+    dragon:oneForEach dragon:TargetAge ;
+    dragon:onlyForTools true ;
+    dragon:fields ( dragon:age dragon:weighs ) ;
+    rdfs:comment "How heavy a dragon of each age is, where balance is measured. In the game they grow without steps." .
 
 dragon:BalanceTarget a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -37,7 +45,7 @@ dragon:measure a owl:DatatypeProperty ;
     rdfs:comment "What is measured." .
 
 dragon:age a owl:DatatypeProperty ;
-    rdfs:domain dragon:BalanceTarget ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:BalanceTarget dragon:DragonAge ) ] ;
     rdfs:range dragon:TargetAge ;
     rdfs:comment "How old the dragon is, or nothing if no dragon takes part." .
 

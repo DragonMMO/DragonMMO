@@ -1,21 +1,21 @@
-//! Sheep that nobody holds any more fall, slide and lie there. Those that lived through it get up and run, and the dead rot.
+//! Animals that nobody holds any more fall, slide and lie there. Those that lived through it get up and run, and the dead rot.
 
 use bevy_ecs::prelude::*;
-use defs::Carcass;
+use defs::{Carcass, Creature, Every};
 
 use crate::births::Remover;
 use crate::body::Body;
 use crate::carcass::fall;
-use crate::components::{Handling, Mood, Route, SheepEntity, SheepIs, Stand};
+use crate::components::{AnimalEntity, Breed, Handling, Mood, Route, Stand};
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (rules, land): (Res<Carcass>, Res<Land>),
-    mut gone: Remover<SheepEntity>,
+    (rules, creatures, land): (Res<Carcass>, Res<Every<Creature>>, Res<Land>),
+    mut gone: Remover<AnimalEntity>,
     dragons: Query<&Id, With<Body>>,
-    mut sheep: Query<(Entity, &SheepIs, &mut Stand, &mut Mood, &mut Route, &mut Handling)>,
+    mut animals: Query<(Entity, &Breed, &mut Stand, &mut Mood, &mut Route, &mut Handling)>,
 ) {
-    for (entity, is, mut stand, mut mood, mut route, mut handling) in &mut sheep {
+    for (entity, is, mut stand, mut mood, mut route, mut handling) in &mut animals {
         let Some(loose) = &handling.loose else { continue };
         let velocity = loose.velocity;
         if let Some((by, _)) = loose.held {
@@ -31,6 +31,6 @@ pub(crate) fn run(
             gone.remove(entity);
             continue;
         }
-        fall((&land, &rules), is, &mut stand, &mut mood, &mut route, &mut handling);
+        fall((&land, &rules), is.body(&creatures), &mut stand, &mut mood, &mut route, &mut handling);
     }
 }

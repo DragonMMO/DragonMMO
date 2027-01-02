@@ -285,7 +285,7 @@ mod tests {
         use crate::arrow::{Arrow, Target};
         use crate::duel::Duel;
         use crate::eye::{Eye, Followed};
-        use crate::game::Throws;
+        use crate::game::{Throws, pastures};
         use crate::hints::Hints;
         use crate::hotbar::Hotbar;
         use crate::marks::Marks;
@@ -306,31 +306,33 @@ mod tests {
         let land = Land { island: island.clone(), trunks: std::sync::Arc::new(trunks) };
         let send = |command| Order { player: PlayerId(1), command };
         let aim = |x: f32, y: f32| Command::Steer(Steer { aim: Vec3::new(x, y, -1.0).normalize(), ahead: 1.0, ..Default::default() });
-        let new = || Simulation::new(land.clone(), mind.clone(), game.clone());
+        // Each on one thread, because there are as many at once as there are processors.
+        let new = || Simulation::with_homes(land.clone(), mind.clone(), game.clone(), pastures::homes(&game)).alone();
         let begin = || {
             let mut simulation = new();
-            let flock = &game.flocks[2];
-            let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south + 45.0);
+            // Beside a herd.
+            let [east, south] = pastures::HERDS[0].at;
+            let at = DVec3::new(east, 0.0, south + 45.0);
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
             // The fight has gone on for a while by then, so both do all that one does in a fight.
             let other = |player, command| Order { player: PlayerId(player), command };
-            let shoal = &game.shoals[0];
+            let shoal = glam::DVec2::from(pastures::SHOALS[0].at);
             let over = |x: f64, z: f64, high: f64| DVec3::new(x, f64::from(island.height(x, z)) + high, z);
-            let dry = |x: &f64| island.water(*x, shoal.shoal_south).is_none();
-            let shore = (0..400).map(|i| shoal.shoal_east - 0.5 * f64::from(i)).find(dry).unwrap();
+            let dry = |x: &f64| island.water(*x, shoal.y).is_none();
+            let shore = (0..400).map(|i| shoal.x - 0.5 * f64::from(i)).find(dry).unwrap();
             simulation.step(&[
                 other(2, Command::Join),
-                other(2, Command::Move(over(shoal.shoal_east, shoal.shoal_south, 60.0))),
+                other(2, Command::Move(over(shoal.x, shoal.y, 60.0))),
                 other(2, Command::Auto(true)),
                 other(3, Command::Join),
                 other(3, Command::SetMass(flight::anatomy::HATCHLING)),
-                other(3, Command::Move(over(shore - 1.5, shoal.shoal_south, 0.5))),
+                other(3, Command::Move(over(shore - 1.5, shoal.y, 0.5))),
                 other(3, Command::Steer(Steer { aim: Vec3::X, ..Default::default() })),
             ]);
             simulation.step(&[other(2, Command::Duel(Some(0.5 * flight::anatomy::ADULT)))]);
             (0..720).for_each(|_| simulation.step(&[]));
             simulation.step(&[other(3, Command::Hunt(true))]);
-            let sky = over(shoal.shoal_east, shoal.shoal_south, 250.0);
+            let sky = over(shoal.x, shoal.y, 250.0);
             let ahead = |ahead: f32| Command::Steer(Steer { aim: Vec3::NEG_Z, ahead, ..Default::default() });
             (4..7).for_each(|player| simulation.step(&[other(player, Command::Join)]));
             // They fly for a while, and then start again from their places, as fast as they are by then.
@@ -378,14 +380,14 @@ mod tests {
                     let numbers = game.clone();
                     simulation.tune(game);
                     let mut eye = Eye::new(feel, aiming, 0.0);
-                    let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.flock_mark));
-                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.flock_mark), Arrow::default());
+                    let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.herd_mark, &numbers.creatures));
+                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.herd_mark), Arrow::default());
                     let (mut duel, rules) = (Duel::new(client.hint_times), Rules::of(&client, &numbers));
                     duel.call(true, false);
                     eye.wheel(3.0);
                     eye.wheel(-1.0);
                     let (mut wrestles, mut ring) = (Eye::new(feel, aiming, 0.0), Aim::default());
-                    let throws = Throws { rules: &numbers.fireball, land: &land };
+                    let throws = Throws { rules: &numbers.fireball, creatures: &numbers.creatures, land: &land };
                     let mut said = String::new();
                     let other = |player, command| Order { player: PlayerId(player), command };
                     for tick in 0..100 {
@@ -410,7 +412,7 @@ mod tests {
                         let followed = Followed::new(now.of(PlayerId(1)));
                         // As if it caught something, first with a paw and then with the jaws.
                         let held = [None, Some((Limb::Right, false)), None, Some((Limb::Jaws, true))][tick / 25];
-                        eye.follow(now.sheep.first().map(|sheep| sheep.middle()), &followed, 1.0 / 60.0);
+                        eye.follow(now.animals.first().map(|sheep| sheep.middle(&numbers.creatures)), &followed, 1.0 / 60.0);
                         eye.glance(held, &followed, 1.0 / 60.0);
                         let camera = eye.look(&followed, &island, 1.0 / 60.0);
                         hints.follow(now.of(PlayerId(1)), &now, tick > 60, 1.0 / 60.0);
@@ -513,9 +515,9 @@ mod tests {
     fn preview_beside_the_meadow() {
         use crate::eye::{Eye, Followed};
         use render::{Frame, Quality, Renderer};
-        let mut game = crate::game::Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = crate::game::Game::for_tests();
         let mut panel = Panel::new(&game.numbers, &game.defs);
-        while GROUPS[panel.group].entry != "TheSheepLife" {
+        while GROUPS[panel.group].entry != "Temperament_SkittishHerd" {
             panel.group += 1;
         }
         panel.knob = 11;
@@ -537,9 +539,8 @@ mod tests {
                 time,
                 weather,
                 dragons: &dragons,
-                sheep: &[],
-                deer: &[],
-                trout: &[],
+                animals: &[],
+                fish: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],

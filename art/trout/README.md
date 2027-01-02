@@ -2,16 +2,16 @@
 
 A copperfin trout, 0.5 m long in the model and 0.26 to 0.6 m in the game. It has one material, 16 bones, at most 4 bones per vertex, and three levels: 2,880, 719 and 179 triangles.
 
-`cargo run --release -p tools -- trout` turns it into the files that the game loads. On the way there it
+`cargo run --release -p tools -- creature trout` turns it into the files that the game loads. On the way there it
 
 - makes it 0.5 m long, with the origin in the middle of its body,
 - smooths the normals. In these files every triangle is flat, and one would see each of them in the light. The edges of fins stay sharp,
 - gives the four paired fins a back side, because they are single sheets,
 - takes the three pictures out of the full model. They are the same in all three.
 
-Swimming is code, in [the rig](../../crates/rig/src/trout.rs). The files hold no animations. How trout live is in [the simulation](../../crates/sim/src/trout.rs), with its numbers in [the ontology](../../ontology/data/trout.jsonld).
+Swimming is code, in [the rig](../../crates/rig/src/fish.rs), and the same for all fish. The files hold no animations. How fish live is in [the simulation](../../crates/sim/src/fish.rs). Which numbers a trout has is in [trout.jsonld](../../ontology/data/creatures/trout.jsonld), and where its shoals live in [regions.jsonld](../../ontology/data/regions.jsonld).
 
-Only this text is in Git. `cargo run --release -p tools -- fetch trout` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
+Only this text and `model.json` are in Git. `cargo run --release -p tools -- fetch trout` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 
 | File | Use |
 | --- | --- |

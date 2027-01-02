@@ -9,7 +9,7 @@ use protocol::{Dragon, Limb, Mode, Snapshot};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use super::{Cue, Events, Play, Source};
+use super::{Cue, Events, Play, Sound, Source};
 
 /// Seconds until a dragon that called can call again.
 const AGAIN: f64 = 5.5;
@@ -442,7 +442,7 @@ impl Track {
             }
             // From the first gulp on, the jaws only close behind the food. And after each bite they press once more, softly.
             let chewing = now.pose.gulp == 0.0
-                && snapshot.sheep.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
+                && snapshot.animals.iter().filter_map(|s| s.loose).any(|s| s.held == Some((now.id, Limb::Jaws)) && s.gone < 0.5);
             if !chewing {
                 self.jaw_rise = 0.0;
                 return;
@@ -533,14 +533,14 @@ impl Track {
     }
 
     fn opens(t: f32, play: Play) -> f32 {
-        let (rise, peak, end) = match (play.cue, play.take) {
-            (Cue::Young, 0) => (0.25, 1.30, 1.92),
-            (Cue::Young, _) => {
+        let (rise, peak, end) = match (play.sound, play.take) {
+            (Sound::Cue(Cue::Young), 0) => (0.25, 1.30, 1.92),
+            (Sound::Cue(Cue::Young), _) => {
                 let bark = smoothstep(0.08, 0.29, t) * smoothstep(0.62, 0.37, t);
                 let cry = smoothstep(0.49, 0.91, t) * smoothstep(2.11, 1.53, t);
                 return (0.75 * bark).max(cry);
             }
-            (Cue::Roar, 0) => (0.51, 2.57, 3.71),
+            (Sound::Cue(Cue::Roar), 0) => (0.51, 2.57, 3.71),
             _ => (0.76, 2.17, 3.04),
         };
         smoothstep(0.0, rise, t) * smoothstep(end, peak, t)

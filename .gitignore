@@ -22,10 +22,15 @@ __pycache__/
 # Large assets. Git keeps every old version of a file forever, so these come as packs: `tools fetch` gets them, and
 # crates/packs/src/lib.rs has the same list.
 /assets/.packs/
+/assets/creatures/
 /assets/island/
 /assets/models/
 /assets/sounds/
 /assets/textures/
+/art/*/*.blend
+/art/*/*.glb
+/art/*/renders/*
+/art/*/textures/*
 /art/dragon/Dragon.blend
 /art/dragon/Dragon.fbx
 /art/dragon/Dragon.glb
@@ -36,21 +41,6 @@ __pycache__/
 /art/dragon/textures/
 /art/dragon/renders/*
 !/art/dragon/renders/dragon_family.png
-/art/deer/hookhorn_deer_lod0.glb
-/art/deer/hookhorn_deer_lod1.glb
-/art/deer/hookhorn_deer_lod2.glb
-/art/deer/hookhorn_deer_lod3.glb
-/art/deer/hookhorn_deer_source.blend
-/art/sheep/Sheep.blend
-/art/sheep/Sheep.glb
-/art/sheep/SheepLamb.glb
-/art/sheep/SheepRam.glb
-/art/sheep/renders/
-/art/sheep/textures/
-/art/trout/copperfin_trout_lod0.glb
-/art/trout/copperfin_trout_lod1.glb
-/art/trout/copperfin_trout_lod2.glb
-/art/trout/copperfin_trout_source.blend
 
 # Changes that the tune panel exported.
 /tuned.json

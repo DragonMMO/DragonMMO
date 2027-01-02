@@ -5,6 +5,7 @@ mod balls;
 mod bare;
 mod blaze;
 mod burn;
+mod creatures;
 mod crowds;
 mod dust;
 mod frame;

@@ -1,4 +1,4 @@
-//! Models with bones: the dragon, the sheep, the deer and the trout. Commands with their names in `tools` make the files. They
+//! Models with bones: the dragon, the animals, the deer and the fish. Commands with their names in `tools` make the files. They
 //! start with a short description, and raw arrays follow.
 //!
 //! x is to its right, y up and z to its back, in metres for an adult.

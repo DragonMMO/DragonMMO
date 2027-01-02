@@ -1,10 +1,10 @@
-//! Dragons take hold of sheep, carry them, let go of them and swallow them.
+//! Dragons take hold of animals, carry them, let go of them and swallow them.
 //!
-//! One dragon after the other does all of this. If all of them caught first and let go later, another one would get a
-//! sheep that two want.
+//! One dragon after the other does all of this. If all of them caught first and let go later, another one would get an
+//! animal that two want.
 
 use bevy_ecs::prelude::*;
-use defs::{Carcass, Every, Hunting, SheepKind};
+use defs::{Carcass, Creature, Every, Hunting};
 use dragon_core::TICK;
 use dragon_core::glam::Vec3;
 use flight::grasp::throw;
@@ -14,37 +14,36 @@ use flight::{Dragon, Limb, Mode};
 use crate::births::Remover;
 use crate::body::Body;
 use crate::carcass::{Loose, hang};
-use crate::components::{Handling, Hunt, Intent, Meals, SheepEntity, SheepIs, Stand, Toasted};
+use crate::components::{AnimalEntity, Breed, Handling, Hunt, Intent, Meals, Stand, Toasted};
 use crate::hunt::Seen;
 use crate::needs::Meal;
-use crate::sheep::of_kind;
 use crate::{Id, Land};
 
-/// How much of a sheep may be in the throat for the jaws to let go of it.
+/// How much of an animal may be in the throat for the jaws to let go of it.
 const STUCK: f32 = 0.2; // fixed: until then its head is still between the teeth
 
 pub(crate) fn run(
-    (rules, carcass, kinds, land): (Res<Hunting>, Res<Carcass>, Res<Every<SheepKind>>, Res<Land>),
-    mut gone: Remover<SheepEntity>,
+    (rules, carcass, creatures, land): (Res<Hunting>, Res<Carcass>, Res<Every<Creature>>, Res<Land>),
+    mut gone: Remover<AnimalEntity>,
     mut meals: ResMut<Meals>,
     mut dragons: Query<(&Id, &Intent, &mut Body, &mut Hunt)>,
-    mut sheep: Query<(Entity, &Id, &SheepIs, &mut Stand, &mut Handling, &Toasted)>,
+    mut animals: Query<(Entity, &Id, &Breed, &mut Stand, &mut Handling, &Toasted)>,
 ) {
     // In a fixed order, or a save would decide who is first.
     let mut dragons: Vec<_> = dragons.iter_mut().collect();
     dragons.sort_by_key(|dragon| dragon.0.0);
-    let mut flock: Vec<_> = sheep.iter_mut().collect();
-    flock.sort_by_key(|(_, id, ..)| id.0);
+    let mut herd: Vec<_> = animals.iter_mut().collect();
+    herd.sort_by_key(|(_, id, ..)| id.0);
 
     for (id, intent, body, hunt) in &mut dragons {
         let id = id.0;
         let Body { anatomy, dragon, .. } = &mut **body;
         let hunt = &mut **hunt;
         if hunt.goes
-            && let Some((_, _, is, stand, handling, _)) = flock.iter_mut().find(|(_, id, ..)| Some(id.0) == hunt.prey)
+            && let Some((_, _, is, stand, handling, _)) = herd.iter_mut().find(|(_, id, ..)| Some(id.0) == hunt.prey)
             && handling.held().is_none()
             && handling.loose.as_ref().is_none_or(|loose| loose.lies <= carcass.rot_seconds)
-            && let Some((limb, gap)) = dragon.catches(anatomy, &Seen { is, stand, handling }.prey(&land, &kinds))
+            && let Some((limb, gap)) = dragon.catches(anatomy, &Seen { body: is.body(&creatures), stand, handling }.prey(&land))
         {
             let loose = handling.loose.get_or_insert_with(|| Loose::new(stand));
             loose.held = Some((id, limb));
@@ -93,9 +92,10 @@ pub(crate) fn run(
             dragon.grasp.free(Limb::Jaws);
         }
 
-        for (entity, _, is, stand, handling, toasted) in &mut flock {
+        for (entity, _, is, stand, handling, toasted) in &mut herd {
             let Some((_, limb)) = handling.held().filter(|held| held.0 == id) else { continue };
-            let middle = stand.middle(is.kind, handling);
+            let body = is.body(&creatures);
+            let middle = stand.middle(body, handling);
             let Some(loose) = &mut handling.loose else { continue };
             if passes == Some(limb) {
                 let (at, turn) = dragon.hold(anatomy, Limb::Jaws);
@@ -110,11 +110,11 @@ pub(crate) fn run(
                 loose.let_go(velocity);
             } else if limb == Limb::Jaws && dragon.grasp.swallowed(anatomy)[1] >= 1.0 {
                 dragon.grasp.done();
-                meals.eaten.push(Meal { dragon: id, mass: of_kind(&kinds, is.kind).sheep_mass, toasted: toasted.toasted });
+                meals.eaten.push(Meal { dragon: id, mass: body.weighs, toasted: toasted.toasted });
                 hunt.eats = false;
                 gone.remove(*entity);
             } else {
-                hang(&carcass, is.kind, stand, handling, dragon, anatomy);
+                hang(&carcass, body, stand, handling, dragon, anatomy);
             }
         }
     }

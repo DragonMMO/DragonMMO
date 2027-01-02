@@ -29,7 +29,7 @@ dragon:workCosts a owl:DatatypeProperty ;
 dragon:bellyHolds a owl:DatatypeProperty ;
     rdfs:domain dragon:Diet ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Share ; dragon:moreMeans "it takes more sheep to fill a dragon" ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it takes more animals to fill a dragon" ;
     rdfs:comment "The meat that fills a dragon, as a share of its own weight." .
 
 dragon:rawIsWorth a owl:DatatypeProperty ;
@@ -41,13 +41,13 @@ dragon:rawIsWorth a owl:DatatypeProperty ;
 dragon:toastedIsWorth a owl:DatatypeProperty ;
     rdfs:domain dragon:Diet ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Factor ; dragon:moreMeans "toasting a sheep first pays more" ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "toasting an animal first pays more" ;
     rdfs:comment "What a kilogram of meat is worth that is well done." .
 
 dragon:burntIsWorth a owl:DatatypeProperty ;
     rdfs:domain dragon:Diet ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Factor ; dragon:moreMeans "burning a sheep costs less" ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "burning an animal costs less" ;
     rdfs:comment "What a kilogram of burnt meat is worth." .
 
 dragon:hungryBelow a owl:DatatypeProperty ;

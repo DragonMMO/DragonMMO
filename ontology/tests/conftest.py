@@ -71,6 +71,12 @@ class Copy:
         before = path.read_text(encoding="utf-8") if path.exists() else ""
         path.write_text(before + "\n" + text, encoding="utf-8")
 
+    def bring(self, *files: str) -> None:
+        """Files that only a page needs, which aren't in the copy otherwise."""
+        for file in files:
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / file, self.root / file)
+
     def problems(self) -> list[str]:
         return find_problems(load(self.root))
 

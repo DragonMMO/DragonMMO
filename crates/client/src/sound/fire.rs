@@ -44,7 +44,7 @@ impl Sounds {
                     play(Cue::Strike, 0.62, 0.58);
                     play(Cue::Earth, 0.40, 0.70);
                 }
-                Struck::Dragon(_) | Struck::Sheep(_) => {
+                Struck::Dragon(_) | Struck::Animal(_) => {
                     play(Cue::Strike, 0.62, 0.70);
                 }
                 Struck::Air => {}

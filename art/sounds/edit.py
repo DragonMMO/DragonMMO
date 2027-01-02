@@ -57,11 +57,12 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit("Run python edit.py <source-folder> <output-folder>")
     folder, output = map(Path, sys.argv[1:])
+    # The calls of an animal belong into its own folder, assets/creatures/<name>, and all others into assets/sounds.
     shots("sheep", "sheep/bleat", [(0.254, 1.06), (3.45, 4.32), (6.05, 6.76), (7.78, 8.9)], 0.075, 145)
     shots("lamb", "sheep/lamb", [(1.24, 2.53), (4.48, 5.63)], 0.065, 230)
     steps = [(0.22, 0.53), (1.69, 1.99), (3.66, 3.98), (4.36, 4.67), (5.11, 5.43)]
-    shots("hooves", "sheep/hoof", steps, 0.070, 85)
-    shots("graze", "sheep/graze", [(0.24, 0.63), (3.27, 3.77)], 0.065, 120)
+    shots("hooves", "hoofed/hoof", steps, 0.070, 85)
+    shots("graze", "hoofed/graze", [(0.24, 0.63), (3.27, 3.77)], 0.065, 120)
     shots("ignite", "dragon/ignite-1", [(0.375, 1.42)], 0.104, 38, 0.48)
     shots("flame", "dragon/ignite-2", [(0.401, 1.28)], 0.104, 38, 0.49)
     a = source("flame", 38)[RATE:7 * RATE]

@@ -1,0 +1,196 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Fish: what sorts there are, how they live, which water they like, and how dense their shoals are in a region. Code knows
+# none of them by name. Each is an entry in a file of its own, in ontology/data/creatures, like the other animals.
+
+dragon:Fish a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Fish" ; dragon:listedAs "fish" ;
+    dragon:tunedByHand "There may be many of them, and each has a file of its own." ;
+    dragon:fields ( dragon:creatureName dragon:swims dragon:likesWater dragon:roamMetres dragon:fewestTogether dragon:mostTogether dragon:shortest dragon:longest ) ;
+    rdfs:comment "One sort of fish. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt." .
+
+dragon:FishWater a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "FishWater" ;
+    dragon:needsRestart "Shoals look for their water when a world begins." ;
+    dragon:fields ( dragon:shallowestWater dragon:deepestWater dragon:slowestWater dragon:fastestWater dragon:leastWater ) ;
+    rdfs:comment "What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there." .
+
+dragon:FishHere a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:fishSort dragon:density ) ;
+    rdfs:comment "A fish that lives in a region, and how dense its shoals are there." .
+
+dragon:Swimming a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Swimming" ;
+    dragon:fields ( dragon:cruiseSpeed dragon:dartSpeed dragon:dartsSeconds dragon:fishRoom dragon:fishFlee dragon:fishStill dragon:fishStillSpeed dragon:fishUsedSeconds dragon:fishExpect dragon:fishWarned dragon:hidesSeconds dragon:risesEvery dragon:leapsEvery dragon:quietLonger dragon:livelyMorning dragon:livelyEvening ) ;
+    rdfs:comment "How a fish swims, feeds and flees. Many can share one. Speeds are for one that is half a metre long, and smaller ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer." .
+
+dragon:swims a owl:ObjectProperty ;
+    rdfs:domain dragon:Fish ;
+    rdfs:range dragon:Swimming ;
+    dragon:asNumber true ;
+    rdfs:comment "How it lives." .
+
+dragon:likesWater a owl:ObjectProperty ;
+    rdfs:domain dragon:Fish ;
+    rdfs:range dragon:FishWater ;
+    dragon:asNumber true ;
+    rdfs:comment "What water it likes." .
+
+dragon:shallowestWater a owl:DatatypeProperty ;
+    rdfs:domain dragon:FishWater ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it only lives in deeper water" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How deep the water is at least." .
+
+dragon:deepestWater a owl:DatatypeProperty ;
+    rdfs:domain dragon:FishWater ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it also lives in deeper water" ;
+    dragon:defaultsTo 1000.0 ;
+    rdfs:comment "How deep the water is at most. Nobody sees a fish from above that lives far below." .
+
+dragon:slowestWater a owl:DatatypeProperty ;
+    rdfs:domain dragon:FishWater ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "it only lives where a river is faster" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How fast the water flows at least. Lakes stand still." .
+
+dragon:fastestWater a owl:DatatypeProperty ;
+    rdfs:domain dragon:FishWater ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "it also lives where a river is faster" ;
+    dragon:defaultsTo 100.0 ;
+    rdfs:comment "How fast the water flows at most." .
+
+dragon:leastWater a owl:DatatypeProperty ;
+    rdfs:domain dragon:FishWater ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "its shoals need wider water" ;
+    rdfs:comment "How much of the place where a shoal swims has to be such water. The rest may be land, as beside a river." .
+
+dragon:fishSort a owl:ObjectProperty ;
+    rdfs:domain dragon:FishHere ;
+    rdfs:range dragon:Fish ;
+    dragon:rustName "fish" ;
+    dragon:asNumber true ;
+    rdfs:comment "Which fish they are." .
+
+dragon:shortest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fish ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its small fish are longer" ;
+    rdfs:comment "The length of the smallest one. The fish of one shoal are of about the same size." .
+
+dragon:longest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fish ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "its large fish are longer" ;
+    rdfs:comment "The length of the largest one." .
+
+dragon:cruiseSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "fish swim about faster" ;
+    rdfs:comment "How fast they swim about." .
+
+dragon:dartSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "fish get away faster" ;
+    rdfs:comment "How fast they dart away." .
+
+dragon:dartsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fish dart farther" ;
+    rdfs:comment "How long they can dart until they are out of breath." .
+
+dragon:fishRoom a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "fish keep farther apart" ;
+    dragon:precise true ;
+    rdfs:comment "How much room they like to keep between each other." .
+
+dragon:fishFlee a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "fish flee earlier" ;
+    rdfs:comment "How near a dragon may come until they flee." .
+
+dragon:fishStill a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "fish never quite get used to a dragon" ;
+    rdfs:comment "The same for a dragon that has been still for a while." .
+
+dragon:fishStillSpeed a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "fish also get used to dragons that move a little" ;
+    rdfs:comment "Slower than this, a dragon counts as still." .
+
+dragon:fishUsedSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fish need longer to get used to a dragon" ;
+    rdfs:comment "How long until they are used to a dragon that is still." .
+
+dragon:fishExpect a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "a dragon that flies towards them frightens fish earlier" ;
+    rdfs:comment "How far ahead they expect a dragon to go on its way." .
+
+dragon:fishWarned a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Chance ; dragon:moreMeans "fright runs through a shoal faster" ;
+    rdfs:comment "How likely one that sees no dragon flees too, each time that it notices the fright of another one." .
+
+dragon:hidesSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fish stay near the ground for longer after a fright" ;
+    rdfs:comment "How long they lie still near the ground after a fright." .
+
+dragon:risesEvery a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fish take less from the surface" ;
+    rdfs:comment "How long it is between two times that one of them takes something from the surface, when they are lively." .
+
+dragon:leapsEvery a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "fish jump less often" ;
+    rdfs:comment "How long it is between two times that one of them jumps, when they are lively." .
+
+dragon:quietLonger a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "around noon and at night fish feed and jump less often" ;
+    rdfs:comment "How many times as long that is around noon and at night." .
+
+dragon:livelyMorning a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "fish are lively later in the morning" ;
+    rdfs:comment "When they are most lively in the morning." .
+
+dragon:livelyEvening a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimming ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "fish are lively later in the evening" ;
+    rdfs:comment "When they are most lively in the evening." .

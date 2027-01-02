@@ -1,40 +1,12 @@
-//! What clients get to see of a sheep, or of a deer. Deer live just like sheep, so they are one of their kinds.
+//! What clients get to see of an animal. What its creature is like, such as how large it is, is in the definitions.
 
 use std::f32::consts::{PI, TAU};
 
+use defs::{Creature, Form, FormName, body_of};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Limb;
 use serde::{Deserialize, Serialize};
-
-/// The kinds of sheep, and deer. What is special about each is in the ontology.
-pub use defs::SheepKindName as Kind;
-
-/// How long a lamb and a deer are, compared with an adult sheep.
-pub const LAMB: f32 = 0.56;
-pub const DEER: f32 = 1.25;
-/// Metres from the hooves to the middle of the trunk, and from there to its skin, for an adult sheep and for a deer.
-const MIDDLE: [f32; 2] = [0.57, 0.78];
-const THICK: [f32; 2] = [0.25, 0.23];
-
-/// How large it is, compared with an adult sheep. That follows from the models.
-pub fn size(kind: Kind) -> f32 {
-    match kind {
-        Kind::Ram | Kind::Ewe => 1.0,
-        Kind::Lamb => LAMB,
-        Kind::Deer => DEER,
-    }
-}
-
-/// Metres from its hooves to the middle of its trunk.
-pub fn middle(kind: Kind) -> f32 {
-    if kind == Kind::Deer { MIDDLE[1] } else { MIDDLE[0] * size(kind) }
-}
-
-/// Metres from there to its skin.
-pub fn thick(kind: Kind) -> f32 {
-    if kind == Kind::Deer { THICK[1] } else { THICK[0] * size(kind) }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doing {
@@ -46,7 +18,7 @@ pub enum Doing {
     Flee,
 }
 
-/// What happens to a sheep that doesn't stand on its own feet: a dragon has it, or it falls or lies somewhere.
+/// What happens to an animal that doesn't stand on its own feet: a dragon has it, or it falls or lies somewhere.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Loose {
     /// How it is turned. This counts instead of its yaw.
@@ -63,9 +35,11 @@ pub struct Loose {
 pub const ENDS: [f32; 2] = [-1.05, 0.90];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Sheep {
+pub struct Animal {
     pub id: EntityId,
-    pub kind: Kind,
+    /// The number of its creature.
+    pub creature: u32,
+    pub form: FormName,
     /// Between its feet, on the ground. If it lies or hangs, this point turns with it.
     pub position: DVec3,
     /// In radians. 0 looks north, and more turns to the right.
@@ -85,7 +59,7 @@ pub fn turn(from: f32, to: f32) -> f32 {
     (to - from + PI).rem_euclid(TAU) - PI
 }
 
-impl Sheep {
+impl Animal {
     /// The limb with which this dragon holds it, and whether it is being swallowed.
     pub fn held_by(&self, dragon: EntityId) -> Option<(Limb, bool)> {
         let loose = self.loose?;
@@ -97,9 +71,14 @@ impl Sheep {
         self.loose.map_or_else(|| Quat::from_rotation_y(-self.yaw), |loose| loose.turn)
     }
 
+    /// How large and how heavy it is.
+    pub fn body<'a>(&self, creatures: &'a [Creature]) -> &'a Form {
+        body_of(creatures, self.creature, self.form)
+    }
+
     /// The middle of its trunk.
-    pub fn middle(&self) -> DVec3 {
-        self.position + (self.turned() * Vec3::Y * middle(self.kind)).as_dvec3()
+    pub fn middle(&self, creatures: &[Creature]) -> DVec3 {
+        self.position + (self.turned() * Vec3::Y * self.body(creatures).to_middle).as_dvec3()
     }
 
     pub fn blend(&self, now: &Self, t: f64) -> Self {

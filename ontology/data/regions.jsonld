@@ -1,0 +1,73 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Region_Plateau", "@type": "dragon:Region",
+      "summary": "Around the plateau where a new dragon begins. Nobody has to look for food here.",
+      "areas": [{"areaEast": -1000.0, "areaSouth": 1520.0, "areaMetres": 350.0}],
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.25}]
+    },
+    {
+      "@id": "dragon:Region_Tableland", "@type": "dragon:Region",
+      "summary": "The wide high land in the south-west, down to the mouth of its river.",
+      "areas": [{"areaEast": -1620.0, "areaSouth": 2100.0, "areaMetres": 1350.0}],
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.03}, {"creature": "dragon:Creature_Deer", "density": 0.03}]
+    },
+    {
+      "@id": "dragon:Region_Meadow", "@type": "dragon:Region",
+      "summary": "The great meadow and the woods around it, down to the beach.",
+      "areas": [
+        {"areaEast": 1000.0, "areaSouth": 900.0, "areaMetres": 600.0},
+        {"areaEast": 1900.0, "areaSouth": 1400.0, "areaMetres": 600.0}
+      ],
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.1}, {"creature": "dragon:Creature_Deer", "density": 0.05}]
+    },
+    {
+      "@id": "dragon:Region_NestCoast", "@type": "dragon:Region",
+      "summary": "Low ground on both sides of the nest.",
+      "areas": [
+        {"areaEast": -3180.0, "areaSouth": -20.0, "areaMetres": 350.0},
+        {"areaEast": -2790.0, "areaSouth": -840.0, "areaMetres": 250.0}
+      ],
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.15}, {"creature": "dragon:Creature_Deer", "density": 0.15}]
+    },
+    {
+      "@id": "dragon:Region_East", "@type": "dragon:Region",
+      "summary": "The eastern woods.",
+      "areas": [
+        {"areaEast": 2600.0, "areaSouth": -180.0, "areaMetres": 420.0},
+        {"areaEast": 2200.0, "areaSouth": -1330.0, "areaMetres": 350.0}
+      ],
+      "residents": [{"creature": "dragon:Creature_Deer", "density": 0.15}]
+    },
+    {
+      "@id": "dragon:Region_North", "@type": "dragon:Region",
+      "summary": "The far north, where few dragons come.",
+      "areas": [
+        {"areaEast": 1250.0, "areaSouth": -2080.0, "areaMetres": 350.0},
+        {"areaEast": 1900.0, "areaSouth": -2880.0, "areaMetres": 400.0},
+        {"areaEast": 2800.0, "areaSouth": -2000.0, "areaMetres": 550.0}
+      ],
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.1}, {"creature": "dragon:Creature_Deer", "density": 0.03}]
+    },
+    {
+      "@id": "dragon:Region_Lake", "@type": "dragon:Region",
+      "summary": "The lake above the great meadow.",
+      "areas": [{"areaEast": 600.0, "areaSouth": 330.0, "areaMetres": 420.0}],
+      "regionShoals": [{"fishSort": "dragon:Fish_Trout", "density": 0.07}]
+    },
+    {
+      "@id": "dragon:Region_MeadowRiver", "@type": "dragon:Region",
+      "summary": "The river from the lake through the meadow to the sea.",
+      "areas": [
+        {"areaEast": 803.0, "areaSouth": 715.0, "areaMetres": 75.0},
+        {"areaEast": 880.0, "areaSouth": 1040.0, "areaMetres": 75.0},
+        {"areaEast": 990.0, "areaSouth": 1160.0, "areaMetres": 80.0},
+        {"areaEast": 1100.0, "areaSouth": 1430.0, "areaMetres": 80.0},
+        {"areaEast": 1130.0, "areaSouth": 1550.0, "areaMetres": 75.0},
+        {"areaEast": 1345.0, "areaSouth": 1650.0, "areaMetres": 75.0}
+      ],
+      "regionShoals": [{"fishSort": "dragon:Fish_Trout", "density": 0.12}]
+    }
+  ]
+}

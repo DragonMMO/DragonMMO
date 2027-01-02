@@ -1,0 +1,69 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Temperament_SkittishHerd", "@type": "dragon:Temperament",
+      "summary": "Sees a dragon from afar, runs together, and comes back when it is gone.",
+      "moves": {
+        "walkSpeed": 0.9,
+        "trotSpeed": 2.4,
+        "trotsBeyond": 25.0,
+        "runSpeed": 9.5,
+        "tireSeconds": 16.0,
+        "tiredSpeed": 0.55,
+        "restsSlower": 3.0,
+        "steerCalm": 1.8,
+        "steerFleeing": 4.5,
+        "startCalm": 1.5,
+        "startFleeing": 7.0,
+        "uphillCosts": 0.6,
+        "climbSlope": 0.75,
+        "climbSlopeAtMost": 2.5
+      },
+      "grazes": {"grazeSeconds": 5.0, "grazeSecondsMore": 14.0},
+      "watches": {
+        "lookUpChance": 0.03,
+        "usedLookUpChance": 0.0008,
+        "usedToSeconds": 25.0,
+        "forgetSeconds": 60.0,
+        "watchSeconds": 3.0,
+        "watchSecondsMore": 4.0,
+        "glanceChance": 0.14,
+        "glanceSeconds": 2.0,
+        "glanceSecondsMore": 4.0
+      },
+      "fears": {
+        "noticeMetres": 230.0,
+        "fleeMetres": 85.0,
+        "staysAfraid": 1.6,
+        "tiredAfraid": 0.65,
+        "expectSeconds": 2.5,
+        "calmFactor": 1.35,
+        "calmSeconds": 7.0,
+        "alarmMetres": 45.0,
+        "alarmChance": 0.07
+      },
+      "herds": {"roomMetres": 1.7, "touchMetres": 0.9, "pushSpeed": 6.0, "staysTogether": 0.5, "runsAlong": 0.4}
+    },
+    {
+      "@id": "dragon:Swimming_ShyShoal", "@type": "dragon:Swimming",
+      "summary": "Shy fish that feed in the morning and in the evening, and hide from everything large.",
+      "cruiseSpeed": 0.42,
+      "dartSpeed": 3.4,
+      "dartsSeconds": 1.8,
+      "fishRoom": 0.8,
+      "fishFlee": 24.0,
+      "fishStill": 8.0,
+      "fishStillSpeed": 1.2,
+      "fishUsedSeconds": 18.0,
+      "fishExpect": 1.0,
+      "fishWarned": 0.35,
+      "hidesSeconds": 8.0,
+      "risesEvery": 40.0,
+      "leapsEvery": 240.0,
+      "quietLonger": 3.5,
+      "livelyMorning": 6.8,
+      "livelyEvening": 19.0
+    }
+  ]
+}

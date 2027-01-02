@@ -145,7 +145,7 @@ fn beside(at: DVec3, way: Vec3, [right, up, far]: [f32; 3]) -> Camera {
 
 fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer = Renderer::for_pictures(SIZE.map(|x| x as u32), assets, &game.scene, quality.into())?;
     let island = game.scene.island.clone();
     let place = island.place(sheet.place).ok_or("no such place")?;
@@ -259,7 +259,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         }
         let Some(begun) = pressed else { continue };
         dragons.extend(game.family(TICK as f32, camera.eye));
-        let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
+        let animals = game.animals(TICK as f32, &shown, &dragons, camera.eye);
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
         renderer.balls(&game.balls);
@@ -270,9 +270,8 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
             time: shown.time,
             weather: &game.weather,
             dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
-            trout: &[],
+            animals: &animals,
+            fish: &[],
             fires: &fires,
             burns: Some(&game.burns),
             signs: &signs,

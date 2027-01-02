@@ -3,6 +3,18 @@
 (
     source: "https://github.com/DragonMMO/DragonMMO/releases/download/assets/",
     packs: {
+        "creature-deer": (
+            sha256: "f72a4432969e1f37e8b8445b5e36015e29e227d857768a34613e74c3c7ff5eb8",
+            bytes: 3923462,
+        ),
+        "creature-sheep": (
+            sha256: "43c2e34f8b3b79776d354933f08286cc4822a9815374539da913fc38b1637894",
+            bytes: 8415878,
+        ),
+        "creature-trout": (
+            sha256: "e1850993226433e9f3ce8a3771c0d889d4427cdc059d91c1a42fe399e3c67dd8",
+            bytes: 852416,
+        ),
         "deer": (
             sha256: "fa3eb0dad50ad7bfeb029ef2b675c3a8c71086d729f20c707a88f82b3499b89c",
             bytes: 19714682,
@@ -24,8 +36,8 @@
             bytes: 71627675,
         ),
         "sounds": (
-            sha256: "83bff12aec6f0ea10ecc3a08c3d58104b4ef438e9b3902c8eb0096108f8b53c9",
-            bytes: 28311421,
+            sha256: "c9b8e55c455db1862cba0c949a70029d512e061d974cc4ddc0b3b163d1741974",
+            bytes: 28087531,
         ),
         "textures": (
             sha256: "ffb9f9614760e49370ccbee3bc9b57a4f9be5e81348dc849c43068e188c40154",

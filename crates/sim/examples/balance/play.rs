@@ -4,35 +4,54 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::Definitions;
+use defs::{Creature, Definitions};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId, TICK_RATE};
 use flight::Mind;
 use flight::anatomy::size_of;
-use protocol::{Command, Dragon, Mode, Order, Sheep, Snapshot, Steer};
+use protocol::{Animal, Command, Dragon, Mode, Order, Snapshot, Steer};
+use sim::pasture::{Homes, Pasture};
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
+use crate::pastures::{HERDS, SHOALS, herds, waters};
+use crate::targets::{TargetAge, ToolDefinitions};
+
 const ME: PlayerId = PlayerId(1);
+
+/// The middle of a pasture on the map.
+pub fn middle(herd: &Pasture) -> DVec3 {
+    DVec3::new(herd.at.x, 0.0, herd.at.y)
+}
 
 pub struct World {
     pub land: Land,
     mind: Reflexes,
     pub numbers: Definitions,
+    /// The same as in the recordings, at places and in numbers that never change. So a change of the map or of how large
+    /// herds are doesn't count as a change of the balance. The one on the meadow is the largest.
+    pub herds: Vec<Pasture>,
+    /// How heavy a dragon of each age is, in kilograms.
+    pub ages: [f32; TargetAge::ALL.len()],
 }
 
 impl World {
-    pub fn read(assets: &Path) -> Result<Self, Box<dyn Error>> {
+    pub fn read(assets: &Path, tools: &ToolDefinitions) -> Result<Self, Box<dyn Error>> {
         let data = assets.join("data");
+        let ages = TargetAge::ALL.map(|age| tools.dragon_ages[age as usize].weighs);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = world::nature::Nature::read(&data)?;
         let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
-        Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers: Definitions::read(&data)? })
+        let numbers = Definitions::read(&data)?;
+        let herds = herds(&numbers, &HERDS);
+        Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers, herds, ages })
     }
 
-    pub fn begin(&self, numbers: Definitions) -> Simulation {
-        Simulation::new(self.land.clone(), self.mind.clone(), numbers)
+    /// The shoals are always the same, because opponents get their luck from how many live in the world before them.
+    pub fn begin(&self, numbers: Definitions, herds: Vec<Pasture>) -> Simulation {
+        let shoals = waters(&numbers, &SHOALS);
+        Simulation::with_homes(self.land.clone(), self.mind.clone(), numbers, Homes { herds, shoals })
     }
 
     /// Some metres above the ground, or above the water where there is some.
@@ -50,20 +69,22 @@ pub struct Play {
     pub watches: Option<EntityId>,
     /// It flies past a sheep, to come back for another try.
     past: bool,
+    creatures: Vec<Creature>,
     size: f32,
     ticks: u32,
 }
 
 impl Play {
-    /// `start` says where the dragon begins, once the flocks stand on their pastures.
-    pub fn new(world: &World, mass: f32, numbers: Definitions, start: impl FnOnce(&Snapshot) -> DVec3) -> Self {
-        let mut sim = world.begin(numbers);
+    /// `start` says where the dragon begins, once the herds stand on their pastures.
+    pub fn new(world: &World, mass: f32, numbers: Definitions, herds: Vec<Pasture>, start: impl FnOnce(&Snapshot) -> DVec3) -> Self {
+        let creatures = numbers.creatures.clone();
+        let mut sim = world.begin(numbers, herds);
         let at = start(&sim.snapshot());
         let orders = [Command::Join, Command::SetMass(mass), Command::Move(at)];
         sim.step(&orders.map(|command| Order { player: ME, command }));
         let now = sim.snapshot();
         let steer = Steer { aim: Vec3::NEG_Z, ..Default::default() };
-        Self { sim, now, steer, watches: None, past: false, size: size_of(mass), ticks: 0 }
+        Self { sim, now, steer, watches: None, past: false, creatures, size: size_of(mass), ticks: 0 }
     }
 
     pub fn me(&self) -> &Dragon {
@@ -74,13 +95,13 @@ impl Play {
         self.ticks as f32 / TICK_RATE as f32
     }
 
-    pub fn sheep(&self, id: EntityId) -> Option<&Sheep> {
-        self.now.sheep.iter().find(|sheep| sheep.id == id)
+    pub fn sheep(&self, id: EntityId) -> Option<&Animal> {
+        self.now.animals.iter().find(|sheep| sheep.id == id)
     }
 
-    pub fn held(&self) -> Option<&Sheep> {
+    pub fn held(&self) -> Option<&Animal> {
         let me = self.me().id;
-        self.now.sheep.iter().find(|sheep| sheep.held_by(me).is_some())
+        self.now.animals.iter().find(|sheep| sheep.held_by(me).is_some())
     }
 
     pub fn step(&mut self, commands: &[Command]) {
@@ -109,7 +130,7 @@ impl Play {
     pub fn look(&mut self) {
         let Some(sheep) = self.watches.and_then(|id| self.sheep(id)) else { return };
         let me = self.me();
-        let to = (sheep.middle() - me.pose.position).as_vec3();
+        let to = (sheep.middle(&self.creatures) - me.pose.position).as_vec3();
         let way = me.velocity.with_y(0.0).normalize_or(me.pose.ahead().with_y(0.0));
         // Nobody can turn to something close beside or behind them. They fly on for a bit, and turn around then.
         // The same player as in tests/hunt.rs, in lengths of the dragon.
@@ -137,7 +158,7 @@ impl Play {
     /// Whichever is the nearest, and not in somebody's paws.
     fn nearest(&self) -> Option<EntityId> {
         let at = self.me().pose.position;
-        let free = self.now.sheep.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none()));
+        let free = self.now.animals.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none()));
         free.min_by(|a, b| a.position.distance(at).total_cmp(&b.position.distance(at)).then(a.id.cmp(&b.id))).map(|sheep| sheep.id)
     }
 
@@ -171,7 +192,7 @@ impl Play {
 
     /// Holds the key until it has swallowed what it caught. Gives that sheep as it was, and how full the dragon was before
     /// and after it.
-    pub fn eat(&mut self) -> Option<(Sheep, f32, f32)> {
+    pub fn eat(&mut self) -> Option<(Animal, f32, f32)> {
         let mut meal = self.held()?.clone();
         self.watches = None;
         let flies = self.me().pose.mode == Mode::Air;

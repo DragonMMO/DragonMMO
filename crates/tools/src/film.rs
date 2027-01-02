@@ -5,15 +5,16 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Definitions, FireBreath, NewDragon};
+use defs::{Definitions, FireBreath, FormName, NewDragon};
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
-use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use render::{Camera, Fate, Frame, Renderer};
+use rig::creatures::Rigs;
 use rig::{Figure, Motion, Rig};
 use sim::breath::Jets;
+use sim::pasture::{Homes, Pasture};
 use sim::splash::Met;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
@@ -21,6 +22,7 @@ use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
 
+use crate::pastures::{HERDS, SHOALS, herds, waters};
 use crate::{picture, shots};
 
 const ME: PlayerId = PlayerId(1);
@@ -797,11 +799,12 @@ fn record(simulation: &mut Simulation, scene: &Scene, turned: Quat, slow: f32) -
         if let Some(hunt) = scene.hunt {
             if let Some(now) = all.last() {
                 let me = now.of(ME).ok_or("the dragon is gone")?;
-                let prey = now.sheep.iter().find(|sheep| Some(sheep.id) == me.prey && sheep.loose.is_none_or(|loose| loose.held.is_none()));
+                let prey =
+                    now.animals.iter().find(|sheep| Some(sheep.id) == me.prey && sheep.loose.is_none_or(|loose| loose.held.is_none()));
                 if let Some(prey) = prey.filter(|_| t > 1.0) {
                     steer.aim = (prey.position - me.pose.position).as_vec3().normalize();
                 }
-                if caught.is_none() && now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())) {
+                if caught.is_none() && now.animals.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())) {
                     caught = Some(t);
                 }
             }
@@ -825,56 +828,36 @@ fn record(simulation: &mut Simulation, scene: &Scene, turned: Quat, slow: f32) -
         simulation.step(&orders);
         let mut now = simulation.snapshot();
         if let Some(hunt) = scene.hunt {
-            now.sheep.iter_mut().for_each(|sheep| sheep.toasted = sheep.toasted.max(hunt.toasted));
+            now.animals.iter_mut().for_each(|sheep| sheep.toasted = sheep.toasted.max(hunt.toasted));
         }
         all.push(now);
     }
-}
-
-/// The sheep and the deer near the camera, as the game draws them.
-#[allow(clippy::too_many_arguments)]
-fn flocks(
-    own: &rig::sheep::Rigs,
-    rig: &Rig,
-    anatomy: &Anatomy,
-    figure: &Figure,
-    now: &Snapshot,
-    dragon: &protocol::Dragon,
-    bones: &[Affine3A],
-    motions: &mut HashMap<EntityId, rig::sheep::Motion>,
-    eye: DVec3,
-    floor: impl Fn(DVec3) -> f64,
-) -> [Vec<render::Animal>; 2] {
-    let near = now.sheep.iter().filter(|sheep| sheep.position.distance(eye) < 300.0);
-    let mut show = |sheep: &protocol::Sheep| {
-        let limb = sheep.loose.and_then(|loose| loose.held).map(|(_, limb)| limb);
-        let held = limb.map(|limb| rig.held(anatomy, figure, bones, &dragon.pose, limb));
-        shots::drawn(own.of(sheep.kind).show(sheep, motions.entry(sheep.id).or_default(), 1.0 / 60.0, held, &floor))
-    };
-    let (deer, sheep): (Vec<_>, Vec<_>) = near.partition(|sheep| sheep.kind == Kind::Deer);
-    [sheep, deer].map(|all| all.into_iter().map(&mut show).collect())
 }
 
 pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Error>> {
     let scene = shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
-    let sheep_rig = rig::sheep::Rigs::load(Path::new("assets/models"))?;
-    let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let mut numbers = Definitions::read(Path::new("assets/data"))?;
-    // The word "deer" lets it hunt those on the same open meadows, instead of sheep.
-    let deer = names.iter().any(|name| name == "deer");
-    numbers.flocks.retain(|flock| flock.deer == 0);
-    if deer {
-        numbers.flocks.iter_mut().for_each(|flock| (flock.rams, flock.ewes, flock.lambs, flock.deer) = (0, 0, 0, 5));
+    let numbers = Definitions::read(Path::new("assets/data"))?;
+    let mut rigs = Rigs::new(Path::new("assets"), &numbers.creatures);
+    let mut fish_rigs = rig::fish::Rigs::new(Path::new("assets"), &numbers.fish);
+    // The name of a creature lets it hunt those on the same open meadows, instead of sheep.
+    let prey = names.iter().find_map(|name| numbers.creature(name));
+    let sheep: Vec<_> = HERDS.into_iter().filter(|herd| herd.creature == "sheep").collect();
+    let mut homes = Homes { herds: herds(&numbers, &sheep), shoals: waters(&numbers, &SHOALS) };
+    if let Some(creature) = prey {
+        let form = numbers.creatures[creature as usize].forms[0].form;
+        let [males, females, young] = FormName::ALL.map(|one| if one == form { 5 } else { 0 });
+        homes.herds.iter_mut().for_each(|herd| *herd = Pasture { creature, males, females, young, ..*herd });
     }
     let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
     let style = if names.iter().any(|name| name == "reflexes") { Style::Reflexes } else { Style::Poses };
     // And "look=" is followed by the name of a look, or by a number that chance starts from.
     let look = names.iter().find_map(|name| name.strip_prefix("look=")).unwrap_or("usual");
-    let names: Vec<_> = names.iter().filter(|name| !["reflexes", "deer"].contains(&name.as_str()) && !name.starts_with("look=")).collect();
+    let scenes = |name: &&String| *name != "reflexes" && numbers.creature(name).is_none() && !name.starts_with("look=");
+    let names: Vec<_> = names.iter().filter(scenes).collect();
     let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), &scene, render::Quality::High.into())?;
     let anatomy = Anatomy::new(mass);
     let (rig, mut wardrobe) = shots::dragons()?;
@@ -889,7 +872,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         if scene_now.drink.is_some() {
             numbers.diet.begins_watered = 0.2;
         }
-        let mut simulation = Simulation::new(land.clone(), mind.clone(), numbers);
+        let mut simulation = Simulation::with_homes(land.clone(), mind.clone(), numbers, homes.clone());
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let mut rings = render::Rings::default();
@@ -932,8 +915,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         first.aim = turned * first.aim;
         simulation.step(&[order(Command::Steer(first))]);
         let at = scene_now.hunt.map_or(at, |hunt| {
-            // South of the flock that is nearest to the meadow.
-            let sheep = simulation.snapshot().sheep;
+            // South of the herd that is nearest to the meadow.
+            let sheep = simulation.snapshot().animals;
             let near = |at: &DVec3| sheep.iter().map(|sheep| sheep.position).filter(|p| p.distance(*at) < 60.0).collect::<Vec<_>>();
             let nearest = sheep.iter().map(|sheep| sheep.position).min_by(|a, b| a.distance(place).total_cmp(&b.distance(place)));
             let some = near(&nearest.unwrap_or(place));
@@ -950,7 +933,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         let long = |seconds: f32| (seconds * slow * 60.0) as i32;
         let snapshots = record(&mut simulation, scene_now, turned, slow)?;
         // With a hunt, everything counts from the catch.
-        let holds = |now: &Snapshot| now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
+        let holds = |now: &Snapshot| now.animals.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
         let hits = |now: &Snapshot| now.of(ME).is_some_and(|me| me.hit > STRIKES);
         let from = if scene_now.hunt.is_some() {
             snapshots.iter().position(holds).ok_or("it catches nothing")? as i32
@@ -960,8 +943,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             0
         };
         let mut motion = Motion::default();
-        let mut flock = HashMap::new();
-        let mut shoals: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
+        let mut herd = HashMap::new();
+        let mut shoals: HashMap<EntityId, rig::fish::Motion> = HashMap::new();
         let count = ACROSS * DOWN;
         let [width, height] = SIZE.map(|x| x as usize);
         let mut sheet = vec![0u8; width * ACROSS * height * DOWN * 4];
@@ -1018,8 +1001,13 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
             let look = (seen - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: 0.7 };
             let fires = fire(&rig, &anatomy, &dress.figure, dragon, &bones, &jets, &spray);
-            let [sheep, deer] =
-                flocks(&sheep_rig, &rig, &anatomy, &dress.figure, snapshot, dragon, &bones, &mut flock, eye, |p| scene.island.floor(p));
+            let held = |animal: &protocol::Animal| {
+                let (_, limb) = animal.loose.and_then(|loose| loose.held)?;
+                Some(rig.held(&anatomy, &dress.figure, &bones, &dragon.pose, limb))
+            };
+            let shown_herds = rigs.show(&snapshot.animals, &mut herd, eye, 1.0 / 60.0, held, |p| scene.island.floor(p));
+            let animals: Vec<_> =
+                shown_herds.into_iter().map(|(creature, same)| (creature, same.into_iter().map(shots::drawn).collect())).collect();
             let dragons = [render::Animal {
                 id: 1,
                 at: pose.position,
@@ -1029,15 +1017,12 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 toasted: 0.0,
                 bones,
             }];
-            let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
-            let trout: Vec<_> = near
-                .map(|trout| {
-                    if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                        rings.splash(trout.id.0, at, wide, strong, snapshot.time);
-                    }
-                    shots::drawn(trout_rig.show(trout, shoals.entry(trout.id).or_default(), 1.0 / 60.0))
-                })
-                .collect();
+            for fish in snapshot.fish.iter().filter(|fish| fish.position.distance(eye) < rig::fish::SEEN) {
+                if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                    rings.splash(fish.id.0, at, wide, strong, snapshot.time);
+                }
+            }
+            let fish = shots::all_drawn(fish_rigs.show(&snapshot.fish, &mut shoals, eye, 1.0 / 60.0));
             renderer.rings(&rings);
             renderer.dust(&dust);
             renderer.draw(&Frame {
@@ -1046,9 +1031,8 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 time: snapshot.time,
                 weather: &weather,
                 dragons: &dragons,
-                sheep: &sheep,
-                deer: &deer,
-                trout: &trout,
+                animals: &animals,
+                fish: &fish,
                 fires: &fires,
                 burns: Some(&burns),
                 signs: &[],

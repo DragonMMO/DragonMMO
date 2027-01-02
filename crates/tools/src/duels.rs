@@ -68,7 +68,7 @@ fn begin(land: &Land, reflexes: &Reflexes, numbers: &Definitions, masses: [f32; 
     let mut numbers = numbers.clone();
     let place = ["meadow", "lake", "cliffs"][seed % 3];
     numbers.new_dragon = NewDragon { new_mass: masses[0], appears_at: place.into() };
-    numbers.flocks = Vec::new();
+    numbers.regions = Vec::new();
     let from = land.island.place(place).unwrap_or(DVec3::ZERO);
     let ground = f64::from(land.island.height(from.x, from.z)).max(0.0);
     let off = DVec3::new((seed % 7) as f64 * 30.0 - 90.0, 0.0, (seed / 7) as f64 * 25.0 - 75.0);
@@ -276,9 +276,8 @@ fn film(
             time,
             weather,
             dragons,
-            sheep: &[],
-            deer: &[],
-            trout: &[],
+            animals: &[],
+            fish: &[],
             fires: &[],
             burns: None,
             signs: &[],

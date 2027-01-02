@@ -9,7 +9,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 use rtrb::{Producer, RingBuffer};
 
-use super::bank::Bank;
+use super::bank::{Bank, Voices};
 use super::mixer::Mixer;
 use super::{Mix, Play, Sounds};
 use crate::tuning::SoundMix;
@@ -99,19 +99,19 @@ pub struct Audio {
 }
 
 impl Audio {
-    pub fn new(assets: &Path, levels: SoundMix, folder: Option<PathBuf>) -> Self {
-        let mut audio = Self::prepare(assets, levels, folder);
+    pub fn new(assets: &Path, voices: &Voices, levels: SoundMix, folder: Option<PathBuf>) -> Self {
+        let mut audio = Self::prepare(assets, voices, levels, folder);
         audio.connect(true);
         audio
     }
 
-    fn prepare(assets: &Path, levels: SoundMix, folder: Option<PathBuf>) -> Self {
+    fn prepare(assets: &Path, voices: &Voices, levels: SoundMix, folder: Option<PathBuf>) -> Self {
         let settings = folder.map(|path| path.join("volume.txt"));
         let saved = settings.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
         let mut fields = saved.split_whitespace();
         let volume = fields.next().and_then(|s| s.parse::<u8>().ok()).unwrap_or(100).min(100);
         let muted = fields.next() == Some("muted");
-        let bank = Arc::new(Bank::load(assets));
+        let bank = Arc::new(Bank::load(assets, voices));
         Self { bank, device: None, retry: Instant::now(), settings, levels, volume, muted, focused: true, latest: Mix::default() }
     }
 
@@ -210,7 +210,7 @@ impl Audio {
 #[test]
 fn volume_mute_focus_and_mix_are_independent() {
     let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
-    let mut audio = Audio::prepare(assets, super::PLAIN, None);
+    let mut audio = Audio::prepare(assets, &Voices::default(), super::PLAIN, None);
     let full = audio.levels().master;
     audio.adjust(-50);
     assert_eq!(audio.levels().master, full * 0.25);
@@ -234,7 +234,7 @@ fn volume_mute_focus_and_mix_are_independent() {
 #[ignore = "requires a real default audio device"]
 fn output_device_consumes_silent_frames() {
     let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
-    let mut audio = Audio::new(assets, super::PLAIN, None);
+    let mut audio = Audio::new(assets, &Voices::default(), super::PLAIN, None);
     audio.focus(false);
     audio.muted = true;
     audio.send_levels();

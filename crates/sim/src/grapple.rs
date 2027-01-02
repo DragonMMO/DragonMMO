@@ -1,6 +1,6 @@
 //! Dragons grab each other.
 //!
-//! The key is the one for sheep. Whoever holds it down close to another dragon takes hold of that one, and keeps it as
+//! The key is the one for animals. Whoever holds it down close to another dragon takes hold of that one, and keeps it as
 //! long as the key is down. Nothing steers it there: the player has to get close enough.
 //!
 //! From behind it hangs on the back of the other one. That costs it strength all the time, but it can bite as often as
@@ -75,8 +75,7 @@ pub(crate) struct Grip {
     pub spared: f32,
     /// How often it has jerked at a hold.
     pub jerks: u32,
-    /// Whom it could go for. Each tick finds that anew.
-    #[serde(skip)]
+    /// Whom it could go for. An opponent decides by what it was in the last tick, so a save holds it.
     pub near: Option<EntityId>,
     #[serde(skip)]
     pub load: Pull,

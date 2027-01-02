@@ -15,6 +15,8 @@
 
 mod crashes;
 mod fights;
+#[path = "../../tests/pastures/mod.rs"]
+mod pastures;
 mod play;
 mod scenarios;
 mod setup;
@@ -47,9 +49,17 @@ fn print(part: &impl Serialize) -> u64 {
 }
 
 /// The line of a tick. It names every part of a snapshot, so whoever adds one has to add it here.
-fn line(now: &Snapshot, drops: &[Vec<u8>]) -> String {
-    let Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit } = now;
-    let prints = [print(dragons), print(sheep), print(trout), print(balls), print(blasts), print(lit), fingerprint(&drops.concat())];
+fn line(world: &World, now: &Snapshot, drops: &[Vec<u8>]) -> String {
+    let Snapshot { tick, hour, time, dragons, animals, fish, balls, blasts, lit } = now;
+    let prints = [
+        print(dragons),
+        print(&world.old(animals)),
+        print(&world.old_fish(fish)),
+        print(balls),
+        print(blasts),
+        print(lit),
+        fingerprint(&drops.concat()),
+    ];
     prints.iter().fold(format!("{tick} {hour:?} {time:?}"), |line, print| format!("{line} {print:016x}"))
 }
 
@@ -66,7 +76,7 @@ fn record(world: &World, scenario: &Scenario, saves: bool) -> String {
         }
         let now = &play.now;
         let drops: Vec<_> = now.dragons.iter().map(|dragon| play.drops.bytes(dragon.id)).collect();
-        writeln!(out, "{}", line(now, &drops)).unwrap();
+        writeln!(out, "{}", line(world, now, &drops)).unwrap();
         if tick % 60 == 59 {
             let burns = setup::burns(&play.sim);
             writeln!(out, "  burnt {:016x}, {} trees", print(burns), burns.trees().0.len()).unwrap();
@@ -79,13 +89,13 @@ fn record(world: &World, scenario: &Scenario, saves: bool) -> String {
                 let (touch, falls) = (dragon.touch, (dragon.hit, dragon.tumbles));
                 writeln!(out, "    {:?} {touch:?} {falls:?} pool {:?} {}", dragon.fight, dragon.pool, dragon.drinks).unwrap();
             }
-            let count = |what: fn(&protocol::Sheep) -> bool| now.sheep.iter().filter(|sheep| what(sheep)).count();
+            let count = |what: fn(&protocol::Animal) -> bool| now.animals.iter().filter(|sheep| what(sheep)).count();
             let loose = count(|sheep| sheep.loose.is_some());
             let held = count(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
-            let toasted = now.sheep.iter().map(|sheep| sheep.toasted).sum::<f32>();
-            writeln!(out, "  {} sheep, {loose} loose, {held} held, toasted {toasted:?}", now.sheep.len()).unwrap();
-            if let Some(trout) = now.trout.first() {
-                writeln!(out, "  {} trout, the first {trout:?}", now.trout.len()).unwrap();
+            let toasted = now.animals.iter().map(|sheep| sheep.toasted).sum::<f32>();
+            writeln!(out, "  {} sheep, {loose} loose, {held} held, toasted {toasted:?}", now.animals.len()).unwrap();
+            if let Some(trout) = world.old_fish(&now.fish).first() {
+                writeln!(out, "  {} trout, the first {trout:?}", now.fish.len()).unwrap();
             }
         }
     }
@@ -159,10 +169,10 @@ mod tests {
         let order = |command| Order { player: PlayerId(1), command };
         sim.step(&[order(Command::Join), order(Command::Duel(Some(900.0)))]);
         let mut now = sim.snapshot();
-        now.sheep.truncate(1);
-        now.trout.truncate(1);
+        now.animals.truncate(1);
+        now.fish.truncate(1);
         let (bytes, drops) = (postcard::to_stdvec(&now).unwrap(), [vec![1, 2, 3]]);
-        let old = line(&now, &drops);
+        let old = line(&world, &now, &drops);
         let mut tried = 0;
         for bit in 0..8 * bytes.len() {
             let mut other = bytes.clone();
@@ -173,9 +183,9 @@ mod tests {
                 continue;
             }
             tried += 1;
-            assert_ne!(line(&other, &drops), old, "bit {bit}");
+            assert_ne!(line(&world, &other, &drops), old, "bit {bit}");
         }
         assert!(tried > 7 * bytes.len(), "{tried} bits in {} bytes", bytes.len());
-        assert_ne!(line(&now, &[vec![1, 2, 2]]), old);
+        assert_ne!(line(&world, &now, &[vec![1, 2, 2]]), old);
     }
 }
