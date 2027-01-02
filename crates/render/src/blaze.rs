@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use defs::FireBreath;
 use glam::{DVec3, Vec2, Vec3, Vec4};
 
 use crate::burn::{BODY, Flames, SPLASH};
@@ -76,6 +77,8 @@ pub struct Splash {
     pub age: f32,
     /// How much of the jet lands here, from 0 to 1.
     pub strong: f32,
+    /// The numbers that its drops fly and burn by.
+    pub spray: FireBreath,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -215,7 +218,7 @@ impl Shown {
     fn splash(&mut self, splash: &Splash, eye: Vec3) {
         let at = splash.at.as_vec3();
         let far = at.distance(eye);
-        let wide = (width(splash.age) * splash.size * SPLASHES).max(LEAST * splash.size) * (0.62 + 0.38 * splash.strong);
+        let wide = (width(&splash.spray, splash.age) * splash.size * SPLASHES).max(LEAST * splash.size) * (0.62 + 0.38 * splash.strong);
         // Nobody should fly blind in it.
         let strong = splash.strong * smoothstep(0.7, 2.2, far / wide);
         if strong < 0.02 {

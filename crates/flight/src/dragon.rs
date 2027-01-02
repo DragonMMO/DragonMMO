@@ -8,7 +8,7 @@ use crate::air::{blow, blunt, drag, wash};
 use crate::anatomy::{
     ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, LEGS, NECK, PANELS, PELVIS, SCALE, SPINE, TAIL, WING, Weight, WingShape,
 };
-use crate::crash::{Crash, DRAGS, THROWS, TIPS, Tips, Touch};
+use crate::crash::{Crash, THROWS, TIPS, Tips, Touch};
 use crate::drink::Sip;
 use crate::grapple::Grapple;
 use crate::grasp::Grasp;
@@ -210,6 +210,8 @@ pub(crate) struct Moment {
     pub(crate) water: Option<f32>,
     /// The ground below the ends of the wings. Only a limp body drags them over it.
     pub tips: Tips,
+    /// How hard a limp body brakes while it slides, compared with how hard it presses on the ground.
+    pub drags: f32,
 }
 
 impl Moment {
@@ -385,7 +387,7 @@ impl Dragon {
         }
         let up = if wet.is_some() { Vec3::Y } else { bumps[0].1.into() };
         self.under = self.under.lerp(up, 0.1).normalize_or(Vec3::Y);
-        Moment { shapes, weights, above, bumps, walls, water, tips: [[(f32::MIN, Vec3A::Y); TIPS]; 2] }
+        Moment { shapes, weights, above, bumps, walls, water, tips: [[(f32::MIN, Vec3A::Y); TIPS]; 2], drags: 0.0 }
     }
 
     /// Passes the wishes of the reflexes on to the wings, and closes them on the ground.
@@ -818,7 +820,7 @@ impl Dragon {
         let quick = 0.22 / dt;
         let mut down = 0.0f32;
         // The ground doesn't throw a limp body up again, however deep that is in it.
-        let (rubs, throws) = if self.crash.tumbles() { (DRAGS, THROWS * (GRAVITY * anatomy.size).sqrt()) } else { (0.55, f32::MAX) };
+        let (rubs, throws) = if self.crash.tumbles() { (moment.drags, THROWS * (GRAVITY * anatomy.size).sqrt()) } else { (0.55, f32::MAX) };
         for (i, bump) in anatomy.bumps.iter().enumerate() {
             let at = places.point(bump.body, bump.at);
             let speed = places.speed(bump.body, at);
@@ -1032,10 +1034,6 @@ impl Dragon {
         }
         self.writhes(anatomy, &mut aim);
         aim
-    }
-
-    pub(crate) fn tire(&mut self, goal: &Goal, dt: f32) {
-        self.tire_with(goal, [RESERVE, RECOVERY], dt);
     }
 
     /// Uses up the reserve, or fills it. It `lasts` and comes back in so many seconds.

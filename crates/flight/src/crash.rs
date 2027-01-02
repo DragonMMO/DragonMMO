@@ -5,8 +5,10 @@
 //! itself: it is a limp body with weight in all its parts then, which tumbles, slides and falls, until it finds its
 //! wings or its feet again. Whatever hangs on the trunk still flies on when that stops, so neck, tail and wings swing.
 //!
-//! Speeds are in units of the dragon here, see [`unit`], and times in its pace, so all sizes crash alike.
+//! Speeds are in units of the dragon here, see [`unit`], and times in its pace, so all sizes crash alike. What a player
+//! feels of a crash is in the ontology, and comes with the [`Poses`]. How it looks is here.
 
+use defs::Crashing;
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -16,48 +18,23 @@ use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, WILLS};
 use crate::grasp::Limb;
 use crate::legs::Way;
 use crate::pilot::unit;
+use crate::poses::Poses;
 use crate::room::outline;
 use crate::tree::{Drive, Places, Push, momentum};
 
-/// So fast into something, it only grazes that, and from the second speed on it loses hold of itself.
-pub const GRAZES: f32 = 1.2;
-pub const TUMBLES: f32 = 5.2;
-/// The fastest that still makes a difference.
-const WORST: f32 = 18.0;
-/// How long it has no hold of itself after the lightest crash and after the worst one.
-const LIMP: [f32; 2] = [2.0, 4.6];
-/// How long it doesn't obey well after a hit that is nearly a crash.
-const DAZED: f32 = 2.2;
-/// How fast a wall and the ground throw it back at most, and at which speed into them that is half as much. A body is
-/// no ball, and what falls onto the ground stays there.
-const BOUNCE: [f32; 2] = [2.4, 1.2];
-const HALF: f32 = 6.0;
-/// How much of its speed into something it also loses along the way, from a graze to a crash.
-const RUBS: [f32; 2] = [0.30, 0.55];
-/// How hard it brakes while it slides over something, in weights.
-const SCRAPES: f32 = 0.35;
-/// How hard a limp body does that.
-pub(crate) const DRAGS: f32 = 0.80;
 /// How fast the ground pushes it out at most.
-pub(crate) const THROWS: f32 = 0.6;
+pub(crate) const THROWS: f32 = 0.6; // fixed: how gently it comes out of the ground
 /// The square of how far its weight is from its middle, in sizes, for how fast a blow turns it.
-const SPREAD: f32 = 2.4;
+const SPREAD: f32 = 2.4; // fixed: follows from the shape of the model
 /// The fastest that a blow turns it, in radians.
-const WHIRLS: f32 = 3.4;
+const WHIRLS: f32 = 3.4; // fixed: faster would be too fast to see
 /// The fastest that its joints bend, in radians.
-const WHIPS: f32 = 8.0;
+const WHIPS: f32 = 8.0; // fixed: faster would be too fast to see
 /// How much of a blow turns it, and how much of that the ground takes away again if it throws the nose up.
-const ROLLS: f32 = 0.55;
-const SLAMS: f32 = 0.75;
-/// How fast it may still be to stand up.
-const STANDS: f32 = 3.0;
-/// Without its feet below it, it tries this long to turn over.
-const TURNS: f32 = 3.0;
-/// So much of the weight is behind a wing that hits something, and so long it stays closed after that.
-const LIGHT: f32 = 0.16;
-const SHUTS: f32 = 1.6;
-/// Between two blows that hurt.
-const AGAIN: f32 = 1.0;
+const ROLLS: f32 = 0.55; // fixed: how a crash looks
+const SLAMS: f32 = 0.75; // fixed: how a crash looks
+/// So much of the weight is behind a wing that hits something.
+const LIGHT: f32 = 0.16; // fixed: follows from the shape of the model
 
 /// Points of a wing that a limp body drags over the ground: the wrist, the longest finger and the last one.
 pub(crate) const TIPS: usize = 3;
@@ -84,7 +61,7 @@ pub struct Crash {
     pub(crate) daze: f32,
     /// How long each wing stays closed because it hit something.
     pub(crate) shut: [f32; 2],
-    /// How long it is since the last blow, and how hard that was.
+    /// How long it is since the last blow, where 1 is long enough for another one to count, and how hard that was.
     since: f32,
     last: f32,
     /// The hardest blow of this tick that counts, in units. A body that bounces doesn't hurt itself in each tick.
@@ -98,22 +75,24 @@ impl Crash {
     }
 
     /// How much hold of its muscles it has, from 0 to 1.
+    // fixed: how it looks when it comes to itself
     pub(crate) fn tone(&self) -> f32 {
         if self.tumbles { smoothstep(0.55, 0.0, self.limp / self.long.max(0.01)) } else { 1.0 }
     }
 
     /// Lets a tick pass.
-    pub(crate) fn pass(&mut self, pace: f32, dt: f32) {
+    pub(crate) fn pass(&mut self, rules: &Crashing, pace: f32, dt: f32) {
         let quick = dt / pace;
         self.blow = 0.0;
-        self.since += quick;
-        self.daze = (self.daze - quick / DAZED).max(0.0);
+        self.since += quick / rules.blows_apart;
+        self.daze = (self.daze - quick / rules.dazed_for).max(0.0);
         self.shut = self.shut.map(|left| (left - quick).max(0.0));
     }
 
     /// Remembers a blow, if it isn't a part of the last one.
+    // fixed: a little harder than the last one is still a part of it
     fn counts(&mut self, hard: f32) {
-        if self.since > AGAIN || hard > 1.2 * self.last {
+        if self.since > 1.0 || hard > 1.2 * self.last {
             (self.since, self.last) = (0.0, hard);
             self.blow = self.blow.max(hard);
         }
@@ -131,18 +110,25 @@ pub(crate) struct Blow {
 }
 
 /// The velocity after a hit. `into` is how fast it was in the way that is not free, in metres per second.
-pub(crate) fn bounced(velocity: Vec3, out: Vec3, into: f32, unit: f32) -> Vec3 {
-    let hard = smoothstep(GRAZES, TUMBLES, into / unit);
+// fixed: it never loses all of its speed, and ground is what is more level than a wall
+pub(crate) fn bounced(poses: &Poses, velocity: Vec3, out: Vec3, into: f32, unit: f32) -> Vec3 {
+    let rules = &poses.crashing;
+    let hard = smoothstep(rules.crash_grazes, poses.tumbles, into / unit);
     let slide = velocity + out * into;
-    let loses = (lerp(RUBS[0], RUBS[1], hard) * into / slide.length().max(0.1)).min(lerp(0.5, 0.8, hard));
+    let loses = (lerp(rules.rubs_grazing, rules.rubs_crashing, hard) * into / slide.length().max(0.1)).min(lerp(0.5, 0.8, hard));
     let fast = into / unit;
-    let back = lerp(BOUNCE[0], BOUNCE[1], smoothstep(0.3, 0.8, out.y));
-    slide * (1.0 - loses) + out * (back * unit * fast * fast / (fast * fast + HALF * HALF))
+    let back = lerp(rules.bounces_off_walls, rules.bounces_off_ground, smoothstep(0.3, 0.8, out.y));
+    let half = rules.bounces_half_at;
+    let away = back * unit * fast * fast / (fast * fast + half * half);
+    // Each time it comes back more slowly, or some numbers would let it bounce for ever.
+    slide * (1.0 - loses) + out * away.min(0.5 * into)
 }
 
 /// How long a blow leaves it without hold of itself.
-fn limps(hard: f32) -> f32 {
-    lerp(LIMP[0], LIMP[1], smoothstep(TUMBLES, WORST, hard))
+fn limps(poses: &Poses, hard: f32) -> f32 {
+    let (rules, tumbles) = (&poses.crashing, poses.tumbles);
+    // Somebody may tune it beyond the worst crash there is.
+    lerp(rules.limp_shortest, rules.limp_longest, smoothstep(tumbles, rules.limp_longest_at.max(tumbles), hard))
 }
 
 impl Dragon {
@@ -153,6 +139,7 @@ impl Dragon {
     }
 
     /// Its trunk got another velocity all at once, and the rest of its body still flies on as before.
+    // fixed: how far each part of its body swings
     pub(crate) fn whips(&mut self, anatomy: &Anatomy, places: &Places, changed: Vec3, most: f32) {
         let nose = places.point(SKULL, (MOUTH - ROOT) * anatomy.size - anatomy.hinges[SKULL].at);
         let least = (0.6 * anatomy.size).powi(2);
@@ -180,8 +167,10 @@ impl Dragon {
 
     /// Something hits a part of the body, which gives way. `before` is how fast it flew until now. Gives how fast that
     /// turns the whole body, or nothing if it loses hold of itself.
-    pub(crate) fn struck(&mut self, anatomy: &Anatomy, blow: &Blow, before: Vec3) -> Option<Vec3> {
+    // fixed: too soft to notice, and how its body swings and turns
+    pub(crate) fn struck(&mut self, anatomy: &Anatomy, poses: &Poses, blow: &Blow, before: Vec3) -> Option<Vec3> {
         let (unit, pace) = (unit(anatomy), anatomy.pace);
+        let (grazes, tumbles) = (poses.crashing.crash_grazes, poses.tumbles);
         let out = Vec3::from(blow.out);
         self.touch = Touch { at: blow.at.into(), out, slides: before - out * before.dot(out) };
         let hard = blow.into / unit;
@@ -191,18 +180,18 @@ impl Dragon {
         self.crash.counts(hard);
         let places = self.places(anatomy);
         let changed = self.velocity - before;
-        self.whips(anatomy, &places, changed, lerp(3.0, 9.0, smoothstep(GRAZES, 2.0 * TUMBLES, hard)));
+        self.whips(anatomy, &places, changed, lerp(3.0, 9.0, smoothstep(grazes, 2.0 * tumbles, hard)));
         // Neck and tail bend before they turn the trunk.
         let trunk = matches!(blow.body, PELVIS..=CHEST);
         let mut whirl = self.whirls(anatomy, &places, blow.at, changed) * if trunk { 1.0 } else { 0.4 };
         // The ground throws its nose up, but then its belly slams down behind that. Over its head it can still go.
         let right = self.turn * Vec3::X;
         whirl -= right * (whirl.dot(right).max(0.0) * SLAMS * smoothstep(0.4, 0.8, out.y));
-        if hard < TUMBLES {
-            self.crash.daze = self.crash.daze.max(smoothstep(0.8 * GRAZES, TUMBLES, hard));
+        if hard < tumbles {
+            self.crash.daze = self.crash.daze.max(smoothstep(0.8 * grazes, tumbles, hard));
             return Some(whirl);
         }
-        self.falls(anatomy, hard);
+        self.falls(anatomy, limps(poses, hard));
         self.spin = (self.spin + whirl).clamp_length_max(WHIRLS / pace);
         // It turns around its middle, and not around the root of its tail.
         let flies = self.velocity;
@@ -210,9 +199,9 @@ impl Dragon {
         None
     }
 
-    /// Loses hold of itself, and of all that it holds.
-    fn falls(&mut self, anatomy: &Anatomy, hard: f32) {
-        let long = limps(hard) * anatomy.pace;
+    /// Loses hold of itself for so long, and of all that it holds.
+    fn falls(&mut self, anatomy: &Anatomy, limps: f32) {
+        let long = limps * anatomy.pace;
         let crash = &mut self.crash;
         if !crash.tumbles || long > crash.limp {
             (crash.limp, crash.long) = (long, long);
@@ -225,7 +214,8 @@ impl Dragon {
     }
 
     /// Wings that hit a trunk or a rock snap shut, and turn the body a little. Gives how fast.
-    pub(crate) fn clips(&mut self, anatomy: &Anatomy, around: &impl Around) -> Vec3 {
+    // fixed: too soft to fold a wing, and how that swings back
+    pub(crate) fn clips(&mut self, anatomy: &Anatomy, poses: &Poses, around: &impl Around) -> Vec3 {
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         let places = self.places(anatomy);
         let mut whirl = Vec3::ZERO;
@@ -243,7 +233,7 @@ impl Dragon {
             let changed = out * (LIGHT * into);
             whirl += self.whirls(anatomy, &places, at, changed);
             self.velocity += changed;
-            self.crash.shut[side] = SHUTS;
+            self.crash.shut[side] = poses.crashing.wing_stays_shut;
             // It sweeps back and up around the shoulder.
             let arm = at - shoulder;
             for i in [WING[side], WING[side] + 1] {
@@ -258,6 +248,7 @@ impl Dragon {
 
     /// Where the front edge of a wing is in a wall or a trunk, and the way out of that. Goes from the shoulder to the
     /// wrist and on to the longest finger, in steps that no trunk fits between.
+    // fixed: steps that no trunk fits between
     fn catches_on(&self, anatomy: &Anatomy, around: &impl Around, edge: [Vec3A; 3]) -> Option<(Vec3A, Vec3)> {
         // It gets there within this tick.
         let near = 0.05 * anatomy.size + 0.5 * TICK as f32 * self.velocity.length();
@@ -280,19 +271,21 @@ impl Dragon {
     }
 
     /// Slides along what it touches.
-    pub(crate) fn scrapes(&mut self, out: Vec3, dt: f32) {
+    pub(crate) fn scrapes(&mut self, rules: &Crashing, out: Vec3, dt: f32) {
         let slide = self.velocity - out * self.velocity.dot(out);
-        self.velocity -= slide.clamp_length_max(SCRAPES * GRAVITY * dt);
+        self.velocity -= slide.clamp_length_max(rules.scrapes_hard * GRAVITY * dt);
     }
 
     /// Goes on for one tick as a limp body.
-    pub(crate) fn tumble(&mut self, anatomy: &Anatomy, around: &impl Around, goal: &Goal) {
+    // fixed: how a limp body looks, and when it lies on its feet
+    pub(crate) fn tumble(&mut self, anatomy: &Anatomy, poses: &Poses, around: &impl Around, goal: &Goal) {
+        let rules = &poses.crashing;
         let dt = TICK as f32;
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         self.since += dt;
         self.hit = 0.0;
         self.touch = Touch::default();
-        self.crash.pass(pace, dt);
+        self.crash.pass(rules, pace, dt);
         self.crash.limp -= dt;
         let tone = self.crash.tone();
         let whirl = self.shaken(anatomy, dt);
@@ -304,6 +297,7 @@ impl Dragon {
             return;
         }
         moment.tips = self.tips(anatomy, around);
+        moment.drags = rules.limp_drags;
         // Its wings give way, and the air holds them less. They open again when it falls.
         let falls = self.above * anatomy.span > 5.0 * anatomy.size;
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
@@ -328,7 +322,7 @@ impl Dragon {
                 *rate = rate.clamp(-WHIPS / pace, WHIPS / pace);
             }
         }
-        self.lands(anatomy, &moment, dt);
+        self.lands(anatomy, poses, &moment, dt);
         self.drapes(anatomy, &moment);
         let lies = self.touch.out != Vec3::ZERO && self.under.y > 0.7;
         let places = self.places(anatomy);
@@ -346,17 +340,17 @@ impl Dragon {
             }
         }
         self.bite(anatomy, dt);
-        self.tire(goal, dt);
+        self.tire_with(goal, poses.lasts(), dt);
 
         if self.crash.limp > 0.0 {
             return;
         }
         let speed = self.velocity.length() / unit;
         let upright = (self.turn * Vec3::Y).y > 0.45;
-        if !lies || speed > STANDS {
+        if !lies || speed > rules.stands_up_below {
             // Its wings carry it again.
-            self.crash = Crash { daze: 0.45, since: self.crash.since, last: self.crash.last, ..Crash::default() };
-        } else if upright || self.crash.limp < -TURNS * pace {
+            self.crash = Crash { daze: rules.dazed_after, since: self.crash.since, last: self.crash.last, ..Crash::default() };
+        } else if upright || self.crash.limp < -rules.turns_over_for * pace {
             self.crash.tumbles = false;
             self.legs.release();
             self.legs.leap = 0.0;
@@ -390,7 +384,8 @@ impl Dragon {
     }
 
     /// The ground catches a trunk that falls too fast for its springs, and that is a blow.
-    fn lands(&mut self, anatomy: &Anatomy, moment: &Moment, dt: f32) {
+    // fixed: how deep it sinks into the ground before that pushes back
+    fn lands(&mut self, anatomy: &Anatomy, poses: &Poses, moment: &Moment, dt: f32) {
         let (unit, size) = (unit(anatomy), anatomy.size);
         let places = self.places(anatomy);
         let before = self.velocity;
@@ -413,7 +408,7 @@ impl Dragon {
                     let out = Vec3::from(out);
                     self.position += (out * (deep - soft).min((2.0 * unit + into.max(0.0)) * dt)).as_dvec3();
                     if into > 0.0 {
-                        self.velocity = bounced(self.velocity, out, into, unit);
+                        self.velocity = bounced(poses, self.velocity, out, into, unit);
                     }
                 }
             }
@@ -423,17 +418,18 @@ impl Dragon {
         self.hit = blow.into.max(0.0);
         self.touch = Touch { at: blow.at.into(), out, slides: before - out * before.dot(out) };
         let hard = blow.into / unit;
-        if hard > GRAZES {
+        if hard > poses.crashing.crash_grazes {
             self.crash.counts(hard);
             // Another crash takes its hold away again, but not for ever.
-            if hard > TUMBLES {
-                self.crash.limp = self.crash.limp.max(0.6 * limps(hard) * anatomy.pace);
+            if hard > poses.tumbles {
+                self.crash.limp = self.crash.limp.max(poses.crashing.limp_again * limps(poses, hard) * anatomy.pace);
                 self.crash.long = self.crash.long.max(self.crash.limp);
             }
         }
     }
 
     /// The tail bends where it meets the ground, and lies on that.
+    // fixed: how far a tail bends in a tick
     pub(crate) fn drapes(&mut self, anatomy: &Anatomy, moment: &Moment) {
         for tube in anatomy.tubes.iter().filter(|tube| (TAIL..WING[0]).contains(&tube.body)) {
             let places = self.places(anatomy);
@@ -463,6 +459,7 @@ impl Dragon {
     }
 
     /// Where a wing drags over the ground.
+    // fixed: how near to the ground a wing touches it
     fn trails(&self, anatomy: &Anatomy, places: &Places, tips: &Tips) -> Touch {
         for (side, floors) in tips.iter().enumerate() {
             for (at, &(floor, up)) in ends(outline(self, anatomy, places, side)).into_iter().zip(floors) {
@@ -477,6 +474,7 @@ impl Dragon {
     }
 
     /// Wings of a limp body lie and drag on the ground.
+    // fixed: how wings lie on the ground without a tremble
     pub(crate) fn drags(&self, anatomy: &Anatomy, places: &Places, tips: &Tips, pushes: &mut [Push; BODIES], dt: f32) {
         let quick = 0.16 / dt;
         for (side, floors) in tips.iter().enumerate() {
@@ -499,6 +497,7 @@ impl Dragon {
     }
 
     /// Muscles without hold: they only keep the joints from flapping, and pull it together at the end.
+    // fixed: how a limp body looks
     pub(crate) fn slack(&mut self, anatomy: &Anatomy, goal: &Goal, places: &Places, dt: f32) -> [Drive; BODIES] {
         let tone = self.crash.tone();
         let aims = self.posture(anatomy, goal, places, dt);
@@ -527,4 +526,69 @@ impl Dragon {
 
 fn ends(outline: [Vec3A; 5]) -> [Vec3A; TIPS] {
     [outline[0], outline[1], outline[4]]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn poses(change: impl Fn(&mut Crashing)) -> Poses {
+        let data = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
+        let mut poses = Poses::new(&defs::Definitions::read(data).unwrap());
+        change(&mut poses.crashing);
+        poses
+    }
+
+    /// How fast it comes back and how fast it still slides, after it flew into something with so many units.
+    fn back(poses: &Poses, out: Vec3, into: f32) -> [f32; 2] {
+        let along = Vec3::X * 10.0;
+        let after = bounced(poses, along - out * into, out, into, 1.0);
+        [after.dot(out), after.dot(Vec3::X)]
+    }
+
+    #[test]
+    fn walls_and_ground_throw_it_back_as_the_ontology_says() {
+        let usual = poses(|_| {});
+        let (walls, ground) = (poses(|it| it.bounces_off_walls *= 2.0), poses(|it| it.bounces_off_ground *= 2.0));
+        for into in [1.0, 4.0, 12.0, 24.0] {
+            let [wall, floor] = [Vec3::Z, Vec3::Y].map(|out| back(&usual, out, into)[0]);
+            assert!(wall > floor && floor > 0.0 && wall < 0.3 * into);
+            assert!(back(&walls, Vec3::Z, into)[0] > 1.5 * wall && back(&walls, Vec3::Y, into)[0] == floor);
+            assert!(back(&ground, Vec3::Y, into)[0] > 1.5 * floor && back(&ground, Vec3::Z, into)[0] == wall);
+        }
+    }
+
+    #[test]
+    fn it_never_comes_back_as_fast_as_it_came() {
+        let wild = poses(|it| (it.bounces_off_walls, it.bounces_off_ground, it.bounces_half_at) = (30.0, 30.0, 0.1));
+        for (out, into) in [Vec3::Z, Vec3::Y].into_iter().flat_map(|out| [0.1, 1.0, 5.0, 24.0].map(|into| (out, into))) {
+            assert!(back(&wild, out, into)[0] <= 0.501 * into);
+        }
+    }
+
+    #[test]
+    fn grazes_and_crashes_each_rub_as_the_ontology_says() {
+        let usual = poses(|_| {});
+        let (grazes, crashes) = (poses(|it| it.rubs_grazing = 0.0), poses(|it| it.rubs_crashing = 0.0));
+        let slides = |poses: &Poses, into: f32| back(poses, Vec3::Z, into)[1];
+        assert!(slides(&grazes, 1.0) > slides(&usual, 1.0) && slides(&crashes, 1.0) == slides(&usual, 1.0));
+        assert!(slides(&crashes, 6.0) > slides(&usual, 6.0) && slides(&grazes, 6.0) == slides(&usual, 6.0));
+    }
+
+    #[test]
+    fn a_blow_counts_again_after_the_pause() {
+        let counts = |apart: f32| {
+            let rules = poses(|it| it.blows_apart = apart).crashing;
+            let mut crash = Crash::default();
+            crash.counts(6.0);
+            (0..100)
+                .filter(|_| {
+                    crash.pass(&rules, 1.0, 0.1);
+                    crash.counts(6.0);
+                    crash.blow > 0.0
+                })
+                .count()
+        };
+        assert!(counts(0.5) > counts(1.0) && counts(1.0) > counts(3.0) && counts(3.0) > 0);
+    }
 }

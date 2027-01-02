@@ -30,6 +30,7 @@ GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "cra
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
 CONVERTED = (
     "crates/sim/src/",
+    "crates/flight/src/crash.rs",
     "crates/flight/src/dodge.rs",
     "crates/flight/src/grapple.rs",
     "crates/flight/src/helm.rs",

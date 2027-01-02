@@ -511,7 +511,7 @@ impl Dragon {
         self.since += dt;
         self.hit = 0.0;
         self.touch = Touch::default();
-        self.crash.pass(pace, dt);
+        self.crash.pass(&poses.crashing, pace, dt);
         let moment = self.look_around(anatomy, around);
 
         // How fast that place moves, with all of its swaying.

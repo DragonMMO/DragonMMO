@@ -1,7 +1,7 @@
 //! Key poses: what a dragon looks like at the moments that matter, such as the lowest point of a
 //! wingbeat or a steep dive. They come from the ontology, and everything between them is blended. See [`crate::soar`].
 
-use defs::{Definitions, Dodging, FlightFeel, PoseName, Stamina, Steering, WingPose};
+use defs::{Crashing, Definitions, Dodging, FlightFeel, PoseName, Stamina, Steering, WingPose};
 use dragon_core::{lerp, smoothstep};
 
 /// How a flying dragon holds its wings and its body. All angles are in degrees.
@@ -149,6 +149,10 @@ pub struct Poses {
     pub steering: Steering,
     pub stamina: Stamina,
     pub dodging: Dodging,
+    /// So fast into something, in units, it loses hold of itself. See [`crate::crash`].
+    pub tumbles: f32,
+    /// What else happens to it then.
+    pub crashing: Crashing,
 }
 
 impl Poses {
@@ -194,6 +198,8 @@ impl Poses {
             steering: defs.steering,
             stamina: defs.stamina,
             dodging: defs.dodging,
+            tumbles: defs.crash_harm.crash_tumbles,
+            crashing: defs.crashing,
         }
     }
 

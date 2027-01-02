@@ -135,7 +135,7 @@ pub struct Tree {
     pub gone: f32,
 }
 
-/// Metres in a second that fire goes through a crown. `burnt.wgsl` has the same.
+/// Metres in a second that fire goes through a crown. The shaders get it from here.
 pub const PACE: f32 = 2.6;
 
 impl Tree {

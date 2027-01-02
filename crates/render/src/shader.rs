@@ -54,13 +54,15 @@ fn paste(name: &str, done: &mut BTreeSet<String>, to: &mut String) {
     }
 }
 
-/// The whole text of a shader. Values replace constants: `const NAME = ...;`
+/// The whole text of a shader. Values replace constants: `const NAME = ...;`. Those that Rust code
+/// has too are always replaced.
 fn text(name: &str, values: &[(&str, String)]) -> String {
+    let shared = [("PACE", format!("{:?}", world::burns::PACE)), ("SPARK_NUMBERS", format!("{}u", crate::jets::SPARK_NUMBERS))];
     let mut all = String::new();
     paste(name, &mut BTreeSet::new(), &mut all);
     let mut result = String::from("enable wgpu_binding_array;\n");
     for line in all.lines() {
-        let replaced = values.iter().find(|value| {
+        let replaced = values.iter().chain(&shared).find(|value| {
             let rest = line.strip_prefix("const ").and_then(|rest| rest.strip_prefix(value.0));
             rest.is_some_and(|rest| rest.starts_with([' ', ':', '=']))
         });
@@ -388,6 +390,14 @@ mod tests {
         assert_eq!(found[0].ty, binding_type("var<storage, read_write> x", ""));
         assert!(matches!(found[1].ty, wgpu::BindingType::Texture { view_dimension: wgpu::TextureViewDimension::D2Array, .. }));
         assert!(matches!(found[2].ty, wgpu::BindingType::StorageTexture { format: wgpu::TextureFormat::Rgba16Float, .. }));
+    }
+
+    #[test]
+    fn fire_in_crowns_is_as_fast_as_in_the_simulation() {
+        let pace = format!("const PACE = {:?};", world::burns::PACE);
+        for name in ["burnt", "flames", "sparks"] {
+            assert_eq!(text(name, &[]).lines().filter(|line| line.starts_with("const PACE")).collect::<Vec<_>>(), [&pace], "{name}");
+        }
     }
 
     #[test]

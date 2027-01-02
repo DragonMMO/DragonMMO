@@ -754,6 +754,7 @@ fn fire(
         velocity: dragon.velocity,
         on: dragon.breath.length() >= spray.opens_at,
         drops: drops.iter().map(drop).collect(),
+        spray: *spray,
     }]
 }
 

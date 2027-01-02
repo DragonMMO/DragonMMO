@@ -22,7 +22,7 @@ use crate::blaze::Blazes;
 use crate::crowds::{Crowds, ROOM};
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
-use crate::jets::Jets;
+use crate::jets::{Jets, SPARK_NUMBERS};
 use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps};
 
 /// Pages in a row of the texture, and squares in a row of a page with those around it.
@@ -194,8 +194,8 @@ pub(crate) struct Burning {
     box_count: u32,
     /// Which boxes come after each other, and whether they are balls of fire.
     runs: Vec<(bool, Range<u32>)>,
-    /// The places of boxes with sparks: first trees, then land, and then balls of fire. After them come jets, each with two
-    /// numbers.
+    /// The places of boxes with sparks: first trees, then land, and then balls of fire. After them come jets, each with
+    /// [`SPARK_NUMBERS`].
     sparks: wgpu::Buffer,
     spark_boxes: [u32; 4],
     /// How many pages with flames and how many boxes are in the picture, also those without room.
@@ -387,7 +387,7 @@ impl Burning {
         self.spark_boxes[2] = sparks.len() as u32 - self.spark_boxes[0] - self.spark_boxes[1];
         let close = self.jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
         let close: Vec<u32> = close.flat_map(|(_, jet)| *jet).take(MOST_BOXES - sparks.len()).collect();
-        self.spark_boxes[3] = close.len() as u32 / 2;
+        self.spark_boxes[3] = (close.len() / SPARK_NUMBERS) as u32;
         sparks.extend(close);
         gpu.write(&self.sparks, &sparks);
         gpu.write(&self.page_list, &pages);
