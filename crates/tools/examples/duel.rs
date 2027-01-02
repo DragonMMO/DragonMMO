@@ -165,7 +165,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             weather: &weather,
             dragons: &dragons,
             animals: &[],
-            trout: &[],
+            fish: &[],
             fires: &[],
             burns: None,
             signs: &signs,

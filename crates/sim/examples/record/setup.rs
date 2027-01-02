@@ -11,17 +11,31 @@ use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::Mind;
 use protocol::animal::{Doing, Loose};
-use protocol::{Animal, Snapshot};
+use protocol::{Animal, Fish, Snapshot, fish};
+use serde::Serialize;
 use sim::breath::Jets;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, regions};
+use crate::pastures::{HERDS, Herd, SHOALS, regions, waters};
 
 /// An animal as older versions sent it.
 type Old = (EntityId, u64, DVec3, f32, f32, Doing, Vec3, Option<Loose>, f32);
+
+/// A trout as older versions sent it.
+#[derive(Debug, Serialize)]
+pub struct Trout {
+    id: EntityId,
+    length: f32,
+    position: DVec3,
+    yaw: f32,
+    pitch: f32,
+    pace: f32,
+    doing: fish::Doing,
+    deep: f32,
+}
 
 /// Which numbers a simulation has.
 #[derive(Clone, Copy, Default)]
@@ -54,7 +68,7 @@ impl World {
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let mut numbers = Definitions::read(&assets.join("data"))?;
         // Herds that find their place by luck would make other recordings whenever anything about regions changes.
-        numbers.regions = regions(&numbers, &HERDS);
+        numbers.regions = [regions(&numbers, &HERDS), waters(&numbers, &SHOALS)].concat();
         Ok(Self { island, trunks, mind, numbers })
     }
 
@@ -76,6 +90,15 @@ impl World {
             (id, kind, position, yaw, pace, doing, gaze, loose, toasted)
         };
         animals.iter().map(old).collect()
+    }
+
+    /// The same for fish, which were all trout. The sort is in the upper half of the id, and that of trout is 0.
+    pub fn old_fish(&self, fish: &[Fish]) -> Vec<Trout> {
+        let old = |fish: &Fish| {
+            let Fish { id, fish, length, position, yaw, pitch, pace, doing, deep } = *fish;
+            Trout { id: EntityId(id.0 ^ (u64::from(fish) << 32)), length, position, yaw, pitch, pace, doing, deep }
+        };
+        fish.iter().map(old).collect()
     }
 
     fn land(&self) -> Land {
@@ -104,9 +127,9 @@ impl World {
                 numbers.fire_breath.refill_seconds = 9.0;
                 numbers.temperaments[0].moves.run_speed = 7.0;
                 numbers.temperaments[0].fears.flee_metres = 120.0;
-                numbers.trout_life.cruise_speed = 0.7;
-                numbers.trout_life.fish_flee = 40.0;
-                numbers.trout_life.rises_every = 10.0;
+                numbers.swimmings[0].cruise_speed = 0.7;
+                numbers.swimmings[0].fish_flee = 40.0;
+                numbers.swimmings[0].rises_every = 10.0;
                 numbers.roasting.roast_seconds = 0.3;
                 numbers.hunting.eats_after_seconds = 0.2;
             }
@@ -129,7 +152,7 @@ impl World {
             Tuned::Thirsty => numbers.diet.begins_watered = 0.3,
             Tuned::ThirstyShepherd(x, z) => {
                 numbers.diet.begins_watered = 0.3;
-                numbers.regions = regions(&numbers, &[Herd { at: [x, z], ..HERDS[0] }]);
+                numbers.regions = [regions(&numbers, &[Herd { at: [x, z], ..HERDS[0] }]), waters(&numbers, &SHOALS)].concat();
             }
         }
         numbers

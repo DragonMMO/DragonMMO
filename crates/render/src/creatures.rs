@@ -2,13 +2,12 @@
 //! another thread reads its files. So hundreds of creatures take no more room than those that one can meet in one place.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::thread::JoinHandle;
 
-use defs::Creature;
 use glam::DVec3;
 
-use crate::animals::{Animal, Animals, Files, HOOFED_OFF};
+use crate::animals::{Animal, Animals, Files};
 use crate::frame::View;
 use crate::gpu::Gpu;
 use crate::shader::Draw;
@@ -25,23 +24,26 @@ enum Stall {
     Broken,
 }
 
+/// All creatures with the same body plan.
 pub struct Creatures {
-    assets: PathBuf,
-    all: Vec<(Creature, Stall)>,
+    /// The folder of each.
+    all: Vec<(PathBuf, Stall)>,
+    /// How far each simpler shape of their models looks off, in metres.
+    off: &'static [f32],
 }
 
 impl Creatures {
-    pub fn new(assets: &Path, creatures: Vec<Creature>) -> Self {
-        Self { assets: assets.into(), all: creatures.into_iter().map(|creature| (creature, Stall::Empty)).collect() }
+    pub fn new(folders: impl Iterator<Item = PathBuf>, off: &'static [f32]) -> Self {
+        Self { all: folders.map(|folder| (folder, Stall::Empty)).collect(), off }
     }
 
     /// Takes the animals of this frame, see [`crate::Frame::animals`]. Only what one can see waits for its model.
     pub fn show(&mut self, gpu: &Gpu, near: &[(u32, Vec<Animal>)], eye: DVec3, moving: bool, views: &[View], time: f64) {
         let clean = (&Default::default(), &Default::default());
-        for (number, (creature, stall)) in (0..).zip(&mut self.all) {
+        for (number, (folder, stall)) in (0..).zip(&mut self.all) {
             let own = near.iter().find(|(own, _)| *own == number).map(|(_, animals)| &animals[..]);
             if let (Some(_), Stall::Empty) = (own, &*stall) {
-                let folder = creature.folder(&self.assets);
+                let folder = folder.clone();
                 *stall = Stall::Opens(std::thread::spawn(move || Files::read(&folder.join("model.skin"), &folder)));
             }
             let seen = own.is_some_and(|animals| !animals.is_empty());
@@ -50,8 +52,8 @@ impl Creatures {
             {
                 let Stall::Opens(opens) = std::mem::replace(stall, Stall::Broken) else { continue };
                 match opens.join().unwrap_or_else(|_| Err(io::Error::other("it could not be read"))) {
-                    Ok(files) => *stall = Stall::Full(Box::new(Animals::new(gpu, files, &HOOFED_OFF, None)), time),
-                    Err(error) => eprintln!("The model of the {}: {error}", creature.name),
+                    Ok(files) => *stall = Stall::Full(Box::new(Animals::new(gpu, files, self.off, None)), time),
+                    Err(error) => eprintln!("{}: {error}", folder.display()),
                 }
             }
             if let Stall::Full(model, last) = stall {

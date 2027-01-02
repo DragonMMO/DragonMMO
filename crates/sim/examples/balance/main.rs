@@ -9,6 +9,8 @@
 //! `ontology/data/tools.jsonld` is missed. The game is what it is: never bend a target to it without saying why.
 
 mod measures;
+#[path = "../../tests/pastures/mod.rs"]
+mod pastures;
 mod play;
 mod targets;
 

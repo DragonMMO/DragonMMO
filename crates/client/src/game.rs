@@ -41,6 +41,10 @@ use crate::tuning::ClientDefinitions;
 
 pub const ME: PlayerId = PlayerId(1);
 
+#[cfg(test)]
+#[path = "../../sim/tests/pastures/mod.rs"]
+mod pastures;
+
 /// How hard a dragon feels it when a ball of fire leaves its jaws, from 0 to 1.
 const KICKS: f32 = 0.10;
 
@@ -96,7 +100,7 @@ pub struct Game {
     pub blazes: render::Blazes,
     /// Everything that has burned.
     pub burns: Burns,
-    /// Rings on the water around whoever drinks, and where trout touch the surface.
+    /// Rings on the water around whoever drinks, and where fish touch the surface.
     pub rings: Rings,
     /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
     crashes: Crashes,
@@ -129,9 +133,9 @@ pub struct Game {
     animals: Rigs,
     /// What is left of the last picture of each animal.
     herds: HashMap<EntityId, rig::hoofed::Motion>,
-    trout: rig::trout::Rig,
-    /// The same for each trout.
-    shoals: HashMap<EntityId, rig::trout::Motion>,
+    fish: rig::fish::Rigs,
+    /// The same for each fish.
+    shoals: HashMap<EntityId, rig::fish::Motion>,
     /// The family at the lookout.
     family: Cast,
     /// Milliseconds that the last ticks took.
@@ -214,9 +218,27 @@ fn family(defs: &Definitions, island: &Island) -> Cast {
 }
 
 impl Game {
+    /// A world of its own. In each one, other dragons are in it and herds live elsewhere.
     pub fn new(assets: &Path) -> std::io::Result<Self> {
-        let data = assets.join("data");
-        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        Self::with_luck(assets, SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64))
+    }
+
+    /// The same luck makes the same world.
+    pub fn with_luck(assets: &Path, luck: u64) -> std::io::Result<Self> {
+        Self::begin(assets, Definitions::read(&assets.join("data"))?, luck)
+    }
+
+    /// For tests: always the same world, with herds at places that never change, also if their regions do.
+    #[cfg(test)]
+    pub fn for_tests() -> Self {
+        let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+        let mut defs = Definitions::read(&assets.join("data")).unwrap();
+        defs.regions = [pastures::regions(&defs, &pastures::HERDS), pastures::waters(&defs, &pastures::SHOALS)].concat();
+        Self::begin(assets, defs, 0).unwrap()
+    }
+
+    fn begin(assets: &Path, defs: Definitions, luck: u64) -> std::io::Result<Self> {
+        let client = ClientDefinitions::read(&assets.join("data"))?;
         let (weather, fire) = (defs.weather, defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(Nature::new(&defs));
@@ -228,10 +250,8 @@ impl Game {
         let wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs)).map_err(std::io::Error::other)?;
         let animals = Rigs::new(assets, &defs.creatures);
         let voices = Arc::new(Voices::new(assets, &defs.creatures));
-        let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
+        let fish = rig::fish::Rigs::new(assets, &defs.fish);
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        // Each new world has other dragons in it, and its herds live elsewhere.
-        let luck = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64);
         let mut simulation = Simulation::with_luck(land.clone(), mind, defs.clone(), luck);
         let new = simulation.snapshot();
         let mut game = Self {
@@ -276,7 +296,7 @@ impl Game {
             shown: HashMap::new(),
             animals,
             herds: HashMap::new(),
-            trout,
+            fish,
             shoals: HashMap::new(),
             family,
             tick_time: 0.0,
@@ -567,19 +587,18 @@ impl Game {
         all.into_iter().map(|(creature, same)| (creature, same.into_iter().map(drawn).collect())).collect()
     }
 
-    /// The trout that are near enough to see. Where one touches the surface, that moves.
-    pub fn trout(&mut self, seconds: f32, shown: &Snapshot, eye: DVec3) -> Vec<render::Animal> {
-        let near: Vec<_> = shown.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN).collect();
-        self.shoals.retain(|id, _| near.iter().any(|trout| trout.id == *id));
-        for trout in &near {
-            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                self.rings.splash(trout.id.0, at, wide, strong, shown.time);
+    /// The fish that are near enough to see, by the number of their sort. Where one touches the surface, that moves.
+    pub fn fish(&mut self, seconds: f32, shown: &Snapshot, eye: DVec3) -> Vec<(u32, Vec<render::Animal>)> {
+        let near: Vec<_> = shown.fish.iter().filter(|fish| fish.position.distance(eye) < rig::fish::SEEN).collect();
+        for fish in &near {
+            if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                self.rings.splash(fish.id.0, at, wide, strong, shown.time);
             }
         }
-        let animals = near.iter().map(|trout| drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), seconds))).collect();
+        let all = self.fish.show(&shown.fish, &mut self.shoals, eye, seconds);
         let under = self.scene.island.water(eye.x, eye.z).is_some_and(|level| eye.y < f64::from(level));
-        self.sounds.trout(&near, eye, under, shown.time, &self.shoals);
-        animals
+        self.sounds.fish(&near, eye, under, shown.time, &self.shoals);
+        all.into_iter().map(|(sort, same)| (sort, same.into_iter().map(drawn).collect())).collect()
     }
 
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
@@ -709,6 +728,9 @@ impl Game {
         if self.numbers.creatures != defs.creatures {
             self.animals = Rigs::new(&self.assets, &defs.creatures);
         }
+        if self.numbers.fish != defs.fish {
+            self.fish = rig::fish::Rigs::new(&self.assets, &defs.fish);
+        }
         self.simulation.tune(defs.clone());
         self.numbers = defs;
     }
@@ -764,7 +786,7 @@ mod tests {
 
     #[test]
     fn it_glides_on_without_a_key_and_waits_if_nobody_steers() {
-        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = Game::for_tests();
         let place = game.scene.island.place("cliffs").unwrap();
         game.send(Command::SetMass(flight::anatomy::HATCHLING));
         game.send(Command::Move(place + DVec3::Y * 400.0));
@@ -790,7 +812,7 @@ mod tests {
 
     #[test]
     fn no_picture_waits_for_a_newcomer() {
-        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = Game::for_tests();
         // The own dragon is there at once, also when it is a stranger to the game.
         let first = game.pass(0.1);
         assert_eq!((first.dragons.len(), first.of(ME).is_some()), (1, true));

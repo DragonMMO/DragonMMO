@@ -36,7 +36,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 
 The six gains in `sound.jsonld` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. The build of the ontology refuses a gain outside of this range. Restart to hear changes to the FLAC files themselves.
 
-The `island` gain includes sheep, deer and trout. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
+The `island` gain includes all animals and fish. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
 
 [The sound bank](../crates/client/src/sound/bank.rs) lists 18 looping layers and 141 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 27 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
 
@@ -53,10 +53,10 @@ $env:DRAGON_SOUND_CAPTURE = Join-Path $env:TEMP "Dragon-flight.wav"
 $env:DRAGON_AMBIENCE_CAPTURE = Join-Path $env:TEMP "Dragon-island.wav"
 $env:DRAGON_FIRE_CAPTURE = Join-Path $env:TEMP "Dragon-fire.wav"
 $env:DRAGON_PASTURE_CAPTURE = Join-Path $env:TEMP "Dragon-pasture.wav"
-$env:DRAGON_TROUT_CAPTURE = Join-Path $env:TEMP "Dragon-trout.wav"
+$env:DRAGON_FISH_CAPTURE = Join-Path $env:TEMP "Dragon-trout.wav"
 $env:DRAGON_MEAL_CAPTURE = Join-Path $env:TEMP "Dragon-meal.wav"
 cargo test --release --locked -p client sound::tests:: -- --nocapture
-Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE, Env:DRAGON_TROUT_CAPTURE, Env:DRAGON_MEAL_CAPTURE
+Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE, Env:DRAGON_FISH_CAPTURE, Env:DRAGON_MEAL_CAPTURE
 ```
 
 The flight includes a call, run, launch, climb, dive, landing, swim and a visit to the nest. The island recording spends eight seconds each at the beach, in trees, by a river, at the lake, in the meadow, underwater, in the cave and on the summit. The tests refuse to overwrite an existing recording.

@@ -7,6 +7,7 @@ mod creature;
 mod creature_picture;
 mod duels;
 mod film;
+mod fish;
 mod flowers;
 mod herds;
 mod island;
@@ -22,7 +23,6 @@ mod shots;
 mod simpler;
 mod speed;
 mod textures;
-mod trout;
 mod twigs;
 
 use std::path::{Path, PathBuf};
@@ -39,9 +39,9 @@ cargo run --release -p tools -- <what>
   looks <file> <view> <looks>  a sheet of dragons that look different. The view is stands, side, behind, above, open, head,
                     face, flank, neck or young, and a look is a number for one by chance, usual, or the name of a
                     known look. With the word large, each picture is as large as a screen
-  dragon, trout     turn the models in art into the files that the game loads. dragon shape leaves the
+  dragon            turns its model in art into the files that the game loads. dragon shape leaves the
                     textures as they are, which is quicker
-  creature <name> [picture]  the same for a creature, such as sheep, as art/<name>/model.json says it, and its
+  creature <name> [picture]  the same for a creature, such as sheep or trout, as art/<name>/model.json says it, and its
                     picture for the bestiary. With the word picture only that
   herds [folder]    a map for each creature: where it likes the ground, its regions, and where its herds begin in
                     many worlds. Fails if a herd finds no good place somewhere
@@ -104,7 +104,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let folder = words.next().map_or_else(|| std::env::temp_dir().join("herds"), PathBuf::from);
             herds::show(Path::new("assets"), &folder)
         }
-        Some("trout") => trout::make(Path::new("art"), Path::new("assets")),
         Some("rocks") => Ok(rocks::make()?),
         Some("flowers") => Ok(flowers::make()?),
         Some("twigs") => Ok(twigs::make()?),

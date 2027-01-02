@@ -389,14 +389,14 @@ struct Shown {
     camera: Camera,
     dragons: Vec<Animal>,
     animals: Vec<(u32, Vec<Animal>)>,
-    trout: Vec<Animal>,
+    fish: Vec<(u32, Vec<Animal>)>,
     fires: Vec<Fire>,
     start: Instant,
 }
 
 impl Stage {
     fn new(show: &Show) -> Result<Self, Box<dyn Error>> {
-        let mut game = Game::new(show.assets)?;
+        let mut game = Game::with_luck(show.assets, 0)?;
         show.hour.into_iter().for_each(|hour| game.send(Command::SetHour(hour)));
         let eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
         Ok(Self { island: game.scene.island.clone(), game, eye })
@@ -425,9 +425,9 @@ impl Stage {
         next = table.took(tick, "fires", next);
         let animals = game.animals(TICK as f32, &now, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
-        let trout = game.trout(TICK as f32, &now, camera.eye);
-        table.took(tick, "trout", next);
-        Shown { now, camera, dragons, animals, trout, fires, start }
+        let fish = game.fish(TICK as f32, &now, camera.eye);
+        table.took(tick, "fish", next);
+        Shown { now, camera, dragons, animals, fish, fires, start }
     }
 
     fn draw(&self, renderer: &mut Renderer, shown: &Shown) {
@@ -443,7 +443,7 @@ impl Stage {
             weather: &game.weather,
             dragons: &shown.dragons,
             animals: &shown.animals,
-            trout: &shown.trout,
+            fish: &shown.fish,
             fires: &shown.fires,
             burns: Some(&game.burns),
             signs: &[],

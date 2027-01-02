@@ -315,23 +315,23 @@ mod tests {
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
             // The fight has gone on for a while by then, so both do all that one does in a fight.
             let other = |player, command| Order { player: PlayerId(player), command };
-            let shoal = &game.shoals[0];
+            let shoal = sim::pasture::shoals(&land, &game, 0)[0].at;
             let over = |x: f64, z: f64, high: f64| DVec3::new(x, f64::from(island.height(x, z)) + high, z);
-            let dry = |x: &f64| island.water(*x, shoal.shoal_south).is_none();
-            let shore = (0..400).map(|i| shoal.shoal_east - 0.5 * f64::from(i)).find(dry).unwrap();
+            let dry = |x: &f64| island.water(*x, shoal.y).is_none();
+            let shore = (0..400).map(|i| shoal.x - 0.5 * f64::from(i)).find(dry).unwrap();
             simulation.step(&[
                 other(2, Command::Join),
-                other(2, Command::Move(over(shoal.shoal_east, shoal.shoal_south, 60.0))),
+                other(2, Command::Move(over(shoal.x, shoal.y, 60.0))),
                 other(2, Command::Auto(true)),
                 other(3, Command::Join),
                 other(3, Command::SetMass(flight::anatomy::HATCHLING)),
-                other(3, Command::Move(over(shore - 1.5, shoal.shoal_south, 0.5))),
+                other(3, Command::Move(over(shore - 1.5, shoal.y, 0.5))),
                 other(3, Command::Steer(Steer { aim: Vec3::X, ..Default::default() })),
             ]);
             simulation.step(&[other(2, Command::Duel(Some(0.5 * flight::anatomy::ADULT)))]);
             (0..720).for_each(|_| simulation.step(&[]));
             simulation.step(&[other(3, Command::Hunt(true))]);
-            let sky = over(shoal.shoal_east, shoal.shoal_south, 250.0);
+            let sky = over(shoal.x, shoal.y, 250.0);
             let ahead = |ahead: f32| Command::Steer(Steer { aim: Vec3::NEG_Z, ahead, ..Default::default() });
             (4..7).for_each(|player| simulation.step(&[other(player, Command::Join)]));
             // They fly for a while, and then start again from their places, as fast as they are by then.
@@ -514,7 +514,7 @@ mod tests {
     fn preview_beside_the_meadow() {
         use crate::eye::{Eye, Followed};
         use render::{Frame, Quality, Renderer};
-        let mut game = crate::game::Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = crate::game::Game::for_tests();
         let mut panel = Panel::new(&game.numbers, &game.defs);
         while GROUPS[panel.group].entry != "Temperament_SkittishHerd" {
             panel.group += 1;
@@ -539,7 +539,7 @@ mod tests {
                 weather,
                 dragons: &dragons,
                 animals: &[],
-                trout: &[],
+                fish: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],

@@ -85,8 +85,8 @@ struct Herds {
     simulation: Simulation,
     rigs: Rigs,
     motions: HashMap<EntityId, rig::hoofed::Motion>,
-    trout: rig::trout::Rig,
-    shoals: HashMap<EntityId, rig::trout::Motion>,
+    fish: rig::fish::Rigs,
+    shoals: HashMap<EntityId, rig::fish::Motion>,
     rings: render::Rings,
 }
 
@@ -98,30 +98,32 @@ impl Herds {
         let numbers = Definitions::read(data)?;
         Ok(Self {
             rigs: Rigs::new(Path::new("assets"), &numbers.creatures),
+            fish: rig::fish::Rigs::new(Path::new("assets"), &numbers.fish),
             simulation: Simulation::new(land, mind, numbers),
             motions: HashMap::new(),
-            trout: rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?,
             shoals: HashMap::new(),
             rings: render::Rings::default(),
         })
     }
 
-    /// One tick later: the animals as [`Frame::animals`] has them, and the trout.
-    fn show(&mut self, island: &Island, eye: DVec3, time: f64) -> (Vec<(u32, Vec<render::Animal>)>, Vec<render::Animal>) {
+    /// One tick later: the animals and the fish, as [`Frame::animals`] has them.
+    fn show(&mut self, island: &Island, eye: DVec3, time: f64) -> [Vec<(u32, Vec<render::Animal>)>; 2] {
         self.simulation.step(&[]);
         let now = self.simulation.snapshot();
         self.rings.pass(time);
-        let near = now.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
-        let show = |trout: &protocol::Trout| {
-            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                self.rings.splash(trout.id.0, at, wide, strong, time);
+        for fish in now.fish.iter().filter(|fish| fish.position.distance(eye) < rig::fish::SEEN) {
+            if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                self.rings.splash(fish.id.0, at, wide, strong, time);
             }
-            drawn(self.trout.show(trout, self.shoals.entry(trout.id).or_default(), TICK as f32))
-        };
-        let trout = near.map(show).collect();
+        }
         let animals = self.rigs.show(&now.animals, &mut self.motions, eye, TICK as f32, |_| None, |p| island.floor(p));
-        (animals.into_iter().map(|(creature, same)| (creature, same.into_iter().map(drawn).collect())).collect(), trout)
+        [animals, self.fish.show(&now.fish, &mut self.shoals, eye, TICK as f32)].map(all_drawn)
     }
+}
+
+/// All animals of a picture, by the number of their creature.
+pub fn all_drawn(all: Vec<(u32, Vec<rig::cast::Shown>)>) -> Vec<(u32, Vec<render::Animal>)> {
+    all.into_iter().map(|(creature, same)| (creature, same.into_iter().map(drawn).collect())).collect()
 }
 
 pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings) -> Result<(), Box<dyn Error>> {
@@ -143,7 +145,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
             time += 1.0 / 60.0;
             let hour = hour.unwrap_or(weather.begins_at_hour);
             let dragons: Vec<_> = cast.show(&rig, &mut wardrobe, camera.eye, 1.0 / 60.0).into_iter().map(drawn).collect();
-            let (animals, trout) = herds.show(&scene.island, camera.eye, time);
+            let [animals, fish] = herds.show(&scene.island, camera.eye, time);
             renderer.rings(&herds.rings);
             renderer.draw(&Frame {
                 camera,
@@ -152,7 +154,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
                 weather: &weather,
                 dragons: &dragons,
                 animals: &animals,
-                trout: &trout,
+                fish: &fish,
                 fires: &[],
                 burns: None,
                 signs: &[],

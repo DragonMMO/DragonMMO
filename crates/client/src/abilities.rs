@@ -116,7 +116,6 @@ pub fn states(rules: &Rules, slots: &[HotbarSlot], me: &Dragon, shown: &Snapshot
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use dragon_core::TICK;
     use protocol::{Command, Steer};
@@ -126,7 +125,7 @@ mod tests {
     use crate::keys::{Tap, Wish};
 
     fn game() -> Game {
-        Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
+        Game::for_tests()
     }
 
     fn now(game: &Game, shown: &Snapshot) -> States {

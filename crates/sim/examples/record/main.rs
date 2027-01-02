@@ -50,9 +50,16 @@ fn print(part: &impl Serialize) -> u64 {
 
 /// The line of a tick. It names every part of a snapshot, so whoever adds one has to add it here.
 fn line(world: &World, now: &Snapshot, drops: &[Vec<u8>]) -> String {
-    let Snapshot { tick, hour, time, dragons, animals, trout, balls, blasts, lit } = now;
-    let prints =
-        [print(dragons), print(&world.old(animals)), print(trout), print(balls), print(blasts), print(lit), fingerprint(&drops.concat())];
+    let Snapshot { tick, hour, time, dragons, animals, fish, balls, blasts, lit } = now;
+    let prints = [
+        print(dragons),
+        print(&world.old(animals)),
+        print(&world.old_fish(fish)),
+        print(balls),
+        print(blasts),
+        print(lit),
+        fingerprint(&drops.concat()),
+    ];
     prints.iter().fold(format!("{tick} {hour:?} {time:?}"), |line, print| format!("{line} {print:016x}"))
 }
 
@@ -87,8 +94,8 @@ fn record(world: &World, scenario: &Scenario, saves: bool) -> String {
             let held = count(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some()));
             let toasted = now.animals.iter().map(|sheep| sheep.toasted).sum::<f32>();
             writeln!(out, "  {} sheep, {loose} loose, {held} held, toasted {toasted:?}", now.animals.len()).unwrap();
-            if let Some(trout) = now.trout.first() {
-                writeln!(out, "  {} trout, the first {trout:?}", now.trout.len()).unwrap();
+            if let Some(trout) = world.old_fish(&now.fish).first() {
+                writeln!(out, "  {} trout, the first {trout:?}", now.fish.len()).unwrap();
             }
         }
     }
@@ -163,7 +170,7 @@ mod tests {
         sim.step(&[order(Command::Join), order(Command::Duel(Some(900.0)))]);
         let mut now = sim.snapshot();
         now.animals.truncate(1);
-        now.trout.truncate(1);
+        now.fish.truncate(1);
         let (bytes, drops) = (postcard::to_stdvec(&now).unwrap(), [vec![1, 2, 3]]);
         let old = line(&world, &now, &drops);
         let mut tried = 0;

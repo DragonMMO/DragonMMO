@@ -116,7 +116,7 @@ struct Program {
 
 impl Program {
     fn new(assets: &Path) -> Result<Self, Box<dyn Error>> {
-        let game = Game::new(assets)?;
+        let game = Game::with_luck(assets, 0)?;
         let keys = Arc::new(Keys::new(&game.defs));
         Ok(Self {
             eye: Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.4),
@@ -284,7 +284,7 @@ impl Program {
         self.game.throws(&shown, &dragons);
         self.game.blaze(&shown, &dragons);
         let animals = self.game.animals(short, &shown, &dragons, camera.eye);
-        let trout = self.game.trout(short, &shown, camera.eye);
+        let fish = self.game.fish(short, &shown, camera.eye);
         let heard = sound::written(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
 
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
@@ -317,7 +317,7 @@ impl Program {
         let drops = fires.iter().map(|fire| fire.drops.len()).sum::<usize>();
         let of = |creature: u32| animals.iter().find(|(own, _)| *own == creature).map_or(0.0, |(_, all)| bones(all));
         let most = animals.iter().map(|(creature, _)| creature + 1).max().unwrap_or(0).max(2);
-        let all: Vec<_> = [bones(&dragons)].into_iter().chain((0..most).map(of)).chain([bones(&trout)]).collect();
+        let all: Vec<_> = [bones(&dragons)].into_iter().chain((0..most).map(of)).chain(fish.iter().map(|(_, all)| bones(all))).collect();
         writeln!(out, "  bones {all:?}, {} fires with {drops} drops", fires.len())?;
         news(out, "balls", &mut self.balls, format!("{:?}", self.game.balls))?;
         news(out, "blazes", &mut self.blazes, format!("{:?}", self.game.blazes))?;
@@ -446,7 +446,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cave = &island.info.cave;
     let cliff = cave.mouth + DVec3::Y * 22.0;
     let meadow = island.place("meadow").ok_or("the meadow")?;
-    let shoal = shown.trout[0].position;
+    let shoal = shown.fish[0].position;
 
     for frame in 0..20_400 {
         match frame {
@@ -461,7 +461,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             // Into a cliff, and into the ground.
             14_400 => moves(&mut program, 0.5 * ADULT, 11.0, cliff + cave.out.as_dvec3() * 120.0 + DVec3::Y * 30.0),
             15_300 => moves(&mut program, ADULT, 11.0, meadow + DVec3::Y * 110.0),
-            // Beside trout in the evening, and then with a camera under water.
+            // Beside fish in the evening, and then with a camera under water.
             16_200 => moves(&mut program, HATCHLING, 19.0, shoal + DVec3::Y * 0.5),
             // An opponent waits outside of the cave, and messages are late.
             18_600 => moves(&mut program, HATCHLING, 12.0, island.place("nest").ok_or("the nest")? + DVec3::Y),

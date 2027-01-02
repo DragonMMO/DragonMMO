@@ -70,6 +70,29 @@
         {"areaEast": 300.0, "areaSouth": -300.0, "areaMetres": 900.0}
       ],
       "residents": [{"creature": "dragon:Creature_Goat", "herdsHere": 4, "roamMetres": 45.0, "males": 1, "females": 6, "young": 3}]
+    },
+    {
+      "@id": "dragon:Region_Lake", "@type": "dragon:Region",
+      "summary": "The lake above the great meadow.",
+      "areas": [{"areaEast": 600.0, "areaSouth": 330.0, "areaMetres": 420.0}],
+      "regionShoals": [
+        {"fishSort": "dragon:Fish_Trout", "shoalsHere": 4, "shoalRoam": 17.0, "fishCount": 14, "shortest": 0.32, "longest": 0.58}
+      ]
+    },
+    {
+      "@id": "dragon:Region_MeadowRiver", "@type": "dragon:Region",
+      "summary": "The river from the lake through the meadow to the sea.",
+      "areas": [
+        {"areaEast": 803.0, "areaSouth": 715.0, "areaMetres": 75.0},
+        {"areaEast": 880.0, "areaSouth": 1040.0, "areaMetres": 75.0},
+        {"areaEast": 990.0, "areaSouth": 1160.0, "areaMetres": 80.0},
+        {"areaEast": 1100.0, "areaSouth": 1430.0, "areaMetres": 80.0},
+        {"areaEast": 1130.0, "areaSouth": 1550.0, "areaMetres": 75.0},
+        {"areaEast": 1345.0, "areaSouth": 1650.0, "areaMetres": 75.0}
+      ],
+      "regionShoals": [
+        {"fishSort": "dragon:Fish_Trout", "shoalsHere": 3, "shoalRoam": 18.0, "fishCount": 9, "shortest": 0.26, "longest": 0.43}
+      ]
     }
   ]
 }

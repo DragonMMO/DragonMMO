@@ -36,7 +36,7 @@ if __name__ == '__main__':
     if rate != 48000:
         sys.exit('Expected 48 kHz')
     reel = reel.mean(axis=1)
-    folder = Path(sys.argv[2]) / 'trout'
+    folder = Path(sys.argv[2]) / 'fish'
     folder.mkdir(parents=True, exist_ok=True)
 
     # Let the soft pressure pulse lead each flick. Keep the bubbles far below it.

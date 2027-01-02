@@ -16,10 +16,10 @@ dragon:AnimalEntity a owl:Class ;
     dragon:has ( dragon:Id dragon:Breed dragon:Stand dragon:Mood dragon:Route dragon:Luck dragon:Handling dragon:Toasted ) ;
     rdfs:comment "One animal, alive or dead." .
 
-dragon:TroutEntity a owl:Class ;
+dragon:FishEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
     dragon:has ( dragon:Id dragon:Swimmer ) ;
-    rdfs:comment "One trout." .
+    rdfs:comment "One fish." .
 
 # ---- Types that are written by hand ----
 
@@ -77,9 +77,9 @@ dragon:FightWish a dragon:RustType ; dragon:rustPath "flight::Intent" ;
 dragon:DrinkMotion a dragon:RustType ; dragon:rustPath "flight::Drink" ;
     dragon:because "It moves neck and head, and flight has to know it without an ECS." ;
     rdfs:comment "How far a dragon is with drinking." .
-dragon:TroutDoing a dragon:RustType ; dragon:rustPath "protocol::trout::Doing" ;
+dragon:FishDoing a dragon:RustType ; dragon:rustPath "protocol::fish::Doing" ;
     dragon:because "It is a part of the messages." ;
-    rdfs:comment "What a trout does: swim about, stay, feed, jump, flee or hide." .
+    rdfs:comment "What a fish does: swim about, stay, feed, jump, flee or hide." .
 
 dragon:LookOfADragon a dragon:RustType ; dragon:rustPath "looks::Look" ; dragon:bytesFollow dragon:TraitName ;
     dragon:because "It is a part of the messages, and whoever draws a dragon has to know it without an ECS." ;
@@ -374,12 +374,16 @@ dragon:Rival a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten
     dragon:because "It is all that a mind remembers, and nobody but that mind looks inside." ;
     rdfs:comment "The mind of a dragon that flies without a player." .
 dragon:Swimmer a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:fields ( dragon:shoal dragon:fishLength dragon:fishPosition dragon:fishYaw dragon:fishSpin dragon:fishPitch dragon:fishPace dragon:fishClimb dragon:fishDoing dragon:fishLeft dragon:fishGoal dragon:fishWay dragon:fishWish dragon:fishHeight dragon:fishLikes dragon:fishLevel dragon:fishJump dragon:fishAir dragon:fishDanger dragon:fishSaw dragon:fishUsed dragon:fishTired dragon:fishDraws ) ;
-    rdfs:comment "A trout: what it is, where it is, and what it has in mind." .
+    dragon:fields ( dragon:swimmerSort dragon:shoal dragon:fishLength dragon:fishPosition dragon:fishYaw dragon:fishSpin dragon:fishPitch dragon:fishPace dragon:fishClimb dragon:fishDoing dragon:fishLeft dragon:fishGoal dragon:fishWay dragon:fishWish dragon:fishHeight dragon:fishLikes dragon:fishLevel dragon:fishJump dragon:fishAir dragon:fishDanger dragon:fishSaw dragon:fishUsed dragon:fishTired dragon:fishDraws ) ;
+    rdfs:comment "A fish: what it is, where it is, and what it has in mind." .
+dragon:swimmerSort a owl:DatatypeProperty ;
+    rdfs:domain dragon:Swimmer ; rdfs:range xsd:integer ; dragon:rustName "fish" ;
+    dragon:unit dragon:Count ; dragon:moreMeans "it is a fish that came into the game later" ;
+    rdfs:comment "The number of its sort." .
 dragon:shoal a owl:DatatypeProperty ;
     rdfs:domain dragon:Swimmer ; rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "it belongs to a shoal farther down the list" ;
-    rdfs:comment "The place of its shoal in the list of shoals." .
+    rdfs:comment "The number of its shoal, which is its place in the list of where shoals live." .
 dragon:fishLength a owl:DatatypeProperty ;
     rdfs:domain dragon:Swimmer ; rdfs:range xsd:double ; dragon:rustName "length" ;
     dragon:unit dragon:Metres ; dragon:moreMeans "it is larger and faster" ;
@@ -408,7 +412,7 @@ dragon:fishClimb a owl:DatatypeProperty ;
     dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "it rises faster" ;
     rdfs:comment "How fast it goes up." .
 dragon:fishDoing a owl:ObjectProperty ;
-    rdfs:domain dragon:Swimmer ; rdfs:range dragon:TroutDoing ; dragon:rustName "doing" ;
+    rdfs:domain dragon:Swimmer ; rdfs:range dragon:FishDoing ; dragon:rustName "doing" ;
     rdfs:comment "What it does." .
 dragon:fishLeft a owl:DatatypeProperty ;
     rdfs:domain dragon:Swimmer ; rdfs:range xsd:double ; dragon:rustName "left" ;
@@ -487,11 +491,14 @@ dragon:next a owl:ObjectProperty ;
 dragon:Pastures a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;
     dragon:beginsEmpty true ;
-    dragon:fields ( dragon:grazed ) ;
-    rdfs:comment "Where each herd lives. Luck chose the place, so no definition knows it." .
+    dragon:fields ( dragon:grazed dragon:swum ) ;
+    rdfs:comment "Where each herd and each shoal lives. Luck chose the place, so no definition knows it." .
 dragon:grazed a owl:ObjectProperty ;
     rdfs:domain dragon:Pastures ; rdfs:range dragon:PastureList ;
     rdfs:comment "The pasture of each herd, by the number that its animals know it by." .
+dragon:swum a owl:ObjectProperty ;
+    rdfs:domain dragon:Pastures ; rdfs:range dragon:PastureList ;
+    rdfs:comment "The water of each shoal, by the number that its fish know it by." .
 dragon:WorldSeed a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;
     dragon:beginsEmpty true ;
@@ -539,9 +546,9 @@ dragon:blasts a owl:ObjectProperty ;
 dragon:Land a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Land" ;
     dragon:because "The island is far too large for data that people write. Tools make its files." ;
     rdfs:comment "The island and its trees. Nothing changes them, and many simulations can share them." .
-dragon:Waters a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::trout::Waters" ;
+dragon:Waters a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::fish::Waters" ;
     dragon:because "It only remembers what the island says about its rivers, because that takes long to work out." ;
-    rdfs:comment "The water where trout live, as far as somebody has looked at it. A save doesn't need it." .
+    rdfs:comment "The water where fish live, as far as somebody has looked at it. A save doesn't need it." .
 dragon:Reflexes a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Reflexes" ;
     dragon:because "They are the weights of a small network that learned to fly." ;
     rdfs:comment "What dragons learned about flying. Nothing changes it." .

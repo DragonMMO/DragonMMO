@@ -277,7 +277,7 @@ fn film(
             weather,
             dragons,
             animals: &[],
-            trout: &[],
+            fish: &[],
             fires: &[],
             burns: None,
             signs: &[],

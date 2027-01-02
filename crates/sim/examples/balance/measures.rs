@@ -14,6 +14,7 @@ use protocol::combat::Bite;
 use protocol::{Animal, Command, Snapshot, Steer};
 use world::burns::SQUARE;
 
+use crate::pastures::{SHOALS, waters};
 use crate::play::{Herd, Play, World};
 use crate::targets::BalanceMeasure::{self, *};
 use crate::targets::TargetAge::{self, Adult, Hatchling};
@@ -130,8 +131,10 @@ fn way(i: usize) -> DVec3 {
     DVec3::new(x, 0.0, z)
 }
 
+/// The shoals are always the same, because opponents get their luck from how many live in the world before them.
 fn with(world: &World, herds: Vec<Herd>) -> Definitions {
-    Definitions { regions: herds.iter().map(Herd::region).collect(), ..world.numbers.clone() }
+    let regions = herds.iter().map(Herd::region).chain(waters(&world.numbers, &SHOALS)).collect();
+    Definitions { regions, ..world.numbers.clone() }
 }
 
 /// The herds without the herds of deer. Targets that speak of sheep only count these.

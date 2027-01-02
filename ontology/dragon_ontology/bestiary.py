@@ -43,6 +43,11 @@ def homes_of(o: Ontology, creature: Entry) -> list[tuple[Entry, Entry]]:
     return [(region, one) for region in o.all("Region") for one in region["residents"] if one["creature"] == creature.name]
 
 
+def waters_of(o: Ontology, fish: Entry) -> list[tuple[Entry, Entry]]:
+    """The same for a fish and its shoals."""
+    return [(region, one) for region in o.all("Region") for one in region["regionShoals"] if one["fishSort"] == fish.name]
+
+
 def heads(homes: list[tuple[Entry, Entry]]) -> Counter[str]:
     """How many of each form there are in the whole world."""
     return Counter({form: sum(one["herdsHere"] * one[field] for _, one in homes) for form, field in FORMS.items()})
@@ -61,24 +66,33 @@ def has_picture(o: Ontology, name: str) -> bool:
 def lacks(o: Ontology, creature: Entry) -> list[str]:
     """What a creature that is done would have."""
     own = {form["form"]: form for form in creature["forms"]}
-    made = recipe(o, creature["creatureName"])
     out = [f"{form.lower()} {'ones' if form == 'Young' else 'form'}" for form in FORMS if form not in own]
     silent = [form.lower() for form, one in own.items() if not one["call"]]
     if silent:
         out.append("a voice" if len(silent) == len(own) else f"a voice for the {' and '.join(silent)}")
     borrowed = sorted({one["call"].split("/")[0] for one in own.values() if one["call"]} - {creature["creatureName"]})
     out += [f"a voice of its own, because it has that of the {name}" for name in borrowed]
-    if made is None:
-        out.append("a model")
-    elif not made.get("simpler") and any(len(files) < 2 for files in made["shapes"].values()):
-        out.append("simpler shapes for greater distances")
-    if not has_picture(o, creature["creatureName"]):
-        out.append("a picture")
+    out += looks_lack(o, creature["creatureName"])
     if not creature["symbol"]:
         out.append("a symbol")
     if not homes_of(o, creature):
         out.append("a region to live in")
     return out
+
+
+def looks_lack(o: Ontology, name: str) -> list[str]:
+    """What is missing to see it well."""
+    made, out = recipe(o, name), []
+    if made is None:
+        out.append("a model")
+    elif not made.get("simpler") and any(len(files) < 2 for files in made["shapes"].values()):
+        out.append("simpler shapes for greater distances")
+    return out if has_picture(o, name) else [*out, "a picture"]
+
+
+def fish_lacks(o: Ontology, fish: Entry) -> list[str]:
+    """What a fish that is done would have."""
+    return looks_lack(o, fish["creatureName"]) + ([] if waters_of(o, fish) else ["a region to live in"])
 
 
 def fills(o: Ontology, kilograms: float, age: Entry) -> float:
@@ -122,28 +136,109 @@ def facts(o: Ontology, creature: Entry) -> dict[str, Any]:
     }
 
 
+def fish_facts(o: Ontology, fish: Entry) -> dict[str, Any]:
+    homes = waters_of(o, fish)
+    return {
+        "name": fish["creatureName"],
+        "entry": fish.name,
+        "file": o.files[fish.name],
+        "summary": fish["summary"],
+        "life": o.entries[fish["swims"]],
+        "water": o.entries[fish["likesWater"]],
+        "homes": homes,
+        "shoals": sum(one["shoalsHere"] for _, one in homes),
+        "all": sum(one["shoalsHere"] * one["fishCount"] for _, one in homes),
+        "lacks": fish_lacks(o, fish),
+    }
+
+
 def symbol(path: str | None) -> str:
     return f'<svg viewBox="0 0 100 100" aria-hidden="true"><path d="{escape(path)}"/></svg>' if path else ""
 
 
+def cells(all_of_them: list[tuple[object, str]]) -> str:
+    """A line of the table. Each cell says what to sort by."""
+    return "<tr>" + "".join(f'<td data-by="{escape(str(by))}">{shown}</td>' for by, shown in all_of_them) + "</tr>"
+
+
+def missing_cell(one: dict[str, Any]) -> tuple[object, str]:
+    return len(one["lacks"]), "nothing" if not one["lacks"] else some(len(one["lacks"]), "thing", "things")
+
+
+def fish_row(one: dict[str, Any]) -> str:
+    """Nobody can catch a fish yet, so it weighs nothing and fills nobody."""
+    fast = one["life"]["dartSpeed"]
+    return cells(
+        [
+            (one["name"], f'<a href="#{one["name"]}">{one["name"]}</a>'),
+            (one["all"], str(one["all"])),
+            (one["shoals"], str(one["shoals"])),
+            (0, "–"),
+            (0, "–"),
+            (fast, f"{about(fast)} m/s"),
+            missing_cell(one),
+        ]
+    )
+
+
 def row(o: Ontology, one: dict[str, Any]) -> str:
-    """Its line in the table. Each cell says what to sort by."""
     adult = o.entry("DragonAge_Adult")
     heaviest, fastest = max(one["weights"].values()), max(one["speeds"].values())
-    cells = [
-        (one["name"], f'<a href="#{one["name"]}">{symbol(one["symbol"])}{one["name"]}</a>'),
-        (one["heads"].total(), str(one["heads"].total())),
-        (one["herds"], str(one["herds"])),
-        (heaviest, f"{about(heaviest)} kg"),
-        (fills(o, heaviest, adult), f"{fills(o, heaviest, adult):.0%}"),
-        (fastest, f"{about(fastest)} m/s"),
-        (len(one["lacks"]), "nothing" if not one["lacks"] else some(len(one["lacks"]), "thing", "things")),
-    ]
-    return "<tr>" + "".join(f'<td data-by="{escape(str(by))}">{shown}</td>' for by, shown in cells) + "</tr>"
+    return cells(
+        [
+            (one["name"], f'<a href="#{one["name"]}">{symbol(one["symbol"])}{one["name"]}</a>'),
+            (one["heads"].total(), str(one["heads"].total())),
+            (one["herds"], str(one["herds"])),
+            (heaviest, f"{about(heaviest)} kg"),
+            (fills(o, heaviest, adult), f"{fills(o, heaviest, adult):.0%}"),
+            (fastest, f"{about(fastest)} m/s"),
+            missing_cell(one),
+        ]
+    )
+
+
+def framed(o: Ontology, one: dict[str, Any], sign: str, middle: str) -> str:
+    """A card: the picture, then what is the same for all of them around what is not."""
+    name = one["name"]
+    homes = "".join(
+        f"<li><b>{words(region)}:</b> {escape(region['summary'])}</li>" for region in dict.fromkeys(region for region, _ in one["homes"])
+    )
+    missing = "".join(f"<li>{escape(what)}</li>" for what in one["lacks"])
+    picture = (
+        f'<img src="creatures/{name}.jpg" alt="The {name} in the game" width="800" height="450" loading="lazy">'
+        if has_picture(o, name)
+        else '<div class="none">No picture yet</div>'
+    )
+    return f"""<article id="{name}">
+{picture}
+<div>
+<h2>{sign}{name}</h2>
+<p class="lead">{escape(one["summary"])}</p>
+{middle}
+<h3>Where it lives</h3><p>{"Somewhere else in every world, in these regions:" if homes else "Nowhere yet."}</p><ul>{homes}</ul>
+<h3>What is missing</h3><ul class="missing">{missing or "<li>Nothing.</li>"}</ul>
+<p class="small">Change it in <code>ontology/{one["file"]}</code>.</p>
+</div>
+</article>"""
+
+
+def fish_card(o: Ontology, one: dict[str, Any]) -> str:
+    life, water = one["life"], one["water"]
+    shoals = [shoal for _, shoal in one["homes"]]
+    shortest, longest = min((s["shortest"] for s in shoals), default=0.0), max((s["longest"] for s in shoals), default=0.0)
+    sizes = f"<p>{one['all']} in the world, {100 * shortest:.0f} to {100 * longest:.0f} cm long.</p>" if shoals else ""
+    return framed(
+        o,
+        one,
+        "",
+        f"""{sizes}
+<h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
+<h3>What water it likes</h3><p>{words(water)}: {escape(water["summary"])}</p>""",
+    )
 
 
 def card(o: Ontology, one: dict[str, Any]) -> str:
-    name, ages = one["name"], o.all("DragonAge")
+    ages = o.all("DragonAge")
     forms = "".join(
         f"<tr><th>{form}</th><td>{one['heads'][form]}</td><td>{about(weighs)} kg</td>"
         + "".join(f"<td>{fills(o, weighs, age):.0%}</td>" for age in (ages[0], ages[-1]))
@@ -153,31 +248,17 @@ def card(o: Ontology, one: dict[str, Any]) -> str:
     filled = "".join(f"<th>Fills {age['age'].lower()}</th>" for age in (ages[0], ages[-1]))
     fastest = max(one["speeds"].values())
     chased = "".join(f"<li><b>{age['age']}:</b> it {chase(fastest, runs(o, age['age']))}</li>" for age in ages)
-    homes = "".join(
-        f"<li><b>{words(region)}:</b> {escape(region['summary'])}</li>" for region in dict.fromkeys(region for region, _ in one["homes"])
-    )
-    missing = "".join(f"<li>{escape(what)}</li>" for what in one["lacks"])
     life = one["life"]
-    picture = (
-        f'<img src="creatures/{name}.jpg" alt="The {name} in the game" width="800" height="450" loading="lazy">'
-        if has_picture(o, name)
-        else '<div class="none">No picture yet</div>'
-    )
-    return f"""<article id="{name}">
-{picture}
-<div>
-<h2>{symbol(one["symbol"])}{name}</h2>
-<p class="lead">{escape(one["summary"])}</p>
-<table><thead><tr><th>Form</th><th>In the world</th><th>Weighs</th>{filled}<th>Runs</th></tr></thead>
+    return framed(
+        o,
+        one,
+        symbol(one["symbol"]),
+        f"""<table><thead><tr><th>Form</th><th>In the world</th><th>Weighs</th>{filled}<th>Runs</th></tr></thead>
 <tbody>{forms}</tbody></table>
 <h3>Chased on foot</h3><ul>{chased}</ul>
 <h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
-<h3>What ground it likes</h3><p>{words(one["habitat"])}: {escape(one["habitat"]["summary"])}</p>
-<h3>Where it lives</h3><p>{"Somewhere else in every world, in these regions:" if homes else "Nowhere yet."}</p><ul>{homes}</ul>
-<h3>What is missing</h3><ul class="missing">{missing or "<li>Nothing.</li>"}</ul>
-<p class="small">Change it in <code>ontology/{one["file"]}</code>.</p>
-</div>
-</article>"""
+<h3>What ground it likes</h3><p>{words(one["habitat"])}: {escape(one["habitat"]["summary"])}</p>""",
+    )
 
 
 def roles(o: Ontology) -> list[tuple[str, Callable[[dict[str, Any]], bool]]]:
@@ -195,30 +276,36 @@ def roles(o: Ontology) -> list[tuple[str, Callable[[dict[str, Any]], bool]]]:
     ]
 
 
-def region(o: Ontology, one: Entry, all_of_them: list[dict[str, Any]]) -> str:
+def links(all_of_them: list[dict[str, Any]]) -> str:
+    return ", ".join(f'<a href="#{one["name"]}">{one["name"]}</a>' for one in all_of_them) or "–"
+
+
+def region(o: Ontology, one: Entry, animals: list[dict[str, Any]], fish: list[dict[str, Any]]) -> str:
     """Its line in the table of regions. An empty field is a gap in the map."""
-    own = {resident["creature"] for resident in one["residents"]}
-    here = [creature for creature in all_of_them if creature["entry"] in own]
-    cells = "".join(
-        f"<td>{', '.join(f'<a href="#{creature["name"]}">{creature["name"]}</a>' for creature in here if fits(creature)) or '–'}</td>"
-        for _, fits in roles(o)
-    )
-    return f"<tr><th>{words(one)}</th>{cells}</tr>"
+    own = {resident["creature"] for resident in one["residents"]} | {shoal["fishSort"] for shoal in one["regionShoals"]}
+    here = [creature for creature in animals if creature["entry"] in own]
+    fields = [links([creature for creature in here if fits(creature)]) for _, fits in roles(o)]
+    fields.append(links([each for each in fish if each["entry"] in own]))
+    return f"<tr><th>{words(one)}</th>{''.join(f'<td>{field}</td>' for field in fields)}</tr>"
 
 
 def generate(o: Ontology) -> dict[str, str]:
-    all_of_them = sorted((facts(o, creature) for creature in o.all("Creature")), key=lambda one: one["name"])
+    animals, fish = [facts(o, creature) for creature in o.all("Creature")], [fish_facts(o, each) for each in o.all("Fish")]
+    # Of all of them together: the name, the line in the table, and the card.
+    pages = [(one["name"], row(o, one), card(o, one)) for one in animals]
+    pages += [(one["name"], fish_row(one), fish_card(o, one)) for one in fish]
+    pages.sort()
     text = TEMPLATE.read_text(encoding="utf-8")
-    animals = sum(one["heads"].total() for one in all_of_them)
     parts = (
-        f"{some(len(all_of_them), 'creature', 'creatures')}, {animals:,} animals",
-        "\n".join(row(o, one) for one in all_of_them),
+        f"{some(len(pages), 'creature', 'creatures')}, "
+        f"{sum(one['heads'].total() for one in animals) + sum(one['all'] for one in fish):,} animals",
+        "\n".join(line for _, line, _ in pages),
         "<thead><tr><th>Region</th>"
-        + "".join(f"<th>{role}</th>" for role, _ in roles(o))
+        + "".join(f"<th>{role}</th>" for role in [*(role for role, _ in roles(o)), "In the water"])
         + "</tr></thead>\n<tbody>\n"
-        + "\n".join(region(o, one, all_of_them) for one in o.all("Region"))
+        + "\n".join(region(o, one, animals, fish) for one in o.all("Region"))
         + "\n</tbody>",
-        "\n".join(card(o, one) for one in all_of_them),
+        "\n".join(one for _, _, one in pages),
     )
     # All at once, because a mark may also stand in the data.
     told = dict(zip(MARKS, parts, strict=True))

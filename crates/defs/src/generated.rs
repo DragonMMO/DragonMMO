@@ -40,6 +40,11 @@ pub struct Definitions {
     /// A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in
     /// crates/sim/src/oil.rs.
     pub fireball: Fireball,
+    /// One sort of fish. Saves and messages know it by its number, which the build remembers in
+    /// ontology/creature-numbers.txt.
+    pub fish: Vec<Fish>,
+    /// What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there.
+    pub fish_waters: Vec<FishWater>,
     /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
     /// takes.
     pub flight_feel: FlightFeel,
@@ -64,14 +69,12 @@ pub struct Definitions {
     /// A small plant that the renderer scatters around the camera.
     pub plants: Vec<Plant>,
     /// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature
-    /// likes the ground. In another world it is another one.
+    /// likes the ground, and each shoal its water. In another world it is another one.
     pub regions: Vec<Region>,
     /// How fire turns an animal into a better meal, and into a worse one.
     pub roasting: Roasting,
     /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
     pub scenery: Vec<Scenery>,
-    /// A shoal and its water.
-    pub shoals: Vec<Shoal>,
     /// How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much
     /// as they have to do.
     pub stamina: Stamina,
@@ -81,14 +84,15 @@ pub struct Definitions {
     /// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several
     /// groups set the same trait, the last one in the list wins.
     pub style_groups: Vec<StyleGroup>,
+    /// How a fish swims, feeds and flees. Many can share one. Speeds are for one that is half a metre long, and smaller
+    /// ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem
+    /// nearer.
+    pub swimmings: Vec<Swimming>,
     /// How an animal lives: each of its behaviours with its numbers. Many creatures can share one.
     pub temperaments: Vec<Temperament>,
     /// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so
     /// any mix makes a whole dragon, and each can later depend on genes.
     pub traits: Vec<TraitRange>,
-    /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower.
-    /// Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
-    pub trout_life: TroutLife,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
     pub weather: Weather,
     /// What is the same for all animals, whatever their temperament.
@@ -100,7 +104,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "9e5638131b45c9be";
+pub const FINGERPRINT: &str = "b989d90ea6543214";
 
 /// The forms that a creature can have. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -1110,6 +1114,39 @@ pub struct Fireball {
     pub heat_kindles: f32,
 }
 
+/// One sort of fish. Saves and messages know it by its number, which the build remembers in
+/// ontology/creature-numbers.txt.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Fish {
+    /// What files and programs for developers call it, in small letters.
+    pub name: String,
+    /// How it lives.
+    pub swims: u32,
+    /// What water it likes.
+    pub likes_water: u32,
+}
+
+/// What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct FishWater {
+    /// How deep the water is at least. With more of it, it only lives in deeper water.
+    pub shallowest_water: f32,
+    /// How deep the water is at most. Nobody sees a fish from above that lives far below. With more of it, it also
+    /// lives in deeper water.
+    pub deepest_water: f32,
+    /// How fast the water flows at least. Lakes stand still. With more of it, it only lives where a river is faster.
+    pub slowest_water: f32,
+    /// How fast the water flows at most. With more of it, it also lives where a river is faster.
+    pub fastest_water: f32,
+    /// How much of the place where a shoal swims has to be such water. The rest may be land, as beside a river. With
+    /// more of it, its shoals need wider water.
+    pub least_water: f32,
+}
+
 /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
 /// takes.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1755,7 +1792,7 @@ pub struct Plant {
 }
 
 /// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes
-/// the ground. In another world it is another one.
+/// the ground, and each shoal its water. In another world it is another one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -1764,6 +1801,8 @@ pub struct Region {
     pub areas: Vec<Area>,
     /// Who lives there.
     pub residents: Vec<Resident>,
+    /// Which fish live there.
+    pub shoals: Vec<Shoal>,
 }
 
 /// How fire turns an animal into a better meal, and into a worse one.
@@ -1801,26 +1840,6 @@ pub struct Scenery {
     /// How far from its middle it is solid: a trunk just above its roots, or a rock. With more of it, dragons bump into
     /// it from farther away.
     pub radius: f32,
-}
-
-/// A shoal and its water.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
-pub struct Shoal {
-    /// Where the middle of its water is, to the east of the middle of the island. With more of it, its water is farther
-    /// to the east.
-    pub shoal_east: f64,
-    /// The same to the south. With more of it, its water is farther to the south.
-    pub shoal_south: f64,
-    /// How far from there they swim. With more of it, its trout swim about in more water.
-    pub shoal_roam: f64,
-    /// How many trout there are. With more of it, there are more trout. More than fit are left out.
-    pub fish_count: u32,
-    /// The length of the smallest one. With more of it, its small trout are longer.
-    pub shortest: f32,
-    /// The length of the largest one. With more of it, its large trout are longer.
-    pub longest: f32,
 }
 
 /// How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much as
@@ -2056,6 +2075,54 @@ pub struct StyleGroup {
     pub styles: Vec<LookStyle>,
 }
 
+/// How a fish swims, feeds and flees. Many can share one. Speeds are for one that is half a metre long, and smaller
+/// ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem
+/// nearer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Swimming {
+    /// How fast they swim about. With more of it, fish swim about faster.
+    pub cruise_speed: f32,
+    /// How fast they dart away. With more of it, fish get away faster.
+    pub dart_speed: f32,
+    /// How long they can dart until they are out of breath. With more of it, fish dart farther.
+    pub darts_seconds: f32,
+    /// How much room they like to keep between each other. With more of it, fish keep farther apart.
+    pub fish_room: f64,
+    /// How near a dragon may come until they flee. With more of it, fish flee earlier.
+    pub fish_flee: f32,
+    /// The same for a dragon that has been still for a while. With more of it, fish never quite get used to a dragon.
+    pub fish_still: f32,
+    /// Slower than this, a dragon counts as still. With more of it, fish also get used to dragons that move a little.
+    pub fish_still_speed: f32,
+    /// How long until they are used to a dragon that is still. With more of it, fish need longer to get used to a
+    /// dragon.
+    pub fish_used_seconds: f32,
+    /// How far ahead they expect a dragon to go on its way. With more of it, a dragon that flies towards them frightens
+    /// fish earlier.
+    pub fish_expect: f32,
+    /// How likely one that sees no dragon flees too, each time that it notices the fright of another one. With more of
+    /// it, fright runs through a shoal faster.
+    pub fish_warned: f32,
+    /// How long they lie still near the ground after a fright. With more of it, fish stay near the ground for longer
+    /// after a fright.
+    pub hides_seconds: f32,
+    /// How long it is between two times that one of them takes something from the surface, when they are lively. With
+    /// more of it, fish take less from the surface.
+    pub rises_every: f32,
+    /// How long it is between two times that one of them jumps, when they are lively. With more of it, fish jump less
+    /// often.
+    pub leaps_every: f32,
+    /// How many times as long that is around noon and at night. With more of it, around noon and at night fish feed and
+    /// jump less often.
+    pub quiet_longer: f32,
+    /// When they are most lively in the morning. With more of it, fish are lively later in the morning.
+    pub lively_morning: f32,
+    /// When they are most lively in the evening. With more of it, fish are lively later in the evening.
+    pub lively_evening: f32,
+}
+
 /// How an animal lives: each of its behaviours with its numbers. Many creatures can share one.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2088,53 +2155,6 @@ pub struct TraitRange {
     /// How far chance usually moves it from what the styles of a dragon say, or from what is usual. With more of it,
     /// dragons with the same styles differ more in it.
     pub spread: f32,
-}
-
-/// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances
-/// to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
-pub struct TroutLife {
-    /// How fast they swim about. With more of it, trout swim about faster.
-    pub cruise_speed: f32,
-    /// How fast they dart away. With more of it, trout get away faster.
-    pub dart_speed: f32,
-    /// How long they can dart until they are out of breath. With more of it, trout dart farther.
-    pub darts_seconds: f32,
-    /// How much room they like to keep between each other. With more of it, trout keep farther apart.
-    pub fish_room: f64,
-    /// How near a dragon may come until they flee. With more of it, trout flee earlier.
-    pub fish_flee: f32,
-    /// The same for a dragon that has been still for a while. With more of it, trout never quite get used to a dragon.
-    pub fish_still: f32,
-    /// Slower than this, a dragon counts as still. With more of it, trout also get used to dragons that move a little.
-    pub fish_still_speed: f32,
-    /// How long until they are used to a dragon that is still. With more of it, trout need longer to get used to a
-    /// dragon.
-    pub fish_used_seconds: f32,
-    /// How far ahead they expect a dragon to go on its way. With more of it, a dragon that flies towards them frightens
-    /// trout earlier.
-    pub fish_expect: f32,
-    /// How likely one that sees no dragon flees too, each time that it notices the fright of another one. With more of
-    /// it, fright runs through a shoal faster.
-    pub fish_warned: f32,
-    /// How long they lie still near the ground after a fright. With more of it, trout stay near the ground for longer
-    /// after a fright.
-    pub hides_seconds: f32,
-    /// How long it is between two times that one of them takes something from the surface, when they are lively. With
-    /// more of it, trout take less from the surface.
-    pub rises_every: f32,
-    /// How long it is between two times that one of them jumps, when they are lively. With more of it, trout jump less
-    /// often.
-    pub leaps_every: f32,
-    /// How many times as long that is around noon and at night. With more of it, around noon and at night trout feed
-    /// and jump less often.
-    pub quiet_longer: f32,
-    /// When they are most lively in the morning. With more of it, trout are lively later in the morning.
-    pub lively_morning: f32,
-    /// When they are most lively in the evening. With more of it, trout are lively later in the evening.
-    pub lively_evening: f32,
 }
 
 /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
@@ -2436,6 +2456,24 @@ pub struct Resident {
     pub young: u32,
 }
 
+/// A fish that lives in a region, and what each of its shoals there is like.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shoal {
+    /// Which fish they are.
+    pub fish: u32,
+    /// How many shoals of it there are in this region. With more of it, there are more shoals of it in this region.
+    pub shoals: u32,
+    /// How far from there they swim. With more of it, its fish swim about in more water.
+    pub shoal_roam: f64,
+    /// How many fish there are. With more of it, there are more fish. More than fit are left out.
+    pub fish_count: u32,
+    /// The length of the smallest one. With more of it, its small fish are longer.
+    pub shortest: f32,
+    /// The length of the largest one. With more of it, its large fish are longer.
+    pub longest: f32,
+}
+
 /// A trait, and between which numbers chance puts it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2519,6 +2557,8 @@ impl Definitions {
         world.insert_resource(self.fire_harm);
         world.insert_resource(self.fire_spread);
         world.insert_resource(self.fireball);
+        world.insert_resource(crate::Every(self.fish.clone()));
+        world.insert_resource(crate::Every(self.fish_waters.clone()));
         world.insert_resource(self.flight_feel);
         world.insert_resource(self.grappling);
         world.insert_resource(crate::Every(self.habitats.clone()));
@@ -2533,13 +2573,12 @@ impl Definitions {
         world.insert_resource(crate::Every(self.regions.clone()));
         world.insert_resource(self.roasting);
         world.insert_resource(crate::Every(self.scenery.clone()));
-        world.insert_resource(crate::Every(self.shoals.clone()));
         world.insert_resource(self.stamina);
         world.insert_resource(self.steering);
         world.insert_resource(crate::Every(self.style_groups.clone()));
+        world.insert_resource(crate::Every(self.swimmings.clone()));
         world.insert_resource(crate::Every(self.temperaments.clone()));
         world.insert_resource(crate::Every(self.traits.clone()));
-        world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
         world.insert_resource(self.wildlife);
         world.insert_resource(self.wingbeat.clone());

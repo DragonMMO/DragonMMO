@@ -102,7 +102,7 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 | Key | What it does |
 |---|---|
 | Nothing | New numbers count as soon as `dragon-ontology build` has written them. While `dragon-ontology watch` runs, that is each time you save a file in `ontology` |
-| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, the number of animals and trout, and `flight.mind` need a restart |
+| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, who lives in which region, and `flight.mind` need a restart |
 | F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
@@ -126,7 +126,8 @@ Run them with `cargo run --release -p tools -- <command>`.
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
 | `looks <picture> <view> <look>...` | Draws dragons that [look different](docs/11-looks.md) side by side |
-| `dragon`, `trout`, `creature <name>` | Turn `art/dragon`, `art/trout` and the folder of any other animal into the files that the game reads |
+| `dragon`, `creature <name>` | Turn `art/dragon` and the folder of any animal, such as `sheep` or `trout`, into the files that the game reads. The second one also takes the picture for the [bestiary](docs/site/bestiary.html). `creature <name> picture` only does that |
+| `herds [folder]` | Checks that all animals find good places to live, and draws a map for each |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |

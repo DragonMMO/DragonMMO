@@ -5337,6 +5337,107 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "Swimming_ShyShoal",
+        knobs: &[
+            Knob {
+                field: "cruiseSpeed",
+                about: &CRUISE_SPEED,
+                get: |game, _| f64::from(game.swimmings[0].cruise_speed),
+                set: |game, _, x| game.swimmings[0].cruise_speed = x as f32,
+            },
+            Knob {
+                field: "dartSpeed",
+                about: &DART_SPEED,
+                get: |game, _| f64::from(game.swimmings[0].dart_speed),
+                set: |game, _, x| game.swimmings[0].dart_speed = x as f32,
+            },
+            Knob {
+                field: "dartsSeconds",
+                about: &DARTS_SECONDS,
+                get: |game, _| f64::from(game.swimmings[0].darts_seconds),
+                set: |game, _, x| game.swimmings[0].darts_seconds = x as f32,
+            },
+            Knob {
+                field: "fishRoom",
+                about: &FISH_ROOM,
+                get: |game, _| game.swimmings[0].fish_room,
+                set: |game, _, x| game.swimmings[0].fish_room = x,
+            },
+            Knob {
+                field: "fishFlee",
+                about: &FISH_FLEE,
+                get: |game, _| f64::from(game.swimmings[0].fish_flee),
+                set: |game, _, x| game.swimmings[0].fish_flee = x as f32,
+            },
+            Knob {
+                field: "fishStill",
+                about: &FISH_STILL,
+                get: |game, _| f64::from(game.swimmings[0].fish_still),
+                set: |game, _, x| game.swimmings[0].fish_still = x as f32,
+            },
+            Knob {
+                field: "fishStillSpeed",
+                about: &FISH_STILL_SPEED,
+                get: |game, _| f64::from(game.swimmings[0].fish_still_speed),
+                set: |game, _, x| game.swimmings[0].fish_still_speed = x as f32,
+            },
+            Knob {
+                field: "fishUsedSeconds",
+                about: &FISH_USED_SECONDS,
+                get: |game, _| f64::from(game.swimmings[0].fish_used_seconds),
+                set: |game, _, x| game.swimmings[0].fish_used_seconds = x as f32,
+            },
+            Knob {
+                field: "fishExpect",
+                about: &FISH_EXPECT,
+                get: |game, _| f64::from(game.swimmings[0].fish_expect),
+                set: |game, _, x| game.swimmings[0].fish_expect = x as f32,
+            },
+            Knob {
+                field: "fishWarned",
+                about: &FISH_WARNED,
+                get: |game, _| f64::from(game.swimmings[0].fish_warned),
+                set: |game, _, x| game.swimmings[0].fish_warned = x as f32,
+            },
+            Knob {
+                field: "hidesSeconds",
+                about: &HIDES_SECONDS,
+                get: |game, _| f64::from(game.swimmings[0].hides_seconds),
+                set: |game, _, x| game.swimmings[0].hides_seconds = x as f32,
+            },
+            Knob {
+                field: "risesEvery",
+                about: &RISES_EVERY,
+                get: |game, _| f64::from(game.swimmings[0].rises_every),
+                set: |game, _, x| game.swimmings[0].rises_every = x as f32,
+            },
+            Knob {
+                field: "leapsEvery",
+                about: &LEAPS_EVERY,
+                get: |game, _| f64::from(game.swimmings[0].leaps_every),
+                set: |game, _, x| game.swimmings[0].leaps_every = x as f32,
+            },
+            Knob {
+                field: "quietLonger",
+                about: &QUIET_LONGER,
+                get: |game, _| f64::from(game.swimmings[0].quiet_longer),
+                set: |game, _, x| game.swimmings[0].quiet_longer = x as f32,
+            },
+            Knob {
+                field: "livelyMorning",
+                about: &LIVELY_MORNING,
+                get: |game, _| f64::from(game.swimmings[0].lively_morning),
+                set: |game, _, x| game.swimmings[0].lively_morning = x as f32,
+            },
+            Knob {
+                field: "livelyEvening",
+                about: &LIVELY_EVENING,
+                get: |game, _| f64::from(game.swimmings[0].lively_evening),
+                set: |game, _, x| game.swimmings[0].lively_evening = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "Temperament_SkittishHerd",
         knobs: &[
             Knob {
@@ -5811,107 +5912,6 @@ pub const GROUPS: &[Group] = &[
                 about: &RUNS_ALONG,
                 get: |game, _| f64::from(game.temperaments[1].herds.runs_along),
                 set: |game, _, x| game.temperaments[1].herds.runs_along = x as f32,
-            },
-        ],
-    },
-    Group {
-        entry: "TheTroutLife",
-        knobs: &[
-            Knob {
-                field: "cruiseSpeed",
-                about: &CRUISE_SPEED,
-                get: |game, _| f64::from(game.trout_life.cruise_speed),
-                set: |game, _, x| game.trout_life.cruise_speed = x as f32,
-            },
-            Knob {
-                field: "dartSpeed",
-                about: &DART_SPEED,
-                get: |game, _| f64::from(game.trout_life.dart_speed),
-                set: |game, _, x| game.trout_life.dart_speed = x as f32,
-            },
-            Knob {
-                field: "dartsSeconds",
-                about: &DARTS_SECONDS,
-                get: |game, _| f64::from(game.trout_life.darts_seconds),
-                set: |game, _, x| game.trout_life.darts_seconds = x as f32,
-            },
-            Knob {
-                field: "fishRoom",
-                about: &FISH_ROOM,
-                get: |game, _| game.trout_life.fish_room,
-                set: |game, _, x| game.trout_life.fish_room = x,
-            },
-            Knob {
-                field: "fishFlee",
-                about: &FISH_FLEE,
-                get: |game, _| f64::from(game.trout_life.fish_flee),
-                set: |game, _, x| game.trout_life.fish_flee = x as f32,
-            },
-            Knob {
-                field: "fishStill",
-                about: &FISH_STILL,
-                get: |game, _| f64::from(game.trout_life.fish_still),
-                set: |game, _, x| game.trout_life.fish_still = x as f32,
-            },
-            Knob {
-                field: "fishStillSpeed",
-                about: &FISH_STILL_SPEED,
-                get: |game, _| f64::from(game.trout_life.fish_still_speed),
-                set: |game, _, x| game.trout_life.fish_still_speed = x as f32,
-            },
-            Knob {
-                field: "fishUsedSeconds",
-                about: &FISH_USED_SECONDS,
-                get: |game, _| f64::from(game.trout_life.fish_used_seconds),
-                set: |game, _, x| game.trout_life.fish_used_seconds = x as f32,
-            },
-            Knob {
-                field: "fishExpect",
-                about: &FISH_EXPECT,
-                get: |game, _| f64::from(game.trout_life.fish_expect),
-                set: |game, _, x| game.trout_life.fish_expect = x as f32,
-            },
-            Knob {
-                field: "fishWarned",
-                about: &FISH_WARNED,
-                get: |game, _| f64::from(game.trout_life.fish_warned),
-                set: |game, _, x| game.trout_life.fish_warned = x as f32,
-            },
-            Knob {
-                field: "hidesSeconds",
-                about: &HIDES_SECONDS,
-                get: |game, _| f64::from(game.trout_life.hides_seconds),
-                set: |game, _, x| game.trout_life.hides_seconds = x as f32,
-            },
-            Knob {
-                field: "risesEvery",
-                about: &RISES_EVERY,
-                get: |game, _| f64::from(game.trout_life.rises_every),
-                set: |game, _, x| game.trout_life.rises_every = x as f32,
-            },
-            Knob {
-                field: "leapsEvery",
-                about: &LEAPS_EVERY,
-                get: |game, _| f64::from(game.trout_life.leaps_every),
-                set: |game, _, x| game.trout_life.leaps_every = x as f32,
-            },
-            Knob {
-                field: "quietLonger",
-                about: &QUIET_LONGER,
-                get: |game, _| f64::from(game.trout_life.quiet_longer),
-                set: |game, _, x| game.trout_life.quiet_longer = x as f32,
-            },
-            Knob {
-                field: "livelyMorning",
-                about: &LIVELY_MORNING,
-                get: |game, _| f64::from(game.trout_life.lively_morning),
-                set: |game, _, x| game.trout_life.lively_morning = x as f32,
-            },
-            Knob {
-                field: "livelyEvening",
-                about: &LIVELY_EVENING,
-                get: |game, _| f64::from(game.trout_life.lively_evening),
-                set: |game, _, x| game.trout_life.lively_evening = x as f32,
             },
         ],
     },
@@ -10725,6 +10725,150 @@ const SITS_FULLY: About = About {
     help: "It slows down to a walk fully when it has pressed on its feet this much.",
     more: "dragons take longer to slow down to a walk after a landing",
 };
+const CRUISE_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.01,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How fast they swim about.",
+    more: "fish swim about faster",
+};
+const DART_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.01,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they dart away.",
+    more: "fish get away faster",
+};
+const DARTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How long they can dart until they are out of breath.",
+    more: "fish dart farther",
+};
+const FISH_ROOM: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: false,
+    help: "How much room they like to keep between each other.",
+    more: "fish keep farther apart",
+};
+const FISH_FLEE: About = About {
+    unit: "Metres",
+    least: 0.1,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "How near a dragon may come until they flee.",
+    more: "fish flee earlier",
+};
+const FISH_STILL: About = About {
+    unit: "Metres",
+    least: 0.1,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "The same for a dragon that has been still for a while.",
+    more: "fish never quite get used to a dragon",
+};
+const FISH_STILL_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.0,
+    most: 20.0,
+    whole: false,
+    short: true,
+    help: "Slower than this, a dragon counts as still.",
+    more: "fish also get used to dragons that move a little",
+};
+const FISH_USED_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long until they are used to a dragon that is still.",
+    more: "fish need longer to get used to a dragon",
+};
+const FISH_EXPECT: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How far ahead they expect a dragon to go on its way.",
+    more: "a dragon that flies towards them frightens fish earlier",
+};
+const FISH_WARNED: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely one that sees no dragon flees too, each time that it notices the fright of another one.",
+    more: "fright runs through a shoal faster",
+};
+const HIDES_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long they lie still near the ground after a fright.",
+    more: "fish stay near the ground for longer after a fright",
+};
+const RISES_EVERY: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long it is between two times that one of them takes something from the surface, when they are lively.",
+    more: "fish take less from the surface",
+};
+const LEAPS_EVERY: About = About {
+    unit: "Seconds",
+    least: 0.1,
+    most: 6000.0,
+    whole: false,
+    short: true,
+    help: "How long it is between two times that one of them jumps, when they are lively.",
+    more: "fish jump less often",
+};
+const QUIET_LONGER: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How many times as long that is around noon and at night.",
+    more: "around noon and at night fish feed and jump less often",
+};
+const LIVELY_MORNING: About = About {
+    unit: "HourOfDay",
+    least: 0.0,
+    most: 24.0,
+    whole: false,
+    short: true,
+    help: "When they are most lively in the morning.",
+    more: "fish are lively later in the morning",
+};
+const LIVELY_EVENING: About = About {
+    unit: "HourOfDay",
+    least: 0.0,
+    most: 24.0,
+    whole: false,
+    short: true,
+    help: "When they are most lively in the evening.",
+    more: "fish are lively later in the evening",
+};
 const WALK_SPEED: About = About {
     unit: "MetresPerSecond",
     least: 0.1,
@@ -11075,150 +11219,6 @@ const RUNS_ALONG: About = About {
     short: true,
     help: "How much a fleeing animal goes where the others go.",
     more: "a fleeing herd runs more in one direction",
-};
-const CRUISE_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.01,
-    most: 10.0,
-    whole: false,
-    short: true,
-    help: "How fast they swim about.",
-    more: "trout swim about faster",
-};
-const DART_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.01,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How fast they dart away.",
-    more: "trout get away faster",
-};
-const DARTS_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.1,
-    most: 60.0,
-    whole: false,
-    short: true,
-    help: "How long they can dart until they are out of breath.",
-    more: "trout dart farther",
-};
-const FISH_ROOM: About = About {
-    unit: "Metres",
-    least: 0.0,
-    most: 10.0,
-    whole: false,
-    short: false,
-    help: "How much room they like to keep between each other.",
-    more: "trout keep farther apart",
-};
-const FISH_FLEE: About = About {
-    unit: "Metres",
-    least: 0.1,
-    most: 500.0,
-    whole: false,
-    short: true,
-    help: "How near a dragon may come until they flee.",
-    more: "trout flee earlier",
-};
-const FISH_STILL: About = About {
-    unit: "Metres",
-    least: 0.1,
-    most: 500.0,
-    whole: false,
-    short: true,
-    help: "The same for a dragon that has been still for a while.",
-    more: "trout never quite get used to a dragon",
-};
-const FISH_STILL_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.0,
-    most: 20.0,
-    whole: false,
-    short: true,
-    help: "Slower than this, a dragon counts as still.",
-    more: "trout also get used to dragons that move a little",
-};
-const FISH_USED_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.1,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How long until they are used to a dragon that is still.",
-    more: "trout need longer to get used to a dragon",
-};
-const FISH_EXPECT: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How far ahead they expect a dragon to go on its way.",
-    more: "a dragon that flies towards them frightens trout earlier",
-};
-const FISH_WARNED: About = About {
-    unit: "Chance",
-    least: 0.0,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How likely one that sees no dragon flees too, each time that it notices the fright of another one.",
-    more: "fright runs through a shoal faster",
-};
-const HIDES_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How long they lie still near the ground after a fright.",
-    more: "trout stay near the ground for longer after a fright",
-};
-const RISES_EVERY: About = About {
-    unit: "Seconds",
-    least: 0.1,
-    most: 6000.0,
-    whole: false,
-    short: true,
-    help: "How long it is between two times that one of them takes something from the surface, when they are lively.",
-    more: "trout take less from the surface",
-};
-const LEAPS_EVERY: About = About {
-    unit: "Seconds",
-    least: 0.1,
-    most: 6000.0,
-    whole: false,
-    short: true,
-    help: "How long it is between two times that one of them jumps, when they are lively.",
-    more: "trout jump less often",
-};
-const QUIET_LONGER: About = About {
-    unit: "Factor",
-    least: 1.0,
-    most: 100.0,
-    whole: false,
-    short: true,
-    help: "How many times as long that is around noon and at night.",
-    more: "around noon and at night trout feed and jump less often",
-};
-const LIVELY_MORNING: About = About {
-    unit: "HourOfDay",
-    least: 0.0,
-    most: 24.0,
-    whole: false,
-    short: true,
-    help: "When they are most lively in the morning.",
-    more: "trout are lively later in the morning",
-};
-const LIVELY_EVENING: About = About {
-    unit: "HourOfDay",
-    least: 0.0,
-    most: 24.0,
-    whole: false,
-    short: true,
-    help: "When they are most lively in the evening.",
-    more: "trout are lively later in the evening",
 };
 const WIND_SPEED: About = About {
     unit: "MetresPerSecond",

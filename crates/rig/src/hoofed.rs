@@ -93,7 +93,7 @@ pub struct Motion {
     grazes: Spring,
     watches: Spring,
     flees: Spring,
-    /// How far the neck reaches down to the grass, in radians.
+    /// How far the neck reaches down to the grass, in radians. Less than nothing where the ground rises up ahead.
     reach: f32,
     /// Where the head turns to: down and to the right.
     gaze: [Spring; 2],
@@ -322,7 +322,7 @@ impl Rig {
         let head = placed[self.chain[HEAD]];
         let mouth = head.at + head.turn * form.muzzle;
         let above = (mouth.y - high(mouth.x, mouth.z)) / size;
-        motion.reach = (motion.reach + (above - self.bites).clamp(-0.2, 0.2) * graze * 8.0 * seconds).clamp(0.0, 0.95);
+        motion.reach = (motion.reach + (above - self.bites).clamp(-0.2, 0.2) * graze * 8.0 * seconds).clamp(-0.6, 0.95);
 
         // What hangs on it.
         let chews = graze * (0.05 + 0.05 * (time * 9.0 + luck).sin())
@@ -623,7 +623,9 @@ mod tests {
         for (creature, rig, forms) in all() {
             for name in forms {
                 let form = rig.form(name);
-                for rise in [-0.25, 0.0, 0.25] {
+                // Only those that climb graze where it is as steep as the last ones.
+                let rises = [-0.25, 0.0, 0.25, -0.5, 0.5];
+                for rise in rises.into_iter().take(if creature == "goat" { 5 } else { 3 }) {
                     let animal = animal(name, Doing::Graze);
                     let ground = |p: DVec3| rise * -p.z;
                     let mut motion = Motion::default();

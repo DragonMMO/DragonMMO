@@ -183,10 +183,13 @@ pub(crate) struct Stand {
     pub pace: f32,
 }
 
-/// A trout: what it is, where it is, and what it has in mind.
+/// A fish: what it is, where it is, and what it has in mind.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Swimmer {
-    /// The place of its shoal in the list of shoals. With more of it, it belongs to a shoal farther down the list.
+    /// The number of its sort. With more of it, it is a fish that came into the game later.
+    pub fish: u32,
+    /// The number of its shoal, which is its place in the list of where shoals live. With more of it, it belongs to a
+    /// shoal farther down the list.
     pub shoal: u32,
     /// From its nose to the end of its tail. With more of it, it is larger and faster.
     pub length: f32,
@@ -203,7 +206,7 @@ pub(crate) struct Swimmer {
     /// How fast it goes up. With more of it, it rises faster.
     pub climb: f32,
     /// What it does.
-    pub doing: protocol::trout::Doing,
+    pub doing: protocol::fish::Doing,
     /// How long until it does something else. With more of it, it goes on for longer.
     pub left: f32,
     /// Where it swims to, or stays.
@@ -307,11 +310,13 @@ pub(crate) struct Orders {
     pub sent: Vec<protocol::Order>,
 }
 
-/// Where each herd lives. Luck chose the place, so no definition knows it.
+/// Where each herd and each shoal lives. Luck chose the place, so no definition knows it.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Pastures {
     /// The pasture of each herd, by the number that its animals know it by.
     pub grazed: Vec<crate::pasture::Pasture>,
+    /// The water of each shoal, by the number that its fish know it by.
+    pub swum: Vec<crate::pasture::Pasture>,
 }
 
 /// What chance starts from in this world. Whoever starts it chooses this, so another world has other dragons, and its
@@ -443,15 +448,15 @@ impl DragonEntity {
     }
 }
 
-/// Everything that a save keeps of it. One trout.
+/// Everything that a save keeps of it. One fish.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct TroutEntity {
+pub(crate) struct FishEntity {
     pub id: crate::Id,
     pub swimmer: crate::components::Swimmer,
 }
 
 #[allow(clippy::clone_on_copy)] // Some components are only a number.
-impl TroutEntity {
+impl FishEntity {
     /// All of them in a world, sorted by their ids.
     pub fn all(world: &mut World) -> Vec<Self> {
         let mut all = world.query::<(&crate::Id, &crate::components::Swimmer)>();
@@ -500,4 +505,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 32;
+pub(crate) const SAVE_VERSION: u32 = 33;

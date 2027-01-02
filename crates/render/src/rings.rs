@@ -1,5 +1,5 @@
 //! Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks or the
-//! nose of a trout.
+//! nose of a fish.
 //!
 //! Whoever draws a picture says in each one what touches the water. The rest follows from the time since then:
 //! the first ring runs away from there, more follow as long as it goes on, and after that the middle gets calm.

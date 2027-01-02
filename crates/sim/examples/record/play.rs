@@ -192,7 +192,7 @@ impl<'a> Play<'a> {
     pub fn bank(&self, trout: Range<usize>, away: f64) -> (DVec3, Vec3) {
         let island = &self.world.island;
         let wet = |p: DVec3| island.water(p.x, p.z).is_some();
-        let ways = self.now.trout[trout].iter().flat_map(|trout| (0..24).map(move |i| (trout.position, i)));
+        let ways = self.now.fish[trout].iter().flat_map(|trout| (0..24).map(move |i| (trout.position, i)));
         let places = ways.filter_map(|(middle, i)| {
             let out = DVec3::new(f64::from(i).sin(), 0.0, f64::from(i).cos());
             let far = (1..400).map(|k| 0.25 * f64::from(k)).find(|far| !wet(middle + out * *far))?;

@@ -109,7 +109,7 @@ fn glow(pixels: &[u8]) -> f32 {
 
 fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer = Renderer::for_pictures(SIZE.map(|x| x as u32), assets, &game.scene, quality.into())?;
     let island = game.scene.island.clone();
     let place = island.place("meadow").ok_or("no such place")?;
@@ -186,7 +186,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
             weather: &game.weather,
             dragons: &dragons,
             animals: &[],
-            trout: &[],
+            fish: &[],
             fires: &fires,
             burns: Some(&game.burns),
             signs: &[],

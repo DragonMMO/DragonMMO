@@ -19,6 +19,7 @@ mod contract;
 mod contracts;
 mod drink;
 pub mod fireball;
+mod fish;
 mod grapple;
 mod herd;
 mod hunt;
@@ -32,7 +33,6 @@ mod schedule;
 pub mod splash;
 mod systems;
 mod together;
-mod trout;
 
 use std::sync::Arc;
 
@@ -112,13 +112,13 @@ impl Simulation {
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
         world.insert_resource(Fireballs::default());
-        world.insert_resource(trout::Waters::default());
+        world.insert_resource(fish::Waters::default());
         births::permit::<DragonEntity>(&mut world);
         births::permit::<AnimalEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(defs);
         herd::settle(&mut simulation.world);
-        trout::settle(&mut simulation.world);
+        fish::settle(&mut simulation.world);
         simulation
     }
 
@@ -209,11 +209,11 @@ impl Simulation {
         let mut animals: Vec<protocol::Animal> = all.iter(&self.world).map(shown).collect();
         animals.sort_by_key(|animal| animal.id);
         let mut all = self.world.query::<(&Id, &Swimmer)>();
-        let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
-        trout.sort_by_key(|trout| trout.id);
+        let mut fish: Vec<protocol::Fish> = all.iter(&self.world).map(|(id, fish)| fish.shown(id.0)).collect();
+        fish.sort_by_key(|fish| fish.id);
         let (balls, blasts) = self.world.resource::<Fireballs>().shown();
         let lit = self.world.resource::<Burning>().lit.clone();
         let (tick, hour, time) = (clock.tick, clock.hour as f32, clock.tick as f64 * TICK);
-        Snapshot { tick, hour, time, dragons, animals, trout, balls, blasts, lit }
+        Snapshot { tick, hour, time, dragons, animals, fish, balls, blasts, lit }
     }
 }

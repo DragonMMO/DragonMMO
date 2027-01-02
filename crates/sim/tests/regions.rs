@@ -101,7 +101,7 @@ fn a_herd_that_is_gone_begins_again_on_another_pasture() {
     let sheep = numbers.creature("sheep").unwrap();
     let resident = Resident { creature: sheep, herds: 1, roam_metres: 45.0, males: 0, females: 1, young: 0 };
     let area = Area { east: -1000.0, south: 1520.0, radius: 350.0 };
-    numbers.regions = vec![Region { areas: vec![area], residents: vec![resident] }];
+    numbers.regions = vec![Region { areas: vec![area], residents: vec![resident], shoals: Vec::new() }];
     numbers.wildlife.return_seconds = 2.0;
     numbers.carcass.rot_seconds = 5.0;
     let mut sim = begin(numbers.clone(), 1);

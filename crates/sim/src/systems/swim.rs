@@ -1,32 +1,33 @@
-//! Every trout does what the water, its shoal and the dragons make it do.
+//! Every fish does what the water, its shoal and the dragons make it do.
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Shoal, TroutLife};
+use defs::{Every, Fish, Region, Swimming};
 use dragon_core::glam::{DVec3, Vec3, Vec3Swizzles};
 use flight::anatomy::SCALE;
-use protocol::trout::Doing;
+use protocol::fish::Doing;
 
 use crate::body::Body;
-use crate::components::{Clock, Swimmer};
-use crate::trout::{LOOKS, Mate, Pool, Threat, Waters, lively, needs};
+use crate::components::{Clock, Pastures, Swimmer};
+use crate::fish::{LOOKS, Mate, Pool, Threat, Waters, homes, lively, needs};
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (land, life, shoals, clock): (Res<Land>, Res<TroutLife>, Res<Every<Shoal>>, Res<Clock>),
+    (land, clock, pastures): (Res<Land>, Res<Clock>, Res<Pastures>),
+    (lives, sorts, regions): (Res<Every<Swimming>>, Res<Every<Fish>>, Res<Every<Region>>),
     mut waters: ResMut<Waters>,
     dragons: Query<(&Id, &Body)>,
     mut all: Query<(&Id, &mut Swimmer)>,
 ) {
     // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
     let mut mates: Vec<Mate> = (all.iter())
-        .map(|(id, trout)| Mate {
+        .map(|(id, fish)| Mate {
             id: id.0,
-            shoal: trout.shoal,
-            at: trout.position.xz(),
-            yaw: trout.yaw,
-            doing: trout.doing,
-            goal: trout.goal,
-            danger: (trout.saw && trout.doing == Doing::Flee).then_some(trout.danger),
+            shoal: fish.shoal,
+            at: fish.position.xz(),
+            yaw: fish.yaw,
+            doing: fish.doing,
+            goal: fish.goal,
+            danger: (fish.saw && fish.doing == Doing::Flee).then_some(fish.danger),
         })
         .collect();
     mates.sort_by_key(|mate| mate.id);
@@ -34,12 +35,13 @@ pub(crate) fn run(
         // fixed: how much its size counts
         .map(|(id, body)| (id.0, body.dragon.position, body.dragon.velocity, 0.35 + 0.65 * body.anatomy.size / SCALE))
         .collect();
-    let lively = lively(&life, clock.hour as f32);
-    for (id, mut trout) in &mut all {
-        let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(trout.length) };
-        if (clock.tick + id.0.0).is_multiple_of(LOOKS) && !trout.air {
+    let homes = homes(&pastures, &regions.0);
+    for (id, mut fish) in &mut all {
+        let life = &lives.0[sorts.0[fish.fish as usize].swims as usize];
+        let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(fish.length) };
+        if (clock.tick + id.0.0).is_multiple_of(LOOKS) && !fish.air {
             let threat = |&(id, at, velocity, large): &(_, DVec3, Vec3, f32)| {
-                let to = (trout.position - at).as_vec3();
+                let to = (fish.position - at).as_vec3();
                 let far = to.length();
                 let toward = velocity.dot(to / far.max(1.0)).max(0.0);
                 let calm = velocity.length() < life.fish_still_speed;
@@ -48,9 +50,9 @@ pub(crate) fn run(
             // Of two that are as near, always the same one, also after a save.
             let nearest = dragons.iter().map(threat).min_by(|(a, one), (b, other)| a.near.total_cmp(&b.near).then(one.cmp(other)));
             let threat = nearest.map(|(threat, _)| threat);
-            let near: Vec<&Mate> = mates.iter().filter(|mate| mate.shoal == trout.shoal && mate.id != id.0).collect();
-            trout.look(id.0, &mut pool, (&life, &shoals.0), &near, threat.as_ref(), lively, clock.tick);
+            let near: Vec<&Mate> = mates.iter().filter(|mate| mate.shoal == fish.shoal && mate.id != id.0).collect();
+            fish.look(id.0, &mut pool, (life, &homes), &near, threat.as_ref(), lively(life, clock.hour as f32), clock.tick);
         }
-        if trout.doing == Doing::Leap { trout.leap(&mut pool) } else { trout.go(&mut pool) }
+        if fish.doing == Doing::Leap { fish.leap(&mut pool) } else { fish.go(&mut pool) }
     }
 }

@@ -178,7 +178,7 @@ fn pair(shown: &Snapshot) -> Option<[&Dragon; 2]> {
 
 fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer =
         if draws { Some(Renderer::for_pictures(SIZE.map(|x| x as u32), assets, &game.scene, quality.into())?) } else { None };
     let island = game.scene.island.clone();
@@ -358,7 +358,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
             weather: &game.weather,
             dragons: &dragons,
             animals: &animals,
-            trout: &[],
+            fish: &[],
             fires: &fires,
             burns: Some(&game.burns),
             signs: &signs,

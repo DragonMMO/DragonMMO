@@ -120,7 +120,7 @@ fn beside(at: DVec3, way: Vec3, [right, up, far]: [f32; 3]) -> Camera {
 
 fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer = Renderer::for_pictures(SIZE.map(|x| x as u32), assets, &game.scene, quality.into())?;
     let island = game.scene.island.clone();
     let ground = |at: DVec3| f64::from(island.height(at.x, at.z)).max(island.water(at.x, at.z).unwrap_or(f32::MIN).into());
@@ -206,7 +206,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool) -> Result<(
             weather: &game.weather,
             dragons: &dragons,
             animals: &animals,
-            trout: &[],
+            fish: &[],
             fires: &fires,
             burns: Some(&game.burns),
             signs: &[],

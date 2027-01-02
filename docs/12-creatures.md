@@ -9,8 +9,8 @@
 | **Body plan** | Names of the bones, gaits, how it hangs in a paw and goes down a throat | Rust, in `crates/rig` | Hoofed, fish |
 | **Behaviour** | One thing that animals do: move, graze, watch, fear dragons, stay together | Rust, in `crates/sim/src/systems` | 5 |
 | **Temperament** | How an animal lives: the numbers of its behaviours | [temperaments.jsonld](../ontology/data/temperaments.jsonld) | A skittish herd, a climber |
-| **Creature** | Model, forms, sizes, weights, habitat, voice, symbol | A file in [creatures](../ontology/data/creatures) | Sheep, deer, goats |
-| **Region** | A part of the map, and how many herds live there | [regions.jsonld](../ontology/data/regions.jsonld) | 7 |
+| **Creature** | Model, forms, sizes, weights, habitat, voice, symbol | A file in [creatures](../ontology/data/creatures) | Sheep, deer, goats, trout |
+| **Region** | A part of the map, and how many herds live there | [regions.jsonld](../ontology/data/regions.jsonld) | 9 |
 
 New animals mostly add to the last three. The first two grow slowly, and then all animals can use what is new.
 
@@ -29,6 +29,8 @@ Each creature has [packs of its own](../CONTRIBUTING.md), so nobody uploads the 
 
 **What the build refuses:** a creature with a habitat or a temperament that there isn't, one that walks faster than it runs, a herd without animals or with forms that the creature doesn't have, young without a female to follow, a region that is too small for its herds or goes beyond the map, and any code of the game that names a creature. The last one keeps all of this clean.
 
+**A fish** is an entry of its own kind, because it has no forms, no gaits and nothing to graze. [trout.jsonld](../ontology/data/creatures/trout.jsonld) says how it swims and what water it likes, and its shoals live in regions too. Everything else is the same: recipe, commands, numbers, packs and bestiary. The names of its bones are in [the rig](../crates/rig/src/fish.rs).
+
 **Numbers never change.** Saves and messages know an animal by a number. The build gives a new one the next number, and keeps them in `ontology/creature-numbers.txt`.
 
 ## Behaviour
@@ -44,11 +46,11 @@ A temperament has five parts, one for each behaviour: `moves`, `grazes`, `watche
 Whoever designs a map thinks in regions: "deer are common in these woods, and few sheep on that meadow".
 
 - **A region** is one or more circles on the map, and a list of who lives there: how many herds, how many animals in each, and how far they roam.
-- **A habitat** says what ground a creature likes: how steep, how high, and how many trees on average. It is always dry land.
-- **The game finds the places.** When a world begins, each herd gets a place in its region by luck, where the ground fits and no other herd is. So in another world they live elsewhere. A herd that was eaten up comes back at a new place, away from dragons.
+- **A habitat** says what ground a creature likes: how steep, how high, and how many trees on average. It is always dry land. A fish has the same for water: how deep, how fast, and how wide.
+- **The game finds the places.** When a world begins, each herd and each shoal gets a place in its region by luck, where the ground or the water fits and no other one is. So in another world they live elsewhere. A herd that was eaten up comes back at a new place, away from dragons.
 - **`tools herds <folder>`** draws a map for each creature: green where it could live, circles for its regions, and dots where its herds begin in 50 worlds. It fails if a herd finds no good place in one of them. A test does the same with other worlds.
 
-Nobody types in places any more. Shoals of trout still have theirs in [trout.jsonld](../ontology/data/trout.jsonld).
+Nobody types in places any more.
 
 ## Bestiary
 
@@ -66,9 +68,10 @@ Measured on 2 January 2027 on a desktop PC, with 16 dragons and the herds many t
 | Animals | A tick of the server, which may take 16 ms |
 |---|---|
 | 101 | 0.3 ms |
-| 1,010 | 0.6 ms |
-| 2,525 | 0.8 ms |
-| 5,050 | 1.2 ms. Before, it was 24 ms |
+| 1,010 | 0.5 ms |
+| 2,525 | 0.7 ms |
+| 5,050 | 1.5 ms. Before, it was 24 ms |
+| 10,100 | 2.6 ms |
 
 `cargo run --release -p sim --example many -- assets` measures it again. It is fast because each herd only looks at its own animals, and all walk at the same time on several threads. So nobody has to fall asleep when no dragon is near.
 

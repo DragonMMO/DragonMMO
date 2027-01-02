@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .model import Ontology, enforces, snake, text_of
+from .model import ANIMALS, Ontology, enforces, snake, text_of
 from .rust import (
     CLIENT_DEFS,
     COMPONENTS,
@@ -197,7 +197,7 @@ GAME = tuple(f"crates/{name}/src" for name in ("core", "defs", "protocol", "flig
 @enforces("Game 16")
 def check_no_creature_by_name(o: Ontology) -> list[str]:
     """No code of the game names a creature, or adding one would need code again. Tests and comments may."""
-    names = {entry["creatureName"]: entry.name for entry in o.all("Creature")}
+    names = {entry["creatureName"]: entry.name for sort in ANIMALS for entry in o.all(sort)}
     problems = []
     for source in sources(o.root, *GAME):
         if source.path in GENERATED or source.path.endswith("tests.rs"):

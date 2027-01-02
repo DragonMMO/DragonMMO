@@ -7,7 +7,7 @@ import math
 import re
 
 from .code import closes, sources
-from .model import CREATURE_NUMBERS, Ontology, enforces, numbered_before
+from .model import ANIMALS, CREATURE_NUMBERS, Ontology, enforces, numbered_before
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
 HALF_MAP = 4096.0
@@ -35,7 +35,9 @@ def check_regions(o: Ontology) -> list[str]:
             if far > HALF_MAP:
                 problems.append(f"{at} goes {far - HALF_MAP:.0f} m beyond the edge of the map")
             room += math.pi * area["areaMetres"] ** 2
-        needed = 0.0
+        if not region["residents"] and not region["regionShoals"]:
+            problems.append(f"{at} has nobody who lives there")
+        needed = sum(one["shoalsHere"] * math.pi * one["shoalRoam"] ** 2 for one in region["regionShoals"])
         for one in region["residents"]:
             creature = o.entries[one["creature"]]
             needed += one["herdsHere"] * math.pi * one["roamMetres"] ** 2
@@ -56,11 +58,15 @@ def check_regions(o: Ontology) -> list[str]:
         for least, most in (("gentlestSlope", "steepestSlope"), ("leastTrees", "mostTrees"), ("lowestGround", "highestGround")):
             if habitat[least] >= habitat[most]:
                 problems.append(f"{o.at(habitat.name)} has no ground between {least} {habitat[least]:g} and {most} {habitat[most]:g}")
+    for water in o.all("FishWater"):
+        for least, most in (("shallowestWater", "deepestWater"), ("slowestWater", "fastestWater")):
+            if water[least] >= water[most]:
+                problems.append(f"{o.at(water.name)} has no water between {least} {water[least]:g} and {most} {water[most]:g}")
     return problems
 
 
 def creature_numbers(o: Ontology) -> str:
-    return "".join(f"{number} {entry.name}\n" for number, entry in enumerate(o.all("Creature")))
+    return "".join(f"{number} {entry.name}\n" for sort in ANIMALS for number, entry in enumerate(o.all(sort)))
 
 
 @enforces("Saves 3")
@@ -78,13 +84,14 @@ def check_creature_numbers(o: Ontology) -> list[str]:
 def check_creatures(o: Ontology) -> list[str]:
     """Each creature has a file called like it and no form twice, runs faster than it walks, and climbs the ground that it likes."""
     problems, names = [], {}
-    for entry in o.all("Creature"):
+    for entry in (entry for sort in ANIMALS for entry in o.all(sort)):
         name, file = entry["creatureName"], o.files[entry.name]
         if name in names:
             problems.append(f"{o.at(entry.name)} has the same creatureName as {names[name]}")
         names[name] = entry.name
         if file != f"data/creatures/{name}.jsonld":
             problems.append(f"{o.at(entry.name)} belongs into a file of its own, data/creatures/{name}.jsonld")
+    for entry in o.all("Creature"):
         forms = [form["form"] for form in entry["forms"]]
         problems += [f"{o.at(entry.name)} has the form {form} twice" for form in sorted({f for f in forms if forms.count(f) > 1})]
         moves = o.entries[entry["temperament"]]["moves"]

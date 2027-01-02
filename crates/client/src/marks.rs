@@ -305,7 +305,7 @@ mod tests {
     }
 
     fn game() -> Game {
-        Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
+        Game::for_tests()
     }
 
     fn camera() -> Camera {

@@ -259,8 +259,8 @@ GAME = {
         "check_air_moves_nobody",
     ),
     "a region beyond the map": Case(
-        lambda c: c.edit(REGIONS, '"areaEast": 2640.0', '"areaEast": 3900.0'),
-        "Region_East goes 554 m beyond the edge of the map",
+        lambda c: c.edit(REGIONS, '"areaEast": 2600.0', '"areaEast": 3900.0'),
+        "Region_East goes 224 m beyond the edge of the map",
         "check_regions",
     ),
     "a region without room": Case(
@@ -269,9 +269,9 @@ GAME = {
     "young ones without a female": Case(
         lambda c: c.edit(REGIONS, '"females": 9, ', ""), "has young sheep, but no female that they could stay with", "check_regions"
     ),
-    "a herd of nobody": Case(lambda c: c.edit(REGIONS, ', "males": 6', ""), "has herds of deer without animals", "check_regions"),
+    "a herd of nobody": Case(lambda c: c.edit(REGIONS, ', "males": 4', ""), "has herds of deer without animals", "check_regions"),
     "a herd with a form that there isn't": Case(
-        lambda c: c.edit(REGIONS, '"males": 6', '"males": 6, "females": 1'), "but Creature_Deer has no form Female", "check_regions"
+        lambda c: c.edit(REGIONS, '"males": 5', '"males": 5, "females": 1'), "but Creature_Deer has no form Female", "check_regions"
     ),
     "a habitat that is nowhere": Case(
         lambda c: c.set("Habitat_OpenGrass", leastTrees=0.5), "There has to be ground between the least and the most", "HabitatRule"
@@ -409,14 +409,18 @@ GAME = {
     "a worse crash that is over sooner": Case(
         lambda c: c.set("TheCrashing", limpShortest=5.0), "A worse crash is not over sooner", "WorseCrashRule"
     ),
-    "trout that fear whoever is still": Case(
-        lambda c: c.set("TheTroutLife", fishStill=30.0), "come closer than one that moves", "TroutStillRule"
+    "fish that fear whoever is still": Case(
+        lambda c: c.set("Swimming_ShyShoal", fishStill=30.0), "come closer than one that moves", "FishStillRule"
     ),
     "a shoal upside down": Case(
-        lambda c: c.edit("ontology/data/trout.jsonld", '"shortest": 0.34', '"shortest": 0.9'),
-        "no longer than the largest",
-        "ShoalLengthRule",
+        lambda c: c.edit(REGIONS, '"shortest": 0.32', '"shortest": 0.9'), "no longer than the largest", "ShoalLengthRule"
     ),
+    "water that is nowhere": Case(
+        lambda c: c.set("FishWater_ClearWater", shallowestWater=9.0),
+        "has no water between shallowestWater 9 and deepestWater 8",
+        "check_regions",
+    ),
+    "a region where nobody lives": Case(lambda c: c.set("Region_Lake", regionShoals=None), "has nobody who lives there", "check_regions"),
     "a key that does two things": Case(
         lambda c: c.set("KeyBinding_Use", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
     ),

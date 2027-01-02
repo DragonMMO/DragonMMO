@@ -147,7 +147,7 @@ impl Playing {
         self.game.sounds.ui(if read.is_ok() { Cue::On } else { Cue::Error });
         self.say(match read {
             Ok(false) => done.into(),
-            Ok(true) => format!("{done}. Trees, plants, and how many animal and trout there are only count after a restart"),
+            Ok(true) => format!("{done}. Trees, plants, and how many animals and fish there are only count after a restart"),
             Err(error) => error,
         });
     }
@@ -230,7 +230,7 @@ impl Game {
             || old.plants != defs.plants
             || old.regions != defs.regions
             || old.habitats != defs.habitats
-            || old.shoals != defs.shoals;
+            || old.fish_waters != defs.fish_waters;
         self.defs = client;
         self.tune(defs);
         Ok(restart)

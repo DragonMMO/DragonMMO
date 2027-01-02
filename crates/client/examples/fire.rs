@@ -129,7 +129,7 @@ fn beside(at: DVec3, way: Vec3, [right, up, far]: [f32; 3]) -> Camera {
 
 fn take(shot: &Shot, folder: &Path, quality: Quality, every: bool) -> Result<(), Box<dyn Error>> {
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer = Renderer::for_pictures(SIZE, assets, &game.scene, quality.into())?;
     let island = game.scene.island.clone();
     let place = match shot.place {
@@ -200,7 +200,7 @@ fn take(shot: &Shot, folder: &Path, quality: Quality, every: bool) -> Result<(),
             weather: &game.weather,
             dragons: &dragons,
             animals: &[],
-            trout: &[],
+            fish: &[],
             fires: &fires,
             burns: Some(&game.burns),
             signs: &[],

@@ -287,14 +287,13 @@ impl Hotbar {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use super::*;
     use crate::abilities::{Rules, states};
     use crate::game::Game;
 
     fn game() -> Game {
-        Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
+        Game::for_tests()
     }
 
     const KEYS: [&str; 8] = ["LMB", "RMB", "Q", "R", "1", "2", "3", "4"];
@@ -437,7 +436,7 @@ mod tests {
                 weather: &game.weather,
                 dragons: &dragons,
                 animals: &[],
-                trout: &[],
+                fish: &[],
                 fires: &[],
                 burns: None,
                 signs: &bar.signs,

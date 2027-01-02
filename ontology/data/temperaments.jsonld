@@ -88,6 +88,26 @@
         "alarmChance": 0.07
       },
       "herds": {"roomMetres": 1.6, "touchMetres": 0.9, "pushSpeed": 6.0, "staysTogether": 0.4, "runsAlong": 0.4}
+    },
+    {
+      "@id": "dragon:Swimming_ShyShoal", "@type": "dragon:Swimming",
+      "summary": "Shy fish that feed in the morning and in the evening, and hide from everything large.",
+      "cruiseSpeed": 0.42,
+      "dartSpeed": 3.4,
+      "dartsSeconds": 1.8,
+      "fishRoom": 0.8,
+      "fishFlee": 24.0,
+      "fishStill": 8.0,
+      "fishStillSpeed": 1.2,
+      "fishUsedSeconds": 18.0,
+      "fishExpect": 1.0,
+      "fishWarned": 0.35,
+      "hidesSeconds": 8.0,
+      "risesEvery": 40.0,
+      "leapsEvery": 240.0,
+      "quietLonger": 3.5,
+      "livelyMorning": 6.8,
+      "livelyEvening": 19.0
     }
   ]
 }

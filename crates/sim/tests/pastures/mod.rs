@@ -1,7 +1,7 @@
-//! Herds at places that never change, for tests, recordings and films. In the game, each herd finds its own place by luck.
+//! Herds and shoals at places that never change, for tests, recordings and films. In the game, each herd finds its own place by luck.
 #![allow(dead_code)]
 
-use defs::{Area, Definitions, Region, Resident};
+use defs::{Area, Definitions, Region, Resident, Shoal};
 
 /// A herd, with its creature by name.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,7 +41,45 @@ pub fn regions(numbers: &Definitions, herds: &[Herd]) -> Vec<Region> {
         let Herd { at: [east, south], roam_metres, males, females, young, .. } = *herd;
         let creature = numbers.creature(herd.creature).expect("a creature of this name");
         let resident = Resident { creature, herds: 1, roam_metres, males, females, young };
-        Region { areas: vec![Area { east, south, radius: 0.0 }], residents: vec![resident] }
+        Region { areas: vec![Area { east, south, radius: 0.0 }], residents: vec![resident], shoals: Vec::new() }
     };
     herds.iter().map(region).collect()
+}
+
+/// A shoal of trout.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pool {
+    /// The middle of its water, in metres to the east and to the south.
+    pub at: [f64; 2],
+    pub roam_metres: f64,
+    pub count: u32,
+    /// Metres that the smallest and the largest one are long.
+    pub long: [f32; 2],
+}
+
+const fn pool(at: [f64; 2], roam_metres: f64, count: u32, long: [f32; 2]) -> Pool {
+    Pool { at, roam_metres, count, long }
+}
+
+/// At the western shore of the lake, where the river leaves it, at its northern and its eastern shore, and then down the
+/// river: in its first bends, beside the meadow, and where it gets wide before the sea.
+pub const SHOALS: [Pool; 7] = [
+    pool([296.0, 332.0], 17.0, 17, [0.34, 0.56]),
+    pool([356.0, 470.0], 16.0, 13, [0.3, 0.5]),
+    pool([560.0, 205.0], 18.0, 13, [0.34, 0.6]),
+    pool([918.0, 322.0], 17.0, 13, [0.32, 0.54]),
+    pool([406.0, 541.0], 15.0, 6, [0.26, 0.38]),
+    pool([962.0, 1122.0], 19.0, 11, [0.26, 0.42]),
+    pool([1386.0, 1655.0], 20.0, 10, [0.28, 0.44]),
+];
+
+/// The same as [`regions`] for shoals.
+pub fn waters(numbers: &Definitions, shoals: &[Pool]) -> Vec<Region> {
+    let fish = numbers.fish.iter().position(|fish| fish.name == "trout").expect("trout") as u32;
+    let region = |pool: &Pool| {
+        let Pool { at: [east, south], roam_metres, count, long: [shortest, longest] } = *pool;
+        let shoal = Shoal { fish, shoals: 1, shoal_roam: roam_metres, fish_count: count, shortest, longest };
+        Region { areas: vec![Area { east, south, radius: 0.0 }], residents: Vec::new(), shoals: vec![shoal] }
+    };
+    shoals.iter().map(region).collect()
 }

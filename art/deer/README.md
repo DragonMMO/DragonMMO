@@ -9,7 +9,7 @@ A hookhorn deer, named after its antlers, which curve down and forward. It is 1.
 - gives it its size, with the origin on the ground between its feet,
 - takes the three pictures out of the full model. They are the same in all four.
 
-Deer live like sheep: [the simulation](../../crates/sim/src/herd.rs) and [the rig](../../crates/rig/src/hoofed.rs) are the same for both. The files hold no animations. How large and heavy a deer is, is in [deer.jsonld](../../ontology/data/creatures/deer.jsonld), and after a change of its size this command has to run again. Where the herds live is in [herds.jsonld](../../ontology/data/herds.jsonld).
+Deer live like sheep: [the simulation](../../crates/sim/src/herd.rs) and [the rig](../../crates/rig/src/hoofed.rs) are the same for both. The files hold no animations. How large and heavy a deer is, is in [deer.jsonld](../../ontology/data/creatures/deer.jsonld), and after a change of its size this command has to run again. Where the herds live is in [regions.jsonld](../../ontology/data/regions.jsonld).
 
 Only this text and `model.json` are in Git. `cargo run --release -p tools -- fetch deer` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 

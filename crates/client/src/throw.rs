@@ -333,7 +333,6 @@ impl Aim {
 #[cfg(test)]
 mod tests {
     use std::f32::consts::{PI, TAU};
-    use std::path::Path;
 
     use dragon_core::{PlayerId, TICK};
     use protocol::fireball::Struck;
@@ -357,7 +356,7 @@ mod tests {
 
     impl Player {
         fn new(high: f64) -> Self {
-            let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+            let mut game = Game::for_tests();
             let place = game.scene.island.place("meadow").unwrap();
             game.send(Command::Move(place + DVec3::Y * high));
             let shown = game.pass(TICK);

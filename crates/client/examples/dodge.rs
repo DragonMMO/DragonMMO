@@ -114,7 +114,7 @@ struct Look {
 fn film(sheet: &Sheet, folder: &Path, look: &Look) -> Result<(), Box<dyn Error>> {
     let Look { size: [across, down], quality, every, calm, mass } = *look;
     let assets = Path::new("assets");
-    let mut game = Game::new(assets)?;
+    let mut game = Game::with_luck(assets, 0)?;
     let mut renderer = Renderer::for_pictures([across, down].map(|x| x as u32), assets, &game.scene, quality.into())?;
     let island = game.scene.island.clone();
     let place = island.place(sheet.place).ok_or("no such place")?;
@@ -207,7 +207,7 @@ fn film(sheet: &Sheet, folder: &Path, look: &Look) -> Result<(), Box<dyn Error>>
             weather: &game.weather,
             dragons: &dragons,
             animals: &animals,
-            trout: &[],
+            fish: &[],
             fires: &[],
             burns: Some(&game.burns),
             signs: &[],

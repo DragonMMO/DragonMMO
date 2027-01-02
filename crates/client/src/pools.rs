@@ -88,7 +88,6 @@ impl Pools {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use dragon_core::TICK;
     use protocol::{Command, Steer};
@@ -103,7 +102,7 @@ mod tests {
     /// the dragon drinks.
     #[test]
     fn the_key_is_on_the_water_until_the_dragon_drinks() {
-        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = Game::for_tests();
         let island = game.scene.island.clone();
         let [x, z] = island.info.lake.middle.map(f64::from);
         let shore = (0..2000).map(|i| DVec3::new(x, 0.0, z + 0.25 * f64::from(i))).find(|p| island.water(p.x, p.z).is_none()).unwrap();

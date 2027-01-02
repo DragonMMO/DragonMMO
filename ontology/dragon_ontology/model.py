@@ -682,6 +682,8 @@ def load(root: Path) -> Ontology:
 
 
 CREATURE_NUMBERS = "ontology/creature-numbers.txt"
+# What a creature can be. The numbers of each begin at 0.
+ANIMALS = ("Creature", "Fish")
 
 
 def numbered_before(o: Ontology) -> list[str]:
@@ -693,7 +695,7 @@ def numbered_before(o: Ontology) -> list[str]:
 def in_order_of_their_numbers(o: Ontology) -> None:
     """Each creature has a file of its own, and new ones come after those that have a number already, whatever they are called."""
     before = {name: number for number, name in enumerate(numbered_before(o))}
-    creatures = sorted(o.all("Creature"), key=lambda entry: (before.get(entry.name, len(before)), entry.name))
-    for entry in creatures:
-        del o.entries[entry.name]
-        o.entries[entry.name] = entry
+    for sort in ANIMALS:
+        for entry in sorted(o.all(sort), key=lambda entry: (before.get(entry.name, len(before)), entry.name)):
+            del o.entries[entry.name]
+            o.entries[entry.name] = entry

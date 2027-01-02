@@ -1,31 +1,32 @@
-//! Turns the trout in `art/trout` into the files that the game loads. Other than for the sheep and the dragon,
-//! its simpler shapes come with it, and its pictures are inside of the models.
+//! Turns the model of a fish in `art` into the files that the game loads, as its recipe there says it. Its pictures are
+//! inside of the models.
 
 use std::collections::HashMap;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
 
+use defs::Fish;
 use glam::Vec3;
-use rig::trout::{FINS, LENGTH, MIDDLE};
+use rig::fish::{FINS, LENGTH, MIDDLE, Rig};
 use world::model::{pack_normal, unpack_normal};
 use world::skin::{Corner, Material, Pictures, Shape, Skin};
 
-use crate::animals::{pictures, skin, stack};
+use crate::animals::{pictures, save, skin, stack};
+use crate::creature::{Recipe, cleared};
 
-/// The full model, and what stands in for it farther away.
-const LEVELS: [&str; 3] = ["copperfin_trout_lod0", "copperfin_trout_lod1", "copperfin_trout_lod2"];
-const SIDE: usize = 512;
-
-pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
-    let read = |name: &str| fs::read(art.join("trout").join(name).with_extension("glb"));
+pub fn make(fish: &Fish, art: &Path, recipe: &Recipe, assets: &Path) -> Result<(), Box<dyn Error>> {
+    let read = |name: &String| fs::read(art.join(name).with_extension("glb")).map_err(|error| format!("{name}.glb: {error}"));
     // All of them look alike, whatever their sex and age.
-    let own = Pictures { color: "trout_color".into(), normal: Some("trout_normal".into()), surface: Some("trout_surface".into()) };
+    let levels = recipe.shapes.get("All").filter(|_| recipe.shapes.len() == 1).ok_or("a fish only has the shape All")?;
+    let picture = |what: &str| format!("fish_{what}");
+    let own = Pictures { color: picture("color"), normal: Some(picture("normal")), surface: Some(picture("surface")) };
     let material = Material { male: own.clone(), female: own.clone(), young: own, roughness: 0.08, pupils: [0.0; 2] };
     let mut whole = Skin::default();
     let mut scale = None;
-    for name in LEVELS {
+    for name in levels {
         let mut level = skin(&read(name)?, &[""], vec![material.clone()])?;
+        recipe.rename(&mut level)?;
         smooth(&mut level);
         two_sided(&mut level);
         // Simpler shapes are a little shorter, but their bones are the same.
@@ -36,11 +37,12 @@ pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
     }
     whole.female = whole.corners.iter().map(|corner| Shape { position: corner.position, normal: corner.normal }).collect();
     whole.young = whole.female.clone();
-    let path = assets.join("models/trout.skin");
-    fs::write(&path, whole.to_bytes())?;
-    println!("{}: {} bones, {} corners", path.display(), whole.bones.len(), whole.corners.len());
-
-    pictures(&read(LEVELS[0])?, &assets.join("textures"), "trout", SIDE)
+    let to = fish.folder(assets);
+    cleared(&to)?;
+    save(&mut whole, &recipe.simpler, 0.0, &[], &to.join("model.skin"))?;
+    // This says which bone is missing, if one is.
+    Rig::new(&whole)?;
+    pictures(&read(levels.first().ok_or("it has no shape")?)?, &to, "fish", recipe.side)
 }
 
 /// Degrees between two triangles that still look like one round surface. The edges of fins are sharper.

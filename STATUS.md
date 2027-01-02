@@ -1,8 +1,8 @@
 # Status
 
-*Updated on 1 January 2027*
+*Updated on 2 January 2027*
 
-**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer, goats in the mountains and hunting them are built. More animals need [one data file and one model](docs/12-creatures.md) each. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -26,6 +26,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.54 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
+| Say what animals give besides food, and if large ones fight back. [Creatures](docs/12-creatures.md#what-is-open) has the open questions | Game design |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
 | Play the [first fights](docs/9-combat.md), and decide what is missing: the tail, lasting wounds, what losing costs | |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
@@ -41,7 +42,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about two minutes (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, flocks of sheep, herds of deer, trout, hunger and hunting exist |
+| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, sheep, deer, goats, trout, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps
@@ -53,10 +54,12 @@ Small things that are known and may be a good start:
 - A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
+- Goats borrow the voice of the sheep, only higher, and deer have no female and no young. The [bestiary](docs/site/bestiary.html) says what each animal lacks.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - Dragons look different only by chance, in 193 traits. Genes and young that inherit them are not built, and nobody can choose a look yet. On steep ground, long tails and draped wings may still touch it.
 - Every snapshot holds the [looks](docs/11-looks.md) of all dragons, though they hardly ever change. Online that is too much.
+- Fights between two hatchlings take 21 to 24 s in the middle of 128 tries, and the target says 25 or more. The balance runs only try 16, which happen to be longer.
 - In a test of 672 dives all over the island, 5 hit something.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.
 

@@ -54,7 +54,8 @@ dragon:RegionShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:areas ; sh:class dragon:Area ; sh:minCount 1 ] ;
-    sh:property [ sh:path dragon:residents ; sh:class dragon:Resident ; sh:minCount 1 ] .
+    sh:property [ sh:path dragon:residents ; sh:class dragon:Resident ] ;
+    sh:property [ sh:path dragon:regionShoals ; sh:class dragon:Shoal ] .
 
 dragon:AreaShape a sh:NodeShape ;
     sh:targetClass dragon:Area ;

@@ -6,7 +6,7 @@
 pub mod animal;
 pub mod combat;
 pub mod fireball;
-pub mod trout;
+pub mod fish;
 
 use std::collections::HashMap;
 
@@ -23,7 +23,7 @@ use world::burns::Lit;
 pub use animal::Animal;
 pub use combat::Fight;
 pub use fireball::{Ball, Blast};
-pub use trout::Trout;
+pub use fish::Fish;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Command {
@@ -81,7 +81,7 @@ pub struct Snapshot {
     pub time: f64,
     pub dragons: Vec<Dragon>,
     pub animals: Vec<Animal>,
-    pub trout: Vec<Trout>,
+    pub fish: Vec<Fish>,
     /// The balls of fire in the air, and those that burst in this tick.
     pub balls: Vec<Ball>,
     pub blasts: Vec<Blast>,
@@ -173,8 +173,8 @@ impl Snapshot {
         });
         let old = by_id(&self.animals, |animal| animal.id);
         let animals = later.animals.iter().map(|now| old.get(&now.id).map_or_else(|| now.clone(), |old| old.blend(now, t)));
-        let old = by_id(&self.trout, |trout| trout.id);
-        let trout = later.trout.iter().map(|now| old.get(&now.id).map_or_else(|| now.clone(), |old| old.blend(now, t)));
+        let old = by_id(&self.fish, |fish| fish.id);
+        let fish = later.fish.iter().map(|now| old.get(&now.id).map_or_else(|| now.clone(), |old| old.blend(now, t)));
         let balls = self.balls.iter().filter_map(|old| {
             let now = later.balls.iter().find(|now| now.id == old.id).map(|now| old.blend(now, t));
             now.or_else(|| later.blasts.iter().find(|blast| blast.ball == old.id).map(|blast| old.ends(blast, t)))
@@ -194,7 +194,7 @@ impl Snapshot {
             time: self.time + (later.time - self.time) * t,
             dragons: dragons.collect(),
             animals: animals.collect(),
-            trout: trout.collect(),
+            fish: fish.collect(),
             balls: balls.chain(new).collect(),
             blasts: Vec::new(),
             lit: Lit::default(),
@@ -268,14 +268,15 @@ mod tests {
                 loose: None,
                 toasted: 0.0,
             }],
-            trout: vec![Trout {
+            fish: vec![Fish {
+                fish: 0,
                 id: EntityId(9),
                 length: 0.4,
                 position: DVec3::new(x, 1.0, 4.0),
                 yaw: if tick == 1 { 0.1 } else { 6.2 },
                 pitch: 0.0,
                 pace: 0.5,
-                doing: trout::Doing::Cruise,
+                doing: fish::Doing::Cruise,
                 deep: 1.0,
             }],
             balls: if tick == 3 { Vec::new() } else { vec![ball(x)] },
@@ -297,7 +298,7 @@ mod tests {
         let between = snapshot(1, 0.0, 23.9).blend(&snapshot(2, 1.0, 0.1), 0.5);
         assert_eq!(between.dragons[0].pose.position.x, 0.5);
         assert_eq!(between.animals[0].position.x, 0.5);
-        for yaw in [between.animals[0].yaw, between.trout[0].yaw] {
+        for yaw in [between.animals[0].yaw, between.fish[0].yaw] {
             assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
         }
         assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
@@ -310,6 +311,6 @@ mod tests {
         assert_eq!(first.balls.len(), 1);
         // A jump is not shown as a flight.
         let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
-        assert_eq!((jump.dragons[0].pose.position.x, jump.animals[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));
+        assert_eq!((jump.dragons[0].pose.position.x, jump.animals[0].position.x, jump.fish[0].position.x), (900.0, 900.0, 900.0));
     }
 }

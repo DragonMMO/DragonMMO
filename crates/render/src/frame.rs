@@ -16,7 +16,7 @@ use world::nature::Nature;
 use world::wind::{self, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, DRAGON_OFF, Files, SKIN, TROUT_OFF, Wound};
+use crate::animals::{Animal, Animals, DRAGON_OFF, FISH_OFF, Files, HOOFED_OFF, SKIN, Wound};
 use crate::balls::Balls;
 use crate::bare::{self, Bare};
 use crate::blaze::Blazes;
@@ -129,7 +129,8 @@ pub struct Frame<'a> {
     /// Animals by the number of their creature. Those without any are near enough that one could see some soon, so their
     /// model gets ready.
     pub animals: &'a [(u32, Vec<Animal>)],
-    pub trout: &'a [Animal],
+    /// The same for fish, by the number of their sort.
+    pub fish: &'a [(u32, Vec<Animal>)],
     pub fires: &'a [Fire],
     /// What burned so far, if anything did.
     pub burns: Option<&'a Burns>,
@@ -544,7 +545,7 @@ pub struct Renderer {
     bodies: wgpu::Buffer,
     dragons: Animals,
     creatures: Creatures,
-    trout: Animals,
+    fish: Creatures,
     burning: Burning,
     jets: Jets,
     bare: Bare,
@@ -683,8 +684,8 @@ impl Renderer {
         let usual = Coat::new(&Catalogue::new(&defs).values(&looks::Look::default()), 0.0);
         let files = |name: &str| Files::read(&assets.join("models").join(name), &assets.join("textures"));
         let dragons = Animals::new(&gpu, files("dragon.skin")?, &DRAGON_OFF, Some(usual));
-        let trout = Animals::new(&gpu, files("trout.skin")?, &TROUT_OFF, None);
-        let creatures = Creatures::new(assets, defs.creatures);
+        let creatures = Creatures::new(defs.creatures.iter().map(|creature| creature.folder(assets)), &HOOFED_OFF);
+        let fish = Creatures::new(defs.fish.iter().map(|fish| fish.folder(assets)), &FISH_OFF);
 
         let crowds = Crowds::new(&gpu, island, &library.balls, PLANTS);
         let (burning, jets) = (Burning::new(&gpu, &scene.nature), Jets::new(&gpu));
@@ -835,7 +836,7 @@ impl Renderer {
             fixed,
             dragons,
             creatures,
-            trout,
+            fish,
             hole,
             shadow_maps,
             shadow_layers,
@@ -1126,7 +1127,7 @@ impl Renderer {
             ("in one view", [seen, seen.min(SEEN as usize)]),
             ("dragons", self.dragons.room()),
             ("animals", self.creatures.room()),
-            ("trout", self.trout.room()),
+            ("fish", self.fish.room()),
             ("breaths", [self.jets.wanted, self.jets.count]),
             ("burning land", pages),
             ("flames, smoke", boxes),
@@ -1337,9 +1338,8 @@ impl Renderer {
                 .collect();
             self.gpu.write(&self.bodies, &instances);
             self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
-            let clean = (&HashMap::new(), &HashMap::new());
             self.creatures.show(&self.gpu, frame.animals, camera.eye, self.last.is_some(), &views, frame.time);
-            self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
+            self.fish.show(&self.gpu, frame.fish, camera.eye, self.last.is_some(), &views, frame.time);
             self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
             let bursts = self.dust.packed(camera.eye, frame.time);
             if !bursts.is_empty() {
@@ -1600,14 +1600,14 @@ impl Renderer {
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
         let creatures = self.creatures.groups(gpu, &programs.dragon);
-        let trout_groups = self.trout.groups(gpu, &programs.dragon);
+        let fish = self.fish.groups(gpu, &programs.dragon);
         let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_immediates(0, bytemuck::bytes_of(&(view as u32).saturating_sub(1)));
             self.dragons.draw(pass, &dragon_groups, view);
             creatures.iter().for_each(|(model, groups)| model.draw(pass, groups, view));
-            self.trout.draw(pass, &trout_groups, view);
+            fish.iter().for_each(|(model, groups)| model.draw(pass, groups, view));
         };
 
         // Shadows.

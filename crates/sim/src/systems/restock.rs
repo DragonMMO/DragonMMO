@@ -38,6 +38,8 @@ pub(crate) fn run(
                 wild: &wild,
                 creatures: &creatures.0,
                 habitats: &habitats.0,
+                fish: &[],
+                waters: &[],
                 regions: &regions.0,
                 seed: seed.begins_with,
             };

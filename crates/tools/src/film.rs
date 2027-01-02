@@ -21,7 +21,7 @@ use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, regions};
+use crate::pastures::{HERDS, SHOALS, regions, waters};
 use crate::{picture, shots};
 
 const ME: PlayerId = PlayerId(1);
@@ -837,14 +837,14 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let scene = shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
-    let trout_rig = rig::trout::Rig::new(&Skin::load("assets/models/trout.skin")?)?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
     let mut numbers = Definitions::read(Path::new("assets/data"))?;
     let mut rigs = Rigs::new(Path::new("assets"), &numbers.creatures);
+    let mut fish_rigs = rig::fish::Rigs::new(Path::new("assets"), &numbers.fish);
     // The name of a creature lets it hunt those on the same open meadows, instead of sheep.
     let prey = names.iter().find_map(|name| numbers.creature(name));
     let herds: Vec<_> = HERDS.into_iter().filter(|herd| herd.creature == "sheep").collect();
-    numbers.regions = regions(&numbers, &herds);
+    numbers.regions = [regions(&numbers, &herds), waters(&numbers, &SHOALS)].concat();
     if let Some(creature) = prey {
         let form = numbers.creatures[creature as usize].forms[0].form;
         for resident in numbers.regions.iter_mut().flat_map(|region| &mut region.residents) {
@@ -946,7 +946,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         };
         let mut motion = Motion::default();
         let mut herd = HashMap::new();
-        let mut shoals: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
+        let mut shoals: HashMap<EntityId, rig::fish::Motion> = HashMap::new();
         let count = ACROSS * DOWN;
         let [width, height] = SIZE.map(|x| x as usize);
         let mut sheet = vec![0u8; width * ACROSS * height * DOWN * 4];
@@ -1019,15 +1019,12 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 toasted: 0.0,
                 bones,
             }];
-            let near = snapshot.trout.iter().filter(|trout| trout.position.distance(eye) < rig::trout::SEEN);
-            let trout: Vec<_> = near
-                .map(|trout| {
-                    if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                        rings.splash(trout.id.0, at, wide, strong, snapshot.time);
-                    }
-                    shots::drawn(trout_rig.show(trout, shoals.entry(trout.id).or_default(), 1.0 / 60.0))
-                })
-                .collect();
+            for fish in snapshot.fish.iter().filter(|fish| fish.position.distance(eye) < rig::fish::SEEN) {
+                if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                    rings.splash(fish.id.0, at, wide, strong, snapshot.time);
+                }
+            }
+            let fish = shots::all_drawn(fish_rigs.show(&snapshot.fish, &mut shoals, eye, 1.0 / 60.0));
             renderer.rings(&rings);
             renderer.dust(&dust);
             renderer.draw(&Frame {
@@ -1037,7 +1034,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
                 weather: &weather,
                 dragons: &dragons,
                 animals: &animals,
-                trout: &trout,
+                fish: &fish,
                 fires: &fires,
                 burns: Some(&burns),
                 signs: &[],

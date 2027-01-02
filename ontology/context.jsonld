@@ -454,6 +454,9 @@
     "deadlySpeed": {
       "@type": "xsd:double"
     },
+    "deepestWater": {
+      "@type": "xsd:double"
+    },
     "diesAt": {
       "@type": "xsd:double"
     },
@@ -650,6 +653,9 @@
     "farCosts": {
       "@type": "xsd:double"
     },
+    "fastestWater": {
+      "@type": "xsd:double"
+    },
     "fears": {
       "@type": "@id"
     },
@@ -730,6 +736,9 @@
     },
     "fishSaw": {
       "@type": "xsd:boolean"
+    },
+    "fishSort": {
+      "@type": "@id"
     },
     "fishSpin": {
       "@type": "xsd:double"
@@ -1214,6 +1223,9 @@
     "leastTrees": {
       "@type": "xsd:double"
     },
+    "leastWater": {
+      "@type": "xsd:double"
+    },
     "leavesBeyond": {
       "@type": "xsd:double"
     },
@@ -1252,6 +1264,9 @@
     },
     "likesRound": {
       "@type": "xsd:double"
+    },
+    "likesWater": {
+      "@type": "@id"
     },
     "limpAgain": {
       "@type": "xsd:double"
@@ -1550,6 +1565,9 @@
     "refillSeconds": {
       "@type": "xsd:double"
     },
+    "regionShoals": {
+      "@type": "@id"
+    },
     "relightSeconds": {
       "@type": "xsd:double"
     },
@@ -1694,17 +1712,17 @@
     "settlesQuickly": {
       "@type": "xsd:double"
     },
+    "shallowestWater": {
+      "@type": "xsd:double"
+    },
     "shoal": {
       "@type": "xsd:integer"
-    },
-    "shoalEast": {
-      "@type": "xsd:double"
     },
     "shoalRoam": {
       "@type": "xsd:double"
     },
-    "shoalSouth": {
-      "@type": "xsd:double"
+    "shoalsHere": {
+      "@type": "xsd:integer"
     },
     "shortest": {
       "@type": "xsd:double"
@@ -1740,6 +1758,9 @@
       "@type": "dragon:Key"
     },
     "slowestShare": {
+      "@type": "xsd:double"
+    },
+    "slowestWater": {
       "@type": "xsd:double"
     },
     "slowsFully": {
@@ -1901,11 +1922,20 @@
     "swiftFully": {
       "@type": "xsd:double"
     },
+    "swimmerSort": {
+      "@type": "xsd:integer"
+    },
+    "swims": {
+      "@type": "@id"
+    },
     "swipe": {
       "@type": "xsd:boolean"
     },
     "swiped": {
       "@type": "xsd:boolean"
+    },
+    "swum": {
+      "@type": "@id"
     },
     "symbolLeast": {
       "@type": "xsd:double"

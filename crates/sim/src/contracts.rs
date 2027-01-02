@@ -269,9 +269,11 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::body::Body>()
             .reads::<crate::components::Clock>()
             .reads::<crate::Land>()
+            .reads::<crate::components::Pastures>()
             .writes::<crate::components::Swimmer>()
-            .writes::<crate::trout::Waters>()
-            .uses::<defs::TroutLife>()
-            .uses::<defs::Every<defs::Shoal>>(),
+            .writes::<crate::fish::Waters>()
+            .uses::<defs::Every<defs::Swimming>>()
+            .uses::<defs::Every<defs::Fish>>()
+            .uses::<defs::Every<defs::Region>>(),
     ]
 }

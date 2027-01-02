@@ -1,0 +1,12 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Fish_Trout", "@type": "dragon:Fish",
+      "summary": "Swims in loose shoals, rises to the surface, jumps, and darts away from everything large. Nobody can catch one yet.",
+      "creatureName": "trout",
+      "swims": "dragon:Swimming_ShyShoal",
+      "likesWater": "dragon:FishWater_ClearWater"
+    }
+  ]
+}

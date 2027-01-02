@@ -33,7 +33,12 @@ def test_every_creature_is_there_with_all_that_it_has() -> None:
         for region, _ in bestiary.homes_of(o, creature):
             assert region["summary"] in said
         assert o.entries[creature["habitat"]]["summary"] in said
-    assert text.count("<article") == len(o.all("Creature")) == text.count('<td data-by="') // 7
+    for fish in o.all("Fish"):
+        said = card(text, fish["creatureName"])
+        assert fish["summary"] in said and o.entries[fish["likesWater"]]["summary"] in said
+        for region, _ in bestiary.waters_of(o, fish):
+            assert region["summary"] in said
+    assert text.count("<article") == len(o.all("Creature")) + len(o.all("Fish")) == text.count('<td data-by="') // 7
 
 
 def test_regions_show_what_they_have_and_what_they_lack() -> None:
@@ -43,6 +48,7 @@ def test_regions_show_what_they_have_and_what_they_lack() -> None:
     assert [name for name, _ in rows] == [bestiary.words(region) for region in real().all("Region")]
     assert "sheep" in dict(rows)["Plateau"] and "–" in dict(rows)["Plateau"]
     assert "deer" in dict(rows)["East"] and "sheep" not in dict(rows)["East"]
+    assert "trout" in dict(rows)["Lake"] and "trout" not in dict(rows)["East"]
 
 
 def test_it_says_how_filling_and_how_fast_they_are() -> None:
@@ -77,6 +83,8 @@ def test_nothing_in_the_data_breaks_out(copy: Copy) -> None:
 
 def test_it_loads_only_its_pictures() -> None:
     text = page(ROOT)
-    assert set(re.findall(r'src="([^"]+)"', text)) <= {f"creatures/{c['creatureName']}.jpg" for c in real().all("Creature")}
+    assert set(re.findall(r'src="([^"]+)"', text)) <= {
+        f"creatures/{c['creatureName']}.jpg" for c in [*real().all("Creature"), *real().all("Fish")]
+    }
     assert not re.search(r"\bfetch\(|XMLHttpRequest|\bimport\b|@import|url\(|WebSocket|innerHTML|insertAdjacentHTML|\beval\(", text)
     assert "default-src 'none'" in text

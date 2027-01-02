@@ -4,11 +4,11 @@
 mod animals;
 mod bank;
 mod fire;
+mod fish;
 mod island;
 mod mixer;
 mod motion;
 mod output;
-mod trout;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -52,7 +52,7 @@ fn gain(levels: &SoundMix, sound: Sound) -> f32 {
         Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => levels.voice,
         Cue::Chomp | Cue::Swallow => levels.voice,
         Cue::Gull | Cue::Kite | Cue::Owl | Cue::Graze | Cue::Hoof => levels.island,
-        Cue::TroutSwish | Cue::TroutRise | Cue::TroutLaunch | Cue::TroutPlunge => levels.island,
+        Cue::FishSwish | Cue::FishRise | Cue::FishLaunch | Cue::FishPlunge => levels.island,
         Cue::Pass => levels.flight,
         Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => levels.interface,
         _ => levels.movement,
@@ -78,7 +78,7 @@ enum Source {
         at: DVec3,
         call: bool,
     },
-    Trout(DVec3),
+    Fish(DVec3),
     Interface,
 }
 
@@ -167,7 +167,7 @@ impl Listener {
             Source::Burst(at, size) => (at, 42.0 * size, 520.0 * size),
             Source::Animal { at, call: true } => (at, 17.0, 150.0),
             Source::Animal { at, call: false } => (at, 4.0, 38.0),
-            Source::Trout(at) => (at, 4.0, trout::FAR),
+            Source::Fish(at) => (at, 4.0, fish::FAR),
             Source::Dragon { id, at, offset, size } => {
                 let body = self.player.filter(|(own, _)| *own == id).map_or(at, |(_, p)| p);
                 (body + offset.as_dvec3(), size * 14.0, 185.0 * size)
@@ -219,7 +219,7 @@ pub struct Sounds {
     tracks: HashMap<EntityId, Track>,
     events: Events,
     herd: animals::Herd,
-    shoal: trout::Shoal,
+    shoal: fish::Shoal,
     bird: f64,
     cut: u32,
     /// Where one listened from last, and bursts that nobody heard yet, with the time when that changes.
@@ -229,7 +229,7 @@ pub struct Sounds {
 
 impl Sounds {
     pub fn new(trunks: Arc<Trunks>, voices: Arc<Voices>, opens_at: f32) -> Self {
-        let (herd, shoal) = (animals::Herd::default(), trout::Shoal::default());
+        let (herd, shoal) = (animals::Herd::default(), fish::Shoal::default());
         let (tracks, events) = (HashMap::new(), Events::new(voices));
         Self { trunks, opens_at, tracks, events, herd, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
     }
@@ -264,7 +264,7 @@ impl Sounds {
         self.tracks.clear();
         self.bursts.clear();
         self.herd = animals::Herd::default();
-        self.shoal = trout::Shoal::default();
+        self.shoal = fish::Shoal::default();
     }
 
     pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {

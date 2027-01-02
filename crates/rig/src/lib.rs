@@ -9,13 +9,13 @@ pub mod cast;
 pub mod clash;
 pub mod crash;
 pub mod creatures;
+pub mod fish;
 pub mod gust;
 pub mod hoofed;
 mod legs;
 pub mod limbs;
 pub mod limp;
 pub mod scorch;
-pub mod trout;
 mod wings;
 pub mod wounds;
 

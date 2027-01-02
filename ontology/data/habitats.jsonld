@@ -24,6 +24,13 @@
       "steepestSlope": 44.0,
       "mostTrees": 0.2,
       "lowestGround": 40.0
+    },
+    {
+      "@id": "dragon:FishWater_ClearWater", "@type": "dragon:FishWater",
+      "summary": "Lakes near the shore and calm parts of rivers, where one sees the ground.",
+      "shallowestWater": 0.6,
+      "deepestWater": 8.0,
+      "leastWater": 0.22
     }
   ]
 }

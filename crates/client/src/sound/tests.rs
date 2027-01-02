@@ -111,12 +111,12 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
         }
     }
 
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut shown = game.pass(TICK);
     let id = game.me(&shown).unwrap().id;
     shown.dragons.retain(|d| d.id == id);
     shown.animals.truncate(1);
-    shown.trout.clear();
+    shown.fish.clear();
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_MEAL_CAPTURE");
     let muted = Mix { levels: SoundMix { voice: 0.0, ..PLAIN }, ..Default::default() };
@@ -179,7 +179,7 @@ fn calls_of_a_herd_are_spaced_and_steps_stop_when_it_stops() {
     use defs::FormName;
     use protocol::animal::Doing;
 
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut shown = game.pass(TICK);
     let first = shown.animals[0].clone();
     let eye = first.position + DVec3::Y;
@@ -236,38 +236,38 @@ fn calls_of_a_herd_are_spaced_and_steps_stop_when_it_stops() {
 }
 
 #[test]
-fn a_trout_is_heard_once_when_it_breaks_the_surface_and_only_near_by() {
-    use protocol::trout::Doing;
+fn a_fish_is_heard_once_when_it_breaks_the_surface_and_only_near_by() {
+    use protocol::fish::Doing;
 
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut shown = game.pass(TICK);
-    shown.trout.truncate(1);
-    let eye = shown.trout[0].position + DVec3::Y * 3.0;
+    shown.fish.truncate(1);
+    let eye = shown.fish[0].position + DVec3::Y * 3.0;
     let mut hear = |shown: &mut Snapshot, doing: Doing, deep: f32, pitch: f32, eye: DVec3| {
         game.sounds.events.list.clear();
-        (shown.trout[0].doing, shown.trout[0].deep, shown.trout[0].pitch) = (doing, deep, pitch);
-        assert_eq!(game.trout(TICK as f32, shown, eye).len(), 1);
+        (shown.fish[0].doing, shown.fish[0].deep, shown.fish[0].pitch) = (doing, deep, pitch);
+        assert_eq!(game.fish(TICK as f32, shown, eye).len(), 1);
         game.sounds.events.list.iter().map(|p| p.sound).collect::<Vec<_>>()
     };
     assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
-    assert_eq!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye), [Cue::TroutRise]);
+    assert_eq!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye), [Cue::FishRise]);
     assert!(hear(&mut shown, Doing::Rise, 0.05, 0.4, eye).is_empty(), "it is still the same rise");
     assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
     // It leaves the water, flies, and falls back.
-    assert_eq!(hear(&mut shown, Doing::Leap, 0.05, 0.9, eye), [Cue::TroutLaunch]);
+    assert_eq!(hear(&mut shown, Doing::Leap, 0.05, 0.9, eye), [Cue::FishLaunch]);
     assert!(hear(&mut shown, Doing::Leap, -0.6, 0.0, eye).is_empty());
-    assert_eq!(hear(&mut shown, Doing::Leap, -0.05, -0.9, eye), [Cue::TroutPlunge]);
+    assert_eq!(hear(&mut shown, Doing::Leap, -0.05, -0.9, eye), [Cue::FishPlunge]);
     assert!(hear(&mut shown, Doing::Cruise, 0.8, 0.0, eye).is_empty());
     assert!(hear(&mut shown, Doing::Rise, 0.06, 0.4, eye + DVec3::X * 90.0).is_empty(), "too far away");
 }
 
 #[test]
 fn swishes_follow_the_tail_only_underwater_and_close_up() {
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut shown = game.pass(TICK);
-    shown.trout.truncate(1);
-    let fish = &mut shown.trout[0];
-    fish.doing = protocol::trout::Doing::Cruise;
+    shown.fish.truncate(1);
+    let fish = &mut shown.fish[0];
+    fish.doing = protocol::fish::Doing::Cruise;
     fish.pace = 0.6;
     fish.length = 0.5;
     fish.deep = 1.0;
@@ -275,13 +275,13 @@ fn swishes_follow_the_tail_only_underwater_and_close_up() {
     let at = fish.position;
     let mut listen = |eye, pace| {
         let mut heard = Vec::new();
-        shown.trout[0].pace = pace;
+        shown.fish[0].pace = pace;
         for tick in 0..180 {
             shown.time += TICK;
             game.sounds.events.list.clear();
-            game.trout(TICK as f32, &shown, eye);
+            game.fish(TICK as f32, &shown, eye);
             for play in &game.sounds.events.list {
-                assert_eq!(play.sound, Cue::TroutSwish);
+                assert_eq!(play.sound, Cue::FishSwish);
                 heard.push(tick);
             }
         }
@@ -297,17 +297,17 @@ fn swishes_follow_the_tail_only_underwater_and_close_up() {
 }
 
 #[test]
-fn trout_plays_through_the_wildlife_mix() {
+fn fish_plays_through_the_wildlife_mix() {
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut events = Events::new(voices());
-    let mut recording = capture("DRAGON_TROUT_CAPTURE");
-    let source = Source::Trout(DVec3::new(0.6, 0.0, -1.0));
+    let mut recording = capture("DRAGON_FISH_CAPTURE");
+    let source = Source::Fish(DVec3::new(0.6, 0.0, -1.0));
     let listener = Listener { right: Vec3::X, ..Default::default() };
     let muted = Mix { listener, levels: SoundMix { island: 0.0, ..PLAIN }, ..Default::default() };
     for (cue, gain, frames) in
-        [(Cue::TroutSwish, 0.08, 30), (Cue::TroutRise, 0.10, 42), (Cue::TroutLaunch, 0.23, 43), (Cue::TroutPlunge, 0.38, 86)]
+        [(Cue::FishSwish, 0.08, 30), (Cue::FishRise, 0.10, 42), (Cue::FishLaunch, 0.23, 43), (Cue::FishPlunge, 0.38, 86)]
     {
-        mixer.set(Mix { listener, under: f32::from(cue == Cue::TroutSwish), ..Default::default() });
+        mixer.set(Mix { listener, under: f32::from(cue == Cue::FishSwish), ..Default::default() });
         for _ in 0..10 {
             let play = events.play(source, cue, gain, 1.0);
             assert_eq!(muted.volume(play), Vec2::ZERO);
@@ -323,7 +323,7 @@ fn trout_plays_through_the_wildlife_mix() {
 
 #[test]
 fn fire_catches_once_and_crackles_after_the_jet_stops() {
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     game.send(Command::SetMass(ADULT));
     game.send(Command::Move(game.scene.island.place("meadow").unwrap() + DVec3::Y * 4.0));
     let mut mixer = Mixer::new(bank(), 48_000);
@@ -377,7 +377,7 @@ fn fire_catches_once_and_crackles_after_the_jet_stops() {
 fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_between() {
     use protocol::fireball::{Ball, Blast, Struck};
 
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut shown = game.pass(TICK);
     let me = game.me(&shown).unwrap();
     let (id, at) = (me.id, me.pose.position);
@@ -447,7 +447,7 @@ fn turning_the_camera_moves_the_source_and_distance_matters() {
 
 #[test]
 fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let shown = game.pass(TICK);
     let mut d = game.me(&shown).unwrap().clone();
     let island = &game.scene.island;
@@ -574,7 +574,7 @@ fn frame(mixer: &mut Mixer, recording: &mut Option<Recording>) -> f32 {
 
 #[test]
 fn habitats() {
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let island = &game.scene.island;
     let at = |name| island.place(name).unwrap() + DVec3::Y * 2.0;
     let stream = island
@@ -661,7 +661,7 @@ fn habitats() {
 /// Set DRAGON_SOUND_CAPTURE to a new WAV path for a listening test. Never needs a GPU or an audio device.
 #[test]
 fn island_flight() {
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     let mut mixer = Mixer::new(bank(), 48_000);
     let mut recording = capture("DRAGON_SOUND_CAPTURE");
     let levels = if recording.is_some() { ClientDefinitions::read(&assets().join("data")).unwrap().sound_mix } else { PLAIN };
@@ -773,7 +773,7 @@ fn island_flight() {
 #[test]
 fn pasture_sound_check() {
     let Some(writer) = capture("DRAGON_PASTURE_CAPTURE") else { return };
-    let mut game = Game::new(assets()).unwrap();
+    let mut game = Game::for_tests();
     game.send(Command::SetMass(ADULT));
     game.send(Command::SetHour(9.0));
     let start = game.pass(TICK);

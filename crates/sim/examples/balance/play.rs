@@ -39,7 +39,7 @@ impl Herd {
     /// A region that is only this place, so that the herd is there in every world.
     pub fn region(&self) -> Region {
         let areas = vec![Area { east: self.at.x, south: self.at.y, radius: 0.0 }];
-        Region { areas, residents: vec![Resident { herds: 1, ..self.resident }] }
+        Region { areas, residents: vec![Resident { herds: 1, ..self.resident }], shoals: Vec::new() }
     }
 }
 

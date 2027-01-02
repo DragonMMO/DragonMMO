@@ -35,8 +35,8 @@ dragon:Region a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Region" ;
     dragon:needsRestart "How many animals there are only counts when a world begins." ;
-    dragon:fields ( dragon:areas dragon:residents ) ;
-    rdfs:comment "A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes the ground. In another world it is another one." .
+    dragon:fields ( dragon:areas dragon:residents dragon:regionShoals ) ;
+    rdfs:comment "A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes the ground, and each shoal its water. In another world it is another one." .
 
 dragon:Area a owl:Class ;
     rdfs:subClassOf dragon:Part ;
@@ -101,7 +101,7 @@ dragon:Roasting a owl:Class ;
     rdfs:comment "How fire turns an animal into a better meal, and into a worse one." .
 
 dragon:creatureName a owl:DatatypeProperty ;
-    rdfs:domain dragon:Creature ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Creature dragon:Fish ) ] ;
     rdfs:range xsd:string ;
     dragon:rustName "name" ;
     rdfs:comment "What files and programs for developers call it, in small letters." .
@@ -286,6 +286,12 @@ dragon:residents a owl:ObjectProperty ;
     rdfs:domain dragon:Region ;
     rdfs:range dragon:Resident ;
     rdfs:comment "Who lives there." .
+
+dragon:regionShoals a owl:ObjectProperty ;
+    rdfs:domain dragon:Region ;
+    rdfs:range dragon:Shoal ;
+    dragon:rustName "shoals" ;
+    rdfs:comment "Which fish live there." .
 
 dragon:areaEast a owl:DatatypeProperty ;
     rdfs:domain dragon:Area ;

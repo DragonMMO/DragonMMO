@@ -81,6 +81,13 @@ impl Creature {
     }
 }
 
+impl Fish {
+    /// The same for a fish.
+    pub fn folder(&self, assets: &Path) -> std::path::PathBuf {
+        assets.join("creatures").join(&self.name)
+    }
+}
+
 /// The body of an animal, by the number of its creature and by its form.
 pub fn body_of(creatures: &[Creature], creature: u32, form: FormName) -> &Form {
     creatures[creature as usize].form(form)

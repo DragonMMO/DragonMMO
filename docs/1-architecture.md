@@ -24,7 +24,7 @@ There is no server program yet. When these pages say *server*, they mean the sim
 |---|---|---|
 | Code | `sim` | `client`, `render`, `rig` |
 | Both have | `protocol`, `flight`, `world`, `defs`, `core` | the same |
-| Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, sheep, trout, time | Keys, camera, hotbar, hints, sound, dust, pictures |
+| Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, animals, fish, time | Keys, camera, hotbar, hints, sound, dust, pictures |
 | Knows | All state, and what a save holds | The last two snapshots, and what it makes of them |
 
 Which side each system, each piece of state, each definition and each file belongs to is in the [code map](../CODEMAP.md#where-it-runs) and on the [site](site/index.html#sides). The build finds it out from the code. It also refuses a client that asks the simulation anything outside of `game.rs`, where the connection to a server would go.
@@ -39,9 +39,9 @@ Before there can be a server, this has to change:
 ## From a key to a picture
 
 1. The client turns mouse and keys into a wish (`Steer`) and sends it as a command.
-2. 60 times a second, the simulation follows the commands, moves every dragon, animal and trout and publishes a snapshot.
+2. 60 times a second, the simulation follows the commands, moves every dragon, animal and fish and publishes a snapshot.
 3. For each picture, the client blends the last two snapshots. `rig` turns poses into bones, the camera follows, and sound listens.
-4. `render` gets a `Frame` with camera, hour, weather, dragons, animals by their creature, trout and text, and draws it. Models of creatures load when one is near.
+4. `render` gets a `Frame` with camera, hour, weather, dragons, animals and fish by their creature, and text, and draws it. Models of creatures load when one is near.
 
 ## Crates
 
@@ -50,7 +50,7 @@ Before there can be a server, this has to change:
 | `core` | Units, math types, ids, clock. Named `dragon_core` in code, because Rust has its own `core` | nothing of ours |
 | `defs` | The types of all definitions, generated from the [ontology](#the-ontology), and the reader of their numbers | nothing of ours |
 | `flight` | The dragon as a body: joints, muscles, air on the wings, legs, reflexes, key poses. No engine code | `core`, `defs` |
-| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of animals with hooves, and lets trout swim | `core`, `defs`, `flight`, `looks`, `protocol`, `world` |
+| `rig` | Turns the pose of that body into the bones of the model, moves the legs, neck and ears of animals with hooves, and lets fish swim | `core`, `defs`, `flight`, `looks`, `protocol`, `world` |
 | `looks` | The [traits](11-looks.md) in which dragons differ, and the shapes and colours that follow from them | `core`, `defs`, `world` |
 | `protocol` | Command and snapshot types | `core`, `defs`, `flight`, `looks`, `world` |
 | `world` | Terrain tiles, weather, content file formats | `core`, `defs` |

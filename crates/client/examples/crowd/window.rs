@@ -60,7 +60,7 @@ struct Crowd {
 
 impl Crowd {
     fn new(wish: &Wish) -> Result<Self, Box<dyn Error>> {
-        let mut crowd = Self { game: Game::new(wish.assets)?, tick: 0 };
+        let mut crowd = Self { game: Game::with_luck(wish.assets, 0)?, tick: 0 };
         crowd.say(wish, None);
         // At first they only turn around and find their places.
         while crowd.tick < DRAWN {
@@ -282,7 +282,7 @@ impl Open {
         dragons.extend(game.family(seconds as f32, camera.eye));
         let fires = game.fires(&shown, &dragons);
         let animals = game.animals(seconds as f32, &shown, &dragons, camera.eye);
-        let trout = game.trout(seconds as f32, &shown, camera.eye);
+        let fish = game.fish(seconds as f32, &shown, camera.eye);
         self.audio.listen(game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(wish);
         self.window.pre_present_notify();
@@ -293,7 +293,7 @@ impl Open {
             weather: &self.crowd.game.weather,
             dragons: &dragons,
             animals: &animals,
-            trout: &trout,
+            fish: &fish,
             fires: &fires,
             burns: Some(&self.crowd.game.burns),
             signs: &[],

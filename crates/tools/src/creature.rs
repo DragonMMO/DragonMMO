@@ -24,34 +24,66 @@ const LEGS: [[&str; 4]; 2] = [["upperarm", "forearm", "hand", "hoof_f"], ["thigh
 /// How files of an artist become a creature.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Recipe {
-    /// The GLB files of each form. After the first one come simpler shapes of it for greater distances, if there are some.
-    shapes: BTreeMap<String, Vec<String>>,
+pub struct Recipe {
+    /// The GLB files of each form, or of `All` for a fish. After the first one come simpler shapes of it for greater
+    /// distances, if there are some.
+    pub shapes: BTreeMap<String, Vec<String>>,
     /// Pixels on each side of the pictures. Those are in `textures`, or inside the models.
-    side: usize,
+    pub side: usize,
     /// How many triangles to keep for each greater distance, if no simpler shapes come with it.
     #[serde(default)]
-    simpler: Vec<usize>,
+    pub simpler: Vec<usize>,
     /// What the rig calls each bone, if the file calls them something else.
     #[serde(default)]
-    bones: BTreeMap<String, String>,
+    pub bones: BTreeMap<String, String>,
     /// It stands with one foot ahead of the other, and has another size. So it gets an even stance and the size in the data.
     #[serde(default)]
     even_stance: bool,
+}
+
+impl Recipe {
+    /// From the folder of the model.
+    fn read(art: &Path) -> Result<Self, Box<dyn Error>> {
+        let file = art.join("model.json");
+        let text = fs::read(&file).map_err(|error| format!("{}: {error}", file.display()))?;
+        Ok(serde_json::from_slice(&text).map_err(|error| format!("{}: {error}", file.display()))?)
+    }
+
+    /// Gives the bones of a model the names that the rig looks for.
+    pub fn rename(&self, skin: &mut Skin) -> Result<(), String> {
+        for bone in skin.bones.iter_mut().filter(|_| !self.bones.is_empty()) {
+            bone.name = self.bones.get(&bone.name).ok_or_else(|| format!("the recipe doesn't know the bone {}", bone.name))?.clone();
+        }
+        Ok(())
+    }
+}
+
+/// The folder that the files of a creature go to, without what an older model left there.
+pub fn cleared(to: &Path) -> Result<(), Box<dyn Error>> {
+    fs::create_dir_all(to)?;
+    for old in fs::read_dir(to)? {
+        let old = old?.path();
+        if old.extension().is_some_and(|end| end == "tex" || end == "skin") {
+            fs::remove_file(old)?;
+        }
+    }
+    Ok(())
 }
 
 /// In the order of the shapes in a skin.
 const FORMS: [(FormName, &str); 3] = [(FormName::Male, "male"), (FormName::Female, "female"), (FormName::Young, "young")];
 
 pub fn make(name: &str, art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
-    let all = Definitions::read(&assets.join("data"))?.creatures;
-    let known = || all.iter().map(|creature| creature.name.as_str()).collect::<Vec<_>>().join(", ");
-    let creature = all.iter().find(|creature| creature.name == name);
-    let creature = creature.ok_or_else(|| format!("there is no creature {name} in ontology/data/creatures, only {}", known()))?;
+    let Definitions { creatures: all, fish, .. } = Definitions::read(&assets.join("data"))?;
     let art = art.join(name);
-    let recipe = art.join("model.json");
-    let text = fs::read(&recipe).map_err(|error| format!("{}: {error}", recipe.display()))?;
-    let recipe: Recipe = serde_json::from_slice(&text).map_err(|error| format!("{}: {error}", recipe.display()))?;
+    if let Some(fish) = fish.iter().find(|fish| fish.name == name) {
+        return crate::fish::make(fish, &art, &Recipe::read(&art)?, assets);
+    }
+    let known = all.iter().map(|creature| &creature.name).chain(fish.iter().map(|fish| &fish.name));
+    let known = known.map(String::as_str).collect::<Vec<_>>().join(", ");
+    let creature = all.iter().find(|creature| creature.name == name);
+    let creature = creature.ok_or_else(|| format!("there is no creature {name} in ontology/data/creatures, only {known}"))?;
+    let recipe = Recipe::read(&art)?;
     let files = |form: FormName| recipe.shapes.get(&format!("{form:?}"));
     for (form, _) in FORMS {
         if creature.forms.iter().any(|own| own.form == form) != files(form).is_some() {
@@ -72,9 +104,7 @@ pub fn make(name: &str, art: &Path, assets: &Path) -> Result<(), Box<dyn Error>>
         let (mut whole, mut stance) = (Skin::default(), None);
         for file in files(form).into_iter().flatten() {
             let mut level = skin(&glb(file)?, &[""], vec![material.clone()])?;
-            for bone in level.bones.iter_mut().filter(|_| !recipe.bones.is_empty()) {
-                bone.name = recipe.bones.get(&bone.name).ok_or_else(|| format!("the recipe doesn't know the bone {}", bone.name))?.clone();
-            }
+            recipe.rename(&mut level)?;
             if recipe.even_stance {
                 // Simpler shapes stand like the full one, to the millimetre.
                 if stance.is_none() {
@@ -95,13 +125,7 @@ pub fn make(name: &str, art: &Path, assets: &Path) -> Result<(), Box<dyn Error>>
     blend(&mut whole, hers.as_ref().unwrap_or(&own), small.as_ref().unwrap_or(&own), scale)?;
 
     let to = creature.folder(assets);
-    fs::create_dir_all(&to)?;
-    for old in fs::read_dir(&to)? {
-        let old = old?.path();
-        if old.extension().is_some_and(|end| end == "tex" || end == "skin") {
-            fs::remove_file(old)?;
-        }
-    }
+    cleared(&to)?;
     save(&mut whole, &recipe.simpler, 0.0, &[], &to.join("model.skin"))?;
     // This says which bone is missing, if one is.
     Rig::new(&whole, creature)?;

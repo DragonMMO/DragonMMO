@@ -4,7 +4,7 @@
 use bevy_ecs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::components::{AnimalEntity, DragonEntity, SAVE_VERSION, SavedWorld, TroutEntity};
+use crate::components::{AnimalEntity, DragonEntity, FishEntity, SAVE_VERSION, SavedWorld};
 use crate::{Id, Simulation};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,7 +13,7 @@ pub struct Save {
     world: SavedWorld,
     dragons: Vec<DragonEntity>,
     animals: Vec<AnimalEntity>,
-    trout: Vec<TroutEntity>,
+    fish: Vec<FishEntity>,
 }
 
 #[derive(Debug)]
@@ -70,8 +70,8 @@ impl Save {
 impl Simulation {
     pub fn save(&mut self) -> Save {
         let world = &mut self.world;
-        let (dragons, animals, trout) = (DragonEntity::all(world), AnimalEntity::all(world), TroutEntity::all(world));
-        Save { version: SAVE_VERSION, world: SavedWorld::of(world), dragons, animals, trout }
+        let (dragons, animals, fish) = (DragonEntity::all(world), AnimalEntity::all(world), FishEntity::all(world));
+        Save { version: SAVE_VERSION, world: SavedWorld::of(world), dragons, animals, fish }
     }
 
     /// Puts everything back as it was.
@@ -80,11 +80,11 @@ impl Simulation {
         for entity in old {
             self.world.despawn(entity);
         }
-        let Save { world, dragons, animals, trout, .. } = save.clone();
+        let Save { world, dragons, animals, fish, .. } = save.clone();
         world.insert_into(&mut self.world);
         dragons.into_iter().for_each(|dragon| dragon.spawn(&mut self.world));
         animals.into_iter().for_each(|animal| animal.spawn(&mut self.world));
-        trout.into_iter().for_each(|trout| trout.spawn(&mut self.world));
+        fish.into_iter().for_each(|fish| fish.spawn(&mut self.world));
         // There may be herds by now that the save doesn't know. They come one after the other.
         crate::pasture::settle(&mut self.world);
     }
@@ -126,7 +126,7 @@ mod tests {
         let now = (crate::Save::VERSION, all);
         assert_eq!(
             now,
-            (32, [41, 70, 37, 27, 58, 66]),
+            (33, [41, 70, 37, 27, 58, 66]),
             "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
         );
     }

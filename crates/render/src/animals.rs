@@ -44,7 +44,7 @@ const MOST: usize = 160;
 pub const DRAGON_OFF: [f32; 4] = [0.008, 0.020, 0.045, 0.11];
 /// Measured on a sheep. Those of a deer are a third of that off, but its thin legs and antlers show it as much as a fleece.
 pub const HOOFED_OFF: [f32; 3] = [0.010, 0.025, 0.069];
-pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
+pub const FISH_OFF: [f32; 2] = [0.0012, 0.0075];
 /// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
 const PIXELS: [f32; 2] = [0.62, 0.68];
 /// In a shadow map it may be so many times more, because only the outline counts there.

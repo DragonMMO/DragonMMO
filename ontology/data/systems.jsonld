@@ -219,12 +219,12 @@
     },
     {
       "@id": "dragon:System_Swim", "@type": "dragon:System",
-      "summary": "Every trout does what the water, its shoal and the dragons make it do.",
+      "summary": "Every fish does what the water, its shoal and the dragons make it do.",
       "order": 25,
       "sourceFile": "crates/sim/src/systems/swim.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land", "dragon:Pastures"],
       "writes": ["dragon:Swimmer", "dragon:Waters"],
-      "uses": ["dragon:TroutLife", "dragon:Shoal"]
+      "uses": ["dragon:Swimming", "dragon:Fish", "dragon:Region"]
     }
   ]
 }

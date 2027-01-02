@@ -37,8 +37,9 @@ Works today:
 - Flying, gliding, diving, landing, walking and swimming
 - Flocks of sheep on the meadows. They graze, look up when a dragon comes near, run from it, and go home when it is gone
 - Herds of four to six deer in clearings and open woods. They live like the sheep, are a little bigger, and fill a dragon more
+- Goats on the steep slopes of the mountain, which one only catches from the air
 - Trout in the lake and the river. They swim in loose groups, hold their place in the current, take things from the surface, jump, and dart away from dragons
-- Hunger, and hunting sheep and deer: snatch them from the ground or out of the air, toast them, eat them in flight
+- Hunger, and hunting them: snatch them from the ground or out of the air, toast them, eat them in flight
 - Drinking in fresh water, with fire charge, stamina, food and water on the hotbar
 - A first try at fights: health, a bite, a dodge, claws that hold on, fire that hurts, and opponents that one can call
 - A fireball that you charge, and that bursts, burns the land and hurts whoever is near

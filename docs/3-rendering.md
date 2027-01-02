@@ -268,7 +268,7 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 | Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |
 | Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
 | Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
-| Rings on calm water | Where lips touch it, or a trout breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
+| Rings on calm water | Where lips touch it, or a fish breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
 | Streams | Water lies on the ground, runs over steps with foam where it is steep, falls freely where the ground drops away, and tears into strands with spray at the foot. Its foam runs downhill and never jumps back | The same |
 | The lake | Clear enough to see its plants. Silt sinks in it, so it is clearer than a river. Gusts roughen it in patches, and between them it is a mirror | The same |
 | Turf on cliffs | Dry and in tufts, with moss at its edges, because little earth holds little water | The same |

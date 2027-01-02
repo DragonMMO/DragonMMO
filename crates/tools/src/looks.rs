@@ -81,7 +81,7 @@ pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Er
                 weather: &weather,
                 dragons: &[dragon],
                 animals: &[],
-                trout: &[],
+                fish: &[],
                 fires: &[],
                 burns: None,
                 signs: &[],
