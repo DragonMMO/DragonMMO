@@ -15,6 +15,11 @@ const WAKES: u32 = 300;
 /// Frames within which a second fall means that something grows, and how much lower it aims for each fall in a row.
 const SOON: u32 = 40;
 const AHEAD: f32 = 0.09;
+/// So many decisions in a row have to find time to spare before it rises, and more if rising was a mistake the last time. Each
+/// time it rises by this much at most, and if there is still time to spare then, it does so again after fewer of them.
+const PATIENCE: u32 = 4;
+const RISES: f32 = 1.25;
+const AGAIN: u32 = 2;
 /// What a slow frame counts for, so that it may take a little longer than the budget.
 const SLOW: f32 = 0.88;
 /// The smallest share of the wanted scale, and the scale from which on it may always go down so far. A full server that
@@ -65,7 +70,7 @@ impl Pace {
             over: [0; 2],
             skip: FIRST,
             calm: 0,
-            patience: 4,
+            patience: PATIENCE,
             since: 1000,
             new: budget > 0.0,
             falls: 0,
@@ -150,7 +155,7 @@ impl Pace {
         let fit = self.fit(mean, 0.90);
         let new = if mean > self.budget {
             // Rising was a mistake, so the next time it waits longer.
-            self.patience = if self.since < 12 { (self.patience * 2).min(64) } else { 4 };
+            self.patience = if self.since < 12 { (self.patience * 2).min(64) } else { PATIENCE };
             self.calm = 0;
             // When it has just fallen and that wasn't enough, more will come, such as the fire of a whole server.
             self.falls = if grows { self.falls + 1 } else { 0 };
@@ -162,9 +167,9 @@ impl Pace {
             if self.calm < self.patience && !wakes {
                 return None;
             }
-            self.calm = 0;
+            self.calm = if self.patience == PATIENCE { PATIENCE - AGAIN } else { 0 };
             self.since = 0;
-            let new = if wakes { fit } else { fit.min(self.scale * 1.08) };
+            let new = if wakes { fit } else { fit.min(self.scale * RISES) };
             if new > self.most * 0.96 { self.most } else { new }
         } else {
             self.calm = 0;
@@ -289,6 +294,20 @@ mod tests {
         assert!(pace.scale() < 0.75);
         run(&mut pace, 2000, 2.0, 8.0);
         assert_eq!(pace.scale(), 1.0);
+    }
+
+    #[test]
+    fn a_picture_is_sharp_again_soon_after_a_fire() {
+        let mut pace = Pace::new(14.5, 1.0);
+        run(&mut pace, 600, 5.0, 8.0);
+        run(&mut pace, 600, 11.0, 22.0);
+        assert!(pace.scale() < 0.4, "{}", pace.scale());
+        let mut frames = 0;
+        while pace.scale() < 1.0 && frames < 3000 {
+            frames += 16;
+            assert!(run(&mut pace, 16, 5.0, 8.0).0 < 14.5);
+        }
+        assert!(frames < 300, "{frames} frames");
     }
 
     #[test]
