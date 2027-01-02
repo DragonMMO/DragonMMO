@@ -382,6 +382,12 @@ GAME = {
     "a tool that is in no menu": Case(
         lambda c: c.set("KeyBinding_Reload", inMenu=None, menuLabel=None), "KeyBinding_Reload is a tool for developers, so", "check_keys"
     ),
+    "menus that nobody can open": Case(
+        lambda c: c.set("KeyBinding_Overlay", keys=None, inMenu="Tools", menuLabel="Hide"), "nobody could get to the menus", "check_keys"
+    ),
+    "a thing for players that only developers get": Case(
+        lambda c: c.set("KeyBinding_Quality", forDevelopers=True), "KeyBinding_Quality keeps Quality from players", "check_keys"
+    ),
     "an entry of a menu without a name": Case(
         lambda c: c.set("KeyBinding_Tune", menuLabel=None), "KeyBinding_Tune needs both inMenu and menuLabel", "check_keys"
     ),

@@ -10,7 +10,8 @@ use defs::Definitions;
 use egui::containers::menu::{MenuBar, MenuConfig};
 use egui::epaint::text::VariationCoords;
 use egui::{
-    Align, Align2, Button, Color32, Context, Event, FontData, FontDefinitions, FontFamily, Layout, PointerButton, Popup, PopupCloseBehavior,
+    Align, Align2, Button, Color32, Context, Event, FontData, FontDefinitions, FontFamily, Layout, Order, PointerButton, Popup,
+    PopupCloseBehavior,
 };
 use render::Quality;
 use serde::{Deserialize, Serialize};
@@ -96,8 +97,10 @@ struct Kept {
 
 pub struct Overlay {
     pub on: bool,
-    /// Whether it was hidden a moment ago. It is laid out once more, so that what somebody was typing counts.
+    /// Whether it was hidden a moment ago. It is laid out once more, so that the last clicks and letters count.
     ends: bool,
+    /// Whether somebody who types is to stop that, after the letters that are still to come.
+    stops: bool,
     /// Whether the game had the pointer when the overlay came.
     took: bool,
     ctx: Context,
@@ -133,6 +136,7 @@ impl Overlay {
         let overlay = Self {
             on: false,
             ends: false,
+            stops: false,
             took: false,
             ctx: Context::default(),
             pointer: None,
@@ -191,7 +195,7 @@ impl Overlay {
     /// Hides everything. Says whether the game should get the pointer back.
     pub fn hide(&mut self, window: &Window) -> bool {
         let took = std::mem::take(&mut self.took);
-        self.stop_typing();
+        self.stops = true;
         self.let_go(window);
         window.set_cursor(CursorIcon::Default);
         (self.on, self.ends) = (false, true);
@@ -224,8 +228,7 @@ impl Overlay {
 
     /// The pointer goes to the game.
     pub fn leave(&mut self, window: &Window) {
-        (self.took, self.pointer) = (false, None);
-        self.stop_typing();
+        (self.took, self.pointer, self.stops) = (false, None, true);
         self.let_go(window);
     }
 
@@ -253,6 +256,18 @@ impl Overlay {
         std::mem::take(&mut self.wants)
     }
 
+    /// Whether the pointer is for the overlay: over the bar, a panel or a menu, or dragging something of it. egui would say where
+    /// it was in the last picture, but somebody may move and click before the next one.
+    fn over(&self) -> bool {
+        let scale = self.ctx.pixels_per_point();
+        let over = self.pointer.is_some_and(|at| {
+            let layer = self.ctx.layer_id_at(egui::pos2(at.x as f32 / scale, at.y as f32 / scale));
+            // The bar is the only thing in the background.
+            layer.is_some_and(|layer| layer.order != Order::Background) || at.y < f64::from(self.bar)
+        });
+        over || self.ctx.egui_is_using_pointer()
+    }
+
     /// Hands an event to egui if it may be for that. Says whether it is for nobody else. The game has the pointer while the
     /// player looks around, and the keyboard but for when somebody types. It always gets to know when a key goes up.
     pub fn takes(&mut self, window: &Window, event: &WindowEvent, looking: bool) -> bool {
@@ -263,13 +278,13 @@ impl Overlay {
             WindowEvent::Focused(false) => self.let_go(window),
             _ => {}
         }
-        let Some(input) = &mut self.input else { return false };
         let free = self.on && !looking;
-        let over = free && self.ctx.egui_wants_pointer_input();
+        let over = free && self.over();
+        let Some(input) = &mut self.input else { return false };
         let mine = match event {
             WindowEvent::KeyboardInput { event, .. } => {
                 let (down, types) = (event.state == ElementState::Pressed, free && self.ctx.text_edit_focused());
-                if down && !types {
+                if down && !types || !self.on {
                     return false;
                 }
                 down
@@ -289,7 +304,17 @@ impl Overlay {
             _ => return false,
         };
         let _ = input.on_window_event(window, event);
+        if !self.draws() {
+            self.forget();
+        }
         mine
+    }
+
+    /// Nobody lays anything out while all of it is hidden, so only how things are at the end is worth keeping.
+    fn forget(&mut self) {
+        if let Some(input) = &mut self.input {
+            keep_last(&mut input.egui_input_mut().events);
+        }
     }
 
     /// Lays out everything, and gives what to draw.
@@ -298,13 +323,30 @@ impl Overlay {
             return None;
         }
         let input = self.input.as_mut()?.take_egui_input(window);
-        let mut out = self.lay_out(input, sees);
+        let mut out = self.run(input, sees);
         let platform = std::mem::take(&mut out.platform_output);
         // While the game has the pointer, nobody else may say how that looks.
         if let Some(input) = self.input.as_mut().filter(|_| self.on && !looking) {
             input.handle_platform_output(window, platform);
         }
         Some(self.drawn(out))
+    }
+
+    /// Lays it out as often as it takes. Whoever stops typing has the letters of this picture first, and a number that is typed
+    /// only counts once its field has lost the focus.
+    fn run(&mut self, input: egui::RawInput, sees: &Sees) -> egui::FullOutput {
+        let again = self.stops.then(|| egui::RawInput { events: Vec::new(), ..input.clone() });
+        let mut out = self.lay_out(input, sees);
+        if let Some(again) = again {
+            self.stop_typing();
+            out.append(self.lay_out(again, sees));
+            self.stops = false;
+        }
+        if !self.on {
+            // That was only for what somebody did, and no longer to be seen.
+            out.shapes.clear();
+        }
+        out
     }
 
     fn drawn(&self, mut out: egui::FullOutput) -> render::Overlay {
@@ -315,6 +357,7 @@ impl Overlay {
 
     fn lay_out(&mut self, input: egui::RawInput, sees: &Sees) -> egui::FullOutput {
         let ctx = self.ctx.clone();
+        self.tune.busy.set(false);
         ctx.run_ui(input, |ui| {
             let bar = egui::Panel::top("bar").show(ui, |ui| self.menus(ui, sees)).response.rect.bottom();
             self.bar = bar * ui.ctx().pixels_per_point();
@@ -371,9 +414,10 @@ impl Overlay {
         window("What changed", "changes", [630.0, 8.0], [590.0, 260.0])
             .open(&mut panels.changes)
             .show(ctx, |ui| tune.changes(ui, sees.numbers, sees.client, wants));
-        window("Timings", "timings", [(below.width() - 300.0).max(0.0), 8.0], [260.0, 200.0])
+        window("Timings", "timings", [(below.width() - 300.0).max(0.0), 8.0], [260.0, 720.0])
             .open(&mut panels.timings)
             .resizable(false)
+            .vscroll(true)
             .show(ctx, |ui| timings(ui, &sees.timings));
         if tune.coming.is_some() {
             window("New numbers", "coming", [0.3 * below.width(), 0.25 * below.height()], [520.0, 240.0])
@@ -381,7 +425,7 @@ impl Overlay {
                 .show(ctx, |ui| tune.choose(ui, sees.numbers, sees.client, wants));
         }
         if let Some(note) = sees.note {
-            let area = egui::Area::new(egui::Id::unique("note")).order(egui::Order::Foreground).interactable(false);
+            let area = egui::Area::new(egui::Id::unique("note")).order(Order::Foreground).interactable(false);
             area.anchor(Align2::LEFT_BOTTOM, [12.0, -12.0]).show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     ui.set_max_width(0.6 * below.width());
@@ -418,6 +462,17 @@ impl Drop for Overlay {
     fn drop(&mut self) {
         self.keep();
     }
+}
+
+/// Keeps what the modifiers and the focus are in the end, and nothing else.
+fn keep_last(events: &mut Vec<Event>) {
+    let last = |wanted: fn(&Event) -> bool| events.iter().rposition(wanted);
+    let kept = [last(|event| matches!(event, Event::WindowFocused(_))), last(|event| matches!(event, Event::ModifiersChanged(_)))];
+    let mut place = 0;
+    events.retain(|_| {
+        place += 1;
+        kept.contains(&Some(place - 1))
+    });
 }
 
 /// Lets go of every button that is down for egui, also of those that it only hears of in the next picture. That is no click.
@@ -467,7 +522,7 @@ mod tests {
     use egui::{Modifiers, Pos2, RawInput, Rect, Shape, pos2, vec2};
 
     use super::*;
-    use crate::developer::tune::tests::{knob, read};
+    use crate::developer::tune::tests::{knob, steady};
 
     struct Screen {
         overlay: Overlay,
@@ -480,7 +535,7 @@ mod tests {
 
     impl Screen {
         fn new(size: [f32; 2]) -> Self {
-            let (game, client) = read();
+            let (game, client) = steady();
             let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
             let mut overlay = Overlay::without_window(assets, &game, &client).unwrap();
             overlay.show(false);
@@ -507,9 +562,10 @@ mod tests {
                 carry: "memory",
                 moves: "key poses",
                 note: Some("something to tell"),
-                timings: Timings { steps: vec![("grass".into(), 1.5)], lines: vec!["4913 kg".into()] },
+                // About as many as there are in the game.
+                timings: Timings { steps: vec![("grass".into(), 1.5); 22], lines: vec!["4913 kg".into(); 6] },
             };
-            let out = self.overlay.lay_out(input, &sees);
+            let out = self.overlay.run(input, &sees);
             fn texts(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>) {
                 match shape {
                     Shape::Text(text) if clip.intersects(text.visual_bounding_rect()) => {
@@ -571,10 +627,24 @@ mod tests {
         screen.overlay.panels.tune = true;
         (0..3).for_each(|_| drop(screen.frame(vec![])));
         for (at, over) in [(pos2(1400.0, 600.0), false), (pos2(200.0, 200.0), true), (pos2(800.0, 5.0), true)] {
+            // Before the next picture, because somebody may click by then.
+            screen.overlay.pointer = Some(PhysicalPosition::new(at.x.into(), at.y.into()));
+            assert_eq!(screen.overlay.over(), over, "{at:?}");
             screen.frame(vec![Event::PointerMoved(at)]);
-            screen.frame(vec![]);
-            assert_eq!(screen.overlay.ctx.egui_wants_pointer_input(), over, "{at:?}");
+            assert_eq!((screen.overlay.over(), screen.overlay.ctx.egui_wants_pointer_input()), (over, over), "{at:?}");
         }
+        screen.overlay.pointer = None;
+        assert!(!screen.overlay.over(), "the game has it");
+    }
+
+    /// Or hours of play would pile up, and come down on whoever opens the overlay.
+    #[test]
+    fn only_the_last_state_is_kept_while_nobody_sees_it() {
+        let shift = Event::ModifiersChanged(Modifiers::SHIFT);
+        let mut events = vec![shift.clone(), Event::PointerGone, Event::WindowFocused(false), Event::Text("w".into())];
+        events.extend([Event::WindowFocused(true), shift, Event::ModifiersChanged(Modifiers::NONE), Event::PointerGone]);
+        keep_last(&mut events);
+        assert_eq!(events, [Event::WindowFocused(true), Event::ModifiersChanged(Modifiers::NONE)]);
     }
 
     #[test]
@@ -593,21 +663,30 @@ mod tests {
         assert!(!screen.overlay.ctx.text_edit_focused(), "whoever flies on doesn't type any more");
     }
 
-    /// One types a number, and presses F8 to try it.
+    /// One types a number, and presses F8 to try it, maybe right with the last digit.
     #[test]
     fn a_number_counts_when_the_tools_hide_while_one_types_it() {
-        let mut screen = Screen::new([1600.0, 900.0]);
-        screen.overlay.panels.changes = true;
-        (knob("TheDiet", "fullBellyMinutes").set)(&mut screen.game, &mut screen.client, 31.0);
-        (0..3).for_each(|_| drop(screen.frame(vec![])));
-        screen.click("31.0");
-        screen.frame(vec![Event::Text("42.5".into())]);
-        assert!(screen.overlay.ctx.text_edit_focused() && screen.overlay.wants().is_empty(), "nothing counts while one types");
-        screen.overlay.stop_typing();
-        screen.frame(vec![]);
-        let wants = screen.overlay.wants();
-        let [Want::Set(new)] = &wants[..] else { panic!("{} wants", wants.len()) };
-        assert!(new.len() == 1 && new[0].0.field == "fullBellyMinutes" && new[0].1 == 42.5);
+        for together in [false, true] {
+            let mut screen = Screen::new([1600.0, 900.0]);
+            screen.overlay.panels.changes = true;
+            (knob("TheDiet", "fullBellyMinutes").set)(&mut screen.game, &mut screen.client, 31.0);
+            (0..3).for_each(|_| drop(screen.frame(vec![])));
+            assert!(!screen.overlay.tune.busy.get());
+            screen.click("31.0");
+            screen.frame(vec![Event::Text("42.".into())]);
+            assert!(screen.overlay.ctx.text_edit_focused() && screen.overlay.wants().is_empty(), "nothing counts while one types");
+            assert!(screen.overlay.tune.busy.get(), "and new numbers wait");
+            let mut last = vec![Event::Text("5".into())];
+            if !together {
+                screen.frame(std::mem::take(&mut last));
+            }
+            (screen.overlay.on, screen.overlay.ends, screen.overlay.stops) = (false, true, true);
+            assert!(screen.frame(last).is_empty(), "nothing of it is to be seen any more");
+            let wants = screen.overlay.wants();
+            let [Want::Set(new)] = &wants[..] else { panic!("{} wants", wants.len()) };
+            assert!(new.len() == 1 && new[0].0.field == "fullBellyMinutes" && new[0].1 == 42.5, "{}", new[0].1);
+            assert!(!screen.overlay.tune.busy.get() && !screen.overlay.ctx.text_edit_focused());
+        }
     }
 
     /// Somebody drags a number and goes to another window, where nobody hears that the button goes up.
@@ -667,6 +746,18 @@ mod tests {
                 let rect = screen.overlay.ctx.memory(|memory| memory.area_rect(egui::Id::unique(id))).unwrap();
                 assert!(inside.contains_rect(rect), "{id} is at {rect:?} on {size:?}");
             }
+        }
+    }
+
+    /// It only scrolls where there is no room for it.
+    #[test]
+    fn all_timings_are_to_be_seen_at_once() {
+        for (size, all) in [([1600.0, 900.0], true), ([800.0, 450.0], false)] {
+            let mut screen = Screen::new(size);
+            screen.overlay.panels.timings = true;
+            (0..5).for_each(|_| drop(screen.frame(vec![])));
+            let lines = screen.frame(vec![]).iter().filter(|one| one.0 == "4913 kg").count();
+            assert_eq!(lines == 6, all, "{lines} of 6 lines on {size:?}");
         }
     }
 

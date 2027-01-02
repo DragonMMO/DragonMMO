@@ -2,9 +2,9 @@
 //! data changed too. Which numbers there are, their ranges, what they mean and which has to be less than which comes from the
 //! ontology, through the generated `knobs.rs`. Nothing here goes into the data by itself, see `save.rs`.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::fmt::Write;
-use std::path::Path;
 
 use defs::Definitions;
 use egui::{Button, CollapsingHeader, DragValue, Label, Layout, RichText, ScrollArea, Slider, SliderClamping, TextEdit, Ui, vec2};
@@ -158,6 +158,8 @@ pub struct Tune {
     pub saving: Option<Saving>,
     /// The numbers that are being saved. When they come back as new ones, that is no surprise.
     pub saved: Option<Numbers>,
+    /// Whether somebody is typing or dragging a number right now. Another value from elsewhere would throw that away.
+    pub busy: Cell<bool>,
     /// What came of the last try to save: whether that is good, and what there is to say.
     pub said: Option<(bool, String)>,
 }
@@ -171,6 +173,7 @@ impl Tune {
             coming: None,
             saving: None,
             saved: None,
+            busy: Cell::new(false),
             said: None,
         }
     }
@@ -188,25 +191,39 @@ impl Tune {
         everywhere().filter(|place| (at(*place).get)(game, client) != self.was(*place)).collect()
     }
 
-    /// Writes the changes to a file, in the way that `dragon-ontology apply` reads them. Gives how many there are.
-    pub fn export(&self, path: &Path, game: &Definitions, client: &ClientDefinitions) -> std::io::Result<usize> {
+    /// What somebody set here: all that differs from the data, and all that differs from what is being saved, such as a number
+    /// that somebody undid meanwhile.
+    fn mine(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<Place> {
+        let now = |place: Place| (at(place).get)(game, client);
+        let unlike_saved = |place: Place| self.saved.as_ref().is_some_and(|saved| (at(place).get)(&saved.0, &saved.1) != now(place));
+        everywhere().filter(|place| now(*place) != self.was(*place) || unlike_saved(*place)).collect()
+    }
+
+    /// Whether the changes can go out now. Until the last ones have come back, the data is not what it says here.
+    pub fn may_save(&self) -> bool {
+        self.saving.is_none() && self.saved.is_none() && self.coming.is_none()
+    }
+
+    /// The changes in the way that `dragon-ontology apply` reads them. Each says what the number was, so that nobody writes
+    /// over what somebody else has changed since.
+    pub fn listed(&self, game: &Definitions, client: &ClientDefinitions) -> String {
         let changes = self.changed(game, client);
         let mut text = String::from("{\"changes\": [");
         for (i, place) in changes.iter().enumerate() {
             let (comma, entry, knob) = (if i > 0 { "," } else { "" }, GROUPS[place.0].entry, at(*place));
-            let value = knob.about.written((knob.get)(game, client));
-            write!(text, "{comma}\n  {{\"entry\": \"{entry}\", \"field\": \"{}\", \"value\": {value}}}", knob.field)
+            let [value, was] = [(knob.get)(game, client), self.was(*place)].map(|value| knob.about.written(value));
+            let field = knob.field;
+            write!(text, "{comma}\n  {{\"entry\": \"{entry}\", \"field\": \"{field}\", \"value\": {value}, \"was\": {was}}}")
                 .expect("text can always grow");
         }
-        std::fs::write(path, text + "\n]}\n")?;
-        Ok(changes.len())
+        text + "\n]}\n"
     }
 
     /// Numbers that changed here and in the data, to something else.
     fn disputed(&self, new: &Numbers, game: &Definitions, client: &ClientDefinitions) -> Vec<Place> {
         let theirs = |place: Place| (at(place).get)(&new.0, &new.1);
         let own = |place: Place| self.saved.as_ref().is_some_and(|own| (at(place).get)(&own.0, &own.1) == theirs(place));
-        let mine = self.changed(game, client).into_iter();
+        let mine = self.mine(game, client).into_iter();
         let new = mine.filter(|place| theirs(*place) != self.was(*place) && theirs(*place) != (at(*place).get)(game, client));
         new.filter(|place| !own(*place)).collect()
     }
@@ -227,7 +244,7 @@ impl Tune {
         let disputed = self.disputed(&numbers, game, client);
         theirs.retain(|place| disputed.contains(place));
         let mut both = numbers.clone();
-        for place in self.changed(game, client) {
+        for place in self.mine(game, client) {
             if !theirs.contains(&place) {
                 (at(place).set)(&mut both.0, &mut both.1, (at(place).get)(game, client));
             }
@@ -370,13 +387,17 @@ impl Tune {
                     let slider = Slider::new(&mut value, about.least..=about.most).show_value(false).clamping(SliderClamping::Edits);
                     // Most numbers are near the beginning of a wide range.
                     let slider = slider.logarithmic(about.least >= 0.0).smallest_positive(0.01 * about.step());
-                    if ui.add(slider).on_hover_ui(|ui| about.explain(ui)).changed() {
+                    let slider = ui.add(slider).on_hover_ui(|ui| about.explain(ui));
+                    if slider.changed() {
                         new = about.dragged(value);
                     }
                     let mut value = now;
                     let field = DragValue::new(&mut value).range(about.least..=about.most).speed(0.25 * about.step_at(now));
                     let field = field.clamp_existing_to_range(false).update_while_editing(false);
                     let field = ui.add(field.custom_formatter(|value, _| about.written(value)));
+                    if slider.dragged() || field.dragged() || field.has_focus() {
+                        self.busy.set(true);
+                    }
                     if field.changed() {
                         new = if field.dragged() { about.dragged(value) } else { about.typed(value) };
                     }
@@ -411,7 +432,7 @@ impl Tune {
         ui.separator();
         ui.horizontal(|ui| {
             // Which numbers count comes before saving them.
-            let (some, idle) = (!changed.is_empty(), self.saving.is_none() && self.coming.is_none());
+            let (some, idle) = (!changed.is_empty(), self.may_save());
             let save = ui.add_enabled(some && idle, Button::new("Save to the ontology"));
             if save.on_hover_text("Checks everything first, and changes nothing if something is wrong").clicked() {
                 wants.push(Want::Save);
@@ -480,11 +501,29 @@ impl Tune {
 
 #[cfg(test)]
 pub mod tests {
+    use std::path::Path;
+
     use super::*;
 
     pub fn read() -> (Definitions, ClientDefinitions) {
         let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
         (Definitions::read(data).unwrap(), ClientDefinitions::read(data).unwrap())
+    }
+
+    /// The same with some numbers that tests change, so that they hold whatever somebody saves.
+    pub fn steady() -> (Definitions, ClientDefinitions) {
+        let (mut game, mut client) = read();
+        for (entry, field, value) in [
+            ("TheDiet", "fullBellyMinutes", 35.0),
+            ("TheDiet", "rawIsWorth", 1.0),
+            ("TheSheepLife", "fleeMetres", 85.0),
+            ("TheSheepLife", "noticeMetres", 230.0),
+            ("TheCrashing", "limpShortest", 2.0),
+            ("TheCrashing", "limpLongest", 4.5),
+        ] {
+            (knob(entry, field).set)(&mut game, &mut client, value);
+        }
+        (game, client)
     }
 
     pub fn knob(entry: &str, field: &str) -> &'static Knob {
@@ -531,7 +570,7 @@ pub mod tests {
         assert!(told.len() == 1 && told[0].starts_with("fleeMetres has to be less than noticeMetres. Sheep walk"), "{told:?}");
         // These two may be the same.
         let [least, most] = ["limpShortest", "limpLongest"].map(|field| knob("TheCrashing", field));
-        let (mut game, mut client) = read();
+        let (mut game, mut client) = steady();
         let long = (most.get)(&game, &client);
         (least.set)(&mut game, &mut client, long);
         assert!(broken(&game, &client).is_empty());
@@ -541,7 +580,7 @@ pub mod tests {
 
     #[test]
     fn data_with_other_entries_is_not_for_this_build() {
-        let (game, mut client) = read();
+        let (game, mut client) = steady();
         assert!(super::super::knobs::fits(&game, &client));
         let one = client.ages[0];
         client.ages.insert(3, one);
@@ -553,7 +592,7 @@ pub mod tests {
     /// The data changed, and so did two numbers here. One chooses for each, and keeps everything else that is new.
     #[test]
     fn new_numbers_wait_for_a_choice() {
-        let (game, client) = read();
+        let (game, client) = steady();
         let mut tune = Tune::new(&game, &client);
         let [belly, raw, flees] =
             [("TheDiet", "fullBellyMinutes"), ("TheDiet", "rawIsWorth"), ("TheSheepLife", "fleeMetres")].map(|(a, b)| knob(a, b));
@@ -584,7 +623,7 @@ pub mod tests {
 
     #[test]
     fn a_pick_is_only_for_what_is_still_a_question() {
-        let (game, client) = read();
+        let (game, client) = steady();
         let mut tune = Tune::new(&game, &client);
         let belly = knob("TheDiet", "fullBellyMinutes");
         let with = |value: f64| {
@@ -603,7 +642,7 @@ pub mod tests {
 
     #[test]
     fn nobody_is_asked_about_a_save_of_their_own() {
-        let (game, client) = read();
+        let (game, client) = steady();
         let mut tune = Tune::new(&game, &client);
         let belly = knob("TheDiet", "fullBellyMinutes");
         let with = |value: f64| {
@@ -620,16 +659,39 @@ pub mod tests {
         assert!(tune.comes(with(33.0), &mine.0, &mine.1).is_none(), "what somebody else saves is a question again");
     }
 
+    /// One saves 31, and undoes it before that has come back.
+    #[test]
+    fn what_changes_during_a_save_stays() {
+        let (game, client) = steady();
+        let mut tune = Tune::new(&game, &client);
+        let (belly, raw) = (knob("TheDiet", "fullBellyMinutes"), knob("TheDiet", "rawIsWorth"));
+        let with = |minutes: f64, worth: f64| {
+            let (mut game, mut client) = (game.clone(), client.clone());
+            (belly.set)(&mut game, &mut client, minutes);
+            (raw.set)(&mut game, &mut client, worth);
+            (game, client)
+        };
+        assert!(tune.may_save());
+        tune.saved = Some(with(31.0, 1.0625));
+        assert!(!tune.may_save(), "the data isn't what it says here until that has come back");
+        let mine = with(35.0, 1.0625);
+        let (data, both) = tune.comes(with(31.0, 1.0625), &mine.0, &mine.1).unwrap();
+        assert!(both == mine, "the undone number stays undone");
+        tune.renew(data);
+        assert!(tune.may_save() && tune.changed(&mine.0, &mine.1).len() == 1, "and is a change now");
+        // Somebody else was faster, so it is a question.
+        tune.renew((game.clone(), client.clone()));
+        tune.saved = Some(with(31.0, 1.0));
+        assert!(tune.comes(with(33.0, 1.0), &mine.0, &mine.1).is_none());
+    }
+
     #[test]
     fn changes_are_exported_as_the_data_has_them() {
-        let (mut game, mut client) = read();
+        let (mut game, mut client) = steady();
         let tune = Tune::new(&game, &client);
         (knob("TheDiet", "fullBellyMinutes").set)(&mut game, &mut client, 31.5);
-        let path = std::env::temp_dir().join(format!("dragon-tuned-{}.json", std::process::id()));
-        assert_eq!(tune.export(&path, &game, &client).unwrap(), 1);
-        let text = std::fs::read_to_string(&path).unwrap();
-        std::fs::remove_file(&path).unwrap();
-        assert!(text.contains("\"entry\": \"TheDiet\", \"field\": \"fullBellyMinutes\", \"value\": 31.5"), "{text}");
+        let text = tune.listed(&game, &client);
+        assert!(text.contains("\"entry\": \"TheDiet\", \"field\": \"fullBellyMinutes\", \"value\": 31.5, \"was\": 35.0}"), "{text}");
     }
 
     type Knobs = Vec<(&'static Knob, f64)>;

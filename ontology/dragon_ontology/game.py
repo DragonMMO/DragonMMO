@@ -152,6 +152,10 @@ def check_keys(o: Ontology) -> list[str]:
         tool = binding["forDevelopers"] and binding["inMenu"]
         if not binding["keys"] and not tool:
             problems.append(f"{o.at(binding.name)} has no key, and only a tool for developers that is in a menu can go without")
+        if binding["does"] == OPENS_THE_MENUS and not binding["keys"]:
+            problems.append(f"{o.at(binding.name)} has no key, so nobody could get to the menus")
+        if binding["forDevelopers"] and binding["does"] not in FOR_DEVELOPERS:
+            problems.append(f"{o.at(binding.name)} keeps {binding['does']} from players. A new tool goes into FOR_DEVELOPERS in game.py")
         if bool(binding["inMenu"]) != bool(binding["menuLabel"]):
             problems.append(f"{o.at(binding.name)} needs both inMenu and menuLabel, or neither")
         if binding["forDevelopers"] and not tool and binding["does"] != OPENS_THE_MENUS:

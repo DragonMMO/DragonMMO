@@ -167,7 +167,14 @@ def apply(changes: Path) -> int:
         # Also after Ctrl+C, or when something else went wrong.
         if not done:
             for path, content in before.items():
-                write(path, content)
+                # Somebody may have saved that file meanwhile, and then theirs stays.
+                if path.read_text(encoding="utf-8") == files[path]:
+                    write(path, content)
+                else:
+                    print(
+                        f"       {path.relative_to(ROOT).as_posix()} was changed meanwhile, so look at it: it may have both",
+                        file=sys.stderr,
+                    )
             print("       so nothing was changed in ontology/data", file=sys.stderr)
     if not done:
         return 1

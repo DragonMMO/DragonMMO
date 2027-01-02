@@ -149,25 +149,25 @@ impl Playing {
                     self.refresh();
                 }
                 Want::Export => {
-                    let done = self.export(self.game.assets.with_file_name("tuned.json"));
+                    let path = self.game.assets.with_file_name("tuned.json");
+                    let done = std::fs::write(&path, self.overlay.tune.listed(&self.game.numbers, &self.game.defs));
                     self.game.sounds.ui(if done.is_ok() { Cue::Saved } else { Cue::Error });
                     self.overlay.tune.said = Some(match done {
-                        Ok(path) => {
+                        Ok(()) => {
                             (true, format!("They are in {}. In ontology/: uv run dragon-ontology apply ../tuned.json", path.display()))
                         }
-                        Err(error) => (false, error),
+                        Err(error) => (false, format!("Not written: {error}")),
                     });
                 }
-                // Which numbers count is still to be said.
-                Want::Save if self.overlay.tune.coming.is_some() => {}
-                Want::Save => match self.export(std::env::temp_dir().join(format!("dragon-changes-{}.json", std::process::id()))) {
-                    Ok(path) => {
-                        self.overlay.tune.said = None;
-                        self.overlay.tune.saved = Some((self.game.numbers.clone(), self.game.defs.clone()));
-                        self.overlay.tune.saving = Some(Saving::begin(path, self.game.assets.with_file_name("ontology")));
+                Want::Save => {
+                    let tune = &mut self.overlay.tune;
+                    // Which numbers count is still to be said.
+                    if tune.may_save() {
+                        let changes = tune.listed(&self.game.numbers, &self.game.defs);
+                        (tune.said, tune.saved) = (None, Some((self.game.numbers.clone(), self.game.defs.clone())));
+                        tune.saving = Some(Saving::begin(changes, self.game.assets.with_file_name("ontology")));
                     }
-                    Err(error) => self.overlay.tune.said = Some((false, error)),
-                },
+                }
                 Want::Take => {
                     if let Some((data, both)) = self.overlay.tune.chosen(&self.game.numbers, &self.game.defs) {
                         let restart = self.take(data, both);
@@ -189,11 +189,6 @@ impl Playing {
             });
         }
         self.take_new_numbers();
-    }
-
-    fn export(&self, path: PathBuf) -> Result<PathBuf, String> {
-        let done = self.overlay.tune.export(&path, &self.game.numbers, &self.game.defs);
-        done.map(|_| path).map_err(|error| format!("Not written: {error}"))
     }
 
     /// Lays the tools out above the picture that comes next.
@@ -262,7 +257,8 @@ impl Playing {
     /// Takes the numbers that a build of the ontology wrote a moment ago, such as `dragon-ontology watch` does it. If some were
     /// changed here too, somebody has to choose.
     fn take_new_numbers(&mut self) {
-        if !self.fresh.look() {
+        // They wait for whoever is typing or dragging a number.
+        if self.overlay.tune.busy.get() || !self.fresh.look() {
             return;
         }
         let read = match self.game.read() {
@@ -274,7 +270,10 @@ impl Playing {
                     return;
                 }
             },
-            Err(error) => Err(format!("The new numbers don't fit, so the old ones stay: {error}")),
+            Err(error) => {
+                self.overlay.tune.saved = None;
+                Err(format!("The new numbers don't fit, so the old ones stay: {error}"))
+            }
         };
         self.tell(read, "Took the new numbers");
     }

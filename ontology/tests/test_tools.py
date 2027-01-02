@@ -62,6 +62,55 @@ def test_numbers_that_break_a_rule_change_nothing(
     assert before == {path: path.read_bytes() for path in (copy.root / "ontology/data").rglob("*.jsonld")}
 
 
+def noted(path: Path, **was: object) -> Path:
+    """Says for some fields what they were when somebody began to change them."""
+    listed = json.loads(path.read_text(encoding="utf-8"))
+    for one in listed["changes"]:
+        one["was"] = was[one["field"].split(".")[-1].split("[")[0]]
+    path.write_text(json.dumps(listed), encoding="utf-8")
+    return path
+
+
+def test_numbers_that_somebody_else_changed_meanwhile_stay(
+    copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Somebody changes a number in the game, and another one changes it in the data before that is saved."""
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    monkeypatch.setattr(cli, "build", lambda check_only: 0)
+    began = load(copy.root).entry("TheDiet")["rawIsWorth"]
+    copy.set("TheDiet", rawIsWorth=began + 0.01)
+    needs = copy.root / "ontology/data/dragon/needs.jsonld"
+    before = needs.read_bytes()
+    assert cli.apply(noted(changes(copy, ("TheDiet", "rawIsWorth", 1.1)), rawIsWorth=began)) == 1
+    said = capsys.readouterr().err
+    assert "TheDiet.rawIsWorth is" in said and "in the data by now" in said and needs.read_bytes() == before
+    assert cli.apply(noted(changes(copy, ("TheDiet", "rawIsWorth", 1.1)), rawIsWorth=began + 0.01)) == 0
+    assert load(copy.root).entry("TheDiet")["rawIsWorth"] == 1.1
+
+
+def test_what_the_game_says_a_number_was_need_not_be_exact() -> None:
+    """It has most of them with 32 bits, and a value that isn't written has its default."""
+    o = real()
+    beat = o.entry("TheWingbeat")["moments"][2]["wings"]["up"]
+    assert knobs.moved_on(o, {}, "TheWingbeat", "moments[2].wings.up", beat * (1 + 1e-8)) is None
+    assert "moments[2].wings.up is" in (knobs.moved_on(o, {}, "TheWingbeat", "moments[2].wings.up", beat + 1.0) or "")
+    assert knobs.moved_on(o, {"muteUnfocused": True}, "TheSoundMix", "muteUnfocused", True) is None
+    assert knobs.moved_on(o, {"muteUnfocused": True}, "TheSoundMix", "muteUnfocused", False)
+
+
+def test_a_failed_save_leaves_what_others_wrote(copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    needs = copy.root / "ontology/data/dragon/needs.jsonld"
+
+    def fails(check_only: bool) -> int:
+        needs.write_text(needs.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        return 1
+
+    monkeypatch.setattr(cli, "build", fails)
+    assert cli.apply(changes(copy, ("TheDiet", "rawIsWorth", 1.1))) == 1
+    assert needs.read_text(encoding="utf-8").endswith("\n\n") and "was changed meanwhile" in capsys.readouterr().err
+
+
 def test_a_build_that_fails_puts_the_numbers_back(copy: Copy, monkeypatch: pytest.MonkeyPatch) -> None:
     """Also when the numbers are fine and the code isn't, or when somebody stops it."""
     monkeypatch.setattr(cli, "ROOT", copy.root)

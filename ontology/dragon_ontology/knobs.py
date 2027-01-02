@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -183,23 +184,52 @@ def put(node: dict[str, Any], path: str, value: object) -> None:
     at[steps[-1]] = value
 
 
+def value_at(node: Any, path: str) -> object:
+    """One value inside an entry, or inside its text in the data."""
+    for step in re.findall(r"[^.\[\]]+", path):
+        node = node[int(step) if step.isdigit() else step]
+    return node
+
+
+def moved_on(o: Ontology, node: dict[str, Any], name: str, path: str, was: object) -> str | None:
+    """Says so if the data has another number by now than when somebody began to change it."""
+    try:
+        now = value_at(node, path)
+    except (KeyError, IndexError, TypeError):
+        # It isn't written there, so its default counts. What there isn't at all is told later.
+        try:
+            now = value_at(o.entry(name), path)
+        except (KeyError, IndexError, TypeError):
+            return None
+    numbers = [type(value) in (int, float) for value in (now, was)]
+    # The game has most numbers with 32 bits.
+    if now == was or all(numbers) and math.isclose(now, was, rel_tol=1e-6, abs_tol=1e-12):
+        return None
+    return f"{name}.{path} is {json.dumps(now)} in the data by now, and was {json.dumps(was)} when it was changed in the game"
+
+
 def tuned(o: Ontology, changes: Path) -> dict[Path, str]:
     """The data files with the changes from the tune panel in them. The changes are checked by loading the result."""
     try:
         listed = json.loads(changes.read_text(encoding="utf-8"))["changes"]
-        wanted = [(str(one["entry"]), str(one["field"]), one["value"]) for one in listed]
-    except (OSError, ValueError, KeyError, TypeError) as error:
+        wanted = [(str(one["entry"]), str(one["field"]), one["value"], "was" in one, one.get("was")) for one in listed]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise OntologyError(f"{changes} is not a file that the tune panel wrote: {error}") from error
     documents: dict[Path, dict[str, Any]] = {}
-    for name, path, value in wanted:
+    late: list[str] = []
+    for name, path, value, knows, was in wanted:
         if name not in o.files:
             raise OntologyError(f"{changes} changes {name}, which there isn't")
         file = o.root / "ontology" / o.files[name]
         if file not in documents:
             documents[file] = json.loads(file.read_text(encoding="utf-8"))
         node = next(node for node in documents[file]["@graph"] if node["@id"] == PREFIX + name)
+        if knows and (said := moved_on(o, node, name, path, was)):
+            late.append(said)
         try:
             put(node, path, value)
         except (KeyError, IndexError, TypeError) as error:
             raise OntologyError(f"{changes} changes {name}.{path}, which there isn't") from error
+    if late:
+        raise OntologyError("; ".join(late) + ". Build the ontology, and the game asks which one counts")
     return {file: written(document) for file, document in documents.items()}
