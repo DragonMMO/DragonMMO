@@ -119,7 +119,7 @@ dragon:Game10 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 10 ;
     dragon:statement "The hotbar promises nothing: what is in a slot does something, or says in the data what is missing." ;
     dragon:enforcedBy "Check" .
 dragon:Game11 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 11 ;
-    dragon:statement "One key has one meaning in each situation, and whatever a key can do has a key." ;
+    dragon:statement "One key has one meaning in each situation, and whatever a key can do has a key. Only a tool for developers may have a place in a menu instead." ;
     dragon:enforcedBy "Check" .
 
 dragon:Release a dragon:RuleGroup ; dragon:number 5 ; dragon:title "Releases" .

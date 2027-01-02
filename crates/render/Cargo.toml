@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Draws the tools for developers, which the client makes with egui.
+overlay = ["dep:egui", "dep:egui-wgpu"]
+
 [dependencies]
 defs.workspace = true
 dragon_core.workspace = true
@@ -15,6 +19,8 @@ world.workspace = true
 ab_glyph = "0.2.33"
 ab_glyph_rasterizer = "0.1.10"
 bytemuck.workspace = true
+egui = { workspace = true, optional = true }
+egui-wgpu = { workspace = true, optional = true }
 glam.workspace = true
 png.workspace = true
 pollster = "1.0"

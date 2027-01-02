@@ -31,8 +31,8 @@ What makes it this game. Change these only on purpose.
    - A check: The numbers of trees and rocks go from nothing on without a gap, and those of the last build stay as they were. (`check_scenery_numbers`)
 10. **The hotbar promises nothing: what is in a slot does something, or says in the data what is missing.**
    - A check: No ability is in two slots, each one has a slot, and the client does something for it exactly if nothing is planned. (`check_abilities`)
-11. **One key has one meaning in each situation, and whatever a key can do has a key.**
-   - A check: No key does two things in one situation, every action has a key, and the keys of the hotbar do nothing else. (`check_keys`)
+11. **One key has one meaning in each situation, and whatever a key can do has a key. Only a tool for developers may have a place in a menu instead.**
+   - A check: No key does two things in one situation, every action has a key or is a developer's tool in a menu, and slots share no key. (`check_keys`)
 12. **Balance is judged by playing, not by guessing. Whoever changes a number of the game runs `cargo run --release -p sim --example balance -- assets`.** *Why:* Numbers work together, so only a hunt shows how hard hunting is. A target says what is right, and why.
    - Only a person can judge this, or a part of it.
    - A shape: The least that is right is at most the most, or nothing could meet the target. (`TargetRangeRule`)
@@ -93,3 +93,4 @@ The build writes nothing while anything is wrong. What it writes is never change
 
 1. **A build for others has no keys, panels or help for testing, and never sends an order that is only for testing.** *Why:* The simulation still understands these orders. A server has to refuse them from players.
    - A check: Keys for testing are only in builds for developers, and only the files of that feature send orders that are for testing. (`check_testing_stays_out`)
+   - A check: Only the features for developers bring in egui, and only the files of `developer` in the client name it. (`check_the_overlay_stays_out`)

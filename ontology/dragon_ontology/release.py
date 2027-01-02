@@ -6,8 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
-# Words that only the files of the feature `developer` have. A build for others must not contain any of them.
-MARKS = (b"Messages travel through", b"dragon-ontology apply", b"Flies on trained reflexes", b"With more of it, ")
+# Words that only the files of the feature `developer` have, and the library that draws them. A build for others has none of them.
+MARKS = (b"Messages travel through", b"dragon-ontology apply", b"Flies on trained reflexes", b"With more of it, ", b"egui")
 
 
 def git(root: Path, *command: str) -> str:

@@ -11,12 +11,24 @@ from conftest import Copy, real
 
 from dragon_ontology import cli, knobs, release, replay
 from dragon_ontology.cli import ROOT
+from dragon_ontology.code import sources
+from dragon_ontology.game import DEVELOPER_FILES
 from dragon_ontology.model import OntologyError, load
 
 
 def changes(copy: Copy, *listed: tuple[str, str, object]) -> Path:
-    path = copy.root / "tuned.json"
-    path.write_text(json.dumps({"changes": [{"entry": e, "field": f, "value": v} for e, f, v in listed]}), encoding="utf-8")
+    """What the panel would write if nobody has changed the data since."""
+    o, path = load(copy.root), copy.root / "tuned.json"
+
+    def now(entry: str, field: str) -> object:
+        try:
+            return knobs.value_at(o.entry(entry), field)
+        except (KeyError, IndexError):
+            return 0.0
+
+    path.write_text(
+        json.dumps({"changes": [{"entry": e, "field": f, "value": v, "was": now(e, f)} for e, f, v in listed]}), encoding="utf-8"
+    )
     return path
 
 
@@ -58,6 +70,66 @@ def test_numbers_that_break_a_rule_change_nothing(
     said = capsys.readouterr().err
     assert expected in said and "nothing was changed" in said
     assert before == {path: path.read_bytes() for path in (copy.root / "ontology/data").rglob("*.jsonld")}
+
+
+def noted(path: Path, **was: object) -> Path:
+    """Says for some fields what they were when somebody began to change them."""
+    listed = json.loads(path.read_text(encoding="utf-8"))
+    for one in listed["changes"]:
+        one["was"] = was[one["field"].split(".")[-1].split("[")[0]]
+    path.write_text(json.dumps(listed), encoding="utf-8")
+    return path
+
+
+def test_numbers_that_somebody_else_changed_meanwhile_stay(
+    copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Somebody changes a number in the game, and another one changes it in the data before that is saved."""
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    monkeypatch.setattr(cli, "build", lambda check_only: 0)
+    began = load(copy.root).entry("TheDiet")["rawIsWorth"]
+    copy.set("TheDiet", rawIsWorth=began + 0.01)
+    needs = copy.root / "ontology/data/dragon/needs.jsonld"
+    before = needs.read_bytes()
+    assert cli.apply(noted(changes(copy, ("TheDiet", "rawIsWorth", 1.1)), rawIsWorth=began)) == 1
+    said = capsys.readouterr().err
+    assert "TheDiet.rawIsWorth is" in said and "in the data by now" in said and needs.read_bytes() == before
+    assert cli.apply(noted(changes(copy, ("TheDiet", "rawIsWorth", 1.1)), rawIsWorth=began + 0.01)) == 0
+    assert load(copy.root).entry("TheDiet")["rawIsWorth"] == 1.1
+
+
+def test_changes_from_an_older_game_are_refused(copy: Copy) -> None:
+    """They don't say what the numbers were, so nobody could tell whether somebody else has changed them."""
+    path = changes(copy, ("TheDiet", "rawIsWorth", 1.1), ("TheDiet", "fullBellyMinutes", 31.0))
+    listed = json.loads(path.read_text(encoding="utf-8"))
+    del listed["changes"][1]["was"]
+    path.write_text(json.dumps(listed), encoding="utf-8")
+    with pytest.raises(OntologyError, match="from an older game"):
+        knobs.tuned(load(copy.root), path)
+
+
+def test_what_the_game_says_a_number_was_need_not_be_exact() -> None:
+    """It has most of them with 32 bits, and a value that isn't written has its default."""
+    o = real()
+    beat = o.entry("TheWingbeat")["moments"][2]["wings"]["up"]
+    assert knobs.moved_on(o, {}, "TheWingbeat", "moments[2].wings.up", beat * (1 + 1e-8)) is None
+    assert "moments[2].wings.up is" in (knobs.moved_on(o, {}, "TheWingbeat", "moments[2].wings.up", beat + 1.0) or "")
+    assert knobs.moved_on(o, {"muteUnfocused": True}, "TheSoundMix", "muteUnfocused", True) is None
+    assert knobs.moved_on(o, {"muteUnfocused": True}, "TheSoundMix", "muteUnfocused", False)
+
+
+def test_a_failed_save_leaves_what_others_wrote(copy: Copy, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(cli, "ROOT", copy.root)
+    needs = copy.root / "ontology/data/dragon/needs.jsonld"
+
+    def fails(check_only: bool) -> int:
+        needs.write_text(needs.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        return 1
+
+    monkeypatch.setattr(cli, "build", fails)
+    assert cli.apply(changes(copy, ("TheDiet", "rawIsWorth", 1.1))) == 1
+    said = capsys.readouterr().err
+    assert needs.read_text(encoding="utf-8").endswith("\n\n") and "was changed meanwhile" in said and "nothing was changed" not in said
 
 
 def test_a_build_that_fails_puts_the_numbers_back(copy: Copy, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,10 +185,31 @@ def test_the_panel_has_every_number_that_counts_at_once() -> None:
     assert "Flock_Meadow" not in text and "Scenery_" not in text
 
 
+def test_the_panel_knows_the_rules_between_numbers() -> None:
+    """All of those in the shapes, also inside of parts, with the words of the shape."""
+    o = real()
+    flock = next(iter(o.all("SheepLife")))
+    listed = list(knobs.rules_between(o, flock))
+    assert ("fleeMetres", "noticeMetres", False) in [rule[:3] for rule in listed]
+    assert ("climbSlope", "climbSlopeAtMost", True) in [rule[:3] for rule in listed]
+    assert all("Sheep walk slower than they trot" in rule[3] for rule in listed)
+    text = knobs.knobs(o)
+    shown = [entry for entry in o.entries.values() if f'entry: "{entry.name}"' in text]
+    wanted = sum(len(list(knobs.rules_between(o, entry))) for entry in shown)
+    assert text.count("Between {") == wanted > 30
+
+
+def test_the_panel_groups_numbers_by_their_file() -> None:
+    o = real()
+    assert knobs.topic(o, o.entry("TheFireBreath")) == "Dragon, fire" and knobs.topic(o, o.entry("TheSheepLife")) == "Sheep"
+
+
 def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:
     program = tmp_path / "client.exe"
     program.write_bytes(b"\0game\0Messages travel through\0")
     assert "tool for developers" in release.program_problems(program)[0]
+    program.write_bytes(b"\0game\0crates/egui/src/context.rs\0")
+    assert "egui" in release.program_problems(program)[0]
     program.write_bytes(b"\0game\0")
     assert release.program_problems(program) == []
     assert "there is no" in release.program_problems(tmp_path / "nothing")[0]
@@ -125,9 +218,18 @@ def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:
 def test_the_marks_of_developer_tools_are_in_their_files() -> None:
     """Or the release check would look for words that no build has."""
     folder = ROOT / "crates/client/src"
-    files = [folder / "developer.rs", folder / "developer/tune.rs", folder / "link.rs"]
+    files = [folder / "developer.rs", *(folder / "developer").glob("*.rs")]
     text = b"".join(path.read_bytes() for path in files)
     assert all(mark in text for mark in release.MARKS)
+
+
+def test_no_other_file_has_a_mark_of_developer_tools() -> None:
+    """Or the release check would refuse every build. A comment never gets into a program."""
+    for source in sources(ROOT, "crates"):
+        if "/src/" not in source.path or source.path.startswith((*DEVELOPER_FILES, "crates/render/src/overlay.rs")):
+            continue
+        said = "".join(" " if comment.strip() else letter for letter, comment in zip(source.text, source.comments, strict=True))
+        assert [mark for mark in release.MARKS if mark.decode() in said] == [], source.path
 
 
 def test_a_release_of_something_that_nobody_has_is_refused(tmp_path: Path) -> None:

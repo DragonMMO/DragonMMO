@@ -20,7 +20,7 @@ cp -r assets/data assets/fonts assets/packs.ron "$game/assets/"
 cp LICENSE "$game/licences/DragonMMO.txt"
 cp assets/fonts/Rubik-OFL.txt "$game/licences/Rubik.txt"
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$game/licences/Rust.html"
-(cd crates/client && cargo about generate --locked --fail -c ../../download/about.toml ../../download/about.hbs -o "$game/licences/libraries.html")
+(cd crates/client && cargo about generate --locked --no-default-features --fail -c ../../download/about.toml ../../download/about.hbs -o "$game/licences/libraries.html")
 
 { cat download/README.txt; echo; git log -1 --format='Version of %cd, %h' --date=format:'%d %B %Y'; } | sed 's/\r*$/\r/' > "$game/README.txt"
 (cd "$out" && "${SYSTEMROOT:?This makes the download for Windows, on Windows}/System32/tar.exe" -a -cf DragonMMO-windows.zip DragonMMO)

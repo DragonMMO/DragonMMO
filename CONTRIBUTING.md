@@ -100,9 +100,9 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 | Key | What it does |
 |---|---|
 | Nothing | New numbers count as soon as `dragon-ontology build` has written them. While `dragon-ontology watch` runs, that is each time you save a file in `ontology` |
-| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
-| F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
-| F3 | Numbers: time for each pass, simulation tick, position, speed |
+| F5 | Reads shaders and all numbers again while the game runs, and forgets what you changed with F8 and didn't save. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
+| F8 | Shows or hides the tools: a bar with menus for everything below, and panels that can stay open while you play. A click on the world takes the mouse, and Esc gives it back. *Tune* changes numbers while the game runs, with a search, their ranges and what they mean. It saves them to the ontology with the same check as `dragon-ontology apply`, or only exports `tuned.json` |
+| F3 | Timings: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
 | F7 | Switches between key poses and trained reflexes |
 | N | Makes your dragon [look](docs/11-looks.md) like another one |

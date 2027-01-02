@@ -9,6 +9,8 @@ use glam::Vec3;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
+#[cfg(feature = "developer")]
+use crate::tuning::ToolMenu;
 use crate::tuning::{Ability, AbilityName, Action, ClientDefinitions, HelpLine, HotbarFeel, HotbarSlot, Key, KeyBinding};
 
 /// Whether this build has what only developers need. See the feature `developer` in Cargo.toml.
@@ -35,8 +37,18 @@ macro_rules! buttons {
 fn button(key: Key) -> Button {
     buttons!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyL KeyM KeyN KeyO KeyP KeyQ KeyR KeyS KeyT KeyV KeyW
         Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 F1 F2 F3 F4 F5 F6 F7 F8 F9 F11
-        Space ControlLeft ShiftLeft AltLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight
-        ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Backspace Enter)
+        Space ControlLeft ShiftLeft AltLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight)
+}
+
+/// What is written on a key, for a menu: KeyT is T, and F5 is F5.
+#[cfg(feature = "developer")]
+#[allow(dead_code)]
+pub fn written_on(key: Key) -> String {
+    match key {
+        Key::BracketLeft => "[".into(),
+        Key::BracketRight => "]".into(),
+        _ => format!("{key:?}").trim_start_matches("Key").trim_start_matches("Digit").into(),
+    }
 }
 
 /// What all keys of this build do.
@@ -59,6 +71,13 @@ impl Keys {
     /// Everything that a key does, but for the hotbar.
     pub fn of(&self, pressed: Button) -> impl Iterator<Item = Action> {
         self.bindings.iter().filter(move |one| one.keys.iter().any(|key| button(*key) == pressed)).map(|one| one.does)
+    }
+
+    /// What is in a menu of the tools for developers, in its order.
+    #[cfg(feature = "developer")]
+    #[allow(dead_code)]
+    pub fn menu(&self, menu: ToolMenu) -> impl Iterator<Item = &KeyBinding> {
+        self.bindings.iter().filter(move |one| one.in_menu == Some(menu))
     }
 
     /// The slot of a key.

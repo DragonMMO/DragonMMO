@@ -10,7 +10,7 @@ publish.workspace = true
 [features]
 default = ["developer"]
 # Keys, orders and panels that only developers need. A build for others goes without: --no-default-features
-developer = []
+developer = ["dep:egui", "dep:egui-winit", "dep:ron", "render/overlay"]
 
 [dependencies]
 defs.workspace = true
@@ -23,8 +23,11 @@ render.workspace = true
 rig.workspace = true
 sim.workspace = true
 world.workspace = true
+egui = { workspace = true, optional = true }
+egui-winit = { workspace = true, optional = true }
 glam.workspace = true
 rayon.workspace = true
+ron = { workspace = true, optional = true }
 serde.workspace = true
 winit = "0.30.13"
 claxon = "0.4.3"

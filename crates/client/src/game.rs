@@ -135,6 +135,7 @@ pub struct Game {
     /// The family at the lookout.
     family: Cast,
     /// Milliseconds that the last ticks took.
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub tick_time: f64,
 }
 

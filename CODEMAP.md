@@ -118,7 +118,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **HotbarFeel** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here. | the client |
 | **HotbarSlot** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 8 | A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet. | the client |
 | **Hunting** | both | [data/dragon/hunt.jsonld](ontology/data/dragon/hunt.jsonld) | 1 | Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size. | decide, choose, grab |
-| **KeyBinding** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 41 | What a key does. | the client |
+| **KeyBinding** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 35 | What a key does, or an entry in a menu of the tools for developers. | the client |
 | **KeyPose** | server | [data/dragon/poses.jsonld](ontology/data/dragon/poses.jsonld) | 13 | One key pose. There is one for each name, in the order of the names. | code that reads `key_poses` |
 | **KnownLook** | both | [data/dragon/styles.jsonld](ontology/data/dragon/styles.jsonld) | 1 | The look of a certain dragon. What it doesn't say is usual. | code that reads `known_looks` |
 | **LookoutDragon** | client | [data/lookout.jsonld](ontology/data/lookout.jsonld) | 5 | A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut. | code that reads `lookout_dragons` |
@@ -164,7 +164,9 @@ Side: **client**
 | [arrow.rs](crates/client/src/arrow.rs) | src | A small arrow that says where the opponent is: at the edge of the picture while that one is outside of it, and above it while it is far away. Close to it nobody needs one. |
 | [boot.rs](crates/client/src/boot.rs) | src | How the program begins, and how it says what went wrong. Most players start it with a double-click, and then its text is gone together with the program. |
 | [knobs.rs](crates/client/src/developer/knobs.rs) | src/developer | *Generated.* |
-| [tune.rs](crates/client/src/developer/tune.rs) | src/developer | The tune panel: changes numbers of the ontology while the game runs. F8 opens it. |
+| [overlay.rs](crates/client/src/developer/overlay.rs) | src/developer | The tools for developers: a bar with menus, and panels that can stay open while one plays. F8 shows or hides all of it. |
+| [save.rs](crates/client/src/developer/save.rs) | src/developer | Puts changed numbers into the ontology, by running the same `dragon-ontology apply` that one can run by hand. That checks everything first, and changes nothing if something is wrong. |
+| [tune.rs](crates/client/src/developer/tune.rs) | src/developer | The panels that change numbers of the ontology while the game runs: all numbers, what changed, and what to do when the data changed too. Which numbers there are, their ranges, what they mean and which has to be less than which comes from the ontology, through the generated `knobs.rs`. |
 | [developer.rs](crates/client/src/developer.rs) | src | What only builds for development can do: orders that change the world at once, other ways to move, and looking under the hood. Everything of this kind is in this file, and the feature `developer` brings it in. |
 | [duel.rs](crates/client/src/duel.rs) | src | What a player notices of a fight besides the two dragons: a small jolt when somebody bites it, and a few words that fade. The lines of the health are in [`crate::health`]. |
 | [eye.rs](crates/client/src/eye.rs) | src | The camera: behind the dragon, or free. |
@@ -305,6 +307,7 @@ Side: **client**
 | [lib.rs](crates/render/src/lib.rs) | src | Everything that touches the graphics card. Nothing else in the project knows about wgpu. |
 | [mosaic.rs](crates/render/src/mosaic.rs) | src | The land around the camera as textures. There is one sheet for each scale of the tiles, and each covers twice as many metres as the one before it with the same number of points. |
 | [nature.rs](crates/render/src/nature.rs) | src | Loads trees, rocks and plants into the big buffers that the card draws from. |
+| [overlay.rs](crates/render/src/overlay.rs) | src | Draws the tools for developers above everything else. The client lays them out with egui, and here that gets onto the card. |
 | [pace.rs](crates/render/src/pace.rs) | src | Keeps the frame rate steady: when the card needs too long, fewer pixels are drawn, and with them fewer triangles, because detail follows the pixels. |
 | [rings.rs](crates/render/src/rings.rs) | src | Rings that run over calm water from where something touches it, such as the lips of a dragon that drinks or the nose of a trout. |
 | [shader.rs](crates/render/src/shader.rs) | src | Loads shaders and builds pipelines. The layout of a pass is read from its shader, so bindings are written down once. |

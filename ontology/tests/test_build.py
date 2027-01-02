@@ -278,8 +278,12 @@ GAME = {
         "check_testing_stays_out",
     ),
     "help for a key in small letters and two words": Case(
-        lambda c: c.set("HelpLine_Tune", aboutKeys="page up", helpsDevelopers=None),
-        "tells everyone about pageup",
+        lambda c: (
+            c.set("KeyBinding_Louder", keys=["Equal"]),
+            c.set("KeyBinding_Older", keys=["NumpadAdd"]),
+            c.set("HelpLine_Overlay", aboutKeys="numpad add", helpsDevelopers=None),
+        ),
+        "tells everyone about numpadadd",
         "check_testing_stays_out",
     ),
     "orders under another name": Case(
@@ -372,6 +376,51 @@ GAME = {
         lambda c: c.set("KeyBinding_Use", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
     ),
     "an action without a key": Case(lambda c: c.remove("KeyBinding_Mute"), "nothing in the data has a key for Mute", "check_keys"),
+    "a key for everyone that is only in a menu": Case(
+        lambda c: c.set("KeyBinding_Quality", keys=None), "KeyBinding_Quality has no key, and only a tool for developers", "check_keys"
+    ),
+    "a tool that is in no menu": Case(
+        lambda c: c.set("KeyBinding_Reload", inMenu=None, menuLabel=None), "KeyBinding_Reload is a tool for developers, so", "check_keys"
+    ),
+    "menus that nobody can open": Case(
+        lambda c: c.set("KeyBinding_Overlay", keys=None, inMenu="Tools", menuLabel="Hide"), "nobody could get to the menus", "check_keys"
+    ),
+    "a thing for players that only developers get": Case(
+        lambda c: c.set("KeyBinding_Quality", forDevelopers=True), "KeyBinding_Quality keeps Quality from players", "check_keys"
+    ),
+    "an entry of a menu without a name": Case(
+        lambda c: c.set("KeyBinding_Tune", menuLabel=None), "KeyBinding_Tune needs both inMenu and menuLabel", "check_keys"
+    ),
+    "the overlay in every build of the client": Case(
+        lambda c: c.edit("crates/client/Cargo.toml", "egui = { workspace = true, optional = true }", "egui.workspace = true"),
+        "crates/client/Cargo.toml always needs egui",
+        "check_the_overlay_stays_out",
+    ),
+    "the overlay in every build of the renderer": Case(
+        lambda c: c.edit("crates/render/Cargo.toml", "[features]", '[features]\ndefault = ["overlay"]'),
+        "crates/render/Cargo.toml brings in overlay with the feature `default`",
+        "check_the_overlay_stays_out",
+    ),
+    "the overlay by way of the client's own features": Case(
+        lambda c: c.edit("crates/client/Cargo.toml", 'default = ["developer"]', 'default = ["developer", "render/overlay"]'),
+        "crates/client/Cargo.toml brings in render/overlay with the feature `default`",
+        "check_the_overlay_stays_out",
+    ),
+    "a renderer that always has the overlay": Case(
+        lambda c: c.edit("crates/tools/Cargo.toml", "render.workspace = true", 'render = { workspace = true, features = ["overlay"] }'),
+        "crates/tools/Cargo.toml always has render with its overlay",
+        "check_the_overlay_stays_out",
+    ),
+    "a renderer with the overlay for the whole workspace": Case(
+        lambda c: c.append("Cargo.toml", '[workspace.dependencies]\nrender = { path = "crates/render", features = ["overlay"] }'),
+        "Cargo.toml gives everyone render with its overlay",
+        "check_the_overlay_stays_out",
+    ),
+    "the overlay in a file for everyone": Case(
+        lambda c: c.append("crates/client/src/eye.rs", "use egui::Context;"),
+        "crates/client/src/eye.rs names egui",
+        "check_the_overlay_stays_out",
+    ),
     "a key for testing that everyone gets": Case(
         lambda c: c.set("KeyBinding_Older", forDevelopers=None),
         "KeyBinding_Older does Older, so it needs forDevelopers",

@@ -99,9 +99,8 @@ struct Playing {
     /// Whether it had a sheep in its claws or jaws then.
     carries: bool,
     help: bool,
-    numbers: bool,
     #[cfg(feature = "developer")]
-    panel: developer::tune::Panel,
+    overlay: developer::overlay::Overlay,
     #[cfg(feature = "developer")]
     fresh: developer::Fresh,
     waits: bool,
@@ -109,6 +108,7 @@ struct Playing {
     note: Option<(String, Instant)>,
     last: Instant,
     /// Seconds of a frame, averaged.
+    #[cfg(feature = "developer")]
     pace: f64,
 }
 
@@ -126,6 +126,10 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(playing) = &mut self.playing else { return };
+        #[cfg(feature = "developer")]
+        if playing.tools_take(&event) {
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => playing.renderer.resize([size.width, size.height]),
@@ -160,9 +164,8 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(key) = event.physical_key else { return };
                 let down = event.state == ElementState::Pressed;
                 playing.held.set(key, down);
-                if event.repeat {
-                    playing.repeat(key);
-                } else if !playing.slot(Button::Key(key), down) {
+                // A key that stays down only counts once.
+                if !event.repeat && !playing.slot(Button::Key(key), down) {
                     playing.press(key, down);
                 }
             }
@@ -198,7 +201,6 @@ impl Playing {
         let out = game.scene.island.info.cave.out;
         let keys = Arc::new(Keys::new(&game.defs));
         Ok(Self {
-            window,
             renderer,
             audio,
             eye: Eye::new(game.defs.camera_feel, game.numbers.aiming, out.x.atan2(-out.z)),
@@ -220,15 +222,16 @@ impl Playing {
             flies: false,
             carries: false,
             help: false,
-            numbers: false,
             #[cfg(feature = "developer")]
-            panel: developer::tune::Panel::new(&game.numbers, &game.defs),
+            overlay: developer::overlay::Overlay::new(&window, &game)?,
             #[cfg(feature = "developer")]
             fresh: developer::Fresh::new(assets),
             waits: true,
             note: None,
             last: Instant::now(),
+            #[cfg(feature = "developer")]
             pace: 1.0 / 60.0,
+            window,
             game,
         })
     }
@@ -246,6 +249,10 @@ impl Playing {
         self.window.set_cursor_visible(!on);
         self.cursor = None;
         self.looking = on;
+        #[cfg(feature = "developer")]
+        if on {
+            self.overlay.leave(&self.window);
+        }
     }
 
     fn say(&mut self, note: impl Into<String>) {
@@ -313,18 +320,6 @@ impl Playing {
                 self.develop(action);
             }
         }
-    }
-
-    /// A key that stays down only counts again in the tune panel.
-    fn repeat(&mut self, key: KeyCode) {
-        #[cfg(feature = "developer")]
-        for action in self.keys.clone().of(Button::Key(key)) {
-            if matches!(action, Action::TuneLess | Action::TuneMore | Action::TuneUp | Action::TuneDown) {
-                self.turn_knob(action);
-            }
-        }
-        #[cfg(not(feature = "developer"))]
-        let _ = key;
     }
 
     fn act(&mut self, action: Action) {
@@ -397,9 +392,8 @@ impl Playing {
         let now = Instant::now();
         let seconds = now.duration_since(self.last).as_secs_f64();
         self.last = now;
-        self.pace += (seconds - self.pace) * 0.05;
         #[cfg(feature = "developer")]
-        self.take_new_numbers();
+        self.follow_tools(seconds);
 
         let wish = self.held.wish();
         let fast = self.held.fast();
@@ -486,16 +480,11 @@ impl Playing {
         self.hotbar.draw([width, height], states.as_ref(), self.cursor);
         let arrow = self.arrow.draw([width, height]);
         signs.extend(self.hotbar.signs.drain(..).chain(arrow.0));
-        #[cfg_attr(not(feature = "developer"), allow(unused_mut))]
-        let mut tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
+        let tiles = [&self.hotbar.tiles[..], &arrow.1].concat();
         text.append(&mut self.hotbar.lines);
-        text.extend(self.text(&shown));
+        text.extend(self.text());
         #[cfg(feature = "developer")]
-        if self.panel.open {
-            let (plates, lines) = self.panel.draw(&self.game.numbers, &self.game.defs, [width, height]);
-            tiles.extend(plates);
-            text.extend(lines);
-        }
+        self.show_tools(&shown);
         self.renderer.rings(&self.game.rings);
         self.renderer.dust(&self.game.dust);
         self.renderer.wounds(self.game.wounds(&shown, &dragons));
@@ -520,45 +509,27 @@ impl Playing {
         self.renderer.draw_with_tiles(&frame, &tiles);
     }
 
-    fn text(&self, shown: &protocol::Snapshot) -> Vec<Line> {
+    fn text(&self) -> Vec<Line> {
         const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
-        const GREEN: [f32; 4] = [0.65, 1.0, 0.7, 0.95];
         let least = self.window.scale_factor() as f32 * 13.0;
         let size = (self.window.inner_size().height as f32 / 68.0).max(least).round();
         let mut lines = Vec::new();
+        // The tools for developers have a bar there, and say by themselves what there is to tell.
+        #[cfg(feature = "developer")]
+        let (top, tells) = (self.overlay.bar(), !self.overlay.on);
+        #[cfg(not(feature = "developer"))]
+        let (top, tells) = (0.0, true);
         let mut row = 0.0;
         let mut add = |text: String, color: [f32; 4]| {
-            lines.push(Line { at: [size, size * (0.8 + row * 1.3)], size, color, middle: false, moves: false, text });
+            lines.push(Line { at: [size, top + size * (0.8 + row * 1.3)], size, color, middle: false, moves: false, text });
             row += 1.0;
         };
         if let Some((note, until)) = &self.note
             && *until > Instant::now()
+            && tells
         {
             for line in note.lines().take(20) {
                 add(line.into(), [1.0, 0.85, 0.4, 1.0]);
-            }
-        }
-        if self.numbers {
-            add(format!("{:.0} fps, {:.1} ms", 1.0 / self.pace, self.pace * 1000.0), WHITE);
-            let times = self.renderer.times();
-            add(format!("{:.2} ms on the card, {:?}", times.iter().map(|time| time.1).sum::<f32>(), self.quality), WHITE);
-            for (name, time) in times {
-                add(format!("{time:\u{2007}>5.2}  {name}"), GREEN);
-            }
-            add(format!("{:\u{2007}>5.2}  simulation tick", self.game.tick_time), GREEN);
-            add(format!("{:02}:{:02}", shown.hour as u32, (shown.hour.fract() * 60.0) as u32), WHITE);
-            add(self.audio.status(), WHITE);
-            if let Some(dragon) = self.game.me(shown) {
-                let p = dragon.pose.position;
-                add(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z), WHITE);
-                add(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y), WHITE);
-                let [stamina, fire, fed, water] = [dragon.reserve, dragon.fuel, dragon.fed, dragon.water].map(|share| share * 100.0);
-                add(format!("stamina {stamina:.0}%, fire {fire:.0}%, food {fed:.0}%, water {water:.0}%"), WHITE);
-                if let Some(foe) = Duel::foe(Some(dragon), shown) {
-                    let far = foe.pose.position.distance(p);
-                    let [own, other] = [dragon, foe].map(|dragon| dragon.fight.life * 100.0);
-                    add(format!("life {own:.0}%, opponent {other:.0}%, {far:.0} m away"), WHITE);
-                }
             }
         }
         if self.help {

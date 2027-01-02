@@ -13,9 +13,11 @@ dragon:KeyBindingShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:does ; sh:datatype dragon:Action ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:keys ; sh:datatype dragon:Key ; sh:minCount 1 ] ;
+    sh:property [ sh:path dragon:keys ; sh:datatype dragon:Key ] ;
     sh:property [ sh:path dragon:situation ; sh:datatype dragon:Situation ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:forDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:forDevelopers ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:inMenu ; sh:datatype dragon:ToolMenu ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:menuLabel ; sh:datatype xsd:string ; sh:maxCount 1 ] .
 
 dragon:HelpLineShape a sh:NodeShape ;
     sh:targetClass dragon:HelpLine ;
