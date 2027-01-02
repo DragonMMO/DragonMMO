@@ -57,14 +57,14 @@ def test_nothing_else_in_the_data_changes(copy: Copy) -> None:
 def test_the_function_asks_for_what_the_entry_says(copy: Copy) -> None:
     text = put(
         copy,
-        wanted(reads=["Body", "Clock", "Breed", "Id"], writes=["Needs", "Meals"], uses=["Diet", "Habitat"], removes=["AnimalEntity"]),
+        wanted(reads=["Body", "Clock", "Breed", "Id"], writes=["Needs", "Deeds"], uses=["Diet", "Habitat"], removes=["AnimalEntity"]),
     )
     flat = " ".join(text.split())
     for said in (
         "diet: Res<Diet>",
         "habitat: Res<Every<Habitat>>",
         "clock: Res<Clock>",
-        "mut meals: ResMut<Meals>",
+        "mut deeds: ResMut<Deeds>",
         "mut removes: Remover<AnimalEntity>",
         "mut all_dragon: Query<(&Body, &Id, &mut Needs)>",
         "all_animal: Query<&Breed>",

@@ -19,6 +19,7 @@ def test_crates_are_where_they_are_needed() -> None:
         "packs": "client",
         "render": "client",
         "rig": "client",
+        "deeds": "server",
         "sim": "server",
         "core": "both",
         "defs": "both",

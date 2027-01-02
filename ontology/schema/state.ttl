@@ -59,7 +59,10 @@ dragon:MapPoint a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec2" ;
 dragon:MapPoints a dragon:RustType ; dragon:rustPath "Vec<dragon_core::glam::DVec2>" ; rdfs:comment "Places on the map, in an order." .
 dragon:PastureList a dragon:RustType ; dragon:rustPath "Vec<crate::pasture::Pasture>" ; rdfs:comment "Pastures, each with how large its herd is when it is complete." .
 dragon:HomeList a dragon:RustType ; dragon:rustPath "Vec<crate::fish::Home>" ; rdfs:comment "Places in the water, each with how far its shoal goes from there." .
-dragon:MealList a dragon:RustType ; dragon:rustPath "Vec<crate::needs::Meal>" ; rdfs:comment "Meals, each with the dragon that swallowed it." .
+dragon:DeedList a dragon:RustType ; dragon:rustPath "Vec<deeds::Deed>" ; dragon:bytesFollow dragon:DeedName ;
+    dragon:because "Whoever asks for deeds can be tested without an ECS." ;
+    rdfs:comment "Deeds, each with who did it, to whom, where and how much." .
+dragon:BeforeList a dragon:RustType ; dragon:rustPath "crate::deeds::Before" ; rdfs:comment "How dragons and animals were." .
 
 dragon:MaybeWay a dragon:RustType ; dragon:rustPath "Option<dragon_core::glam::Vec3>" ; rdfs:comment "A direction, or nothing." .
 dragon:MaybePoint a dragon:RustType ; dragon:rustPath "Option<dragon_core::glam::DVec3>" ; rdfs:comment "A place in the world, or nothing." .
@@ -258,12 +261,15 @@ dragon:loose a owl:ObjectProperty ;
     rdfs:domain dragon:Handling ; rdfs:range dragon:MaybeLoose ;
     rdfs:comment "Who holds it, or how it falls and lies. Nothing while it stands." .
 dragon:Toasted a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:fields ( dragon:toasted ) ;
+    dragon:fields ( dragon:toasted dragon:toastedBy ) ;
     rdfs:comment "What fire did to an animal." .
 dragon:toasted a owl:DatatypeProperty ;
     rdfs:domain dragon:Toasted ; rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "it is closer to well done, and then to burnt" ;
     rdfs:comment "Raw at 0, well done at 1, and burnt at twice that." .
+dragon:toastedBy a owl:ObjectProperty ;
+    rdfs:domain dragon:Toasted ; rdfs:range dragon:MaybeEntity ; dragon:rustName "by" ;
+    rdfs:comment "Whose fire it was last. Burning grass is nobody's." .
 
 dragon:Intent a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:beginsEmpty true ;
@@ -312,7 +318,7 @@ dragon:looksAgain a owl:DatatypeProperty ;
     rdfs:comment "How long until it looks for a place at the water again." .
 dragon:Fighter a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, claws, crashes, fireballs and fire hurt it." ;
-    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
+    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:harmedBy dragon:calm dragon:burnsFor dragon:scorches dragon:roars dragon:hoarse dragon:calls dragon:blow dragon:fightWish ) ;
     rdfs:comment "How a dragon is doing in a fight, and what it wants there." .
 dragon:bite a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
@@ -345,6 +351,9 @@ dragon:beaten a owl:DatatypeProperty ;
 dragon:foe a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybeEntity ;
     rdfs:comment "Whom it fights." .
+dragon:harmedBy a owl:ObjectProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybeEntity ;
+    rdfs:comment "Who hurt it last, until it is better again. If it gives up, that one has beaten it." .
 dragon:calm a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "it is closer to getting better" ;
@@ -357,10 +366,17 @@ dragon:scorches a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
     dragon:unit dragon:PerSecond ; dragon:moreMeans "burning hurts it more" ;
     rdfs:comment "How much of its health that takes in each second." .
+dragon:roars a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether its player wants it to roar in this tick." .
+dragon:hoarse a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "it takes longer until it can roar again" ;
+    rdfs:comment "How long it is until it can roar again." .
 dragon:calls a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "it roared more often" ;
-    rdfs:comment "How often it roared at somebody." .
+    rdfs:comment "How often it has roared." .
 dragon:blow a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybeBlow ;
     rdfs:comment "The last bite that it took." .
@@ -556,11 +572,19 @@ dragon:Reflexes a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWri
 dragon:Moves a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Moves" ;
     dragon:because "Flight wants the key poses by their names, and not as a list. It is made of KeyPose, Wingbeat, Youth, FlightFeel and Dodging." ;
     rdfs:comment "The key poses and the feel of flight. Only new numbers change it." .
-dragon:Meals a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+dragon:Deeds a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
     dragon:beginsEmpty true ;
-    dragon:fields ( dragon:eaten ) ;
-    dragon:writersBecause "One system puts meals in, and the next one takes all of them out." ;
-    rdfs:comment "What dragons swallowed in this tick. Empty between ticks, so no save has it." .
-dragon:eaten a owl:ObjectProperty ;
-    rdfs:domain dragon:Meals ; rdfs:range dragon:MealList ;
-    rdfs:comment "Each meal, and whose it was." .
+    dragon:fields ( dragon:doneNow ) ;
+    dragon:writersBecause "The first one that touches it empties it, those that know something which nobody can see afterwards add that, and the last one adds all the rest." ;
+    rdfs:comment "What dragons did in this tick. The only list of that, for whoever wants to know it. It stays until the next tick, for those that run before it is complete." .
+dragon:doneNow a owl:ObjectProperty ;
+    rdfs:domain dragon:Deeds ; rdfs:range dragon:DeedList ; dragon:rustName "now" ;
+    rdfs:comment "Each deed once, also if it was done to somebody, always in the same order." .
+dragon:Earlier a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:atFirst ) ;
+    rdfs:comment "How everybody was when this tick began, to see at its end who did what. Each tick makes it anew, so no save has it." .
+dragon:atFirst a owl:ObjectProperty ;
+    rdfs:domain dragon:Earlier ; rdfs:range dragon:BeforeList ; dragon:rustName "all" ;
+    rdfs:comment "All that somebody compares later." .

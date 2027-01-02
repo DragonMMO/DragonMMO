@@ -209,7 +209,7 @@ pub(crate) fn tossed(blast: &Blast, body: &Form, stand: &Stand, handling: &mut H
     if share <= 0.0 {
         return;
     }
-    toasted.toasted = (toasted.toasted + 1.3 * share).min(2.0);
+    (toasted.toasted, toasted.by) = ((toasted.toasted + 1.3 * share).min(2.0), Some(blast.by));
     if toasted.toasted <= 0.3 {
         return;
     }

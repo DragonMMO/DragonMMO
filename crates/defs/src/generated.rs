@@ -72,6 +72,8 @@ pub struct Definitions {
     /// begins: how many herds and shoals there are, how large each one is, and where they live. In another world that
     /// is different.
     pub regions: Vec<Region>,
+    /// How a dragon roars.
+    pub roaring: Roaring,
     /// How fire turns an animal into a better meal, and into a worse one.
     pub roasting: Roasting,
     /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
@@ -105,7 +107,54 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "52810597be9ba50f";
+pub const FINGERPRINT: &str = "2b62780fbbd0bf22";
+
+/// What a dragon can have done in a tick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum DeedName {
+    Lands,
+    TakesOff,
+    Splashes,
+    Crashes,
+    Roars,
+    Drinks,
+    Burns,
+    Catches,
+    LetsGo,
+    Eats,
+    Toasts,
+    Scares,
+    Bites,
+    Claws,
+    Blasts,
+    Kindles,
+    Grabs,
+    Beats,
+}
+
+#[allow(dead_code)]
+impl DeedName {
+    pub const ALL: [Self; 18] = [
+        Self::Lands,
+        Self::TakesOff,
+        Self::Splashes,
+        Self::Crashes,
+        Self::Roars,
+        Self::Drinks,
+        Self::Burns,
+        Self::Catches,
+        Self::LetsGo,
+        Self::Eats,
+        Self::Toasts,
+        Self::Scares,
+        Self::Bites,
+        Self::Claws,
+        Self::Blasts,
+        Self::Kindles,
+        Self::Grabs,
+        Self::Beats,
+    ];
+}
 
 /// The forms that a creature can have. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -1823,6 +1872,16 @@ pub struct Region {
     pub fish: Vec<FishHere>,
 }
 
+/// How a dragon roars.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Roaring {
+    /// From one roar to the next one. It has to be as long as the sound of it, or the next one would cut that off. With
+    /// more of it, one hears it less often.
+    pub roar_again_seconds: f32,
+}
+
 /// How fire turns an animal into a better meal, and into a worse one.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2582,6 +2641,7 @@ impl Definitions {
         world.insert_resource(self.opponent_mind);
         world.insert_resource(crate::Every(self.plants.clone()));
         world.insert_resource(crate::Every(self.regions.clone()));
+        world.insert_resource(self.roaring);
         world.insert_resource(self.roasting);
         world.insert_resource(crate::Every(self.scenery.clone()));
         world.insert_resource(self.stamina);

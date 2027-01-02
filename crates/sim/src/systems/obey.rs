@@ -59,6 +59,7 @@ fn follow(world: &mut World, order: &Order, own: Option<Entity>) {
         (Command::Swipe(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.swipe(*on)),
         (Command::Fireball(at), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.hurl(*at)),
         (Command::Snap(way), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.throw(*way)),
+        (Command::Roar, Some(own)) => change::<Fighter>(world, own, |fighter| fighter.roars = true),
         (Command::Duel(mass), Some(own)) => duel(world, own, *mass),
         (Command::Auto(on), Some(own)) => {
             let seed = world.get::<Id>(own).map_or(0, |id| id.0.0) + (world.resource::<Clock>().tick << 8);

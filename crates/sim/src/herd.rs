@@ -196,7 +196,7 @@ pub(crate) fn appear(
         Route { way: yaw, goal: position.xz(), trail: Vec::new(), tries: 0 },
         Luck { draws: 0 },
         Handling { loose: None },
-        Toasted { toasted: 0.0 },
+        Toasted { toasted: 0.0, by: None },
     ))
 }
 

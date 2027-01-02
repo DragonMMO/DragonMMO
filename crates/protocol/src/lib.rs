@@ -48,6 +48,8 @@ pub enum Command {
     Swipe(bool),
     /// Throws itself aside with one hard beat of its wings.
     Snap(Vec3),
+    /// Roars, so that all others hear it.
+    Roar,
     /// For testing only: calls an opponent of so many kilograms, or sends all of them away.
     Duel(Option<f32>),
     /// For testing only: whether a mind flies the dragon instead of the player.

@@ -12,7 +12,7 @@
 use std::sync::OnceLock;
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing};
+use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing, Roaring};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::anatomy::CHEST;
@@ -71,12 +71,15 @@ impl Fighter {
             tapped: false,
             swipe: false,
             swiped: false,
+            roars: false,
+            hoarse: 0.0,
             dodge: None,
             charges: false,
             throws_at: None,
             life: 1.0,
             beaten: false,
             foe: None,
+            harmed_by: None,
             calm: LONG_AGO,
             burns_for: 0.0,
             scorches: 0.0,
@@ -142,7 +145,7 @@ impl Fighter {
     /// Something hits a part of it at a place, from the position of the dragon.
     pub fn struck(&mut self, by: EntityId, part: Part, at: Vec3, harm: f32, scratch: Option<Scratch>) {
         self.hurt(harm);
-        self.foe = Some(by);
+        (self.foe, self.harmed_by) = (Some(by), Some(by));
         let count = self.blow.map_or(0, |old| old.count) + 1;
         self.blow = Some(Blow { count, by, part, at, harm, scratch });
     }
@@ -151,7 +154,7 @@ impl Fighter {
     pub fn kindled(&mut self, (fire, healing): (&FireHarm, &Healing), by: EntityId, from: f32, to: f32) {
         self.scorches = harm(healing, fire.burning_damage, from, to);
         self.burns_for = if self.beaten { 0.0 } else { fire.burning_seconds };
-        self.foe = Some(by);
+        (self.foe, self.harmed_by) = (Some(by), Some(by));
     }
 
     pub fn hurt(&mut self, harm: f32) {
@@ -162,6 +165,15 @@ impl Fighter {
         self.life -= harm;
         if self.life <= 0.0 {
             (self.life, self.beaten, self.burns_for) = (0.0, true, 0.0);
+        }
+    }
+
+    /// Roars if its player wants that, and has the breath for it.
+    pub fn speaks(&mut self, rules: &Roaring) {
+        self.hoarse = (self.hoarse - TICK as f32).max(0.0);
+        if std::mem::take(&mut self.roars) && self.hoarse == 0.0 {
+            self.hoarse = rules.roar_again_seconds;
+            self.calls += 1;
         }
     }
 
@@ -178,6 +190,7 @@ impl Fighter {
             self.life += rules.rises_with / rules.rests_seconds * dt;
             self.beaten = self.life < rules.rises_with;
         } else if self.calm > rules.heals_after_seconds {
+            self.harmed_by = None;
             self.life = (self.life + dt / rules.heals_seconds).min(1.0);
         }
     }

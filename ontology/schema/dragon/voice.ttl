@@ -1,0 +1,19 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What a dragon can say.
+
+dragon:Roaring a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheRoaring" ;
+    dragon:single true ;
+    dragon:fields ( dragon:roarAgainSeconds ) ;
+    rdfs:comment "How a dragon roars." .
+
+dragon:roarAgainSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Roaring ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "one hears it less often" ;
+    rdfs:comment "From one roar to the next one. It has to be as long as the sound of it, or the next one would cut that off." .

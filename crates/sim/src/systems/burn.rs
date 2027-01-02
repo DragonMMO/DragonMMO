@@ -4,14 +4,14 @@ use bevy_ecs::prelude::*;
 use defs::{FireSpread, Fireball};
 use dragon_core::glam::DVec3;
 use dragon_core::{EntityId, TICK_RATE};
-use world::burns::{Lit, Square};
+use world::burns::{Lit, SQUARE, Square};
 use world::here::Here;
 use world::trunks::Crown;
 
 use crate::body::Body;
 use crate::breath::{Drop, Jet};
 use crate::burn::{again, lights, reaches};
-use crate::components::{Burning, Clock, Fireballs};
+use crate::components::{Burning, Clock, Deeds, Fireballs};
 use crate::together::together;
 use crate::{Id, Land, oil};
 
@@ -25,7 +25,7 @@ struct Touch {
 pub(crate) fn run(
     (land, spread, ball, clock): (Res<Land>, Res<FireSpread>, Res<Fireball>, Res<Clock>),
     fireballs: Res<Fireballs>,
-    mut burning: ResMut<Burning>,
+    (mut burning, mut deeds): (ResMut<Burning>, ResMut<Deeds>),
     all: Query<(&Id, &Body, &Jet)>,
 ) {
     let tick = clock.tick;
@@ -63,14 +63,21 @@ pub(crate) fn run(
         let turn = drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(turns));
         turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).filter_map(|drop| look(&here, who, drop)).collect()
     };
-    for Touch { at, squares, around } in together(&dragons, 4, |(id, size, drops)| touches((*id, *size), drops)).into_iter().flatten() {
-        for (square, heat) in squares {
-            burning.light(&land, &spread, square, heat, false, tick);
+    let touched = together(&dragons, 4, |(id, size, drops)| touches((*id, *size), drops));
+    for ((id, ..), touches) in dragons.iter().zip(touched) {
+        for Touch { at, squares, around } in touches {
+            let before = burning.lit.land.len();
+            for (square, heat) in squares {
+                burning.light(&land, &spread, square, heat, false, tick);
+            }
+            deeds.burned(*id, at, SQUARE * SQUARE * (burning.lit.land.len() - before) as f32);
+            burning.warm(&land, &spread, &around, at, turns as f32 / TICK_RATE as f32, tick);
         }
-        burning.warm(&land, &spread, &around, at, turns as f32 / TICK_RATE as f32, tick);
     }
     for blast in &fireballs.blasts {
+        let before = burning.lit.land.len();
         burning.blast(&land, &spread, blast, oil::reach(blast.oil, ball.heat_kindles), tick);
+        deeds.burned(blast.by, blast.at, SQUARE * SQUARE * (burning.lit.land.len() - before) as f32);
     }
     burning.burns.cool(tick);
 }

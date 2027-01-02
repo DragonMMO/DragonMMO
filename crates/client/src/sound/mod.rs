@@ -13,6 +13,7 @@ mod output;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use defs::Roaring;
 use dragon_core::{EntityId, PlayerId, lerp};
 use glam::{DVec3, Vec2, Vec3};
 use protocol::{Blast, Dragon, Snapshot};
@@ -215,6 +216,8 @@ impl Mix {
 pub struct Sounds {
     /// How hard a dragon has to breathe for fire to come out.
     opens_at: f32,
+    /// Seconds until a dragon that roared can roar again.
+    again: f64,
     trunks: Arc<Trunks>,
     tracks: HashMap<EntityId, Track>,
     events: Events,
@@ -228,20 +231,21 @@ pub struct Sounds {
 }
 
 impl Sounds {
-    pub fn new(trunks: Arc<Trunks>, voices: Arc<Voices>, opens_at: f32) -> Self {
+    pub fn new(trunks: Arc<Trunks>, voices: Arc<Voices>, opens_at: f32, roaring: &Roaring) -> Self {
         let (herd, shoal) = (animals::Herd::default(), fish::Shoal::default());
         let (tracks, events) = (HashMap::new(), Events::new(voices));
-        Self { trunks, opens_at, tracks, events, herd, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
+        let again = roaring.roar_again_seconds.into();
+        Self { trunks, opens_at, again, tracks, events, herd, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
     }
 
     pub fn voices(&self) -> &Arc<Voices> {
         &self.events.voices
     }
 
-    /// Goes on with another number.
+    /// Goes on with other numbers.
     #[cfg_attr(not(feature = "developer"), allow(dead_code))]
-    pub fn tune(&mut self, opens_at: f32) {
-        self.opens_at = opens_at;
+    pub fn tune(&mut self, opens_at: f32, roaring: &Roaring) {
+        (self.opens_at, self.again) = (opens_at, roaring.roar_again_seconds.into());
     }
 
     pub fn ui(&mut self, cue: Cue) {
@@ -286,19 +290,19 @@ impl Sounds {
             }
             let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(old));
             track.meal(&mut self.events, old, dragon, now);
-            track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, now.time);
+            track.tick(&mut self.events, (self.opens_at, self.again), island, &self.trunks, old, dragon, now.time);
         }
         self.balls(before, now, me);
     }
 
     pub fn call(&mut self, dragon: &Dragon, time: f64) {
         let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(dragon));
-        track.call(&mut self.events, dragon, time);
+        track.call(&mut self.events, dragon, time, self.again);
     }
 
     /// How ready a dragon is to call again, from 0 to 1.
     pub fn voice(&self, id: EntityId, time: f64) -> f32 {
-        self.tracks.get(&id).map_or(1.0, |track| track.voice(time))
+        self.tracks.get(&id).map_or(1.0, |track| track.voice(time, self.again))
     }
 
     pub fn mouth(&self, id: EntityId, time: f64) -> f32 {
