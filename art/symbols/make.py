@@ -144,6 +144,17 @@ def deer():
     return [solid(face), *half, *other]
 
 
+def goat():
+    """Its head from the front too, with a narrow face, long horns that go up and back, and a beard."""
+    face = path("M 50 84 C 44 84 41 80 40 74 C 39 64 35 58 35 50 C 35 43 41 40 50 40 C 59 40 65 43 65 50 C 65 58 61 64 60 74 C 59 80 56 84 50 84")
+    beard = path("M 44 84 Q 50 87 56 84 Q 55 94 50 100 Q 45 94 44 84")
+    ear = path("M 36 51 C 29 58 19 60 10 54 C 17 47 27 44 36 45")
+    horn = stroke([(44, 43), (38, 30), (30, 18), (19, 9), (7, 7)], (12, 3))
+    mirror = lambda cmds: solid([(c, *(100 - v if i % 2 == 0 else v for i, v in enumerate(a))) for c, *a in cmds])
+    half = [solid(ear), horn]
+    return [solid(face), solid(beard), *half, *map(mirror, half)]
+
+
 SYMBOLS = [
     ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
     ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
@@ -172,7 +183,7 @@ SYMBOLS = [
 
 
 # A herd shows what it is. These go into the files of the creatures, `ontology/data/creatures`, and one without any has a dot.
-CREATURES = {"sheep": sheep(), "deer": deer()}
+CREATURES = {"sheep": sheep(), "deer": deer(), "goat": goat()}
 
 
 def written(pieces):

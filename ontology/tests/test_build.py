@@ -247,6 +247,11 @@ GAME = {
         "walks faster than it runs as Young",
         "check_creatures",
     ),
+    "a creature that can't climb where it lives": Case(
+        lambda c: c.set("Creature_Sheep", habitat="dragon:Habitat_Crags"),
+        "likes ground of up to 44 degrees, but climbs only 37",
+        "check_creatures",
+    ),
     "a hunt that flickers": Case(lambda c: c.set("TheHunting", seesWithin=0.8), "A hunt must not end where it could begin"),
     "a wind that moves dragons": Case(
         lambda c: c.set("System_Fly", uses=["dragon:Diet", "dragon:Weather"]),

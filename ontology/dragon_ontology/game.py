@@ -76,7 +76,7 @@ def check_creature_numbers(o: Ontology) -> list[str]:
 
 
 def check_creatures(o: Ontology) -> list[str]:
-    """Each creature has a name and a file of its own, called like it, no form twice, and none that walks faster than it runs."""
+    """Each creature has a file called like it and no form twice, runs faster than it walks, and climbs the ground that it likes."""
     problems, names = [], {}
     for entry in o.all("Creature"):
         name, file = entry["creatureName"], o.files[entry.name]
@@ -93,6 +93,9 @@ def check_creatures(o: Ontology) -> list[str]:
             for form in entry["forms"]
             if moves["walkSpeed"] * form["walksFaster"] >= moves["runSpeed"] * form["runsFaster"]
         ]
+        likes, climbs = o.entries[entry["habitat"]]["steepestSlope"], math.degrees(math.atan(moves["climbSlope"]))
+        if likes > climbs:
+            problems.append(f"{o.at(entry.name)} likes ground of up to {likes:g} degrees, but climbs only {climbs:.0f}")
     return problems
 
 

@@ -225,6 +225,27 @@ fn deer_are_caught_like_sheep_and_fill_more() {
     });
 }
 
+/// Three of the places where luck puts them on the mountain, which are as steep as any.
+#[test]
+fn goats_on_their_slopes_are_caught_from_the_air() {
+    each(|mass| {
+        let caught = |at: &[f64; 2]| {
+            let herd = Herd { creature: "goat", at: *at, roam_metres: 45.0, males: 1, females: 6, young: 3 };
+            let mut play = Play::with(mass, 150.0, 90.0, |_| vec![herd]);
+            play.steer.ahead = 1.0;
+            play.watch();
+            play.step(Some(Command::Hunt(true)));
+            while play.held().is_none() && play.seconds < 60.0 {
+                play.step(None);
+            }
+            play.held().is_some()
+        };
+        let count = [[-88.0, -237.0], [100.0, -1904.0], [-952.0, -1381.0]].iter().filter(|at| caught(at)).count();
+        println!("{mass:.0} kg: {count} of 3");
+        assert!(count >= 2);
+    });
+}
+
 #[test]
 fn whoever_lets_go_of_the_key_carries_it_and_eats_later() {
     each(|mass| {

@@ -42,7 +42,10 @@ pub(crate) fn run(
                 seed: seed.begins_with,
             };
             let taken: Vec<(DVec2, f64)> = dragons().map(|at| (at, sees)).collect();
-            let Some(at) = ground.find(&pastures.grazed[number as usize], &pastures.grazed, &taken, clock.tick) else { continue };
+            // Only a few places each time, because a tick may have to wait for the land there.
+            let tries = (wild.return_tries, clock.tick);
+            let found = ground.find(&pastures.grazed[number as usize], &pastures.grazed, &taken, tries);
+            let Some((_, at)) = found.filter(|(good, _)| *good >= wild.good_ground) else { continue };
             pastures.grazed[number as usize].at = at;
         }
         let at = pastures.grazed[number as usize].at;

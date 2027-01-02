@@ -9,7 +9,7 @@ use dragon_core::{TICK, lerp, smoothstep};
 use protocol::animal::{Doing, turn};
 
 use crate::components::{Breed, Clock, Handling, Mood, Pastures, Route, Stand};
-use crate::herd::{Mate, NEXT, ahead, free, heading, home, step, straight};
+use crate::herd::{Company, Herds, NEXT, ahead, free, heading, home, step, straight};
 use crate::{Id, Land};
 
 pub(crate) fn run(
@@ -18,15 +18,18 @@ pub(crate) fn run(
     (creatures, regions, pastures): (Res<Every<Creature>>, Res<Every<Region>>, Res<Pastures>),
     mut all: Query<(&Id, &Breed, &mut Stand, &mut Mood, &mut Route, &Handling)>,
 ) {
-    let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, handling)| (id, is, stand, mood, handling)));
-    for (id, is, mut stand, mut mood, mut route, _) in all.iter_mut().filter(|(.., handling)| handling.loose.is_none()) {
+    let herds = Herds::new(all.iter().map(|(id, is, stand, mood, _, handling)| (id, is, stand, mood, handling)));
+    all.par_iter_mut().for_each(|(id, is, mut stand, mut mood, mut route, handling)| {
+        if handling.loose.is_some() {
+            return;
+        }
         let looks = (clock.tick + id.0.0).is_multiple_of(wild.look_ticks.into());
-        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.herd == is.herd && mate.id != id.0).collect();
+        let mates = herds.around(id.0, is.herd);
         let home = home(&pastures, &regions, is, stand.position.xz());
         let life = is.life(&creatures, &lives);
         remember(&land, (&wild, life), &stand, &mut mood, &mut route, home, looks);
-        go(&land, life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, &mates, looks);
-    }
+        go(&land, life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, mates, looks);
+    });
 }
 
 /// One tick on its way. `looks` says whether it looks for a way now.
@@ -39,7 +42,7 @@ fn go(
     mood: &mut Mood,
     route: &mut Route,
     home: (DVec2, f64),
-    mates: &[&Mate],
+    mates: Company,
     looks: bool,
 ) {
     let dt = TICK as f32;
@@ -92,7 +95,7 @@ fn go(
 
     // Whoever is too close pushes.
     let mut push = DVec2::ZERO;
-    for mate in mates {
+    for mate in mates.iter() {
         let off = here - mate.at;
         let apart = off.length();
         // fixed: from the same place there is no way apart
@@ -175,7 +178,7 @@ fn remember(
 
 /// Where it runs: away from the danger, with the others, and round its pasture instead of off it.
 // fixed: at which distances each of these counts, from the size of an animal and of a pasture
-fn flight(life: &Temperament, stand: &Stand, mood: &Mood, mates: &[&Mate], (home, roam): (DVec2, f64)) -> f32 {
+fn flight(life: &Temperament, stand: &Stand, mood: &Mood, mates: Company, (home, roam): (DVec2, f64)) -> f32 {
     let here = stand.position.xz();
     let away = (here - mood.danger).as_vec2();
     // With a dragon right above, every way is as good as the one it already has.

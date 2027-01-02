@@ -30,11 +30,14 @@ pub(crate) struct Mate {
     pub danger: Option<DVec2>,
 }
 
-impl Mate {
+/// All animals, by their herds. So each one only looks at its own herd, however many there are.
+pub(crate) struct Herds(Vec<Mate>);
+
+impl Herds {
     /// Everyone sees the others as they were before a system changes them. In a fixed order, sums come out the same after
     /// a save. Whoever isn't on its own feet is no company.
-    pub fn all<'a>(animal: impl Iterator<Item = (&'a Id, &'a Breed, &'a Stand, &'a Mood, &'a Handling)>) -> Vec<Self> {
-        let mate = |(id, is, stand, mood, _): (&Id, &Breed, &Stand, &Mood, _)| Self {
+    pub fn new<'a>(animals: impl Iterator<Item = (&'a Id, &'a Breed, &'a Stand, &'a Mood, &'a Handling)>) -> Self {
+        let mate = |(id, is, stand, mood, _): (&Id, &Breed, &Stand, &Mood, _)| Mate {
             id: id.0,
             form: is.form,
             herd: is.herd,
@@ -42,9 +45,29 @@ impl Mate {
             yaw: stand.yaw,
             danger: (mood.saw && mood.doing == Doing::Flee).then_some(mood.danger),
         };
-        let mut all: Vec<_> = animal.filter(|(.., handling)| handling.loose.is_none()).map(mate).collect();
-        all.sort_by_key(|mate| mate.id);
-        all
+        let mut all: Vec<_> = animals.filter(|(.., handling)| handling.loose.is_none()).map(mate).collect();
+        all.sort_unstable_by_key(|mate| (mate.herd, mate.id));
+        Self(all)
+    }
+
+    /// The herd of one animal.
+    pub fn around(&self, id: EntityId, herd: u32) -> Company<'_> {
+        let from = self.0.partition_point(|mate| mate.herd < herd);
+        let count = self.0[from..].partition_point(|mate| mate.herd == herd);
+        Company { herd: &self.0[from..from + count], id }
+    }
+}
+
+/// The others of its herd, as one animal sees them.
+#[derive(Clone, Copy)]
+pub(crate) struct Company<'a> {
+    herd: &'a [Mate],
+    id: EntityId,
+}
+
+impl<'a> Company<'a> {
+    pub fn iter(self) -> impl Iterator<Item = &'a Mate> {
+        self.herd.iter().filter(move |mate| mate.id != self.id)
     }
 }
 

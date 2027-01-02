@@ -935,6 +935,9 @@
     "grazesNoseDown": {
       "@type": "xsd:double"
     },
+    "grazesOn": {
+      "@container": "@index"
+    },
     "groundBurns": {
       "@container": "@index"
     },
@@ -1567,6 +1570,9 @@
     },
     "returnSeconds": {
       "@type": "xsd:double"
+    },
+    "returnTries": {
+      "@type": "xsd:integer"
     },
     "riderBacksOff": {
       "@type": "xsd:double"

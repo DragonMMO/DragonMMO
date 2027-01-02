@@ -18,6 +18,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 |---|---|---|
 | Dragon: models, skeleton, textures | Scripts in `art/dragon/build` | [Dragon model](art/dragon/README.md) |
 | Sheep: models, skeleton, textures | Scripts in `art/sheep/build` | [Sheep model](art/sheep/README.md) |
+| Goats: models, skeleton, textures | Scripts in `art/goat/build` | [Goat model](art/goat/README.md) |
 | Trout: model, skeleton, textures | Made for this project by a contributor with AI tools: a concept picture from ChatGPT, mesh and first skeleton from Meshy (paid plan), made lighter with ChatGPT and Blender. Not made by scripts like the other models | [Trout model](art/trout/README.md) |
 | Deer: model, skeleton, textures | Made for this project by a contributor with AI tools: the idea with ChatGPT, mesh, textures and skeleton from Meshy (paid plan), simpler levels with ChatGPT and Blender. Not made by scripts like the other models | [Deer model](art/deer/README.md) |
 | Symbols on the screen | Outlines from a script, `art/symbols/make.py` | `python art/symbols/make.py` |

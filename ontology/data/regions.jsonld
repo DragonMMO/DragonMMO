@@ -32,8 +32,8 @@
       "@id": "dragon:Region_NestCoast", "@type": "dragon:Region",
       "summary": "Low ground on both sides of the nest.",
       "areas": [
-        {"areaEast": -3100.0, "areaSouth": 40.0, "areaMetres": 400.0},
-        {"areaEast": -2800.0, "areaSouth": -800.0, "areaMetres": 350.0}
+        {"areaEast": -3180.0, "areaSouth": -20.0, "areaMetres": 350.0},
+        {"areaEast": -2790.0, "areaSouth": -840.0, "areaMetres": 250.0}
       ],
       "residents": [
         {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 35.0, "males": 1, "females": 6, "young": 4},
@@ -43,7 +43,10 @@
     {
       "@id": "dragon:Region_East", "@type": "dragon:Region",
       "summary": "The eastern woods.",
-      "areas": [{"areaEast": 2640.0, "areaSouth": 0.0, "areaMetres": 750.0}],
+      "areas": [
+        {"areaEast": 2600.0, "areaSouth": -180.0, "areaMetres": 420.0},
+        {"areaEast": 2200.0, "areaSouth": -1330.0, "areaMetres": 350.0}
+      ],
       "residents": [{"creature": "dragon:Creature_Deer", "herdsHere": 1, "roamMetres": 40.0, "males": 6}]
     },
     {
@@ -51,13 +54,22 @@
       "summary": "The far north, where few dragons come.",
       "areas": [
         {"areaEast": 1250.0, "areaSouth": -2080.0, "areaMetres": 350.0},
-        {"areaEast": 1950.0, "areaSouth": -2800.0, "areaMetres": 550.0},
-        {"areaEast": 2900.0, "areaSouth": -2100.0, "areaMetres": 700.0}
+        {"areaEast": 1900.0, "areaSouth": -2880.0, "areaMetres": 400.0},
+        {"areaEast": 2800.0, "areaSouth": -2000.0, "areaMetres": 550.0}
       ],
       "residents": [
         {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 38.0, "males": 1, "females": 8, "young": 4},
         {"creature": "dragon:Creature_Deer", "herdsHere": 1, "roamMetres": 45.0, "males": 4}
       ]
+    },
+    {
+      "@id": "dragon:Region_Heights", "@type": "dragon:Region",
+      "summary": "The steep slopes of the mountain, far above the woods.",
+      "areas": [
+        {"areaEast": -800.0, "areaSouth": -1000.0, "areaMetres": 1500.0},
+        {"areaEast": 300.0, "areaSouth": -300.0, "areaMetres": 900.0}
+      ],
+      "residents": [{"creature": "dragon:Creature_Goat", "herdsHere": 4, "roamMetres": 45.0, "males": 1, "females": 6, "young": 3}]
     }
   ]
 }

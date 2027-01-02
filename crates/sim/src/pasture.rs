@@ -50,7 +50,9 @@ pub fn fit(land: &Land, habitat: &Habitat, at: DVec2, roams: f64) -> f32 {
                 && (habitat.lowest_ground..=habitat.highest_ground).contains(&high)
                 && land.island.water(at.x, at.y).is_none();
             all += 1.0;
-            good += f32::from(right);
+            let kinds = land.island.ground(at.x, at.y).into_iter().zip(habitat.grazes_on);
+            let grass: f32 = kinds.map(|(share, good)| f32::from(share) * good).sum();
+            good += if right { (grass / f32::from(u8::MAX)).min(1.0) } else { 0.0 };
             trees += land.trunks.canopy(DVec3::new(at.x, f64::from(high) + 1.0, at.y));
         }
     }
@@ -73,8 +75,9 @@ pub(crate) struct Ground<'a> {
 
 impl Ground<'_> {
     /// A pasture for a herd in its region, apart from all others and from places that are `taken` with some metres around
-    /// them. `when` gives another one each time. If nothing is good enough, it is the best that it saw.
-    pub fn find(&self, herd: &Pasture, others: &[Pasture], taken: &[(DVec2, f64)], when: u64) -> Option<DVec2> {
+    /// them, and how good it is. `when` gives another one each time. If none of so many `tries` is good enough, it is the
+    /// best that it saw.
+    pub fn find(&self, herd: &Pasture, others: &[Pasture], taken: &[(DVec2, f64)], (tries, when): (u32, u64)) -> Option<(f32, DVec2)> {
         let region = self.regions.get(herd.region as usize)?;
         let resident = herd.resident(self.regions)?;
         let habitat = &self.habitats[self.creatures[resident.creature as usize].habitat as usize];
@@ -86,7 +89,7 @@ impl Ground<'_> {
         let whole: f64 = region.areas.iter().map(|area| area.radius * area.radius).sum();
         let own = hash(herd.region as i32, (herd.resident * 1000 + herd.herd) as i32, fold(self.seed) ^ fold(when) ^ SEED);
         let mut best: Option<(f32, DVec2)> = None;
-        for turn in 0..self.wild.place_tries {
+        for turn in 0..tries {
             let luck = |which: u32| unit(hash(own as i32, (turn * 3 + which) as i32, SEED));
             // A larger piece of the region gets more herds.
             let mut left = f64::from(luck(0)) * whole;
@@ -98,7 +101,7 @@ impl Ground<'_> {
             let middle = DVec2::new(area.east, area.south);
             // Programs that need a place that never changes ask for a region without any room.
             if area.radius == 0.0 {
-                return Some(middle);
+                return Some((1.0, middle));
             }
             // So that its animals stay in the region.
             let wide = (area.radius - roams).max(0.0);
@@ -114,7 +117,7 @@ impl Ground<'_> {
                 break;
             }
         }
-        best.filter(|(good, _)| *good > 0.0).map(|(_, at)| at)
+        best.filter(|(good, _)| *good > 0.0)
     }
 
     /// Adds a pasture for each herd that has none yet. Those that are there keep their places and their numbers.
@@ -128,7 +131,7 @@ impl Ground<'_> {
                         continue;
                     }
                     // Without any room, the herd isn't there in this world.
-                    if let Some(at) = self.find(&new, pastures, &[], 0) {
+                    if let Some((_, at)) = self.find(&new, pastures, &[], (self.wild.place_tries, 0)) {
                         new.at = at;
                         pastures.push(new);
                     }

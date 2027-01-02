@@ -28,7 +28,7 @@ dragon:Habitat a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Habitat" ;
     dragon:needsRestart "Herds look for a pasture when a world begins." ;
-    dragon:fields ( dragon:gentlestSlope dragon:steepestSlope dragon:leastTrees dragon:mostTrees dragon:lowestGround dragon:highestGround ) ;
+    dragon:fields ( dragon:grazesOn dragon:gentlestSlope dragon:steepestSlope dragon:leastTrees dragon:mostTrees dragon:lowestGround dragon:highestGround ) ;
     rdfs:comment "What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there." .
 
 dragon:Region a owl:Class ;
@@ -83,7 +83,7 @@ dragon:Wildlife a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheWildlife" ;
     dragon:single true ;
-    dragon:fields ( dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds dragon:goodGround dragon:placeTries ) ;
+    dragon:fields ( dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds dragon:goodGround dragon:placeTries dragon:returnTries ) ;
     rdfs:comment "What is the same for all animals, whatever their temperament." .
 
 dragon:Carcass a owl:Class ;
@@ -227,6 +227,13 @@ dragon:habitat a owl:ObjectProperty ;
     rdfs:range dragon:Habitat ;
     dragon:asNumber true ;
     rdfs:comment "What ground it likes." .
+
+dragon:grazesOn a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it also lives where there is more of that ground" ;
+    dragon:byEach dragon:GroundKind ;
+    rdfs:comment "How good each kind of ground is for it. 0 is none, and 1 is the best." .
 
 dragon:gentlestSlope a owl:DatatypeProperty ;
     rdfs:domain dragon:Habitat ;
@@ -718,3 +725,9 @@ dragon:placeTries a owl:DatatypeProperty ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "herds look longer for a good pasture, and a world takes longer to begin" ;
     rdfs:comment "How many places a herd looks at. If none is good enough, it takes the best of them." .
+
+dragon:returnTries a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wildlife ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "a herd that was eaten up comes back sooner, but a tick may take longer" ;
+    rdfs:comment "How many places a herd that is gone looks at each time that it could come back." .

@@ -124,5 +124,9 @@ pub fn show(assets: &Path, folder: &Path) -> Result<(), Box<dyn Error>> {
         picture::write(&file, SIDE, SIDE, 3, &bytes)?;
         println!("{}", file.display());
     }
+    println!("Places of the first world, as `tools shots` shows it, in metres to the east and to the south:");
+    for (own, one) in worlds[0].iter().filter_map(|own| Some((own, own.resident(&numbers.regions)?))) {
+        println!("{:<12} {:>6.0} {:>6.0}", numbers.creatures[one.creature as usize].name, own.at.x, own.at.y);
+    }
     if problems.is_empty() { Ok(()) } else { Err(problems.join("\n").into()) }
 }

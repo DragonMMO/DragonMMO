@@ -1,0 +1,5 @@
+{
+  "shapes": { "Male": ["GoatBuck"], "Female": ["Goat"], "Young": ["GoatKid"] },
+  "side": 1024,
+  "simpler": [5000, 1500, 400]
+}

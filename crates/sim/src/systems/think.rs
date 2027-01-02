@@ -11,7 +11,7 @@ use protocol::animal::Doing;
 
 use crate::body::Body;
 use crate::components::{Breed, Burning, Clock, Handling, Luck, Mood, Pastures, Route, Stand};
-use crate::herd::{Mate, ahead, burning, home, random, step};
+use crate::herd::{Company, Herds, ahead, burning, home, random, step};
 use crate::{Id, Land};
 
 /// The nearest dragon.
@@ -28,7 +28,7 @@ pub(crate) fn run(
     dragons: Query<(&Id, &Body)>,
     mut all: Query<(&Id, &Breed, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
 ) {
-    let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, _, handling)| (id, is, stand, mood, handling)));
+    let herds = Herds::new(all.iter().map(|(id, is, stand, mood, _, _, handling)| (id, is, stand, mood, handling)));
     // Everyone sees the others as they were before this tick.
     all.par_iter_mut().for_each(|(id, is, stand, mut mood, mut route, mut luck, handling)| {
         if handling.loose.is_some() {
@@ -47,20 +47,20 @@ pub(crate) fn run(
         let looks = (clock.tick + id.0.0).is_multiple_of(wild.look_ticks.into());
         let burns = if looks { burning(&fire, stand.position, clock.tick) } else { None };
         let threat = burns.map(|at| Threat { at, near: 0.0 }).or(threat);
-        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.herd == is.herd && mate.id != id.0).collect();
+        let mates = herds.around(id.0, is.herd);
         let mut luck = || random(&mut luck, id.0);
 
         mood.left -= TICK as f32;
-        fear(life, stand, &mut mood, &mut luck, &mates, threat.as_ref());
+        fear(life, stand, &mut mood, &mut luck, mates, threat.as_ref());
         if mood.left <= 0.0 {
             let home = home(&pastures, &regions, is, stand.position.xz());
-            choose(&land, life, (is, stand, home), &mut mood, &mut route, &mut luck, &mates);
+            choose(&land, life, (is, stand, home), &mut mood, &mut route, &mut luck, mates);
         }
     });
 }
 
 /// Whether a dragon, or the fright of another one, changes what it does.
-fn fear(life: &Temperament, stand: &Stand, mood: &mut Mood, luck: &mut impl FnMut() -> f32, mates: &[&Mate], threat: Option<&Threat>) {
+fn fear(life: &Temperament, stand: &Stand, mood: &mut Mood, luck: &mut impl FnMut() -> f32, mates: Company, threat: Option<&Threat>) {
     let dt = TICK as f32;
     let near = threat.map_or(f32::MAX, |threat| threat.near);
     let flees = mood.doing == Doing::Flee;
@@ -114,7 +114,7 @@ fn choose(
     mood: &mut Mood,
     route: &mut Route,
     luck: &mut impl FnMut() -> f32,
-    mates: &[&Mate],
+    mates: Company,
 ) {
     let here = stand.position.xz();
     let before = std::mem::replace(&mut mood.doing, Doing::Graze);

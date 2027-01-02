@@ -100,7 +100,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "1ba4044adba899ae";
+pub const FINGERPRINT: &str = "9e5638131b45c9be";
 
 /// The forms that a creature can have. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -1454,6 +1454,9 @@ pub struct Grappling {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct Habitat {
+    /// How good each kind of ground is for it. 0 is none, and 1 is the best. With more of it, it also lives where there
+    /// is more of that ground.
+    pub grazes_on: [f32; 8],
     /// How steep the ground is at least. With more of it, it only lives on steeper ground.
     pub gentlest_slope: f32,
     /// How steep the ground is at most. With more of it, it also lives on steeper ground.
@@ -2176,6 +2179,9 @@ pub struct Wildlife {
     /// How many places a herd looks at. If none is good enough, it takes the best of them. With more of it, herds look
     /// longer for a good pasture, and a world takes longer to begin.
     pub place_tries: u32,
+    /// How many places a herd that is gone looks at each time that it could come back. With more of it, a herd that was
+    /// eaten up comes back sooner, but a tick may take longer.
+    pub return_tries: u32,
 }
 
 /// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.

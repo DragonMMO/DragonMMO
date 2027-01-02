@@ -40,6 +40,7 @@ dragon:HabitatShape a sh:NodeShape ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:grazesOn ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ] ;
     sh:property [ sh:path dragon:gentlestSlope ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 80.0 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:steepestSlope ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 80.0 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:leastTrees ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:maxCount 1 ] ;
@@ -159,7 +160,8 @@ dragon:WildlifeShape a sh:NodeShape ;
     sh:property [ sh:path dragon:trailMetres ; sh:datatype xsd:double ; sh:minInclusive 0.5 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:returnSeconds ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 36000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:goodGround ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:placeTries ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 5000 ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:placeTries ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 5000 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:returnTries ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:CarcassShape a sh:NodeShape ;
     sh:targetClass dragon:Carcass ;

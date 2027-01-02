@@ -8,8 +8,9 @@
       "trailPoints": 1000,
       "trailMetres": 3.0,
       "returnSeconds": 100.0,
-      "goodGround": 0.8,
-      "placeTries": 300
+      "goodGround": 0.75,
+      "placeTries": 300,
+      "returnTries": 8
     },
     {
       "@id": "dragon:TheCarcass", "@type": "dragon:Carcass",

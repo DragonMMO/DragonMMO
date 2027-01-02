@@ -8,6 +8,8 @@ pub mod combat;
 pub mod fireball;
 pub mod trout;
 
+use std::collections::HashMap;
+
 use defs::FlightFeel;
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
@@ -169,14 +171,10 @@ impl Snapshot {
             }
             Dragon { pose: old.pose.blend(&now.pose, t), velocity: old.velocity.lerp(now.velocity, t as f32), ..now.clone() }
         });
-        let animals = later.animals.iter().map(|now| {
-            let old = self.animals.iter().find(|old| old.id == now.id);
-            old.map_or_else(|| now.clone(), |old| old.blend(now, t))
-        });
-        let trout = later.trout.iter().map(|now| {
-            let old = self.trout.iter().find(|old| old.id == now.id);
-            old.map_or_else(|| now.clone(), |old| old.blend(now, t))
-        });
+        let old = by_id(&self.animals, |animal| animal.id);
+        let animals = later.animals.iter().map(|now| old.get(&now.id).map_or_else(|| now.clone(), |old| old.blend(now, t)));
+        let old = by_id(&self.trout, |trout| trout.id);
+        let trout = later.trout.iter().map(|now| old.get(&now.id).map_or_else(|| now.clone(), |old| old.blend(now, t)));
         let balls = self.balls.iter().filter_map(|old| {
             let now = later.balls.iter().find(|now| now.id == old.id).map(|now| old.blend(now, t));
             now.or_else(|| later.blasts.iter().find(|blast| blast.ball == old.id).map(|blast| old.ends(blast, t)))
@@ -202,6 +200,11 @@ impl Snapshot {
             lit: Lit::default(),
         }
     }
+}
+
+/// To find each of many again, without a look at all others.
+fn by_id<T>(all: &[T], id: impl Fn(&T) -> EntityId) -> HashMap<EntityId, &T> {
+    all.iter().map(|one| (id(one), one)).collect()
 }
 
 /// Turns a message into bytes and back, which proves that a network could carry it.

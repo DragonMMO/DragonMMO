@@ -118,16 +118,20 @@ impl Key {
     }
 }
 
-/// All animals that stand or lie on the ground, in herds. `old` says in which one an animal was before.
+/// All animals that stand or lie on the ground, in herds. `old` says in which one an animal was before. Herds whose symbol is
+/// gone at their distance from `eye` may be missing, or thousands of animals would take long.
 fn herds<'a>(
     rules: &HerdMark,
     shown: &'a Snapshot,
+    eye: DVec3,
     prey: Option<EntityId>,
     old: impl Fn(EntityId) -> Option<usize>,
 ) -> Vec<Vec<&'a Animal>> {
     let rests = |animal: &&Animal| {
         let still = |loose: protocol::animal::Loose| loose.held.is_none() && loose.velocity.length() < FALLS;
-        Some(animal.id) == prey || animal.loose.is_none_or(still)
+        // fixed: metres, more than a herd is wide, so that one is either complete or too far away
+        let near = animal.position.distance(eye) < f64::from(rules.mark_gone) + 400.0;
+        near && (Some(animal.id) == prey || animal.loose.is_none_or(still))
     };
     let mut left: Vec<_> = shown.animals.iter().filter(rests).map(|animal| (animal, old(animal.id))).collect();
     let mut all = Vec::new();
@@ -178,7 +182,7 @@ impl Marks {
             return;
         };
         let near = |now: f32, aim: bool, time: f32| (now + if aim { seconds } else { -seconds } / time).clamp(0.0, 1.0);
-        let mut herds = herds(&self.rules, shown, me.prey, |id| self.all.iter().position(|mark| mark.animals.contains(&id)));
+        let mut herds = herds(&self.rules, shown, camera.eye, me.prey, |id| self.all.iter().position(|mark| mark.animals.contains(&id)));
         // The most animals keep the symbol when a herd splits up.
         herds.sort_by_key(|herd| std::cmp::Reverse(herd.len()));
         let mut old = std::mem::take(&mut self.all);
