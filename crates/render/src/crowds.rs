@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 
 use glam::{DVec3, Vec3};
 use rayon::prelude::*;
@@ -80,7 +80,8 @@ pub struct Crowds {
     wanted: usize,
     begun: Vec<At>,
     send: Sender<(At, Ready)>,
-    done: Receiver<(At, Ready)>,
+    /// Only so that other threads may look at all the rest meanwhile.
+    done: Mutex<Receiver<(At, Ready)>>,
 }
 
 impl Ready {
@@ -160,7 +161,7 @@ impl Crowds {
             wanted: 0,
             begun: Vec::new(),
             send,
-            done,
+            done: Mutex::new(done),
         }
     }
 
@@ -204,7 +205,7 @@ impl Crowds {
                     rayon::spawn(move || drop(send.send((at, Ready::new(&tile, &balls)))));
                 }
             }
-            self.done.try_recv().into_iter().collect()
+            self.done.get_mut().expect("nobody stops while looking").try_recv().into_iter().collect()
         };
         let mut fresh = Vec::new();
         for (at, ready) in jobs {

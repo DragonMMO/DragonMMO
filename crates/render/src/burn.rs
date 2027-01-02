@@ -18,12 +18,10 @@ use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, S
 use world::island::{HALF, Island};
 use world::nature::{Nature, Sort, crown};
 
-use crate::balls::Balls;
-use crate::blaze::Blazes;
 use crate::crowds::{Crowds, ROOM};
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
-use crate::jets::Jets;
+use crate::jets::{Breath, Jets};
 use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps};
 
 /// Pages in a row of the texture, and squares in a row of a page with those around it.
@@ -211,8 +209,6 @@ pub(crate) struct Burning {
     noisy: bool,
     /// See `lamps.wgsl`.
     pub lamps: wgpu::Buffer,
-    /// Breath, which lies between the flames.
-    pub jets: Jets,
     boxes: wgpu::Buffer,
     box_count: u32,
     /// Which boxes come after each other, and whether they are balls of fire. After each part, pixels are shut.
@@ -258,7 +254,6 @@ impl Burning {
             noise: gpu.texture_with("fire noise", [NOISE; 3], NOISES, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
             noisy: false,
             lamps: gpu.buffer("lamps", size_of::<[Vec4; 2 + 2 * LAMPS]>() as u64, B::STORAGE),
-            jets: Jets::new(gpu),
             sparks: gpu.buffer("sparks", MOST_BOXES as u64 * 4, B::STORAGE),
             spark_boxes: [0; 4],
             wanted: [0; 2],
@@ -305,12 +300,13 @@ impl Burning {
         self.keep_trees(gpu, burns, island, crowds);
     }
 
-    /// Finds out which flames and which smoke the picture shows.
-    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (balls, blazes): (&Balls, &Blazes), island: &Island, view: &View) {
+    /// Finds out which flames and which smoke the picture shows. Breath lies between the flames. `breath` is what
+    /// [`Jets::show`] says of that.
+    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (jets, breath): (&Jets, Breath), island: &Island, view: &View) {
         let (time, eye) = (frame.time, frame.camera.eye.as_vec3());
-        let (jets, breath) = self.jets.show(gpu, frame.fires, (balls, blazes), time, eye, world::wind::blowing(frame.weather));
+        let (breath, glow) = breath;
         let (mut lights, mut smoke) = (Lights::default(), Lights::default());
-        let mut boxes: Vec<(f32, Flames)> = jets.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
+        let mut boxes: Vec<(f32, Flames)> = breath.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
         let mut pages: Vec<Vec4> = Vec::new();
         let mut wanted_pages = 0;
         for (number, slot) in &self.slots {
@@ -409,9 +405,11 @@ impl Burning {
             }
         }
         // Smoke only shows the light of what burns below it.
-        breath.into_iter().for_each(|(at, size, wide)| lights.follow(at, size, wide));
+        glow.into_iter().for_each(|(at, size, wide)| lights.follow(at, size, wide));
         // The nearest ones first, and each one adds to what is still open behind them.
-        boxes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut order: Vec<(f32, u32)> = boxes.iter().zip(0..).map(|(one, place)| (one.0, place)).collect();
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut boxes: Vec<(f32, Flames)> = order.into_iter().map(|(_, place)| boxes[place as usize]).collect();
         self.wanted = [wanted_pages, boxes.len()];
         self.covers = boxes.iter().map(|(_, one)| one.covers(eye, view.pixels)).sum();
         boxes.truncate(MOST_BOXES);
@@ -427,7 +425,7 @@ impl Burning {
         self.spark_boxes[1] = sparks.len() as u32 - self.spark_boxes[0];
         sparks.extend(near().filter(|(one, _)| sheds(&one.1)).map(|(_, place)| place));
         self.spark_boxes[2] = sparks.len() as u32 - self.spark_boxes[0] - self.spark_boxes[1];
-        let close = self.jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
+        let close = jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
         let close: Vec<u32> = close.flat_map(|(_, jet)| *jet).take(MOST_BOXES - sparks.len()).collect();
         self.spark_boxes[3] = close.len() as u32 / 2;
         sparks.extend(close);
@@ -571,8 +569,8 @@ impl Burning {
     }
 
     /// The programs that draw flames and balls of fire, and what both of them need.
-    pub fn flames<'a>(&'a self, programs: &'a Programs) -> ([&'a Draw; 2], [&'a dyn Bound; 4]) {
-        ([&programs.flames, &programs.blasts], [&self.boxes, self.jets.ends(), &self.map, &self.noise])
+    pub fn flames<'a>(&'a self, jets: &'a Jets, programs: &'a Programs) -> ([&'a Draw; 2], [&'a dyn Bound; 4]) {
+        ([&programs.flames, &programs.blasts], [&self.boxes, jets.ends(), &self.map, &self.noise])
     }
 
     /// The boxes to draw one after the other, and whether they are balls of fire. Each one has 36 corners. After each part,
@@ -582,9 +580,9 @@ impl Burning {
     }
 
     /// The same for sparks.
-    pub fn sparks<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
+    pub fn sparks<'a>(&'a self, jets: &'a Jets, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
         let count = self.spark_boxes.iter().zip(SPARKS).map(|(boxes, each)| boxes * each).sum();
-        (&programs.sparks, [&self.boxes, &self.map, &self.sparks, self.jets.ends()], [4, count])
+        (&programs.sparks, [&self.boxes, &self.map, &self.sparks, jets.ends()], [4, count])
     }
 
     /// How many of the boxes with sparks are trees, land, and balls of fire.

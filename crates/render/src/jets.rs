@@ -72,6 +72,8 @@ const PACE: f32 = 0.5;
 const REPEATS: f64 = 26.0;
 /// Where lamps are, how many square metres of flames each of them stands for, and how far those reach around it.
 type Lamps = Vec<(Vec3, f32, f32)>;
+/// The boxes of all flames, with their distance, and their lamps.
+pub type Breath = (Vec<(f32, Flames)>, Lamps);
 
 /// Lamps along each jet.
 const LAMPS: usize = 3;
@@ -129,15 +131,7 @@ impl Jets {
 
     /// The boxes of all jets and their smoke and of balls of fire, and their lamps with how many square metres of flames each
     /// of them stands for.
-    pub fn show(
-        &mut self,
-        gpu: &Gpu,
-        fires: &[Fire],
-        (balls, blazes): (&Balls, &Blazes),
-        time: f64,
-        eye: Vec3,
-        wind: Vec2,
-    ) -> (Vec<(f32, Flames)>, Lamps) {
+    pub fn show(&mut self, gpu: &Gpu, fires: &[Fire], (balls, blazes): (&Balls, &Blazes), time: f64, eye: Vec3, wind: Vec2) -> Breath {
         let (mut boxes, mut lights, mut all) = (Vec::new(), Lamps::new(), Vec::<End>::new());
         (self.wanted, self.count) = (0, 0);
         self.begin.clear();
