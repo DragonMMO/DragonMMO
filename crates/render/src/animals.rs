@@ -51,7 +51,8 @@ pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
 const PIXELS: [f32; 2] = [0.62, 0.68];
 /// In a shadow map it may be so many times more, because only the outline counts there.
 const IN_SHADOW: f32 = 5.0;
-/// So many dragons can have a shape of their own at the same time, first and at most. A shape takes about a megabyte.
+/// So many dragons can have a shape of their own at the same time: a few, and all of a full server once there are more. A shape
+/// takes about a megabyte, and more room for them costs a hitch, so there is only one such step.
 const SHAPES: [usize; 2] = [8, 128];
 /// A body without a shape of its own.
 const NONE: u32 = u32::MAX;
@@ -168,7 +169,7 @@ impl Shapes {
             places.remove(&Arc::as_ptr(dress));
         }
         if all.len() > self.slots.len() {
-            self.grow(gpu, all.len().next_power_of_two().min(SHAPES[1]));
+            self.grow(gpu, SHAPES[1]);
         }
         for (i, slot) in self.slots.iter_mut().enumerate() {
             match slot.as_ref().and_then(|own| places.get_mut(&Arc::as_ptr(own))) {

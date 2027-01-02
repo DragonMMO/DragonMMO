@@ -97,7 +97,7 @@ Without the drawing scale, seven copies on High only reached 40 to 53 frames per
 
 ### A crowd of 128
 
-A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. With the word `brawl`, they stand close together on the meadow, bite and claw each other, and then breathe fire at each other. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead.
+A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. With the word `brawl`, they stand close together on the meadow, bite and claw each other, and then breathe fire at each other. With `joining`, most of them only come on the way. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead.
 
 These are frames of one player in the crowd on High at 1080p, on an RTX 5090 with the processor held to 6 cores (`threads=6`), 1 January 2027. The second number is the slowest twentieth.
 
@@ -124,12 +124,13 @@ So a full server holds 60 frames per second on this computer, with time to spare
 | High, all fight | 60.0 | 100% | 1.00 |
 | High, all fight in fire | 60.0 | 100% | 0.36 to 0.54 |
 | High, all throw fireballs | 60.0 | 100% | 0.36 to 0.64 |
+| High, 96 of them join on the way | 60.0 | 100% | 0.36 to 0.94 |
 | Medium, the same without fireballs | 60.0 | 100% | 0.36 to 0.75 |
 | Low, the same without fireballs | 60.0 | 100% | 0.30 to 0.60 |
 
 A picture is in time if it is done two frames after its tick began: one to prepare it, and one to draw it while the next one is prepared.
 
-**The price is sharpness:** while everything burns, High and Medium draw 0.36 to 0.54 of the pixels along each side, and Low 0.30 to 0.44. With five copies instead of seven it is 0.36 to 0.86 on High.
+**The price is sharpness:** while everything burns, High and Medium draw 0.36 to 0.54 of the pixels along each side, and Low 0.30 to 0.44. With five copies instead of seven it is 0.36 to 0.86 on High. Once there is time to spare again, the picture gets all of its pixels back within 5 s.
 
 **To test another computer**, run `cargo run --release -p client --example crowd -- 128 high together=1` on it, with and without `brawl`. It draws fewer pixels when it has to, as the game does, and says how many frames per second it reached.
 
@@ -139,14 +140,15 @@ A picture is in time if it is done two frames after its tick began: one to prepa
 
 | As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
-| High | 14.0 and 14.9 | 13.4 and 14.8 | 12.2 and 13.3 | 13.6 and 14.6 |
-| Medium | 13.3 and 14.8 | 12.7 and 14.7 | 11.9 and 14.3 | 13.8 and 14.8 |
-| Low | 9.8 and 10.6 | 13.4 and 14.7 | 11.7 and 14.5 | 13.0 and 14.6 |
+| High | 14.0 and 15.1 | 13.7 and 14.9 | 12.7 and 13.8 | 13.2 and 14.7 |
+| Medium | 13.3 and 14.9 | 13.1 and 14.7 | 12.5 and 13.7 | 13.4 and 14.9 |
+| Low | 9.9 and 10.7 | 13.9 and 14.7 | 12.7 and 14.0 | 13.2 and 14.3 |
 
-At most 8 of 840 frames come late in a fight. Some runs count up to 50, in stretches of about 185 ms, because this card lowers its clock when one copy leaves it idle most of the time. With `together`, the card is busy, and they are gone.
+At most 12 of 840 frames come late in a fight. Some runs count up to 50, in stretches of about 185 ms, because this card lowers its clock when one copy leaves it idle most of the time. With `together`, the card is busy, and they are gone.
 
 - **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.9 ms, and 1.5 ms in the slowest twentieth. In the fight they fill the picture, and take 2.6 and 3.3 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
+- **Nobody waits for who joins.** Each dragon has a shape of its own, which takes 5 to 7 ms to make. A thread beside the game does that, and whoever comes is seen some pictures later. While 32 join at once, the longest picture takes 4 ms of the processor. It was 51 ms when each picture made the shapes that it needed.
 - **Dragons have five levels of detail**, from 114,500 triangles to 2,000. All of them have wings, head and horns, and the light on them is nearly the same, so they change soon. Shadow maps use simpler ones still, because only the outline counts there. See `simpler.rs`, which makes them.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn. Trees, fire and the rest of a picture are prepared at the same time. Sixteen drops of a breath look at the land and its trees together, because they are close to each other.
