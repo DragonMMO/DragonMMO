@@ -5,7 +5,7 @@
 
 use defs::FireSpread;
 use dragon_core::glam::{DVec3, Vec3};
-use world::burns::{HOTTEST, SQUARE, Square, Tree};
+use world::burns::{HOTTEST, Mark, SQUARE, Square, Tree};
 use world::noise::cell;
 use world::trunks::Crown;
 
@@ -35,7 +35,7 @@ impl Burning {
     /// only once.
     pub fn light(&mut self, land: &Land, spread: &FireSpread, square: Square, heat: u8, creeps: bool, tick: u64) {
         let mark = self.burns.mark(square);
-        if mark.burned() && (creeps || mark.age(tick).is_some_and(|age| age < spread.relight_seconds)) {
+        if mark.burned() && creeps || !again(spread, mark, tick) {
             return;
         }
         let [x, z] = square.middle();
@@ -126,21 +126,33 @@ impl Burning {
             self.warm(land, spread, &land.trunks.over(at), at, 1.1 * spread.tree_kindle_seconds, tick);
         }
     }
+}
 
-    /// What one drop does to what is below it. `number` belongs to it in this tick.
-    // fixed: how a drop is spread over the squares below it, so that they look evenly lit
-    pub fn touch(&mut self, land: &Land, spread: &FireSpread, drop: &Drop, size: f32, number: i32, tick: u64) {
-        let wide = (spread.patch_begins + spread.patch_grows * drop.age) * size;
-        let above = (drop.at.y - f64::from(land.island.height(drop.at.x, drop.at.z))) as f32;
-        if above < 0.2 + 0.6 * wide {
-            for i in 0..1 + (4.0 * size) as i32 {
-                let [far, turn, hot] = cell(number, i, tick as u32);
-                let (x, z) = (turn * std::f32::consts::TAU).sin_cos();
-                let off = Vec3::new(x, 0.0, z) * far.sqrt() * wide;
-                if let Some(square) = Square::at(drop.at.x + f64::from(off.x), drop.at.z + f64::from(off.z)) {
-                    self.light(land, spread, square, HOTTEST - (hot * 3.0) as u8, false, tick);
-                }
-            }
-        }
-    }
+/// Whether fire can light a square that has this mark. What burns already has to burn down first.
+pub(crate) fn again(spread: &FireSpread, mark: Mark, tick: u64) -> bool {
+    !mark.burned() || mark.age(tick).is_none_or(|age| age >= spread.relight_seconds)
+}
+
+/// The squares that one drop lights below it, if it [`reaches`] that, and how hot. `number` belongs to it in this tick.
+// fixed: how a drop is spread over the squares below it, so that they look evenly lit
+pub(crate) fn lights(spread: &FireSpread, drop: &Drop, size: f32, number: i32, tick: u64) -> impl Iterator<Item = (Square, u8)> {
+    let (wide, at) = (patch(spread, drop, size), drop.at);
+    (0..1 + (4.0 * size) as i32).filter_map(move |i| {
+        let [far, turn, hot] = cell(number, i, tick as u32);
+        let (x, z) = (turn * std::f32::consts::TAU).sin_cos();
+        let off = Vec3::new(x, 0.0, z) * far.sqrt() * wide;
+        let square = Square::at(at.x + f64::from(off.x), at.z + f64::from(off.z))?;
+        Some((square, HOTTEST - (hot * 3.0) as u8))
+    })
+}
+
+/// How far around a drop the land gets hot, in metres.
+fn patch(spread: &FireSpread, drop: &Drop, size: f32) -> f32 {
+    (spread.patch_begins + spread.patch_grows * drop.age) * size
+}
+
+/// Whether a drop is close enough to light the land below it, which is so high there.
+// fixed: fire is a little higher than it is wide
+pub(crate) fn reaches(spread: &FireSpread, drop: &Drop, size: f32, height: f32) -> bool {
+    ((drop.at.y - f64::from(height)) as f32) < 0.2 + 0.6 * patch(spread, drop, size)
 }

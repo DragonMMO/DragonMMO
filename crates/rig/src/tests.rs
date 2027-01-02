@@ -215,6 +215,7 @@ fn the_family_at_the_lookout_stands_on_the_rocks() {
     let actors = defs().lookout_dragons;
     let mut cast = Cast::new(actors.clone(), &island);
     let mut wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs())).unwrap();
+    cast.dress(&mut wardrobe);
     let shown = cast.show(&rig, &mut wardrobe, island.info.lookout.eye, 0.0);
     assert_eq!(shown.len(), 5);
     for (one, actor) in shown.iter().zip(&actors) {

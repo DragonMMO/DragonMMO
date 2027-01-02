@@ -530,6 +530,7 @@ dependencies = [
  "rtrb",
  "serde",
  "sim",
+ "windows-sys 0.61.2",
  "winit",
  "world",
 ]

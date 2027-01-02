@@ -4,8 +4,8 @@
 use std::error::Error;
 use std::path::Path;
 
-use defs::Definitions;
-use render::{Frame, Quality, Renderer, Scene, Settings};
+use defs::{Definitions, Weather};
+use render::{Camera, Frame, Quality, Renderer, Scene, Settings};
 
 use crate::compare::{self, compare};
 use crate::speed;
@@ -14,6 +14,8 @@ const SIZE: [u32; 2] = [1280, 720];
 /// Places along the way, and steps at each of them.
 const PLACES: usize = 60;
 const STEPS: usize = 5;
+/// Frames in a row that are compared to find flicker.
+const FLICKER: usize = 9;
 /// Metres of a step: one frame of a fast glide.
 const STEP: f64 = 0.7;
 
@@ -38,6 +40,24 @@ pub fn find(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// A frame with nothing but the land.
+fn still(camera: Camera, time: f64, weather: &Weather) -> Frame<'_> {
+    Frame {
+        camera,
+        hour: 10.0,
+        time,
+        weather,
+        dragons: &[],
+        sheep: &[],
+        deer: &[],
+        trout: &[],
+        fires: &[],
+        burns: None,
+        signs: &[],
+        text: &[],
+    }
+}
+
 fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box<dyn Error>> {
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let settings = Settings { budget: 0.0, ..quality.into() };
@@ -47,6 +67,8 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
     let mut slow = Vec::new();
     // How much two pictures differ at most if nothing changed.
     let mut noise = 0.0;
+    // How much single pixels and whole squares change from frame to frame while nothing moves.
+    let mut flicker = Vec::new();
     for place in 0..PLACES {
         let camera = speed::camera(&scene.island, (place as f64 + 0.5) / PLACES as f64);
         let above = camera.eye.y - f64::from(scene.island.height(camera.eye.x, camera.eye.z)).max(0.0);
@@ -56,20 +78,7 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
             renderer.choose_detail_from(Some(camera.eye + camera.ahead().as_dvec3() * ahead));
             for _ in 0..frames {
                 time += if moving { 1.0 / 60.0 } else { 0.0 };
-                renderer.draw(&Frame {
-                    camera,
-                    hour: 10.0,
-                    time,
-                    weather: &weather,
-                    dragons: &[],
-                    sheep: &[],
-                    deer: &[],
-                    trout: &[],
-                    fires: &[],
-                    burns: None,
-                    signs: &[],
-                    text: &[],
-                });
+                renderer.draw(&still(camera, time, &weather));
             }
             renderer.picture().1
         };
@@ -85,24 +94,23 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
             all.push((seen, most, range, place, step, before, after.clone(), changes));
             (before, old) = (after, new);
         }
+        let mut shots = Vec::new();
+        for _ in 0..FLICKER {
+            renderer.draw(&still(camera, time, &weather));
+            shots.push(renderer.picture().1);
+        }
+        let change = |pair: &[Vec<u8>]| {
+            let all: u64 = pair[0].iter().zip(&pair[1]).map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+            // A quarter of the numbers is opacity, which never changes.
+            (all as f64 / (pair[0].len() / 4 * 3) as f64, compare(&squares(&pair[0]), &squares(&pair[1])).1)
+        };
+        let (pixels, most) = shots.windows(2).map(change).fold((0.0, 0.0f32), |(sum, most), one| (sum + one.0, most.max(one.1)));
+        flicker.push((pixels / (FLICKER - 1) as f64, most, place));
         // A card that is suddenly too slow gets fewer pixels. What does one see in a tenth of a second?
         // Here the picture must not start anew, because it does not in the game.
         renderer.choose_scale(full * 0.92);
         for _ in 0..6 {
-            renderer.draw(&Frame {
-                camera,
-                hour: 10.0,
-                time,
-                weather: &weather,
-                dragons: &[],
-                sheep: &[],
-                deer: &[],
-                trout: &[],
-                fires: &[],
-                burns: None,
-                signs: &[],
-                text: &[],
-            });
+            renderer.draw(&still(camera, time, &weather));
         }
         let less = renderer.picture().1;
         let (seen, most, changes) = compare(&old, &squares(&less));
@@ -128,6 +136,13 @@ fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box
         slow[0].3
     );
     println!("  without a step, squares differ by at most {noise:.1} of 255");
+    flicker.sort_by(|a, b| b.1.total_cmp(&a.1));
+    println!(
+        "  from frame to frame, pixels change by {:.3} of 255, and squares by at most {:.1} at place {}",
+        flicker.iter().map(|one| one.0).sum::<f64>() / flicker.len() as f64,
+        flicker[0].1,
+        flicker[0].2
+    );
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (i, (seen, most, _, place, step, before, after, changes)) in all.iter().take(8).chain(&slow[..2]).enumerate() {
         println!("  place {place:2} step {step}: {:.3} % of the picture, at most {most:.0} of 255", seen * 100.0);

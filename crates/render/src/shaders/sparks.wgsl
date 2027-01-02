@@ -74,16 +74,26 @@ fn in_jet(first: u32, luck: vec3f, more: vec3f, age: f32) -> vec4f {
     return vec4f(mix(a.at, b.at, t) + (side * cos(turn) + cross(along, side) * sin(turn)) * out + flutter + sinks, there);
 }
 
+// The least half width of a spark in pixels. It fades to its sides, so what shines is about half of that. With less, one
+// that flies at a slant would hit some pixels and miss others, and look like a string of beads.
+const LEAST_WIDE: f32 = 1.25;
+
 /// A thin quad from one place to another, and never thinner than a pixel, but darker instead.
-fn streak(corner: u32, now: vec3f, then: vec3f, size: f32, light: vec3f) -> Seen {
-    let wide = max(size, 0.7 * length(now) / g.focal);
+fn streak(corner: u32, now: vec3f, before: vec3f, size: f32, light: vec3f) -> Seen {
+    let far = length(now);
+    // One that passes close to the eye is out of focus, and neither a beam nor a line across the whole picture.
+    let pixel = far / g.focal;
+    let own = max(min(size, 0.0035 * far), 0.7 * pixel);
+    let wide = max(own, LEAST_WIDE * pixel);
+    let flew = now - before;
+    let then = now - flew * min(1.0, 0.07 * far / max(length(flew), 1e-4));
     let along = now - then + vec3f(0.0, 1e-4, 0.0);
     let side = normalize(cross(along, now)) * wide;
     let ahead = normalize(cross(side, now)) * wide;
     let turned = ahead * sign(dot(ahead, along) + 1e-9);
     let i = vec2f(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0;
     let p = select(then - turned, now + turned, i.y > 0.0) + side * i.x;
-    return Seen(g.clip * vec4f(p, 1.0), i, light * square(size / wide));
+    return Seen(g.clip * vec4f(p, 1.0), i, light * square(min(size / own, 1.0)) * own / wide * smoothstep(0.25, 1.3, far));
 }
 
 fn of_jet(corner: u32, which: u32) -> Seen {
@@ -100,12 +110,12 @@ fn of_jet(corner: u32, which: u32) -> Seen {
     let more = random3(key + vec3u(u32(turns), 17u, 9u));
     let now = in_jet(first, luck, more, age);
     // As long as the way that it flies while an eye keeps a picture.
-    let then = in_jet(first, luck, more, max(age - 0.013 / lasts, 0.0));
+    let then = in_jet(first, luck, more, max(age - 0.018 / lasts, 0.0));
     // Many burn up before the end.
     let left = saturate((0.45 + 0.55 * luck.z - age) * 4.0);
     if now.w * left < 0.01 { return nothing; }
     let light = hot(mix(0.62, 0.95, luck.z * left)) * now.w * left * smoothstep(0.02, 0.12, age) * 2.6;
-    return streak(corner, from_eye(now.xyz), from_eye(then.xyz), (0.014 + 0.022 * more.z) * sqrt(abs(jets[first].size)), light);
+    return streak(corner, from_eye(now.xyz), from_eye(then.xyz), (0.007 + 0.016 * more.z * more.z) * sqrt(abs(jets[first].size)), light * 1.5);
 }
 
 /// Sparks and burning clods that fly from where breath lands on a dragon.
@@ -292,7 +302,7 @@ fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u3
     let then = from_eye(flown(spark, max(t - 0.022, 0.0)));
     let far = length(now);
     if strong < 0.01 || far > 220.0 { return nothing; }
-    let size = select(0.012 + 0.014 * more.y, 0.035 + 0.03 * more.y, falls);
+    let size = select(0.008 + 0.012 * more.y, 0.030 + 0.03 * more.y, falls);
     let glows = select(mix(0.35, 0.92, sqrt(left)), 0.62 + 0.10 * sin(t * 17.0 + more.x * 30.0), falls);
     let light = hot(glows) * strong * smoothstep(0.0, 0.12, left) * smoothstep(0.0, 0.08, t) * select(1.6, 1.0, falls);
     return streak(corner, now, then, size, light);
@@ -301,6 +311,10 @@ fn vertex(@builtin(vertex_index) corner: u32, @builtin(instance_index) which: u3
 @fragment
 fn fragment(seen: Seen) -> @location(0) vec4f {
     if textureLoad(depth_map, vec2u(seen.clip.xy), 0) > seen.clip.z { discard; }
-    let much = smoothstep(1.0, 0.2, length(seen.at * vec2f(1.0, 0.8)));
+    // Bright and round at its head, with a tail that gets thin and dim.
+    let back = saturate(0.5 - seen.at.y * 0.5);
+    let thin = mix(1.0, 0.45, back);
+    let side = smoothstep(1.0, 0.1, abs(seen.at.x) / thin);
+    let much = side * smoothstep(1.0, 0.82, abs(seen.at.y)) * mix(1.35, 0.25, back);
     return vec4f(seen.light * much, 1.0);
 }

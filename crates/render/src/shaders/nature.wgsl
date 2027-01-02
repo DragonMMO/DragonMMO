@@ -21,19 +21,15 @@ struct Seen {
     @location(0) away: vec3f,
     @location(1) normal: vec3f,
     @location(2) uv: vec2f,
-    @location(3) @interpolate(flat) material: u32,
     // Shade inside the crown, and how dry.
-    @location(4) shade: vec2f,
-    @location(5) now: vec4f,
-    @location(6) before: vec4f,
-    @location(7) @interpolate(flat) share: u32,
-    // Metres to the stalk of this kite, its luck, and its metres across and along. Both triangles of a
-    // kite begin at its stalk.
-    @location(8) @interpolate(flat) leaf: vec4f,
-    // Where a leaf is widest.
-    @location(9) @interpolate(flat) kite: vec2f,
-    // Its place in `burnt_trees`, or 0.
-    @location(10) @interpolate(flat) burnt: u32,
+    @location(3) shade: vec2f,
+    // Where it was in the last frame.
+    @location(4) old: vec3f,
+    // Its material, its batch, its share of the pixels, and its place in `burnt_trees`, or 0. There are
+    // many more corners than pixels in a wood, so what the batch knows is only looked up for pixels.
+    @location(5) @interpolate(flat) what: vec4u,
+    // Metres to the stalk of this kite, and its luck. Both triangles of a kite begin at its stalk.
+    @location(6) @interpolate(flat) leaf: vec2f,
 }
 
 struct Placed {
@@ -122,7 +118,7 @@ fn vertex(point: Point, @builtin(instance_index) i: u32, @builtin(vertex_index) 
         seen.normal = vec3f(flat.x, normal.y - dot(flat, vec2f(object.lean_x, object.lean_z)), flat.y);
     }
     seen.uv = batch.uv_low + point.uv * batch.uv_span;
-    seen.material = point.at.w;
+    seen.old = old;
     let dry = dryness(object.position.xz);
     let own = f32(object.what >> 16u) / 65535.0;
     var inside = 1.0;
@@ -141,15 +137,13 @@ fn vertex(point: Point, @builtin(instance_index) i: u32, @builtin(vertex_index) 
     }
     // Small plants are marked by a number above 1.
     seen.shade = vec2f(inside, dry * 0.55 + own * 0.45 + select(0.0, 2.0, batch.height <= 2.5));
-    seen.now = g.steady * vec4f(away, 1.0);
-    seen.before = g.before * vec4f(old, 1.0);
-    seen.share = one.y;
-    seen.leaf = vec4f(length(away), f32(((corner + (one.x & (MOST_BATCHES - 1u)) + (object.what & 0xffff0000u)) * 2654435769u) >> 16u) / 65536.0, batch.leaf);
-    seen.kite = batch.kite;
-    seen.burnt = burnt_tree(one.x >> BATCH_BITS);
-    if all_burned(seen.burnt, point.at.w, still + g.eye) { seen.clip = vec4f(0.0); }
+    seen.what = vec4u(point.at.w, one.x & (MOST_BATCHES - 1u), one.y, burnt_tree(one.x >> BATCH_BITS));
+    seen.leaf = vec2f(length(away), f32(((corner + (one.x & (MOST_BATCHES - 1u)) + (object.what & 0xffff0000u)) * 2654435769u) >> 16u) / 65536.0);
+    if all_burned(seen.what.w, point.at.w, still + g.eye) { seen.clip = vec4f(0.0); }
     return seen;
 }
+
+fn motion(seen: Seen) -> vec2f { return moved(g.steady * vec4f(seen.away, 1.0), g.before * vec4f(seen.old, 1.0)); }
 
 @vertex
 fn shadow(point: Point, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
@@ -173,16 +167,16 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
 @fragment
 fn changing(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let leaflet = leaflet_at(seen);
-    if !has_pixel(seen.clip.xy, seen.share) || !leaflet.there { discard; }
-    if seen.burnt > 0u && materials[seen.material].transmission > 0.0 && burnt_leaf(seen, leaflet) > 0.35 { discard; }
+    if !has_pixel(seen.clip.xy, seen.what.z) || !leaflet.there { discard; }
+    if seen.what.w > 0u && materials[seen.what.x].transmission > 0.0 && burnt_leaf(seen, leaflet) > 0.35 { discard; }
     return look(seen, front, leaflet);
 }
 
 /// Seconds since a leaf caught fire, or the bark there. Less than 0 before.
 fn burnt_leaf(seen: Seen, leaflet: Leaflet) -> f32 {
-    if materials[seen.material].transmission <= 0.0 { return min(tree_age(seen.burnt, seen.away + g.eye), LONG_AGO * 0.5); }
+    if materials[seen.what.x].transmission <= 0.0 { return min(tree_age(seen.what.w, seen.away + g.eye), LONG_AGO * 0.5); }
     let luck = fract(leaflet.luck.x + seen.leaf.y);
-    return tree_age(seen.burnt, seen.away + g.eye) - luck * TOGETHER;
+    return tree_age(seen.what.w, seen.away + g.eye) - luck * TOGETHER;
 }
 
 // Leaves of broad trees let more light through than needles.
@@ -256,13 +250,20 @@ fn needles_at(leaf: vec2f, size: vec2f, foot: f32, kite: vec3u, noise: f32) -> L
 fn leaflet_at(seen: Seen) -> Leaflet {
     let cell = fract((seen.uv + 0.004) * 3.0);
     let whole = vec2f(cell.x - 0.512, (cell.y - 0.097) / 0.83);
-    let size = vec2f(seen.leaf.z, seen.leaf.w * 0.83);
+    let batch = batches[seen.what.y];
+    let size = batch.leaf * vec2f(1.0, 0.83);
     // How much of the picture a pixel covers. Here, because the way through the code must be the same
     // for neighbours.
     let foot = length(max(abs(dpdx(seen.uv)), abs(dpdy(seen.uv))) * 3.0 * size) * g.ahead;
-    if size.y == 0.0 || materials[seen.material].transmission <= 0.0 {
-        // No twig of a tree touches the camera.
-        let away = size.y == 0.0 || seen.leaf.x > 0.5 + 0.5 * grain(seen.clip.xy + 5.0);
+    // How thick a branch is: the faster its side turns, the thinner. Half of that, in metres.
+    let thick = min(
+        length(dpdx(seen.away)) / max(length(dpdx(seen.normal)), 1e-6),
+        length(dpdy(seen.away)) / max(length(dpdy(seen.normal)), 1e-6),
+    );
+    if size.y == 0.0 || materials[seen.what.x].transmission <= 0.0 {
+        // No twig of a tree touches the camera, and thin ones go with their leaves, or they would hang there bare.
+        let reach = mix(vec2f(0.5, 1.0), vec2f(2.6, 3.6), smoothstep(0.011, 0.005, thick));
+        let away = size.y == 0.0 || seen.leaf.x > mix(reach.x, reach.y, grain(seen.clip.xy + 5.0));
         return Leaflet(away, whole, vec3f(0.5), 0.0);
     }
 
@@ -271,9 +272,9 @@ fn leaflet_at(seen: Seen) -> Leaflet {
     let left = smoothstep(first, first + 0.7, seen.leaf.x);
     if left < 0.35 { return Leaflet(false, whole, vec3f(0.5), 0.0); }
     let leaf = vec2f(0.0, 0.40) + (whole - vec2f(0.0, 0.40)) / left;
-    let kite = vec3u(vec3f(seen.leaf.y * 65536.0, seen.leaf.zw * 1000.0));
+    let kite = vec3u(vec3f(seen.leaf.y * 65536.0, batch.leaf * 1000.0));
 
-    if materials[seen.material].transmission < BROAD {
+    if materials[seen.what.x].transmission < BROAD {
         return needles_at(leaf, size, foot, kite, grain(seen.clip.yx + 41.0 + seen.leaf.y * 64.0));
     }
 
@@ -284,18 +285,18 @@ fn leaflet_at(seen: Seen) -> Leaflet {
     let count = clamp(round(size.y / (LONG * exp2(level))), 1.0, 7.0);
     let slender = size.x < size.y * 0.62;
     let step = size.y / count;
-    if left < 1.0 && !on_leaf(leaf, seen.kite) { return Leaflet(false, leaf, vec3f(0.5), 0.0); }
+    if left < 1.0 && !on_leaf(leaf, batch.kite) { return Leaflet(false, leaf, vec3f(0.5), 0.0); }
     let clear = 1.0 - smoothstep(0.35, 0.9, foot / step);
     // The last ones grow together.
     let grown = mix(2.6, 1.0, clear);
     if count < 1.5 {
-        let middle = vec2f(0.0, seen.kite.y);
-        return Leaflet(on_leaf(middle + (leaf - middle) / grown, seen.kite), leaf, random3(kite), clear);
+        let middle = vec2f(0.0, batch.kite.y);
+        return Leaflet(on_leaf(middle + (leaf - middle) / grown, batch.kite), leaf, random3(kite), clear);
     }
     let stretch = select(vec2f(1.0), vec2f(1.7, 1.0), slender);
     let q = leaf * size / step * stretch;
     // Metres from the middle of the kite to its edge.
-    let half = vec2f(seen.kite.x * size.x, 0.5 * size.y);
+    let half = vec2f(batch.kite.x * size.x, 0.5 * size.y);
     let inner = half.x * half.y / length(half);
     var found = Leaflet(false, leaf, vec3f(0.5), clear);
     var top = -1.0;
@@ -304,9 +305,9 @@ fn leaflet_at(seen: Seen) -> Leaflet {
         let luck = random3(kite + bitcast<vec3u>(vec3i(vec2i(place) + 64, i32(level))));
         var middle = place + 0.5 + (luck.xy - 0.5) * 0.55;
         // Leaves near the edge move inwards and are a bit smaller, so that the kite doesn't cut them.
-        let heart = vec2f(0.0, seen.kite.y) * size / step * stretch;
+        let heart = vec2f(0.0, batch.kite.y) * size / step * stretch;
         let away = (middle - heart) / stretch * step / size;
-        let out = abs(away.x) / seen.kite.x + abs(away.y) / select(seen.kite.y, 1.0 - seen.kite.y, away.y > 0.0);
+        let out = abs(away.x) / batch.kite.x + abs(away.y) / select(batch.kite.y, 1.0 - batch.kite.y, away.y > 0.0);
         if out > mix(9.0, 1.5, clear) { continue; }
         let room = inner / (0.68 * step);
         let kept = min(out, clamp(1.0 - 0.8 / room, 0.35, 1.0));
@@ -316,8 +317,8 @@ fn leaflet_at(seen: Seen) -> Leaflet {
         let d = (q - middle) / stretch;
         let turn = (luck.z - 0.5) * 2.6;
         let p = vec2f(d.x * cos(turn) - d.y * sin(turn), d.x * sin(turn) + d.y * cos(turn));
-        let at = vec2f(p.x * size.y / size.x, p.y) / (1.35 * grown * fits) + vec2f(0.0, seen.kite.y);
-        if luck.x > top && on_leaf(at, seen.kite) {
+        let at = vec2f(p.x * size.y / size.x, p.y) / (1.35 * grown * fits) + vec2f(0.0, batch.kite.y);
+        if luck.x > top && on_leaf(at, batch.kite) {
             top = luck.x;
             found = Leaflet(true, at, luck.yzx, clear);
         }
@@ -338,10 +339,10 @@ fn leaf_color(color: vec3f, transmission: f32) -> vec3f {
 }
 
 fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
-    let m = materials[seen.material];
+    let m = materials[seen.what.x];
     if m.transmission < 0.0 {
         let stone = boulder(seen.away + g.eye, normalize(seen.normal) * select(-1.0, 1.0, front), dpdx(seen.away) * finer(), dpdy(seen.away) * finer(), seen.uv.x, seen.uv.y);
-        return write(stone, moved(seen.now, seen.before));
+        return write(stone, motion(seen));
     }
     var s: Surface;
     var n = normalize(seen.normal);
@@ -357,8 +358,8 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
     let uv = picture_at(seen.uv, m.foot);
     if m.color != NONE {
         // Where one kite is many leaves, the picture only gives the colour.
-        let wide = select(1.0, 8.0, m.transmission > 0.0 && seen.leaf.w > LONG * 1.8);
-        s.albedo *= textureSampleGrad(pictures[m.color], fine_repeat, uv, dx * wide, dy * wide).rgb;
+        let wide = select(1.0, 8.0, m.transmission > 0.0 && batches[seen.what.y].leaf.y > LONG * 1.8);
+        s.albedo *= textureSampleGrad(pictures[m.color], fine_repeat, uv, dx * wide * finer(), dy * wide * finer()).rgb;
     }
     if m.transmission > 0.0 {
         // Leaves vary from tree to tree and from place to place.
@@ -371,6 +372,8 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
             s.albedo = mix(s.albedo, ground, green * m.ground);
         } else {
             s.albedo = leaf_color(s.albedo, m.transmission);
+            // A twig of needles has no side that could mirror the sky.
+            if m.transmission < BROAD { s.roughness = max(s.roughness, 0.97); }
             s.albedo *= mix(vec3f(1.05, 1.56, 0.78), vec3f(1.66, 1.72, 0.68), dry);
             if leaflet.clear > 0.0 {
                 // Each leaf has its own colour and turn, and those of broad trees have veins.
@@ -397,7 +400,7 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
     } else if !front {
         n = -n;
     }
-    if seen.burnt > 0u {
+    if seen.what.w > 0u {
         let age = burnt_leaf(seen, leaflet);
         if m.transmission > 0.0 {
             // It dries and curls up before it burns.
@@ -420,16 +423,16 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
         let u = a * dx.y + b * dy.y;
         let size = max(dot(t, t), dot(u, u));
         if size > 1e-20 {
-            let shape = textureSampleGrad(pictures[m.normal], fine_repeat, uv, dx, dy).xy * 2.0 - 1.0;
+            let shape = textureSampleGrad(pictures[m.normal], fine_repeat, uv, dx * finer(), dy * finer()).xy * 2.0 - 1.0;
             let much = 1.0 - smoothstep(50.0, 90.0, far);
             n = normalize(n + (t * shape.x + u * shape.y) * inverseSqrt(size) * much);
         }
-        let more = textureSampleGrad(pictures[m.surface], fine_repeat, uv, dx, dy);
+        let more = textureSampleGrad(pictures[m.surface], fine_repeat, uv, dx * finer(), dy * finer());
         s.occlusion *= mix(1.0, more.r, much_near(far));
         s.roughness = mix(s.roughness, more.g, much_near(far));
     }
     s.normal = n;
-    return write(s, moved(seen.now, seen.before));
+    return write(s, motion(seen));
 }
 
 fn much_near(far: f32) -> f32 { return 1.0 - smoothstep(50.0, 90.0, far); }

@@ -1,11 +1,13 @@
 //use sky_light
 //use mountains
+//use cloud_shadow
 // The air between the eye and everything on the land, in slices that get thicker with distance.
 
 @group(1) @binding(0) var transmittance: texture_2d<f32>;
 @group(1) @binding(1) var scatter: texture_2d<f32>;
 @group(1) @binding(2) var shade_map: texture_2d_array<f32>;
-@group(1) @binding(3) var to: texture_storage_3d<rgba16float, write>;
+@group(1) @binding(3) var cloud_shade: texture_2d<f32>;
+@group(1) @binding(4) var to: texture_storage_3d<rgba16float, write>;
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -26,8 +28,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let start = mix(last, end, f32(j) * 0.5);
             let middle = (start + t) * 0.5;
             let p = g.eye + way * middle * 1000.0;
-            // Mountains throw shadows into the haze.
-            let lit = mountain_shadow(p);
+            // Mountains and clouds throw shadows into the haze.
+            let lit = mountain_shadow(p) * mix(cloud_shadow(p), 1.0, smoothstep(0.0, 300.0, p.y - g.cloud_base));
             let sent = air_step(eye + way * middle, way, t - start, lit, mist_between(length(eye + way * start), length(eye + way * t)));
             light += left * sent.light;
             left *= sent.left;

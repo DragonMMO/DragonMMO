@@ -5,8 +5,8 @@
 //! behind, and nothing else moves: a place on the land always has the same place in the texture. See the functions
 //! about the land in `shared.wgsl`, which choose the sheet.
 
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 
 use glam::{DVec3, Vec4};
 use rayon::prelude::*;
@@ -39,7 +39,8 @@ pub struct Mosaic {
     /// Tiles that are getting ready for the card in the background, and those that are.
     begun: Vec<At>,
     send: Sender<Job>,
-    done: Receiver<Job>,
+    /// Only so that other threads may look at all the rest meanwhile.
+    done: Mutex<Receiver<Job>>,
 }
 
 /// A tile, the sheet that it is for, and its place there.
@@ -150,7 +151,7 @@ impl Mosaic {
         Self {
             begun: Vec::new(),
             send,
-            done,
+            done: Mutex::new(done),
             heights: make("heights", TILE, SCALES, F::R32Float),
             normals: make("normals", TILE, SCALES, F::Rg8Snorm),
             ground: make("ground", GROUNDS, SCALES * 2, F::Rgba8Unorm),
@@ -179,7 +180,7 @@ impl Mosaic {
                     rayon::spawn(move || drop(send.send((i, place, at, Packed::new(at, tile)))));
                 }
             }
-            self.done.try_iter().take(EACH_FRAME).collect()
+            self.done.get_mut().expect("nobody stops while looking").try_iter().take(EACH_FRAME).collect()
         };
         for (i, place, at, tile) in jobs {
             self.begun.retain(|begun| *begun != at);

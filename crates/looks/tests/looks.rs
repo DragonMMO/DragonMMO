@@ -128,14 +128,38 @@ fn no_look_tears_the_skin() {
 }
 
 #[test]
+fn nobody_has_to_wait_for_a_shape() {
+    let looks: Vec<(Look, f32)> = (0..3).map(|seed| (catalogue().any(seed), 0.4)).collect();
+    let mut wardrobe = Wardrobe::new(skin(), catalogue()).unwrap();
+    let first = wardrobe.dress(&looks[..1]).remove(0);
+    let soon = wardrobe.ask(&looks);
+    assert!(soon[0].as_ref().is_some_and(|dress| Arc::ptr_eq(dress, &first)), "it was there already");
+    assert!(soon[2].is_none(), "the last of them can't be there at once");
+    let begin = std::time::Instant::now();
+    let asked = loop {
+        let all: Option<Vec<_>> = wardrobe.ask(&looks).into_iter().collect();
+        if let Some(all) = all {
+            break all;
+        }
+        assert!(begin.elapsed().as_secs() < 60, "they never come");
+        std::thread::yield_now();
+    };
+    // They are the same as those that somebody waits for.
+    let waited = Wardrobe::new(skin(), catalogue()).unwrap().dress(&looks);
+    for (a, b) in asked.iter().zip(&waited) {
+        assert!(a.points == b.points && a.figure == b.figure);
+    }
+}
+
+#[test]
 fn a_shape_is_made_once_and_kept_while_others_come_and_go() {
     let catalogue = catalogue();
     let looks: Vec<(Look, f32)> = (0..6).map(|seed| (catalogue.any(seed), 0.0)).collect();
     let mut wardrobe = Wardrobe::new(skin(), catalogue).unwrap();
     let first = wardrobe.dress(&looks[..2]);
     assert_eq!(first.len(), 2);
-    for i in 0..1500 {
-        wardrobe.dress(&looks[2 + i / 400..][..1]);
+    for i in 0..3000 {
+        wardrobe.dress(&looks[2 + i / 800..][..1]);
         assert!(Arc::ptr_eq(&wardrobe.dress(&[looks[0], looks[0]])[1], &first[0]), "it was made again");
     }
     assert!(!Arc::ptr_eq(&wardrobe.dress(&looks[1..2])[0], &first[1]), "nobody wore it for long, and it is still there");

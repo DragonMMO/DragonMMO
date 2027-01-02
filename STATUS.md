@@ -1,6 +1,6 @@
 # Status
 
-*Updated on 31 December 2026*
+*Updated on 1 January 2027*
 
 **You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
 
@@ -23,7 +23,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 
 | Need | Waits for |
 |---|---|
-| **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them. Run the crowd test on a card like the RTX 4060 | |
+| **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.54 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
@@ -48,7 +48,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 
 Small things that are known and may be a good start:
 
-- Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire casts no shadows.
+- Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire only casts shadows of what is in the picture.
 - Fireballs borrow the sounds of the breath, of landings and of hits, only deeper. They need their own. Opponents don't throw any yet.
 - A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.

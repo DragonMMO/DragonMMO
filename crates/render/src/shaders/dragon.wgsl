@@ -84,8 +84,8 @@ struct Seen {
     @location(4) before: vec4f,
     // On the model at rest, in metres.
     @location(5) model: vec3f,
-    // How young it is, and what fire did to it.
-    @location(6) @interpolate(flat) own: vec2f,
+    // How young it is, what fire did to it, and how many metres one of the model is.
+    @location(6) @interpolate(flat) own: vec3f,
     @location(7) soot: f32,
     // The first of its wounds, and the one after the last.
     @location(8) @interpolate(flat) wounds: vec2u,
@@ -137,7 +137,7 @@ fn vertex(point: Point, @builtin(vertex_index) i: u32, @builtin(instance_index) 
     seen.model = at.xyz;
     seen.now = g.steady * vec4f(away, 1.0);
     seen.before = g.before * vec4f(body.away_before + at * placed(point, body.bones_before), 1.0);
-    seen.own = vec2f(body.young, body.toasted);
+    seen.own = vec3f(body.young, body.toasted, max(length(bones[body.bones].placed[0].xyz), 1e-3));
     seen.soot = 0.0;
     if body.sooty > 0.0 { seen.soot = sooty(point, body.bones); }
     let first = body.wounds & 0xffffffu;
@@ -168,11 +168,11 @@ fn squeezed(uv: vec2f, own: f32, age: f32, wider: f32) -> vec2f {
 }
 
 fn blend(grown: texture_2d<f32>, young: texture_2d<f32>, uv: vec2f, age: f32, wider: f32) -> vec4f {
-    let old = textureSample(grown, fine_repeat, squeezed(uv, now.grown_pupil, age, wider));
+    let old = textureSampleBias(grown, fine_repeat, squeezed(uv, now.grown_pupil, age, wider), log2(finer()));
     // The next pixel may belong to an animal of another age, so this comes before the question.
     let at = squeezed(uv, now.young_pupil, age, wider);
-    let dx = dpdx(at);
-    let dy = dpdy(at);
+    let dx = dpdx(at) * finer();
+    let dy = dpdy(at) * finer();
     if age < 0.001 { return old; }
     return mix(old, textureSampleGrad(young, fine_repeat, at, dx, dy), age);
 }
@@ -261,6 +261,29 @@ fn tear(s: ptr<function, Surface>, wound: Bone, p: vec3f, px: array<vec3f, 2>, p
     }
 }
 
+/// Noise on the skin, seen from the three sides of the model. `side` says how much of each.
+fn laid_on(p: vec3f, side: vec3f, metres: f32, foot: f32) -> vec4f {
+    var sum = vec4f(0.0);
+    if side.x > 0.02 { sum += (noises(p.zy, metres, foot) - 0.5) * side.x; }
+    if side.y > 0.02 { sum += (noises(p.xz + 0.31 * metres, metres, foot) - 0.5) * side.y; }
+    if side.z > 0.02 { sum += (noises(p.xy + 0.57 * metres, metres, foot) - 0.5) * side.z; }
+    return sum;
+}
+
+/// Metres that the finest grain stands out, which the pictures have no room for: pores and scratches on scales and horns,
+/// and small creases in the skin of wings.
+fn relief(p: vec3f, side: vec3f, foot: f32) -> f32 {
+    if now.kind == 2u {
+        let folds = laid_on(p, side, 0.55, foot);
+        let fine = laid_on(p, side, 0.13, foot);
+        return 0.0011 * (sqrt(abs(folds.z) + 0.02) + 0.8 * sqrt(abs(folds.w) + 0.02)) + 0.0006 * fine.w;
+    }
+    // Horns grow lengthwise, but their ways differ, so they only get the grain.
+    let pores = laid_on(p, side, 0.16, foot);
+    let dents = laid_on(p, side, 0.47, foot);
+    return 0.0016 * pores.w + 0.0020 * pores.z + 0.0036 * dents.w;
+}
+
 @fragment
 fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let young = seen.own.x;
@@ -280,21 +303,31 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let t = a * dx.x + b * dy.x;
     let u = a * dx.y + b * dy.y;
     let size = max(dot(t, t), dot(u, u));
-    if size > 1e-20 {
+    let turns = sign(dot(cross(px, py), n) + 1e-30);
+    let eye = now.kind == 4u || now.grown_pupil > 0.0;
+    var uv = seen.uv;
+    if eye && size > 1e-20 {
+        // The iris lies deeper than the clear skin in front of it, so it shifts when one looks from the side.
+        let way = normalize(seen.away);
+        let inside = smoothstep(0.34, 0.20, length(uv - 0.5));
+        uv += vec2f(dot(way, t), dot(way, u)) * inverseSqrt(size) * turns * 0.055 * inside;
+    }
+    if size > 1e-20 && !eye {
         let bumps = blend(normals, young_normals, seen.uv, young, 1.0).xy * 2.0 - 1.0;
-        let bent = n + (t * bumps.x - u * bumps.y) * inverseSqrt(size) * sign(dot(cross(px, py), n) + 1e-30);
+        let bent = n + (t * bumps.x - u * bumps.y) * inverseSqrt(size) * turns;
         n = normalize(bent);
     }
     var s: Surface;
     var gloss = 0.0;
+    var rougher = 0.0;
     if now.kind == 0u {
-        s.albedo = blend(colors, young_colors, seen.uv, young, 1.0).rgb;
+        s.albedo = blend(colors, young_colors, uv, young, 1.0).rgb;
     } else {
         let wider = select(1.0, coats[seen.coat].numbers[7].w, now.kind == 4u);
-        let detail = blend(colors, young_colors, seen.uv, young, wider);
-        let there = textureSample(places, fine_repeat, squeezed(seen.uv, now.grown_pupil, young, wider));
-        let own_fields = textureSample(fields, fine_repeat, seen.uv);
-        let own_cells = textureSample(cells, fine_repeat, seen.uv);
+        let detail = blend(colors, young_colors, uv, young, wider);
+        let there = textureSampleBias(places, fine_repeat, squeezed(uv, now.grown_pupil, young, wider), log2(finer()));
+        let own_fields = textureSampleBias(fields, fine_repeat, seen.uv, log2(finer()));
+        let own_cells = textureSampleBias(cells, fine_repeat, seen.uv, log2(finer()));
         gloss = coats[seen.coat].numbers[6].w;
         var color: vec3f;
         switch now.kind {
@@ -304,6 +337,8 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             default: { color = eye_color(seen.coat, detail, there); gloss = 0.0; }
         }
         if now.kind == 1u {
+            // No two scales are worn alike.
+            rougher = (own_cells.y - 0.5) * 0.22;
             // Scales that shimmer show their other colour where one looks along them.
             let slant = 1.0 - abs(dot(n, normalize(seen.away)));
             let sheen = coats[seen.coat].numbers[8].yzw;
@@ -311,8 +346,37 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
         }
         s.albedo = from_srgb(saturate(color));
     }
+    // Not from `model`, because folded skin is pressed together, and each triangle in another way.
+    let foot = max(length(px), length(py)) / seen.own.z;
+    if now.kind != 0u && !eye && foot < 0.008 {
+        let faces = abs(cross(along[0], across[0]));
+        let side = faces * faces / max(dot(faces, faces), 1e-20);
+        let close = 1.0 - smoothstep(0.003, 0.008, foot);
+        let step = max(foot, max(length(along[0]), length(across[0])));
+        let here = relief(seen.model, side, step);
+        let rises = (vec2f(relief(seen.model + along[0], side, step), relief(seen.model + across[0], side, step)) - here) * min(1.5 * foot / step, 1.0);
+        let steep = (a * rises.x + b * rises.y) * turns / max(abs(dot(cross(px, py), n)), 1e-12);
+        n = normalize(n - steep * close * min(1.0, 0.8 / max(length(steep), 1e-6)));
+        let worn = laid_on(seen.model, side, 0.9, foot);
+        let wing = now.kind == 2u;
+        rougher += ((worn.z * 0.5 + worn.w * 0.3) * select(1.0, 0.35, wing) + select(0.0, 0.07, wing)) * close;
+        s.albedo *= 1.0 + (worn.y * 0.25 + worn.w * 0.20) * close;
+    }
     s.normal = n;
-    s.roughness = clamp(surface.g - 0.20 * gloss, 0.12, 0.97);
+    s.roughness = clamp(surface.g - 0.20 * gloss + rougher, 0.12, 0.97);
+    if eye {
+        // Wet all over, and the light that gets in gathers on the far side of the iris.
+        s.roughness = 0.10;
+        if size > 1e-20 {
+            let light = vec2f(dot(g.to_light, t), dot(g.to_light, u)) * inverseSqrt(size) * turns;
+            let at = (uv - 0.5) / 0.27;
+            s.albedo *= 0.72 * (1.0 + 0.9 * clamp(dot(light, -at), -0.5, 0.8) * step(dot(at, at), 2.0));
+        }
+    } else {
+        // Far away, a pixel shows many scales that face different ways, and together they are less shiny.
+        let bends = min(dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n)), 0.5);
+        s.roughness = sqrt(sqrt(square(square(s.roughness)) + bends * 0.12));
+    }
     s.occlusion = surface.r;
     // 1 stands for the skin of wings, and leaves have less.
     s.transmission = step(0.35, surface.b);

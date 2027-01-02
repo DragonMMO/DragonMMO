@@ -213,7 +213,7 @@ impl Wrestler<'_> {
 }
 
 pub(crate) fn place<'a>(land: &'a Land, at: DVec3) -> Place<'a> {
-    Place { island: &land.island, trunks: &land.trunks, at, caved: land.island.in_cave(at) }
+    Place::new(&land.island, &land.trunks, at)
 }
 
 /// All dragons in a fixed order, or a save would decide who is first.

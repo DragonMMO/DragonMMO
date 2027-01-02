@@ -17,6 +17,7 @@ mod nature;
 mod pace;
 mod rings;
 mod shader;
+pub mod simpler;
 mod sky;
 pub mod smaller;
 mod solids;
@@ -74,6 +75,8 @@ pub struct Settings {
     pub corners: u32,
     /// Steps through a cloud.
     pub cloud_steps: u32,
+    /// How many times flames may cover the picture, one behind the other, until they are drawn at half the size.
+    pub fire: f32,
 }
 
 /// 60 frames per second, with some time left for everything else on the screen.
@@ -85,7 +88,7 @@ impl From<Quality> for Settings {
             Quality::Low => Self {
                 scale: 0.6,
                 budget: BUDGET,
-                detail: 0.60,
+                detail: 0.80,
                 pictures: 140.0,
                 land: 270.0,
                 grass: 90.0,
@@ -96,6 +99,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 4,
                 corners: 1,
                 cloud_steps: 24,
+                fire: 0.5,
             },
             Quality::Medium => Self {
                 scale: 0.75,
@@ -111,6 +115,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 6,
                 corners: 1,
                 cloud_steps: 32,
+                fire: 1.5,
             },
             Quality::High => Self {
                 scale: 1.0,
@@ -126,6 +131,7 @@ impl From<Quality> for Settings {
                 shadow_taps: 8,
                 corners: 2,
                 cloud_steps: 48,
+                fire: 3.0,
             },
         }
     }

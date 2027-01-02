@@ -11,8 +11,9 @@ use rig::{Motion, cast};
 
 use crate::{picture, shots};
 
-/// The size of each picture on a sheet.
+/// The size of each picture on a sheet, and the one with the word `large`.
 const SIZE: [u32; 2] = [640, 400];
+const LARGE: [u32; 2] = [1920, 1080];
 
 /// Where the eye is from the dragon, in metres to its right, up and ahead, and the same for what it looks at.
 fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
@@ -23,6 +24,8 @@ fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
         "above" => ([-1.6, 8.6, -2.4], [0.0, -0.4, -0.5]),
         "open" => ([-5.6, 9.0, 7.4], [0.0, 0.3, -0.6]),
         "head" => ([-2.2, 0.55, 0.9], [0.0, 0.10, -0.75]),
+        "face" => ([-0.95, 0.22, 0.15], [0.0, 0.02, -0.28]),
+        "flank" => ([-2.6, 0.9, 0.9], [0.0, 0.0, 0.3]),
         "neck" => ([-2.8, 2.3, 2.6], [0.0, 0.3, 1.0]),
         _ => return None,
     })
@@ -30,11 +33,13 @@ fn view(name: &str) -> Option<([f32; 3], [f32; 3])> {
 
 /// `what` is a view, and `looks` are names of known looks or numbers that chance starts from.
 pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Error>> {
-    let (eye, at) = view(what).ok_or("the view is stands, side, behind, above, open, head, neck or young")?;
+    let (eye, at) = view(what).ok_or("the view is stands, side, behind, above, open, head, face, flank, neck or young")?;
+    let (words, looks): (Vec<&String>, Vec<&String>) = looks.iter().partition(|look| *look == "large");
+    let size = if words.is_empty() { SIZE } else { LARGE };
     let scene = shots::scene()?;
     let defs = Definitions::read(Path::new("assets/data"))?;
     let weather = defs.weather;
-    let mut renderer = Renderer::for_pictures(SIZE, Path::new("assets"), &scene, Quality::High.into())?;
+    let mut renderer = Renderer::for_pictures(size, Path::new("assets"), &scene, Quality::High.into())?;
     let (rig, mut wardrobe) = shots::dragons()?;
     let place = scene.island.place("plateau").ok_or("the plateau is gone")?;
     let anatomy = Anatomy::new(if what == "young" { flight::anatomy::HATCHLING } else { ADULT });
@@ -45,7 +50,7 @@ pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Er
     let stance = LookoutDragon { east: place.x, south: place.z, both_wings, ..cast::straight(like) };
     let pose = cast::pose(&stance, &anatomy, 1.0, |p| scene.island.floor(p));
     let across = (looks.len() as f32).sqrt().ceil() as usize;
-    let (wide, high) = (SIZE[0] as usize, SIZE[1] as usize);
+    let (wide, high) = (size[0] as usize, size[1] as usize);
     let mut sheet = vec![255u8; across * wide * looks.len().div_ceil(across) * high * 4];
     let mut time = 100.0;
     for (i, name) in looks.iter().enumerate() {
@@ -56,7 +61,7 @@ pub fn sheet(path: &Path, what: &str, looks: &[String]) -> Result<(), Box<dyn Er
         let mut motion = Motion::default();
         // The view of the head goes where that is, and the others stay with the hips.
         let bones = rig.bones(&anatomy, &dress.figure, &pose, &mut Motion::default(), 1.0);
-        let middle = if what == "head" { rig.lips(&anatomy, &dress.figure, &bones).as_dvec3() } else { DVec3::ZERO };
+        let middle = if matches!(what, "head" | "face") { rig.lips(&anatomy, &dress.figure, &bones).as_dvec3() } else { DVec3::ZERO };
         // The dragon looks north, which is along -z.
         let real = |[right, up, ahead]: [f32; 3]| pose.position + middle + (Vec3::new(right, up, -ahead) * anatomy.size).as_dvec3();
         let (eye, to) = (real(eye), real(at));

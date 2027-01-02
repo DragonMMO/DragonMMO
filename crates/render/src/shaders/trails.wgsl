@@ -1,4 +1,5 @@
 //use shadows
+//use cloud_shadow
 //use air
 // Threads of mist behind the tips of wings. Each one is a line of places, and between two of these is a strip that always
 // faces the eye.

@@ -30,6 +30,7 @@ mod schedule;
 mod sheep;
 pub mod splash;
 mod systems;
+mod together;
 mod trout;
 
 use std::sync::Arc;

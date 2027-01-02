@@ -109,7 +109,17 @@ fn vertex(@builtin(vertex_index) i: u32) -> Seen {
     seen.clip = g.clip * vec4f(placed.away, 1.0);
     seen.now = g.steady * vec4f(placed.away, 1.0);
     seen.before = g.before * vec4f(placed.away, 1.0);
+    // The depth of its nearest leaf, with a little more. `fragment` only ever moves it back from there, so
+    // the card can leave out early what is hidden.
+    let front = max(seen.now.w + seen.turn.z * front_of(seen) * 1.1, 0.5);
+    seen.clip.z = g.near / front * seen.clip.w;
     return seen;
+}
+
+/// How many metres nearer than the flat picture a leaf can be.
+fn front_of(seen: Seen) -> f32 {
+    let all = seen.lift + seen.deep;
+    return max(max(all.x, all.y), all.z);
 }
 
 struct Cast {
@@ -205,6 +215,7 @@ fn bare(seen: Seen, layer: u32) -> Deep {
 }
 
 @fragment
+@early_depth_test(less_equal)
 fn fragment(seen: Seen) -> Deep {
     let layer = u32(seen.look.x);
     let level = min(seen.look.y, 5.0);

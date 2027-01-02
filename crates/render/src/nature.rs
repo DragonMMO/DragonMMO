@@ -1,11 +1,11 @@
 //! Loads trees, rocks and plants into the big buffers that the card draws from.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+use glam::{IVec3, Vec2, Vec3};
 use rayon::prelude::*;
 use world::model::{Level, Model, unpack_normal};
 use world::nature::{Nature, Sort};
@@ -13,6 +13,7 @@ use world::noise::{hash, unit};
 use world::texture::{Format, Packed, versions};
 
 use crate::gpu::{Gpu, Texture};
+use crate::simpler::simpler;
 
 /// Entries of `pictures` in the shaders.
 pub const PICTURES: u32 = 64;
@@ -111,6 +112,8 @@ pub struct Library {
     pub faces: [Texture; 2],
     /// Name of the files, the finest mesh and the batch of each tree that has pictures.
     pub portraits: Vec<Portrait>,
+    /// For each kind, up to which luck each of its variants goes, and its place in `portraits` if it has one.
+    looks: Vec<Vec<(u32, Option<usize>)>>,
     /// Height of the middle, and radius, of a ball around each kind.
     pub balls: Vec<[f32; 2]>,
 }
@@ -130,17 +133,17 @@ pub const FACE_SIDE: u32 = 192;
 
 /// One mesh while it is made: corners with their material, and triangles.
 #[derive(Clone, Default)]
-struct Shape {
-    corners: Vec<Loose>,
-    triangles: Vec<[u32; 3]>,
+pub struct Shape {
+    pub corners: Vec<Loose>,
+    pub triangles: Vec<[u32; 3]>,
 }
 
 #[derive(Clone, Copy)]
-struct Loose {
-    position: Vec3,
-    normal: Vec3,
-    uv: Vec2,
-    material: u32,
+pub struct Loose {
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub uv: Vec2,
+    pub material: u32,
 }
 
 /// A model with all levels that the game draws, finest first.
@@ -177,6 +180,7 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
     let (mut kinds, mut variants, mut batches) = (Vec::new(), Vec::new(), Vec::new());
     let mut materials = Vec::new();
     let mut portraits = Vec::new();
+    let mut looks = Vec::new();
     let mut far = Vec::new();
     for (model, &(name, sort, _)) in ready.iter().zip(&jobs) {
         let first_material = materials.len() as u32;
@@ -207,7 +211,9 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
             shadow: u32::from(sort.is_some() || name.ends_with("fern") || name.ends_with("reeds")),
             unused: [0; 3],
         });
+        let mut own = Vec::new();
         for (number, (limit, levels)) in model.variants.iter().enumerate() {
+            own.push((*limit, is_tree(sort).then_some(portraits.len())));
             let first = batches.len() as u32;
             variants.push(Variant { limit: *limit, first, levels: levels.len() as u32, far: NONE });
             if is_tree(sort) {
@@ -271,6 +277,7 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
                 }));
             }
         }
+        looks.push(own);
     }
     let batch_count = batches.len();
     for (portrait, (variant, batch)) in portraits.iter_mut().zip(far) {
@@ -307,8 +314,17 @@ pub fn load(gpu: &Gpu, assets: &Path, nature: &Nature) -> io::Result<Library> {
         batch_count,
         faces,
         portraits,
+        looks,
         balls: kinds.iter().map(|kind| [kind.middle, kind.radius]).collect(),
     })
+}
+
+impl Library {
+    /// The place in `portraits` of a tree of this kind and luck, as `cull.wgsl` picks it.
+    pub fn portrait(&self, kind: u16, luck: u16) -> Option<usize> {
+        let looks = self.looks.get(usize::from(kind))?;
+        looks.iter().find(|(limit, _)| u32::from(luck) < *limit).or(looks.last())?.1
+    }
 }
 
 fn is_tree(sort: Option<Sort>) -> bool {
@@ -429,6 +445,9 @@ fn point_twigs(shape: &mut Shape, materials: &[world::model::Material]) {
     }
 }
 
+/// Triangles of a rock that is hardly larger than a pixel.
+const LEAST_ROCK: usize = 12;
+
 /// How much light needles and broad leaves let through. `nature.wgsl` tells them apart by it.
 const NEEDLES: f32 = 0.25;
 const LEAVES: f32 = 0.51;
@@ -455,10 +474,20 @@ fn prepare(model: Model, name: &str, sort: Option<Sort>, most: usize) -> Ready {
             let seed = hash(i as i32, name.len() as i32, 77);
             let finest = shapes[0].triangles.len();
             match sort {
-                Some(Sort::Rock | Sort::Cliff) => {}
+                // Thousands of pieces of cliff are in sight, and most of them are only a few pixels large.
+                Some(Sort::Rock | Sort::Cliff) => {
+                    let more = simpler(shapes.last().expect("a model has levels"), LEAST_ROCK);
+                    shapes.extend(more);
+                }
                 // Pictures take over from the coarsest mesh, which would look like cut paper.
                 Some(_) => {
                     shapes.retain(|shape| shape.triangles.len() > 2500 || shape.triangles.len() * 4 > finest);
+                    // The steps between the models are large, so one goes into each of them.
+                    for i in (1..shapes.len()).rev() {
+                        if let Some(shape) = between(&shapes[i - 1], &shapes[i], &model.materials, seed) {
+                            shapes.insert(i, shape);
+                        }
+                    }
                     lay_bark(&mut shapes, &model.materials);
                     if matches!(sort, Some(Sort::Grand | Sort::Pine)) {
                         shapes.iter_mut().for_each(|shape| point_twigs(shape, &model.materials));
@@ -527,6 +556,52 @@ fn gather(model: &Model, level: &Level) -> Shape {
         }
     }
     shape
+}
+
+/// A tree between two levels of detail. It has the wood of the coarser one, and its leaves are in the middle:
+/// fewer than in the finer one, and larger, so the crown stays as full. Leaves that are in both are also here.
+fn between(finer: &Shape, coarser: &Shape, materials: &[world::model::Material], seed: u32) -> Option<Shape> {
+    let leafy = |shape: &Shape, t: &[u32; 3]| materials[shape.corners[t[0] as usize].material as usize].transmission > 0.0;
+    // Each leaf is two triangles that begin at its stalk.
+    let leaves = |shape: &Shape| -> Vec<[u32; 4]> {
+        let pairs = shape.triangles.windows(2).filter(|t| t[0][0] == t[1][0] && t[0][2] == t[1][1] && leafy(shape, &t[0]));
+        pairs.map(|t| [t[0][0], t[0][1], t[0][2], t[1][2]]).collect()
+    };
+    let (fine, coarse) = (leaves(finer), leaves(coarser));
+    if coarse.is_empty() || fine.len() < coarse.len() * 2 {
+        return None;
+    }
+    // They grow around their middle, which is the same in all levels.
+    let middle = |shape: &Shape, leaf: &[u32; 4]| leaf.iter().map(|&i| shape.corners[i as usize].position).sum::<Vec3>() / 4.0;
+    let place = |shape: &Shape, leaf: &[u32; 4]| (middle(shape, leaf) * 500.0).round().as_ivec3();
+    let stay: HashSet<IVec3> = coarse.iter().map(|leaf| place(coarser, leaf)).collect();
+    let both = fine.iter().filter(|leaf| stay.contains(&place(finer, leaf))).count();
+    let target = ((fine.len() * coarse.len()) as f32).sqrt();
+    let share = (target - both as f32) / (fine.len() - both).max(1) as f32;
+    let mut result = Shape::default();
+    let mut known = HashMap::new();
+    for t in coarser.triangles.iter().filter(|t| !leafy(coarser, t)) {
+        result.triangles.push(t.map(|i| {
+            *known.entry(i).or_insert_with(|| {
+                result.corners.push(coarser.corners[i as usize]);
+                result.corners.len() as u32 - 1
+            })
+        }));
+    }
+    let wider = (fine.len() as f32 / target).sqrt();
+    for (i, leaf) in fine.iter().enumerate() {
+        if !stay.contains(&place(finer, leaf)) && unit(hash(i as i32, 1, seed)) >= share {
+            continue;
+        }
+        let middle = middle(finer, leaf);
+        let base = result.corners.len() as u32;
+        result.corners.extend(leaf.map(|i| {
+            let corner = finer.corners[i as usize];
+            Loose { position: middle + (corner.position - middle) * wider, ..corner }
+        }));
+        result.triangles.extend([[base, base + 1, base + 2], [base, base + 2, base + 3]]);
+    }
+    Some(result)
 }
 
 /// Keeps some of the blades and leaves of a small plant and makes them wider, so the whole covers as

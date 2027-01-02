@@ -13,16 +13,15 @@ use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{DVec3, Vec2, Vec3, Vec4};
+use rayon::prelude::*;
 use world::burns::{BEAT, BEATS, Burns, HOTTEST, Mark, PACE, PAGE, PAGES, Page, SQUARE, Stamp, Tree};
 use world::island::{HALF, Island};
 use world::nature::{Nature, Sort, crown};
 
-use crate::balls::Balls;
-use crate::blaze::Blazes;
 use crate::crowds::{Crowds, ROOM};
 use crate::frame::{Frame, View};
 use crate::gpu::{Gpu, HDR, Texture};
-use crate::jets::{Jets, SPARK_NUMBERS};
+use crate::jets::{Breath, Jets, SPARK_NUMBERS};
 use crate::shader::{Bound, Builder, Compute, Draw, Look, Steps};
 
 /// Pages in a row of the texture, and squares in a row of a page with those around it.
@@ -63,9 +62,14 @@ const LEAF: f32 = 2.8;
 /// So many times the card changes between flames and balls of fire. After that, all balls that are farther away come
 /// before the flames there.
 const CHANGES: usize = 96;
+/// Flames are drawn from near to far in parts, and the first one covers at least so many drawn pixels. In between, the card
+/// learns where nothing behind would show. That takes a moment in which it does little else, so each part is as large as
+/// all before it: there are few of them, and the early ones, which shut the most, come soon.
+const FIRST_PART: f32 = 1.5e6;
 const LAMPS: usize = 16;
-/// Cells along each side of the noise.
-const NOISE: u32 = 64;
+/// Cells along each side of the noise, and how many smaller versions of it there are for what is far away.
+const NOISE: u32 = 128;
+const NOISES: u32 = 4;
 /// Metres of the squares whose flames are one lamp, and whose smoke is one column.
 const CLUSTER: f32 = 10.0;
 /// Metres from which on four columns become one, and then four of those. For a while both are there.
@@ -109,6 +113,15 @@ impl Flames {
         let (middle, half) = ((self.low + self.high) / 2.0 - eye, (self.high - self.low) / 2.0);
         sides.iter().all(|side| side.dot(middle.extend(1.0)) + side.truncate().abs().dot(half) > 0.0)
     }
+
+    /// About how many pixels it covers, if `pixels` show a metre from 1 m away.
+    fn covers(&self, eye: Vec3, pixels: f32) -> f32 {
+        let (off, size) = ((self.low + self.high) / 2.0 - eye, self.high - self.low);
+        // Nobody sees more of a box than the picture holds, however near it is.
+        let far = off.length().max(size.length() * 0.5);
+        let faces = Vec3::new(size.y * size.z, size.x * size.z, size.x * size.y);
+        (off / far).abs().dot(faces) * (pixels / far).powi(2)
+    }
 }
 
 /// Metres from side to side of a block.
@@ -147,14 +160,18 @@ pub(crate) struct Programs {
     map: Compute,
     flames: Draw,
     blasts: Draw,
+    /// Shuts pixels in which nothing behind would show.
+    pub shut: Draw,
     sparks: Draw,
     /// Lays all flames over the picture.
     pub over: Draw,
+    pub hot_air: Compute,
 }
 
 impl Programs {
     pub fn new(build: &Builder, under: wgpu::BlendState, over: wgpu::BlendState) -> Self {
-        let look = || Look { targets: &[HDR, HDR], blend: Some(under), cull: Some(wgpu::Face::Back), ..Default::default() };
+        let open = Some((wgpu::CompareFunction::GreaterEqual, false));
+        let look = || Look { targets: &[HDR, HDR], blend: Some(under), depth: open, cull: Some(wgpu::Face::Back), ..Default::default() };
         let add = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, ..under.color };
         let bright = Look { targets: &[HDR], blend: Some(wgpu::BlendState { color: add, alpha: add }), strip: true, ..Default::default() };
         Self {
@@ -162,8 +179,10 @@ impl Programs {
             map: build.compute("flame_map", "main"),
             flames: build.draw("flames", look()),
             blasts: build.draw("blasts", look()),
+            shut: build.draw("fire_shut", Look { depth: Some((wgpu::CompareFunction::Always, true)), ..Default::default() }),
             sparks: build.draw("sparks", bright),
             over: build.draw("fire_over", Look { targets: &[HDR], blend: Some(over), ..Default::default() }),
+            hot_air: build.compute("hot_air", "main"),
         }
     }
 }
@@ -180,6 +199,8 @@ pub(crate) struct Burning {
     free: Vec<usize>,
     /// What is known about trees, and the place of each one.
     known: BTreeMap<u32, (usize, Tree)>,
+    /// Kind and luck of the trees that caught fire since someone asked for them.
+    fresh: Vec<[u16; 2]>,
     trees_changed: Option<Stamp>,
     page_list: wgpu::Buffer,
     page_count: u32,
@@ -188,18 +209,19 @@ pub(crate) struct Burning {
     noisy: bool,
     /// See `lamps.wgsl`.
     pub lamps: wgpu::Buffer,
-    /// Breath, which lies between the flames.
-    pub jets: Jets,
     boxes: wgpu::Buffer,
     box_count: u32,
-    /// Which boxes come after each other, and whether they are balls of fire.
-    runs: Vec<(bool, Range<u32>)>,
+    /// Which boxes come after each other, and whether they are balls of fire. After each part, pixels are shut.
+    parts: Vec<Vec<(bool, Range<u32>)>>,
     /// The places of boxes with sparks: first trees, then land, and then balls of fire. After them come jets, each with
     /// [`SPARK_NUMBERS`].
     sparks: wgpu::Buffer,
     spark_boxes: [u32; 4],
     /// How many pages with flames and how many boxes are in the picture, also those without room.
     wanted: [usize; 2],
+    /// Pixels that all boxes cover, one behind the other, and how many pixels share one of the flames.
+    covers: f32,
+    step: u32,
     /// How tall and wide trees of each kind are, and how pointed.
     kinds: Vec<Option<[f32; 3]>>,
 }
@@ -221,20 +243,22 @@ impl Burning {
             turn: 0,
             free: (0..SHELF * SHELF).rev().collect(),
             known: BTreeMap::new(),
+            fresh: Vec::new(),
             trees_changed: None,
             page_list: gpu.buffer("flame pages", MOST_PAGES as u64 * 16, B::STORAGE),
             page_count: 0,
             map: gpu.texture("flame map", [(MAP_ROW * WITH_EDGE) as u32; 2], HDR, U::STORAGE_BINDING),
             boxes: gpu.buffer("flames", (MOST_BOXES * size_of::<Flames>()) as u64, B::STORAGE),
             box_count: 0,
-            runs: Vec::new(),
-            noise: gpu.texture_with("fire noise", [NOISE; 3], 1, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
+            parts: Vec::new(),
+            noise: gpu.texture_with("fire noise", [NOISE; 3], NOISES, wgpu::TextureDimension::D3, F::Rgba8Unorm, U::STORAGE_BINDING),
             noisy: false,
             lamps: gpu.buffer("lamps", size_of::<[Vec4; 2 + 2 * LAMPS]>() as u64, B::STORAGE),
-            jets: Jets::new(gpu),
             sparks: gpu.buffer("sparks", MOST_BOXES as u64 * 4, B::STORAGE),
             spark_boxes: [0; 4],
             wanted: [0; 2],
+            covers: 0.0,
+            step: 1,
             kinds: kinds.collect(),
         }
     }
@@ -249,13 +273,23 @@ impl Burning {
         self.box_count > 0
     }
 
-    pub fn has_trees(&self) -> bool {
-        !self.known.is_empty()
+    /// Kind and luck of the trees that caught fire since the last time.
+    pub fn fresh(&mut self) -> impl Iterator<Item = [u16; 2]> + '_ {
+        self.fresh.drain(..)
     }
 
     /// Pages of land with flames, and boxes of flames and smoke: how many are in the picture, and how many are drawn.
     pub fn room(&self) -> [[usize; 2]; 2] {
         [[self.wanted[0], self.page_count as usize], [self.wanted[1], self.box_count as usize]]
+    }
+
+    /// How many pixels share one of the flames, along each side. It depends on how much there was to draw in the last frame.
+    /// `most` is how many pixels flames may cover at full size.
+    pub fn step(&mut self, most: f32) -> u32 {
+        // What is just at the edge must not go to and fro.
+        let most = if self.step == 1 { most } else { most * 0.6 };
+        self.step = if self.covers > most { 2 } else { 1 };
+        self.step
     }
 
     /// Hands what burned until this frame to the card.
@@ -266,12 +300,13 @@ impl Burning {
         self.keep_trees(gpu, burns, island, crowds);
     }
 
-    /// Finds out which flames and which smoke the picture shows.
-    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (balls, blazes): (&Balls, &Blazes), island: &Island, view: &View) {
+    /// Finds out which flames and which smoke the picture shows. Breath lies between the flames. `breath` is what
+    /// [`Jets::show`] says of that.
+    pub fn show(&mut self, gpu: &Gpu, frame: &Frame, (jets, breath): (&Jets, Breath), island: &Island, view: &View) {
         let (time, eye) = (frame.time, frame.camera.eye.as_vec3());
-        let (jets, breath) = self.jets.show(gpu, frame.fires, (balls, blazes), time, eye, world::wind::blowing(frame.weather));
+        let (breath, glow) = breath;
         let (mut lights, mut smoke) = (Lights::default(), Lights::default());
-        let mut boxes: Vec<(f32, Flames)> = jets.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
+        let mut boxes: Vec<(f32, Flames)> = breath.into_iter().filter(|(_, one)| one.seen(&view.sides, eye)).collect();
         let mut pages: Vec<Vec4> = Vec::new();
         let mut wanted_pages = 0;
         for (number, slot) in &self.slots {
@@ -370,12 +405,17 @@ impl Burning {
             }
         }
         // Smoke only shows the light of what burns below it.
-        breath.into_iter().for_each(|(at, size, wide)| lights.follow(at, size, wide));
+        glow.into_iter().for_each(|(at, size, wide)| lights.follow(at, size, wide));
         // The nearest ones first, and each one adds to what is still open behind them.
-        boxes.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut order: Vec<(f32, u32)> = boxes.iter().zip(0..).map(|(one, place)| (one.0, place)).collect();
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut boxes: Vec<(f32, Flames)> = order.into_iter().map(|(_, place)| boxes[place as usize]).collect();
         self.wanted = [wanted_pages, boxes.len()];
+        self.covers = boxes.iter().map(|(_, one)| one.covers(eye, view.pixels)).sum();
         boxes.truncate(MOST_BOXES);
-        self.runs = runs(&mut boxes);
+        let runs = runs(&mut boxes);
+        let pixels = view.pixels / self.step as f32;
+        self.parts = parts(runs, |i| boxes[i as usize].1.covers(eye, pixels), FIRST_PART);
         self.box_count = boxes.len() as u32;
         self.page_count = pages.len() as u32;
         let near = || boxes.iter().zip(0u32..).take_while(|(one, _)| one.0 < SPARKLE + 20.0);
@@ -385,7 +425,7 @@ impl Burning {
         self.spark_boxes[1] = sparks.len() as u32 - self.spark_boxes[0];
         sparks.extend(near().filter(|(one, _)| sheds(&one.1)).map(|(_, place)| place));
         self.spark_boxes[2] = sparks.len() as u32 - self.spark_boxes[0] - self.spark_boxes[1];
-        let close = self.jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
+        let close = jets.begin.iter().filter(|(far, _)| *far < SPARKLE);
         let close: Vec<u32> = close.flat_map(|(_, jet)| *jet).take(MOST_BOXES - sparks.len()).collect();
         self.spark_boxes[3] = (close.len() / SPARK_NUMBERS) as u32;
         sparks.extend(close);
@@ -427,7 +467,7 @@ impl Burning {
         // Another world has begun.
         let lost: Vec<u32> = self.slots.keys().copied().filter(|number| burns.page(*number).is_none()).collect();
         lost.into_iter().for_each(|number| self.drop_page(gpu, number));
-        for number in fresh {
+        for &number in &fresh {
             let Some(page) = burns.page(number) else { continue };
             if !self.slots.contains_key(&number) {
                 if self.free.is_empty() {
@@ -440,19 +480,20 @@ impl Burning {
                 self.slots.insert(number, Slot { place, changed: 0, rim: rim(page), blocks, until: 0.0 });
                 self.point(gpu, number, place as u16 + 1);
             }
-            let slot = self.slots.get_mut(&number).expect("it was just made");
-            gpu.upload_part(
-                &self.marks.texture,
-                0,
-                [slot.place % SHELF * WITH_EDGE, slot.place / SHELF * WITH_EDGE].map(|x| x as u32),
-                [WITH_EDGE as u32; 2],
-                bytemuck::cast_slice(&with_edge(burns, number, page)),
-            );
+        }
+        // With many fires this is a lot to look through, so all threads share it.
+        let changed = self.slots.par_iter_mut().filter_map(|(number, slot)| {
+            let page = burns.page(*number).filter(|_| fresh.contains(number))?;
             // Those that only have a new neighbour wait for their turn.
             if slot.changed != page.changed.0 && slot.rim == rim(page) {
                 slot.changed = page.changed.0;
-                slot.look(number, page, frame.time, island);
+                slot.look(*number, page, frame.time, island);
             }
+            Some((slot.place, with_edge(burns, *number, page)))
+        });
+        for (place, marks) in changed.collect::<Vec<_>>() {
+            let at = [place % SHELF * WITH_EDGE, place / SHELF * WITH_EDGE].map(|x| x as u32);
+            gpu.upload_part(&self.marks.texture, 0, at, [WITH_EDGE as u32; 2], bytemuck::cast_slice(&marks));
         }
     }
 
@@ -501,6 +542,9 @@ impl Burning {
                 unused: [0.0; 2],
             };
             gpu.write_at(&self.trees, (place * size_of::<Burnt>()) as u64, &[burnt]);
+            if old.is_none() {
+                self.fresh.push([object.kind, object.luck]);
+            }
             if old.is_none()
                 && let Some(at) = crowds.place(*number)
             {
@@ -513,7 +557,9 @@ impl Burning {
     /// Works out how high the flames stand.
     pub fn burn(&mut self, steps: &mut Steps, programs: &Programs) {
         if !self.noisy {
-            steps.run(&programs.noise, &[&self.noise], &[], [NOISE / 4; 3]);
+            for i in 0..NOISES {
+                steps.run(&programs.noise, &[&self.noise.mip(i)], &[], [(NOISE >> i) / 4; 3]);
+            }
             self.noisy = true;
         }
         if self.page_count > 0 {
@@ -523,19 +569,20 @@ impl Burning {
     }
 
     /// The programs that draw flames and balls of fire, and what both of them need.
-    pub fn flames<'a>(&'a self, programs: &'a Programs) -> ([&'a Draw; 2], [&'a dyn Bound; 4]) {
-        ([&programs.flames, &programs.blasts], [&self.boxes, self.jets.ends(), &self.map, &self.noise])
+    pub fn flames<'a>(&'a self, jets: &'a Jets, programs: &'a Programs) -> ([&'a Draw; 2], [&'a dyn Bound; 4]) {
+        ([&programs.flames, &programs.blasts], [&self.boxes, jets.ends(), &self.map, &self.noise])
     }
 
-    /// The boxes to draw one after the other, and whether they are balls of fire. Each one has 36 corners.
-    pub fn runs(&self) -> &[(bool, Range<u32>)] {
-        &self.runs
+    /// The boxes to draw one after the other, and whether they are balls of fire. Each one has 36 corners. After each part,
+    /// pixels are shut where nothing behind would show.
+    pub fn parts(&self) -> &[Vec<(bool, Range<u32>)>] {
+        &self.parts
     }
 
     /// The same for sparks.
-    pub fn sparks<'a>(&'a self, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
+    pub fn sparks<'a>(&'a self, jets: &'a Jets, programs: &'a Programs) -> (&'a Draw, [&'a dyn Bound; 4], [u32; 2]) {
         let count = self.spark_boxes.iter().zip(SPARKS).map(|(boxes, each)| boxes * each).sum();
-        (&programs.sparks, [&self.boxes, &self.map, &self.sparks, self.jets.ends()], [4, count])
+        (&programs.sparks, [&self.boxes, &self.map, &self.sparks, jets.ends()], [4, count])
     }
 
     /// How many of the boxes with sparks are trees, land, and balls of fire.
@@ -657,6 +704,28 @@ fn runs(boxes: &mut [(f32, Flames)]) -> Vec<(bool, Range<u32>)> {
     runs
 }
 
+/// Cuts runs of boxes into parts. The first one covers at least `first` pixels, and each next one as many as all before it.
+fn parts(runs: Vec<(bool, Range<u32>)>, covers: impl Fn(u32) -> f32, first: f32) -> Vec<Vec<(bool, Range<u32>)>> {
+    let (mut parts, mut sum, mut full) = (vec![Vec::new()], 0.0, first);
+    for (ball, boxes) in runs {
+        let mut from = boxes.start;
+        for i in boxes.clone() {
+            sum += covers(i);
+            let ends = sum >= full;
+            if ends || i + 1 == boxes.end {
+                parts.last_mut().expect("there is always one").push((ball, from..i + 1));
+                from = i + 1;
+            }
+            if ends {
+                parts.push(Vec::new());
+                full = sum * 2.0;
+            }
+        }
+    }
+    parts.retain(|part| !part.is_empty());
+    parts
+}
+
 /// Squares of the map need no better hash than this.
 #[derive(Default)]
 struct Mixed(u64);
@@ -737,7 +806,7 @@ impl Lights {
         lamps[1].x = all.len() as f32;
         for (to, (_, at, size, wide)) in lamps[2..].chunks_mut(2).zip(all) {
             to[0] = at.extend(wide * wide);
-            to[1] = (Vec3::new(1.0, 0.36, 0.10) * size * BRIGHT).extend(0.0);
+            to[1] = (Vec3::new(1.0, 0.32, 0.075) * size * BRIGHT).extend(0.0);
         }
         lamps
     }
@@ -867,6 +936,16 @@ mod tests {
         assert!(all.len() <= CHANGES + 2, "{}", all.len());
         assert_eq!((all[0].1.start, all.last().unwrap().1.end), (0, 2000));
         assert_eq!(many.iter().filter(|one| one.1.page == JET).count(), 1000);
+    }
+
+    #[test]
+    fn parts_have_all_boxes_in_order() {
+        let all = parts(vec![(false, 0..3), (true, 3..4), (false, 4..20)], |_| 1.0, 2.0);
+        let whole: Vec<Vec<_>> =
+            vec![vec![(false, 0..2)], vec![(false, 2..3), (true, 3..4)], vec![(false, 4..8)], vec![(false, 8..16)], vec![(false, 16..20)]];
+        assert_eq!(all, whole);
+        assert_eq!(parts(vec![(false, 0..3)], |_| 1.0, 50.0), [[(false, 0..3)]]);
+        assert!(parts(Vec::new(), |_| 1.0, 2.0).is_empty());
     }
 
     #[test]

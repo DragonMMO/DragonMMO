@@ -69,7 +69,7 @@ fn in_trail(one: End, two: End, p: vec3f) -> Flame {
     let much = smoothstep(0.05, 0.60, body) * smoothstep(DRIFTS, 0.80, out) * mix(one.much, two.much, t);
     lit = clamp(0.62 + a.x * 1.8 + b.x * 0.6 + dot(p - mix(one.at, two.at, t), g.to_light) / wide * 0.25, 0.2, 1.3);
     // Shreds of the flames go out one after the other.
-    let heat = 0.60 - age * 3.6 + (b.y + a.y) * 0.55 + min(body, 0.6) * 0.35 - out * 0.12;
+    let heat = 0.60 - age * 3.6 + (b.z + a.z) * 0.55 + min(body, 0.6) * 0.35 - out * 0.12;
     return Flame(heat, much / wide);
 }
 
@@ -169,7 +169,8 @@ fn fragment(seen: Seen) -> Drawn {
         step = max(box.a.w * mix(0.075, 0.15, smoothstep(0.5, 2.0, box.b.w)), ray.begin * 0.005);
     }
     if ray.end <= ray.begin { discard; }
-    pixel_shows = ray.begin * 2.0 / g.focal;
+    pixel_shows = ray.begin * f32(g.fire_step) / g.focal;
+    step *= g.coarse;
     // Whole steps between both ends, or the place of the last one would show as a pattern.
     step = (ray.end - ray.begin) / clamp(ceil((ray.end - ray.begin) / step), 1.0, f32(STEPS));
     // Light of the day on smoke. Only fire is too bright for eyes in the dark.
@@ -178,6 +179,7 @@ fn fragment(seen: Seen) -> Drawn {
     let day = mix(sky * 0.052 + g.light * 0.0110, (sky * 0.50 + g.light * 0.055) * 0.62, white * smoothstep(0.05, 0.5, box.b.w)) / dazzled(exposure.x);
     // The fire inside still shines through young smoke.
     let inside = vec3f(1.0, 0.27, 0.05) * select(0.0, 0.40 * exp(-2.0 * box.b.w), burst);
+    let around = seen.around * mix(0.055, 0.22, white) / (4.0 * PI);
     var t = ray.begin + step * grain(floor(seen.clip.xy));
     var light = vec3f(0.0);
     var left = 1.0;
@@ -191,7 +193,7 @@ fn fragment(seen: Seen) -> Drawn {
         if !trail { stride *= mix(0.50, 1.7, smoothstep(0.05, 0.60, abs(deep - 0.08))); }
         if flame.thick > 0.001 {
             let gone = left * (1.0 - exp(-flame.thick * stride));
-            light += gone * (day * lit + inside + hot(flame.heat));
+            light += gone * (day * lit + inside + around + hot(flame.heat));
             mean += gone * t;
             left -= gone;
         }

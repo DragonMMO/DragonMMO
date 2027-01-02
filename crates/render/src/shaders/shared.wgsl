@@ -60,6 +60,12 @@ struct Globals {
     burn_time: f32,
     // Metres from the camera in which large trees and rocks are on the card.
     trees: f32,
+    // Drawn pixels for each pixel of the flames, along each side: 1, or 2 while there are many.
+    fire_step: u32,
+    // Share of the shadow maps that is in use, along each side.
+    shadow_part: f32,
+    // How many times longer the steps through fire and clouds are, because there are fewer pixels than the settings want.
+    coarse: f32,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -304,6 +310,11 @@ fn drawn_corner() -> vec2u {
     return vec2u((i & 1u) ^ (i >> 1u), i & 1u);
 }
 
+/// The same for flames.
+fn fire_pixel(pixel: vec2u) -> vec2u {
+    return min(pixel * g.fire_step + drawn_corner() * (g.fire_step - 1u), vec2u(g.size) - 1u);
+}
+
 /// Smooth noise from 0 to 1.
 fn value_noise(p: vec2f) -> f32 {
     let i = floor(p);
@@ -325,13 +336,6 @@ fn noises(p: vec2f, metres: f32, foot: f32) -> vec4f {
 /// How the colour of grass and leaves changes over the land: from fresh to dry.
 fn dryness(p: vec2f) -> f32 {
     return saturate(noises(p, 530.0, 1.0).r * 0.65 + noises(p, 83.0, 0.5).g * 0.35);
-}
-
-/// What is left of a colour behind that much water, and the light in the water itself.
-fn through_water(color: vec3f, far: f32) -> vec3f {
-    let left = exp(-vec3f(0.36, 0.072, 0.050) * far);
-    let day = g.light * (0.25 + 0.75 * max(g.to_light.y, 0.0)) * exp(-0.06 * g.under);
-    return color * left + vec3f(0.004, 0.030, 0.038) * day * (1.0 - exp(-0.09 * far));
 }
 
 /// 1 where the grass is short.

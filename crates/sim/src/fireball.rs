@@ -232,7 +232,7 @@ impl Ball {
         let shapes: Vec<_> =
             shapes.iter().filter(|shape| shape.id != self.by && near(shape.body.dragon.position, LONG * shape.body.anatomy.size)).collect();
         let sheep: Vec<_> = sheep.iter().filter(|(_, middle, size)| near(*middle, *size)).collect();
-        let place = Place { island: &land.island, trunks: &land.trunks, at: self.at, caved: land.island.in_cave(self.at) };
+        let place = Place::new(&land.island, &land.trunks, self.at);
         let steps = (long / STEP).ceil().max(1.0);
         for _ in 0..steps as u32 {
             let step = way / steps;
@@ -262,13 +262,14 @@ impl Ball {
                 let on = if tree { Struck::Tree } else { Struck::Land };
                 return Some((on, self.at - (out * far).as_dvec3(), out, None));
             }
-            let (floor, water) = place.floor_and_water(self.at);
+            let below = place.below(self.at);
+            let (floor, water) = (below.floor, below.water);
             let low = self.at.y - f64::from(thick);
             if let Some(level) = water.filter(|level| *level > floor && low < *level) {
                 return Some((Struck::Water, self.at.with_y(level), Vec3::Y, None));
             }
             if low < floor {
-                return Some((Struck::Land, self.at.with_y(floor), place.floor(self.at).up, None));
+                return Some((Struck::Land, self.at.with_y(floor), place.up(self.at, &below), None));
             }
             if !place.caved && !land.trunks.over(self.at).is_empty() {
                 self.leaves += long / steps;

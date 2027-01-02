@@ -421,7 +421,7 @@ fn main() -> Result<()> {
                     player.idle(i, actor, &poses, t)
                 } else {
                     let body = &mut player.body;
-                    let place = place::Place { island, trunks: &trunks, at: body.position, caved: false };
+                    let place = place::Place::new(island, &trunks, body.position);
                     let controls = route.controls(shot, i, t, &mut eye);
                     let goal = controls.goal(body, &player.anatomy, &poses.feel);
                     body.soar(&player.anatomy, &poses, &place, &goal);

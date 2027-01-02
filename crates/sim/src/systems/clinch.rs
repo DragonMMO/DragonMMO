@@ -1,7 +1,5 @@
 //! Dragons that are close take hold of each other, and let go.
 
-use std::cell::OnceCell;
-
 use bevy_ecs::prelude::*;
 use defs::Grappling;
 use dragon_core::TICK;
@@ -11,7 +9,8 @@ use flight::grapple::{Hide, Side, side};
 
 use crate::body::Body;
 use crate::components::{Fighter, Hunt, Intent};
-use crate::grapple::{Grip, Load, Pull, STRETCHES, TORN, leave, part, seize, sorted};
+use crate::grapple::{Grip, Load, Pull, STRETCHES, TORN, Wrestler, leave, part, seize, sorted};
+use crate::together::together;
 use crate::{Id, Land, Moves};
 
 // fixed: how hard they push each other off, and how long a trunk is
@@ -68,24 +67,36 @@ pub(crate) fn run(
     }
 
     // Who takes hold of whom.
-    let hides: Vec<OnceCell<Hide>> = list.iter().map(|_| OnceCell::new()).collect();
+    let looks = |own: &Wrestler| {
+        let ready = own.grip.waits <= 0.0 && own.body.dragon.reserve >= rules.grab_least;
+        ready && own.grip.with().is_none() && own.able() && own.free() && !land.island.in_cave(own.body.dragon.position)
+    };
+    // No trunk is longer than that.
+    let gap = |own: &Wrestler, other: &Wrestler| {
+        let off = (other.body.dragon.position - own.body.dragon.position).length() as f32;
+        off - 4.0 * (own.body.anatomy.size + other.body.anatomy.size)
+    };
+    // The shapes of all that are close to somebody, which take the longest.
+    let close = |one: &Wrestler| {
+        let near = |other: &Wrestler| {
+            other.id != one.id && gap(one, other) <= rules.grab_shows * one.body.anatomy.size.max(other.body.anatomy.size)
+        };
+        list.iter().any(near).then(|| Hide::new(one.one()))
+    };
+    let hides: Vec<Option<Hide>> = together(&list, 4, close);
     for i in 0..list.len() {
         let own = &list[i];
-        let ready = own.grip.waits <= 0.0 && own.body.dragon.reserve >= rules.grab_least;
-        if !ready || own.grip.with().is_some() || !own.able() || !own.free() || land.island.in_cave(own.body.dragon.position) {
+        if !looks(own) {
             continue;
         }
         let size = own.body.anatomy.size;
         let mut near: Option<(f32, usize, Vec3)> = None;
         for (j, other) in list.iter().enumerate() {
             let most = near.map_or(rules.grab_shows * size, |near| near.0);
-            let off = (other.body.dragon.position - own.body.dragon.position).length() as f32;
-            // No trunk is longer than that.
-            let far = off - 4.0 * (size + other.body.anatomy.size) > most;
-            if j == i || far || other.grip.with().is_some() || !other.able() {
+            if j == i || gap(own, other) > most || other.grip.with().is_some() || !other.able() {
                 continue;
             }
-            let [mine, theirs] = [i, j].map(|k| hides[k].get_or_init(|| Hide::new(list[k].one())));
+            let (Some(mine), Some(theirs)) = (&hides[i], &hides[j]) else { continue };
             if let Some((gap, way)) = mine.reach(theirs, most).filter(|(gap, _)| *gap < most) {
                 near = Some((gap, j, way));
             }

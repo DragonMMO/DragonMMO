@@ -12,6 +12,8 @@ use crate::water::Ripple;
 const GRAVITY: f32 = 9.81;
 /// Drops don't fall faster than this.
 const FASTEST: f32 = 30.0;
+/// Rows before and after a place that say how steep it is there.
+const AROUND: usize = 2;
 
 /// A bit of spray at a waterfall, as a soft picture that always faces the eye.
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -123,7 +125,8 @@ fn run(island: &Island, line: &[[f32; 4]], spray: &mut Vec<Puff>) -> Vec<Row> {
         let time = step / pace;
         let free = top + sinking * time - GRAVITY / 2.0 * time * time;
         let old = top;
-        let mut sheet = smoothstep(0.35, 0.9, (top - floor) / step);
+        // Until then it runs over its bed, see `brook` in the shader.
+        let mut sheet = smoothstep(1.0, 2.0, (top - floor) / step);
         let high;
         if (steep || flying) && free > floor + 0.35 {
             flying = true;
@@ -191,21 +194,38 @@ fn splash(foot: Vec3, fallen: f32, spray: &mut Vec<Puff>) {
     }
 }
 
+/// How much of the water at a place belongs to the lake. Rivers begin and end in it at its level.
+fn in_lake(island: &Island, at: Vec2, high: f32) -> f32 {
+    let lake = &island.info.lake;
+    let off = (at - Vec2::from(lake.middle)).abs() - Vec2::from(lake.size);
+    if off.max_element() > 0.0 { 0.0 } else { smoothstep(0.5, 0.08, (high - lake.level).abs()) }
+}
+
 /// Adds the surface of a stream to a mesh.
 pub fn add(island: &Island, line: &[[f32; 4]], points: &mut Vec<Ripple>, indices: &mut Vec<u32>, spray: &mut Vec<Puff>) {
     let base = points.len() as u32;
     let rows = run(island, line, spray);
+    // Over some metres, because the ground is never even.
+    let middle = |row: &Row| row.high.iter().sum::<f32>() / ACROSS as f32;
+    let fall = |i: usize| {
+        let (a, b) = (&rows[i.saturating_sub(AROUND)], &rows[(i + AROUND).min(rows.len() - 1)]);
+        (middle(a) - middle(b)).max(0.0) / a.at.distance(b.at).max(0.1)
+    };
+    let mut along = 0.0;
     for (i, row) in rows.iter().enumerate() {
         let (a, b) = (&rows[i.saturating_sub(1)], &rows[(i + 1).min(rows.len() - 1)]);
         let long = a.at.distance(b.at).max(0.1);
         let side = Vec2::new(-row.way.y, row.way.x) * row.half;
+        along += a.at.distance(row.at).hypot(middle(a) - middle(row));
+        let whole = fall(i);
         for k in 0..ACROSS {
             let fall = (a.high[k] - b.high[k]).max(0.0) / long;
             let p = row.at + side * across(k);
             points.push(Ripple {
                 position: [p.x, row.high[k] + 0.02, p.y],
                 flow: (row.way * (0.5 + 5.0 * fall.sqrt()).min(6.0)).to_array(),
-                white: smoothstep(0.07, 0.40, fall),
+                run: [whole, across(k) * row.half, along],
+                lake: in_lake(island, p, row.high[k]),
                 sheet: [across(k), row.seconds, row.fallen, row.sheet],
             });
         }

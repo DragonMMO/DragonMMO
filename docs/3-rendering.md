@@ -51,45 +51,43 @@ On the CPU, one simulation tick gets at most 4 ms, and preparing a frame gets at
 
 ### Measurements
 
-`tools speed` at 1080p on an RTX 5090, 31 December 2026. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
+`tools speed` at 1080p on an RTX 5090, 1 January 2027. It flies past the nest, along the sea cliffs, through the canyon and the needles, over meadow, lake and summit, and into the clouds. There is no dragon, no fire and no gameplay in it.
 
 | | Usual frame | Slowest twentieth |
 |---|---|---|
-| High | 2.0 ms | 2.9 ms |
-| Medium | 1.6 ms | 2.3 ms |
-| Low | 1.3 ms | 1.9 ms |
-| Processor, held to 6 cores | 1.1 ms | 1.7 ms |
+| High | 1.9 ms | 2.7 ms |
+| Medium | 1.5 ms | 2.1 ms |
+| Low | 1.2 ms | 1.6 ms |
+| Processor, held to 6 cores, without [sending](#how-it-works) | 0.4 ms | 0.9 ms |
 
-Low and Medium were 0.2 ms faster before their trees and land got finer against pop-in.
+On High, trees with cliffs and shadows cost the most (0.6 and 0.2 ms, and 1.3 and 0.5 ms in dense places). The game takes 2.1 GB of video memory at 1080p, and 0.8 GB of RAM.
 
-On High, trees with cliffs and shadows cost the most (0.7 and 0.2 ms, and 1.4 and 0.5 ms in dense places). The game takes 1.8 GB of video memory at 1080p, and 0.8 GB of RAM.
+`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held the same amount.
 
-`tools speed across` flies over all land from west to east at 250 m/s and shows what is in memory on the way. In a test world with a second copy of the island 8 km away, the card always held 1.8 GB.
+Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.8 and 3.3 ms at every hour, and worst at 17:00, when shadows are long.
 
-Those numbers are for 10 in the morning. `tools speed hours` flies once for each hour. The slowest twentieth is between 2.5 and 3.2 ms at every hour, and worst at 17:00, when shadows are long.
-
-**No mid-range card has been measured yet.** An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
+**No mid-range card has been measured yet**, only this one with a seventh of its time. An RTX 4060 has 6.9 times less computing and texture power than this card, 6.6 times less memory bandwidth and 3.6 times less pixel fill ([RTX 5090](https://www.techpowerup.com/gpu-specs/geforce-rtx-5090.c4216), [both](https://fpsbench.com/compare/gpu/nvidia-geforce-rtx-4060-vs-nvidia-geforce-rtx-5090)). So `tools speed 5` and `tools speed 7.6` fly the same way at 60 m/s with a budget that is so many times smaller, and the drawing scale has to hold it. The second one is harsher than any single part of that card:
 
 | As if | Usual frame | Slowest twentieth | Frames under 16.7 ms | Usual scale | Lowest scale |
 |---|---|---|---|---|---|
-| High, 5 times slower | 9.9 ms | 13.8 ms | 98.8% | 1.00 | 0.50 |
-| High, 7.6 times slower | 12.2 ms | 14.9 ms | 99.7% | 0.70 | 0.50 |
-| Medium, 7.6 times slower | 11.4 ms | 14.5 ms | 99.7% | 0.68 | 0.38 |
-| Low, 7.6 times slower | 9.9 ms | 14.1 ms | 98.8% | 0.60 | 0.30 |
+| High, 5 times slower | 9.3 ms | 12.6 ms | 100.0% | 1.00 | 0.68 |
+| High, 7.6 times slower | 11.2 ms | 14.3 ms | 99.9% | 0.82 | 0.46 |
+| Medium, 7.6 times slower | 9.5 ms | 13.4 ms | 100.0% | 0.66 | 0.36 |
+| Low, 7.6 times slower | 8.9 ms | 11.7 ms | 100.0% | 0.60 | 0.46 |
 
 The table above is calculated. `tools speed together` is a real load instead: many copies of the game run on this card at once, each at 1080p and 60 frames per second for two minutes. If seven keep up, a card with a seventh of the power should too.
 
 | Copies at once | Frames per second | Frames in time | Usual scale | Lowest scale |
 |---|---|---|---|---|
-| 7 on High, 10:00 | 58.6 to 59.3 | 97.9% to 99.0% | 0.60 to 0.76 | 0.50 |
-| 7 on High, 17:00 | 58.7 to 59.7 | 97.9% to 99.5% | 0.50 to 0.76 | 0.50 |
-| 7 on Medium, 10:00 | 59.0 to 59.7 | 98.4% to 99.5% | 0.42 to 0.75 | 0.38 |
-| 7 on Low, 10:00 | 59.9 to 60.0 | 99.8% to 99.9% | 0.60 | 0.44 |
-| 5 on High, 10:00 | 59.9 to 60.0 | 99.9% to 100% | 1.00 | 0.84 |
+| 7 on High, 10:00 | 59.5 to 59.8 | 99.3% to 99.6% | 0.84 to 1.00 | 0.52 |
+| 7 on High, 17:00 | 59.4 to 59.9 | 99.1% to 99.9% | 0.78 to 1.00 | 0.48 |
+| 7 on Medium, 10:00 | 60.0 | 100% | 0.74 | 0.74 |
+| 7 on Low, 10:00 | 60.0 | 100% | 0.60 | 0.60 |
+| 5 on High, 10:00 | 60.0 | 100% | 1.00 | 1.00 |
 
 This load leaves nothing to spare, so nothing else may use the computer meanwhile. When other programs ran next to it, single runs fell to 23, 49 and 53 frames per second. The same runs held 59 when repeated on a quiet computer.
 
-Without the drawing scale, seven copies on High only reach 40 to 53 frames per second. So a card like the RTX 4060 holds 60 on High by drawing fewer pixels in dense places. Cards of other makers and older processors can still behave differently.
+Without the drawing scale, seven copies on High only reached 40 to 53 frames per second when that was tried, before far cliffs got simpler. So a card like the RTX 4060 holds 60 on High by drawing fewer pixels in dense places. Cards of other makers and older processors can still behave differently.
 
 **Fire** costs nothing until a dragon breathes it. A whole breath at 1080p on High, with its sparks and smoke, takes 0.08 to 0.25 ms to draw on the RTX 5090, depending on how close it is, without its light on the land. By the factors above, that is about 0.6 to 1.8 ms on an RTX 4060.
 
@@ -99,35 +97,80 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 ### A crowd of 128
 
-A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead. These are frames of the player in the last row on High at 1080p, on an RTX 5090 with the processor held to 6 cores, 30 December 2026. The second number is the slowest twentieth.
+A server will hold up to 128 dragons. `cargo run --release -p client --example crowd` lets that many fly over the largest forest together, and all of them breathe fire into it for 7 s. With the word `brawl`, they stand close together on the meadow, bite and claw each other, and then breathe fire at each other. With `joining`, most of them only come on the way. It runs the code of the game without its window, and also says what the renderer had no room for. Add `-- window` to watch it in a window instead.
 
-| Milliseconds while all 128 breathe | At first | Now |
-|---|---|---|
-| **Processor, whole frame** | 22.4 and 26.0 | **7.5 and 8.6** |
-| Simulation tick (budget: 4) | 5.3 and 6.3 | 2.6 and 3.5 |
-| Drops of all breaths, made again by the client | 9.9 and 10.4 | 1.3 and 1.6 |
-| Preparing the picture | 4.7 and 6.7 | 2.2 and 2.9 |
-| **Card, whole frame** | 6.7 and 8.6 | **4.8 and 6.4** |
+These are frames of one player in the crowd on High at 1080p, on an RTX 5090 with the processor held to 6 cores (`threads=6`), 1 January 2027. The second number is the slowest twentieth.
 
-So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 8 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
+| Milliseconds | All fly | All breathe | The forest burns | All fight in fire |
+|---|---|---|---|---|
+| **Processor, whole frame** | 2.6 and 3.0 | 5.2 and 6.0 | 4.4 and 5.7 | 6.2 and 7.1 |
+| Simulation tick (budget: 4) | 1.0 and 1.2 | 2.0 and 2.4 | 1.4 and 1.9 | 2.5 and 3.0 |
+| Drops of all breaths, made again by the client | 0 | 0.6 and 0.8 | 0.3 and 0.6 | 0.6 and 0.8 |
+| Preparing the picture (budget: 4) | 0.4 and 0.6 | 0.9 and 1.3 | 1.1 and 1.5 | 1.1 and 1.4 |
+| Sending it to the card, on a thread beside all that | 0.4 and 0.6 | 0.8 and 1.1 | 0.8 and 1.1 | 0.8 and 1.1 |
+| **Card, whole frame, High** | 2.4 and 2.7 | 4.4 and 5.8 | 5.4 and 6.4 | 4.5 and 5.3 |
+| Card, Medium | 1.8 and 2.0 | 3.2 and 4.1 | 3.9 and 4.6 | 3.4 and 3.8 |
+| Card, Low | 1.3 and 1.4 | 2.4 and 3.0 | 2.7 and 3.1 | 2.6 and 2.9 |
 
-- **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
+These are for 10 in the morning. In the evening and at night, `hour=17.5` and `hour=23`, the slowest twentieth on the card takes up to 0.6 ms more, most in a fight in fire at night. `size=2560x1440` draws a larger picture, which nobody has measured with so many dragons yet.
+
+So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
+
+**On a slower card** the drawing scale has to help. `together=7` runs seven such crowds on this card at once, all at the same moment and each at 60 frames per second, so each one really has only a seventh of it. With `processors=12`, each also has only six cores of this processor, with a cache of their own. These are the least and the most of all copies in one to three runs:
+
+| 7 at once | Frames per second | Frames in time | Usual scale |
+|---|---|---|---|
+| High, all fly | 60.0 | 100% | 0.70 to 1.00 |
+| High, all breathe | 60.0 | 100% | 0.36 to 0.70 |
+| High, the forest burns | 60.0 | 100% | 0.36 to 0.52 |
+| High, all fight | 60.0 | 100% | 1.00 |
+| High, all fight in fire | 60.0 | 100% | 0.36 to 0.54 |
+| High, all throw fireballs | 60.0 | 100% | 0.36 to 0.64 |
+| High, 96 of them join on the way | 60.0 | 100% | 0.36 to 0.94 |
+| Medium, the same without fireballs | 60.0 | 100% | 0.36 to 0.75 |
+| Low, the same without fireballs | 60.0 | 100% | 0.30 to 0.60 |
+
+A picture is in time if it is done two frames after its tick began: one to prepare it, and one to draw it while the next one is prepared.
+
+**The price is sharpness:** while everything burns, High and Medium draw 0.36 to 0.54 of the pixels along each side, and Low 0.30 to 0.44. With five copies instead of seven it is 0.36 to 0.86 on High. Once there is time to spare again, the picture gets all of its pixels back within 5 s.
+
+**To test another computer**, run `cargo run --release -p client --example crowd -- 128 high together=1` on it, with and without `brawl`. It draws fewer pixels when it has to, as the game does, and says how many frames per second it reached.
+
+**Few cores are enough, but they have to be fast.** With four, two or even one core for each copy, High still holds 60 in flight and in the fight. Only in the fight in fire, single copies with one core fall to 59.7. When the copies share their caches, each one's processor needs almost twice as long for a frame, and they hold 60 too, apart from one copy that had 59.8 for a while. Much of the work comes one after the other, so a slower core costs more than a missing one. If each of six cores were half as fast as here, the fight in fire would take 12.4 of the 16.7 ms. That is calculated, and no older processor was tried.
+
+`slower=7.6` needs only one copy: it divides the budget by 7.6 and multiplies the times. That says what each part would cost on such a card, in milliseconds, and 16.7 are 60 frames per second:
+
+| As if 7.6 times slower | All fly | All breathe | The forest burns | All fight in fire |
+|---|---|---|---|---|
+| High | 14.0 and 15.1 | 13.7 and 14.9 | 12.7 and 13.8 | 13.2 and 14.7 |
+| Medium | 13.3 and 14.9 | 13.1 and 14.7 | 12.5 and 13.7 | 13.4 and 14.9 |
+| Low | 9.9 and 10.7 | 13.9 and 14.7 | 12.7 and 14.0 | 13.2 and 14.3 |
+
+At most 12 of 840 frames come late in a fight. Some runs count up to 50, in stretches of about 185 ms, because this card lowers its clock when one copy leaves it idle most of the time. With `together`, the card is busy, and they are gone.
+
+- **All 128 breaths are drawn**, and all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.9 ms, and 1.5 ms in the slowest twentieth. In the fight they fill the picture, and take 2.6 and 3.3 ms.
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
-- **Fire that hits dragons** is not in the table yet. On 31 December 2026, with other programs running, the tick took as long as without it, the drops in the client about 0.4 ms more, and all flames 0.9 ms, and 2.2 ms in the slowest twentieth. Measure it again on a quiet computer.
-- **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
+- **Nobody waits for who joins.** Each dragon has a shape of its own, which takes 5 to 7 ms to make. A thread beside the game does that, and whoever comes is seen some pictures later. While 32 join at once, the longest picture takes 4 to 5 ms of the processor. In the same test it was 50 to 52 ms when each picture made the shapes that it needed.
+- **Dragons have five levels of detail**, from 114,500 triangles to 2,000. All of them have wings, head and horns, and the light on them is nearly the same, so they change soon. Shadow maps use simpler ones still, because only the outline counts there. See `simpler.rs`, which makes them.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
-- **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
-- **A snapshot has 51 kB.** Sent whole 60 times a second, that is 25 Mbit/s for each player and 3 Gbit/s for the server.
+- **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn. Trees, fire and the rest of a picture are prepared at the same time. Sixteen drops of a breath look at the land and its trees together, because they are close to each other.
+- **A snapshot has 95 kB**, and 108 kB in the fight. Sent whole 60 times a second, that is 46 Mbit/s for each player and 6 Gbit/s for the server.
 
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
+- **Frames are sent on a thread of their own.** What was written down for the card goes to another thread, which sends it and shows the picture, while the game already works on the next tick. There is never more than one frame on its way, so nothing is shown later than before.
 - **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through. That light gets in on the side of the sun, so its shadow is looked up there and not on the side one sees, and it fades where the sun only grazes the skin.
 - **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
-- **Fully dynamic light.** The sun moves, so nothing is baked. The demo uses sun shadows, sky light and ambient occlusion.
+- **Fully dynamic light.** The sun moves, so nothing is baked. It is made of sun shadows, sky light, dark corners, and light that things send to each other.
+- **What hides the sky also sends light.** `corners.wgsl` looks around each place for what stands in the way of the sky, and takes its light from the last frame. So grass colours the belly above it, and a sunlit cliff warms the shade next to it. It only knows what is in the picture.
+- **Small things have shadows, too.** A shadow map misses what is smaller than its pixels, so `touched` in `lighting.wgsl` looks a little way towards the sun in the picture. Blades, scales and stones then stand on the ground. One leaf or blade in the way takes a quarter of the sun, and many of them take more.
+- **Shade is in the air, not only on things.** `shafts.wgsl` looks how much of the air before the eye gets sun, for the first 160 m, and clouds shade the haze behind it. Without that, woods looked milky.
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
-- **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
-- **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
+- **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest. Each pixel knows how many frames are in it, so what comes into view is smooth after a few of them, and what stands still gets calmer. At night, the last frames follow the flicker of a fire on the ground, or its light would wipe out all fine detail there. Soft parts of the picture are sharpened more than clear edges. Where fewer pixels are drawn, each one fades into the next, so none shows as a square, and textures are read as sharply as the screen needs them.
+- **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to 0.36 along each side, and more again when there is time. It counts slow frames instead of taking their mean: 4 far over the budget or 7 a little over it are enough, and a single hitch changes nothing. If it has to fall twice within 40 frames, something is growing, such as a fire, and it aims lower than it has to. About a quarter of the work for a whole picture stays the same with fewer pixels, and the scale counts with that, or it would stay low although there is time. The game starts with 0.7 of the scale and chooses after 20 frames, so a slow card has no slow first second. Triangles, shadow maps, and the steps through fire and clouds follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
+- **Everything mirrors the sky** as sharply as it is smooth: wet eyes show the horizon, scales only which side is bright (`mirrored` in `lighting.wgsl`). A crown far away has one direction in the picture, but its leaves hang at all angles. So it scatters that light to all sides, or woods towards the sun would look frosted. Inside a crown, a leaf mirrors other leaves more than the sky, which keeps it green.
+- **Skin has more detail than its pictures.** From close by, noise adds pores and scratches to scales and horns and creases to wings. Each scale is worn in its own way. Far away, many scales share a pixel, and it gets less shiny instead of glittering. Eyes are wet, and the iris lies behind the clear skin (`dragon.wgsl`). `tools looks <file> face large usual` shows it.
 
 Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: DLSS.
 
@@ -164,12 +207,18 @@ What the card holds of the world has a fixed size, however large the world is.
 - **Nobody flies blind.** A puff that is close to the eye fades.
 - **Sparks fly along** with jets that are nearer than 220 m.
 - **It begins in the throat**, softly and round. Otherwise its end would float in front of the teeth.
-- **It is drawn at half the size**, together with the flames on the land.
+- **It is drawn as sharp as everything else**, together with the flames on the land, as long as there is not too much of it. Once flames cover the picture about three times, one behind the other, they are drawn at half the size. `fire` in the quality settings says from when on.
+- **What nobody sees isn't drawn.** Flames are drawn from near to far in parts, each as large as all before it. After each one, pixels that are full of fire are shut, and nothing behind them costs anything (`fire_shut.wgsl`). In a fight of 128 that saves a third of the time. More parts would cost more than they save when the picture is small, because the card waits between them.
+- **Boxes lie close around what is in them**, along a jet, and leaning with the smoke in the wind (`corner` in `volumes.wgsl`). Every pixel of a box costs something, also if nothing is there.
+- **Its noise is folded into itself**, like gas that swirls (`fire_noise.wgsl`). It has smaller versions for what is far away, which look calmer and are quicker to read.
+- **Hot air shimmers.** What stands behind flames and the air above them trembles by a few thousandths of the distance (`hot_air.wgsl`).
 - **Eyes get used to it.** At night the rest gets darker while a fire burns close by, and colours come back.
 - **A jet must not flicker.** Its flames move along it at half the speed of the drops, and the noise turns with the jet. Its pieces slide along it and none comes or goes. Never multiply a direction by a distance that keeps growing: the slightest tremble of the head then throws all flames about.
-- **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. They cast no shadows, and a lamp that has to make room fades first.
+- **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine, and a lamp that has to make room fades first. Each is as large as the part of the jet that it stands for, so the light has no bright spot below it.
+- **Fire casts shadows**, but only of what is in the picture and close to the place, because `lighting.wgsl` looks for it in the picture. A single blade of grass takes only a part of its light, so a meadow is lit as far as the fire shines. Smoke and the air take light from it, too. In the air it is a halo around the flames, wider in mist, so that the night behind them stays dark and keeps its stars.
+- **Its light keeps its colour.** Close to a fire at night, the land would be too bright for eyes that are used to the dark, and turn yellow. `bearable` in `lamps.wgsl` holds that back.
 
-`tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by.
+`tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by. `cargo run --release -p client --example fire -- <folder>` takes pictures at full size, by day and at night, over a meadow and in the forest. Names of shots after the folder choose some of them, and `every` keeps all pictures, to look for flicker.
 
 ### Dragons on fire
 
@@ -200,9 +249,9 @@ Embers and clods fly out of it, dust or spray goes up, and the land catches fire
 The land has a map with a square for each half metre. A square only stores when it caught fire and how hot it burned, and a tree stores when, where and how far it burned. `burnt.wgsl` turns that age into flames, embers, char and ash, and into leaves that are gone. So nothing has to be sent or stored while it burns, everybody sees the same, and black land costs as little as green land.
 
 - **The simulation lights it.** Drops of the breath heat what they touch, and fire creeps on through dry grass until it dies out. Stone only gets sooty, and sand and water don't burn. `ontology/data/dragon/fire.jsonld` has the numbers.
-- **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood.
-- **Flames and smoke** are drawn only inside boxes around what burns, at half the size like the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
-- **Far trees that burned** need a picture without leaves. The card takes those when the first tree burns, one kind of tree in each frame.
+- **Trees burn from where they were hit.** The fire climbs through the crown, takes the leaves with it, and leaves the wood. Large crowns burn in billows with gaps between them, so one sees branches and sky through the fire.
+- **Flames and smoke** are drawn only inside boxes around what burns, as sharp as the breath. There are at most 8192 boxes, the nearest first. Boxes that are far away are joined, and what is outside the picture is left out.
+- **Far trees that burned** need a picture without leaves. The card takes those a few rows per frame, and only of kinds that burn, in the order in which they catch fire. One kind takes less than ten frames, and leaves are gone after about a second.
 - **Its lamps** stand where it burns most, and share the sixteen places with those of the breath.
 
 ## The landscape from every distance
@@ -213,35 +262,42 @@ A dragon sees the same place from the ground, from 100 m up and from 5 km away. 
 |---|---|---|
 | Grass | Single blades, up to 400 per square metre in front of a hatchling. With distance there are fewer and wider ones, until they sink into the ground | A ground texture with the same colours, flowers and wind. It rises and falls like the tufts |
 | Flowers and tall grass | Whole plants with every petal, for eyes a hand's breadth away. A second, simple form has the same stems, and small cones for flowers | Drifts of colour on the ground |
-| Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
-| Cliffs | Models of real rock layers, placed in front of everything steep | The same models with less detail |
+| Trees | Models with less and less detail. The mesh is only rough kites: the shader cuts each one into leaves or needles of natural size, as far as one can see them. Between two levels the game makes another one when it starts, with leaves of a size in the middle, so each step is small | Pictures of the same tree from many sides, with depth and direction, so sun and shade stay right |
+| Cliffs | Models of real rock layers, placed in front of everything steep | The same models with less detail, down to a few dozen triangles. The simplest ones are made when the game starts (`simpler.rs`), because thousands of pieces are in the picture, most of them a few pixels large |
 | Mirrors in water | What the picture shows | The land from the map in plain colours, where the picture ends |
 | Rock and ground | Colour follows from the place in the world, so no seam shows where a cliff meets the land. Broken beds 11 m wide, and up close cracks, chips and pits | A second rock texture made for that range: beds, ledges and cracks, 64 m and 290 m wide. Broken blocks lie on slopes |
 | Shadows | Four maps. The near ones are new in every frame | The far ones are new in every second and fourth, and trees cast them with their pictures |
 | Beaches | Waves roll in, break and run up the sand. They slow down and stand closer where it gets shallow | The same waves as lines of foam |
 | Rings on calm water | Where lips touch it, or a trout breaks through it, waves run out in rings that tilt the surface and bundle light. The nearest 16 places, see `rings.rs` | The same |
-| Streams | Water lies on the ground, falls freely where the ground drops away, and tears into strands with spray at the foot | The same |
+| Streams | Water lies on the ground, runs over steps with foam where it is steep, falls freely where the ground drops away, and tears into strands with spray at the foot. Its foam runs downhill and never jumps back | The same |
+| The lake | Clear enough to see its plants. Silt sinks in it, so it is clearer than a river. Gusts roughen it in patches, and between them it is a mirror | The same |
+| Turf on cliffs | Dry and in tufts, with moss at its edges, because little earth holds little water | The same |
 
 - **Nothing swaps at once.** While a model changes to one with less detail or to its picture, both are drawn and share the pixels between them. Anti-aliasing turns that into a soft change. It takes at least 10 m of flight, so near things don't change within two frames, and trees only become pictures 45 m away or farther.
 - **Pop-in is measured.** `tools pops` moves the place that detail is chosen from as a flight would, but not the camera. So everything that differs between two pictures is pop-in. It looks at 60 places on each quality level. Before models shared pixels, 0.33% of the picture jumped in a usual step on High, and 14% at the worst place.
 
 | Share of the picture that jumps in a step | High | Medium | Low |
 |---|---|---|---|
-| Mean | 0.025% | 0.040% | 0.073% |
-| Up to 10 m above the ground | 0.15% | 0.22% | 0.45% |
-| 10 to 50 m | 0.019% | 0.039% | 0.066% |
-| 50 to 200 m | 0.006% | 0.009% | 0.010% |
+| Mean | 0.024% | 0.034% | 0.049% |
+| Up to 10 m above the ground | 0.17% | 0.22% | 0.31% |
+| 10 to 50 m | 0.012% | 0.025% | 0.040% |
+| 50 to 200 m | 0.005% | 0.006% | 0.006% |
 | Over 200 m | 0 | 0 | 0 |
-| Worst place | 0.37% | 0.43% | 1.5% |
+| Worst place | 0.45% | 0.49% | 0.58% |
 
 What is left near the ground are mostly single blades of grass.
+
+It also says how much the picture flickers from frame to frame while nothing moves, which is what anti-aliasing has to keep low.
 
 - **Textures are read finer than the drawn pixels need.** Anti-aliasing puts the picture together from many frames, so it can show that. Low and Medium get nearly the same sharpness on rock and ground as High.
 - **Only shadows that can be seen are drawn.** A tree is left out if its shadow can't fall into the picture, or if it stands in the shadow of a mountain. With a low sun, the map of the woods takes over far shadows sooner. Before that, the slowest places at sunset took more than twice as long as at noon.
 - **What is too small to see makes a surface rougher.** Bumps vanish in the smaller versions of a ground texture, so those get a higher roughness (`mean_shape` in `land.rs`). Blades and small plants, which are lit like the ground, do the same. Otherwise a meadow would shine like a polished floor in front of a low sun.
 - **Colours come from one place.** `ground.wgsl` and `meadow.wgsl` decide them for land, cliffs, blades and the far view alike.
 - **Trees shade each other** in the far shadow maps through the depth in their pictures. Without it, forests looked flat from above.
-- **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land.
+- **Clouds** stand 1,350 m above the sea, reach 1,250 m up, and can be flown through. A map says where they are, noise carves them, and both are shared with the shadows on the land and in the haze. Their edges are thin and drawn out, because real ones dissolve in dry air.
+- **Water has one set of numbers** for what it takes and scatters, in `under.wgsl`, whether one looks at it or swims in it. Deep water is dark blue, and near land it turns turquoise. Waves that are too small for the simulation come from its smallest square once more, and those below that make the surface rougher. Under water, waves throw a net of light on the ground and beams into the water.
+- **Rock is put on from the sides that its triangles really face.** With smooth normals alone it smeared under ledges.
+- **No crown is black inside**, because light that went through a leaf is green and gets far. The thinnest twigs vanish near the eye together with their leaves.
 - **Bark is laid when a tree loads**, so that its picture has natural proportions on every trunk.
 - **At night** stars turn around the pole, the Milky Way shines, and colours fade to blue as they do for our eyes.
 - **Right in front of the eye** leaves shrink away and small plants bend aside, so that nothing fills the picture. Leaves that a kite would cut move inwards.
