@@ -75,8 +75,7 @@ pub(crate) struct Grip {
     pub spared: f32,
     /// How often it has jerked at a hold.
     pub jerks: u32,
-    /// Whom it could go for. Each tick finds that anew.
-    #[serde(skip)]
+    /// Whom it could go for. An opponent decides by what it was in the last tick, so a save holds it.
     pub near: Option<EntityId>,
     #[serde(skip)]
     pub load: Pull,
