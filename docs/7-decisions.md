@@ -61,6 +61,7 @@ To move something, open an issue or change this page in a pull request, and say 
 |---|---|
 | Should thirst have a penalty, and how long does growing up take? | Needs and growth |
 | Which attacks does a dragon have, and what does losing a fight cost? There is a [first try](9-combat.md) | Abilities, rival |
+| Which [effects](15-effects.md) come after burning, and does the screen show them? There is a plan for how all of them work | Combat, food, creatures |
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |
