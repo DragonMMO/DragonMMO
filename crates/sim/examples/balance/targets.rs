@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 pub struct ToolDefinitions {
     /// How much of something is right for the game. The balance runs play the simulation and compare.
     pub balance_targets: Vec<BalanceTarget>,
+    /// How heavy a dragon of each age is, where balance is measured. In the game they grow without steps.
+    pub dragon_ages: Vec<DragonAge>,
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "224bcb9a41f5ca07";
+pub const FINGERPRINT: &str = "c6fdbba20b95029e";
 
 /// What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0
 /// to 1. Speeds are in metres per second. MealsToFill counts sheep as heavy as an ewe, ToastedFillsMore is how many
@@ -33,6 +35,7 @@ pub enum BalanceMeasure {
     MeadowFeedsAdults,
     BurntSquareMetres,
     CreptShare,
+    RunSpeed,
     LevelSpeed,
     SprintSpeed,
     DiveSpeed,
@@ -46,7 +49,7 @@ pub enum BalanceMeasure {
 
 #[allow(dead_code)]
 impl BalanceMeasure {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::AirCatchSeconds,
         Self::AirCatchShare,
         Self::FootCatchSeconds,
@@ -60,6 +63,7 @@ impl BalanceMeasure {
         Self::MeadowFeedsAdults,
         Self::BurntSquareMetres,
         Self::CreptShare,
+        Self::RunSpeed,
         Self::LevelSpeed,
         Self::SprintSpeed,
         Self::DiveSpeed,
@@ -100,6 +104,16 @@ pub struct BalanceTarget {
     pub most: f32,
     /// Where the target comes from: a page of docs, or what the game did when it was written.
     pub why: String,
+}
+
+/// How heavy a dragon of each age is, where balance is measured. In the game they grow without steps.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DragonAge {
+    /// How old the dragon is, or nothing if no dragon takes part.
+    pub age: TargetAge,
+    /// How heavy it is. Of an animal, that is how much meat it has. With more of it, an animal fills a dragon more.
+    pub weighs: f32,
 }
 
 impl ToolDefinitions {

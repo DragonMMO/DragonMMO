@@ -1,4 +1,12 @@
-30
+34
+AnimalEntity.Id { crate::Id }
+AnimalEntity.Breed { isCreature: u32, isForm: defs::FormName, herd: u32 }
+AnimalEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }
+AnimalEntity.Mood { doing: protocol::animal::Doing, left: f32, gaze: dragon_core::glam::Vec3, danger: dragon_core::glam::DVec2, saw: bool, used: f32, tired: f32 }
+AnimalEntity.Route { way: f32, goal: dragon_core::glam::DVec2, trail: Vec<dragon_core::glam::DVec2>, tries: u32 }
+AnimalEntity.Luck { draws: u32 }
+AnimalEntity.Handling { loose: Option<crate::carcass::Loose> }
+AnimalEntity.Toasted { toasted: f32 }
 DragonEntity.Id { crate::Id }
 DragonEntity.Intent { steer: flight::Steer, breathes: bool, hunts: bool }
 DragonEntity.Body { crate::body::Body }
@@ -12,19 +20,12 @@ DragonEntity.Fighter { bite: bool, tapped: bool, swipe: bool, swiped: bool, dodg
 DragonEntity.Grip { crate::grapple::Grip }
 maybe DragonEntity.Pilot { crate::Pilot }
 maybe DragonEntity.Rival { crate::minds::Rival }
-SheepEntity.Id { crate::Id }
-SheepEntity.SheepIs { isKind: protocol::sheep::Kind, flock: u32 }
-SheepEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }
-SheepEntity.Mood { doing: protocol::sheep::Doing, left: f32, gaze: dragon_core::glam::Vec3, danger: dragon_core::glam::DVec2, saw: bool, used: f32, tired: f32 }
-SheepEntity.Route { way: f32, goal: dragon_core::glam::DVec2, trail: Vec<dragon_core::glam::DVec2>, tries: u32 }
-SheepEntity.Luck { draws: u32 }
-SheepEntity.Handling { loose: Option<crate::carcass::Loose> }
-SheepEntity.Toasted { toasted: f32 }
-TroutEntity.Id { crate::Id }
-TroutEntity.Swimmer { shoal: u32, fishLength: f32, fishPosition: dragon_core::glam::DVec3, fishYaw: f32, fishSpin: f32, fishPitch: f32, fishPace: f32, fishClimb: f32, fishDoing: protocol::trout::Doing, fishLeft: f32, fishGoal: dragon_core::glam::DVec2, fishWay: f32, fishWish: f32, fishHeight: f64, fishLikes: f32, fishLevel: f32, fishJump: f32, fishAir: bool, fishDanger: dragon_core::glam::DVec2, fishSaw: bool, fishUsed: f32, fishTired: f32, fishDraws: u32 }
+FishEntity.Id { crate::Id }
+FishEntity.Swimmer { swimmerSort: u32, shoal: u32, fishLength: f32, fishPosition: dragon_core::glam::DVec3, fishYaw: f32, fishSpin: f32, fishPitch: f32, fishPace: f32, fishClimb: f32, fishDoing: protocol::fish::Doing, fishLeft: f32, fishGoal: dragon_core::glam::DVec2, fishWay: f32, fishWish: f32, fishHeight: f64, fishLikes: f32, fishLevel: f32, fishJump: f32, fishAir: bool, fishDanger: dragon_core::glam::DVec2, fishSaw: bool, fishUsed: f32, fishTired: f32, fishDraws: u32 }
 Burning { burns: world::burns::Burns, lit: world::burns::Lit, later: std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>, warm: std::collections::BTreeMap<u32, f32> }
 Clock { tick: u64, hour: f64 }
 Fireballs { balls: Vec<crate::fireball::Ball>, blasts: Vec<crate::fireball::Blast> }
 NextId { next: u64 }
+Pastures { grazed: Vec<crate::pasture::Pasture>, swum: Vec<crate::fish::Home> }
 WorldSeed { beginsWith: u64 }
 looks::Look { Female, Girth, Chest, Shoulders, NeckLength, NeckThickness, TailLength, TailThickness, Throat, LimbThickness, Paws, HeadSize, SnoutLength, SnoutWidth, SnoutDepth, SnoutBend, Beak, SkullWidth, Crown, Brow, Cheeks, JawDepth, Chin, NoseBump, NoseRidge, EyeSize, Fangs, WingSize, WingLength, WingBreadth, WingScallops, WingTears, WingClaws, TuckedWings, RaisedWings, DrapedWings, Claws, HornLength, HornThickness, HornBluntness, HornSweep, HornSpread, HornCurl, HornFlare, HornTwist, SecondHorns, SideHorns, SideHornCurl, CheekHorns, NoseHorn, BrowSpikes, JawSpikes, ChinSpikes, CrestNeck, CrestBack, CrestTail, CrestLean, CrestPlates, CrestGaps, CrestSplit, Mane, ShoulderSpikes, Scutes, JointSpikes, TailClub, TailThorns, TailBarb, BackHue, BackChroma, BackLight, FlankHue, FlankChroma, FlankLight, MottleHue, MottleChroma, MottleLight, BellyHue, BellyChroma, BellyLight, PatternHue, PatternChroma, PatternLight, AccentHue, AccentChroma, AccentLight, PointsHue, PointsChroma, PointsLight, MembraneHue, MembraneChroma, MembraneLight, HemHue, HemChroma, HemLight, HornHue, HornChroma, HornLight, TipHue, TipChroma, TipLight, CrestHue, CrestChroma, CrestLight, IrisHue, IrisChroma, IrisLight, RimHue, RimChroma, RimLight, MouthHue, MouthChroma, MouthLight, ClawLight, BackReach, BellyReach, Softness, Mottle, Points, Fade, FaceAccent, FaceMask, ThroatAccent, Bars, BarCount, BarWidth, Spots, SpotSize, Rings, Net, Stripes, Speckles, PatternReach, WingArm, WingHem, WingBars, WingSpots, WingEye, WingVeins, HornTipReach, HornRings, Pupil, Gloss, Contrast, Sheen, SheenHue, Layout, NeckHeld, NeckArch, HeadHeld, TailHeld, TailCurl, LegLength, ForeLegs, NeckTaper, NeckDepth, Hood, Nape, Gullet, BackArch, Belly, Hips, Gaunt, TailTaper, TailBulge, TailDepth, Haunches, Shanks, Toes, SkullHeight, NoseWidth, SnoutNotch, Underbite, Profile, Casque, WingArms, WingRoot, WingHook, WingStreamers, WingSplit, WingBillow, WingFingers, ArchedWings, FlatWings, LowWings, WingsHigh, WingsOut, WingsOpen, Collar, Whiskers, NeckSpikes, TailSpikes, WingSpikes, TailSickle }

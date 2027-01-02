@@ -1,27 +1,24 @@
-//! Puts the model of a sheep or a deer on the ground where the simulation has one. Both move alike.
+//! Animals with hooves: puts the model of one on the ground where the simulation has it. All of them move alike, and what
+//! differs between creatures is in their data and follows from their models.
 //!
-//! The simulation only knows where a sheep is, how fast it goes and what it does. Everything that one sees
+//! The simulation only knows where an animal is, how fast it goes and what it does. Everything that one sees
 //! follows from that here: steps that are as long as the way it goes, a neck that reaches for the grass, and
 //! a head that turns to a dragon.
 //!
 //! Angles of the trunk are nose down and to the right, as differences from the model at rest.
 
 use std::f32::consts::{PI, TAU};
-use std::io;
-use std::path::Path;
 
+use defs::{Creature, FormName};
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{lerp, smoothstep};
-pub use protocol::sheep::LAMB;
-use protocol::sheep::{Doing, Kind, Sheep, turn};
+use protocol::Animal;
+use protocol::animal::{Doing, turn};
 use world::skin::Skin;
 
 use crate::Spring;
 use crate::cast::Shown;
 use crate::limp::{self, Held};
-
-/// Farther away than this, one is too small to see.
-pub const SEEN: f64 = 900.0;
 
 /// From the hips to the head. Each one hangs on the one before.
 const CHAIN: [&str; 8] = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "neck_02", "neck_03", "head"];
@@ -36,6 +33,9 @@ const LEGS: [[&str; 4]; 4] = [
     ["thigh.L", "shin.L", "foot.L", "hoof_h.L"],
 ];
 const EARS: [&str; 2] = ["ear.R", "ear.L"];
+/// How far each part of the chain points below the horizon on the model that all angles here were made for, in radians.
+// fixed: measured on the ram of the sheep, and a test compares them
+const REST: [f32; CHAIN.len()] = [0.081216305, 0.021274704, -0.04591164, -0.1007021, -0.93059886, -0.88998306, -1.0645835, 0.9098167];
 
 /// Metres per second, the length of a stride, the share of it that a hoof is on the ground, how high hooves
 /// lift, and when in a stride each hoof comes down. For an adult.
@@ -78,7 +78,7 @@ fn below(way: Vec3) -> f32 {
     (-way.y).atan2(-way.z)
 }
 
-/// The small movements of one sheep that only its looks have.
+/// The small movements of one animal that only its looks have.
 #[derive(Clone, Debug, Default)]
 pub struct Motion {
     started: bool,
@@ -86,14 +86,14 @@ pub struct Motion {
     pub planted: [bool; 4],
     /// Strides so far. Only the part behind the point counts.
     stride: f32,
-    /// Seconds that it was seen so far, from another start for each sheep.
+    /// Seconds that it was seen so far, from another start for each animal.
     time: f32,
     pace: Spring,
     /// How much it grazes, watches and flees, from 0 to 1.
     grazes: Spring,
     watches: Spring,
     flees: Spring,
-    /// How far the neck reaches down to the grass, in radians.
+    /// How far the neck reaches down to the grass, in radians. Less than nothing where the ground rises up ahead.
     reach: f32,
     /// Where the head turns to: down and to the right.
     gaze: [Spring; 2],
@@ -104,29 +104,30 @@ pub struct Motion {
     pub(crate) limp: limp::Motion,
 }
 
-/// Where the joints of a ram, an ewe, a lamb or a deer are at rest, in metres.
+/// Where the joints of a male, a female or a young one are at rest, in metres.
 pub(crate) struct Form {
-    /// Compared with an adult sheep.
+    name: FormName,
+    /// See [`defs::Form`].
     pub size: f32,
     pub middle: f32,
+    pub thick: f32,
     /// How much larger it is than its model.
     scale: f32,
     pub rest: Vec<Vec3>,
     /// From the joint of the head to the lowest point of the mouth.
     muzzle: Vec3,
-    /// How high above the ground it bites, for its size, and how steeply its head points down then, in degrees. Sheep
-    /// take the grass from the ground, and deer only its tops, because their legs are long for their necks.
-    bites: f32,
-    nose: f32,
-    /// How far each part of the chain points up at rest, compared with a sheep, in radians.
-    pub higher: [f32; CHAIN.len()],
 }
 
 /// The bones of the model, by their jobs.
 pub struct Rig {
     pub(crate) parents: Vec<Option<usize>>,
-    /// One for each of its kinds.
-    forms: Vec<(Kind, Form)>,
+    /// At least one.
+    forms: Vec<Form>,
+    /// How high above the ground it bites, for its size, and how steeply its head points down then, in degrees.
+    bites: f32,
+    nose: f32,
+    /// How far each part of the chain points up at rest, compared with [`REST`].
+    pub(crate) higher: [f32; CHAIN.len()],
     pub(crate) chain: [usize; CHAIN.len()],
     /// Where each bone is on the way from the hips to the head, in links of the chain. A model may have more bones there
     /// than the chain, and those bend with the ones around them.
@@ -137,33 +138,7 @@ pub struct Rig {
     pub(crate) tail: usize,
 }
 
-/// The models of all kinds that live in flocks.
-pub struct Rigs {
-    sheep: Rig,
-    deer: Rig,
-}
-
-impl Rigs {
-    /// `models` is the folder of all models.
-    pub fn load(models: &Path) -> io::Result<Self> {
-        let read = |name: &str, kinds: &[Kind]| {
-            let wrong = |why: String| io::Error::new(io::ErrorKind::InvalidData, format!("{name}: {why}"));
-            Rig::new(&Skin::load(models.join(name))?, kinds).map_err(wrong)
-        };
-        let sheep = read("sheep.skin", &[Kind::Ram, Kind::Ewe, Kind::Lamb])?;
-        let mut deer = read("deer.skin", &[Kind::Deer])?;
-        let like: [f32; CHAIN.len()] = std::array::from_fn(|link| sheep.rest(sheep.form(Kind::Ram), link));
-        let own: [f32; CHAIN.len()] = std::array::from_fn(|link| deer.rest(deer.form(Kind::Deer), link));
-        deer.forms.iter_mut().for_each(|(_, form)| form.higher = std::array::from_fn(|link| like[link] - own[link]));
-        Ok(Self { sheep, deer })
-    }
-
-    pub fn of(&self, kind: Kind) -> &Rig {
-        if kind == Kind::Deer { &self.deer } else { &self.sheep }
-    }
-}
-
-/// How a bone is turned from its rest, and where its joint is. x is to the right of the sheep, y up, and z to
+/// How a bone is turned from its rest, and where its joint is. x is to the right of the animal, y up, and z to
 /// its back, in metres from its place on the ground.
 #[derive(Clone, Copy)]
 pub(crate) struct Placed {
@@ -183,8 +158,7 @@ fn twitch(time: f32, every: f32, long: f32) -> f32 {
 }
 
 impl Rig {
-    /// `kinds` are what the male, the female and the young one of the model are, as far as it has them.
-    fn new(skin: &Skin, kinds: &[Kind]) -> Result<Self, String> {
+    pub fn new(skin: &Skin, creature: &Creature) -> Result<Self, String> {
         let bones = &skin.bones;
         let find = |name: &str| bones.iter().position(|bone| bone.name == name).ok_or_else(|| format!("the bone {name} is missing"));
         fn all<const N: usize>(names: [&str; N], find: impl Fn(&str) -> Result<usize, String>) -> Result<[usize; N], String> {
@@ -193,19 +167,22 @@ impl Rig {
         }
         let chain = all(CHAIN, find)?;
         let jaw = find("jaw")?;
-        let form = |(number, &kind): (usize, &Kind)| {
-            let corner = |i: usize| [skin.corners[i].position, skin.female[i].position, skin.young[i].position][number];
-            let scale = if kind == Kind::Lamb { LAMB } else { 1.0 };
-            let rest: Vec<Vec3> = bones.iter().map(|bone| [bone.at, bone.female, bone.young][number] * scale).collect();
+        let form = |own: &defs::Form| {
+            let of = |male: Vec3, female: Vec3, young: Vec3| match own.form {
+                FormName::Male => male,
+                FormName::Female => female,
+                FormName::Young => young,
+            };
+            let corner = |i: usize| of(skin.corners[i].position.into(), skin.female[i].position.into(), skin.young[i].position.into());
+            let scale = creature.scale(own.form);
+            let rest: Vec<Vec3> = bones.iter().map(|bone| of(bone.at, bone.female, bone.young) * scale).collect();
             let head = rest[chain[HEAD]];
             // The mouth is what lies farthest ahead and down.
             let of_jaw = |i: &usize| skin.corners[*i].bones[0] as usize == jaw && skin.corners[*i].weights[0] > 127;
-            let points = (0..skin.corners.len()).filter(of_jaw).map(|i| Vec3::from(corner(i)) * scale - head);
+            let points = (0..skin.corners.len()).filter(of_jaw).map(|i| corner(i) * scale - head);
             let muzzle = points.max_by(|a, b| (-a.y - a.z).total_cmp(&(-b.y - b.z)));
             let muzzle = muzzle.ok_or("it has no mouth")?.with_x(0.0);
-            let (bites, nose) = if kind == Kind::Deer { (0.14, 62.0) } else { (0.03, 74.0) };
-            let (size, middle, higher) = (protocol::sheep::size(kind), protocol::sheep::middle(kind), [0.0; CHAIN.len()]);
-            Ok::<_, String>((kind, Form { size, middle, scale, rest, muzzle, bites, nose, higher }))
+            Ok::<_, String>(Form { name: own.form, size: own.size, middle: own.to_middle, thick: own.to_skin, scale, rest, muzzle })
         };
         let legs: Vec<[usize; 4]> = LEGS.into_iter().map(|leg| all(leg, find)).collect::<Result<_, _>>()?;
         let parents: Vec<Option<usize>> = bones.iter().map(|bone| bone.parent.map(|parent| parent as usize)).collect();
@@ -218,20 +195,26 @@ impl Rig {
                 along[bone] = Some((link + 1) as f32 - i as f32 / between.len() as f32);
             }
         }
-        Ok(Self {
+        let mut rig = Self {
             parents,
-            forms: kinds.iter().enumerate().map(form).collect::<Result<_, _>>()?,
+            forms: creature.forms.iter().map(form).collect::<Result<_, _>>()?,
+            bites: creature.grazes_at,
+            nose: creature.grazes_nose_down,
+            higher: [0.0; CHAIN.len()],
             chain,
             along,
             legs: std::array::from_fn(|i| legs[i]),
             ears: all(EARS, find)?,
             jaw,
             tail: find("tail_01")?,
-        })
+        };
+        rig.higher = std::array::from_fn(|link| REST[link] - rig.rest(&rig.forms[0], link));
+        Ok(rig)
     }
 
-    pub(crate) fn form(&self, kind: Kind) -> &Form {
-        &self.forms.iter().find(|(own, _)| *own == kind).unwrap_or(&self.forms[0]).1
+    /// Like [`Creature::form`].
+    pub(crate) fn form(&self, name: FormName) -> &Form {
+        self.forms.iter().find(|own| own.name == name).unwrap_or(&self.forms[0])
     }
 
     /// How far a part of the chain points below the horizon at rest.
@@ -242,32 +225,32 @@ impl Rig {
 
     /// One as the renderer needs it, some seconds after the last time. `held` says how far the paw or the jaws
     /// that hold it are drawn from where the simulation has them.
-    pub fn show(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, held: Option<Held>, ground: impl Fn(DVec3) -> f64) -> Shown {
+    pub fn show(&self, animal: &Animal, motion: &mut Motion, seconds: f32, held: Option<Held>, ground: impl Fn(DVec3) -> f64) -> Shown {
         let shift = motion.limp.shifted(held, seconds);
         Shown {
-            id: sheep.id.0,
-            at: sheep.position + shift.as_dvec3(),
-            young: f32::from(sheep.kind == Kind::Lamb),
-            female: sheep.kind == Kind::Ewe,
+            id: animal.id.0,
+            at: animal.position + shift.as_dvec3(),
+            young: f32::from(animal.form == FormName::Young),
+            female: animal.form == FormName::Female,
             dress: None,
-            toasted: sheep.toasted,
-            bones: self.bones(sheep, motion, seconds, ground),
+            toasted: animal.toasted,
+            bones: self.bones(animal, motion, seconds, ground),
         }
     }
 
-    /// For each bone of the model, the way from there at rest to metres around the place of the sheep. `ground`
+    /// For each bone of the model, the way from there at rest to metres around the place of the animal. `ground`
     /// gives the height of the ground near it.
-    pub fn bones(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, ground: impl Fn(DVec3) -> f64) -> Vec<Affine3A> {
-        let form = self.form(sheep.kind);
+    pub fn bones(&self, animal: &Animal, motion: &mut Motion, seconds: f32, ground: impl Fn(DVec3) -> f64) -> Vec<Affine3A> {
+        let form = self.form(animal.form);
         let size = form.size;
-        let facing = motion.limp.turned(sheep, seconds);
+        let facing = motion.limp.turned(animal, seconds);
         // Height of the ground at a point beside or ahead of it, against its own place.
         let high = |x: f32, z: f32| {
-            let p = sheep.position + (facing * Vec3::new(x, 0.0, z)).as_dvec3();
-            ((ground(p) - sheep.position.y) as f32).clamp(-0.6 * size, 0.6 * size)
+            let p = animal.position + (facing * Vec3::new(x, 0.0, z)).as_dvec3();
+            ((ground(p) - animal.position.y) as f32).clamp(-0.6 * size, 0.6 * size)
         };
-        self.follow(sheep, motion, seconds, size, &high);
-        let luck = sheep.id.0 as f32 * 1.7;
+        self.follow(animal, motion, seconds, size, &high);
+        let luck = animal.id.0 as f32 * 1.7;
         let time = motion.time;
         let run = motion.flees.at.clamp(0.0, 1.0);
         let pace = motion.pace.at.max(0.0);
@@ -300,7 +283,7 @@ impl Rig {
             let k = (i - NECK) as f32;
             let at_rest = chest * 0.4;
             let grazing =
-                [28.0f32, 38.0, 46.0, form.nose][i - NECK].to_radians() + if i == HEAD { tear } else { reach } - self.rest(form, i);
+                [28.0f32, 38.0, 46.0, self.nose][i - NECK].to_radians() + if i == HEAD { tear } else { reach } - self.rest(form, i);
             let walking = [16.0f32, 20.0, 18.0, 8.0][i - NECK].to_radians() + nod;
             let watching = [-6.0f32, -10.0, -10.0, -2.0][i - NECK].to_radians();
             let fleeing = [14.0f32, 20.0, 18.0, -6.0][i - NECK].to_radians() - rock * 0.8;
@@ -312,14 +295,14 @@ impl Rig {
             down[i] += motion.gaze[0].at * share;
             right[i] += motion.gaze[1].at * share;
         }
-        // A lamb's legs are long for its neck, so its chest goes down too.
+        // A young one's legs are long for its neck, so its chest goes down too.
         for (i, add) in [0.0, 3.0f32, 7.0, 12.0].into_iter().enumerate() {
             down[i] += graze * (add.to_radians() + (reach - 0.2).max(0.0) * 0.12 * i as f32);
         }
 
         let level = (high(0.0, -0.32 * size) + high(0.0, 0.38 * size)) / 2.0;
         let bounce = size * (0.045 * gallop * (phase + 1.9).sin() + 0.012 * walk * (phase * 2.0).cos());
-        let feet = self.feet(form, sheep, motion, &own, stride, moves, graze, &high);
+        let feet = self.feet(form, animal, motion, &own, stride, moves, graze, &high);
         motion.planted = feet.each_ref().map(|foot| foot.stands);
         // It goes down until all hooves that stand can reach the ground.
         let hips = |low: f32| self.trunk(form, &down, &right, level + bounce - low);
@@ -339,7 +322,7 @@ impl Rig {
         let head = placed[self.chain[HEAD]];
         let mouth = head.at + head.turn * form.muzzle;
         let above = (mouth.y - high(mouth.x, mouth.z)) / size;
-        motion.reach = (motion.reach + (above - form.bites).clamp(-0.2, 0.2) * graze * 8.0 * seconds).clamp(0.0, 0.95);
+        motion.reach = (motion.reach + (above - self.bites).clamp(-0.2, 0.2) * graze * 8.0 * seconds).clamp(-0.6, 0.95);
 
         // What hangs on it.
         let chews = graze * (0.05 + 0.05 * (time * 9.0 + luck).sin())
@@ -357,14 +340,14 @@ impl Rig {
             self.reach(form, &mut placed, i, foot);
         }
         // Bones without a job of their own follow their parents, which come before them.
-        let scales = self.hang_loose(form, sheep, facing, &mut motion.limp, seconds, &mut placed);
+        let scales = self.hang_loose(form, animal, facing, &mut motion.limp, seconds, &mut placed);
         let mut out = Vec::with_capacity(placed.len());
         for (i, bone) in placed.iter().enumerate() {
             let turn = Mat3A::from_quat(facing * bone.turn) * scales[i];
             let at = Vec3A::from(facing * bone.at) - turn * Vec3A::from(form.rest[i]);
             out.push(Affine3A { matrix3: turn * form.scale, translation: at });
         }
-        if sheep.loose.is_some() {
+        if animal.loose.is_some() {
             motion.planted = [false; 4];
             let neck = |i: usize| self.chain[NECK..].iter().any(|&bone| bone == i || self.parents[i] == Some(bone));
             // The rump is behind its joint.
@@ -376,29 +359,29 @@ impl Rig {
                 None if neck(i) => [0.55, 1.0],
                 None => [1.0, 0.0],
             };
-            let thick = |i: usize| protocol::sheep::thick(sheep.kind) * part(i)[0] * scales[i];
-            motion.limp.press(sheep.position, &mut out, thick, |i| part(i)[1], |i| facing * middle(i));
+            let thick = |i: usize| form.thick * part(i)[0] * scales[i];
+            motion.limp.press(animal.position, &mut out, thick, |i| part(i)[1], |i| facing * middle(i));
         }
         out
     }
 
     /// Lets everything that takes time go on.
-    fn follow(&self, sheep: &Sheep, motion: &mut Motion, seconds: f32, size: f32, high: &impl Fn(f32, f32) -> f32) {
+    fn follow(&self, animal: &Animal, motion: &mut Motion, seconds: f32, size: f32, high: &impl Fn(f32, f32) -> f32) {
         let slope = ((high(0.0, 0.38 * size) - high(0.0, -0.32 * size)) / (0.7 * size)).atan() * 0.85;
-        let is = |doing: Doing| f32::from(sheep.doing == doing);
+        let is = |doing: Doing| f32::from(animal.doing == doing);
         // It looks as far around as a neck can turn. What is behind it, it sees anyway.
         let mut gaze = [0.0; 2];
-        if sheep.gaze != Vec3::ZERO {
-            let side = turn(sheep.yaw, sheep.gaze.x.atan2(-sheep.gaze.z));
-            gaze = [(-sheep.gaze.y.clamp(-1.0, 1.0).asin()).clamp(-0.6, 0.3), side.clamp(-1.7, 1.7) * smoothstep(PI, 2.4, side.abs())];
-        } else if sheep.doing == Doing::Watch {
+        if animal.gaze != Vec3::ZERO {
+            let side = turn(animal.yaw, animal.gaze.x.atan2(-animal.gaze.z));
+            gaze = [(-animal.gaze.y.clamp(-1.0, 1.0).asin()).clamp(-0.6, 0.3), side.clamp(-1.7, 1.7) * smoothstep(PI, 2.4, side.abs())];
+        } else if animal.doing == Doing::Watch {
             gaze[1] = 0.8 * waver(motion.time * 0.6);
         }
         if !motion.started {
-            motion.time = (sheep.id.0 as f32 * 7.31) % 100.0;
-            motion.stride = (sheep.id.0 as f32 * 0.618).fract();
+            motion.time = (animal.id.0 as f32 * 7.31) % 100.0;
+            motion.stride = (animal.id.0 as f32 * 0.618).fract();
             motion.reach = 0.35;
-            motion.pace.at = sheep.pace;
+            motion.pace.at = animal.pace;
             motion.slope.at = slope;
             motion.grazes.at = is(Doing::Graze);
             motion.watches.at = is(Doing::Watch);
@@ -406,7 +389,7 @@ impl Rig {
             (motion.gaze[0].at, motion.gaze[1].at) = (gaze[0], gaze[1]);
         }
         motion.time += seconds;
-        motion.pace.follow(sheep.pace, 14.0, 1.0, seconds);
+        motion.pace.follow(animal.pace, 14.0, 1.0, seconds);
         motion.slope.follow(slope, 9.0, 1.0, seconds);
         // Heads go up faster than down.
         let graze = is(Doing::Graze);
@@ -469,7 +452,7 @@ impl Rig {
     fn feet(
         &self,
         form: &Form,
-        sheep: &Sheep,
+        animal: &Animal,
         motion: &Motion,
         gait: &Gait,
         stride: f32,
@@ -479,7 +462,7 @@ impl Rig {
     ) -> [Foot; 4] {
         let size = form.size;
         // Nobody stands with all feet in line.
-        let odd = |i: usize| ((sheep.id.0 as f32 * 0.37 + i as f32 * 0.29).fract() - 0.5) * 2.0;
+        let odd = |i: usize| ((animal.id.0 as f32 * 0.37 + i as f32 * 0.29).fract() - 0.5) * 2.0;
         std::array::from_fn(|i| {
             let front = i < 2;
             let rest = form.rest[self.legs[i][3]];
@@ -557,88 +540,108 @@ impl Rig {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use defs::Definitions;
     use dragon_core::{EntityId, TICK};
 
     use super::*;
 
-    const KINDS: [Kind; 4] = [Kind::Ram, Kind::Ewe, Kind::Lamb, Kind::Deer];
-
-    fn rigs() -> Rigs {
-        Rigs::load(Path::new("../../assets/models")).unwrap()
+    /// The skeletons of all creatures, and every form that they have.
+    fn all() -> Vec<(String, Rig, Vec<FormName>)> {
+        let assets = Path::new("../../assets");
+        let rig = |creature: Creature| {
+            let skin = Skin::load(creature.folder(assets).join("model.skin")).unwrap();
+            let forms = creature.forms.iter().map(|form| form.form).collect();
+            (creature.name.clone(), Rig::new(&skin, &creature).unwrap(), forms)
+        };
+        Definitions::read(&assets.join("data")).unwrap().creatures.into_iter().map(rig).collect()
     }
 
-    fn sheep(kind: Kind, doing: Doing) -> Sheep {
-        Sheep { id: EntityId(3), kind, position: DVec3::ZERO, yaw: 0.0, pace: 0.0, doing, gaze: Vec3::ZERO, loose: None, toasted: 0.0 }
+    fn animal(form: FormName, doing: Doing) -> Animal {
+        let (position, gaze) = (DVec3::ZERO, Vec3::ZERO);
+        Animal { id: EntityId(3), creature: 0, form, position, yaw: 0.0, pace: 0.0, doing, gaze, loose: None, toasted: 0.0 }
     }
 
-    /// Where the joints are, from the place of the sheep.
-    fn joints(rig: &Rig, kind: Kind, bones: &[Affine3A]) -> Vec<Vec3A> {
-        let form = rig.form(kind);
+    /// The first creature is the one that all angles were made for. If its model changes, so does [`REST`].
+    #[test]
+    fn angles_at_rest_are_those_of_the_first_creature() {
+        let (name, rig, _) = all().swap_remove(0);
+        let rest: [f32; CHAIN.len()] = std::array::from_fn(|link| rig.rest(&rig.forms[0], link));
+        assert_eq!(rig.higher, [0.0; CHAIN.len()], "{name} is at rest at {rest:?}");
+    }
+
+    /// Where the joints are, from the place of the animal.
+    fn joints(rig: &Rig, name: FormName, bones: &[Affine3A]) -> Vec<Vec3A> {
+        let form = rig.form(name);
         bones.iter().zip(&form.rest).map(|(bone, rest)| bone.transform_point3a(Vec3A::from(*rest / form.scale))).collect()
     }
 
     #[test]
     fn hooves_stay_where_they_stand() {
-        let rigs = rigs();
-        for kind in KINDS {
-            let rig = rigs.of(kind);
-            for (pace, doing) in [(0.9, Doing::Walk), (2.4, Doing::Walk), (9.0, Doing::Flee)] {
-                let mut sheep = Sheep { pace, ..sheep(kind, doing) };
-                let mut motion = Motion::default();
-                // Where each hoof stood a tick ago, if it did.
-                let mut stood = [None::<Vec3A>; 4];
-                let (mut slides, mut lowest) = (Vec::new(), f32::MAX);
-                for _ in 0..240 {
-                    sheep.position.z -= f64::from(pace) * TICK;
-                    // A slope up ahead.
-                    let ground = |p: DVec3| -0.2 * p.z;
-                    sheep.position.y = ground(sheep.position);
-                    let bones = rig.bones(&sheep, &mut motion, TICK as f32, ground);
-                    let now: Vec<Vec3A> =
-                        joints(rig, kind, &bones).into_iter().map(|at| at + Vec3A::from(sheep.position.as_vec3())).collect();
-                    for (leg, stood) in rig.legs.iter().zip(&mut stood) {
-                        let hoof = now[leg[3]];
-                        let above = hoof.y - ground(hoof.as_dvec3()) as f32 - rig.form(kind).rest[leg[3]].y;
-                        lowest = lowest.min(above);
-                        let stands = (above < 0.002).then_some(hoof);
-                        if let (Some(last), Some(now)) = (*stood, stands) {
-                            slides.push((now - last).length() / TICK as f32 / pace);
+        for (creature, rig, forms) in all() {
+            for name in forms {
+                for (pace, doing) in [(0.9, Doing::Walk), (2.4, Doing::Walk), (9.0, Doing::Flee)] {
+                    let mut animal = Animal { pace, ..animal(name, doing) };
+                    let mut motion = Motion::default();
+                    // Where each hoof stood a tick ago, if it did.
+                    let mut stood = [None::<Vec3A>; 4];
+                    let (mut slides, mut lowest) = (Vec::new(), f32::MAX);
+                    for _ in 0..240 {
+                        animal.position.z -= f64::from(pace) * TICK;
+                        // A slope up ahead.
+                        let ground = |p: DVec3| -0.2 * p.z;
+                        animal.position.y = ground(animal.position);
+                        let bones = rig.bones(&animal, &mut motion, TICK as f32, ground);
+                        let now: Vec<Vec3A> =
+                            joints(&rig, name, &bones).into_iter().map(|at| at + Vec3A::from(animal.position.as_vec3())).collect();
+                        for (leg, stood) in rig.legs.iter().zip(&mut stood) {
+                            let hoof = now[leg[3]];
+                            let above = hoof.y - ground(hoof.as_dvec3()) as f32 - rig.form(name).rest[leg[3]].y;
+                            lowest = lowest.min(above);
+                            let stands = (above < 0.002).then_some(hoof);
+                            if let (Some(last), Some(now)) = (*stood, stands) {
+                                slides.push((now - last).length() / TICK as f32 / pace);
+                            }
+                            *stood = stands;
                         }
-                        *stood = stands;
                     }
+                    slides.sort_by(f32::total_cmp);
+                    let [usual, most] = [0.5, 0.9].map(|share| slides[(slides.len() as f32 * share) as usize]);
+                    println!(
+                        "{creature} {name:?} at {pace} m/s: {} times on the ground, sliding with {usual:.2} to {most:.2} of its speed",
+                        slides.len()
+                    );
+                    assert!(slides.len() > 50 && usual < 0.05 && most < 0.1 && lowest > -0.03, "{lowest}");
                 }
-                slides.sort_by(f32::total_cmp);
-                let [usual, most] = [0.5, 0.9].map(|share| slides[(slides.len() as f32 * share) as usize]);
-                println!("{kind:?} at {pace} m/s: {} times on the ground, sliding with {usual:.2} to {most:.2} of its speed", slides.len());
-                assert!(slides.len() > 50 && usual < 0.05 && most < 0.1 && lowest > -0.03, "{lowest}");
             }
         }
     }
 
     #[test]
-    fn a_grazing_sheep_reaches_the_grass_and_stands_on_its_feet() {
-        let rigs = rigs();
-        for kind in KINDS {
-            let rig = rigs.of(kind);
-            let form = rig.form(kind);
-            for rise in [-0.25, 0.0, 0.25] {
-                let sheep = sheep(kind, Doing::Graze);
-                let ground = |p: DVec3| rise * -p.z;
-                let mut motion = Motion::default();
-                let mut bones = Vec::new();
-                for _ in 0..600 {
-                    bones = rig.bones(&sheep, &mut motion, TICK as f32, ground);
-                }
-                let joints = joints(rig, kind, &bones);
-                let mouth = bones[rig.chain[HEAD]].transform_point3((form.rest[rig.chain[HEAD]] + form.muzzle) / form.scale);
-                let above = f64::from(mouth.y) - ground(mouth.as_dvec3());
-                let off = above - f64::from(form.bites * form.size);
-                println!("{kind:?} on {rise}: mouth {above:.3} m above the ground, reach {:.2}", motion.reach);
-                assert!((-0.06..0.07).contains(&off));
-                for leg in rig.legs {
-                    let hoof = joints[leg[3]];
-                    let above = f64::from(hoof.y - form.rest[leg[3]].y) - ground(hoof.as_dvec3());
-                    assert!(above.abs() < 0.01, "a hoof is {above:.3} m off the ground");
+    fn a_grazing_animal_reaches_the_grass_and_stands_on_its_feet() {
+        for (creature, rig, forms) in all() {
+            for name in forms {
+                let form = rig.form(name);
+                for rise in [-0.5, -0.25, 0.0, 0.25, 0.5] {
+                    let animal = animal(name, Doing::Graze);
+                    let ground = |p: DVec3| rise * -p.z;
+                    let mut motion = Motion::default();
+                    let mut bones = Vec::new();
+                    for _ in 0..600 {
+                        bones = rig.bones(&animal, &mut motion, TICK as f32, ground);
+                    }
+                    let joints = joints(&rig, name, &bones);
+                    let mouth = bones[rig.chain[HEAD]].transform_point3((form.rest[rig.chain[HEAD]] + form.muzzle) / form.scale);
+                    let above = f64::from(mouth.y) - ground(mouth.as_dvec3());
+                    let off = above - f64::from(rig.bites * form.size);
+                    println!("{creature} {name:?} on {rise}: mouth {above:.3} m above the ground, reach {:.2}", motion.reach);
+                    assert!((-0.06..0.07).contains(&off));
+                    for leg in rig.legs {
+                        let hoof = joints[leg[3]];
+                        let above = f64::from(hoof.y - form.rest[leg[3]].y) - ground(hoof.as_dvec3());
+                        assert!(above.abs() < 0.01, "a hoof is {above:.3} m off the ground");
+                    }
                 }
             }
         }
@@ -646,37 +649,40 @@ mod tests {
 
     #[test]
     fn nothing_comes_apart_and_nothing_jumps() {
-        let rigs = rigs();
-        for kind in KINDS {
-            let rig = rigs.of(kind);
-            let form = rig.form(kind);
-            let mut motion = Motion::default();
-            let mut sheep = sheep(kind, Doing::Graze);
-            let mut last: Option<Vec<Vec3A>> = None;
-            for tick in 0..1500 {
-                sheep.doing = [Doing::Graze, Doing::Watch, Doing::Flee, Doing::Walk, Doing::Graze][tick / 300];
-                let wish = [0.0, 0.0, 9.0, 1.0, 0.0][tick / 300];
-                sheep.pace += (wish - sheep.pace).clamp(-0.12, 0.12);
-                sheep.gaze = if sheep.doing == Doing::Watch { Vec3::new(1.0, 0.7, 0.3).normalize() } else { Vec3::ZERO };
-                let bones = rig.bones(&sheep, &mut motion, TICK as f32, |_| 0.0);
-                let now = joints(rig, kind, &bones);
-                for i in 0..now.len() {
-                    let Some(parent) = rig.parents[i] else { continue };
-                    // Legs hang in the shoulders and hips, and all lengths stay.
-                    if parent == 0 {
-                        continue;
+        for (creature, rig, forms) in all() {
+            for name in forms {
+                let form = rig.form(name);
+                let mut motion = Motion::default();
+                let mut animal = animal(name, Doing::Graze);
+                let mut last: Option<Vec<Vec3A>> = None;
+                for tick in 0..1500 {
+                    animal.doing = [Doing::Graze, Doing::Watch, Doing::Flee, Doing::Walk, Doing::Graze][tick / 300];
+                    let wish = [0.0, 0.0, 9.0, 1.0, 0.0][tick / 300];
+                    animal.pace += (wish - animal.pace).clamp(-0.12, 0.12);
+                    animal.gaze = if animal.doing == Doing::Watch { Vec3::new(1.0, 0.7, 0.3).normalize() } else { Vec3::ZERO };
+                    let bones = rig.bones(&animal, &mut motion, TICK as f32, |_| 0.0);
+                    let now = joints(&rig, name, &bones);
+                    for i in 0..now.len() {
+                        let Some(parent) = rig.parents[i] else { continue };
+                        // Legs hang in the shoulders and hips, and all lengths stay.
+                        if parent == 0 {
+                            continue;
+                        }
+                        let long = form.rest[i].distance(form.rest[parent]);
+                        let far = now[i].distance(now[parent]);
+                        assert!(
+                            (far - long).abs() < 0.02 * form.size,
+                            "{creature} {name:?}: bone {i} is {far:.3} instead of {long:.3} away"
+                        );
                     }
-                    let long = form.rest[i].distance(form.rest[parent]);
-                    let far = now[i].distance(now[parent]);
-                    assert!((far - long).abs() < 0.02 * form.size, "{kind:?}: bone {i} is {far:.3} instead of {long:.3} away");
-                }
-                if let Some(last) = &last {
-                    for (i, (a, b)) in now.iter().zip(last).enumerate() {
-                        let fast = a.distance(*b) / TICK as f32;
-                        assert!(fast < 14.0, "{kind:?} in tick {tick}: bone {i} moves at {fast:.0} m/s");
+                    if let Some(last) = &last {
+                        for (i, (a, b)) in now.iter().zip(last).enumerate() {
+                            let fast = a.distance(*b) / TICK as f32;
+                            assert!(fast < 14.0, "{creature} {name:?} in tick {tick}: bone {i} moves at {fast:.0} m/s");
+                        }
                     }
+                    last = Some(now);
                 }
-                last = Some(now);
             }
         }
     }

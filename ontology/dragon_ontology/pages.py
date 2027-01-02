@@ -7,7 +7,7 @@ import re
 
 from rdflib import SH
 
-from . import code, game, sides, site, structure
+from . import bestiary, code, game, sides, site, structure
 from .code import GENERATED, Source, sources
 from .model import ENFORCERS, D, Ontology, Rule, data_context, snake
 from .rust import is_built, is_for_tools, plural, system_name
@@ -170,4 +170,10 @@ def codemap(o: Ontology) -> str:
 
 def generate(o: Ontology) -> dict[str, str]:
     context = json.dumps({"@context": data_context(o.schema)}, indent=2) + "\n"
-    return {"ontology/context.jsonld": context, "docs/RULES.md": rules(o), "CODEMAP.md": codemap(o), **site.generate(o)}
+    return {
+        "ontology/context.jsonld": context,
+        "docs/RULES.md": rules(o),
+        "CODEMAP.md": codemap(o),
+        **site.generate(o),
+        **bestiary.generate(o),
+    }

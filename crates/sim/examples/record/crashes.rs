@@ -6,7 +6,7 @@ use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Steer};
 
 use crate::play::Play;
-use crate::scenarios::{AGES, PASTURES, SEA, Scenario, catch, circle, near_a_flock, new, seconds};
+use crate::scenarios::{AGES, PASTURES, SEA, Scenario, catch, circle, near_a_herd, new, seconds};
 use crate::setup::waits;
 
 pub const SCENARIOS: &[Scenario] = &[
@@ -121,7 +121,7 @@ fn crash_in_the_cave(play: &mut Play, tick: u32) {
 /// Catches one, climbs, and falls to the ground with it.
 fn crash_with_a_sheep(play: &mut Play, tick: u32) {
     if tick == 0 {
-        near_a_flock(play, 1, ADULT, 170.0, 60.0);
+        near_a_herd(play, 1, ADULT, 170.0, 60.0);
     }
     if !play.done && catch(play, tick) {
         (play.done, play.since) = (true, tick);

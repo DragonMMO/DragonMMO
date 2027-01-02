@@ -1,16 +1,17 @@
-//! A sheep that hangs in a paw or in jaws, falls, or lies somewhere: nothing carries it, so neck and legs
+//! An animal that hangs in a paw or in jaws, falls, or lies somewhere: nothing carries it, so neck and legs
 //! give way. They swing after the trunk, one part after the other. While it lives it kicks.
 //!
-//! All of this comes on top of a sheep that stands, and takes over within a moment.
+//! All of this comes on top of an animal that stands, and takes over within a moment.
 
 use std::f32::consts::TAU;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3, Quat, Vec3};
 use dragon_core::{lerp, smoothstep};
-use protocol::sheep::{ENDS, Sheep};
+use protocol::Animal;
+use protocol::animal::ENDS;
 
 use crate::Spring;
-use crate::sheep::{Form, HEAD, NECK, Placed, Rig, waver};
+use crate::hoofed::{Form, HEAD, NECK, Placed, Rig, waver};
 
 /// How it hangs when a claw has its back, as in the pose `Limp` of the model. From the hips to the head, in
 /// degrees nose down as differences from the model at rest, and the same for one that still lives.
@@ -94,9 +95,9 @@ impl Motion {
     }
 
     /// How it is turned. Getting up is no jump either.
-    pub fn turned(&mut self, sheep: &Sheep, seconds: f32) -> Quat {
-        let now = sheep.turned();
-        if self.was != sheep.loose.is_some() {
+    pub fn turned(&mut self, animal: &Animal, seconds: f32) -> Quat {
+        let now = animal.turned();
+        if self.was != animal.loose.is_some() {
             self.was = !self.was;
             self.left = self.turn.map_or(Quat::IDENTITY, |before| before * now.inverse());
         }
@@ -108,12 +109,12 @@ impl Motion {
 }
 
 impl Rig {
-    /// Lets neck and legs of a sheep that stands give way as far as it is loose. Gives how large each bone is:
+    /// Lets neck and legs of an animal that stands give way as far as it is loose. Gives how large each bone is:
     /// what has slid into a throat gets thin.
     pub(crate) fn hang_loose(
         &self,
         form: &Form,
-        sheep: &Sheep,
+        animal: &Animal,
         turn: Quat,
         motion: &mut Motion,
         seconds: f32,
@@ -121,9 +122,9 @@ impl Rig {
     ) -> Vec<f32> {
         let size = form.size;
         let quick = 1.0 / size.sqrt();
-        let loose = motion.loose.follow(f32::from(sheep.loose.is_some()), 11.0 * quick, 1.0, seconds).clamp(0.0, 1.0);
+        let loose = motion.loose.follow(f32::from(animal.loose.is_some()), 11.0 * quick, 1.0, seconds).clamp(0.0, 1.0);
         let mut scales = vec![1.0; placed.len()];
-        let Some(own) = sheep.loose.or((loose > 1e-3).then_some(protocol::sheep::Loose {
+        let Some(own) = animal.loose.or((loose > 1e-3).then_some(protocol::animal::Loose {
             turn,
             velocity: Vec3::ZERO,
             held: None,
@@ -150,7 +151,7 @@ impl Rig {
         }
         motion.kicks = (motion.kicks + 2.7 * quick * seconds).fract();
         let kick = |i: usize| (TAU * (motion.kicks + [0.0, 0.42, 0.55, 0.13][i])).sin();
-        let wild = lives * loose * (0.75 + 0.25 * waver(motion.kicks * 0.5 + sheep.id.0 as f32));
+        let wild = lives * loose * (0.75 + 0.25 * waver(motion.kicks * 0.5 + animal.id.0 as f32));
 
         // Its head goes down a throat first. What is still outside follows it in a line, with the legs behind.
         let depth = lerp(ENDS[0], ENDS[1], own.gone) * size;
@@ -165,8 +166,8 @@ impl Rig {
         // They lie on the lower jaw, which is lower the farther the mouth is open.
         let opens = motion.jaws.map_or(0.0, |jaws| (-jaws.shut).max(0.0));
         motion.along = enters;
-        // The throat of an adult has room for a whole sheep.
-        let tight = motion.jaws.map_or(0.45, |jaws| (1.0 - 0.15 * jaws.size / protocol::sheep::thick(sheep.kind)).clamp(0.0, 0.45));
+        // The throat of an adult has room for a whole animal.
+        let tight = motion.jaws.map_or(0.45, |jaws| (1.0 - 0.15 * jaws.size / form.thick).clamp(0.0, 0.45));
         let narrows = |z: f32| if own.gone > 0.0 { tight * enters * smoothstep(depth + 0.50 * size, depth + 0.08 * size, z) } else { 0.0 };
 
         let [neck, front, hind] = motion.swings.map(|swing| swing.map(|own| own.at));
@@ -175,7 +176,7 @@ impl Rig {
         for i in 0..8 {
             down[i] = lerp(HANGS[i], LIVES[i], lives).to_radians();
             if i >= NECK {
-                down[i] += form.higher[i];
+                down[i] += self.higher[i];
                 let share = [0.25, 0.5, 0.8, 1.0][i - NECK];
                 down[i] += share * (0.8 * neck[0] + 0.16 * wild * kick(1));
                 right[i] = share * (0.7 * neck[1] + 0.35 * wild * kick(3));
@@ -187,8 +188,8 @@ impl Rig {
         }
         if enters > 0.0 {
             for i in 0..8 {
-                // Along the throat, as far as the neck of a sheep gets straight.
-                let along = [0.0, 0.0, 0.0, 0.0, 28.0, 36.0, 40.0, -30.0f32][i].to_radians() + if i >= NECK { form.higher[i] } else { 0.0 };
+                // Along the throat, as far as the neck of an animal gets straight.
+                let along = [0.0, 0.0, 0.0, 0.0, 28.0, 36.0, 40.0, -30.0f32][i].to_radians() + if i >= NECK { self.higher[i] } else { 0.0 };
                 (down[i], right[i]) = (lerp(down[i], along, enters), lerp(right[i], 0.0, enters));
             }
         }

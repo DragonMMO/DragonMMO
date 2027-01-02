@@ -45,7 +45,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
 | Grabbing another dragon | With E, like a sheep, in the air and on the ground. From behind it costs strength, less for a bigger dragon, and bites cost nothing. Face to face both hold on for a few seconds | [Combat](9-combat.md#grabbing-another-dragon) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
-| Other life | Flocks of sheep and smaller herds of deer as food for dragons, and trout, which all exist. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
+| Other life | Flocks of sheep and smaller herds of deer as food for dragons, and trout, which all exist. A region only says how dense their herds are, from 0 to 100%. How many there are and where they live is luck, in every world. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | Biomes | Each is an island of its own. The desert comes first, and volcanoes later. They grow beside the demo and don't hold it up | [Architecture](1-architecture.md#world-data) |
 | The arc | From the nest to ruling the summit, in one or two sittings | [Demo](4-demo.md#the-experience) |
 | Getting the game | A small zip for Windows. The game gets its large assets by itself, so there is no installer and no launcher. New versions are downloaded by hand | [Contributing](../CONTRIBUTING.md#the-download-for-players) |

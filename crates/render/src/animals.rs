@@ -1,22 +1,21 @@
-//! Animals: models with bones, one each for all dragons, all sheep, all deer and all trout. The card moves its corners
+//! Animals: models with bones, one for all dragons and one for each creature. The card moves its corners
 //! with their bones in every frame, and blends the shapes and pictures of a young one and an adult of either
 //! sex by age. Each dragon has a shape and colours of its own instead, see the crate `looks`.
 //!
 //! All that look the same are one draw, however many there are. Each view only gets those that it sees, and
 //! simpler shapes of the ones that are far away.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use defs::Definitions;
 use glam::{Affine3A, DVec3, Vec3, Vec3A, Vec4};
+use looks::Dress;
 use looks::body::{Bearing, Figure, Point};
 use looks::coat::Coat;
-use looks::{Catalogue, Dress, Look};
 use rayon::prelude::*;
 use world::skin::{Corner, Fields, Pictures, Shape, Skin};
 use world::texture::Packed;
@@ -41,12 +40,11 @@ pub const SKIN: [Option<wgpu::VertexBufferLayout>; 2] = [
 /// So many are drawn of each kind. A server has up to 128 dragons, and the lookout has some of its own.
 const MOST: usize = 160;
 /// How far each simpler shape of a model looks off, in metres. That is about five times as far as `tools dragon` and
-/// `tools sheep` say that most of its surface is, because light shows more than an outline does.
+/// `tools creature` say that most of its surface is, because light shows more than an outline does.
 pub const DRAGON_OFF: [f32; 4] = [0.008, 0.020, 0.045, 0.11];
-pub const SHEEP_OFF: [f32; 3] = [0.010, 0.025, 0.069];
-/// These are a third of that off, but the thin legs and antlers of deer show it as much as a fleece does.
-pub const DEER_OFF: [f32; 3] = [0.010, 0.025, 0.069];
-pub const TROUT_OFF: [f32; 2] = [0.0012, 0.0075];
+/// Measured on a sheep. Those of a deer are a third of that off, but its thin legs and antlers show it as much as a fleece.
+pub const HOOFED_OFF: [f32; 3] = [0.010, 0.025, 0.069];
+pub const FISH_OFF: [f32; 2] = [0.0012, 0.0075];
 /// How many pixels a shape may be off, and for one that was already there, or it would go to and fro.
 const PIXELS: [f32; 2] = [0.62, 0.68];
 /// In a shadow map it may be so many times more, because only the outline counts there.
@@ -57,13 +55,13 @@ const SHAPES: [usize; 2] = [8, 128];
 /// A body without a shape of its own.
 const NONE: u32 = u32::MAX;
 
-/// A dragon, a sheep, a deer or a trout to draw.
+/// A dragon or any other animal to draw.
 #[derive(Clone, Debug)]
 pub struct Animal {
     /// Stays the same from frame to frame.
     pub id: u64,
     pub at: DVec3,
-    /// 1 for the shape of a hatchling or a lamb, and 0 for that of an adult.
+    /// 1 for the shape of a hatchling or a young one, and 0 for that of an adult.
     pub young: f32,
     pub female: bool,
     /// The shape and the colours of a dragon at its age. Without this it looks like the model.
@@ -237,61 +235,87 @@ pub struct Animals {
 /// How black fire has made some of them, from 0 to 1, for each bone, and what claws have torn.
 type Skins<'a> = (&'a HashMap<u64, &'a [f32]>, &'a HashMap<u64, Vec<Wound>>);
 
+/// All that a model needs from the disk. Another thread can read it.
+pub struct Files {
+    skin: Skin,
+    pictures: HashMap<String, Packed>,
+}
+
+impl Files {
+    /// Reads a model, and its pictures from a folder.
+    pub fn read(path: &Path, textures: &Path) -> io::Result<Self> {
+        let wrong = |path: &Path, error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", path.display()));
+        let skin = Skin::load(path).map_err(|error| wrong(path, error))?;
+        let mut names = HashSet::new();
+        for (i, material) in skin.materials.iter().enumerate() {
+            let own = skin.varied.as_ref().and_then(|varied| varied.coats.get(i));
+            // The colours of one that varies come from its traits, and a female has the skin of a male.
+            let (all, colors) = match own {
+                Some(own) => (vec![&material.male, &material.young], own.detail.iter().chain(own.places.iter().flatten()).collect()),
+                None => {
+                    let all = [&material.male, &material.female, &material.young];
+                    (all.to_vec(), all.map(|of| &of.color).to_vec())
+                }
+            };
+            names.extend(colors.into_iter().chain(all.into_iter().flat_map(|of| of.normal.iter().chain(&of.surface))).cloned());
+        }
+        let read = |name: &String| {
+            let path = textures.join(name).with_extension("tex");
+            Ok((name.clone(), Packed::load(&path).map_err(|error| wrong(&path, error))?))
+        };
+        let pictures = names.par_iter().map(read).collect::<io::Result<_>>()?;
+        Ok(Self { skin, pictures })
+    }
+}
+
 impl Animals {
-    /// `name` is that of the model, and `off` belongs to its simpler shapes.
-    pub fn load(gpu: &Gpu, assets: &Path, name: &str, off: &'static [f32]) -> io::Result<Self> {
-        let skin = Skin::load(assets.join("models").join(name).with_extension("skin"))?;
+    /// `off` belongs to its simpler shapes. One that varies has the `usual` colours without a [`Dress`].
+    pub fn new(gpu: &Gpu, Files { skin, pictures }: Files, off: &'static [f32], usual: Option<Coat>) -> Self {
         let plain = |color: [u8; 4]| {
             let texture = gpu.texture("plain", [1, 1], wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureUsages::COPY_DST);
             gpu.upload(&texture.texture, 0, 0, [1, 1], &color);
             texture
         };
-        let picture =
-            |name: &str| Ok::<_, io::Error>(upload(gpu, name, &Packed::load(assets.join("textures").join(name).with_extension("tex"))?));
-        let or = |name: &Option<String>, color: [u8; 4]| name.as_deref().map_or_else(|| Ok(plain(color)), picture);
+        // Forms that share a picture also share it on the card.
+        let pictures: HashMap<String, Texture> = pictures.iter().map(|(name, packed)| (name.clone(), upload(gpu, name, packed))).collect();
+        let picture = |name: &String| pictures[name].clone();
+        let or = |name: &Option<String>, color: [u8; 4]| name.as_ref().map_or_else(|| plain(color), picture);
         let coats = skin.varied.as_ref().map_or(&[][..], |varied| &varied.coats);
-        let usual = if coats.is_empty() {
-            None
-        } else {
-            let catalogue = Catalogue::new(&Definitions::read(&assets.join("data"))?);
-            Some(Coat::new(&catalogue.values(&Look::default()), 0.0))
-        };
         let materials = (skin.materials.iter().enumerate())
             .map(|(i, material)| {
                 let rough = (material.roughness * 255.0).round() as u8;
-                let load = |of: &Pictures| {
-                    Ok::<_, io::Error>([picture(&of.color)?, or(&of.normal, [128, 128, 255, 255])?, or(&of.surface, [255, rough, 0, 255])?])
-                };
+                let load =
+                    |of: &Pictures| [picture(&of.color), or(&of.normal, [128, 128, 255, 255]), or(&of.surface, [255, rough, 0, 255])];
                 if let Some(Fields { detail: [grown, small], .. }) = coats.get(i) {
                     // Their colours come from their traits, and a female has the skin of a male.
                     let bare = |of: &Pictures, detail: &String| load(&Pictures { color: detail.clone(), ..of.clone() });
                     let blank = [plain([0; 4]), plain([0; 4]), plain([0; 4])];
-                    return Ok([bare(&material.male, grown)?, blank, bare(&material.young, small)?]);
+                    return [bare(&material.male, grown), blank, bare(&material.young, small)];
                 }
-                Ok([load(&material.male)?, load(&material.female)?, load(&material.young)?])
+                [load(&material.male), load(&material.female), load(&material.young)]
             })
-            .collect::<io::Result<_>>()?;
+            .collect();
         let fields = (0..skin.materials.len())
             .map(|i| {
                 let [a, b, c] = coats.get(i).map(|own| own.places.clone()).unwrap_or_default();
-                Ok([or(&a, [0; 4])?, or(&b, [128, 128, 128, 0])?, or(&c, [255, 128, 128, 0])?])
+                [or(&a, [0; 4]), or(&b, [128, 128, 128, 0]), or(&c, [255, 128, 128, 0])]
             })
-            .collect::<io::Result<_>>()?;
+            .collect();
         let kind = |i: usize| coats.get(i).map_or(0, |own| own.kind);
         let females: Vec<Corner> = (skin.corners.iter().zip(&skin.female))
             .map(|(corner, female)| Corner { position: female.position, normal: female.normal, ..*corner })
             .collect();
         let joints: Vec<Vec3A> = skin.bones.iter().map(|bone| bone.at.into()).collect();
         let from_bone = |corner: &Corner| joints[usize::from(corner.bones[0])].distance(Vec3::from(corner.position).into());
-        Ok(Self {
+        Self {
             flesh: skin.corners.iter().map(from_bone).fold(0.0, f32::max),
             off,
             corners: [
-                gpu.filled(name, &skin.corners, wgpu::BufferUsages::VERTEX),
+                gpu.filled("animals", &skin.corners, wgpu::BufferUsages::VERTEX),
                 gpu.filled("females", &females, wgpu::BufferUsages::VERTEX),
             ],
             young: gpu.filled("young ones", &skin.young, wgpu::BufferUsages::VERTEX),
-            indices: gpu.filled(name, &skin.indices, wgpu::BufferUsages::INDEX),
+            indices: gpu.filled("animals", &skin.indices, wgpu::BufferUsages::INDEX),
             levels: (skin.parts.chunks(skin.materials.len().max(1)))
                 .map(|parts| {
                     let of = |material: usize| parts.iter().find(|part| part.material as usize == material);
@@ -304,7 +328,7 @@ impl Animals {
             shapes: Shapes::new(gpu, skin.corners.len(), if usual.is_some() { SHAPES[0] } else { 0 }),
             coats: gpu.buffer(
                 "colours of dragons",
-                // The card wants room for one, even if all look the same, as sheep do.
+                // The card wants room for one, even if all look the same, as animals do.
                 (if usual.is_some() { MOST } else { 1 } * size_of::<Coat>()) as u64,
                 wgpu::BufferUsages::STORAGE,
             ),
@@ -318,7 +342,7 @@ impl Animals {
             count: [0; 2],
             last: HashMap::new(),
             joints,
-        })
+        }
     }
 
     /// Takes the ones of this frame, and chooses those that each view shows. Without `moving` they stood still

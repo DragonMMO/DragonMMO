@@ -7,14 +7,14 @@ use protocol::{Dragon, Mode};
 use render::{Camera, Line, Sign};
 
 use crate::marks::{Key, above, spot};
-use crate::tuning::FlockMark;
+use crate::tuning::HerdMark;
 
 /// Metres that it is above the water, for each size of the dragon.
 const ABOVE: f32 = 0.12; // fixed: so that waves don't hide it
 
 #[derive(Debug)]
 pub struct Pools {
-    rules: FlockMark,
+    rules: HerdMark,
     /// Where it is, and how far from there it still is.
     at: DVec3,
     off: Vec3,
@@ -27,13 +27,13 @@ pub struct Pools {
 }
 
 impl Pools {
-    pub fn new(rules: FlockMark) -> Self {
+    pub fn new(rules: HerdMark) -> Self {
         Self { rules, at: DVec3::ZERO, off: Vec3::ZERO, rests: 0.0, share: 0.0, clear: 0.0, drinks: 0.0 }
     }
 
     /// Goes on with other numbers.
     #[cfg_attr(not(feature = "developer"), allow(dead_code))]
-    pub fn tune(&mut self, rules: FlockMark) {
+    pub fn tune(&mut self, rules: HerdMark) {
         self.rules = rules;
     }
 
@@ -88,7 +88,6 @@ impl Pools {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use dragon_core::TICK;
     use protocol::{Command, Steer};
@@ -103,14 +102,14 @@ mod tests {
     /// the dragon drinks.
     #[test]
     fn the_key_is_on_the_water_until_the_dragon_drinks() {
-        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = Game::for_tests();
         let island = game.scene.island.clone();
         let [x, z] = island.info.lake.middle.map(f64::from);
         let shore = (0..2000).map(|i| DVec3::new(x, 0.0, z + 0.25 * f64::from(i))).find(|p| island.water(p.x, p.z).is_none()).unwrap();
         let at = shore + DVec3::Z * 4.0;
         game.send(Command::Move(at.with_y(f64::from(island.height(at.x, at.z)) + 0.5)));
         game.steer(Steer { aim: Vec3::NEG_Z, ..Default::default() });
-        let mut pools = Pools::new(game.defs.flock_mark);
+        let mut pools = Pools::new(game.defs.herd_mark);
         let (mut before, mut seen, mut drinks) = (None::<DVec3>, 0, 0);
         for tick in 0..60 * 14 {
             let shown = game.pass(TICK);

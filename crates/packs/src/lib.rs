@@ -4,6 +4,7 @@
 mod list;
 mod start;
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -20,9 +21,12 @@ use sha2::{Digest, Sha256};
 use list::{Files, Here, Pack, Packs};
 pub use start::{find, in_project, ready};
 
-/// What each pack holds. `.gitignore` names the same places. A file anywhere else shows up in Git as new, so none is
-/// forgotten.
-const PACKS: [(&str, &[&str]); 8] = [
+/// What these packs hold. Creatures have packs by a rule, so that a new one needs no change here:
+/// - `creature-<name>` is all that the game loads for one, which is the folder `assets/creatures/<name>`.
+/// - `<name>` is the work on its model that Git doesn't keep, which is [`WORK`] in `art/<name>`.
+///
+/// `.gitignore` names the same places. A file anywhere else shows up in Git as new, so none is forgotten.
+const PACKS: [(&str, &[&str]); 5] = [
     ("textures", &["assets/textures"]),
     ("models", &["assets/models"]),
     ("island", &["assets/island"]),
@@ -41,40 +45,10 @@ const PACKS: [(&str, &[&str]); 8] = [
             "art/dragon/textures",
         ],
     ),
-    (
-        "sheep",
-        &[
-            "art/sheep/Sheep.blend",
-            "art/sheep/Sheep.glb",
-            "art/sheep/SheepLamb.glb",
-            "art/sheep/SheepRam.glb",
-            "art/sheep/renders",
-            "art/sheep/textures",
-        ],
-    ),
-    (
-        "trout",
-        &[
-            "art/trout/copperfin_trout_lod0.glb",
-            "art/trout/copperfin_trout_lod1.glb",
-            "art/trout/copperfin_trout_lod2.glb",
-            "art/trout/copperfin_trout_source.blend",
-        ],
-    ),
-    (
-        "deer",
-        &[
-            "art/deer/hookhorn_deer_lod0.glb",
-            "art/deer/hookhorn_deer_lod1.glb",
-            "art/deer/hookhorn_deer_lod2.glb",
-            "art/deer/hookhorn_deer_lod3.glb",
-            "art/deer/hookhorn_deer_source.blend",
-        ],
-    ),
 ];
-
-/// The game runs without these. They are for work on the models.
-const ART: [&str; 4] = ["dragon", "sheep", "trout", "deer"];
+const CREATURE: &str = "creature-";
+/// Folders, and the ends of files that lie next to them.
+const WORK: ([&str; 2], [&str; 2]) = (["renders", "textures"], [".blend", ".glb"]);
 
 /// The README shows it, so it stays in Git.
 const PICTURE: &str = "art/dragon/renders/dragon_family.png";
@@ -84,19 +58,49 @@ const HEAD: &str = "\
 // file. Don't edit the packs by hand.
 ";
 
-/// Makes a pack of everything that has changed, and writes the new ones into the list.
-pub fn pack(root: &Path, folder: &Path) -> io::Result<()> {
+/// Whether the game runs without it. It is for work on a model.
+fn art(name: &str) -> bool {
+    name == "dragon" || !name.starts_with(CREATURE) && !PACKS.iter().any(|(own, _)| *own == name)
+}
+
+/// All packs that there are: those in the list, and those that the files on this PC would make.
+fn names(root: &Path, list: &Packs) -> io::Result<BTreeSet<String>> {
+    let mut names: BTreeSet<String> = PACKS.iter().map(|(name, _)| name.to_string()).chain(list.packs.keys().cloned()).collect();
+    for (place, before, holds) in [("assets/creatures", CREATURE, ""), ("art", "", "model.json")] {
+        let place = root.join(place);
+        for entry in if place.is_dir() { fs::read_dir(place)?.collect() } else { Vec::new() } {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().is_dir() && entry.path().join(holds).exists() && plain(&name) {
+                names.insert(format!("{before}{name}"));
+            }
+        }
+    }
+    Ok(names)
+}
+
+/// Whether this can be the name of a creature. Packs come from others, and their names become folders.
+fn plain(name: &str) -> bool {
+    !name.is_empty() && name.chars().all(|letter| matches!(letter, 'a'..='z' | '0'..='9' | '_' | '-'))
+}
+
+/// Makes a pack of everything that has changed, and writes the new ones into the list. The words can name packs, and
+/// then it leaves out the others.
+pub fn pack(root: &Path, folder: &Path, words: &[String]) -> io::Result<()> {
     fs::create_dir_all(folder)?;
     let assets = root.join("assets");
     let mut list = Packs::read(&assets)?;
+    let mut names = names(root, &list)?;
+    known(&names, words)?;
+    names.retain(|name| words.is_empty() || words.contains(name));
     let made: Vec<Option<(Pack, Files)>> =
-        PACKS.par_iter().map(|(name, _)| make(root, folder, name, list.packs.get(*name))).collect::<io::Result<_>>()?;
+        names.par_iter().map(|name| make(root, folder, name, list.packs.get(name))).collect::<io::Result<_>>()?;
     let mut paths = Vec::new();
-    for ((name, _), made) in PACKS.iter().zip(made) {
+    for (name, made) in names.iter().zip(made) {
         let Some((pack, files)) = made else { continue };
         paths.push(format!("\"{}\"", folder.join(pack.file(name)).display()));
         save(&Here::path(&assets, name), "", &Here { pack: pack.sha256.clone(), files })?;
-        list.packs.insert(name.to_string(), pack);
+        list.packs.insert(name.clone(), pack);
     }
     if paths.is_empty() {
         println!("Nothing has changed.");
@@ -106,6 +110,12 @@ pub fn pack(root: &Path, folder: &Path) -> io::Result<()> {
     println!("\nassets/packs.ron names the new packs. Publish them before you push it:\n");
     println!("gh release upload assets {}", paths.join(" "));
     Ok(())
+}
+
+fn known(names: &BTreeSet<String>, words: &[String]) -> io::Result<()> {
+    let Some(other) = words.iter().find(|word| !names.contains(*word)) else { return Ok(()) };
+    let all: Vec<&str> = names.iter().map(String::as_str).collect();
+    Err(wrong(format!("there is no pack {other}. There are {}", all.join(", "))))
 }
 
 fn make(root: &Path, folder: &Path, name: &str, known: Option<&Pack>) -> io::Result<Option<(Pack, Files)>> {
@@ -155,6 +165,8 @@ fn make(root: &Path, folder: &Path, name: &str, known: Option<&Pack>) -> io::Res
 /// Gets the packs that fit this version of the code. The words can name packs, `replace` puts files back that were
 /// changed here, and `from` takes the packs out of a folder and not from the net.
 pub fn fetch(root: &Path, words: &[String]) -> io::Result<()> {
+    let assets = root.join("assets");
+    let list = Packs::read(&assets)?;
     let mut names = Vec::new();
     let (mut replace, mut from) = (false, None);
     let mut words = words.iter();
@@ -162,19 +174,18 @@ pub fn fetch(root: &Path, words: &[String]) -> io::Result<()> {
         match word.as_str() {
             "replace" => replace = true,
             "from" => from = Some(Path::new(words.next().ok_or_else(|| wrong("from needs a folder"))?)),
-            name if PACKS.iter().any(|(pack, _)| *pack == name) => names.push(name),
-            other => return Err(wrong(format!("there is no pack {other}. There are {}", PACKS.map(|(name, _)| name).join(", ")))),
+            _ => names.push(word.clone()),
         }
     }
-    let assets = root.join("assets");
+    known(&list.packs.keys().cloned().collect(), &names)?;
     if names.is_empty() {
-        let wanted = |name: &&str| !ART.contains(name) || Here::path(&assets, name).is_file();
-        names.extend(PACKS.iter().map(|(name, _)| *name).filter(wanted));
+        let wanted = |name: &&String| !art(name) || Here::path(&assets, name).is_file();
+        names.extend(list.packs.keys().filter(wanted).cloned());
     }
     bring(root, &names, from, replace)
 }
 
-fn bring(root: &Path, names: &[&str], from: Option<&Path>, replace: bool) -> io::Result<()> {
+fn bring(root: &Path, names: &[String], from: Option<&Path>, replace: bool) -> io::Result<()> {
     let list = Packs::read(&root.join("assets"))?;
     // One pack that can't come shouldn't hold up the others.
     let failed: Vec<String> =
@@ -309,21 +320,36 @@ fn read(archive: &Path, name: &str, mut each: impl FnMut(String, &[u8]) -> io::R
 
 /// Whether a pack may write this path. Without this, one from a stranger could write anywhere on the disk.
 fn belongs(name: &str, path: &str) -> bool {
-    let plain = !path.contains(['\\', ':']) && path.split('/').all(|part| !matches!(part, "" | "." | ".."));
-    let within = |place: &&str| path.strip_prefix(*place).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
-    plain && path != PICTURE && places(name).iter().any(within)
+    let simple = !path.contains(['\\', ':']) && path.split('/').all(|part| !matches!(part, "" | "." | ".."));
+    let within = |place: &str| path.strip_prefix(place).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    let work = |rest: &str| match rest.split_once('/') {
+        Some((folder, _)) => WORK.0.contains(&folder),
+        None => WORK.1.iter().any(|end| rest.ends_with(end)),
+    };
+    let own = match PACKS.iter().find(|(pack, _)| *pack == name) {
+        Some((_, places)) => places.iter().any(|place| within(place)),
+        None if name.starts_with(CREATURE) => within(&places(name)[0]),
+        None => path.strip_prefix(&places(name)[0]).and_then(|rest| rest.strip_prefix('/')).is_some_and(work),
+    };
+    simple && plain(name) && path != PICTURE && own
 }
 
-fn places(name: &str) -> &'static [&'static str] {
-    PACKS.iter().find(|(pack, _)| *pack == name).map_or(&[], |(_, places)| places)
+/// Where the files of a pack are, maybe next to others.
+fn places(name: &str) -> Vec<String> {
+    match (PACKS.iter().find(|(pack, _)| *pack == name), name.strip_prefix(CREATURE)) {
+        (Some((_, places)), _) => places.iter().map(|place| place.to_string()).collect(),
+        (None, Some(creature)) => vec![format!("assets/creatures/{creature}")],
+        (None, None) => vec![format!("art/{name}")],
+    }
 }
 
 /// The files of a pack that are on this PC.
 fn paths(root: &Path, name: &str) -> io::Result<Vec<String>> {
     let mut found = Vec::new();
     for place in places(name) {
-        walk(root, place.to_string(), &mut found)?;
+        walk(root, place, &mut found)?;
     }
+    found.retain(|path| belongs(name, path));
     Ok(found)
 }
 
@@ -342,7 +368,7 @@ fn walk(root: &Path, place: String, found: &mut Vec<String>) -> io::Result<()> {
                 walk(root, format!("{place}/{name}"), found)?;
             }
         }
-    } else if path.is_file() && place != PICTURE {
+    } else if path.is_file() {
         found.push(place);
     }
     Ok(())
@@ -377,6 +403,10 @@ fn wrong(why: impl Into<String>) -> io::Error {
 mod tests {
     use super::*;
 
+    const CREATURES: [&str; 2] = ["deer", "sheep"];
+    /// The packs that the game runs without.
+    pub const ART: [&str; 3] = ["deer", "dragon", "sheep"];
+
     /// An empty project folder that goes away after the test.
     pub struct Project(pub PathBuf);
 
@@ -403,6 +433,12 @@ mod tests {
                     project.put(&path, place);
                 }
             }
+            for name in CREATURES {
+                project.put(&format!("assets/creatures/{name}/model.skin"), name);
+                for path in ["model.json", "README.md", "Body.glb", "textures/wool.png", "renders/side/one.png"] {
+                    project.put(&format!("art/{name}/{path}"), name);
+                }
+            }
             project.put("assets/textures/two", "two");
             project
         }
@@ -411,6 +447,11 @@ mod tests {
             let path = self.0.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
+        }
+
+        /// The names of all packs in its list.
+        pub fn list(&self) -> Vec<String> {
+            Packs::read(&self.0.join("assets")).unwrap().packs.into_keys().collect()
         }
 
         pub fn text(&self, path: &str) -> Option<String> {
@@ -422,7 +463,7 @@ mod tests {
         }
 
         pub fn pack(&self) -> io::Result<()> {
-            pack(&self.0, &self.packs())
+            pack(&self.0, &self.packs(), &[])
         }
 
         /// Takes over the list of another project, as `git pull` would, and gets its packs.
@@ -450,10 +491,14 @@ mod tests {
             assert!(paths(&b.0, name).unwrap().is_empty(), "the game doesn't need the art");
         }
         b.follow(&a, &ART).unwrap();
-        for (name, _) in PACKS {
+        assert_eq!(a.list(), ["creature-deer", "creature-sheep", "deer", "dragon", "island", "models", "sheep", "sounds", "textures"]);
+        for name in &a.list() {
             assert_eq!(files(&a.0, name).unwrap(), files(&b.0, name).unwrap());
         }
-        assert_eq!(b.text(PICTURE), None);
+        assert_eq!(b.text("art/deer/Body.glb").as_deref(), Some("deer"));
+        for path in [PICTURE, "art/deer/model.json", "art/deer/README.md"] {
+            assert_eq!(b.text(path), None, "that is in Git");
+        }
     }
 
     #[test]
@@ -464,12 +509,22 @@ mod tests {
         a.put("assets/sounds/new", "new");
         a.pack().unwrap();
         let second = Packs::read(&a.0.join("assets")).unwrap().packs;
-        for (name, _) in PACKS {
+        for name in &a.list() {
             assert_eq!(first[name] == second[name], name != "sounds", "{name}");
         }
         fs::remove_file(a.0.join("assets/sounds/new")).unwrap();
         a.pack().unwrap();
         assert_eq!(first, Packs::read(&a.0.join("assets")).unwrap().packs, "the same files make the same pack");
+    }
+
+    #[test]
+    fn one_can_make_only_some_packs() {
+        let a = Project::full("some");
+        let words = ["creature-deer", "deer"].map(String::from);
+        pack(&a.0, &a.packs(), &words).unwrap();
+        assert_eq!(a.list(), words);
+        let error = pack(&a.0, &a.packs(), &["cow".into()]).unwrap_err().to_string();
+        assert!(error.contains("no pack cow") && error.contains("creature-sheep"), "{error}");
     }
 
     #[test]
@@ -524,6 +579,13 @@ mod tests {
         for path in ["assets/textures/../../x", "/assets/textures/a", "C:/x", "assets/textures/a:b", "assets/data/a", ""] {
             assert!(!belongs("textures", path), "{path}");
         }
+        assert!(belongs("creature-deer", "assets/creatures/deer/model.skin") && belongs("deer", "art/deer/renders/a/b.png"));
+        for path in ["art/deer/model.json", "art/deer/a/Deer.glb", "art/deer", "art/deers/Deer.glb", "assets/creatures/deer/model.skin"] {
+            assert!(!belongs("deer", path), "{path}");
+        }
+        for name in ["creature-..", "creature-", "creature-deer/..", "..", ""] {
+            assert!(!belongs(name, "assets/creatures/deer/model.skin") && !belongs(name, "art/x.glb"), "{name}");
+        }
         assert!(
             belongs("dragon", "art/dragon/Dragon.glb") && !belongs("dragon", "art/dragon/Dragon.glb.exe") && !belongs("dragon", PICTURE)
         );
@@ -535,6 +597,23 @@ mod tests {
         for place in PACKS.iter().flat_map(|(_, places)| *places) {
             let lines = [format!("/{place}"), format!("/{place}/"), format!("/{place}/*")];
             assert!(ignored.lines().any(|line| lines.iter().any(|wanted| wanted == line)), "{place} is missing in .gitignore");
+        }
+        let (folders, ends) = WORK;
+        let work = folders.iter().map(|folder| format!("/art/*/{folder}/*")).chain(ends.iter().map(|end| format!("/art/*/*{end}")));
+        for place in work.chain(["/assets/creatures/".into()]) {
+            assert!(ignored.lines().any(|line| line == place), "{place} is missing in .gitignore");
+        }
+    }
+
+    /// Without its pack, the game of everybody else would have no model for it.
+    #[test]
+    fn every_creature_has_a_pack() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let creatures = fs::read_to_string(root.join("ontology/creature-numbers.txt")).unwrap();
+        let packs = Packs::read(&root.join("assets")).unwrap().packs;
+        for name in creatures.lines().filter_map(|line| line.split_once("Creature_")).map(|(_, name)| name.trim().to_lowercase()) {
+            let pack = format!("{CREATURE}{name}");
+            assert!(packs.contains_key(&pack), "assets/packs.ron has no {pack}. `tools pack <folder> {pack}` makes it");
         }
     }
 }

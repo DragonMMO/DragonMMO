@@ -1,0 +1,21 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Creature_Sheep", "@type": "dragon:Creature",
+      "summary": "Most of a herd are ewes. Rams have horns, and lambs stay near a ewe, with quick steps and a little less speed.",
+      "creatureName": "sheep",
+      "temperament": "dragon:Temperament_SkittishHerd",
+      "habitat": "dragon:Habitat_OpenGrass",
+      "roamMetres": 50.0,
+      "forms": [
+        {"form": "Male", "fewestTogether": 1, "mostTogether": 2, "weighs": 90.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "stepPitch": 0.78, "call": "sheep/bleat", "callPitch": 0.78},
+        {"form": "Female", "fewestTogether": 6, "mostTogether": 12, "weighs": 70.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "call": "sheep/bleat"},
+        {"form": "Young", "fewestTogether": 3, "mostTogether": 6, "weighs": 18.0, "bodySize": 0.56, "toMiddle": 0.3192, "toSkin": 0.14, "walksFaster": 1.4, "runsFaster": 0.94, "stepPitch": 1.18, "call": "sheep/lamb"}
+      ],
+      "grazesAt": 0.03,
+      "grazesNoseDown": 74.0,
+      "symbol": "M32.7 35.2C26.3 27.3 39 16.8 45.5 24.7 44 12.6 63.6 10.2 65 22.3 69.3 11.7 86.5 18.5 82.2 29.1 90.2 24.9 97 37.8 89 42 97 46.2 90.2 59.1 82.2 54.9 86.5 65.5 69.3 72.3 65 61.7 63.6 73.8 44 71.4 45.5 59.3 39 67.2 26.3 56.7 32.7 48.8 24.3 48.8 24.3 35.2 32.7 35.2ZM42.5 55L44 55C45.9 55 47.5 56.6 47.5 58.5L47.5 88.5C47.5 90.4 45.9 92 44 92L42.5 92C40.6 92 39 90.4 39 88.5L39 58.5C39 56.6 40.6 55 42.5 55ZM54.5 55L56 55C57.9 55 59.5 56.6 59.5 58.5L59.5 84.5C59.5 86.4 57.9 88 56 88L54.5 88C52.6 88 51 86.4 51 84.5L51 58.5C51 56.6 52.6 55 54.5 55ZM69.5 55L71 55C72.9 55 74.5 56.6 74.5 58.5L74.5 84.5C74.5 86.4 72.9 88 71 88L69.5 88C67.6 88 66 86.4 66 84.5L66 58.5C66 56.6 67.6 55 69.5 55ZM81 55L82.5 55C84.4 55 86 56.6 86 58.5L86 88.5C86 90.4 84.4 92 82.5 92L81 92C79.1 92 77.5 90.4 77.5 88.5L77.5 58.5C77.5 56.6 79.1 55 81 55ZM27 27C33 33 32 45 26 52 21 58 11 63 6 59 1 55 4 47 8 41 12 34 19 23 27 27Z"
+    }
+  ]
+}

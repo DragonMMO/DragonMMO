@@ -56,9 +56,9 @@
       "summary": "Every dragon looks for something to catch.",
       "order": 7,
       "sourceFile": "crates/sim/src/systems/choose.rs",
-      "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:Thirst", "dragon:SheepIs", "dragon:Stand", "dragon:Handling", "dragon:Toasted", "dragon:Land", "dragon:Grip"],
+      "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:Thirst", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Toasted", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Hunt"],
-      "uses": ["dragon:Hunting", "dragon:Aiming", "dragon:SheepKind"]
+      "uses": ["dragon:Hunting", "dragon:Aiming", "dragon:Creature"]
     },
     {
       "@id": "dragon:System_Seek", "@type": "dragon:System",
@@ -128,9 +128,9 @@
       "summary": "Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.",
       "order": 15,
       "sourceFile": "crates/sim/src/systems/hurl.rs",
-      "reads": ["dragon:Id", "dragon:SheepIs", "dragon:Stand", "dragon:Handling", "dragon:Land"],
+      "reads": ["dragon:Id", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land"],
       "writes": ["dragon:Body", "dragon:Fighter", "dragon:NextId", "dragon:Fireballs"],
-      "uses": ["dragon:Fireball", "dragon:Dodging", "dragon:FireHarm", "dragon:Healing"]
+      "uses": ["dragon:Fireball", "dragon:Creature", "dragon:Dodging", "dragon:FireHarm", "dragon:Healing"]
     },
     {
       "@id": "dragon:System_Scorch", "@type": "dragon:System",
@@ -152,51 +152,51 @@
     },
     {
       "@id": "dragon:System_Roast", "@type": "dragon:System",
-      "summary": "Fire toasts the sheep that it touches, and a ball of fire throws them away from where it bursts.",
+      "summary": "Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.",
       "order": 18,
       "sourceFile": "crates/sim/src/systems/roast.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:BreathReserve", "dragon:Jet", "dragon:SheepIs", "dragon:Stand", "dragon:Clock", "dragon:Land", "dragon:Burning", "dragon:Fireballs"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:BreathReserve", "dragon:Jet", "dragon:Breed", "dragon:Stand", "dragon:Clock", "dragon:Land", "dragon:Burning", "dragon:Fireballs"],
       "writes": ["dragon:Handling", "dragon:Toasted"],
-      "uses": ["dragon:Roasting", "dragon:FireBreath"]
+      "uses": ["dragon:Roasting", "dragon:Creature", "dragon:FireBreath"]
     },
     {
       "@id": "dragon:System_Think", "@type": "dragon:System",
-      "summary": "Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.",
+      "summary": "Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.",
       "order": 19,
       "sourceFile": "crates/sim/src/systems/think.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:SheepIs", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning", "dragon:Pastures"],
       "writes": ["dragon:Mood", "dragon:Route", "dragon:Luck"],
-      "uses": ["dragon:SheepLife", "dragon:Flock"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature"]
     },
     {
       "@id": "dragon:System_Walk", "@type": "dragon:System",
-      "summary": "Every sheep goes where it wants to, and remembers the way home.",
+      "summary": "Every animal goes where it wants to, and remembers the way home.",
       "order": 20,
       "sourceFile": "crates/sim/src/systems/walk.rs",
-      "reads": ["dragon:Id", "dragon:SheepIs", "dragon:Handling", "dragon:Land", "dragon:Clock"],
+      "reads": ["dragon:Id", "dragon:Breed", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Pastures"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route"],
-      "uses": ["dragon:SheepLife", "dragon:SheepKind", "dragon:Flock"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature"]
     },
     {
       "@id": "dragon:System_Fall", "@type": "dragon:System",
-      "summary": "Sheep that nobody holds fall and lie there. Some get up again, and the dead rot.",
+      "summary": "Animals that nobody holds fall and lie there. Some get up again, and the dead rot.",
       "order": 21,
       "sourceFile": "crates/sim/src/systems/fall.rs",
-      "reads": ["dragon:Id", "dragon:SheepIs", "dragon:Land"],
+      "reads": ["dragon:Id", "dragon:Breed", "dragon:Land"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route", "dragon:Handling"],
-      "uses": ["dragon:Carcass"],
+      "uses": ["dragon:Carcass", "dragon:Creature"],
       "onlyWith": ["dragon:Body"],
-      "removes": ["dragon:SheepEntity"]
+      "removes": ["dragon:AnimalEntity"]
     },
     {
       "@id": "dragon:System_Grab", "@type": "dragon:System",
-      "summary": "Dragons take hold of sheep, carry them, let go of them and swallow them.",
+      "summary": "Dragons take hold of animals, carry them, let go of them and swallow them.",
       "order": 22,
       "sourceFile": "crates/sim/src/systems/grab.rs",
-      "reads": ["dragon:Id", "dragon:Intent", "dragon:SheepIs", "dragon:Toasted", "dragon:Land"],
+      "reads": ["dragon:Id", "dragon:Intent", "dragon:Breed", "dragon:Toasted", "dragon:Land"],
       "writes": ["dragon:Body", "dragon:Hunt", "dragon:Stand", "dragon:Handling", "dragon:Meals"],
-      "uses": ["dragon:Hunting", "dragon:Carcass", "dragon:SheepKind"],
-      "removes": ["dragon:SheepEntity"]
+      "uses": ["dragon:Hunting", "dragon:Carcass", "dragon:Creature"],
+      "removes": ["dragon:AnimalEntity"]
     },
     {
       "@id": "dragon:System_Digest", "@type": "dragon:System",
@@ -209,22 +209,22 @@
     },
     {
       "@id": "dragon:System_Restock", "@type": "dragon:System",
-      "summary": "Another one joins a flock or a herd that lost some, while no dragon is near.",
+      "summary": "Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.",
       "order": 24,
       "sourceFile": "crates/sim/src/systems/restock.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:SheepIs", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock"],
-      "writes": ["dragon:NextId"],
-      "uses": ["dragon:SheepLife", "dragon:Flock"],
-      "spawns": ["dragon:SheepEntity"]
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:WorldSeed"],
+      "writes": ["dragon:NextId", "dragon:Pastures"],
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region", "dragon:Habitat"],
+      "spawns": ["dragon:AnimalEntity"]
     },
     {
       "@id": "dragon:System_Swim", "@type": "dragon:System",
-      "summary": "Every trout does what the water, its shoal and the dragons make it do.",
+      "summary": "Every fish does what the water, its shoal and the dragons make it do.",
       "order": 25,
       "sourceFile": "crates/sim/src/systems/swim.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land", "dragon:Pastures"],
       "writes": ["dragon:Swimmer", "dragon:Waters"],
-      "uses": ["dragon:TroutLife", "dragon:Shoal"]
+      "uses": ["dragon:Swimming", "dragon:Fish"]
     }
   ]
 }

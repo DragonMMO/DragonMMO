@@ -27,9 +27,8 @@ fn world(seed: u64) -> Simulation {
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let defs = Definitions { flocks: Vec::new(), ..Definitions::read(&assets().join("data")).unwrap() };
-    let mut sim = Simulation::new(land.clone(), mind, defs);
-    sim.seed(seed);
+    let defs = Definitions { regions: Vec::new(), ..Definitions::read(&assets().join("data")).unwrap() };
+    let mut sim = Simulation::with_luck(land.clone(), mind, defs, seed);
     let say = |player: u32, command: Command| Order { player: PlayerId(player), command };
     sim.step(&(1..=20).map(|player| say(player, Command::Join)).collect::<Vec<_>>());
     sim.step(&(1..=20).map(|player| say(player, Command::Duel(Some(ADULT)))).collect::<Vec<_>>());

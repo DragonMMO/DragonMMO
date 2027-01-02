@@ -15,13 +15,13 @@ dragon:HintTimes a owl:Class ;
     dragon:fields ( dragon:hintStays dragon:hintComes dragon:hintGoes dragon:hintAgain dragon:wordStays dragon:wordGoes dragon:veryHungryBelow ) ;
     rdfs:comment "When hints come and go." .
 
-dragon:FlockMark a owl:Class ;
+dragon:HerdMark a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
-    dragon:idPrefix "TheFlockMark" ;
+    dragon:idPrefix "TheHerdMark" ;
     dragon:single true ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:markFades dragon:markGone dragon:flockWithin dragon:flockUntil dragon:aboveFlock dragon:aboveSheep dragon:keyStays dragon:symbolSize dragon:symbolLeast dragon:keySize dragon:keyLeast ) ;
-    rdfs:comment "The symbol above a flock of sheep, which turns into the key when the dragon could grab one." .
+    dragon:fields ( dragon:markFades dragon:markGone dragon:herdWithin dragon:herdUntil dragon:aboveHerd dragon:aboveAnimal dragon:keyStays dragon:symbolSize dragon:symbolLeast dragon:keySize dragon:keyLeast ) ;
+    rdfs:comment "The symbol above a herd of animals, which turns into the key when the dragon could grab one." .
 
 dragon:AbilityName a rdfs:Datatype ;
     owl:oneOf ( "Bite" "Fire" "Fireball" "Claws" "Dodge" "Roar" ) ;
@@ -94,71 +94,71 @@ dragon:veryHungryBelow a owl:DatatypeProperty ;
     rdfs:comment "How full a dragon is when it says again that it is hungry. The first time is when hunger begins to count." .
 
 dragon:markFades a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "symbols are clear from farther away" ;
     rdfs:comment "How far away a symbol begins to fade." .
 
 dragon:markGone a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "symbols can be seen from farther away" ;
     rdfs:comment "How far away a symbol is gone." .
 
-dragon:flockWithin a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+dragon:herdWithin a owl:DatatypeProperty ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "scattered sheep share a symbol" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "scattered animals share a symbol" ;
     dragon:precise true ;
-    rdfs:comment "How near two sheep have to be to share a symbol." .
+    rdfs:comment "How near two animals have to be to share a symbol." .
 
-dragon:flockUntil a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+dragon:herdUntil a owl:DatatypeProperty ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "a flock that runs keeps one symbol for longer" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "a herd that runs keeps one symbol for longer" ;
     dragon:precise true ;
-    rdfs:comment "How far apart two sheep may get that shared one a moment ago." .
+    rdfs:comment "How far apart two animals may get that shared one a moment ago." .
 
-dragon:aboveFlock a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+dragon:aboveHerd a owl:DatatypeProperty ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "symbols hang higher above a flock" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "symbols hang higher above a herd" ;
     dragon:precise true ;
-    rdfs:comment "How high above the middle of a flock the symbol is." .
+    rdfs:comment "How high above the middle of a herd the symbol is." .
 
-dragon:aboveSheep a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+dragon:aboveAnimal a owl:DatatypeProperty ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "the key hangs higher above a sheep" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "the key hangs higher above an animal" ;
     dragon:precise true ;
-    rdfs:comment "How high above a sheep the key is." .
+    rdfs:comment "How high above an animal the key is." .
 
 dragon:keyStays a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "the key flickers less and lies more" ;
-    rdfs:comment "How long the key stays when the dragon could no longer grab that sheep." .
+    rdfs:comment "How long the key stays when the dragon could no longer grab that animal." .
 
 dragon:symbolSize a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Pixels ; dragon:moreMeans "the symbol of a flock is larger" ;
-    rdfs:comment "How large the symbol of a flock is." .
+    dragon:unit dragon:Pixels ; dragon:moreMeans "the symbol of a herd is larger" ;
+    rdfs:comment "How large the symbol of a herd is." .
 
 dragon:symbolLeast a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Pixels ; dragon:moreMeans "the symbol is larger on small screens" ;
     rdfs:comment "The least of that on a small screen." .
 
 dragon:keySize a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Pixels ; dragon:moreMeans "the key is larger" ;
     rdfs:comment "How large the key is." .
 
 dragon:keyLeast a owl:DatatypeProperty ;
-    rdfs:domain dragon:FlockMark ;
+    rdfs:domain dragon:HerdMark ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Pixels ; dragon:moreMeans "the key is larger on small screens" ;
     rdfs:comment "The least of that on a small screen." .
@@ -209,7 +209,7 @@ dragon:holds a owl:DatatypeProperty ;
 dragon:keyTapSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:HotbarFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Seconds ; dragon:moreMeans "one may hold E for longer and still drop the sheep" ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "one may hold E for longer and still drop the animal" ;
     rdfs:comment "How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key eats it." .
 
 dragon:dodgeWaits a owl:DatatypeProperty ;

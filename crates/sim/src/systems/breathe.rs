@@ -37,7 +37,7 @@ pub(crate) fn run(
         };
         breath.fuel = (breath.fuel + change * dt / pace).clamp(0.0, 1.0);
         let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
-        // It bends towards the sheep that the player looks at.
+        // It bends towards the animal that the player looks at.
         let bends = hunt.sees.map_or(Vec3::ZERO, |(at, velocity)| {
             let (way, left) = meets(&fire, &body.anatomy, &mouth, at, velocity);
             // The middle of the picture is a little lower than the way the dragon goes.

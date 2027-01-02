@@ -1,5 +1,5 @@
-//! What one can do with a sheep that the dragon carries, below it in the picture, and what the dragon needs, in the
-//! lower corner. All of it fades in, stays for a moment and fades out again. How to get a sheep is in the world,
+//! What one can do with an animal that the dragon carries, below it in the picture, and what the dragon needs, in the
+//! lower corner. All of it fades in, stays for a moment and fades out again. How to get an animal is in the world,
 //! see [`crate::marks`].
 
 use defs::Definitions;
@@ -83,7 +83,7 @@ impl Hints {
             *self = Self::fresh(self.times, self.hungry_below, self.eats_after);
             return;
         };
-        let holds = shown.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some_and(|(by, _)| by == me.id)));
+        let holds = shown.animals.iter().any(|animal| animal.loose.is_some_and(|loose| loose.held.is_some_and(|(by, _)| by == me.id)));
         let carries = self.carries(holds, key, seconds);
         self.carry.follow(&self.times, carries, seconds);
         // When it begins to count, when it is bad, and when nothing is left.

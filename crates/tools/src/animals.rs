@@ -1,4 +1,4 @@
-//! Turns the animals in `art` into the files that the game loads.
+//! Turns the dragon in `art` into the files that the game loads, with what all animals need for that.
 
 use std::error::Error;
 use std::fs;
@@ -17,46 +17,32 @@ use world::texture::Format;
 use crate::blocks::{Picture, to_linear};
 use crate::simpler;
 
-/// Which files in `art` belong to an animal, and what they become.
-pub struct Animal {
-    /// Its folder in the art, and its name in the game.
-    pub(crate) name: &'static str,
+/// Which files in `art` belong to the dragon, and what they become.
+struct Model {
     /// Names of a male, a female and a young one, in the art and in the game.
-    pub(crate) kinds: [(&'static str, &'static str); 3],
-    /// Name in the art, name in the game, and the side of the textures. Without names, there is only one.
-    pub(crate) materials: &'static [(&'static str, &'static str, usize)],
+    kinds: [(&'static str, &'static str); 3],
+    /// Name in the art, name in the game, and the side of the textures.
+    materials: [(&'static str, &'static str, usize); 5],
     /// Half the width of the pupils of an adult and of a hatchling, in widths of the picture.
-    pub(crate) pupils: [f32; 2],
+    pupils: [f32; 2],
     /// How long the young one in the art is, compared with an adult.
-    pub(crate) small: f32,
-    /// What makes one animal look different from the next, if there is something. It is a file in the art.
-    pub(crate) looks: Option<&'static str>,
+    small: f32,
+    /// What makes one look different from the next.
+    looks: &'static str,
     /// How many triangles to keep for each greater distance, and how much more to keep where it bends.
-    pub(crate) levels: &'static [usize],
-    pub(crate) bends: f64,
+    levels: [usize; 4],
+    bends: f64,
 }
 
-pub const DRAGON: Animal = Animal {
-    name: "dragon",
+const DRAGON: Model = Model {
     kinds: [("Dragon", "dragon"), ("DragonFemale", "dragon_female"), ("DragonBaby", "dragon_young")],
-    materials: &[("Body", "body", 2048), ("Head", "head", 2048), ("Wing", "wing", 2048), ("Hard", "hard", 1024), ("Eye", "eye", 512)],
+    materials: [("Body", "body", 2048), ("Head", "head", 2048), ("Wing", "wing", 2048), ("Hard", "hard", 1024), ("Eye", "eye", 512)],
     pupils: [0.036, 0.090],
     // It weighs 5 of 1000 kg.
     small: 0.170_998,
-    looks: Some("DragonLooks.bin"),
-    levels: &[40000, 16000, 6000, 2000],
+    looks: "DragonLooks.bin",
+    levels: [40000, 16000, 6000, 2000],
     bends: 0.1,
-};
-
-pub const SHEEP: Animal = Animal {
-    name: "sheep",
-    kinds: [("SheepRam", "sheep_ram"), ("Sheep", "sheep"), ("SheepLamb", "sheep_lamb")],
-    materials: &[("", "", 1024)],
-    pupils: [0.0; 2],
-    small: rig::sheep::LAMB,
-    looks: None,
-    levels: &[5000, 1500, 400],
-    bends: 0.0,
 };
 
 /// Words with a line between them, without the empty ones.
@@ -70,78 +56,103 @@ fn turned(p: Vec3) -> Vec3 {
 }
 
 /// Without `pictures`, only the shape is new, which is much quicker.
-pub fn make(animal: &Animal, art: &Path, assets: &Path, pictures: bool) -> Result<(), Box<dyn Error>> {
-    let art = art.join(animal.name);
-    let read = |kind: (&str, &str)| skin(animal, &fs::read(art.join(kind.0).with_extension("glb"))?);
+pub fn make(art: &Path, assets: &Path, pictures: bool) -> Result<(), Box<dyn Error>> {
+    let (animal, art) = (DRAGON, art.join("dragon"));
+    let materials: Vec<Material> = (animal.materials.iter())
+        .map(|&(_, ours, _)| {
+            let [male, female, young] = animal.kinds.map(|(_, kind)| Pictures {
+                color: joined(&[kind, ours, "color"]),
+                normal: (ours != "eye").then(|| joined(&[kind, ours, "normal"])),
+                surface: (ours != "eye").then(|| joined(&[kind, ours, "surface"])),
+            });
+            Material { male, female, young, roughness: 0.08, pupils: if ours == "eye" { animal.pupils } else { [0.0; 2] } }
+        })
+        .collect();
+    let read = |kind: (&str, &str)| {
+        let names: Vec<&str> = animal.materials.iter().map(|material| material.0).collect();
+        skin(&fs::read(art.join(kind.0).with_extension("glb"))?, &names, materials.clone())
+    };
     let [male, female, young] = animal.kinds;
     let (mut skin, hers, small) = (read(male)?, read(female)?, read(young)?);
-    (skin.female, skin.young) = (shape(&skin, &hers, 1.0)?, shape(&skin, &small, animal.small)?);
+    blend(&mut skin, &hers, &small, animal.small)?;
+    let known = skin.corners.len();
+    let bytes = fs::read(art.join(animal.looks));
+    vary(&mut skin, &bytes.map_err(|error| format!("{}: {error}. art/dragon/build/looks.py makes it", animal.looks))?)?;
+    let coat = |(i, &(theirs, ours, _)): (usize, &(&str, &str, usize))| Fields {
+        kind: [1, 1, 2, 3, 4][i],
+        detail: [male.1, young.1].map(|kind| joined(&[kind, ours, "detail"])),
+        places: ["Where", "Fields", "Cells"].map(|what| {
+            let file = art.join(format!("textures/T_{}.png", joined(&[male.0, theirs, what])));
+            file.exists().then(|| joined(&[male.1, ours, &what.to_lowercase()]))
+        }),
+    };
+    skin.varied.as_mut().ok_or("it does not vary")?.coats = animal.materials.iter().enumerate().map(coat).collect();
+    let forms = extremes(&skin, known, &Catalogue::new(&Definitions::read(&assets.join("data"))?))?;
+    save(&mut skin, &animal.levels, animal.bends, &forms, &assets.join("models/dragon.skin"))?;
+    if !pictures {
+        return Ok(());
+    }
+    for ((theirs, ours, side), kind) in animal.materials.iter().flat_map(|material| animal.kinds.map(|kind| (*material, kind))) {
+        // Those that differ in their traits have the skin of a male, and no colours yet.
+        if kind != female {
+            bake(&art, &joined(&[kind.0, theirs]), side, false, &assets.join("textures"), &joined(&[kind.1, ours]))?;
+        }
+    }
+    Ok(())
+}
+
+/// Gives a male the shapes of a female and of a young one, which is as large as `small` in the art.
+pub fn blend(skin: &mut Skin, hers: &Skin, small: &Skin, size: f32) -> Result<(), Box<dyn Error>> {
+    (skin.female, skin.young) = (shape(skin, hers, 1.0)?, shape(skin, small, size)?);
     for ((bone, female), young) in skin.bones.iter_mut().zip(&hers.bones).zip(&small.bones) {
-        (bone.female, bone.young) = (female.at, young.at / animal.small);
+        (bone.female, bone.young) = (female.at, young.at / size);
     }
-    let mut forms = Vec::new();
-    if let Some(name) = animal.looks {
-        let known = skin.corners.len();
-        vary(&mut skin, &fs::read(art.join(name)).map_err(|error| format!("{name}: {error}. art/dragon/build/looks.py makes it"))?)?;
-        let coat = |(i, &(theirs, ours, _)): (usize, &(&str, &str, usize))| Fields {
-            kind: [1, 1, 2, 3, 4][i],
-            detail: [male.1, young.1].map(|kind| joined(&[kind, ours, "detail"])),
-            places: ["Where", "Fields", "Cells"].map(|what| {
-                let file = art.join(format!("textures/T_{}.png", joined(&[male.0, theirs, what])));
-                file.exists().then(|| joined(&[male.1, ours, &what.to_lowercase()]))
-            }),
-        };
-        skin.varied.as_mut().ok_or("it does not vary")?.coats = animal.materials.iter().enumerate().map(coat).collect();
-        forms = extremes(&skin, known, &Catalogue::new(&Definitions::read(&assets.join("data"))?))?;
-    }
-    let triangles = skin.indices.len() / 3;
-    simpler::add(&mut skin, animal.levels, animal.bends, &forms);
-    let path = assets.join("models").join(animal.name).with_extension("skin");
-    fs::write(&path, skin.to_bytes())?;
+    Ok(())
+}
+
+/// Adds simpler shapes with so many triangles, and writes the file.
+pub fn save(skin: &mut Skin, levels: &[usize], bends: f64, forms: &[Vec<Vec3>], path: &Path) -> Result<(), Box<dyn Error>> {
+    let triangles = skin.parts.iter().take(skin.materials.len()).map(|part| part.count / 3).sum::<u32>();
+    simpler::add(skin, levels, bends, forms);
+    fs::write(path, skin.to_bytes())?;
     println!("{}: {} bones, {} corners, {triangles} triangles", path.display(), skin.bones.len(), skin.corners.len());
     let mut levels = skin.parts.chunks(skin.materials.len());
     let full = levels.next().ok_or("it has no parts")?;
     for level in levels {
         let triangles = level.iter().map(|part| part.count / 3).sum::<u32>();
-        println!("  and {triangles} from farther away, {:.3} m off", simpler::off(&skin, full, level));
+        println!("  and {triangles} from farther away, {:.3} m off", simpler::off(skin, full, level));
     }
-    if !pictures {
-        return Ok(());
+    Ok(())
+}
+
+/// Turns the pictures of one material, such as `textures/T_Sheep_Normal.png`, into files for the card.
+pub fn bake(art: &Path, theirs: &str, side: usize, colors: bool, to: &Path, ours: &str) -> Result<(), Box<dyn Error>> {
+    let picture = |what: &str, format: Format| -> Result<Option<Picture>, Box<dyn Error>> {
+        let path = art.join(format!("textures/T_{theirs}_{what}.png"));
+        if path.exists() { Ok(Some(open(&path, side, format)?)) } else { Ok(None) }
+    };
+    let mut surface = picture("ORM", Format::Data)?;
+    if let Some(surface) = &mut surface {
+        // Nothing on an animal is metal, so that channel holds the light that shines through.
+        let through = picture("Transmission", Format::Data)?;
+        for (i, pixel) in surface.pixels.iter_mut().enumerate() {
+            pixel[2] = through.as_ref().map_or(0.0, |through| through.pixels[i][0]);
+        }
     }
-    let textures = assets.join("textures");
-    for ((theirs, ours, side), kind) in animal.materials.iter().flat_map(|material| animal.kinds.map(|kind| (*material, kind))) {
-        // Those that differ in their traits have the skin of a male, and no colours yet.
-        let varies = animal.looks.is_some();
-        if varies && kind == female {
-            continue;
-        }
-        let picture = |what: &str, format: Format| -> Result<Option<Picture>, Box<dyn Error>> {
-            let path = art.join(format!("textures/T_{}.png", joined(&[kind.0, theirs, what])));
-            if path.exists() { Ok(Some(open(&path, side, format)?)) } else { Ok(None) }
-        };
-        let mut surface = picture("ORM", Format::Data)?;
-        if let Some(surface) = &mut surface {
-            // Nothing on an animal is metal, so that channel holds the light that shines through.
-            let through = picture("Transmission", Format::Data)?;
-            for (i, pixel) in surface.pixels.iter_mut().enumerate() {
-                pixel[2] = through.as_ref().map_or(0.0, |through| through.pixels[i][0]);
-            }
-        }
-        for (what, picture, format) in [
-            ("color", if varies { None } else { picture("BaseColor", Format::Color)? }, Format::Color),
-            ("detail", picture("Detail", Format::Data)?, Format::Data),
-            ("where", picture("Where", Format::Data)?, Format::Data),
-            ("fields", picture("Fields", Format::Data)?, Format::Data),
-            ("cells", picture("Cells", Format::Data)?, Format::Data),
-            ("normal", picture("Normal", Format::Normal)?, Format::Normal),
-            ("surface", surface, Format::Data),
-        ] {
-            let Some(picture) = picture else { continue };
-            let packed = picture.pack(format);
-            let path = textures.join(joined(&[kind.1, ours, what])).with_extension("tex");
-            fs::write(&path, packed.to_bytes())?;
-            println!("{}: {}x{}", path.display(), packed.width, packed.height);
-        }
+    for (what, picture, format) in [
+        ("color", if colors { picture("BaseColor", Format::Color)? } else { None }, Format::Color),
+        ("detail", picture("Detail", Format::Data)?, Format::Data),
+        ("where", picture("Where", Format::Data)?, Format::Data),
+        ("fields", picture("Fields", Format::Data)?, Format::Data),
+        ("cells", picture("Cells", Format::Data)?, Format::Data),
+        ("normal", picture("Normal", Format::Normal)?, Format::Normal),
+        ("surface", surface, Format::Data),
+    ] {
+        let Some(picture) = picture else { continue };
+        let packed = picture.pack(format);
+        let path = to.join(format!("{ours}_{what}.tex"));
+        fs::write(&path, packed.to_bytes())?;
+        println!("{}: {}x{}", path.display(), packed.width, packed.height);
     }
     Ok(())
 }
@@ -333,7 +344,7 @@ pub(crate) fn stack(whole: &mut Skin, level: Skin) -> Result<(), Box<dyn Error>>
 }
 
 /// Takes the pictures out of a model that has them inside.
-pub(crate) fn pictures(bytes: &[u8], assets: &Path, name: &str, side: usize) -> Result<(), Box<dyn Error>> {
+pub(crate) fn pictures(bytes: &[u8], to: &Path, name: &str, side: usize) -> Result<(), Box<dyn Error>> {
     for (what, format) in [("color", Format::Color), ("normal", Format::Normal), ("surface", Format::Data)] {
         let mut picture = decode(image(bytes, what)?, side, format)?;
         if what == "surface" {
@@ -341,7 +352,7 @@ pub(crate) fn pictures(bytes: &[u8], assets: &Path, name: &str, side: usize) -> 
             picture.pixels.iter_mut().for_each(|pixel| (pixel[0], pixel[2]) = (255.0, 0.0));
         }
         let packed = picture.pack(format);
-        let path = assets.join("textures").join(format!("{name}_{what}.tex"));
+        let path = to.join(format!("{name}_{what}.tex"));
         fs::write(&path, packed.to_bytes())?;
         println!("{}: {}x{}", path.display(), packed.width, packed.height);
     }
@@ -427,7 +438,8 @@ fn shape(skin: &Skin, other: &Skin, size: f32) -> Result<Vec<Shape>, Box<dyn Err
     Ok(other.corners.iter().map(|corner| Shape { position: corner.position.map(|x| x / size), normal: corner.normal }).collect())
 }
 
-pub(crate) fn skin(animal: &Animal, bytes: &[u8]) -> Result<Skin, Box<dyn Error>> {
+/// Reads a model. `names` are the ends of the names of its materials in the file, for each of `materials`.
+pub(crate) fn skin(bytes: &[u8], names: &[&str], materials: Vec<Material>) -> Result<Skin, Box<dyn Error>> {
     let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize);
     let (Some(0x4654_6C67), Some(length)) = (word(0), word(12)) else { return Err("not a GLB file".into()) };
     let json: Value = serde_json::from_slice(bytes.get(20..20 + length).ok_or("too short")?)?;
@@ -475,20 +487,12 @@ pub(crate) fn skin(animal: &Animal, bytes: &[u8]) -> Result<Skin, Box<dyn Error>
         });
     }
 
-    let materials = animal.materials.iter().map(|&(_, ours, _)| {
-        let [male, female, young] = animal.kinds.map(|(_, kind)| Pictures {
-            color: joined(&[kind, ours, "color"]),
-            normal: (ours != "eye").then(|| joined(&[kind, ours, "normal"])),
-            surface: (ours != "eye").then(|| joined(&[kind, ours, "surface"])),
-        });
-        Material { male, female, young, roughness: 0.08, pupils: if ours == "eye" { animal.pupils } else { [0.0; 2] } }
-    });
-    let mut skin = Skin { bones, materials: materials.collect(), ..Default::default() };
+    let mut skin = Skin { bones, materials, ..Default::default() };
     // One part for each material, so there are few draws.
-    let mut triangles = vec![Vec::new(); animal.materials.len()];
+    let mut triangles = vec![Vec::new(); names.len()];
     for piece in json["meshes"].as_array().into_iter().flatten().flat_map(|mesh| mesh["primitives"].as_array()).flatten() {
         let material = json["materials"][piece["material"].as_u64().unwrap_or(0) as usize]["name"].as_str().unwrap_or_default();
-        let which = animal.materials.iter().position(|m| material.ends_with(m.0)).ok_or_else(|| format!("material {material} is new"))?;
+        let which = names.iter().position(|name| material.ends_with(name)).ok_or_else(|| format!("material {material} is new"))?;
         let get = |name: &str| reader.numbers(&piece["attributes"][name]).ok_or_else(|| format!("{name} is missing"));
         let (positions, normals, uvs) = (get("POSITION")?, get("NORMAL")?, get("TEXCOORD_0")?);
         let (joints, weights) = (get("JOINTS_0")?, get("WEIGHTS_0")?);

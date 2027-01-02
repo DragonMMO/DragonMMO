@@ -96,7 +96,7 @@ struct Playing {
     looking: bool,
     /// Whether the dragon was in the air in the last picture.
     flies: bool,
-    /// Whether it had a sheep in its claws or jaws then.
+    /// Whether it had an animal in its claws or jaws then.
     carries: bool,
     help: bool,
     numbers: bool,
@@ -193,7 +193,7 @@ impl Playing {
         let size = window.inner_size();
         let quality = Quality::High;
         let renderer = Renderer::for_window(window.clone(), [size.width, size.height], assets, &game.scene, quality.into())?;
-        let audio = Audio::new(assets, game.defs.sound_mix, game::data_folder().ok());
+        let audio = Audio::new(assets, game.sounds.voices(), game.defs.sound_mix, game::data_folder().ok());
         println!("Ready on {}", renderer.card());
         let out = game.scene.island.info.cave.out;
         let keys = Arc::new(Keys::new(&game.defs));
@@ -213,8 +213,8 @@ impl Playing {
             cursor: None,
             duel: Duel::new(game.defs.hint_times),
             arrow: Arrow::default(),
-            marks: Marks::new(game.defs.flock_mark),
-            pools: Pools::new(game.defs.flock_mark),
+            marks: Marks::new(game.defs.herd_mark, &game.numbers.creatures),
+            pools: Pools::new(game.defs.herd_mark),
             quality,
             looking: false,
             flies: false,
@@ -433,7 +433,7 @@ impl Playing {
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
         // In the air the player flies where they look, so nobody else may turn the camera.
-        let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
+        let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.animals.iter().find(|animal| Some(animal.id) == me.prey));
         let followed = Followed::new(me);
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, seconds as f32);
@@ -441,8 +441,8 @@ impl Playing {
         self.eye.wrestle(me, &shown, seconds as f32);
         self.game.felt.drain(..).for_each(|felt| self.eye.hit(felt.way, felt.hard));
         self.game.dodged.take().into_iter().for_each(|way| self.eye.dodge(way));
-        self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, seconds as f32);
-        let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
+        self.eye.follow(prey.map(|animal| animal.middle(&self.game.numbers.creatures)), &followed, seconds as f32);
+        let held = me.and_then(|me| shown.animals.iter().find_map(|animal| animal.held_by(me.id)));
         self.carries = held.is_some();
         self.eye.glance(held, &followed, seconds as f32);
         self.hints.follow(me, &shown, self.game.hunts(), seconds as f32);
@@ -468,8 +468,8 @@ impl Playing {
         let fires = self.game.fires(&shown, &dragons);
         self.game.throws(&shown, &dragons);
         self.game.blaze(&shown, &dragons);
-        let [sheep, deer] = self.game.sheep(seconds as f32, &shown, &dragons, camera.eye);
-        let trout = self.game.trout(seconds as f32, &shown, camera.eye);
+        let animals = self.game.animals(seconds as f32, &shown, &dragons, camera.eye);
+        let fish = self.game.fish(seconds as f32, &shown, camera.eye);
         self.audio.listen(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
         // The free camera is for looking at the island.
         let steers = self.game.me(&shown).filter(|_| self.eye.free.is_none());
@@ -509,9 +509,8 @@ impl Playing {
             time: shown.time,
             weather: &self.game.weather,
             dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
-            trout: &trout,
+            animals: &animals,
+            fish: &fish,
             fires: &fires,
             burns: Some(&self.game.burns),
             signs: &signs,

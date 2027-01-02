@@ -1,42 +1,63 @@
-//! Every now and then another sheep joins a flock that lost some, while no dragon is there to see it.
+//! Every now and then another animal joins a herd that lost some, while no dragon is there to see it. In place of a herd that
+//! is all gone, another one begins somewhere else in its region.
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Flock, SheepLife};
+use defs::{Creature, Every, FormName, Habitat, Region, Temperament, Wildlife};
 use dragon_core::TICK;
 use dragon_core::glam::{DVec2, Vec3Swizzles};
-use protocol::sheep::Kind;
 
 use crate::births::Spawner;
 use crate::body::Body;
-use crate::components::{Clock, Handling, NextId, SheepEntity, SheepIs, Stand};
-use crate::sheep::{appear, pasture};
+use crate::components::{AnimalEntity, Breed, Clock, Handling, NextId, Pastures, Stand, WorldSeed};
+use crate::herd::{appear, life};
+use crate::pasture::Ground;
 use crate::{Id, Land};
 
 pub(crate) fn run(
-    (land, life, flocks, clock): (Res<Land>, Res<SheepLife>, Res<Every<Flock>>, Res<Clock>),
-    mut next: ResMut<NextId>,
-    mut born: Spawner<SheepEntity>,
+    (land, clock, seed): (Res<Land>, Res<Clock>, Res<WorldSeed>),
+    (wild, lives): (Res<Wildlife>, Res<Every<Temperament>>),
+    (creatures, regions, habitats): (Res<Every<Creature>>, Res<Every<Region>>, Res<Every<Habitat>>),
+    (mut next, mut pastures): (ResMut<NextId>, ResMut<Pastures>),
+    mut born: Spawner<AnimalEntity>,
     dragons: Query<&Body>,
-    all: Query<(&Id, &SheepIs, &Stand, &Handling)>,
+    all: Query<(&Id, &Breed, &Stand, &Handling)>,
 ) {
-    let every = (f64::from(life.return_seconds) / TICK) as u64;
-    for (number, flock) in (0..).zip(&flocks.0) {
-        // Not all flocks in the same tick.
+    let every = (f64::from(wild.return_seconds) / TICK) as u64;
+    for number in 0..pastures.grazed.len() as u32 {
+        // Not all herds in the same tick.
         if !(clock.tick + u64::from(number) * 97).is_multiple_of(every) {
             continue;
         }
-        let at = pasture(flock);
-        let sees = f64::from(life.notice_metres) + flock.roam_metres;
-        if dragons.iter().any(|body| body.dragon.position.xz().distance(at) < sees) {
+        let mut herd = pastures.grazed[number as usize];
+        let likes = (life(herd.creature, &creatures, &lives), &habitats.0[creatures.0[herd.creature as usize].habitat as usize]);
+        let sees = f64::from(likes.0.fears.notice_metres) + herd.roams;
+        let dragons = || dragons.iter().map(|body| body.dragon.position.xz());
+        if !all.iter().any(|(_, is, ..)| is.herd == number) {
+            let ground = Ground {
+                land: &land,
+                wild: &wild,
+                creatures: &creatures.0,
+                habitats: &habitats.0,
+                regions: &regions.0,
+                seed: seed.begins_with,
+            };
+            let taken: Vec<(DVec2, f64)> = dragons().map(|at| (at, sees)).collect();
+            // Only a few places each time, because a tick may have to wait for the land there.
+            let tries = (wild.return_tries, clock.tick);
+            let Some(new) = ground.again(&herd, &pastures.grazed, &taken, tries) else { continue };
+            (herd, pastures.grazed[number as usize]) = (new, new);
+        }
+        if dragons().any(|dragon| dragon.distance(herd.at) < sees) {
             continue;
         }
-        let own = || all.iter().filter(|(_, is, _, handling)| is.flock == number && handling.loose.is_none());
-        let has = |kind: Kind| own().filter(|(_, is, ..)| is.kind == kind).count() as u32;
-        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams), (Kind::Deer, flock.deer)];
-        let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
+        let own = || all.iter().filter(|(_, is, _, handling)| is.herd == number && handling.loose.is_none());
+        let has = |form: FormName| own().filter(|(_, is, ..)| is.form == form).count() as u32;
+        let missing = [(FormName::Female, herd.females), (FormName::Young, herd.young), (FormName::Male, herd.males)];
+        let Some((form, _)) = missing.into_iter().find(|&(form, count)| has(form) < count) else { continue };
         let taken: Vec<DVec2> = own().map(|(_, _, stand, _)| stand.position.xz()).collect();
-        if let Some(sheep) = appear(&land, &life, (flock, number), kind, flock.roam_metres, &taken, clock.tick as i32) {
-            born.spawn((Id(next.take()), sheep));
+        let luck = clock.tick as i32 ^ seed.begins_with as i32;
+        if let Some(animal) = appear(&land, likes, (herd.at, number, herd.creature), form, herd.roams, &taken, luck) {
+            born.spawn((Id(next.take()), animal));
         }
     }
 }

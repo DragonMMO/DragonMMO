@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::Needs;
 
-/// A sheep that a dragon has swallowed.
+/// An animal that a dragon has swallowed.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Meal {
     pub dragon: EntityId,

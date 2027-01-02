@@ -123,7 +123,7 @@ dragon:foeTurnsMost a owl:DatatypeProperty ;
 dragon:glancePaw a owl:DatatypeProperty ;
     rdfs:domain dragon:CameraFeel ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows a sheep in a paw more from the side" ;
+    dragon:unit dragon:Radians ; dragon:moreMeans "the camera shows an animal in a paw more from the side" ;
     rdfs:comment "How far it goes to the side to show what a paw holds." .
 
 dragon:glanceJaws a owl:DatatypeProperty ;

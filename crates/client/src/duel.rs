@@ -182,7 +182,6 @@ impl Duel {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use dragon_core::TICK;
     use protocol::Steer;
@@ -199,10 +198,9 @@ mod tests {
     /// Calls an opponent, flies straight at it, and bites it, as somebody does who plays for the first time.
     #[test]
     fn a_player_calls_an_opponent_and_bites_it() {
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let (mut bites, mut hits, mut shakes) = (0, 0, 0.0f32);
         for wait in 1..=6 {
-            let mut game = Game::new(&assets).unwrap();
+            let mut game = Game::for_tests();
             // Another moment makes another fight.
             game.pass(0.1 * f64::from(wait));
             call(&mut game);
@@ -248,7 +246,7 @@ mod tests {
 
     #[test]
     fn it_says_who_gives_up_and_only_once() {
-        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        let mut game = Game::for_tests();
         let me = game.pass(0.1).dragons[0].clone();
         let mut foe = Dragon { id: EntityId(77), ..me.clone() };
         let mut duel = Duel::new(game.defs.hint_times);
@@ -266,9 +264,8 @@ mod tests {
     #[test]
     fn an_opponent_comes_into_view_and_attacks() {
         const PLACES: [&str; 8] = ["nest", "cliffs", "summit", "beach", "lake", "meadow", "lookout", "plateau"];
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let calls = |place: &str, flies: bool, yaw: f32| {
-            let mut game = Game::new(&assets).unwrap();
+            let mut game = Game::for_tests();
             let mass = if place == "nest" { 625.0 } else { 4913.0 };
             game.send(protocol::Command::SetMass(mass));
             let island = game.scene.island.clone();

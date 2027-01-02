@@ -2,7 +2,7 @@
 //!
 //! How a dragon moves for that is the business of [`flight::drink`]. This finds a place at the water, and the
 //! system `seek` says when it drinks. The key is the one for hunting: whatever is closer comes first, and a player who looks straight
-//! at a sheep means the sheep. A short press is one dip of the head. Held down, the dragon drinks until it is full.
+//! at an animal means the animal. A short press is one dip of the head. Held down, the dragon drinks until it is full.
 
 use defs::Drinking;
 use dragon_core::glam::{DVec3, Quat, Vec3};

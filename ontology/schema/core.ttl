@@ -70,7 +70,7 @@ dragon:RadiansPerPixel a dragon:Unit ; rdfs:comment "How far something turns for
 dragon:Gain a dragon:Unit ; dragon:lowest 0.0 ; dragon:highest 2.0 ; rdfs:comment "How loud: silent at 0, as recorded at 1, and twice that at 2." .
 dragon:Health a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Points of health. Everybody has 100 of them." .
 dragon:KilojoulesPerSquareMetre a dragon:Unit ; dragon:lowest 0.0 ; rdfs:comment "Heat that something got on each square metre. Bare skin gets red from 87 and has blisters from 109." .
-dragon:Points a dragon:Unit ; rdfs:comment "What a sheep or a dragon adds up to choose. Only compared with other points." .
+dragon:Points a dragon:Unit ; rdfs:comment "What an animal or a dragon adds up to choose. Only compared with other points." .
 dragon:OfTheTrait a dragon:Unit ; rdfs:comment "Whatever a trait of a look measures: how much of a change of shape, degrees on the circle of colours, or a share." .
 
 # =============================================================================
@@ -105,6 +105,7 @@ dragon:calledBy a owl:AnnotationProperty ; rdfs:comment "On a definition: the fi
 dragon:onlyForTheClient a owl:AnnotationProperty ; rdfs:comment "On a definition: true when only the client program knows it, and not the simulation." .
 dragon:onlyForTheBuild a owl:AnnotationProperty ; rdfs:comment "On a definition or a property: true when the game doesn't get it. The build or another entry uses it." .
 dragon:onlyForTools a owl:AnnotationProperty ; rdfs:comment "On a definition: true when only programs for developers read it, and the game doesn't get it." .
+dragon:asNumber a owl:AnnotationProperty ; rdfs:comment "On a property that refers to a definition: true when the game gets its place in the list instead of a name, so that nobody has to search for it." .
 dragon:readBy a owl:AnnotationProperty ; rdfs:comment "On a definition that is only for the build: what the build does with it, when no other entry refers to it." .
 dragon:listedAs a owl:AnnotationProperty ; rdfs:comment "On a definition: what the code calls the list of all entries, when that is not its name with an s." .
 dragon:needsRestart a owl:AnnotationProperty ; rdfs:comment "On a definition: why a change only counts after a restart. All others count as soon as F5 reads them again." .

@@ -63,7 +63,7 @@ pub(crate) fn run(
 
         if !thirst.drinks {
             if hunt.away.is_some_and(|away| away < spot.distance(dragon.position) as f32) {
-                // The sheep comes first.
+                // The animal comes first.
                 thirst.spot = None;
                 continue;
             }

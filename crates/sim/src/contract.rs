@@ -177,7 +177,7 @@ mod tests {
     #[derive(Resource)]
     struct Grass;
 
-    fn shear(_grass: Res<Grass>, _sheep: Query<&mut Wool, Without<Horns>>) {}
+    fn shear(_grass: Res<Grass>, _flock: Query<&mut Wool, Without<Horns>>) {}
     fn everything(_: &mut World) {}
     fn anyone(_: Query<EntityMut>) {}
 

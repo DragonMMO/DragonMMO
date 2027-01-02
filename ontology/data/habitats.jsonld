@@ -1,0 +1,27 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Habitat_OpenGrass", "@type": "dragon:Habitat",
+      "summary": "Gentle and open, with a tree here and there.",
+      "grazesOn": {"Grass": 1.0, "Moss": 0.9, "Soil": 0.5, "Mud": 0.3, "Pebbles": 0.3, "Sand": 0.0, "Rock": 0.0, "Earth": 0.5},
+      "steepestSlope": 32.0,
+      "mostTrees": 0.1
+    },
+    {
+      "@id": "dragon:Habitat_WoodEdge", "@type": "dragon:Habitat",
+      "summary": "At the edge of a wood, or where trees and grass take turns. Not in thick woods, where nobody can run.",
+      "grazesOn": {"Grass": 1.0, "Moss": 1.0, "Soil": 1.0, "Mud": 0.4, "Pebbles": 0.3, "Sand": 0.0, "Rock": 0.0, "Earth": 0.5},
+      "steepestSlope": 32.0,
+      "leastTrees": 0.08,
+      "mostTrees": 0.5
+    },
+    {
+      "@id": "dragon:FishWater_ClearWater", "@type": "dragon:FishWater",
+      "summary": "Lakes near the shore and calm parts of rivers, where one sees the ground.",
+      "shallowestWater": 0.6,
+      "deepestWater": 8.0,
+      "leastWater": 0.22
+    }
+  ]
+}

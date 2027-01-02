@@ -1,14 +1,14 @@
 //! What the listener hears. Events come from every received tick, even between two pictures.
 //! Only levels, positions and requests to play a recording go to the audio thread.
 
+mod animals;
 mod bank;
 mod fire;
+mod fish;
 mod island;
 mod mixer;
 mod motion;
 mod output;
-mod sheep;
-mod trout;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,7 +22,8 @@ use world::trunks::Trunks;
 use crate::tuning::SoundMix;
 
 use bank::Bed;
-pub use bank::Cue;
+use bank::Sound;
+pub use bank::{Cue, Voices};
 use motion::Track;
 pub use output::Audio;
 
@@ -44,13 +45,14 @@ pub fn written(game: &mut crate::game::Game, shown: &Snapshot, camera: render::C
     format!("{mix:?} {:?}", std::mem::take(&mut game.sounds.events.list))
 }
 
-/// How loud a cue is in the mix, before the user's own volume.
-fn gain(levels: &SoundMix, cue: Cue) -> f32 {
+/// How loud something is in the mix, before the user's own volume.
+fn gain(levels: &SoundMix, sound: Sound) -> f32 {
+    let Sound::Cue(cue) = sound else { return levels.island };
     match cue {
         Cue::Roar | Cue::Young | Cue::Pant | Cue::Effort | Cue::Inhale | Cue::Breathe | Cue::Ignite => levels.voice,
         Cue::Chomp | Cue::Swallow => levels.voice,
-        Cue::Gull | Cue::Kite | Cue::Owl | Cue::Bleat | Cue::Lamb | Cue::Graze | Cue::Hoof => levels.island,
-        Cue::TroutSwish | Cue::TroutRise | Cue::TroutLaunch | Cue::TroutPlunge => levels.island,
+        Cue::Gull | Cue::Kite | Cue::Owl | Cue::Graze | Cue::Hoof => levels.island,
+        Cue::FishSwish | Cue::FishRise | Cue::FishLaunch | Cue::FishPlunge => levels.island,
         Cue::Pass => levels.flight,
         Cue::On | Cue::Off | Cue::Saved | Cue::Loaded | Cue::Error => levels.interface,
         _ => levels.movement,
@@ -72,17 +74,17 @@ enum Source {
     Place(DVec3),
     /// Where a ball of fire bursts, and how large that one was. The whole valley hears it.
     Burst(DVec3, f32),
-    Sheep {
+    Animal {
         at: DVec3,
         call: bool,
     },
-    Trout(DVec3),
+    Fish(DVec3),
     Interface,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct Play {
-    cue: Cue,
+    sound: Sound,
     take: usize,
     source: Source,
     gain: f32,
@@ -91,13 +93,17 @@ struct Play {
 
 struct Events {
     list: Vec<Play>,
+    /// The last two takes of each cue and of each call.
     recent: [[usize; 2]; Cue::ALL.len()],
+    calls: Vec<[usize; 2]>,
+    voices: Arc<Voices>,
     seed: u32,
 }
 
 impl Events {
-    fn new() -> Self {
-        Self { list: Vec::with_capacity(32), recent: [[usize::MAX; 2]; Cue::ALL.len()], seed: 729_181 }
+    fn new(voices: Arc<Voices>) -> Self {
+        let (recent, calls) = ([[usize::MAX; 2]; Cue::ALL.len()], vec![[usize::MAX; 2]; voices.calls.len()]);
+        Self { list: Vec::with_capacity(32), recent, calls, voices, seed: 729_181 }
     }
 
     /// Separate from the simulation. Sound choices cannot change the game.
@@ -106,11 +112,15 @@ impl Events {
         (self.seed >> 8) as f32 / 16777216.0
     }
 
-    fn play(&mut self, source: Source, cue: Cue, gain: f32, rate: f32) -> Play {
-        let n = cue.files().1;
+    fn play(&mut self, source: Source, sound: impl Into<Sound>, gain: f32, rate: f32) -> Play {
+        let sound = sound.into();
         let choice = self.random();
-        let [last, older] = self.recent[cue as usize];
-        let take = if n == 1 || (last == usize::MAX && matches!(cue, Cue::Roar | Cue::Young)) {
+        let (n, recent) = match sound {
+            Sound::Cue(cue) => (cue.files().1, &mut self.recent[cue as usize]),
+            Sound::Call(call) => (self.voices.calls[call].1.max(1), &mut self.calls[call]),
+        };
+        let [last, older] = *recent;
+        let take = if n == 1 || (last == usize::MAX && matches!(sound, Sound::Cue(Cue::Roar | Cue::Young))) {
             0
         } else {
             // Keep the last two footfalls or wing sounds out of the next draw.
@@ -118,9 +128,9 @@ impl Events {
             let count = available.clone().count();
             available.nth((choice * count as f32) as usize).unwrap()
         };
-        self.recent[cue as usize] = [take, last];
+        *recent = [take, last];
         let rate = rate * lerp(0.959, 1.041, self.random());
-        let play = Play { cue, take, source, rate, gain: gain * lerp(0.92, 1.0, self.random()) };
+        let play = Play { sound, take, source, rate, gain: gain * lerp(0.92, 1.0, self.random()) };
         if self.list.len() < 64 {
             self.list.push(play);
         }
@@ -155,9 +165,9 @@ impl Listener {
             Source::Interface => return (1.0, 0.0),
             Source::Place(at) => (at, 30.0, 210.0),
             Source::Burst(at, size) => (at, 42.0 * size, 520.0 * size),
-            Source::Sheep { at, call: true } => (at, 17.0, 150.0),
-            Source::Sheep { at, call: false } => (at, 4.0, 38.0),
-            Source::Trout(at) => (at, 4.0, trout::FAR),
+            Source::Animal { at, call: true } => (at, 17.0, 150.0),
+            Source::Animal { at, call: false } => (at, 4.0, 38.0),
+            Source::Fish(at) => (at, 4.0, fish::FAR),
             Source::Dragon { id, at, offset, size } => {
                 let body = self.player.filter(|(own, _)| *own == id).map_or(at, |(_, p)| p);
                 (body + offset.as_dvec3(), size * 14.0, 185.0 * size)
@@ -196,7 +206,7 @@ impl Default for Mix {
 impl Mix {
     fn volume(&self, play: Play) -> Vec2 {
         let (heard, pan) = self.listener.hear(play.source);
-        Layer::new(play.gain * gain(&self.levels, play.cue) * heard, pan, play.rate).volume
+        Layer::new(play.gain * gain(&self.levels, play.sound) * heard, pan, play.rate).volume
     }
 }
 
@@ -208,8 +218,8 @@ pub struct Sounds {
     trunks: Arc<Trunks>,
     tracks: HashMap<EntityId, Track>,
     events: Events,
-    flock: sheep::Flock,
-    shoal: trout::Shoal,
+    herd: animals::Herd,
+    shoal: fish::Shoal,
     bird: f64,
     cut: u32,
     /// Where one listened from last, and bursts that nobody heard yet, with the time when that changes.
@@ -218,10 +228,14 @@ pub struct Sounds {
 }
 
 impl Sounds {
-    pub fn new(trunks: Arc<Trunks>, opens_at: f32) -> Self {
-        let (flock, shoal) = (sheep::Flock::default(), trout::Shoal::default());
-        let (tracks, events) = (HashMap::new(), Events::new());
-        Self { trunks, opens_at, tracks, events, flock, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
+    pub fn new(trunks: Arc<Trunks>, voices: Arc<Voices>, opens_at: f32) -> Self {
+        let (herd, shoal) = (animals::Herd::default(), fish::Shoal::default());
+        let (tracks, events) = (HashMap::new(), Events::new(voices));
+        Self { trunks, opens_at, tracks, events, herd, shoal, bird: 7.5, cut: 0, ear: None, bursts: Vec::new() }
+    }
+
+    pub fn voices(&self) -> &Arc<Voices> {
+        &self.events.voices
     }
 
     /// Goes on with another number.
@@ -249,8 +263,8 @@ impl Sounds {
         self.events.list.retain(|p| matches!(p.source, Source::Interface));
         self.tracks.clear();
         self.bursts.clear();
-        self.flock = sheep::Flock::default();
-        self.shoal = trout::Shoal::default();
+        self.herd = animals::Herd::default();
+        self.shoal = fish::Shoal::default();
     }
 
     pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {

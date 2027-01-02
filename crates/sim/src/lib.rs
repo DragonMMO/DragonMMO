@@ -19,19 +19,20 @@ mod contract;
 mod contracts;
 mod drink;
 pub mod fireball;
+mod fish;
 mod grapple;
+mod herd;
 mod hunt;
 pub mod minds;
 mod needs;
 pub mod oil;
+pub mod pasture;
 mod place;
 mod save;
 mod schedule;
-mod sheep;
 pub mod splash;
 mod systems;
 mod together;
-mod trout;
 
 use std::sync::Arc;
 
@@ -49,11 +50,12 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    Appearance, BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders,
-    SheepEntity, SheepIs, Stand, Swimmer, Thirst, Toasted, WorldSeed,
+    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs,
+    NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
+use pasture::{Homes, Pasture};
 pub use save::{Save, SaveError};
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
@@ -93,30 +95,44 @@ pub struct Simulation {
 }
 
 impl Simulation {
+    /// The world whose luck begins with 0. It is always the same one.
     pub fn new(land: Land, reflexes: Reflexes, defs: Definitions) -> Self {
+        Self::with_luck(land, reflexes, defs, 0)
+    }
+
+    /// A world with its own luck. In another one, dragons look different, and there are other herds elsewhere.
+    pub fn with_luck(land: Land, reflexes: Reflexes, defs: Definitions, seed: u64) -> Self {
+        let homes = Homes::find(&land, &defs, seed);
+        Self::begin(land, reflexes, defs, seed, homes)
+    }
+
+    /// The world whose luck begins with 0, but with these herds and shoals, for whoever needs them at a certain place. It
+    /// has no regions, so no others come when it loads a save.
+    pub fn with_homes(land: Land, reflexes: Reflexes, mut defs: Definitions, homes: Homes) -> Self {
+        defs.regions.clear();
+        Self::begin(land, reflexes, defs, 0, homes)
+    }
+
+    fn begin(land: Land, reflexes: Reflexes, defs: Definitions, seed: u64, homes: Homes) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
         world.insert_resource(Clock { tick: 0, hour: defs.weather.begins_at_hour.into() });
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
-        world.insert_resource(WorldSeed::default());
+        world.insert_resource(WorldSeed { begins_with: seed });
+        world.insert_resource(Pastures::default());
         world.insert_resource(Orders::default());
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
         world.insert_resource(Fireballs::default());
-        world.insert_resource(trout::Waters::default());
+        world.insert_resource(fish::Waters::default());
         births::permit::<DragonEntity>(&mut world);
-        births::permit::<SheepEntity>(&mut world);
+        births::permit::<AnimalEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(defs);
-        sheep::settle(&mut simulation.world);
-        trout::settle(&mut simulation.world);
+        herd::settle(&mut simulation.world, homes.herds);
+        fish::settle(&mut simulation.world, &homes.shoals);
         simulation
-    }
-
-    /// Gives this world its own luck. Dragons of another world look different.
-    pub fn seed(&mut self, seed: u64) {
-        self.world.insert_resource(WorldSeed { begins_with: seed });
     }
 
     /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.
@@ -131,6 +147,11 @@ impl Simulation {
     pub fn tune(&mut self, defs: Definitions) {
         self.world.insert_resource(Moves(Poses::new(&defs)));
         defs.insert_into(&mut self.world);
+    }
+
+    /// How large each herd is when it is complete, and where it lives, for whoever measures that.
+    pub fn herds(&mut self) -> &mut Vec<Pasture> {
+        &mut self.world.resource_mut::<Pastures>().into_inner().grazed
     }
 
     /// Follows the orders and goes one tick on.
@@ -200,17 +221,17 @@ impl Simulation {
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
-        let mut all = self.world.query::<(&Id, &SheepIs, &Stand, &Mood, &Handling, &Toasted)>();
+        let mut all = self.world.query::<(&Id, &Breed, &Stand, &Mood, &Handling, &Toasted)>();
         let shown =
-            |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| sheep::shown(id, is, stand, mood, handling, toasted);
-        let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(shown).collect();
-        sheep.sort_by_key(|sheep| sheep.id);
+            |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| herd::shown(id, is, stand, mood, handling, toasted);
+        let mut animals: Vec<protocol::Animal> = all.iter(&self.world).map(shown).collect();
+        animals.sort_by_key(|animal| animal.id);
         let mut all = self.world.query::<(&Id, &Swimmer)>();
-        let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
-        trout.sort_by_key(|trout| trout.id);
+        let mut fish: Vec<protocol::Fish> = all.iter(&self.world).map(|(id, fish)| fish.shown(id.0)).collect();
+        fish.sort_by_key(|fish| fish.id);
         let (balls, blasts) = self.world.resource::<Fireballs>().shown();
         let lit = self.world.resource::<Burning>().lit.clone();
         let (tick, hour, time) = (clock.tick, clock.hour as f32, clock.tick as f64 * TICK);
-        Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit }
+        Snapshot { tick, hour, time, dragons, animals, fish, balls, blasts, lit }
     }
 }

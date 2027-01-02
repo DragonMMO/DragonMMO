@@ -28,7 +28,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 - **Voice.** Breathing follows the same phase that moves the chest. Exertion and the remaining burst reserve change the breathing. A call leaves a pause before the next breath.
 - **Fire.** Ignition follows the first burning drops. A tap too short to light stays silent. The jet follows the mouth and changes with pressure and body size. As the last drops burn away, the crackle travels with them. A dragon that catches fire does so with a deep blow and a cry of pain, and crackles until it is out. A fireball begins with a sharp breath in. While it grows, its crackle gets louder and higher, and a small flare says when it is full. It roars on its way, higher while it comes and lower as it flies away. Sound goes 343 m in a second, so a burst is heard as much later as it is far away. It layers a deep ignition with the weight of a landing and with what it hit: earth, branches or water. These are the recordings of other things, played lower, until it has its own.
 - **Sheep.** The client listens to nearby sheep in the snapshot. Rams call lower than ewes, and lambs have their own calls. Fleeing brings louder, more frequent calls. Up close you hear bites of grass and the hooves of up to three moving sheep.
-- **Deer.** They graze and run with the sounds of the sheep, a little deeper. They have no calls of their own yet.
+- **Other animals.** All with hooves graze and run with the same sounds, and `stepPitch` makes them deeper or higher. What one calls with is `call` in [its file](../ontology/data/creatures), and the recordings are in its folder in `assets/creatures`. Deer have none yet.
 - **Trout.** Within four metres underwater you hear the flick of a swimming trout's tail. A shoal shares a short pause between strokes. At the surface a feeding trout makes a small plip. A jump starts with a sharp spray and ends with a deeper splash. Smaller fish sound lighter and higher.
 - **Place.** The camera hears direction and distance. In chase view, the ground and water sounds stay near the body. Wind exposure, tree cover, sunlight and nearby shorelines shape the ambience. The nest and steep walls reflect sound. The underwater mix muffles the world while leaving interface cues clear.
 
@@ -36,7 +36,7 @@ The game remembers volume and mute in `DragonMMO/volume.txt` beside the world sa
 
 The six gains in `sound.jsonld` are linear, from 0 to 2. A value of 1 keeps the authored level. `master` applies to everything. `island` controls weather, wildlife and water, `flight` the air rushing past, `movement` wings, feet, impacts and swimming, `voice` breaths and calls, and `interface` key and save feedback. The build of the ontology refuses a gain outside of this range. Restart to hear changes to the FLAC files themselves.
 
-The `island` gain includes sheep, deer and trout. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
+The `island` gain includes all animals and fish. The `voice` gain includes eating and the whole fire breath, from ignition to the last crackle.
 
 [The sound bank](../crates/client/src/sound/bank.rs) lists 18 looping layers and 141 individual effects. The 16-bit, 32 kHz mono and stereo FLAC files occupy about 27 MiB. Loops have their crossfades baked in. For a new or replaced sound, keep the sample format, trim the onset and taper the edges of individual sounds. Number variations from 1.
 
@@ -53,10 +53,10 @@ $env:DRAGON_SOUND_CAPTURE = Join-Path $env:TEMP "Dragon-flight.wav"
 $env:DRAGON_AMBIENCE_CAPTURE = Join-Path $env:TEMP "Dragon-island.wav"
 $env:DRAGON_FIRE_CAPTURE = Join-Path $env:TEMP "Dragon-fire.wav"
 $env:DRAGON_PASTURE_CAPTURE = Join-Path $env:TEMP "Dragon-pasture.wav"
-$env:DRAGON_TROUT_CAPTURE = Join-Path $env:TEMP "Dragon-trout.wav"
+$env:DRAGON_FISH_CAPTURE = Join-Path $env:TEMP "Dragon-trout.wav"
 $env:DRAGON_MEAL_CAPTURE = Join-Path $env:TEMP "Dragon-meal.wav"
 cargo test --release --locked -p client sound::tests:: -- --nocapture
-Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE, Env:DRAGON_TROUT_CAPTURE, Env:DRAGON_MEAL_CAPTURE
+Remove-Item Env:DRAGON_SOUND_CAPTURE, Env:DRAGON_AMBIENCE_CAPTURE, Env:DRAGON_FIRE_CAPTURE, Env:DRAGON_PASTURE_CAPTURE, Env:DRAGON_FISH_CAPTURE, Env:DRAGON_MEAL_CAPTURE
 ```
 
 The flight includes a call, run, launch, climb, dive, landing, swim and a visit to the nest. The island recording spends eight seconds each at the beach, in trees, by a river, at the lake, in the meadow, underwater, in the cave and on the summit. The tests refuse to overwrite an existing recording.

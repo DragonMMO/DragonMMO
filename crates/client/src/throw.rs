@@ -4,12 +4,13 @@
 //! While the ball grows, a ring shows that place and dots show the way there, as the ball will really fly. If somebody
 //! moves, a small circle shows where to put the ring to hit them. Nobody aims for the player, and the ball never turns.
 
+use defs::Creature;
 use dragon_core::{EntityId, smoothstep};
 use flight::Anatomy;
 use flight::anatomy::size_of;
 use flight::strike::{Part, Piece, closest};
 use glam::{DVec3, Quat, Vec2, Vec3, Vec3A};
-use protocol::{Dragon, Sheep, Snapshot};
+use protocol::{Animal, Dragon, Snapshot};
 use render::{Camera, Sign};
 use world::island::Island;
 use world::trunks::Trunks;
@@ -79,14 +80,14 @@ fn ahead(throws: Throws, eye: DVec3, way: DVec3, begin: f64) -> f64 {
 #[derive(Clone, Copy)]
 enum Foe<'a> {
     Dragon(&'a Dragon),
-    Sheep(&'a Sheep),
+    Animal(&'a Animal, &'a [Creature]),
 }
 
 impl Foe<'_> {
     fn id(&self) -> EntityId {
         match self {
             Self::Dragon(dragon) => dragon.id,
-            Self::Sheep(sheep) => sheep.id,
+            Self::Animal(animal, _) => animal.id,
         }
     }
 
@@ -95,15 +96,15 @@ impl Foe<'_> {
     fn middle(&self) -> DVec3 {
         match self {
             Self::Dragon(dragon) => dragon.pose.position + (dragon.pose.ahead() * 1.3 * size_of(dragon.mass)).as_dvec3(),
-            Self::Sheep(sheep) => sheep.middle(),
+            Self::Animal(animal, creatures) => animal.middle(creatures),
         }
     }
 
     fn velocity(&self) -> Vec3 {
         match self {
             Self::Dragon(dragon) => dragon.velocity,
-            Self::Sheep(sheep) => {
-                sheep.loose.map_or_else(|| Quat::from_rotation_y(-sheep.yaw) * Vec3::NEG_Z * sheep.pace, |loose| loose.velocity)
+            Self::Animal(animal, _) => {
+                animal.loose.map_or_else(|| Quat::from_rotation_y(-animal.yaw) * Vec3::NEG_Z * animal.pace, |loose| loose.velocity)
             }
         }
     }
@@ -111,7 +112,7 @@ impl Foe<'_> {
     fn wide(&self) -> f32 {
         match self {
             Self::Dragon(dragon) => WIDE * size_of(dragon.mass),
-            Self::Sheep(sheep) => protocol::sheep::thick(sheep.kind),
+            Self::Animal(animal, creatures) => animal.body(creatures).to_skin,
         }
     }
 
@@ -127,8 +128,8 @@ impl Foe<'_> {
                 let trunk = dragon.pose.pieces(&anatomy).into_iter().filter(|piece| piece.part == Part::Body);
                 (trunk.map(moved).collect(), 5.0 * anatomy.size)
             }
-            Self::Sheep(sheep) => {
-                let radius = 0.5 * protocol::sheep::size(sheep.kind);
+            Self::Animal(animal, creatures) => {
+                let radius = 0.5 * animal.body(creatures).size;
                 (vec![Piece { part: Part::Body, body: 0, ends: [Vec3A::ZERO; 2], radius }], 2.0)
             }
         }
@@ -256,9 +257,13 @@ impl Aim {
         let Sees { camera, me, shown, throws, .. } = sees;
         let free = |dragon: &&Dragon| dragon.id != me.id && !dragon.fight.beaten;
         let dragons = shown.dragons.iter().filter(free).map(Foe::Dragon);
-        let sheep = shown.sheep.iter().filter(|sheep| sheep.loose.is_none_or(|loose| loose.held.is_none())).map(Foe::Sheep);
+        let animal = shown
+            .animals
+            .iter()
+            .filter(|animal| animal.loose.is_none_or(|loose| loose.held.is_none()))
+            .map(|animal| Foe::Animal(animal, throws.creatures));
         let mut all: Vec<_> = dragons
-            .chain(sheep)
+            .chain(animal)
             .filter_map(|foe| {
                 let to = (foe.middle() - camera.eye).as_vec3();
                 let far = to.length();
@@ -328,7 +333,6 @@ impl Aim {
 #[cfg(test)]
 mod tests {
     use std::f32::consts::{PI, TAU};
-    use std::path::Path;
 
     use dragon_core::{PlayerId, TICK};
     use protocol::fireball::Struck;
@@ -352,7 +356,7 @@ mod tests {
 
     impl Player {
         fn new(high: f64) -> Self {
-            let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+            let mut game = Game::for_tests();
             let place = game.scene.island.place("meadow").unwrap();
             game.send(Command::Move(place + DVec3::Y * high));
             let shown = game.pass(TICK);

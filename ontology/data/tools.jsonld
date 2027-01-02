@@ -2,6 +2,30 @@
   "@context": "../context.jsonld",
   "@graph": [
     {
+      "@id": "dragon:DragonAge_Hatchling", "@type": "dragon:DragonAge",
+      "summary": "Just hatched.",
+      "age": "Hatchling",
+      "weighs": 625.0
+    },
+    {
+      "@id": "dragon:DragonAge_Juvenile", "@type": "dragon:DragonAge",
+      "summary": "A quarter of an adult.",
+      "age": "Juvenile",
+      "weighs": 1228.25
+    },
+    {
+      "@id": "dragon:DragonAge_Subadult", "@type": "dragon:DragonAge",
+      "summary": "Half an adult.",
+      "age": "Subadult",
+      "weighs": 2456.5
+    },
+    {
+      "@id": "dragon:DragonAge_Adult", "@type": "dragon:DragonAge",
+      "summary": "The size that animals and the land are made for.",
+      "age": "Adult",
+      "weighs": 4913.0
+    },
+    {
       "@id": "dragon:BalanceTarget_AirCatchSecondsHatchling", "@type": "dragon:BalanceTarget",
       "summary": "How soon a hatchling has a sheep in its paws that sees the flock 170 m away.",
       "measure": "AirCatchSeconds",
@@ -386,6 +410,42 @@
       "least": 0.05,
       "most": 0.4,
       "targetBecause": "Rule Game 3: fire goes on by itself only a little. It was between a fifth and a third when measured on 2026-12-31."
+    },
+    {
+      "@id": "dragon:BalanceTarget_RunSpeedHatchling", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a hatchling runs on foot.",
+      "measure": "RunSpeed",
+      "age": "Hatchling",
+      "least": 9.5,
+      "most": 11.5,
+      "targetBecause": "Measured on 2027-01-01 with a sensible margin: 10.5, 11.7, 13.1 and 14.7 m/s from the youngest to the oldest. So everyone is a little faster than a sheep, which runs 9.5 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_RunSpeedJuvenile", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a juvenile runs on foot.",
+      "measure": "RunSpeed",
+      "age": "Juvenile",
+      "least": 10.5,
+      "most": 13.0,
+      "targetBecause": "Measured on 2027-01-01 with a sensible margin: 10.5, 11.7, 13.1 and 14.7 m/s from the youngest to the oldest. So everyone is a little faster than a sheep, which runs 9.5 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_RunSpeedSubadult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast a subadult runs on foot.",
+      "measure": "RunSpeed",
+      "age": "Subadult",
+      "least": 12.0,
+      "most": 14.5,
+      "targetBecause": "Measured on 2027-01-01 with a sensible margin: 10.5, 11.7, 13.1 and 14.7 m/s from the youngest to the oldest. So everyone is a little faster than a sheep, which runs 9.5 m/s."
+    },
+    {
+      "@id": "dragon:BalanceTarget_RunSpeedAdult", "@type": "dragon:BalanceTarget",
+      "summary": "How fast an adult runs on foot.",
+      "measure": "RunSpeed",
+      "age": "Adult",
+      "least": 13.5,
+      "most": 16.0,
+      "targetBecause": "Measured on 2027-01-01 with a sensible margin: 10.5, 11.7, 13.1 and 14.7 m/s from the youngest to the oldest. So everyone is a little faster than a sheep, which runs 9.5 m/s."
     },
     {
       "@id": "dragon:BalanceTarget_LevelSpeedHatchling", "@type": "dragon:BalanceTarget",

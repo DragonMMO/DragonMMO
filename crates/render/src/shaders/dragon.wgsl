@@ -1,7 +1,7 @@
 //use shared
 //use surface
 //use coat
-// Dragons, sheep, deer and trout: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
+// Dragons, sheep, deer and fish: skin that follows bones. The young are a blend of a hatchling or a lamb and an adult.
 // Each dragon has corners and colours of its own.
 
 struct Body {

@@ -4,11 +4,13 @@
 //! cargo run --release -p sim --example balance -- <assets> [part of a name]
 //! ```
 //!
-//! Simple players hunt, toast, burn, fly and dive with dragons of all ages, from many sides and at several flocks. The
+//! Simple players hunt, toast, burn, fly and dive with dragons of all ages, from many sides and at several herds. The
 //! median of all tries counts, and the worst one is only there to see. It ends with an error if a target in
 //! `ontology/data/tools.jsonld` is missed. The game is what it is: never bend a target to it without saying why.
 
 mod measures;
+#[path = "../../tests/pastures/mod.rs"]
+mod pastures;
 mod play;
 mod targets;
 
@@ -37,8 +39,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         [assets, part] => (assets, part.to_lowercase()),
         _ => return Err("balance <assets> [part of a name]".into()),
     };
-    let world = World::read(Path::new(assets))?;
-    let targets = ToolDefinitions::read(&Path::new(assets).join("data"))?.balance_targets;
+    let tools = ToolDefinitions::read(&Path::new(assets).join("data"))?;
+    let world = World::read(Path::new(assets), &tools)?;
+    let targets = tools.balance_targets;
     let wanted = |name: String| name.to_lowercase().contains(&part);
 
     let runs = MEASURED.iter().filter(|(names, _)| names.iter().any(|name| wanted(format!("{name:?}"))));

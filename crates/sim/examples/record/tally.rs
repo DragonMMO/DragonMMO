@@ -7,7 +7,7 @@ use dragon_core::EntityId;
 use dragon_core::glam::Vec3;
 use flight::anatomy::{GRAVITY, size_of};
 use protocol::combat::{Bite, Part};
-use protocol::trout::Doing;
+use protocol::fish::Doing;
 use protocol::{Dragon, Mode, Snapshot};
 
 /// So fast into something it is no graze any more, in units of the dragon.
@@ -47,9 +47,9 @@ impl Tally {
             ("trout flee for", Doing::Flee),
             ("trout hide for", Doing::Hide),
         ] {
-            self.add(what, now.trout.iter().filter(|trout| trout.doing == doing).count());
+            self.add(what, now.fish.iter().filter(|trout| trout.doing == doing).count());
         }
-        let held = |shown: &Snapshot| shown.sheep.iter().filter(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())).count();
+        let held = |shown: &Snapshot| shown.animals.iter().filter(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())).count();
         self.add("sheep caught", held(now).saturating_sub(held(before)));
         self.add("sheep let go or eaten", held(before).saturating_sub(held(now)));
     }

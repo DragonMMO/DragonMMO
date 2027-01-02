@@ -168,15 +168,15 @@ fn drink_on_reflexes(play: &mut Play, tick: u32) {
     }
 }
 
-/// A flock behind it and the lake in front of it. It looks at one, then at the other, between them, and all around.
+/// A herd behind it and the lake in front of it. It looks at one, then at the other, between them, and all around.
 fn drink_or_sheep(play: &mut Play, tick: u32) {
     if tick == 0 {
         (play.goal, play.way) = play.shore(2, 5.0);
-        let flock = play.goal - play.way.as_dvec3() * 14.0;
-        play.begin(Tuned::ThirstyShepherd(flock.x, flock.z));
+        let herd = play.goal - play.way.as_dvec3() * 14.0;
+        play.begin(Tuned::ThirstyShepherd(herd.x, herd.z));
         play.join(1, ADULT, play.goal);
     }
-    let sheep = play.nearest(1).map_or(play.goal, |sheep| sheep.middle());
+    let sheep = play.nearest(1).map_or(play.goal, |sheep| play.world.middle(sheep));
     let to = play.to(1, sheep).normalize_or(play.way);
     let aim = match tick / 600 % 4 {
         0 => play.way,
@@ -215,7 +215,7 @@ fn trout_alone(play: &mut Play, tick: u32, hour: f32) {
 /// Again and again low over a shoal, and faster later. Past them it flies on for a while.
 fn trout_fly_past(play: &mut Play, tick: u32) {
     if tick == 0 {
-        play.goal = play.now.trout[0].position;
+        play.goal = play.now.fish[0].position;
         play.join(1, ADULT, play.goal + DVec3::new(150.0, 40.0, 0.0));
         play.send(1, Command::SetHour(19.0));
     }
@@ -243,7 +243,7 @@ fn trout_and_guest(play: &mut Play, tick: u32, shoal: Range<usize>, mass: f32) {
 /// Dives into the middle of them, swims after one, and leaps out.
 fn trout_dive_in(play: &mut Play, tick: u32) {
     if tick == 0 {
-        play.goal = play.now.trout[20].position;
+        play.goal = play.now.fish[20].position;
     }
     if tick == 120 {
         play.join(1, 0.5 * ADULT, play.goal + DVec3::new(90.0, 60.0, 0.0));
@@ -256,7 +256,7 @@ fn trout_dive_in(play: &mut Play, tick: u32) {
         play.steer(1, play.way, 1.0, 0.0, false);
     } else if tick < 3600 {
         let own = play.me(1).map_or(DVec3::ZERO, |me| me.pose.position);
-        let near = play.now.trout.iter().map(|trout| trout.position).min_by(|a, b| a.distance(own).total_cmp(&b.distance(own)));
+        let near = play.now.fish.iter().map(|trout| trout.position).min_by(|a, b| a.distance(own).total_cmp(&b.distance(own)));
         play.steer(1, play.to(1, near.unwrap_or(play.goal)), 1.0, 0.0, tick % 600 > 400);
     } else {
         play.steer(1, circle(1.0, 0.3), 1.0, 1.0, true);

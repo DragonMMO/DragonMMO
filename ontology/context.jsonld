@@ -4,13 +4,13 @@
     "ability": {
       "@type": "dragon:AbilityName"
     },
-    "aboveFlock": {
+    "aboveAnimal": {
       "@type": "xsd:double"
     },
     "aboveGround": {
       "@type": "xsd:double"
     },
-    "aboveSheep": {
+    "aboveHerd": {
       "@type": "xsd:double"
     },
     "actorMass": {
@@ -44,6 +44,18 @@
       "@type": "xsd:double"
     },
     "appearsAt": {
+      "@type": "@id"
+    },
+    "areaEast": {
+      "@type": "xsd:double"
+    },
+    "areaMetres": {
+      "@type": "xsd:double"
+    },
+    "areaSouth": {
+      "@type": "xsd:double"
+    },
+    "areas": {
       "@type": "@id"
     },
     "asksBehind": {
@@ -208,6 +220,9 @@
     "blowsApart": {
       "@type": "xsd:double"
     },
+    "bodySize": {
+      "@type": "xsd:double"
+    },
     "bodySoft": {
       "@type": "xsd:double"
     },
@@ -248,6 +263,9 @@
       "@type": "xsd:double"
     },
     "burstCosts": {
+      "@type": "xsd:double"
+    },
+    "callPitch": {
       "@type": "xsd:double"
     },
     "calls": {
@@ -382,6 +400,9 @@
     "crashTumbles": {
       "@type": "xsd:double"
     },
+    "creature": {
+      "@type": "@id"
+    },
     "creepChance": {
       "@type": "xsd:double"
     },
@@ -433,8 +454,11 @@
     "deadlySpeed": {
       "@type": "xsd:double"
     },
-    "deer": {
-      "@type": "xsd:integer"
+    "deepestWater": {
+      "@type": "xsd:double"
+    },
+    "density": {
+      "@type": "xsd:double"
     },
     "diesAt": {
       "@type": "xsd:double"
@@ -608,9 +632,6 @@
     "elbow": {
       "@type": "xsd:double"
     },
-    "ewes": {
-      "@type": "xsd:integer"
-    },
     "expectSeconds": {
       "@type": "xsd:double"
     },
@@ -635,11 +656,20 @@
     "farCosts": {
       "@type": "xsd:double"
     },
+    "fastestWater": {
+      "@type": "xsd:double"
+    },
+    "fears": {
+      "@type": "@id"
+    },
     "fed": {
       "@type": "xsd:double"
     },
     "female": {
       "@type": "xsd:boolean"
+    },
+    "fewestTogether": {
+      "@type": "xsd:integer"
     },
     "fightWish": {
       "@type": "@id"
@@ -655,9 +685,6 @@
     },
     "fishClimb": {
       "@type": "xsd:double"
-    },
-    "fishCount": {
-      "@type": "xsd:integer"
     },
     "fishDanger": {
       "@type": "@id"
@@ -710,6 +737,9 @@
     "fishSaw": {
       "@type": "xsd:boolean"
     },
+    "fishSort": {
+      "@type": "@id"
+    },
     "fishSpin": {
       "@type": "xsd:double"
     },
@@ -761,15 +791,6 @@
     "flight": {
       "@type": "xsd:double"
     },
-    "flock": {
-      "@type": "xsd:integer"
-    },
-    "flockUntil": {
-      "@type": "xsd:double"
-    },
-    "flockWithin": {
-      "@type": "xsd:double"
-    },
     "foe": {
       "@type": "@id"
     },
@@ -800,6 +821,12 @@
     "forgetSeconds": {
       "@type": "xsd:double"
     },
+    "form": {
+      "@type": "dragon:FormName"
+    },
+    "forms": {
+      "@type": "@id"
+    },
     "freeFast": {
       "@type": "xsd:double"
     },
@@ -826,6 +853,9 @@
     },
     "gaze": {
       "@type": "@id"
+    },
+    "gentlestSlope": {
+      "@type": "xsd:double"
     },
     "getsUpSeconds": {
       "@type": "xsd:double"
@@ -861,6 +891,9 @@
       "@type": "xsd:boolean"
     },
     "goneBeyond": {
+      "@type": "xsd:double"
+    },
+    "goodGround": {
       "@type": "xsd:double"
     },
     "grabLeap": {
@@ -899,6 +932,21 @@
     "grazeSecondsMore": {
       "@type": "xsd:double"
     },
+    "grazed": {
+      "@type": "@id"
+    },
+    "grazes": {
+      "@type": "@id"
+    },
+    "grazesAt": {
+      "@type": "xsd:double"
+    },
+    "grazesNoseDown": {
+      "@type": "xsd:double"
+    },
+    "grazesOn": {
+      "@container": "@index"
+    },
     "groundBurns": {
       "@container": "@index"
     },
@@ -916,6 +964,9 @@
     },
     "gushes": {
       "@type": "xsd:double"
+    },
+    "habitat": {
+      "@type": "@id"
     },
     "hand": {
       "@type": "xsd:double"
@@ -1004,7 +1055,22 @@
     "helpsWithin": {
       "@type": "xsd:double"
     },
+    "herd": {
+      "@type": "xsd:integer"
+    },
+    "herdUntil": {
+      "@type": "xsd:double"
+    },
+    "herdWithin": {
+      "@type": "xsd:double"
+    },
+    "herds": {
+      "@type": "@id"
+    },
     "hidesSeconds": {
+      "@type": "xsd:double"
+    },
+    "highestGround": {
       "@type": "xsd:double"
     },
     "hintAgain": {
@@ -1079,7 +1145,10 @@
     "interface": {
       "@type": "xsd:double"
     },
-    "isKind": {
+    "isCreature": {
+      "@type": "xsd:integer"
+    },
+    "isForm": {
       "@type": "@id"
     },
     "island": {
@@ -1124,12 +1193,6 @@
     "keys": {
       "@type": "dragon:Key"
     },
-    "kind": {
-      "@type": "dragon:SheepKindName"
-    },
-    "lambs": {
-      "@type": "xsd:integer"
-    },
     "landsBelow": {
       "@type": "xsd:double"
     },
@@ -1152,6 +1215,12 @@
       "@type": "xsd:double"
     },
     "leastScale": {
+      "@type": "xsd:double"
+    },
+    "leastTrees": {
+      "@type": "xsd:double"
+    },
+    "leastWater": {
       "@type": "xsd:double"
     },
     "leavesBeyond": {
@@ -1192,6 +1261,9 @@
     },
     "likesRound": {
       "@type": "xsd:double"
+    },
+    "likesWater": {
+      "@type": "@id"
     },
     "limpAgain": {
       "@type": "xsd:double"
@@ -1259,6 +1331,9 @@
     "lowered": {
       "@type": "xsd:double"
     },
+    "lowestGround": {
+      "@type": "xsd:double"
+    },
     "lunges": {
       "@type": "xsd:double"
     },
@@ -1289,6 +1364,12 @@
     "mostScale": {
       "@type": "xsd:double"
     },
+    "mostTogether": {
+      "@type": "xsd:integer"
+    },
+    "mostTrees": {
+      "@type": "xsd:double"
+    },
     "mouseTurns": {
       "@type": "xsd:double"
     },
@@ -1297,6 +1378,9 @@
     },
     "movement": {
       "@type": "xsd:double"
+    },
+    "moves": {
+      "@type": "@id"
     },
     "muteUnfocused": {
       "@type": "xsd:boolean"
@@ -1364,12 +1448,6 @@
     "passesAt": {
       "@type": "xsd:double"
     },
-    "pastureEast": {
-      "@type": "xsd:double"
-    },
-    "pastureSouth": {
-      "@type": "xsd:double"
-    },
     "patchBegins": {
       "@type": "xsd:double"
     },
@@ -1390,6 +1468,9 @@
     },
     "placeFollows": {
       "@type": "xsd:double"
+    },
+    "placeTries": {
+      "@type": "xsd:integer"
     },
     "plungeFlies": {
       "@type": "xsd:double"
@@ -1460,9 +1541,6 @@
     "rakesBelow": {
       "@type": "xsd:double"
     },
-    "rams": {
-      "@type": "xsd:integer"
-    },
     "ranDry": {
       "@type": "xsd:boolean"
     },
@@ -1484,10 +1562,16 @@
     "refillSeconds": {
       "@type": "xsd:double"
     },
+    "regionShoals": {
+      "@type": "@id"
+    },
     "relightSeconds": {
       "@type": "xsd:double"
     },
     "removes": {
+      "@type": "@id"
+    },
+    "residents": {
       "@type": "@id"
     },
     "restartsAt": {
@@ -1501,6 +1585,9 @@
     },
     "returnSeconds": {
       "@type": "xsd:double"
+    },
+    "returnTries": {
+      "@type": "xsd:integer"
     },
     "riderBacksOff": {
       "@type": "xsd:double"
@@ -1622,20 +1709,11 @@
     "settlesQuickly": {
       "@type": "xsd:double"
     },
-    "sheepMass": {
+    "shallowestWater": {
       "@type": "xsd:double"
     },
     "shoal": {
       "@type": "xsd:integer"
-    },
-    "shoalEast": {
-      "@type": "xsd:double"
-    },
-    "shoalRoam": {
-      "@type": "xsd:double"
-    },
-    "shoalSouth": {
-      "@type": "xsd:double"
     },
     "shortest": {
       "@type": "xsd:double"
@@ -1671,6 +1749,9 @@
       "@type": "dragon:Key"
     },
     "slowestShare": {
+      "@type": "xsd:double"
+    },
+    "slowestWater": {
       "@type": "xsd:double"
     },
     "slowsFully": {
@@ -1775,6 +1856,9 @@
     "steepestLook": {
       "@type": "xsd:double"
     },
+    "steepestSlope": {
+      "@type": "xsd:double"
+    },
     "steer": {
       "@type": "@id"
     },
@@ -1782,6 +1866,9 @@
       "@type": "xsd:double"
     },
     "steerFleeing": {
+      "@type": "xsd:double"
+    },
+    "stepPitch": {
       "@type": "xsd:double"
     },
     "stepsFaster": {
@@ -1826,11 +1913,20 @@
     "swiftFully": {
       "@type": "xsd:double"
     },
+    "swimmerSort": {
+      "@type": "xsd:integer"
+    },
+    "swims": {
+      "@type": "@id"
+    },
     "swipe": {
       "@type": "xsd:boolean"
     },
     "swiped": {
       "@type": "xsd:boolean"
+    },
+    "swum": {
+      "@type": "@id"
     },
     "symbolLeast": {
       "@type": "xsd:double"
@@ -1861,6 +1957,9 @@
     },
     "tapped": {
       "@type": "xsd:boolean"
+    },
+    "temperament": {
+      "@type": "@id"
     },
     "thinksSeconds": {
       "@type": "xsd:double"
@@ -1923,6 +2022,12 @@
       "@type": "xsd:double"
     },
     "tiredSpeed": {
+      "@type": "xsd:double"
+    },
+    "toMiddle": {
+      "@type": "xsd:double"
+    },
+    "toSkin": {
       "@type": "xsd:double"
     },
     "toTheRight": {
@@ -2096,6 +2201,9 @@
     "watchSecondsMore": {
       "@type": "xsd:double"
     },
+    "watches": {
+      "@type": "@id"
+    },
     "water": {
       "@type": "xsd:double"
     },
@@ -2106,6 +2214,9 @@
       "@type": "xsd:double"
     },
     "weakensBelow": {
+      "@type": "xsd:double"
+    },
+    "weighs": {
       "@type": "xsd:double"
     },
     "weightCounts": {

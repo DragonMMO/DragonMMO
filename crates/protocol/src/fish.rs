@@ -1,10 +1,10 @@
-//! What clients get to see of a trout.
+//! What clients get to see of a fish.
 
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, lerp};
 use serde::{Deserialize, Serialize};
 
-use crate::sheep::turn;
+use crate::animal::turn;
 
 /// From the middle of its body to its nose, and how high and how low its fins reach from there, all as shares of
 /// its length.
@@ -27,8 +27,10 @@ pub enum Doing {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Trout {
+pub struct Fish {
     pub id: EntityId,
+    /// The number of its sort.
+    pub fish: u32,
     /// Metres from its nose to the end of its tail.
     pub length: f32,
     /// The middle of its body.
@@ -44,7 +46,7 @@ pub struct Trout {
     pub deep: f32,
 }
 
-impl Trout {
+impl Fish {
     /// How it is turned from looking north.
     pub fn turned(&self) -> Quat {
         Quat::from_rotation_y(-self.yaw) * Quat::from_rotation_x(self.pitch)
@@ -85,8 +87,9 @@ mod tests {
 
     #[test]
     fn it_breaks_the_surface_where_that_is_on_its_body() {
-        let trout = |deep: f32, pitch: f32| Trout {
+        let fish = |deep: f32, pitch: f32| Fish {
             id: EntityId(1),
+            fish: 0,
             length: 0.5,
             position: DVec3::new(3.0, 5.0, 4.0),
             yaw: 0.0,
@@ -95,14 +98,14 @@ mod tests {
             doing: Doing::Leap,
             deep,
         };
-        assert_eq!(trout(1.0, 0.0).breaks(), None);
-        assert_eq!(trout(1.0, 1.0).breaks(), None);
-        assert_eq!(trout(-0.6, 1.0).breaks(), None);
+        assert_eq!(fish(1.0, 0.0).breaks(), None);
+        assert_eq!(fish(1.0, 1.0).breaks(), None);
+        assert_eq!(fish(-0.6, 1.0).breaks(), None);
         // Its nose is out, and its middle still under water.
-        let (at, much) = trout(0.1, 1.0).breaks().unwrap();
+        let (at, much) = fish(0.1, 1.0).breaks().unwrap();
         assert!((at.y - 5.1).abs() < 1e-6 && at.z < 4.0 && much > 0.99, "{at} {much}");
         // It falls head first, and its tail is still in the air.
-        let (at, _) = trout(0.1, -1.0).breaks().unwrap();
+        let (at, _) = fish(0.1, -1.0).breaks().unwrap();
         assert!(at.z > 4.0, "{at}");
     }
 }

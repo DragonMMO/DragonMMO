@@ -2,7 +2,7 @@
 //!
 //! How much oil is in it decides everything else, see [`crate::oil`]. The heat of it hurts whoever is near, but nobody is
 //! thrown off their way, and the one who threw it is never hurt. It lights what burns below, see [`crate::burn`], and
-//! toasts sheep, see [`crate::carcass`]. The system `hurl` lets them fly.
+//! toasts animals, see [`crate::carcass`]. The system `hurl` lets them fly.
 
 use defs::{FireHarm, Fireball, Healing};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
@@ -219,7 +219,7 @@ type Hit = (Struck, DVec3, Vec3, Option<(Part, usize)>);
 
 impl Ball {
     /// Flies on for a tick, and says what it hits.
-    pub fn fly(&mut self, rules: &Fireball, land: &Land, shapes: &[Shape], sheep: &[(EntityId, DVec3, f32)]) -> Option<Hit> {
+    pub fn fly(&mut self, rules: &Fireball, land: &Land, shapes: &[Shape], animals: &[(EntityId, DVec3, f32)]) -> Option<Hit> {
         let dt = TICK as f32;
         self.age += dt;
         self.velocity = oil::flies(self.oil, self.velocity, dt);
@@ -231,7 +231,7 @@ impl Ball {
         let near = |at: DVec3, wide: f32| at.distance_squared(self.at) < f64::from(wide + long + thick).powi(2);
         let shapes: Vec<_> =
             shapes.iter().filter(|shape| shape.id != self.by && near(shape.body.dragon.position, LONG * shape.body.anatomy.size)).collect();
-        let sheep: Vec<_> = sheep.iter().filter(|(_, middle, size)| near(*middle, *size)).collect();
+        let animals: Vec<_> = animals.iter().filter(|(_, middle, size)| near(*middle, *size)).collect();
         let place = Place::new(&land.island, &land.trunks, self.at);
         let steps = (long / STEP).ceil().max(1.0);
         for _ in 0..steps as u32 {
@@ -248,12 +248,12 @@ impl Ball {
                     }
                 }
             }
-            for (id, middle, size) in &sheep {
+            for (id, middle, size) in &animals {
                 let to = (*middle - self.at).as_vec3a();
                 let (on, _) = closest(line, [to, to]);
                 if on.distance(to) < 0.5 * size + thick {
                     let out = Vec3::from((on - to).normalize_or(Vec3A::Y));
-                    return Some((Struck::Sheep(*id), *middle, (out + Vec3::Y).normalize_or(Vec3::Y), None));
+                    return Some((Struck::Animal(*id), *middle, (out + Vec3::Y).normalize_or(Vec3::Y), None));
                 }
             }
             self.at += step.as_dvec3();

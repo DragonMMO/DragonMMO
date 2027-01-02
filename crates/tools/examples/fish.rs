@@ -1,8 +1,11 @@
 //! Films trout as a sheet of pictures, one after the other. Either in the air, where one sees how they move, or in
 //! the water of the island, where they live.
 //! Run it from the project folder:
-//! cargo run --release -p tools --example trout -- sheet.png swim|turn|start|leap [side|top|front]
-//! cargo run --release -p tools --example trout -- sheet.png shoal=0 [hour] [above|under|bank] [cruise|hold|rise|leap|flee]
+//! cargo run --release -p tools --example fish -- sheet.png swim|turn|start|leap [side|top|front]
+//! cargo run --release -p tools --example fish -- sheet.png shoal=0 [hour] [above|under|bank] [cruise|hold|rise|leap|flee]
+//! The shoals are at places that never change. With `home=0`, they are where the game puts them in its first world.
+#[path = "../../sim/tests/pastures/mod.rs"]
+mod pastures;
 #[path = "../src/picture.rs"]
 mod picture;
 
@@ -15,12 +18,12 @@ use defs::Definitions;
 use dragon_core::{EntityId, PlayerId, TICK};
 use flight::Mind;
 use glam::{DVec3, Quat, Vec3};
-use protocol::trout::{Doing, Trout};
+use protocol::fish::{Doing, Fish};
 use protocol::{Command, Order};
 use render::{Camera, Frame, Renderer, Rings, Scene};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
-use world::skin::Skin;
 use world::trunks::Trunks;
 
 const SIZE: [u32; 2] = [640, 400];
@@ -38,40 +41,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     let scene = Scene { island: island.clone(), nature: nature.clone() };
     let mut renderer = Renderer::for_pictures(SIZE, assets, &scene, render::Quality::High.into())?;
     let weather = Definitions::read(&assets.join("data"))?.weather;
-    let rig = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?)?;
-    let mut motions: HashMap<EntityId, rig::trout::Motion> = HashMap::new();
+    let mut rigs = rig::fish::Rigs::new(assets, &Definitions::read(&assets.join("data"))?.fish);
+    let mut motions: HashMap<EntityId, rig::fish::Motion> = HashMap::new();
     let mut rings = Rings::default();
     let [width, height] = SIZE.map(|side| side as usize);
     let mut sheet = vec![0u8; width * ACROSS * height * DOWN * 4];
 
-    // The ticks to show, and the trout and the camera at each of them.
-    let mut film: Vec<(Vec<Trout>, Camera)> = Vec::new();
+    // The ticks to show, and the fish and the camera at each of them.
+    let mut film: Vec<(Vec<Fish>, Camera)> = Vec::new();
     let (first, every, hour);
     let look = |eye: DVec3, at: DVec3, view: f32| {
         let way = (at - eye).as_vec3().normalize();
         Camera { eye, yaw: way.x.atan2(-way.z), pitch: way.y.clamp(-1.0, 1.0).asin(), roll: 0.0, view }
     };
-    if let Some(number) = what.strip_prefix("shoal=") {
+    if let Some((place @ ("shoal" | "home"), number)) = what.split_once('=') {
         hour = word(2).map_or(Ok(10.0), str::parse::<f32>)?;
         let (view, wanted) = (word(3).unwrap_or("above"), word(4).unwrap_or("cruise"));
-        let mut numbers = Definitions::read(&assets.join("data"))?;
-        numbers.shoals = vec![*numbers.shoals.get(number.parse::<usize>()?).ok_or("no such shoal")?];
-        numbers.flocks.clear();
+        let numbers = Definitions::read(&assets.join("data"))?;
         let land = Land { island: island.clone(), trunks: Arc::new(Trunks::new(&island, &nature)) };
+        let number: usize = number.parse()?;
+        let mut shoal = *pastures::SHOALS.get(number).ok_or("no such shoal")?;
+        if place == "home" {
+            shoal.at = Homes::find(&land, &numbers, 0).shoals.get(number).ok_or("no such shoal")?.at.into();
+        }
+        let homes = Homes { shoals: pastures::waters(&numbers, &[shoal]), ..Default::default() };
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        let mut sim = Simulation::new(land, mind, numbers);
+        let mut sim = Simulation::with_homes(land, mind, numbers, homes);
         let order = |command| Order { player: PlayerId(1), command };
         sim.step(&[order(Command::Join), order(Command::SetHour(hour))]);
         (0..600).for_each(|_| sim.step(&[]));
-        let is = |trout: &Trout| match wanted {
-            "hold" => trout.doing == Doing::Hold,
-            "rise" => trout.doing == Doing::Rise,
-            "leap" => trout.doing == Doing::Leap,
-            "flee" => trout.doing == Doing::Flee,
-            _ => trout.doing == Doing::Cruise && trout.pace > 0.2,
+        let is = |fish: &Fish| match wanted {
+            "hold" => fish.doing == Doing::Hold,
+            "rise" => fish.doing == Doing::Rise,
+            "leap" => fish.doing == Doing::Leap,
+            "flee" => fish.doing == Doing::Flee,
+            _ => fish.doing == Doing::Cruise && fish.pace > 0.2,
         };
         if wanted == "flee" {
-            let at = sim.snapshot().trout[0].position;
+            let at = sim.snapshot().fish[0].position;
             sim.step(&[order(Command::Move(at + DVec3::new(9.0, 12.0, 6.0)))]);
         }
         // A few ticks before it does that.
@@ -79,8 +86,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let who = loop {
             sim.step(&[]);
             let now = sim.snapshot();
-            let found = now.trout.iter().find(|trout| is(trout)).map(|trout| trout.id);
-            past.push(now.trout);
+            let found = now.fish.iter().find(|fish| is(fish)).map(|fish| fish.id);
+            past.push(now.fish);
             if let Some(id) = found {
                 break id;
             }
@@ -96,17 +103,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         };
         for _ in 0..every * (ACROSS * DOWN) {
             sim.step(&[]);
-            past.push(sim.snapshot().trout);
+            past.push(sim.snapshot().fish);
         }
         let start = past.len().saturating_sub(every * (ACROSS * DOWN) + 90);
         first = past.len() - start - every * (ACROSS * DOWN);
-        let one = |all: &[Trout]| all.iter().find(|trout| trout.id == who).cloned().expect("it lives");
+        let one = |all: &[Fish]| all.iter().find(|fish| fish.id == who).cloned().expect("it lives");
         let begin = one(&past[start + first]);
         let mut middle = begin.position;
         for now in &past[start..] {
-            let trout = one(now);
-            let level = trout.position.y + f64::from(trout.deep);
-            middle = middle.lerp(trout.position, 0.08);
+            let fish = one(now);
+            let level = fish.position.y + f64::from(fish.deep);
+            middle = middle.lerp(fish.position, 0.08);
             let side = (Quat::from_rotation_y(-begin.yaw) * Vec3::X).as_dvec3();
             let camera = match view {
                 "under" => {
@@ -123,8 +130,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         hour = 10.0;
         let place = island.place("meadow").ok_or("no meadow")?;
         let at = DVec3::new(place.x, f64::from(island.height(place.x, place.z)) + 6.0, place.z);
-        let mut trout =
-            Trout { id: EntityId(4), length: 0.5, position: at, yaw: 0.0, pitch: 0.0, pace: 0.6, doing: Doing::Cruise, deep: 1.0 };
+        let mut fish =
+            Fish { id: EntityId(4), fish: 0, length: 0.5, position: at, yaw: 0.0, pitch: 0.0, pace: 0.6, doing: Doing::Cruise, deep: 1.0 };
         first = 90;
         every = match what {
             "swim" => 5,
@@ -139,19 +146,19 @@ fn main() -> Result<(), Box<dyn Error>> {
                 _ => 0.0,
             };
             if what == "start" && t > 0.0 {
-                (trout.doing, trout.pace) = (Doing::Flee, (trout.pace + 22.0 * TICK as f32).min(3.4));
+                (fish.doing, fish.pace) = (Doing::Flee, (fish.pace + 22.0 * TICK as f32).min(3.4));
             }
             if what == "leap" {
-                (trout.doing, trout.deep) = (Doing::Leap, if t > 0.0 { -0.3 } else { 0.5 });
-                (trout.pace, trout.pitch) = (3.0, (0.95 - 0.055 * t).clamp(-0.95, 0.95));
+                (fish.doing, fish.deep) = (Doing::Leap, if t > 0.0 { -0.3 } else { 0.5 });
+                (fish.pace, fish.pitch) = (3.0, (0.95 - 0.055 * t).clamp(-0.95, 0.95));
             }
-            trout.yaw += spin * TICK as f32;
+            fish.yaw += spin * TICK as f32;
             let eye = match word(2).unwrap_or("side") {
                 "top" => DVec3::new(0.01, 0.95, 0.0),
                 "front" => DVec3::new(0.35, 0.15, -0.8),
                 _ => DVec3::new(0.95, 0.05, 0.0),
             };
-            film.push((vec![trout.clone()], look(at + eye, at, 0.65)));
+            film.push((vec![fish.clone()], look(at + eye, at, 0.65)));
         }
     }
 
@@ -159,14 +166,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (tick, (all, camera)) in film.iter().enumerate() {
         let time = 50.0 + tick as f64 * TICK;
         rings.pass(time);
-        let show = |trout: &Trout| {
-            if let Some((at, wide, strong)) = rig::trout::ripples(trout) {
-                rings.splash(trout.id.0, at, wide, strong, time);
+        for fish in all {
+            if let Some((at, wide, strong)) = rig::fish::ripples(fish) {
+                rings.splash(fish.id.0, at, wide, strong, time);
             }
-            let shown = rig.show(trout, motions.entry(trout.id).or_default(), TICK as f32);
-            render::Animal { id: shown.id, at: shown.at, young: 0.0, female: false, dress: None, toasted: 0.0, bones: shown.bones }
+        }
+        let shown = rigs.show(all, &mut motions, camera.eye, TICK as f32);
+        let drawn = |shown: rig::cast::Shown| {
+            let rig::cast::Shown { id, at, young, female, dress, toasted, bones } = shown;
+            render::Animal { id, at, young, female, dress, toasted, bones }
         };
-        let trout: Vec<_> = all.iter().map(show).collect();
+        let fish: Vec<_> = shown.into_iter().map(|(sort, same)| (sort, same.into_iter().map(drawn).collect())).collect();
         renderer.rings(&rings);
         renderer.draw(&Frame {
             camera: *camera,
@@ -174,9 +184,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             time,
             weather: &weather,
             dragons: &[],
-            sheep: &[],
-            deer: &[],
-            trout: &trout,
+            animals: &[],
+            fish: &fish,
             fires: &[],
             burns: None,
             signs: &[],

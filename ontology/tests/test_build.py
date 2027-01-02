@@ -13,6 +13,7 @@ NEEDS = "ontology/data/dragon/needs.jsonld"
 SCHEMA, SHAPES = "ontology/schema/dragon/needs.ttl", "ontology/shapes/dragon/needs.ttl"
 CORE, STATE, RULES = "ontology/schema/core.ttl", "ontology/schema/state.ttl", "ontology/rules.ttl"
 LIVE = "crates/sim/src/systems/live.rs"
+REGIONS = "ontology/data/regions.jsonld"
 USED_BESIDES = '    dragon:usedBesides "Orders find the dragon of their player by it, and snapshots tell a client which one is theirs." ;\n'
 
 
@@ -79,7 +80,7 @@ VOCABULARY = {
         "check_numbers",
     ),
     "a number that doesn't say what more means": Case(
-        lambda c: c.edit(SCHEMA, '; dragon:moreMeans "it takes more sheep to fill a dragon"', ""),
+        lambda c: c.edit(SCHEMA, '; dragon:moreMeans "it takes more animals to fill a dragon"', ""),
         "bellyHolds holds a number, so it must say in dragon:moreMeans",
         "check_numbers",
     ),
@@ -231,8 +232,25 @@ WORLD = {
 }
 
 GAME = {
-    "sheep that run before they look": Case(
-        lambda c: c.set("TheSheepLife", noticeMetres=50.0), "look up before they run", "SheepPacesRule"
+    "animals that run before they look": Case(
+        lambda c: c.edit("ontology/data/temperaments.jsonld", '"noticeMetres": 230.0', '"noticeMetres": 50.0'),
+        "Animals look up before they run",
+        "FearsRule",
+    ),
+    "animals that trot faster than they run": Case(
+        lambda c: c.edit("ontology/data/temperaments.jsonld", '"trotSpeed": 2.4', '"trotSpeed": 9.9'),
+        "trot slower than they run",
+        "PacesRule",
+    ),
+    "young ones that walk faster than they run": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"runsFaster": 0.94', '"runsFaster": 0.1'),
+        "walks faster than it runs as Young",
+        "check_creatures",
+    ),
+    "a creature that can't climb where it lives": Case(
+        lambda c: c.set("Habitat_OpenGrass", steepestSlope=44.0),
+        "likes ground of up to 44 degrees, but climbs only 37",
+        "check_creatures",
     ),
     "a hunt that flickers": Case(lambda c: c.set("TheHunting", seesWithin=0.8), "A hunt must not end where it could begin"),
     "a wind that moves dragons": Case(
@@ -240,14 +258,60 @@ GAME = {
         "changes Body and uses Weather, but no wind moves a dragon",
         "check_air_moves_nobody",
     ),
-    "a pasture in the sea": Case(
-        lambda c: c.set("Flock_Meadow", pastureEast=4090.0), "Flock_Meadow grazes 54 m beyond the edge of the map", "check_pastures"
+    "a region beyond the map": Case(
+        lambda c: c.edit(REGIONS, '"areaEast": 2600.0', '"areaEast": 3900.0'),
+        "Region_East goes 224 m beyond the edge of the map",
+        "check_regions",
     ),
-    "two flocks on one pasture": Case(
-        lambda c: c.set("Flock_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
+    "a region without room": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"roamMetres": 50.0', '"roamMetres": 400.0'),
+        "Region_Plateau is too small for sheep, which roam 400 m",
+        "check_regions",
     ),
-    "lambs without an ewe": Case(lambda c: c.set("Flock_Meadow", ewes=0), "has lambs, but no ewe", "check_pastures"),
-    "a herd of nobody": Case(lambda c: c.set("Flock_Clearing", deer=None), "has neither sheep nor deer", "check_pastures"),
+    "a creature twice in a region": Case(
+        lambda c: c.edit(REGIONS, '"dragon:Creature_Deer", "density": 0.05', '"dragon:Creature_Sheep", "density": 0.05'),
+        "has sheep twice",
+        "check_regions",
+    ),
+    "a herd of nobody": Case(
+        lambda c: c.edit("ontology/data/creatures/deer.jsonld", '"fewestTogether": 4', '"fewestTogether": 0'),
+        "Creature_Deer can have herds without animals",
+        "check_regions",
+    ),
+    "young ones without a female": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"fewestTogether": 6', '"fewestTogether": 0'),
+        "has young ones, but not always a female that they could stay with",
+        "check_regions",
+    ),
+    "a herd upside down": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"mostTogether": 12', '"mostTogether": 2'),
+        "no larger than the largest one",
+        "HerdSizeRule",
+    ),
+    "a habitat that is nowhere": Case(
+        lambda c: c.set("Habitat_OpenGrass", leastTrees=0.5), "There has to be ground between the least and the most", "HabitatRule"
+    ),
+    "a habitat that is nowhere, next to what counts otherwise": Case(
+        lambda c: c.set("Habitat_WoodEdge", gentlestSlope=40.0, steepestSlope=None),
+        "has no ground between gentlestSlope 40",
+        "check_regions",
+    ),
+    "a creature that is gone": Case(
+        lambda c: c.append("ontology/creature-numbers.txt", "7 Creature_Cow"), "Creature_Cow is gone", "check_creature_numbers"
+    ),
+    "two creatures of one name": Case(
+        lambda c: c.set("Creature_Deer", creatureName="sheep"), "has the same creatureName as Creature_Sheep", "check_creatures"
+    ),
+    "two creatures in one file": Case(
+        lambda c: c.twin("Creature_Deer", "Creature_Elk", creatureName="elk"),
+        "a file of its own, data/creatures/elk.jsonld",
+        "check_creatures",
+    ),
+    "a form twice": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"form": "Female"', '"form": "Male"'),
+        "has the form Male twice",
+        "check_creatures",
+    ),
     "a system that favours the player": Case(
         lambda c: (c.set("System_Live", onlyWith=["dragon:Pilot"]), c.edit(STATE, USED_BESIDES, "")),
         "onlyWith Pilot, but dragons are all alike to a system",
@@ -360,14 +424,16 @@ GAME = {
     "a worse crash that is over sooner": Case(
         lambda c: c.set("TheCrashing", limpShortest=5.0), "A worse crash is not over sooner", "WorseCrashRule"
     ),
-    "trout that fear whoever is still": Case(
-        lambda c: c.set("TheTroutLife", fishStill=30.0), "come closer than one that moves", "TroutStillRule"
+    "fish that fear whoever is still": Case(
+        lambda c: c.set("Swimming_ShyShoal", fishStill=30.0), "come closer than one that moves", "FishStillRule"
     ),
-    "a shoal upside down": Case(
-        lambda c: c.edit("ontology/data/trout.jsonld", '"shortest": 0.34', '"shortest": 0.9'),
-        "no longer than the largest",
-        "ShoalLengthRule",
+    "fish upside down": Case(lambda c: c.set("Fish_Trout", shortest=0.9), "no longer than the largest", "FishLengthRule"),
+    "water that is nowhere": Case(
+        lambda c: c.set("FishWater_ClearWater", shallowestWater=9.0),
+        "has no water between shallowestWater 9 and deepestWater 8",
+        "check_regions",
     ),
+    "a region where nobody lives": Case(lambda c: c.set("Region_Lake", regionShoals=None), "has nobody who lives there", "check_regions"),
     "a key that does two things": Case(
         lambda c: c.set("KeyBinding_Use", keys=["KeyW"]), "KeyBinding_Ahead both use KeyW, in the same situation", "check_keys"
     ),
@@ -387,11 +453,7 @@ GAME = {
         "must have `mod developer` behind",
         "check_testing_stays_out",
     ),
-    "a symbol that is gone before it fades": Case(lambda c: c.set("TheFlockMark", markFades=200.0), "A symbol fades before it is gone"),
-    "kinds out of order": Case(
-        lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
-        "there must be one SheepKind for each of Ram, Ewe, Lamb",
-    ),
+    "a symbol that is gone before it fades": Case(lambda c: c.set("TheHerdMark", markFades=200.0), "A symbol fades before it is gone"),
     "a system that knows its targets": Case(
         lambda c: c.set("System_Live", uses=["dragon:Diet", "dragon:BalanceTarget"]),
         "uses BalanceTarget, which is not a definition that the simulation gets",
@@ -456,6 +518,14 @@ CODE = {
         lambda c: c.append(LIVE, "#[cfg(test)]\nmod early {\n    const FINE: f32 = 9.9;\n}\nconst LOOSE: f32 = 8.8;"),
         "has the number 8.8",
         "check_loose_numbers",
+    ),
+    "code that names a creature": Case(
+        lambda c: c.append(LIVE, 'fn is_it(name: &str) -> bool {\n    name == "sheep"\n}'),
+        "names Creature_Sheep",
+        "check_no_creature_by_name",
+    ),
+    "a type that is called like a creature": Case(
+        lambda c: c.append("crates/rig/src/hoofed.rs", "struct DeerRig;"), "names Creature_Deer", "check_no_creature_by_name"
     ),
     "a system that could reach another": Case(
         lambda c: c.edit(LIVE, "use bevy_ecs::prelude::*;", "use bevy_ecs::prelude::*;\nuse super::*;"),
@@ -535,7 +605,7 @@ def test_saves_in_another_order_need_a_new_version_too(copy: Copy) -> None:
     assert any("the same in another order" in problem for problem in copy.problems())
 
 
-@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt"])
+@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt", "creature-numbers.txt"])
 def test_what_the_last_build_left_has_to_be_there(copy: Copy, name: str) -> None:
     (copy.root / "ontology" / name).unlink()
     assert any(f"{name} is missing" in problem for problem in copy.problems())

@@ -8,7 +8,7 @@ What there can be, from `schema` and `shapes`:
 
 What there is, from `data`:
 
-- `o.all("Flock")` lists the entries of a class in the order of their files, and `o.entry("Flock_Meadow")` is one of them.
+- `o.all("Region")` lists the entries of a class in the order of their files, and `o.entry("Region_Meadow")` is one of them.
 - An `Entry` is read like a dictionary: `entry["roamMetres"]`. A reference is the other's name, a part another `Entry`, a list
   a tuple, and a table a dictionary by choice. What was left out gives its default, `()` for a list, and otherwise None.
 
@@ -49,7 +49,7 @@ def name_of(node: Node) -> str:
 
 
 def label_of(node: Node) -> str:
-    """Where something is written, from the IRI of an entry or a part: Flock_A/likes/0002 is Flock_A.likes[2]."""
+    """Where something is written, from the IRI of an entry or a part: Region_A/likes/0002 is Region_A.likes[2]."""
     return re.sub(r"/(\d+)", lambda index: f"[{int(index[1])}]", name_of(node)).replace("/", ".")
 
 
@@ -154,6 +154,7 @@ class Field:
     transient: bool
     renamed: str | None
     for_the_build: bool  # checks use it, and the game doesn't get it
+    as_number: bool  # a reference that the game gets as the place in the list
 
     @property
     def many(self) -> bool:
@@ -407,6 +408,7 @@ class Ontology:
             transient=self._marked(prop, D.transient),
             renamed=self._said(prop, D.rustName),
             for_the_build=self._marked(prop, D.onlyForTheBuild),
+            as_number=self._marked(prop, D.asNumber),
         )
 
     def _kind(self, held: Node | None, choices: tuple[str, ...]) -> str:
@@ -675,4 +677,25 @@ def load(root: Path) -> Ontology:
             o.entries[entry.name] = entry
             o.files[entry.name] = reader.file
         o.load_problems += reader.problems
+    in_order_of_their_numbers(o)
     return o
+
+
+CREATURE_NUMBERS = "ontology/creature-numbers.txt"
+# What a creature can be. The numbers of each begin at 0.
+ANIMALS = ("Creature", "Fish")
+
+
+def numbered_before(o: Ontology) -> list[str]:
+    """The names of the creatures in the order of their numbers, as the last build left them."""
+    path = o.root / CREATURE_NUMBERS
+    return [line.partition(" ")[2] for line in text_of(path).splitlines()] if path.is_file() else []
+
+
+def in_order_of_their_numbers(o: Ontology) -> None:
+    """Each creature has a file of its own, and new ones come after those that have a number already, whatever they are called."""
+    before = {name: number for number, name in enumerate(numbered_before(o))}
+    for sort in ANIMALS:
+        for entry in sorted(o.all(sort), key=lambda entry: (before.get(entry.name, len(before)), entry.name)):
+            del o.entries[entry.name]
+            o.entries[entry.name] = entry
