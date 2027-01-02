@@ -122,6 +122,16 @@ impl<'a> Others<'a> {
     }
 }
 
+/// Those of them that anything in a box can hit that is so wide.
+pub(crate) fn close<'a>(near: &[&'a Target], [low, high]: [DVec3; 2], wide: f32) -> impl Iterator<Item = &'a Target> {
+    near.iter().copied().filter(move |target| {
+        // Seen from a dragon, the box goes the way back that the dragon went in this tick, see [`hits`].
+        let moves = Vec3A::from(target.velocity) * TICK as f32;
+        let way = [target.seen(low) + moves.min(Vec3A::ZERO), target.seen(high) + moves.max(Vec3A::ZERO)];
+        target.hide.near(way, wide + 0.01) // fixed: numbers are rounded
+    })
+}
+
 /// A drop that clings to somebody goes where that one goes. False once there is nothing left to cling to.
 pub(crate) fn carried(drop: &mut Drop, near: &[&Target]) -> bool {
     let Met::Clings { to, piece, at } = drop.met else { return true };

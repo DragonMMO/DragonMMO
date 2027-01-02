@@ -29,9 +29,14 @@ impl<'a> Here<'a> {
         island::height_and_rise(self, x, z).0
     }
 
+    /// See [`Island::height_and_rise`].
+    pub fn height_and_rise(&self, x: f64, z: f64) -> (f32, [f32; 2]) {
+        island::height_and_rise(self, x, z)
+    }
+
     /// See [`Island::normal`].
     pub fn normal(&self, x: f64, z: f64) -> Vec3 {
-        island::upright(island::height_and_rise(self, x, z).1)
+        island::upright(self.height_and_rise(x, z).1)
     }
 
     /// See [`Island::water`].
@@ -42,7 +47,12 @@ impl<'a> Here<'a> {
     /// See [`Island::height_and_water`].
     pub fn height_and_water(&self, x: f64, z: f64) -> (f32, Option<f32>) {
         let height = self.height(x, z);
-        (height, island::covers(island::level(self, x, z), || height))
+        (height, self.water_above(x, z, height))
+    }
+
+    /// See [`Island::water`], for whoever knows the height there.
+    pub fn water_above(&self, x: f64, z: f64, height: f32) -> Option<f32> {
+        island::covers(island::level(self, x, z), || height)
     }
 
     /// See [`Island::floor`].

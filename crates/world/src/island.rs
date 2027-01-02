@@ -211,6 +211,12 @@ impl Island {
         self.info.crags[..count].iter().zip(&self.crag_bounds).filter(move |(_, bounds)| over(bounds))
     }
 
+    /// Whether the bounds of any crag reach over or under a box.
+    pub fn has_crags(&self, [low, high]: [DVec3; 2]) -> bool {
+        let over = |[from, to]: &[DVec3; 2]| high.x >= from.x && high.z >= from.z && low.x <= to.x && low.z <= to.z;
+        over(&self.all_crags) && self.crag_bounds.iter().any(over)
+    }
+
     /// Whether a point is in the air of the cave.
     pub fn in_cave(&self, p: DVec3) -> bool {
         let cave = &self.info.cave;
@@ -298,7 +304,7 @@ fn between(tiles: &impl Sees, x: f64, z: f64, h: impl Fn(&Tile, usize) -> f32) -
 }
 
 /// The normal of land that rises so many metres per metre east and south.
-pub(crate) fn upright([east, south]: [f32; 2]) -> Vec3 {
+pub fn upright([east, south]: [f32; 2]) -> Vec3 {
     Vec3::new(-east, 1.0, -south).normalize()
 }
 

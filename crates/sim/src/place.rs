@@ -3,8 +3,8 @@
 use dragon_core::glam::{DVec3, Vec3};
 use flight::{Around, Floor};
 use world::here::Here;
-use world::island::Island;
-use world::trunks::{About, Trunks};
+use world::island::{Island, upright};
+use world::trunks::{Nearby, Trunks};
 
 pub struct Place<'a> {
     pub island: &'a Island,
@@ -21,14 +21,36 @@ impl<'a> Place<'a> {
     }
 }
 
+/// What is below a point.
+#[derive(Clone, Copy, Debug)]
+pub struct Below {
+    /// The height of the floor, and the level of the water.
+    pub floor: f64,
+    pub water: Option<f64>,
+    /// How the floor rises, if it is the bare ground.
+    rise: Option<[f32; 2]>,
+}
+
 impl Place<'_> {
-    /// The height of the floor and the level of the water at a point.
-    pub fn floor_and_water(&self, p: DVec3) -> (f64, Option<f64>) {
+    pub fn below(&self, p: DVec3) -> Below {
         if self.caved || self.island.in_cave(p) {
-            return (self.here.floor(p), self.water(p));
+            return Below { floor: self.here.floor(p), water: self.water(p), rise: None };
         }
-        let (height, water) = self.here.height_and_water(p.x, p.z);
-        (self.island.floor_above(p, height), water.map(f64::from))
+        let (floor, height, rise) = self.ground(p);
+        Below { floor, water: self.here.water_above(p.x, p.z, height).map(f64::from), rise }
+    }
+
+    /// The way up from the floor below a point.
+    pub fn up(&self, p: DVec3, below: &Below) -> Vec3 {
+        below.rise.map_or_else(|| self.floor(p).up, upright)
+    }
+
+    /// The floor outside of the cave, the ground without rocks, and how that rises if no rock is in the way.
+    // fixed: a centimetre that rounding never makes
+    fn ground(&self, p: DVec3) -> (f64, f32, Option<[f32; 2]>) {
+        let (height, rise) = self.here.height_and_rise(p.x, p.z);
+        let floor = self.island.floor_above(p, height);
+        (floor, height, (floor <= f64::from(height) + 0.01).then_some(rise))
     }
 
     /// Somewhere in the air of the cave, if a point lies in the rock around it.
@@ -54,17 +76,20 @@ impl Around for Place<'_> {
     // fixed: how finely it looks at the ground
     fn floor(&self, p: DVec3) -> Floor {
         let q = self.inside(p);
-        let height = self.here.floor(q);
-        // The slope of the ground, or level where a cave or a rock is in the way.
-        let bare = height <= f64::from(self.here.height(q.x, q.z)) + 0.01 && !self.island.in_cave(q);
-        let up = if bare {
-            self.here.normal(q.x, q.z)
+        let height = if self.island.in_cave(q) {
+            self.here.floor(q)
         } else {
-            let step = 0.35;
-            let at = |x: f64, z: f64| self.here.floor(self.inside(DVec3::new(q.x + x, height + 0.6, q.z + z)));
-            let (east, south) = ((at(step, 0.0) - height) / step, (at(0.0, step) - height) / step);
-            Vec3::new(-east.clamp(-0.8, 0.8) as f32, 1.0, -south.clamp(-0.8, 0.8) as f32).normalize()
+            let (floor, _, rise) = self.ground(q);
+            if let Some(rise) = rise {
+                return Floor { height: floor, up: upright(rise) };
+            }
+            floor
         };
+        // The slope around it, where a cave or a rock is in the way.
+        let step = 0.35;
+        let at = |x: f64, z: f64| self.here.floor(self.inside(DVec3::new(q.x + x, height + 0.6, q.z + z)));
+        let (east, south) = ((at(step, 0.0) - height) / step, (at(0.0, step) - height) / step);
+        let up = Vec3::new(-east.clamp(-0.8, 0.8) as f32, 1.0, -south.clamp(-0.8, 0.8) as f32).normalize();
         Floor { height, up }
     }
 
@@ -91,13 +116,9 @@ impl Around for Place<'_> {
 }
 
 impl Place<'_> {
-    // fixed: as much as a trunk leans and gets thicker on a small step
-    /// What could be so close to a point, or to those within a small step of it. This is quick.
-    pub fn about(&self, p: DVec3, close: f32) -> About {
-        if self.caved || self.island.crags_at(p.x, p.z).next().is_some() {
-            return About::Trunks;
-        }
-        self.trunks.about_here(&self.here, p, close + 0.1)
+    /// What could be within some metres of the points in a box. Nothing if that is a matter of crags or the cave.
+    pub fn nearby(&self, around: [DVec3; 2], close: f32) -> Option<Nearby> {
+        (!self.caved && !self.island.has_crags(around)).then(|| self.trunks.nearby(&self.here, around, close))
     }
 
     // fixed: metres from which on nothing asks about a wall

@@ -32,6 +32,25 @@ struct Trunk {
     height: f32,
 }
 
+impl Trunk {
+    /// Whether a point could be within some metres of it.
+    fn touches(&self, p: Vec3, close: f32) -> bool {
+        let up = p.y - self.at.y;
+        let off = Vec2::new(p.x - self.at.x, p.z - self.at.z) - self.lean * up;
+        up > -1.0 - close && up < self.height + close && off.length_squared() < (self.radius + close).powi(2)
+    }
+
+    /// The same for any point in a box. This says yes to a few more.
+    fn passes(&self, [low, high]: [Vec3; 2], close: f32) -> bool {
+        let ups = [low.y - self.at.y, high.y - self.at.y];
+        let middle = ups.map(|up| Vec2::new(self.at.x, self.at.z) + self.lean * up);
+        let wide = self.radius + close;
+        let (west, east) = (middle[0].min(middle[1]) - wide, middle[0].max(middle[1]) + wide);
+        let beside = west.x > high.x || west.y > high.z || east.x < low.x || east.y < low.z;
+        !beside && ups[1] > -1.0 - close && ups[0] < self.height + close
+    }
+}
+
 /// The leaves of a tree, as an egg around its trunk.
 #[derive(Clone, Copy, Debug)]
 pub struct Crown {
@@ -106,7 +125,7 @@ pub(crate) struct Grove {
     crowns: Sorted<Crown>,
 }
 
-/// What is around a point, see [`Trunks::about_here`].
+/// What is around a point, see [`Nearby::about`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum About {
     /// Nothing but air.
@@ -115,6 +134,29 @@ pub enum About {
     Ground,
     /// At least one trunk.
     Trunks,
+}
+
+/// What is close to the points in a box, for whoever asks about many of them. See [`Trunks::nearby`].
+#[derive(Debug)]
+pub struct Nearby {
+    /// How high the land, its water and its trees are at most.
+    top: f32,
+    trunks: Vec<Trunk>,
+}
+
+impl Nearby {
+    /// What could be within some metres of a point in that box, and not more metres than the box was asked for. This is
+    /// quick, and never says too little.
+    pub fn about(&self, p: DVec3, close: f32) -> About {
+        let p = p.as_vec3();
+        if p.y - close > self.top {
+            About::Air
+        } else if self.trunks.iter().any(|trunk| trunk.touches(p, close)) {
+            About::Trunks
+        } else {
+            About::Ground
+        }
+    }
 }
 
 /// What has to be known about a kind of tree at the usual size: whether it is one that stops whoever flies into it,
@@ -158,10 +200,10 @@ impl Grove {
         Self { tops, trunks, crowns: Sorted::new(at, crowns, |crown| crown.foot) }
     }
 
-    /// Whether anything in a part of a row of squares is higher than that.
+    /// How high anything in a part of a row of squares is.
     #[inline]
-    fn up_to(&self, z: usize, x: RangeInclusive<usize>, high: f32) -> bool {
-        self.tops[z * CELLS + x.start()..=z * CELLS + x.end()].iter().any(|top| high < *top)
+    fn top(&self, z: usize, x: RangeInclusive<usize>) -> f32 {
+        self.tops[z * CELLS + x.start()..=z * CELLS + x.end()].iter().copied().fold(f32::MIN, f32::max)
     }
 }
 
@@ -173,11 +215,11 @@ impl Trunks {
         Self { island: island.clone(), kinds: kinds.collect() }
     }
 
-    /// Goes through all rows of squares that are within some metres of a point, always in the same order.
+    /// Goes through all rows of squares that are within some metres of a box, always in the same order.
     #[inline]
-    fn rows(&self, tiles: &impl Sees, p: Vec3, reach: f32, mut each: impl FnMut(&Grove, usize, RangeInclusive<usize>)) {
-        let cells = |x: f32| (cell(x - reach), cell(x + reach));
-        let ((west, east), (north, south)) = (cells(p.x), cells(p.z));
+    fn rows(&self, tiles: &impl Sees, [low, high]: [Vec3; 2], reach: f32, mut each: impl FnMut(&Grove, usize, RangeInclusive<usize>)) {
+        let (west, north) = (cell(low.x - reach), cell(low.z - reach));
+        let (east, south) = (cell(high.x + reach), cell(high.z + reach));
         let side = CELLS as i32;
         let (first, last) = (west.div_euclid(side), east.div_euclid(side));
         for row in north.div_euclid(side)..=south.div_euclid(side) {
@@ -208,7 +250,7 @@ impl Trunks {
     /// All crowns around a point. Ask [`Crown::holds`] whether it is inside.
     pub fn crowns(&self, p: DVec3) -> Vec<Crown> {
         let mut all = Vec::new();
-        self.rows(&*self.island, p.as_vec3(), WIDE, |grove, z, x| all.extend_from_slice(grove.crowns.row(z, x)));
+        self.rows(&*self.island, [p.as_vec3(); 2], WIDE, |grove, z, x| all.extend_from_slice(grove.crowns.row(z, x)));
         all
     }
 
@@ -221,12 +263,12 @@ impl Trunks {
     pub fn over_here(&self, here: &Here, p: DVec3) -> Vec<Crown> {
         let mut all = Vec::new();
         let p = p.as_vec3();
-        self.rows(here, p, WIDE, |grove, z, x| all.extend(grove.crowns.row(z, x).iter().filter(|crown| crown.holds(p))));
+        self.rows(here, [p; 2], WIDE, |grove, z, x| all.extend(grove.crowns.row(z, x).iter().filter(|crown| crown.holds(p))));
         all
     }
 
     fn around(&self, p: Vec3, reach: f32, mut each: impl FnMut(&Trunk)) {
-        self.rows(&*self.island, p, reach, |grove, z, x| grove.trunks.row(z, x).iter().for_each(&mut each));
+        self.rows(&*self.island, [p; 2], reach, |grove, z, x| grove.trunks.row(z, x).iter().for_each(&mut each));
     }
 
     /// How surrounded a point is by trees, from zero in open country to one in a thick wood.
@@ -259,22 +301,19 @@ impl Trunks {
         self.near_here(&Here::new(&self.island), p, NEAR)
     }
 
-    /// What could be within some metres of a point, apart from crags and caves. This is quick, and never says too little.
-    pub fn about_here(&self, here: &Here, p: DVec3, close: f32) -> About {
-        let p = p.as_vec3();
-        let mut about = if p.y > close { About::Air } else { About::Ground };
-        self.rows(here, p, close + THICK + LEANS, |grove, z, x| {
-            if about == About::Trunks || !grove.up_to(z, x.clone(), p.y - close) {
-                return;
+    /// What could be within some metres of the points in a box, apart from crags and caves.
+    pub fn nearby(&self, here: &Here, around: [DVec3; 2], close: f32) -> Nearby {
+        let around = around.map(|corner| corner.as_vec3());
+        // The sea is everywhere.
+        let mut near = Nearby { top: 0.0, trunks: Vec::new() };
+        self.rows(here, around, close + THICK + LEANS, |grove, z, x| {
+            let top = grove.top(z, x.clone());
+            near.top = near.top.max(top);
+            if around[0].y - close < top {
+                near.trunks.extend(grove.trunks.row(z, x).iter().filter(|trunk| trunk.passes(around, close)));
             }
-            let touches = grove.trunks.row(z, x).iter().any(|trunk| {
-                let up = p.y - trunk.at.y;
-                let off = Vec2::new(p.x - trunk.at.x, p.z - trunk.at.z) - trunk.lean * up;
-                up > -1.0 - close && up < trunk.height + close && off.length_squared() < (trunk.radius + close).powi(2)
-            });
-            about = if touches { About::Trunks } else { About::Ground };
         });
-        about
+        near
     }
 
     /// The same as [`Self::near`] for whoever asks about many points, and only needs to know of trunks that are closer than
@@ -302,9 +341,9 @@ impl Trunks {
                 nearest = Some((far, Vec3::new(out.x, 0.0, out.y)));
             }
         };
-        self.rows(here, p, squares, |grove, z, x| {
+        self.rows(here, [p; 2], squares, |grove, z, x| {
             // Over the trees there is nothing.
-            if grove.up_to(z, x.clone(), p.y) {
+            if p.y < grove.top(z, x.clone()) {
                 grove.trunks.row(z, x).iter().for_each(&mut each);
             }
         });

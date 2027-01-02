@@ -38,6 +38,7 @@ fn it_answers_the_same_as_the_island() {
             let (x, z) = (p.x, p.z);
             let p = p + DVec3::Y * f64::from(island.height(x, z));
             assert_eq!(here.height(x, z), island.height(x, z));
+            assert_eq!(here.height_and_rise(x, z), island.height_and_rise(x, z));
             assert_eq!(here.normal(x, z), island.normal(x, z));
             assert_eq!(here.water(x, z), island.water(x, z));
             assert_eq!(here.height_and_water(x, z), island.height_and_water(x, z));
@@ -52,11 +53,19 @@ fn it_never_misses_a_trunk_or_the_ground() {
     let (mut air, mut near) = (0, 0);
     for way in ways() {
         let here = Here::new(&island);
-        for p in way {
-            let ground = f64::from(island.height(p.x, p.z));
-            let p = p + DVec3::Y * ground.max(0.0);
-            let close = 1.5;
-            let about = trunks.about_here(&here, p, close);
+        let ground = |p: DVec3| f64::from(island.height(p.x, p.z));
+        let close = 1.5;
+        let way: Vec<_> = way.into_iter().map(|p| p + DVec3::Y * ground(p).max(0.0)).collect();
+        // Some ask for a whole part of the way at once.
+        let parts = way.chunks(12).flat_map(|part| {
+            let box_of = |part: &[DVec3]| part.iter().fold([part[0]; 2], |[low, high], p| [low.min(*p), high.max(*p)]);
+            let whole = Arc::new(trunks.nearby(&here, box_of(part), close));
+            let alone = part.iter().map(|p| (*p, Arc::new(trunks.nearby(&here, [*p; 2], close))));
+            alone.chain(part.iter().map(|p| (*p, whole.clone()))).collect::<Vec<_>>()
+        });
+        for (p, nearby) in parts {
+            let ground = ground(p);
+            let about = nearby.about(p, close);
             let (trunk, whole): (_, Option<(f32, Vec3)>) = (trunks.near_here(&here, p, close), trunks.near(p));
             // Only what is farther away than that may be missing.
             assert_eq!(trunk, whole.filter(|(far, _)| *far < close), "at {p}");

@@ -11,15 +11,15 @@ use defs::FireBreath;
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, TICK, lerp};
 use flight::anatomy::{GRAVITY, MOUTH, ROOT, SKULL};
-use flight::{Anatomy, Around, Pose};
+use flight::{Anatomy, Pose};
 use protocol::Snapshot;
 use serde::{Deserialize, Serialize};
-use world::trunks::About;
+use world::trunks::{About, Nearby};
 
 use crate::Land;
 use crate::components::BreathReserve;
 use crate::place::Place;
-use crate::splash::{Contact, Met, Others, Target, around, carried, hits};
+use crate::splash::{Contact, Met, Others, Target, around, carried, close, hits};
 use crate::together::change_together;
 
 /// A drop of burning liquid.
@@ -88,6 +88,9 @@ fn luck(count: u32, which: u32) -> f32 {
     (x ^ x >> 16) as f32 / u32::MAX as f32 * 2.0 - 1.0
 }
 
+/// Drops that left the mouth one after the other are close together, so this many look at once who is in their way.
+const GROUP: usize = 16;
+
 // fixed: how thick the fire around a drop is
 /// How far around a drop somebody gets hit, in sizes. Around older ones there is more fire.
 fn room(age: f32) -> f32 {
@@ -109,21 +112,44 @@ impl Jet {
         // Twice in a tick, so half of it each time.
         let slides = (-fire.drop_slides / pace * dt).exp().sqrt();
         let near = others.near(&self.drops);
-        for (i, drop) in self.drops.iter_mut().enumerate() {
-            drop.age += dt / (fire.drop_burns_seconds * pace);
-            if drop.clings() {
-                if !carried(drop, &near) {
-                    drop.age = 1.0;
+        for (group, drops) in self.drops.chunks_mut(GROUP).enumerate() {
+            // Where each of them was, if it flies.
+            let mut from = [None; GROUP];
+            let (mut low, mut high, mut fastest) = (DVec3::MAX, DVec3::MIN, 0.0f32);
+            for (drop, from) in drops.iter_mut().zip(&mut from) {
+                drop.age += dt / (fire.drop_burns_seconds * pace);
+                if drop.clings() {
+                    if !carried(drop, &near) {
+                        drop.age = 1.0;
+                    }
+                    continue;
                 }
+                *from = Some(drop.at);
+                drop.velocity.y -= GRAVITY * dt;
+                drop.velocity *= slows;
+                let next = drop.at + (drop.velocity * dt).as_dvec3();
+                (low, high) = (low.min(drop.at).min(next), high.max(drop.at).max(next));
+                fastest = fastest.max(drop.velocity.length_squared());
+            }
+            if from.iter().all(Option::is_none) {
                 continue;
             }
-            let from = drop.at;
-            drop.velocity.y -= GRAVITY * dt;
-            drop.velocity *= slows;
-            drop.fly(&place, fire.drop_size * anatomy.size, slides, dt);
-            if !near.is_empty() {
-                let lucky = 0.5 + 0.5 * luck(self.count.wrapping_add(i as u32), 1);
-                self.hits.extend(hits(drop, from, &near, room(drop.age) * anatomy.size, lucky));
+            let size = fire.drop_size * anatomy.size;
+            let around = place.nearby([low, high], size + reach(fastest.sqrt(), dt));
+            for (drop, _) in drops.iter_mut().zip(from).filter(|(_, from)| from.is_some()) {
+                drop.fly(&place, around.as_ref(), size, slides, dt);
+                (low, high) = (low.min(drop.at), high.max(drop.at));
+            }
+            // Few of them have anybody in their way.
+            let oldest = drops.iter().map(|drop| drop.age).fold(0.0, f32::max);
+            let close: Vec<&Target> = close(&near, [low, high], room(oldest) * anatomy.size).collect();
+            if close.is_empty() {
+                continue;
+            }
+            for (i, (drop, from)) in drops.iter_mut().zip(from).enumerate() {
+                let Some(from) = from else { continue };
+                let lucky = 0.5 + 0.5 * luck(self.count.wrapping_add((group * GROUP + i) as u32), 1);
+                self.hits.extend(hits(drop, from, &close, room(drop.age) * anatomy.size, lucky));
             }
         }
         self.drops.retain(|drop| drop.age < 1.0);
@@ -147,13 +173,22 @@ impl Jet {
     }
 }
 
+// fixed: as much as a trunk leans and gets thicker on so small a step
+/// How far around the middle of its way a drop needs to know of trunks, for its speed.
+fn reach(fast: f32, dt: f32) -> f32 {
+    0.5 * fast * dt + 0.1
+}
+
 impl Drop {
     /// Moves it, and keeps it out of everything solid. `room` is how far it stays away, and `slides` the
-    /// share of its speed that it keeps while it touches something.
-    fn fly(&mut self, place: &Place, room: f32, slides: f32, dt: f32) {
-        // Half a step at a time, or it would fly through thin trunks. Most drops have none near both places.
+    /// share of its speed that it keeps while it touches something. `around` is what is near its way, if that is known.
+    fn fly(&mut self, place: &Place, around: Option<&Nearby>, room: f32, slides: f32, dt: f32) {
+        // Half a step at a time, or it would fly through thin trunks. Most drops have none near both places, or near the one
+        // where they slide to from the ground.
         let half = self.velocity * dt * 0.5;
-        let mut about = place.about(self.at + half.as_dvec3() * 1.5, room + 0.5 * half.length()); // fixed: the middle between both places
+        let middle = self.at + half.as_dvec3() * 1.5; // fixed: the middle between both places
+        let wide = half.length();
+        let mut about = around.map_or(About::Trunks, |around| around.about(middle, room + reach(self.velocity.length(), dt)));
         if about == About::Air {
             self.at += half.as_dvec3();
             self.at += half.as_dvec3();
@@ -167,14 +202,17 @@ impl Drop {
             {
                 self.touch((out * (room - far)).as_dvec3(), out, slides);
             }
-            let (floor, water) = place.floor_and_water(self.at);
-            let water = water.unwrap_or(f64::MIN);
-            let floor = floor.max(water) + f64::from(room);
+            let below = place.below(self.at);
+            let water = below.water.unwrap_or(f64::MIN);
+            let floor = below.floor.max(water) + f64::from(room);
             if self.at.y < floor {
-                let up = if water + f64::from(room) >= floor { Vec3::Y } else { place.floor(self.at).up };
+                let up = if water + f64::from(room) >= floor { Vec3::Y } else { place.up(self.at, &below) };
                 self.touch(DVec3::Y * (floor - self.at.y), up, slides);
                 // It goes somewhere else from here.
-                about = About::Trunks;
+                let next = self.at + (self.velocity * dt * 0.5).as_dvec3();
+                if next.distance_squared(middle) > f64::from(wide * wide) {
+                    about = About::Trunks;
+                }
             }
         }
     }
@@ -303,6 +341,45 @@ mod tests {
             Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
         };
         LAND.get_or_init(read).clone()
+    }
+
+    /// Most drops never ask for trunks, because all of a group know that none is near. They still have to hit each one.
+    #[test]
+    fn drops_that_know_what_is_near_fly_as_those_that_always_look() {
+        let land = land();
+        let (size, slides, dt) = (0.1, 0.9, TICK as f32);
+        let (mut trunks, mut ground) = (0, 0);
+        for (i, place) in land.island.info.places.iter().cycle().take(600).enumerate() {
+            let some = |which: u32| luck(i as u32, which);
+            let off = Vec3::new(some(0), 0.0, some(1)) * 150.0;
+            let at = (Vec3::from(place.at) + off).as_dvec3();
+            let at = at.with_y(land.island.floor(at + DVec3::Y * 900.0).max(0.0) + 2.0 + 2.0 * f64::from(some(2)));
+            let place = Place::new(&land.island, &land.trunks, at);
+            let way = Vec3::new(some(3), 0.3 * luck(i as u32 + 7000, 0), luck(i as u32 + 7000, 1)) * 30.0;
+            let drop = |k: u32| {
+                let velocity = way + Vec3::new(luck(k, 0), luck(k, 1), luck(k, 2)) * 3.0;
+                Drop { at, velocity, age: 0.0, met: Met::Nobody }
+            };
+            let mut drops: Vec<Drop> = (0..GROUP as u32).map(drop).collect();
+            for _ in 0..60 {
+                drops.iter_mut().for_each(|drop| drop.velocity.y -= GRAVITY * dt);
+                let ways = || drops.iter().flat_map(|drop| [drop.at, drop.at + (drop.velocity * dt).as_dvec3()]);
+                let around = ways().fold([drops[0].at; 2], |[low, high], p| [low.min(p), high.max(p)]);
+                let fastest = drops.iter().map(|drop| drop.velocity.length()).fold(0.0, f32::max);
+                let near = place.nearby(around, size + reach(fastest, dt));
+                for drop in &mut drops {
+                    let (mut looks, free) = (*drop, drop.at + (drop.velocity * dt).as_dvec3());
+                    looks.fly(&place, None, size, slides, dt);
+                    drop.fly(&place, near.as_ref(), size, slides, dt);
+                    assert_eq!(*drop, looks, "near {at}");
+                    if near.is_some() && drop.at.distance(free) > 1e-6 {
+                        let low = drop.at.y < place.below(drop.at).floor + 0.3;
+                        *if low { &mut ground } else { &mut trunks } += 1;
+                    }
+                }
+            }
+        }
+        assert!(ground > 50_000 && trunks > 20, "{ground} on the ground and {trunks} at a trunk say too little");
     }
 
     const ME: PlayerId = PlayerId(1);
