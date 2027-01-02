@@ -103,11 +103,11 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 
 | Milliseconds | All fly | All breathe | The forest burns | All fight in fire |
 |---|---|---|---|---|
-| **Processor, whole frame** | 3.2 and 3.8 | 6.7 and 7.8 | 5.6 and 7.0 | 8.4 and 9.3 |
-| Simulation tick (budget: 4) | 1.0 and 1.2 | 2.2 and 2.5 | 1.5 and 2.1 | 3.0 and 3.4 |
-| Drops of all breaths, made again by the client | 0 | 0.7 and 0.9 | 0.3 and 0.6 | 1.0 and 1.2 |
-| Preparing the picture (budget: 4) | 0.5 and 0.8 | 1.5 and 1.9 | 1.6 and 2.0 | 1.7 and 1.9 |
-| Sending it to the card, on a thread beside all that | 0.4 and 0.6 | 1.1 and 1.6 | 0.9 and 1.4 | 1.0 and 1.5 |
+| **Processor, whole frame** | 2.6 and 3.0 | 5.2 and 6.0 | 4.4 and 5.7 | 6.2 and 7.1 |
+| Simulation tick (budget: 4) | 1.0 and 1.2 | 2.0 and 2.4 | 1.4 and 1.9 | 2.5 and 3.0 |
+| Drops of all breaths, made again by the client | 0 | 0.6 and 0.8 | 0.3 and 0.6 | 0.6 and 0.8 |
+| Preparing the picture (budget: 4) | 0.4 and 0.6 | 0.9 and 1.3 | 1.1 and 1.5 | 1.1 and 1.4 |
+| Sending it to the card, on a thread beside all that | 0.4 and 0.6 | 0.8 and 1.1 | 0.8 and 1.1 | 0.8 and 1.1 |
 | **Card, whole frame, High** | 2.4 and 2.7 | 4.4 and 5.8 | 5.4 and 6.4 | 4.5 and 5.3 |
 | Card, Medium | 1.8 and 2.0 | 3.2 and 4.1 | 3.9 and 4.6 | 3.4 and 3.8 |
 | Card, Low | 1.3 and 1.4 | 2.4 and 3.0 | 2.7 and 3.1 | 2.6 and 2.9 |
@@ -118,22 +118,22 @@ So a full server holds 60 frames per second on this computer, with time to spare
 
 | 7 at once | Frames per second | Frames in time | Usual scale |
 |---|---|---|---|
-| High, all fly | 60.0 | 100% | 0.72 to 1.00 |
+| High, all fly | 60.0 | 100% | 0.70 to 1.00 |
 | High, all breathe | 60.0 | 100% | 0.36 to 0.70 |
 | High, the forest burns | 60.0 | 100% | 0.36 to 0.52 |
 | High, all fight | 60.0 | 100% | 1.00 |
-| High, all fight in fire | 60.0 | 100% | 0.36 to 0.48 |
+| High, all fight in fire | 60.0 | 100% | 0.36 to 0.54 |
 | High, all throw fireballs | 60.0 | 100% | 0.36 to 0.64 |
 | Medium, the same without fireballs | 60.0 | 100% | 0.36 to 0.75 |
 | Low, the same without fireballs | 60.0 | 100% | 0.30 to 0.60 |
 
 A picture is in time if it is done two frames after its tick began: one to prepare it, and one to draw it while the next one is prepared.
 
-**The price is sharpness:** while everything burns, High and Medium draw 0.36 to 0.52 of the pixels along each side, and Low 0.30 to 0.44. With five copies instead of seven it is 0.36 to 0.86 on High.
+**The price is sharpness:** while everything burns, High and Medium draw 0.36 to 0.54 of the pixels along each side, and Low 0.30 to 0.44. With five copies instead of seven it is 0.36 to 0.86 on High.
 
 **To test another computer**, run `cargo run --release -p client --example crowd -- 128 high together=1` on it, with and without `brawl`. It draws fewer pixels when it has to, as the game does, and says how many frames per second it reached.
 
-**Few cores are enough, but they have to be fast.** With four or two cores for each copy, High still holds 60 in flight and in the fight. With a single core, the fight in fire falls to 56 to 60 frames per second. Much of the work comes one after the other, so a slower core costs more than a missing one. When the copies share their caches, each one's processor needs almost twice as long for a frame, and the same fight only reaches 57 to 60. That is about where slow processors stop to hold 60.
+**Few cores are enough, but they have to be fast.** With four, two or even one core for each copy, High still holds 60 in flight and in the fight. Only in the fight in fire, single copies with one core fall to 59.7. When the copies share their caches, each one's processor needs almost twice as long for a frame, and they hold 60 too, apart from one copy that had 59.8 for a while. Much of the work comes one after the other, so a slower core costs more than a missing one. If each of six cores were half as fast as here, the fight in fire would take 12.4 of the 16.7 ms. That is calculated, and no older processor was tried.
 
 `slower=7.6` needs only one copy: it divides the budget by 7.6 and multiplies the times. That says what each part would cost on such a card, in milliseconds, and 16.7 are 60 frames per second:
 
@@ -149,7 +149,7 @@ At most 8 of 840 frames come late in a fight. Some runs count up to 50, in stret
 - **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
 - **Dragons have five levels of detail**, from 114,500 triangles to 2,000. All of them have wings, head and horns, and the light on them is nearly the same, so they change soon. Shadow maps use simpler ones still, because only the outline counts there. See `simpler.rs`, which makes them.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
-- **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
+- **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn. Trees, fire and the rest of a picture are prepared at the same time. Sixteen drops of a breath look at the land and its trees together, because they are close to each other.
 - **A snapshot has 95 kB**, and 108 kB in the fight. Sent whole 60 times a second, that is 46 Mbit/s for each player and 6 Gbit/s for the server.
 
 ## How it works

@@ -23,7 +23,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 
 | Need | Waits for |
 |---|---|
-| **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.52 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
+| **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.54 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
