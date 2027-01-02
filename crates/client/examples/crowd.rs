@@ -11,7 +11,8 @@
 //! they only fly, and most of them join the others on the way, first one by one and then many at once. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and says how long it would take.
 //! `together=7` runs it so many times at once instead, each at 60 frames per second, so each one really has only a seventh
 //! of the card. `together=1` says whether this computer keeps up. With `processors=12`, each has only so many of those that
-//! the system counts, which are two for each core of most processors. Without words, 1, 64 and 128 dragons fly on High.
+//! the system counts, which are two for each core of most processors. `hour=22` makes it night, and `size=2560x1440` draws a
+//! larger picture than 1920x1080. Without words, 1, 64 and 128 dragons fly on High.
 //! Each run takes half a minute. Let nothing else run meanwhile.
 //!
 //! `window` measures nothing, but shows them in a window to look at, 128 if there is no number.
@@ -370,6 +371,9 @@ struct Show<'a> {
     folder: Option<&'a Path>,
     /// As if the card took so many times longer.
     slower: Option<f32>,
+    /// The time of day, if not that of a new world.
+    hour: Option<f32>,
+    size: [u32; 2],
 }
 
 /// The game with the eye of the first player.
@@ -393,7 +397,8 @@ struct Shown {
 
 impl Stage {
     fn new(show: &Show) -> Result<Self, Box<dyn Error>> {
-        let game = Game::new(show.assets)?;
+        let mut game = Game::new(show.assets)?;
+        show.hour.into_iter().for_each(|hour| game.send(Command::SetHour(hour)));
         let eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
         Ok(Self { island: game.scene.island.clone(), game, eye })
     }
@@ -454,7 +459,7 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     let mut stage = Stage::new(show)?;
     // Without a window, the renderer never draws fewer pixels to save time, unless it has to hold a budget.
     let settings = Settings::from(show.quality);
-    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, settings.clone())?;
+    let mut renderer = Renderer::for_pictures(show.size, show.assets, &stage.game.scene, settings.clone())?;
     // Land comes as in the game, where no picture waits for it.
     renderer.wait_for_land(show.folder.is_some());
     if let Some(slower) = show.slower {
@@ -501,7 +506,8 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
         }
     }
     let view = if show.view == View::All { "seen from behind all" } else { "seen by the player at the back" };
-    println!("\n{} dragons, {:?} at 1920x1080 on {}, {view}", show.count, show.quality, renderer.card());
+    let [width, height] = show.size;
+    println!("\n{} dragons, {:?} at {width}x{height} on {}, {view}", show.count, show.quality, renderer.card());
     table.print("Processor, ms", show.scene);
     passes.print("Card, ms", show.scene);
     room.print("Room in the renderer", show.scene);
@@ -522,6 +528,7 @@ fn behind(island: &Island, tick: usize, count: usize) -> Camera {
 fn main() -> Result<(), Box<dyn Error>> {
     let (mut counts, mut qualities, mut folder, mut draws, mut shows) = (Vec::new(), Vec::new(), None, true, false);
     let (mut view, mut scene, mut slower) = (View::Player, Scene::Forest, None);
+    let (mut hour, mut size) = (None, [1920, 1080]);
     let (mut copies, mut copy, mut processors, mut passed_on) = (None, None, u32::MAX, Vec::new());
     for word in std::env::args().skip(1) {
         if !["low", "medium", "high"].contains(&word.as_str()) && !word.starts_with("together=") {
@@ -540,6 +547,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("slower", times)) => slower = Some(times.parse()?),
+                Some(("hour", at)) => hour = Some(at.parse()?),
+                Some(("size", wanted)) => {
+                    let (width, height) = wanted.split_once('x').ok_or("a size is two numbers, such as 2560x1440")?;
+                    size = [width.parse()?, height.parse()?];
+                }
                 Some(("together", times)) => copies = Some(times.parse()?),
                 Some(("processors", most)) => processors = most.parse()?,
                 // Only `together` starts these.
@@ -567,7 +579,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         qualities.push(Quality::High);
     }
     if let Some(copies) = copies {
-        return qualities.iter().try_for_each(|&quality| together::start(copies, &passed_on, quality, scene));
+        return qualities.iter().try_for_each(|&quality| together::start(copies, &passed_on, quality, scene, size));
     }
     if let Some(which) = copy {
         let (count, quality) = (counts[0], qualities[0]);
@@ -575,7 +587,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return together::one(
             &which,
             processors,
-            &Show { assets: Path::new("assets"), scene, count, quality, view, folder: None, slower: None },
+            &Show { assets: Path::new("assets"), scene, count, quality, view, folder: None, slower: None, hour, size },
             &sent,
         );
     }
@@ -585,7 +597,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("\n{}", said.about);
         said.table.print("Server", scene);
         for &quality in qualities.iter().filter(|_| draws) {
-            play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref(), slower }, &sent)?;
+            play(&Show { assets: Path::new("assets"), scene, count, quality, view, folder: folder.as_deref(), slower, hour, size }, &sent)?;
         }
     }
     Ok(())

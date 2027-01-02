@@ -21,7 +21,7 @@ const WARM: usize = 40;
 const LATEST: f64 = 2.0;
 
 /// Starts so many copies with these words, lets all of them begin at the same moment, and sums up what they say.
-pub fn start(copies: usize, words: &[String], quality: Quality, scene: Scene) -> Result<(), Box<dyn Error>> {
+pub fn start(copies: usize, words: &[String], quality: Quality, scene: Scene, [width, height]: [u32; 2]) -> Result<(), Box<dyn Error>> {
     let mut all = Vec::new();
     for copy in 0..copies {
         let mut child = Command::new(std::env::current_exe()?)
@@ -42,7 +42,7 @@ pub fn start(copies: usize, words: &[String], quality: Quality, scene: Scene) ->
     for (child, _) in &mut all {
         child.stdin.as_mut().ok_or("a copy that does not listen")?.write_all(b"begin\n")?;
     }
-    println!("\n{copies} times at once, {quality:?} at 1920x1080, each at 60 frames per second. Least and most of all copies");
+    println!("\n{copies} times at once, {quality:?} at {width}x{height}, each at 60 frames per second. Least and most of all copies");
     println!(
         "{:14}{:>16}{:>18}{:>16}{:>20}{:>9}{:>16}{:>8}",
         "", "frames/s", "done in time, %", "usual, ms", "slowest twentieth", "worst", "scale", "least"
@@ -129,7 +129,7 @@ pub fn one(which: &str, most: u32, show: &Show, sent: &[Vec<Order>]) -> Result<(
         stay_apart(copy.parse()?, copies, most)?;
     }
     let mut stage = Stage::new(show)?;
-    let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, show.quality.into())?;
+    let mut renderer = Renderer::for_pictures(show.size, show.assets, &stage.game.scene, show.quality.into())?;
     renderer.wait_for_land(false);
     // Pictures always have the full scale, and the game does not.
     renderer.change(show.quality.into());
