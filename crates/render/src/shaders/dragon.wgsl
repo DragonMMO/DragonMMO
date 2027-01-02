@@ -168,11 +168,11 @@ fn squeezed(uv: vec2f, own: f32, age: f32, wider: f32) -> vec2f {
 }
 
 fn blend(grown: texture_2d<f32>, young: texture_2d<f32>, uv: vec2f, age: f32, wider: f32) -> vec4f {
-    let old = textureSample(grown, fine_repeat, squeezed(uv, now.grown_pupil, age, wider));
+    let old = textureSampleBias(grown, fine_repeat, squeezed(uv, now.grown_pupil, age, wider), log2(finer()));
     // The next pixel may belong to an animal of another age, so this comes before the question.
     let at = squeezed(uv, now.young_pupil, age, wider);
-    let dx = dpdx(at);
-    let dy = dpdy(at);
+    let dx = dpdx(at) * finer();
+    let dy = dpdy(at) * finer();
     if age < 0.001 { return old; }
     return mix(old, textureSampleGrad(young, fine_repeat, at, dx, dy), age);
 }
@@ -325,9 +325,9 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     } else {
         let wider = select(1.0, coats[seen.coat].numbers[7].w, now.kind == 4u);
         let detail = blend(colors, young_colors, uv, young, wider);
-        let there = textureSample(places, fine_repeat, squeezed(uv, now.grown_pupil, young, wider));
-        let own_fields = textureSample(fields, fine_repeat, seen.uv);
-        let own_cells = textureSample(cells, fine_repeat, seen.uv);
+        let there = textureSampleBias(places, fine_repeat, squeezed(uv, now.grown_pupil, young, wider), log2(finer()));
+        let own_fields = textureSampleBias(fields, fine_repeat, seen.uv, log2(finer()));
+        let own_cells = textureSampleBias(cells, fine_repeat, seen.uv, log2(finer()));
         gloss = coats[seen.coat].numbers[6].w;
         var color: vec3f;
         switch now.kind {

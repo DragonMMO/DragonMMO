@@ -359,7 +359,7 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
     if m.color != NONE {
         // Where one kite is many leaves, the picture only gives the colour.
         let wide = select(1.0, 8.0, m.transmission > 0.0 && batches[seen.what.y].leaf.y > LONG * 1.8);
-        s.albedo *= textureSampleGrad(pictures[m.color], fine_repeat, uv, dx * wide, dy * wide).rgb;
+        s.albedo *= textureSampleGrad(pictures[m.color], fine_repeat, uv, dx * wide * finer(), dy * wide * finer()).rgb;
     }
     if m.transmission > 0.0 {
         // Leaves vary from tree to tree and from place to place.
@@ -423,11 +423,11 @@ fn look(seen: Seen, front: bool, leaflet: Leaflet) -> Written {
         let u = a * dx.y + b * dy.y;
         let size = max(dot(t, t), dot(u, u));
         if size > 1e-20 {
-            let shape = textureSampleGrad(pictures[m.normal], fine_repeat, uv, dx, dy).xy * 2.0 - 1.0;
+            let shape = textureSampleGrad(pictures[m.normal], fine_repeat, uv, dx * finer(), dy * finer()).xy * 2.0 - 1.0;
             let much = 1.0 - smoothstep(50.0, 90.0, far);
             n = normalize(n + (t * shape.x + u * shape.y) * inverseSqrt(size) * much);
         }
-        let more = textureSampleGrad(pictures[m.surface], fine_repeat, uv, dx, dy);
+        let more = textureSampleGrad(pictures[m.surface], fine_repeat, uv, dx * finer(), dy * finer());
         s.occlusion *= mix(1.0, more.r, much_near(far));
         s.roughness = mix(s.roughness, more.g, much_near(far));
     }
