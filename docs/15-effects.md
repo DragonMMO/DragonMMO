@@ -1,20 +1,14 @@
 # Effects
 
-*Proposed on 2 January 2027. Nothing on this page is built yet: burning works, but in a way of its own. The form of the data and the system were [tried in a throwaway copy of the game](#what-was-tried).*
-
-**An effect is something that is on a dragon for a while, and what it does there.** Burning is the only one today. Others could be a wound that bleeds, a good meal, cold, fear, or the shells of barnacles.
+**An effect is something that is on a dragon for a while, and what it does there.** There are four: burning, a wound that bleeds, and what venison and mutton do for whoever ate them. [The page of all effects](site/effects.html) says what each one does, what gives it and what helps against it, and the build writes that page from the data.
 
 **Each effect is an entry in a data file, put together from a few pieces.** Each piece is written once in Rust, and every effect can use it. No code knows an effect by name. So most new ones need no code, and one that needs a new piece leaves it there for all others.
 
 This is about what changes for a dragon. How fire, smoke and dust are drawn is in [Rendering](3-rendering.md).
 
-## Why not go on as now
-
-Burning has two fields of its own in the state of a dragon, two numbers, a flag in the message, and lines in the code for fights, breath, fireballs, sounds and the picture. That is fine for one. Bleeding would need all of it again, and then a rule for what happens when somebody burns *and* bleeds. With thirty, nobody knows any more why a dragon is slow.
-
 ## What one looks like
 
-**Burning, with today's numbers:**
+**Burning:**
 
 ```json
 {
@@ -27,36 +21,37 @@ Burning has two fields of its own in the state of a dragon, two numbers, a flag 
 }
 ```
 
-Fire names it in its own numbers, as `"kindles": "dragon:Effect_Burning"`. The code for fire calls one line, `effects.give(rules.kindles, power)`, and knows nothing else about it.
+Fire names it in its own numbers, as `"fireGives": [{"effect": "dragon:Effect_Burning", "power": 1.0}]`. The code for fire says `effects.gets(&fire.fire_gives, much)`, and knows nothing else about it.
 
-**Cold that adds up, and then makes stiff.** Fire helps against it:
+**A wound that adds up,** and closes sooner if you land and keep still:
 
 ```json
 {
-  "@id": "dragon:Effect_Cold", "@type": "dragon:Effect",
-  "summary": "Each breath of it makes you slower, and the last one stiff.",
-  "lastsSeconds": 6.0, "again": "AddsUp", "atMost": 5.0,
-  "makes": ["Cold"],
-  "changes": [{"what": "StrengthReturns", "times": 0.85}],
-  "endsWhen": [{"is": ["Burning"]}],
-  "whenFull": ["dragon:Effect_Stiff"]
+  "@id": "dragon:Effect_Bleeding", "@type": "dragon:Effect",
+  "summary": "Each cut of claws adds to it. Whoever lands and keeps still stops it soon, and whoever goes on fighting doesn't.",
+  "lastsSeconds": 10.0, "again": "AddsUp", "atMost": 3.0,
+  "makes": ["Bleeding"],
+  "overTime": [{"pool": "Health", "eachSecond": -0.4}],
+  "endsWhen": [{"is": ["Beaten"]}],
+  "passesFaster": [{"whenever": [{"motion": ["Ground"], "measures": [{"of": "Speed", "below": 0.5}]}], "faster": 4.0}]
 }
 ```
 
-**Shells, for as long as something sits there:**
+**Scales that burn whoever bites them.** This one isn't in the game. It is how a test tries reactions:
 
 ```json
 {
-  "@id": "dragon:Effect_Shells", "@type": "dragon:Effect",
-  "summary": "As many as sit there. What sits there gives it again in each tick.",
-  "lastsSeconds": 0.2, "again": "Renews",
-  "changes": [{"what": "HarmTaken", "times": 0.94}, {"what": "Weight", "times": 1.04}]
+  "@id": "dragon:Effect_HotScales", "@type": "dragon:Effect",
+  "summary": "Whoever bites them catches fire.",
+  "lastsSeconds": 60.0, "again": "Renews",
+  "reactions": [{"whenSuffers": ["Bites"], "otherGets": [{"effect": "dragon:Effect_Burning", "power": 1.0}]}],
+  "reactsAgainSeconds": 2.0
 }
 ```
 
 ## The pieces
 
-An effect answers five questions. Only the first one always needs an answer:
+An effect answers six questions. Only the first one always needs an answer:
 
 | Question | Fields | Says |
 |---|---|---|
@@ -66,34 +61,51 @@ An effect answers five questions. Only the first one always needs an answer:
 | | `stops` | What you can't do: fire, jaws, claws, dodge |
 | **When?** | `onlyWhile` | It does something only then, such as at night. Its time goes on |
 | | `endsWhen` | Any of these ends it, and keeps it from beginning |
-| | `passesFaster` | Rest heals a wound sooner |
-| **How does it get along with others?** | `makes` | What you are because of it, as a tag: Burning, Wet, Afraid |
+| | `passesFaster` | Rest closes a wound sooner |
+| **How does it get along with others?** | `makes` | What you are because of it, as a tag: Burning, Bleeding, WellFed |
 | | `clears`, `keepsOff` | Which tags it takes away when it begins, and which can't come while it is there |
 | **What comes after it?** | `whenFull`, `atEnd` | Other effects |
+| **What does it do when something happens?** | `reactions`, `reactsAgainSeconds` | When you do or suffer a deed, such as a bite, you or the other one gets effects. Then it rests |
 
-**Tags are what everybody else asks for.** A quest asks whether somebody is `Burning`, and never for an effect. Two kinds of fire can both make you that, and water helps against both.
+**Tags are what everybody else asks for.** Whoever wants to know asks whether somebody is `Burning`, and never for an effect. Two kinds of fire can both make you that, and water helps against both.
 
-**Conditions are the same list that [quests](https://github.com/DragonMMO/DragonMMO/pull/15) and abilities use,** in one place. Whoever is built first brings it.
+**Conditions are `When`, in [when.ttl](../ontology/schema/when.ttl)**, one list for the whole game. Quests and abilities are meant to use the same one.
+
+**What happened comes from the one list of deeds,** in [deeds.ttl](../ontology/schema/deeds.ttl).
 
 ## Few rules hold it together
 
 - **Whoever gives an effect says only which one, and how strong.** That strength is one number, `power`. 1 is what the entry says. Twice the power is twice the harm, and a factor counts twice. It is also how much of a wound has added up, or how many shells sit there: whoever counts them gives the effect once, with that number.
+- **Somebody heavier gives more of it,** as with the harm of a bite. So claws that hurt twice as much leave twice the wound. Meat gives as much as it is worth: well done gives most, and raw or burnt less.
 - **One system does everything else.** `endure` begins effects, lets them go on and ends them. Nobody else does.
 - **Nobody else asks for an effect.** Flight asks how many times as heavy the dragon is, with `effects.times(Changeable::Weight)`. Breath asks whether something stops it, with `effects.stops(Act::Fire)`. So thirty effects and none are the same line of code.
-- **Every effect ends by itself.** What should stay is given again in each tick, and lasts 0.2 s. When the barnacle falls off or the cloud is gone, the effect ends, and nobody can forget to take it away.
+- **Every effect ends by itself.** What should stay is given again in each tick, and lasts 0.2 s. When the cause is gone, the effect ends, and nobody can forget to take it away.
 - **Changes only multiply.** So their order never matters, and each says the same on its own as beside others.
-- **All of them together have a limit,** one for each thing that can change. However many shells sit on you, you never take less than half the harm.
+- **All of them together have a limit,** one for each thing that can change, in [limits.jsonld](../ontology/data/effects/limits.jsonld). However many shells sit on you, you never take less than half the harm.
 - **What follows an effect begins with the next tick.** So no chain of them can hold up the game.
+- **No reaction causes another one.** Only what a dragon does itself counts, such as a bite. Catching fire or giving up doesn't, because an effect can cause that too. So two dragons with hot scales both burn after a bite, and that is the end of it.
+
+## What there is today
+
+| Effect | What gives it | Why |
+|---|---|---|
+| **Burning** | Breath and fireballs | As before |
+| **Bleeding** | A swipe of claws, and a rake along the back three times as much | Fighting on or landing to rest becomes a choice. One cut takes 4 points in all, and there are never more than 12 |
+| **Venison** | Eating deer | Strength comes back 1.3 times as fast for 4 minutes |
+| **Mutton** | Eating sheep | Fire comes back 1.3 times as fast for 4 minutes. Only the last meal counts |
+
+**These are first guesses, and nobody has played with them yet.** Claws cut less deep than before, so that fights last as long as they did.
+
+`keepsOff`, `whenFull`, `atEnd`, `onlyWhile`, `stops`, `reactions` and most of what can change have no effect in the game yet that uses them. Tests try them with made-up ones, in the engine and in real fights.
 
 ## What the form can say
 
-All of these were written down and used in the trial. They only test the form, and **none is decided**:
+All of these fit without a line of Rust. **None is decided**:
 
 | Idea | How |
 |---|---|
-| A wound that bleeds, worse with each one, and less if you rest | `AddsUp`, `overTime`, and `passesFaster` on the ground without moving |
+| Cold that adds up, and then makes stiff. Fire helps | `AddsUp`, `whenFull`, `endsWhen` you are Burning |
 | Venom, where only the strongest counts | `KeepsStronger` |
-| A feast, of which only the last one counts | Each meal makes the tag Feasting, and `clears` it |
 | Salt water makes thirsty | `changes` Thirst |
 | A smell that warns prey until you take a bath | `changes` Noticed, `endsWhen` in water |
 | Wet skin doesn't burn | `clears` and `keepsOff` Burning |
@@ -101,18 +113,19 @@ All of these were written down and used in the trial. They only test the form, a
 | A roar that makes afraid, and a friend who helps against it | `keepsOff` Afraid |
 | Each bite in a row is stronger | `AddsUp` for 3 s, `changes` HarmDealt |
 | Better hunting at night, or while you lie still | `onlyWhile` |
-| Small fish that clean your wounds | `overTime`, given again as long as they are there |
+| Shells, for as long as something sits there | Given in each tick, `changes` HarmTaken and Weight |
 | Smoke in which nobody breathes fire | `stops` Fire |
 | New strength for a moment, and none after it | `atEnd` |
+| Courage for whoever beats somebody back with its claws | `reactions` with `whenDoes` and `selfGets` |
 
 These need something new first. Each time it is one name or one field, and then it is there for all:
 
 | Idea | Missing |
 |---|---|
-| Scales that burn whoever bites them | `answers`: an impact when something happens, with a rest. It needs the shared list of events. An answer never causes another answer |
 | A shield that takes the next 20 points | A pool that harm empties first |
 | A curse that jumps to whoever comes close | Giving an effect to others nearby, which abilities can do as soon as there is a reach for it |
 | Looking like somebody else, or seeing less | Something the renderer knows, as one more look |
+| A sheep that bleeds or is afraid | Animals have no effects yet. The form doesn't know whose they are |
 
 **Not everything that changes a dragon is an effect.** Hunger, growth, being held, and how full a fireball is keep their own state, because they have rules of their own. They can ask for the sums like everyone else.
 
@@ -121,24 +134,30 @@ These need something new first. Each time it is one name or one field, and then 
 What an effect does is for the server, and how it looks and sounds is only for the client. So that is a second, small entry:
 
 ```json
-{"@id": "dragon:EffectLook_Burning", "@type": "dragon:EffectLook", "looksOf": "dragon:Effect_Burning", "shownAs": "Flames"}
+{"@id": "dragon:EffectLook_Burning", "@type": "dragon:EffectLook", "summary": "One sees from afar who burns.",
+ "looksOf": "dragon:Effect_Burning", "shownAs": "Flames"}
 ```
 
-Flames bring what they have today, on the skin and as a sound. Each way to look is written once, and several effects can share it.
-
-**Nothing new comes onto the screen for what you can see on the dragon.** For the others, such as a meal, the suggestion is a small symbol above the hotbar.
+- **What one can see on the dragon is shown there,** with `shownAs`. Flames bring what they always had, on the skin and as a sound. Each way to look is written once, and several effects can share it.
+- **What nobody can see has a symbol** above the hotbar, as a small dial with a ring for the time that is left, and a number if it has added up. Meals show the animal that you ate. The symbols are drawn by [make.py](../art/symbols/make.py), like those of the creatures.
 
 ## Adding something
 
 | You want | You touch |
 |---|---|
-| **A new effect** | Its entry, and the name in whatever gives it |
-| **A new tag** | One name in the schema. The build makes the rest |
+| **A new effect** | Its entry and its look, and the name in whatever gives it |
+| **Something else that gives one** | A field with a list of `Give`, and `effects.gets(...)` where it happens. Attacks have `fireGives`, `biteGives`, `clawGives` and `rakeGives`, and creatures have `eaterGets` |
+| **A new tag** | One name at the end of the list in the schema. The build makes the rest |
 | **Something new that can change**, such as how far one sees | One name, its limit, and one `effects.times(...)` where that is worked out |
 | **Something new that can be stopped** | One name, and one `effects.stops(...)` |
 | **A new pool** | One name, and one line in `endure`. The compiler says if it is missing |
-| **A new condition** | One field of `When` and its line of Rust, and quests and abilities have it too |
+| **A new condition** | One field of `When` and its line in `when.rs` |
+| **Something new to react to** | A deed, in `ontology/schema/deeds.ttl` |
 | **A whole new piece** | One field that may be left out, and its lines in `effects.rs`. No other effect changes |
+
+Fire gives its effect again in every tick in which it touches somebody. So an effect of fire that `AddsUp` needs a small `power`.
+
+**Numbers never change.** Saves and messages know an effect by a number. The build gives a new one the next number, and keeps them in `ontology/effect-numbers.txt`.
 
 ## Where it lives
 
@@ -146,26 +165,27 @@ Flames bring what they have today, on the skin and as a sound. Each way to look 
 
 ```
 ontology/
-  data/effects/             fire, wounds, food, cold, ...   effects and how they look
+  data/effects/             fire, wounds, food              effects and how they look
   data/effects/limits       how far all of them together can change something
-  schema/effects, shapes/effects                           what each piece is, and what is allowed
+  schema/effects, when      what each piece is, and what one can ask for. shapes/ says what is allowed
 crates/
-  sim/src/effects.rs        begins, adds up, ends. Knows no world, so a test needs none
-  sim/src/systems/endure.rs the system: puts on the dragon what effects.rs says
+  sim/src/effects.rs        begins, adds up, reacts, ends. Knows no world, so a test needs none
+  sim/src/when.rs           whether a condition is true
+  sim/src/systems/endure    puts on the dragon what effects.rs says
+  sim/src/systems/react     looks at what happened in the tick, and gives what effects do then
   protocol/src/effects.rs   which, how strong, how long still
+  client/src/badges.rs      which symbols are on the screen
 ```
 
-A dragon gets one new component, `Effects`, which replaces what burning has in `Fighter`. Each snapshot lists the effects of every dragon, so the flag for burning goes too.
+Each dragon has one component, `Effects`, and each snapshot lists those of every dragon.
 
 **Other plans only meet it at these places:**
 
 | Plan | Gives | Asks |
 |---|---|---|
-| **Abilities** | An impact `Give` names an effect. What always works gives its effect in each tick | `is`, `isNot`, `stops` |
-| **[Creatures](https://github.com/DragonMMO/DragonMMO/pull/14)** | What clings to you, and what you eat | How far you are noticed |
+| **Abilities** | An impact names an effect. What always works gives its effect in each tick | `is`, `isNot`, `stops` |
+| **[Creatures](12-creatures.md)** | What you eat already, and what clings to you | How far you are noticed |
 | **[Quests](https://github.com/DragonMMO/DragonMMO/pull/15)** | An effect can be a gift | `is` and `isNot` |
-
-The plans for creatures and abilities each have a small form of effects in them. This one would take their place.
 
 ## What the build refuses
 
@@ -176,13 +196,14 @@ The plans for creatures and abilities each have a small form of effects in them.
 - effects that bring each other back without an end, also in a ring of several
 - a tag that is asked for and that nothing makes, and two effects that each claim to be stronger
 - something that can change or be stopped and that no system asks for, or that has no limit
-- an effect that nobody can see or hear, unless it says so
+- a reaction to what an effect can cause itself, to what nobody else does or suffers, or without a rest
+- an effect that nobody can see or hear, and one that loses its number
 
-It doesn't have to look for names of effects in Rust. The build gives Rust only their numbers, so no code can ask for one.
+It also looks for code that asks for an effect by its number, or that looks into the component.
 
 ## Why not a component, a script or a Rust file for each
 
-**A component for each** is the usual way with entities, and burning is close to it today. Then each effect is one more system, with its own state, its own place in a save and in the message, and its own idea of what adds up with what.
+**A component for each** is the usual way with entities, and burning was close to it. Then each effect is one more system, with its own state, its own place in a save and in the message, and its own idea of what adds up with what.
 
 **A script or a file of code for each** can do anything. But then no program can say what thirty of them do together, and each can stop the game. With pieces, the build can check them, list them and limit them.
 
@@ -190,41 +211,21 @@ It doesn't have to look for names of effects in Rust. The build gives Rust only 
 
 ## What was tried
 
-In a copy of the real game that is thrown away:
+- **Burning does the same as before.** The recorder played 270 games with the old version and with this one, without the new effects. Every move, wound, flame and fire on the land is bit for bit the same. Only the sign that somebody burns differs, in 20 games: the flames of whoever gives up go out at once now, and hurt nobody. Before, they burned on for up to 4 s.
+- **Fights last as long as before.** In 128 fights at each age, the middle one takes 21 s between hatchlings, 24 s between juveniles, 25 s between subadults and 29 s between adults. Without bleeding and with the old claws it is 21, 24, 26 and 30 s.
+- **Two dragons with hot scales** fought for a minute. Of 11 bites, 4 set somebody on fire, and then it was over.
+- **Everything at once:** for 1,000 seconds of game time, random effects of random strength come ten times a second. Nothing ever leaves its limits, and all of them end.
+- **A game that was saved and loaded** goes on exactly the same with effects on a dragon.
+- **Every check has an entry that breaks it,** and the build refuses each of them.
+- **It costs little.** With 128 dragons, a tick takes 0.02 ms with 5 effects on each, and 0.15 ms with 20. There are 16.7 ms. In a message, each effect takes about 9 bytes.
 
-- **Burning moved over completely:** state, fire, fireballs, message, the flames on the skin, soot and both sounds. In 270 recorded games with 1.18 million ticks, every move, wound, flame and fire on the land was bit for bit as before. Only the sign that somebody burns differs, in 1,399 ticks of 19 games. The flames of an opponent that gives up go out now. Today they burn on for up to 4 s and hurt nobody. And whoever is beaten by fire shows them for one tick longer.
-- **The tests of the simulation, of the bodies that one sees and of the sound pass,** but for two that hold the number of the save version and have to be told the new one. In the ontology, four tests that count what there is have to be told too.
-- **22 effects** went through the real build, everything in the first table of [what the form can say](#what-the-form-can-say) among them. What runs all of them is about 200 lines of Rust.
-- **The systems of the game ask for the sums.** Smoke stops a real breath, salt water makes a dragon three times as thirsty, and venom takes as much as its entry says. A game that was saved and loaded goes on exactly the same with five effects on a dragon.
-- **Everything at once:** for 1,000 seconds of game time, random effects of random strength came ten times a second. Up to 16 were there together, nothing ever left its limits, and all of them ended.
-- **18 entries were broken on purpose, and all are refused now.** One got through at first, because the check took a test for a system. And one test found that fear and courage each kept the other one off, which the build refuses now too.
-- **It costs little.** With 128 dragons, a tick took 0.03 ms with 5 effects on each, and 0.2 ms with 17, on one thread of a desktop PC that had other work too. There are 16.7 ms. In a message, each effect takes about 9 bytes.
-
-**Not tried:** the game with a window, so nobody has seen or felt any of it. Claws, fireballs and trout don't ask for the sums in the trial yet, only bites, breath, flight, needs, sheep and deer do. `answers`, effects on animals, symbols on the screen, a network, the check for effects that nobody can see, and numbers that stay the same in old saves aren't written.
-
-## How it gets built
-
-Each row is a pull request of its own. **No piece comes before an effect that uses it**, so the first step is small.
-
-| # | Step | Needs | Done when |
-|---|---|---|---|
-| 1 | **Burning moves over:** the component, `endure`, the message and the look, with only the pieces that burning uses | – | `dragon-ontology replay` shows the same fights as before, but for the flames of whoever gives up |
-| 2 | **The first effect that one feels**, with `changes` and limits | A decision which one | People notice it without being told |
-| 3 | **One that adds up**, such as bleeding, with the rest of the conditions | The shared list of conditions | Running away and resting is a choice |
-| 4 | **Abilities give effects** instead of fire naming one | The system for abilities | Breath and fireballs have no line about burning |
-| 5 | **Answers** to what happens | The shared list of events | Two dragons with hot scales don't go on forever |
-| 6 | **A page of all effects** on the [site](site/index.html), and numbers for saves that never change, as [trees have](../ontology/tile-numbers.txt) | More than a handful of effects | One sees at a glance what gives each, and what helps against it |
-
-Step 1 changes next to nothing that one can see. It is worth having alone, because every plan that waits for effects waits for that.
+**Not tried:** a network, and how any of it feels.
 
 ## To decide
 
-None of these holds up step 1.
-
-| Question | Suggestion |
+| Question | Today |
 |---|---|
-| Which effect comes second? | Bleeding, because [the plan for fights](9-combat.md#what-could-come-next) has it next, or a good meal, because it is the easiest to feel |
+| Which effects come next? | Open. [The plan for fights](9-combat.md#what-could-come-next) and the one for abilities have ideas |
 | How far may all effects together go? | Half to double for harm, up to half more weight. To tune once there are several |
-| Does the screen show them? | Only what you can't see on the dragon, as a small symbol above the hotbar |
-| Do animals have effects? | Not at first. The form doesn't know whose they are, so a sheep could get them later |
-| Does an effect remember who gave it? | Once something asks, such as a quest for beating somebody with fire |
+| Do animals have effects? | Not yet |
+| Does an effect remember who gave it? | Only the fight does: whoever hurt somebody last has beaten it. Not the effect itself |

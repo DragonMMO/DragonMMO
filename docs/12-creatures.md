@@ -20,6 +20,7 @@ Say it is a boar, with hooves like the others.
 
 1. **The model** goes to `art/boar`, with a recipe `model.json` beside it: which file is the male, the female and the young one, and how many triangles to keep for greater distances. [The sheep](../art/sheep/README.md) are an example to copy. The bones have the same names as theirs, or the recipe says which is which.
 2. **The data** is a copy of `ontology/data/creatures/sheep.jsonld`, as `boar.jsonld`. It names a temperament and a habitat, and new ones of those are entries in their files. The voice can be borrowed from another animal at first, with another pitch.
+   - **What eating it does** is optional: `eaterGets` names one or more [effects](15-effects.md), such as strength that comes back faster after venison.
 3. **Where it lives:** a line in one or more regions, with a density, such as `0.1`.
 4. `uv run dragon-ontology build` in `ontology`. It gives the boar its number and says what is wrong.
 5. `cargo run --release -p tools -- creature boar` makes the files for the game and the picture for the bestiary. `tools herds` checks that its herds find good places, and draws a map.

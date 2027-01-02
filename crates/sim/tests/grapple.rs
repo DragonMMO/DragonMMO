@@ -278,9 +278,20 @@ fn face_to_face_both_bite_and_tear_themselves_free() {
     }
 }
 
-/// From a back, claws do a lot of harm, cost a lot of strength, and end the hold. The other one is hurt and flies on.
+/// From a back, claws do a lot of harm, cost a lot of strength, and end the hold. The other one is hurt, bleeds and flies on.
 #[test]
 fn a_rake_hurts_a_lot_and_ends_the_hold() {
+    let effects = Definitions::read(&assets().join("data")).unwrap().effects;
+    // What a wound still takes, if nobody rests.
+    let bleeds = |dragon: &Dragon| -> f32 {
+        let of = |one: &protocol::Effect| {
+            let effect = &effects[one.which as usize];
+            let each_second: f32 = effect.over_time.iter().map(|flow| flow.each_second).sum();
+            -each_second / 100.0 * effect.lasts_seconds * one.power.min(effect.at_most.unwrap_or(f32::MAX))
+        };
+        dragon.effects.iter().map(of).sum()
+    };
+    let bleeds = &bleeds;
     std::thread::scope(|scope| {
         for (masses, flies) in SIZES.into_iter().flat_map(|masses| [(masses, true), (masses, false)]) {
             scope.spawn(move || {
@@ -299,12 +310,13 @@ fn a_rake_hurts_a_lot_and_ends_the_hold() {
                     ticks += 1;
                     assert!(ticks < 90, "{masses:?}: it never lands");
                 }
-                let harm = life - pair.life(YOU);
+                let wound = bleeds(pair.dragon(YOU));
+                let harm = life - pair.life(YOU) + wound;
                 let what = format!("{masses:.0?} kg, in the air {flies}");
-                println!("{what}: harm {harm:.2} after {:.2} s", f64::from(ticks) * TICK);
+                println!("{what}: harm {harm:.2}, {wound:.2} of it from bleeding, after {:.2} s", f64::from(ticks) * TICK);
                 let blow = pair.dragon(YOU).fight.blow.expect("it landed");
                 assert!(blow.scratch.is_some_and(|scratch| scratch.both) && blow.by == pair.dragon(ME).id, "{what}: {blow:?}");
-                assert!(harm > 0.12 && (masses != [ADULT; 2] || (0.3..0.4).contains(&harm)), "{what}: {harm}");
+                assert!(wound > 0.03 && harm > 0.12 && (masses != [ADULT; 2] || (0.3..0.4).contains(&harm)), "{what}: {harm}");
                 let near = pair.apart();
                 pair.waits(1.0);
                 assert!(pair.clinch(ME).is_none() && pair.clinch(YOU).is_none() && pair.life(ME) == 1.0, "{what}");

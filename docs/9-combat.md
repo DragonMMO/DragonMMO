@@ -28,7 +28,7 @@ So the physics would have fit. The first three reasons count more.
 | Attack | Damage | How it works |
 |---|---|---|
 | **Bite**, left button | 15, every 1.4 s | The head draws back, which everybody can see, and darts out. Reaches about 3 sizes of the dragon, 5 m for an adult. The jaws go to whoever is close to where you look, or else right in front of you |
-| **[Claws](#claws)**, key 2 | A swipe 7, every second. A rake from the back of another dragon 35 | One front paw goes up and cuts across, and the other one the next time. Faster than a bite, but it reaches only about 2 sizes, 3.5 m for an adult, and costs 3% of your strength |
+| **[Claws](#claws)**, key 2 | A swipe 5, every second. A rake from the back of another dragon 25. Both leave a [wound that bleeds](#fire-and-blood), for up to 4 and 12 more | One front paw goes up and cuts across, and the other one the next time. Faster than a bite, but it reaches only about 2 sizes, 3.5 m for an adult, and costs 3% of your strength |
 | **Fire breath**, right button | 5 a second, and 2.5 a second while the other one burns, for 4 s | Reaches farther than jaws, and uses up fuel. It stops at the body that it hits, which burns there. Water puts out the flames |
 | **[Grab](#grabbing-another-dragon)**, hold E | None by itself, but its bites can't miss | Claws take hold of a dragon that is close, in the air and on the ground. From behind you hang on its back, and face to face you wrestle |
 | **Fireball**, hold 1 and let go | A full one does 40 to whom it hits, and up to 25 to everybody near its flames. The next one can begin 6 s later | The head draws back while a ball of fire grows between the jaws. After 1.5 s it is full, and you can hold it. Let go, and the head darts forward and throws it. Before 0.6 s it is too small, and goes out. The young are quicker. It bursts on whatever it hits, or in the air after 4 s. A full one takes a third of the fire charge, and holding it takes 3% more each second. When nothing is left, it flies by itself |
@@ -52,6 +52,16 @@ So the physics would have fit. The first three reasons count more.
 
 All numbers are in `ontology/data/dragon/combat.jsonld`. F8 changes them while the game runs.
 
+### Fire and blood
+
+Burning and bleeding go on for a while after a hit. Both are [effects](15-effects.md), and [this page](site/effects.html) has all of them with their numbers.
+
+- **A cut from claws bleeds for 10 s** and takes 4 health in that time. Each new cut adds to it and begins the time anew, up to three times as much. A rake does that at once. Before there was blood, a swipe did 7 and a rake 35. The cuts are smaller now, so fights last as long as they did.
+- **Whoever lands and keeps still stops it four times as fast.** So to fight on, to flee or to rest is a choice. Water doesn't help, as it does against fire.
+- **A symbol above the hotbar says that you bleed,** how much, and how long still. Nobody sees blood on the skin yet.
+- **Neither hurts somebody who has given up.**
+- **A heavier dragon leaves larger wounds,** and hotter flames, as with any other hit.
+
 ### Claws
 
 Key 2 uses the front paws. What they do depends on where you are:
@@ -60,7 +70,7 @@ Key 2 uses the front paws. What they do depends on where you are:
 |---|---|---|
 | When | Always, but on somebody's back: on the ground, in the air, and face to face in a hold | While you hang on the back of another dragon |
 | What it looks like | The chest turns away and one paw goes up. Then the whole body comes around, and the paw cuts across. The wings beat with it and the tail swings against it | You rear up with both paws and both wings high, tear down its back, and kick yourself off. It cries out and goes down under the kick |
-| Damage, between equals | 7 | 35 |
+| Damage, between equals | 5, and 4 more from bleeding | 25, and 12 more from bleeding |
 | Costs | 3% of your strength | **25% of your strength, and the hold ends** |
 | Lands after, for an adult | 0.4 s | 0.6 s |
 
@@ -154,10 +164,9 @@ Suggestions, in this order. None of them is decided.
 | # | Step | Why |
 |---|---|---|
 | 1 | **The tail.** Weak, but reaches behind you | Each attack should have its own moment. It needs the same few numbers as the bite |
-| 2 | **Bleeding**, as a second effect that goes on for a while, next to burning. It stops sooner if you rest | Makes running away and resting a choice |
-| 3 | **Opponents with character:** a flock of young ones, one that hits and flees, one that breathes fire | Most fights are against the computer |
-| 4 | **A damage system:** wounds that show and stay, and what they do to a dragon | Claws leave marks and tear off scales, but only as a placeholder, and a bite leaves nothing behind |
-| 5 | **Two clients over a network** | Everything above has to feel right with 0.1 s delay. F4 shows that in one client |
+| 2 | **Opponents with character:** a flock of young ones, one that hits and flees, one that breathes fire | Most fights are against the computer |
+| 3 | **A damage system:** wounds that show and stay, and what they do to a dragon | Claws leave marks and tear off scales, but only as a placeholder, and a bite leaves nothing behind |
+| 4 | **Two clients over a network** | Everything above has to feel right with 0.1 s delay. F4 shows that in one client |
 
 **Against other players** the server decides every hit, and clients only send what they want: bite, swipe, dodge, grab, breathe. The bite shows for 0.6 s before it lands, which hides the delay. The state of a fight is about 40 bytes for each dragon, and 55 in a hold, out of 390 for everything about it. So a snapshot of 128 dragons has 50 kB, 60 times a second. That has to shrink before there can be so many players, and it has nothing to do with combat.
 
@@ -168,9 +177,10 @@ Suggestions, in this order. None of them is decided.
 | Does the loser die? What does that cost? | Nobody dies now. Open, together with the [nest](7-decisions.md#open) |
 | Should a hatchling be able to beat an adult? | Not now. Lowering `weightCounts` and `weightMost`, and raising `weightLeast`, changes that |
 | Is a dodge that nobody can bite right? | Yes, because wings are so wide that a jump aside alone never avoids a bite. We tried that |
+| Should wounds bleed this much, and is resting worth it? | A guess. Opponents don't rest because of it |
 | Should fire hurt this much? | A guess. No opponent uses it, so it is not measured |
 | Which slot for the tail? | 3 on the hotbar, which is empty |
-| How much should a rake do, and cost? | 35 health and 25% of the strength, a bit more than two bites. Both are guesses, `rakeDamage` and `rakeCosts` of `dragon:TheClawing` in `ontology/data/dragon/combat.jsonld` |
+| How much should a rake do, and cost? | 25 health and 12 more from bleeding, and 25% of the strength. That is a bit more than two bites. Both are guesses, `rakeDamage` and `rakeCosts` of `dragon:TheClawing` in `ontology/data/dragon/combat.jsonld` |
 | How long should a hold last, and how much should it hurt? | From behind, an equal takes about three quarters of the health of the other one before its strength is gone if that one does nothing, and less than half if it dodges as often as it can. A guess, `dragon:TheGrappling` in `ontology/data/dragon/combat.jsonld` |
 | Should a dodge out of a hold cost anything more? | It costs the usual 5% of strength |
 | Should it cost strength to hold somebody face to face? | Not now, because both hold on |
@@ -187,7 +197,8 @@ Suggestions, in this order. None of them is decided.
 | Marks of claws on the skin, a placeholder | `rig/src/wounds.rs`, `tear` in `render/src/shaders/dragon.wgsl` |
 | How two bodies hold each other, and who holds whom | the systems `clinch` and `wrestle`, with `flight/src/grapple.rs` and `sim/src/grapple.rs` |
 | Jolts and dust when they do | `rig/src/clash.rs` |
-| Who hits whom, damage, health, burning | the systems `aim`, `meet` and `scorch`, with `sim/src/combat.rs` and `ontology/data/dragon/combat.jsonld` |
+| Who hits whom, damage, health | the systems `aim`, `meet` and `scorch`, with `sim/src/combat.rs` and `ontology/data/dragon/combat.jsonld` |
+| Burning, bleeding and whatever else goes on for a while | the system `endure`, with `sim/src/effects.rs` and `ontology/data/effects` |
 | Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
 | Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | the system `hurl`, with `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
 | Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `course` and `meets` in `sim/src/fireball.rs` |

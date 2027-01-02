@@ -165,6 +165,9 @@ fn a_wound_adds_up_and_rest_helps() {
     near(trial.wait(20.0)[HEALTH], -3.0 * 0.008 * 11.9);
     trial.seen = lies_still();
     near(trial.with(0, 1.0, 20.0)[HEALTH], -0.008 * 3.0);
+    // One that is very strong is no more than that either.
+    trial.with(0, 8.0, 0.1);
+    assert_eq!(trial.there(), [(0, 3.0)]);
 }
 
 #[test]
@@ -227,6 +230,10 @@ fn what_is_full_turns_into_something_else() {
     assert!(trial.there() == [(1, 1.0)] && Act::ALL.iter().all(|act| trial.on.stops(*act)));
     trial.with(2, 1.0, 0.1);
     assert!(trial.there() == [(2, 1.0)] && Act::ALL.iter().all(|act| !trial.on.stops(*act)));
+    // All at once is as much as one after another.
+    trial.wait(5.0);
+    trial.with(0, 9.0, 0.1);
+    assert_eq!(trial.there(), [(1, 1.0)]);
 }
 
 #[test]

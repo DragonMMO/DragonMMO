@@ -190,21 +190,22 @@ impl Effects {
             return;
         }
         self.running.retain(|one| one.which == which || !effect.clears.iter().any(|tag| of(one).makes.contains(tag)));
-        let mut new = Running { which, power: power.min(STRONGEST), left: effect.lasts_seconds, rests: 0.0, works: false };
-        let Some(old) = self.running.iter_mut().find(|old| old.which == which) else {
-            self.running.push(new);
-            return;
+        let most = effect.at_most.unwrap_or(STRONGEST);
+        let old = self.running.iter().position(|one| one.which == which);
+        let (had, rests) = old.map_or((0.0, 0.0), |old| (self.running[old].power, self.running[old].rests));
+        let power = match effect.again {
+            Again::Renews => power,
+            Again::AddsUp => had + power,
+            Again::KeepsStronger => had.max(power),
         };
-        new.rests = old.rests;
-        match effect.again {
-            Again::Renews => {}
-            Again::AddsUp => new.power = (old.power + power).min(effect.at_most.unwrap_or(STRONGEST)),
-            Again::KeepsStronger => new.power = old.power.max(new.power),
-        }
-        *old = new;
-        if effect.again == Again::AddsUp && effect.at_most.is_some_and(|most| new.power >= most) && !effect.when_full.is_empty() {
+        let new = Running { which, power: power.min(most), left: effect.lasts_seconds, rests, works: false };
+        if power >= most && !effect.when_full.is_empty() {
             self.running.retain(|one| one.which != which);
             effect.when_full.iter().for_each(|which| self.give(*which, 1.0));
+        } else if let Some(old) = old {
+            self.running[old] = new;
+        } else {
+            self.running.push(new);
         }
     }
 }

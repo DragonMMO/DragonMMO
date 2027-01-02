@@ -61,6 +61,10 @@ def measured(one: Entry) -> str:
     def much(value: float) -> str:
         return f"{about(value)}{MEASURED[one['of']]}" if one["of"] in MEASURED else f"{value:.0%}"
 
+    if one["of"] == "Speed":
+        return both(
+            [f"{word} than {much(one[side])}" for side, word in (("above", "faster"), ("below", "slower")) if one[side] is not None]
+        )
     ends = [f"{side} {much(one[side])}" for side in ("above", "below") if one[side] is not None]
     return f"{one['of'].lower()} {both(ends)}"
 

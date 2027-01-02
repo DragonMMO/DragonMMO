@@ -8,7 +8,7 @@
       "again": "AddsUp",
       "atMost": 3.0,
       "makes": ["Bleeding"],
-      "overTime": [{"pool": "Health", "eachSecond": -0.5}],
+      "overTime": [{"pool": "Health", "eachSecond": -0.4}],
       "endsWhen": [{"is": ["Beaten"]}],
       "passesFaster": [{"whenever": [{"motion": ["Ground"], "measures": [{"of": "Speed", "below": 0.5}]}], "faster": 4.0}]
     },

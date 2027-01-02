@@ -486,7 +486,18 @@ mod tests {
             if i < 158 {
                 continue;
             }
-            let me = me.map(|me| (me, states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, &shown, None, 1.0)));
+            // Everything that has a symbol.
+            let me = me.map(|me| {
+                let all = game.numbers.effects.iter().enumerate().filter(|(_, one)| one.makes != [defs::Tag::Burning]);
+                let effects = all.map(|(which, one)| protocol::Effect {
+                    which: which as u32,
+                    power: one.at_most.map_or(1.0, |_| 2.0),
+                    left: 0.6 * one.lasts_seconds,
+                });
+                protocol::Dragon { effects: effects.collect(), ..me.clone() }
+            });
+            let me =
+                me.as_ref().map(|me| (me, states(&Rules::of(&game.defs, &game.numbers), &game.defs.hotbar_slots, me, &shown, None, 1.0)));
             // Show a fresh bite and a partly filled scale in the preview.
             bar.health.follow(Some(if i < 190 { 0.8 } else { 0.65 }), 1.0 / 60.0);
             bar.draw(size.map(|n| n as f32), me.as_ref(), None);

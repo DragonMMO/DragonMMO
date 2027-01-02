@@ -26,7 +26,8 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.54 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
-| Creatures that do special things to a dragon, and food that does more than fill. [Abilities](docs/13-abilities.md) is a plan for both | Its questions |
+| Creatures that do special things to a dragon. [Abilities](docs/13-abilities.md) is a plan for that, and [effects](docs/15-effects.md) already say what happens to the dragon | Its questions |
+| Play with the first [effects](docs/15-effects.md#what-there-is-today), and decide if wounds and meals feel right | |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
 | Play the [first fights](docs/9-combat.md), and decide what is missing: the tail, lasting wounds, what losing costs | |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
@@ -50,6 +51,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 Small things that are known and may be a good start:
 
 - Burning grass and trees have no sound yet, and burnt land never grows back. The light of fire only casts shadows of what is in the picture.
+- A wound that bleeds only shows as a symbol on the screen. There is no blood on the skin, and no sound.
 - Fireballs borrow the sounds of the breath, of landings and of hits, only deeper. They need their own. Opponents don't throw any yet.
 - A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.
@@ -59,7 +61,7 @@ Small things that are known and may be a good start:
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - Dragons look different only by chance, in 193 traits. Genes and young that inherit them are not built, and nobody can choose a look yet. On steep ground, long tails and draped wings may still touch it.
 - Every snapshot holds the [looks](docs/11-looks.md) of all dragons, though they hardly ever change. Online that is too much.
-- Fights between two hatchlings take 21 to 24 s in the middle of 128 tries, and the target says 25 or more. The balance runs only try 16, which happen to be longer.
+- Fights between two hatchlings take 21 s in the middle of 128 tries, and between juveniles 24 s. The target says 25 or more. The balance runs only try 16, which happen to be longer.
 - In a test of 672 dives all over the island, 5 hit something.
 - The flight table of the trained reflexes was scaled to the current size and not measured again.
 
