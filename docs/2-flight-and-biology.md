@@ -103,7 +103,7 @@ Every tick, at 60 Hz:
 
 **Nobody holds it up.** The player steers, and the dragon goes there, into the ground too. It doesn't climb, turn away, stop or pull out by itself. Whoever flies without a player uses `Wary` in `wary.rs`, which looks at the land ahead and changes what they want before they send it. An opponent does that, as a careful player would.
 
-**A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike. It loses hold of itself from `crashTumbles` on, which is 5.2 units and in `dragon/combat` of the ontology:
+**A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike. It loses hold of itself from `crashTumbles` on, which is 5.2 units and in `dragon/combat` of the ontology. How long that lasts, how it bounces and when it gets up is in `dragon/crashing`:
 
 | Into it | What happens |
 |---|---|

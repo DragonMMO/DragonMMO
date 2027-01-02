@@ -92,6 +92,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **CameraFeel** | client | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | server | [data/sheep.jsonld](ontology/data/sheep.jsonld) | 1 | What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
 | **CrashHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What it costs to fly into something. | meet |
+| **Crashing** | server | [data/dragon/crashing.jsonld](ontology/data/dragon/crashing.jsonld) | 1 | What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces and slides. | code that reads `crashing` |
 | **Diet** | both | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **Dodging** | both | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon throws itself aside with one hard beat of its wings. | aim, meet |
 | **Drinking** | server | [data/dragon/drinking.jsonld](ontology/data/dragon/drinking.jsonld) | 1 | When a dragon goes to the water, and which water it goes to. | seek |

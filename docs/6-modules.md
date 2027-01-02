@@ -8,7 +8,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 
 | Module | Owns | Contract with the rest | Test it alone |
 |---|---|---|---|
-| **Flight and movement** | `crates/flight`, `crates/trainer`, `dragon/poses` and `dragon/flight`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
+| **Flight and movement** | `crates/flight`, `crates/trainer`, `dragon/poses`, `dragon/flight` and `dragon/crashing`, `flight.mind` | Gets a wish (`Steer`) and its surroundings (`Around`), gives a `Pose` and what it hit (`Touch`) | `cargo test --release -p flight`, `tools film` |
 | **Dragon model and rig** | `art/dragon`, `crates/rig`, `dragon.skin` | The [skeleton](#contracts). Turns a `Pose` into bones | `cargo test --release -p rig`, `tools film` |
 | **Sheep** | `art/sheep`, `sheep.rs` in `crates/protocol/src`, `crates/sim/src` and `crates/rig/src`, the systems `think`, `walk`, `fall`, `roast` and `restock`, `sheep`, `sheep.skin` | Sees dragons in the simulation, and gives a list of `Sheep` in each snapshot | `cargo test --release -p sim --test sheep`, `cargo test --release -p rig sheep` |
 | **Trout** | `art/trout`, `trout.rs` in `crates/protocol/src`, `crates/sim/src`, `crates/rig/src` and `crates/tools/src`, the system `swim`, `trout`, `trout.skin` | Sees dragons and the fresh water of the island in the simulation, and gives a list of `Trout` in each snapshot. Where one breaks the surface, the client makes rings and a small sound | `cargo test --release -p sim --test trout`, `cargo test --release -p rig trout`, `cargo run --release -p tools --example trout` for pictures |

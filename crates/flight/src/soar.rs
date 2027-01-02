@@ -699,7 +699,7 @@ impl Dragon {
     /// it, as in [`Self::step`].
     pub fn soar(&mut self, anatomy: &Anatomy, poses: &Poses, around: &impl Around, goal: &Goal) {
         match self.mode {
-            Mode::Air if self.crash.tumbles() => return self.tumble(anatomy, around, goal, poses.tumbles),
+            Mode::Air if self.crash.tumbles() => return self.tumble(anatomy, poses, around, goal),
             Mode::Air => self.tread = None,
             Mode::Ground => return self.tread(anatomy, poses, around, goal),
             Mode::Water => return self.step_with(anatomy, around, goal, poses.lasts()),
@@ -708,7 +708,7 @@ impl Dragon {
         self.since += dt;
         self.hit = 0.0;
         self.touch = Touch::default();
-        self.crash.pass(anatomy.pace, dt);
+        self.crash.pass(&poses.crashing, anatomy.pace, dt);
         let moment = self.look_around(anatomy, around);
         self.treetops(anatomy, around);
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
@@ -739,12 +739,12 @@ impl Dragon {
         let slow = self.velocity.with_y(0.0).length() < 3.0 * unit(anatomy);
         // fixed: which parts of its body can touch something when it lands
         let settles = goal.land && slow && self.above * anatomy.span < 14.0 * anatomy.size;
-        let whirl = self.clips(anatomy, around);
+        let whirl = self.clips(anatomy, poses, around);
         soar.settle.jolt(self, whirl, anatomy.pace);
         let before = self.velocity;
         // Whoever has the feet on the ground lifts them out of the way.
         let count = if settles || alight.flares > 0.5 { 2 } else { anatomy.bumps.len() };
-        let (wall, blow) = self.knock(anatomy, &moment, moved, count, poses.tumbles);
+        let (wall, blow) = self.knock(anatomy, poses, &moment, moved, count);
         if wall != Vec3::ZERO {
             // fixed: what is left of a touch then is nothing
             if soar.wall.length() < 0.1 {
@@ -754,13 +754,13 @@ impl Dragon {
             soar.wall = wall;
         }
         if let Some(blow) = blow {
-            let Some(whirl) = self.struck(anatomy, &blow, before, poses.tumbles) else { return };
+            let Some(whirl) = self.struck(anatomy, poses, &blow, before) else { return };
             soar.settle.jolt(self, whirl, anatomy.pace);
             // What its wings did before is over.
             soar.push *= 1.0 - self.crash.daze;
             soar.leans_on = blow.out.into();
             if !goal.land {
-                self.scrapes(blow.out.into(), dt);
+                self.scrapes(&poses.crashing, blow.out.into(), dt);
             }
         }
         let places = self.places(anatomy);
@@ -784,7 +784,7 @@ impl Dragon {
     /// Keeps body parts out of the ground and out of walls. Whoever touches them slides along. Gives the
     /// level way back from what it touched, and the hardest blow. Only the first `count` parts can touch.
     // fixed: how a body is pushed out of what it touches
-    pub(crate) fn knock(&mut self, anatomy: &Anatomy, moment: &Moment, moved: Vec3, count: usize, tumbles: f32) -> (Vec3, Option<Blow>) {
+    pub(crate) fn knock(&mut self, anatomy: &Anatomy, poses: &Poses, moment: &Moment, moved: Vec3, count: usize) -> (Vec3, Option<Blow>) {
         let mut way_out = Vec3::ZERO;
         let mut hardest: Option<Blow> = None;
         let unit = unit(anatomy);
@@ -816,7 +816,7 @@ impl Dragon {
                 }
                 if into > 0.0 {
                     self.hit = self.hit.max(into);
-                    self.velocity = bounced(self.velocity, way, into, unit, tumbles);
+                    self.velocity = bounced(poses, self.velocity, way, into, unit);
                 }
             }
         }

@@ -359,6 +359,9 @@ GAME = {
     "a tumble that does not hurt": Case(
         lambda c: c.set("TheCrashHarm", crashTumbles=4.0), "loses hold of itself in a crash is hurt too", "TumblesHurtRule"
     ),
+    "a worse crash that is over sooner": Case(
+        lambda c: c.set("TheCrashing", limpShortest=5.0), "A worse crash is not over sooner", "WorseCrashRule"
+    ),
     "trout that fear whoever is still": Case(
         lambda c: c.set("TheTroutLife", fishStill=30.0), "come closer than one that moves", "TroutStillRule"
     ),

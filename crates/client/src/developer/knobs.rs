@@ -179,6 +179,119 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "TheCrashing",
+        knobs: &[
+            Knob {
+                field: "crashGrazes",
+                about: &CRASH_GRAZES,
+                get: |game, _| f64::from(game.crashing.crash_grazes),
+                set: |game, _, x| game.crashing.crash_grazes = x as f32,
+            },
+            Knob {
+                field: "limpShortest",
+                about: &LIMP_SHORTEST,
+                get: |game, _| f64::from(game.crashing.limp_shortest),
+                set: |game, _, x| game.crashing.limp_shortest = x as f32,
+            },
+            Knob {
+                field: "limpLongest",
+                about: &LIMP_LONGEST,
+                get: |game, _| f64::from(game.crashing.limp_longest),
+                set: |game, _, x| game.crashing.limp_longest = x as f32,
+            },
+            Knob {
+                field: "limpLongestAt",
+                about: &LIMP_LONGEST_AT,
+                get: |game, _| f64::from(game.crashing.limp_longest_at),
+                set: |game, _, x| game.crashing.limp_longest_at = x as f32,
+            },
+            Knob {
+                field: "limpAgain",
+                about: &LIMP_AGAIN,
+                get: |game, _| f64::from(game.crashing.limp_again),
+                set: |game, _, x| game.crashing.limp_again = x as f32,
+            },
+            Knob {
+                field: "dazedFor",
+                about: &DAZED_FOR,
+                get: |game, _| f64::from(game.crashing.dazed_for),
+                set: |game, _, x| game.crashing.dazed_for = x as f32,
+            },
+            Knob {
+                field: "dazedAfter",
+                about: &DAZED_AFTER,
+                get: |game, _| f64::from(game.crashing.dazed_after),
+                set: |game, _, x| game.crashing.dazed_after = x as f32,
+            },
+            Knob {
+                field: "bouncesOffWalls",
+                about: &BOUNCES_OFF_WALLS,
+                get: |game, _| f64::from(game.crashing.bounces_off_walls),
+                set: |game, _, x| game.crashing.bounces_off_walls = x as f32,
+            },
+            Knob {
+                field: "bouncesOffGround",
+                about: &BOUNCES_OFF_GROUND,
+                get: |game, _| f64::from(game.crashing.bounces_off_ground),
+                set: |game, _, x| game.crashing.bounces_off_ground = x as f32,
+            },
+            Knob {
+                field: "bouncesHalfAt",
+                about: &BOUNCES_HALF_AT,
+                get: |game, _| f64::from(game.crashing.bounces_half_at),
+                set: |game, _, x| game.crashing.bounces_half_at = x as f32,
+            },
+            Knob {
+                field: "rubsGrazing",
+                about: &RUBS_GRAZING,
+                get: |game, _| f64::from(game.crashing.rubs_grazing),
+                set: |game, _, x| game.crashing.rubs_grazing = x as f32,
+            },
+            Knob {
+                field: "rubsCrashing",
+                about: &RUBS_CRASHING,
+                get: |game, _| f64::from(game.crashing.rubs_crashing),
+                set: |game, _, x| game.crashing.rubs_crashing = x as f32,
+            },
+            Knob {
+                field: "scrapesHard",
+                about: &SCRAPES_HARD,
+                get: |game, _| f64::from(game.crashing.scrapes_hard),
+                set: |game, _, x| game.crashing.scrapes_hard = x as f32,
+            },
+            Knob {
+                field: "limpDrags",
+                about: &LIMP_DRAGS,
+                get: |game, _| f64::from(game.crashing.limp_drags),
+                set: |game, _, x| game.crashing.limp_drags = x as f32,
+            },
+            Knob {
+                field: "blowsApart",
+                about: &BLOWS_APART,
+                get: |game, _| f64::from(game.crashing.blows_apart),
+                set: |game, _, x| game.crashing.blows_apart = x as f32,
+            },
+            Knob {
+                field: "standsUpBelow",
+                about: &STANDS_UP_BELOW,
+                get: |game, _| f64::from(game.crashing.stands_up_below),
+                set: |game, _, x| game.crashing.stands_up_below = x as f32,
+            },
+            Knob {
+                field: "turnsOverFor",
+                about: &TURNS_OVER_FOR,
+                get: |game, _| f64::from(game.crashing.turns_over_for),
+                set: |game, _, x| game.crashing.turns_over_for = x as f32,
+            },
+            Knob {
+                field: "wingStaysShut",
+                about: &WING_STAYS_SHUT,
+                get: |game, _| f64::from(game.crashing.wing_stays_shut),
+                set: |game, _, x| game.crashing.wing_stays_shut = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheDiet",
         knobs: &[
             Knob {
@@ -6474,6 +6587,168 @@ const CRASH_LEAVES: About = About {
     short: true,
     help: "The share of its health that no crash can take.",
     more: "a dragon that has crashed often is still better off",
+};
+const CRASH_GRAZES: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 1.5,
+    whole: false,
+    short: true,
+    help: "Whoever flies into something no faster than this only grazes it and slides along. From crashTumbles on it loses hold of itself.",
+    more: "harder hits only jolt a dragon",
+};
+const LIMP_SHORTEST: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long the lightest crash leaves a dragon without hold of itself.",
+    more: "even a light crash takes longer to get over",
+};
+const LIMP_LONGEST: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long the worst crash does that.",
+    more: "hard crashes take longer to get over",
+};
+const LIMP_LONGEST_AT: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "From this speed on a crash leaves it without hold for limpLongest.",
+    more: "only faster crashes are that bad",
+};
+const LIMP_AGAIN: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of that time another crash gives it again while it still has no hold of itself.",
+    more: "a dragon that bounces about takes longer to get over it",
+};
+const DAZED_FOR: About = About {
+    unit: "Paces",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long it takes to obey well again after a hit that was nearly a crash. When its wings catch it after a crash, it takes dazedAfter of that.",
+    more: "a dragon obeys badly for longer after a hard hit",
+};
+const DAZED_AFTER: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How badly it obeys at first when its wings carry it again after a crash. At 1 that is as bad as after the hardest hit.",
+    more: "a dragon obeys worse when its wings catch it after a crash",
+};
+const BOUNCES_OFF_WALLS: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast a wall throws it back at most.",
+    more: "walls and trunks throw dragons back faster",
+};
+const BOUNCES_OFF_GROUND: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast the ground does that at most. A body is no ball, and what falls stays there.",
+    more: "the ground throws dragons up faster",
+};
+const BOUNCES_HALF_AT: About = About {
+    unit: "Speeds",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How fast it has to fly into something to be thrown back half as fast as it can be.",
+    more: "only faster hits throw a dragon back far",
+};
+const RUBS_GRAZING: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much of its speed into something it also loses along the way when it grazes that.",
+    more: "a graze slows a dragon down more",
+};
+const RUBS_CRASHING: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "The same when it crashes.",
+    more: "a crash slows a dragon down more",
+};
+const SCRAPES_HARD: About = About {
+    unit: "Weights",
+    least: 0.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How hard it brakes while it slides over something and still has hold of itself.",
+    more: "a dragon stops sooner when it slides along something",
+};
+const LIMP_DRAGS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How hard a limp body brakes while it slides, compared with how hard it presses on the ground.",
+    more: "a limp body slides less far",
+};
+const BLOWS_APART: About = About {
+    unit: "Paces",
+    least: 0.01,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long after a blow another one counts that isn't harder. Without this, a body that bounces would hurt itself in each tick.",
+    more: "a dragon that bounces about is hurt less often",
+};
+const STANDS_UP_BELOW: About = About {
+    unit: "Speeds",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How fast it may still slide to get onto its feet after a crash.",
+    more: "a dragon gets up while it still slides fast. Faster ones fly on instead",
+};
+const TURNS_OVER_FOR: About = About {
+    unit: "Paces",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long it tries to turn over when its feet aren't below it. After that it gets up anyway.",
+    more: "a dragon on its back lies there for longer",
+};
+const WING_STAYS_SHUT: About = About {
+    unit: "Paces",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How long a wing stays closed after it hit a trunk or a rock.",
+    more: "a wing that hits a tree is of no use for longer",
 };
 const FULL_BELLY_MINUTES: About = About {
     unit: "Minutes",

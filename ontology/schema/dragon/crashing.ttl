@@ -1,0 +1,123 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What flying into something does to the body of a dragon. What it costs of its health is in combat.ttl.
+
+dragon:Crashing a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheCrashing" ;
+    dragon:single true ;
+    dragon:fields ( dragon:crashGrazes dragon:limpShortest dragon:limpLongest dragon:limpLongestAt dragon:limpAgain dragon:dazedFor dragon:dazedAfter dragon:bouncesOffWalls dragon:bouncesOffGround dragon:bouncesHalfAt dragon:rubsGrazing dragon:rubsCrashing dragon:scrapesHard dragon:limpDrags dragon:blowsApart dragon:standsUpBelow dragon:turnsOverFor dragon:wingStaysShut ) ;
+    rdfs:comment "What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces and slides." .
+
+dragon:crashGrazes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "harder hits only jolt a dragon" ;
+    rdfs:comment "Whoever flies into something no faster than this only grazes it and slides along. From crashTumbles on it loses hold of itself." .
+
+dragon:limpShortest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "even a light crash takes longer to get over" ;
+    rdfs:comment "How long the lightest crash leaves a dragon without hold of itself." .
+
+dragon:limpLongest a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "hard crashes take longer to get over" ;
+    rdfs:comment "How long the worst crash does that." .
+
+dragon:limpLongestAt a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "only faster crashes are that bad" ;
+    rdfs:comment "From this speed on a crash leaves it without hold for limpLongest." .
+
+dragon:limpAgain a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a dragon that bounces about takes longer to get over it" ;
+    rdfs:comment "How much of that time another crash gives it again while it still has no hold of itself." .
+
+dragon:dazedFor a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a dragon obeys badly for longer after a hard hit" ;
+    rdfs:comment "How long it takes to obey well again after a hit that was nearly a crash. When its wings catch it after a crash, it takes dazedAfter of that." .
+
+dragon:dazedAfter a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "a dragon obeys worse when its wings catch it after a crash" ;
+    rdfs:comment "How badly it obeys at first when its wings carry it again after a crash. At 1 that is as bad as after the hardest hit." .
+
+dragon:bouncesOffWalls a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "walls and trunks throw dragons back faster" ;
+    rdfs:comment "How fast a wall throws it back at most." .
+
+dragon:bouncesOffGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "the ground throws dragons up faster" ;
+    rdfs:comment "How fast the ground does that at most. A body is no ball, and what falls stays there." .
+
+dragon:bouncesHalfAt a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "only faster hits throw a dragon back far" ;
+    rdfs:comment "How fast it has to fly into something to be thrown back half as fast as it can be." .
+
+dragon:rubsGrazing a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a graze slows a dragon down more" ;
+    rdfs:comment "How much of its speed into something it also loses along the way when it grazes that." .
+
+dragon:rubsCrashing a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a crash slows a dragon down more" ;
+    rdfs:comment "The same when it crashes." .
+
+dragon:scrapesHard a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Weights ; dragon:moreMeans "a dragon stops sooner when it slides along something" ;
+    rdfs:comment "How hard it brakes while it slides over something and still has hold of itself." .
+
+dragon:limpDrags a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "a limp body slides less far" ;
+    rdfs:comment "How hard a limp body brakes while it slides, compared with how hard it presses on the ground." .
+
+dragon:blowsApart a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a dragon that bounces about is hurt less often" ;
+    rdfs:comment "How long after a blow another one counts that isn't harder. Without this, a body that bounces would hurt itself in each tick." .
+
+dragon:standsUpBelow a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Speeds ; dragon:moreMeans "a dragon gets up while it still slides fast. Faster ones fly on instead" ;
+    rdfs:comment "How fast it may still slide to get onto its feet after a crash." .
+
+dragon:turnsOverFor a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a dragon on its back lies there for longer" ;
+    rdfs:comment "How long it tries to turn over when its feet aren't below it. After that it gets up anyway." .
+
+dragon:wingStaysShut a owl:DatatypeProperty ;
+    rdfs:domain dragon:Crashing ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Paces ; dragon:moreMeans "a wing that hits a tree is of no use for longer" ;
+    rdfs:comment "How long a wing stays closed after it hit a trunk or a rock." .
