@@ -222,7 +222,7 @@ WORLD = {
         "check_writers",
     ),
     "a reason for nothing": Case(
-        lambda c: c.set("System_Digest", writes=["dragon:Meals"]),
+        lambda c: c.set("System_Digest", writes=["dragon:Thirst"]),
         "Needs explains why several systems",
         "check_writers",
     ),

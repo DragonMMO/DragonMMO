@@ -6,7 +6,7 @@ The island has a natural soundscape with no music. Every effect and ambience rec
 
 | Key | What to listen for |
 |---|---|
-| R | Call. The jaw follows the call, and nearby birds go quiet for a few seconds. Allow 5.5 seconds between calls. This is a local effect with no gameplay cost. |
+| R | Call. The jaw follows the call, and nearby birds go quiet for a few seconds. Allow 5.5 seconds between calls, which is `roarAgainSeconds` in [voice.jsonld](../ontology/data/dragon/voice.jsonld). You hear your own at once, and the simulation tells all others. It has no gameplay cost. |
 | Hold E with a sheep | Listen for a crunch as the jaws close on each bite and a deep gulp as the meal slides down the throat. A hatchling needs more bites than an adult. |
 | Hold E close to a dragon | Listen for the blow as claws take hold, and for each jerk of whoever wants to get free. All of that is borrowed from collisions and wingbeats, only deeper. Sounds of its own are still missing. |
 | Right mouse button | Hold for fire. Listen for the first rush at the mouth and the crackling farther away after you let go. |

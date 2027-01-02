@@ -58,13 +58,19 @@ pub(crate) struct Fighter {
     pub beaten: bool,
     /// Whom it fights.
     pub foe: Option<dragon_core::EntityId>,
+    /// Who hurt it last, until it is better again. If it gives up, that one has beaten it.
+    pub harmed_by: Option<dragon_core::EntityId>,
     /// How long it is since something hurt it. With more of it, it is closer to getting better.
     pub calm: f32,
     /// How long it still burns. With more of it, fire goes on to hurt it for longer.
     pub burns_for: f32,
     /// How much of its health that takes in each second. With more of it, burning hurts it more.
     pub scorches: f32,
-    /// How often it roared at somebody. With more of it, it roared more often.
+    /// Whether its player wants it to roar in this tick.
+    pub roars: bool,
+    /// How long it is until it can roar again. With more of it, it takes longer until it can roar again.
+    pub hoarse: f32,
+    /// How often it has roared. With more of it, it roared more often.
     pub calls: u32,
     /// The last bite that it took.
     pub blow: Option<protocol::combat::Blow>,
@@ -256,6 +262,8 @@ pub(crate) struct Toasted {
     /// Raw at 0, well done at 1, and burnt at twice that. With more of it, it is closer to well done, and then to
     /// burnt.
     pub toasted: f32,
+    /// Whose fire it was last. Burning grass is nobody's.
+    pub by: Option<dragon_core::EntityId>,
 }
 
 /// What burns, what has burned, and what will.
@@ -280,6 +288,21 @@ pub(crate) struct Clock {
     pub hour: f64,
 }
 
+/// What dragons did in this tick. The only list of that, for whoever wants to know it. It stays until the next tick,
+/// for those that run before it is complete.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Deeds {
+    /// Each deed once, also if it was done to somebody, always in the same order.
+    pub now: Vec<deeds::Deed>,
+}
+
+/// How everybody was when this tick began, to see at its end who did what. Each tick makes it anew, so no save has it.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Earlier {
+    /// All that somebody compares later.
+    pub all: crate::deeds::Before,
+}
+
 /// All balls of fire in the air, and what became of those that burst.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Fireballs {
@@ -287,13 +310,6 @@ pub(crate) struct Fireballs {
     pub balls: Vec<crate::fireball::Ball>,
     /// Those that burst in this tick. Snapshots pass them on, and they burn land and animals.
     pub blasts: Vec<crate::fireball::Blast>,
-}
-
-/// What dragons swallowed in this tick. Empty between ticks, so no save has it.
-#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Meals {
-    /// Each meal, and whose it was.
-    pub eaten: Vec<crate::needs::Meal>,
 }
 
 /// The id of the next entity. None is ever used twice.
@@ -477,6 +493,7 @@ impl FishEntity {
 pub(crate) struct SavedWorld {
     pub burning: crate::components::Burning,
     pub clock: crate::components::Clock,
+    pub deeds: crate::components::Deeds,
     pub fireballs: crate::components::Fireballs,
     pub next_id: crate::components::NextId,
     pub pastures: crate::components::Pastures,
@@ -488,6 +505,7 @@ impl SavedWorld {
         Self {
             burning: world.resource::<crate::components::Burning>().clone(),
             clock: world.resource::<crate::components::Clock>().clone(),
+            deeds: world.resource::<crate::components::Deeds>().clone(),
             fireballs: world.resource::<crate::components::Fireballs>().clone(),
             next_id: world.resource::<crate::components::NextId>().clone(),
             pastures: world.resource::<crate::components::Pastures>().clone(),
@@ -498,6 +516,7 @@ impl SavedWorld {
     pub fn insert_into(self, world: &mut World) {
         world.insert_resource(self.burning);
         world.insert_resource(self.clock);
+        world.insert_resource(self.deeds);
         world.insert_resource(self.fireballs);
         world.insert_resource(self.next_id);
         world.insert_resource(self.pastures);
@@ -506,4 +525,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 34;
+pub(crate) const SAVE_VERSION: u32 = 35;

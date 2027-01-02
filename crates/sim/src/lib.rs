@@ -17,6 +17,7 @@ mod components;
 mod contract;
 #[cfg(test)]
 mod contracts;
+mod deeds;
 mod drink;
 pub mod fireball;
 mod fish;
@@ -50,8 +51,8 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs,
-    NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
+    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, Deeds, DragonEntity, Earlier, Fighter, Fireballs, Handling, Hunt, Mood,
+    Needs, NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
@@ -122,7 +123,8 @@ impl Simulation {
         world.insert_resource(WorldSeed { begins_with: seed });
         world.insert_resource(Pastures::default());
         world.insert_resource(Orders::default());
-        world.insert_resource(Meals::default());
+        world.insert_resource(Deeds::default());
+        world.insert_resource(Earlier::default());
         world.insert_resource(Burning::default());
         world.insert_resource(Fireballs::default());
         world.insert_resource(fish::Waters::default());

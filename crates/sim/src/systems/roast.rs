@@ -27,7 +27,14 @@ pub(crate) fn run(
         for blast in &balls.blasts {
             tossed(blast, body, stand, &mut handling, &mut toasted);
         }
-        let mut heat = 0.0;
+        // Whose fire it is, and how much of the heat comes from the hottest one.
+        let (mut heat, mut own, mut hottest) = (0.0, None, 0.0);
+        let mut adds = |from: f32, id: &Id| {
+            heat += from;
+            if from > hottest {
+                (own, hottest) = (Some(id.0), from);
+            }
+        };
         for ((id, body, breath, jet), [low, high]) in &fires {
             let reach = f64::from(0.45 * size + 0.75 * body.anatomy.growth); // fixed: how thick an animal and the flames are
             // fixed: metres, farther than any breath
@@ -36,14 +43,14 @@ pub(crate) fn run(
             }
             if handling.held() == Some((id.0, Limb::Jaws)) {
                 // Between its own teeth, behind where the jet begins.
-                heat += rules.jaws_heat * smoothstep(fire.opens_at, 1.0, breath.flame.length());
+                adds(rules.jaws_heat * smoothstep(fire.opens_at, 1.0, breath.flame.length()), id);
                 continue;
             }
             if middle.cmplt(*low - reach).any() || middle.cmpgt(*high + reach).any() {
                 continue;
             }
             let near = jet.drops.iter().filter(|drop| drop.at.distance_squared(middle) < reach * reach);
-            heat += near.map(|drop| 1.0 - drop.age).sum::<f32>();
+            adds(near.map(|drop| 1.0 - drop.age).sum::<f32>(), id);
         }
         let above = (middle.y - f64::from(land.island.height(middle.x, middle.z))) as f32;
         // That alone doesn't burn a meal.
@@ -57,6 +64,7 @@ pub(crate) fn run(
         let hot = 1.0 - (-heat / rules.full_heat).exp();
         let now = (toasted.toasted + hot * TICK as f32 / rules.roast_seconds).min(2.0);
         toasted.toasted = now;
+        toasted.by = own.or(toasted.by);
         if now > rules.dies_at {
             handling.loose.get_or_insert_with(|| Loose::new(stand)).alive = false;
         }

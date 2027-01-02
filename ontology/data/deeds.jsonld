@@ -1,0 +1,101 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Deed_Lands", "@type": "dragon:Deed",
+      "summary": "It comes down on its feet, out of the air.",
+      "doneTo": "Nobody"
+    },
+    {
+      "@id": "dragon:Deed_TakesOff", "@type": "dragon:Deed",
+      "summary": "It leaves the ground.",
+      "doneTo": "Nobody"
+    },
+    {
+      "@id": "dragon:Deed_Splashes", "@type": "dragon:Deed",
+      "summary": "It gets into the water.",
+      "doneTo": "Nobody"
+    },
+    {
+      "@id": "dragon:Deed_Crashes", "@type": "dragon:Deed",
+      "summary": "It flies into something, hard enough that it counts as a blow.",
+      "doneTo": "Nobody",
+      "amountOf": "MetresPerSecond"
+    },
+    {
+      "@id": "dragon:Deed_Roars", "@type": "dragon:Deed",
+      "summary": "It roars, and others hear it.",
+      "doneTo": "Nobody"
+    },
+    {
+      "@id": "dragon:Deed_Drinks", "@type": "dragon:Deed",
+      "summary": "It begins to drink.",
+      "doneTo": "Nobody"
+    },
+    {
+      "@id": "dragon:Deed_Burns", "@type": "dragon:Deed",
+      "summary": "Its fire lights land. What creeps on from there is nobody's.",
+      "doneTo": "Nobody",
+      "amountOf": "SquareMetres"
+    },
+    {
+      "@id": "dragon:Deed_Catches", "@type": "dragon:Deed",
+      "summary": "It takes hold of an animal.",
+      "doneTo": "Animal"
+    },
+    {
+      "@id": "dragon:Deed_LetsGo", "@type": "dragon:Deed",
+      "summary": "It lets go of an animal, or tosses it.",
+      "doneTo": "Animal"
+    },
+    {
+      "@id": "dragon:Deed_Eats", "@type": "dragon:Deed",
+      "summary": "It has swallowed an animal.",
+      "doneTo": "Animal",
+      "amountOf": "Kilograms"
+    },
+    {
+      "@id": "dragon:Deed_Toasts", "@type": "dragon:Deed",
+      "summary": "Its fire has toasted an animal until that was well done.",
+      "doneTo": "Animal"
+    },
+    {
+      "@id": "dragon:Deed_Scares", "@type": "dragon:Deed",
+      "summary": "An animal sees it and runs.",
+      "doneTo": "Animal"
+    },
+    {
+      "@id": "dragon:Deed_Bites", "@type": "dragon:Deed",
+      "summary": "Its jaws hit a dragon.",
+      "doneTo": "Dragon",
+      "amountOf": "Share"
+    },
+    {
+      "@id": "dragon:Deed_Claws", "@type": "dragon:Deed",
+      "summary": "Its claws hit a dragon.",
+      "doneTo": "Dragon",
+      "amountOf": "Share"
+    },
+    {
+      "@id": "dragon:Deed_Blasts", "@type": "dragon:Deed",
+      "summary": "Its ball of fire hits a dragon.",
+      "doneTo": "Dragon",
+      "amountOf": "Share"
+    },
+    {
+      "@id": "dragon:Deed_Kindles", "@type": "dragon:Deed",
+      "summary": "Its fire gets a dragon to burn that didn't before.",
+      "doneTo": "Dragon"
+    },
+    {
+      "@id": "dragon:Deed_Grabs", "@type": "dragon:Deed",
+      "summary": "It takes hold of a dragon.",
+      "doneTo": "Dragon"
+    },
+    {
+      "@id": "dragon:Deed_Beats", "@type": "dragon:Deed",
+      "summary": "A dragon gives up. Whoever hurt it last has beaten it, and nobody if it did that to itself.",
+      "doneTo": "Dragon"
+    }
+  ]
+}

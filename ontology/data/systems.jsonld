@@ -9,9 +9,17 @@
       "exclusiveBecause": "Orders follow each other within a tick: whoever joins can already be steered by the next order."
     },
     {
+      "@id": "dragon:System_Notice", "@type": "dragon:System",
+      "summary": "What dragons and animals do now is remembered, to see at the end of the tick what has become of that.",
+      "order": 2,
+      "sourceFile": "crates/sim/src/systems/notice.rs",
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Fighter", "dragon:Thirst", "dragon:Grip", "dragon:Mood", "dragon:Handling", "dragon:Toasted"],
+      "writes": ["dragon:Deeds", "dragon:Earlier"]
+    },
+    {
       "@id": "dragon:System_PassTime", "@type": "dragon:System",
       "summary": "A tick passes, and the day goes on.",
-      "order": 2,
+      "order": 3,
       "sourceFile": "crates/sim/src/systems/pass_time.rs",
       "writes": ["dragon:Clock"],
       "uses": ["dragon:Weather"]
@@ -19,14 +27,14 @@
     {
       "@id": "dragon:System_Scout", "@type": "dragon:System",
       "summary": "The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it.",
-      "order": 3,
+      "order": 4,
       "sourceFile": "crates/sim/src/systems/scout.rs",
       "reads": ["dragon:Body", "dragon:Clock", "dragon:Land"]
     },
     {
       "@id": "dragon:System_Live", "@type": "dragon:System",
       "summary": "Food and water run low, and drinking fills up the water again.",
-      "order": 4,
+      "order": 5,
       "sourceFile": "crates/sim/src/systems/live.rs",
       "reads": ["dragon:Body", "dragon:BreathReserve", "dragon:Thirst"],
       "writes": ["dragon:Needs"],
@@ -35,7 +43,7 @@
     {
       "@id": "dragon:System_Decide", "@type": "dragon:System",
       "summary": "Opponents decide what their dragons want, as players do for theirs.",
-      "order": 5,
+      "order": 6,
       "sourceFile": "crates/sim/src/systems/decide.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Intent", "dragon:Fighter", "dragon:Rival", "dragon:Hunt"],
@@ -45,7 +53,7 @@
     {
       "@id": "dragon:System_Clinch", "@type": "dragon:System",
       "summary": "Dragons that are close take hold of each other, and let go.",
-      "order": 6,
+      "order": 7,
       "sourceFile": "crates/sim/src/systems/clinch.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Land", "dragon:Moves"],
       "writes": ["dragon:Body", "dragon:Fighter", "dragon:Grip", "dragon:Hunt"],
@@ -54,7 +62,7 @@
     {
       "@id": "dragon:System_Choose", "@type": "dragon:System",
       "summary": "Every dragon looks for something to catch.",
-      "order": 7,
+      "order": 8,
       "sourceFile": "crates/sim/src/systems/choose.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:Thirst", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Toasted", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Hunt"],
@@ -63,7 +71,7 @@
     {
       "@id": "dragon:System_Seek", "@type": "dragon:System",
       "summary": "Every thirsty dragon looks for water, and drinks if its player wants that.",
-      "order": 8,
+      "order": 9,
       "sourceFile": "crates/sim/src/systems/seek.rs",
       "reads": ["dragon:Intent", "dragon:Body", "dragon:Needs", "dragon:Fighter", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Hunt", "dragon:Thirst"],
@@ -72,7 +80,7 @@
     {
       "@id": "dragon:System_Aim", "@type": "dragon:System",
       "summary": "Whoever bites or swipes aims, and everyone looks at whom they fight.",
-      "order": 9,
+      "order": 10,
       "sourceFile": "crates/sim/src/systems/aim.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Body", "dragon:BreathReserve", "dragon:Grip"],
       "writes": ["dragon:Fighter"],
@@ -81,7 +89,7 @@
     {
       "@id": "dragon:System_Fly", "@type": "dragon:System",
       "summary": "Every dragon does what its muscles, the air and the ground make of its wish.",
-      "order": 10,
+      "order": 11,
       "sourceFile": "crates/sim/src/systems/fly.rs",
       "reads": ["dragon:Intent", "dragon:Hunt", "dragon:Needs", "dragon:Fighter", "dragon:Land", "dragon:Clock", "dragon:Reflexes", "dragon:Moves", "dragon:Grip"],
       "writes": ["dragon:Body", "dragon:Thirst"],
@@ -90,7 +98,7 @@
     {
       "@id": "dragon:System_Wrestle", "@type": "dragon:System",
       "summary": "Dragons that hold each other move together, after all others have moved.",
-      "order": 11,
+      "order": 12,
       "sourceFile": "crates/sim/src/systems/wrestle.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Land", "dragon:Moves"],
       "writes": ["dragon:Body", "dragon:Fighter", "dragon:Grip", "dragon:Hunt"],
@@ -98,17 +106,17 @@
     },
     {
       "@id": "dragon:System_Meet", "@type": "dragon:System",
-      "summary": "Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.",
-      "order": 12,
+      "summary": "Jaws close, claws catch, crashes hurt, roars are heard, and nobody stays inside somebody else.",
+      "order": 13,
       "sourceFile": "crates/sim/src/systems/meet.rs",
       "reads": ["dragon:Id", "dragon:Grip"],
       "writes": ["dragon:Body", "dragon:Fighter"],
-      "uses": ["dragon:Biting", "dragon:Clawing", "dragon:Dodging", "dragon:CrashHarm", "dragon:Healing", "dragon:Grappling"]
+      "uses": ["dragon:Biting", "dragon:Clawing", "dragon:Dodging", "dragon:CrashHarm", "dragon:Healing", "dragon:Roaring", "dragon:Grappling"]
     },
     {
       "@id": "dragon:System_Breathe", "@type": "dragon:System",
       "summary": "Dragons breathe fire or charge a ball of it, or get their reserve back.",
-      "order": 13,
+      "order": 14,
       "sourceFile": "crates/sim/src/systems/breathe.rs",
       "reads": ["dragon:Intent", "dragon:Body", "dragon:Hunt", "dragon:Land"],
       "writes": ["dragon:BreathReserve"],
@@ -117,7 +125,7 @@
     {
       "@id": "dragon:System_Spray", "@type": "dragon:System",
       "summary": "Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.",
-      "order": 14,
+      "order": 15,
       "sourceFile": "crates/sim/src/systems/spray.rs",
       "reads": ["dragon:Body", "dragon:BreathReserve", "dragon:Land", "dragon:Id"],
       "writes": ["dragon:Jet"],
@@ -126,7 +134,7 @@
     {
       "@id": "dragon:System_Hurl", "@type": "dragon:System",
       "summary": "Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.",
-      "order": 15,
+      "order": 16,
       "sourceFile": "crates/sim/src/systems/hurl.rs",
       "reads": ["dragon:Id", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land"],
       "writes": ["dragon:Body", "dragon:Fighter", "dragon:NextId", "dragon:Fireballs"],
@@ -135,7 +143,7 @@
     {
       "@id": "dragon:System_Scorch", "@type": "dragon:System",
       "summary": "Fire hurts and pushes the dragons that it hits, and they burn for a while.",
-      "order": 16,
+      "order": 17,
       "sourceFile": "crates/sim/src/systems/scorch.rs",
       "reads": ["dragon:Id", "dragon:Jet"],
       "writes": ["dragon:Fighter", "dragon:Body"],
@@ -144,16 +152,16 @@
     {
       "@id": "dragon:System_Burn", "@type": "dragon:System",
       "summary": "Drops and balls of fire light what they touch, and fire creeps on through the grass.",
-      "order": 17,
+      "order": 18,
       "sourceFile": "crates/sim/src/systems/burn.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Jet", "dragon:Land", "dragon:Clock", "dragon:Fireballs"],
-      "writes": ["dragon:Burning"],
+      "writes": ["dragon:Burning", "dragon:Deeds"],
       "uses": ["dragon:FireSpread", "dragon:Fireball"]
     },
     {
       "@id": "dragon:System_Roast", "@type": "dragon:System",
       "summary": "Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.",
-      "order": 18,
+      "order": 19,
       "sourceFile": "crates/sim/src/systems/roast.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:BreathReserve", "dragon:Jet", "dragon:Breed", "dragon:Stand", "dragon:Clock", "dragon:Land", "dragon:Burning", "dragon:Fireballs"],
       "writes": ["dragon:Handling", "dragon:Toasted"],
@@ -162,7 +170,7 @@
     {
       "@id": "dragon:System_Think", "@type": "dragon:System",
       "summary": "Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.",
-      "order": 19,
+      "order": 20,
       "sourceFile": "crates/sim/src/systems/think.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning", "dragon:Pastures"],
       "writes": ["dragon:Mood", "dragon:Route", "dragon:Luck"],
@@ -171,7 +179,7 @@
     {
       "@id": "dragon:System_Walk", "@type": "dragon:System",
       "summary": "Every animal goes where it wants to, and remembers the way home.",
-      "order": 20,
+      "order": 21,
       "sourceFile": "crates/sim/src/systems/walk.rs",
       "reads": ["dragon:Id", "dragon:Breed", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Pastures"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route"],
@@ -180,7 +188,7 @@
     {
       "@id": "dragon:System_Fall", "@type": "dragon:System",
       "summary": "Animals that nobody holds fall and lie there. Some get up again, and the dead rot.",
-      "order": 21,
+      "order": 22,
       "sourceFile": "crates/sim/src/systems/fall.rs",
       "reads": ["dragon:Id", "dragon:Breed", "dragon:Land"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route", "dragon:Handling"],
@@ -191,26 +199,26 @@
     {
       "@id": "dragon:System_Grab", "@type": "dragon:System",
       "summary": "Dragons take hold of animals, carry them, let go of them and swallow them.",
-      "order": 22,
+      "order": 23,
       "sourceFile": "crates/sim/src/systems/grab.rs",
       "reads": ["dragon:Id", "dragon:Intent", "dragon:Breed", "dragon:Toasted", "dragon:Land"],
-      "writes": ["dragon:Body", "dragon:Hunt", "dragon:Stand", "dragon:Handling", "dragon:Meals"],
+      "writes": ["dragon:Body", "dragon:Hunt", "dragon:Stand", "dragon:Handling", "dragon:Deeds"],
       "uses": ["dragon:Hunting", "dragon:Carcass", "dragon:Creature"],
       "removes": ["dragon:AnimalEntity"]
     },
     {
       "@id": "dragon:System_Digest", "@type": "dragon:System",
       "summary": "What dragons swallowed in this tick fills them.",
-      "order": 23,
+      "order": 24,
       "sourceFile": "crates/sim/src/systems/digest.rs",
-      "reads": ["dragon:Id", "dragon:Body"],
-      "writes": ["dragon:Meals", "dragon:Needs"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Deeds"],
+      "writes": ["dragon:Needs"],
       "uses": ["dragon:Diet"]
     },
     {
       "@id": "dragon:System_Restock", "@type": "dragon:System",
       "summary": "Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.",
-      "order": 24,
+      "order": 25,
       "sourceFile": "crates/sim/src/systems/restock.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:WorldSeed"],
       "writes": ["dragon:NextId", "dragon:Pastures"],
@@ -220,11 +228,20 @@
     {
       "@id": "dragon:System_Swim", "@type": "dragon:System",
       "summary": "Every fish does what the water, its shoal and the dragons make it do.",
-      "order": 25,
+      "order": 26,
       "sourceFile": "crates/sim/src/systems/swim.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land", "dragon:Pastures"],
       "writes": ["dragon:Swimmer", "dragon:Waters"],
       "uses": ["dragon:Swimming", "dragon:Fish"]
+    },
+    {
+      "@id": "dragon:System_Tell", "@type": "dragon:System",
+      "summary": "All that dragons did in this tick goes into one list.",
+      "order": 27,
+      "sourceFile": "crates/sim/src/systems/tell.rs",
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Fighter", "dragon:Thirst", "dragon:Grip", "dragon:Breed", "dragon:Stand", "dragon:Mood", "dragon:Handling", "dragon:Toasted", "dragon:Fireballs", "dragon:Earlier"],
+      "writes": ["dragon:Deeds"],
+      "uses": ["dragon:CrashHarm"]
     }
   ]
 }

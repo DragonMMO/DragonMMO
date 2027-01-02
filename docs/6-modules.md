@@ -20,7 +20,7 @@ The crates already keep most areas apart. Inside some of them, single files stil
 | **Plants, rocks and ground** | `rocks`, `flowers`, `twigs`, `textures` and `portraits` in `crates/tools/src`, `assets/models`, `assets/textures`, `scenery` | File formats in `world`, and the numbers in `scenery` | `tools models`, `tools shots` |
 | **Rendering** | `crates/render` with its shaders | Gets a `Scene` once and a `Frame` for each picture. Knows nothing of the simulation | `cargo test --release -p render`, `tools shots`, `speed`, `pops` |
 | **Sound** | `crates/client/src/sound`, `assets/sounds`, `client/sound` | Listens to snapshots and the camera. Never changes the game | `cargo test --release -p client sound::` |
-| **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/core`, `world` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
+| **Simulation, messages and saves** | `crates/sim`, `crates/protocol`, `crates/deeds`, `crates/core`, `world` | Commands in, snapshots out | `cargo test --release -p sim -p protocol` |
 | **Controls, camera and UI** | the rest of `crates/client`, `client/keys`, `client/camera`, `client/words` | Sends commands, shows snapshots | `cargo test --release -p client`, play it |
 | **Ontology and its build** | `ontology`, `crates/defs`, and every file that says it is generated | [What the build promises](RULES.md#the-ontology). Each module owns its own data in it | `uv run dragon-ontology check` and `uv run pytest` in `ontology` |
 | **Measuring and tools** | `film`, `shots`, `speed`, `pops` in `crates/tools/src` | Uses all crates, and no crate uses it | Run them |
@@ -60,6 +60,7 @@ A contract is what lets two modules change without asking each other. Change one
 | **Asset files** | [model.rs](../crates/world/src/model.rs), [skin.rs](../crates/world/src/skin.rs), [texture.rs](../crates/world/src/texture.rs) | Tools that write, renderer that reads |
 | **Traits** | `TraitName` in [looks.ttl](../ontology/schema/dragon/looks.ttl). New ones go to its end | Looks, saves, and later genes |
 | **Saves** | [save.rs](../crates/sim/src/save.rs) | Old saves and new code. The build asks for a higher `saveVersion` when what a save holds has changed |
+| **Deeds** | [deeds](../crates/deeds/src/lib.rs) is their form, [deeds.jsonld](../ontology/data/deeds.jsonld) says which ones there are, and [deeds.rs](../crates/sim/src/deeds.rs) finds them | Dragons and whatever wants to know what they just did: meals, and later quests, abilities and growth. It tells and never asks. Each tick has its own list, which is complete after the system `tell` |
 | **State and systems** | [state.ttl](../ontology/schema/state.ttl) and [systems.jsonld](../ontology/data/systems.jsonld) | All features of the simulation. Says who may read and change what, and in which order |
 
 ## Where we still collide
@@ -90,7 +91,7 @@ crates/sim/src/needs.rs                maths that they share, and tests
 crates/protocol/src/lib.rs             what clients may ask for and get to see
 ```
 
-The build makes the components, what a save holds and the order of a tick from that. Systems don't call each other. They read each other's components, or a list that one fills and another empties within a tick, such as `Meals`.
+The build makes the components, what a save holds and the order of a tick from that. Systems don't call each other. They read each other's components, or a list that is made anew in each tick, such as `Deeds`.
 
 ## Files that can't be merged
 

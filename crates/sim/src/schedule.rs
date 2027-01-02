@@ -5,36 +5,39 @@ use bevy_ecs::prelude::*;
 /// One tick. Each system finishes for all entities before the next begins:
 ///
 /// 1. obey: Follows what the players sent since the last tick.
-/// 2. pass_time: A tick passes, and the day goes on.
-/// 3. scout: The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it.
-/// 4. live: Food and water run low, and drinking fills up the water again.
-/// 5. decide: Opponents decide what their dragons want, as players do for theirs.
-/// 6. clinch: Dragons that are close take hold of each other, and let go.
-/// 7. choose: Every dragon looks for something to catch.
-/// 8. seek: Every thirsty dragon looks for water, and drinks if its player wants that.
-/// 9. aim: Whoever bites or swipes aims, and everyone looks at whom they fight.
-/// 10. fly: Every dragon does what its muscles, the air and the ground make of its wish.
-/// 11. wrestle: Dragons that hold each other move together, after all others have moved.
-/// 12. meet: Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.
-/// 13. breathe: Dragons breathe fire or charge a ball of it, or get their reserve back.
-/// 14. spray: Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.
-/// 15. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
-/// 16. scorch: Fire hurts and pushes the dragons that it hits, and they burn for a while.
-/// 17. burn: Drops and balls of fire light what they touch, and fire creeps on through the grass.
-/// 18. roast: Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.
-/// 19. think: Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
-/// 20. walk: Every animal goes where it wants to, and remembers the way home.
-/// 21. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
-/// 22. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
-/// 23. digest: What dragons swallowed in this tick fills them.
-/// 24. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
-/// 25. swim: Every fish does what the water, its shoal and the dragons make it do.
+/// 2. notice: What dragons and animals do now is remembered, to see at the end of the tick what has become of that.
+/// 3. pass_time: A tick passes, and the day goes on.
+/// 4. scout: The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it.
+/// 5. live: Food and water run low, and drinking fills up the water again.
+/// 6. decide: Opponents decide what their dragons want, as players do for theirs.
+/// 7. clinch: Dragons that are close take hold of each other, and let go.
+/// 8. choose: Every dragon looks for something to catch.
+/// 9. seek: Every thirsty dragon looks for water, and drinks if its player wants that.
+/// 10. aim: Whoever bites or swipes aims, and everyone looks at whom they fight.
+/// 11. fly: Every dragon does what its muscles, the air and the ground make of its wish.
+/// 12. wrestle: Dragons that hold each other move together, after all others have moved.
+/// 13. meet: Jaws close, claws catch, crashes hurt, roars are heard, and nobody stays inside somebody else.
+/// 14. breathe: Dragons breathe fire or charge a ball of it, or get their reserve back.
+/// 15. spray: Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.
+/// 16. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
+/// 17. scorch: Fire hurts and pushes the dragons that it hits, and they burn for a while.
+/// 18. burn: Drops and balls of fire light what they touch, and fire creeps on through the grass.
+/// 19. roast: Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.
+/// 20. think: Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
+/// 21. walk: Every animal goes where it wants to, and remembers the way home.
+/// 22. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
+/// 23. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
+/// 24. digest: What dragons swallowed in this tick fills them.
+/// 25. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
+/// 26. swim: Every fish does what the water, its shoal and the dragons make it do.
+/// 27. tell: All that dragons did in this tick goes into one list.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
         (
             (
                 crate::systems::obey::run,
+                crate::systems::notice::run,
                 crate::systems::pass_time::run,
                 crate::systems::scout::run,
                 crate::systems::live::run,
@@ -45,10 +48,10 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::aim::run,
                 crate::systems::fly::run,
                 crate::systems::wrestle::run,
-                crate::systems::meet::run,
             )
                 .chain(),
             (
+                crate::systems::meet::run,
                 crate::systems::breathe::run,
                 crate::systems::spray::run,
                 crate::systems::hurl::run,
@@ -60,10 +63,9 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::fall::run,
                 crate::systems::grab::run,
                 crate::systems::digest::run,
-                crate::systems::restock::run,
             )
                 .chain(),
-            (crate::systems::swim::run,).chain(),
+            (crate::systems::restock::run, crate::systems::swim::run, crate::systems::tell::run).chain(),
         )
             .chain(),
     );

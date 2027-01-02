@@ -1,0 +1,38 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What dragons do that others want to know of. There is one list of it in the whole game, for whatever asks:
+# the state Deeds, in schema/state.ttl.
+
+dragon:DeedName a rdfs:Datatype ;
+    owl:oneOf ( "Lands" "TakesOff" "Splashes" "Crashes" "Roars" "Drinks" "Burns" "Catches" "LetsGo" "Eats" "Toasts" "Scares" "Bites" "Claws" "Blasts" "Kindles" "Grabs" "Beats" ) ;
+    rdfs:comment "What a dragon can have done in a tick." .
+
+dragon:DoneTo a rdfs:Datatype ;
+    owl:oneOf ( "Nobody" "Animal" "Dragon" ) ;
+    rdfs:comment "To whom a deed is done." .
+
+dragon:AmountOf a rdfs:Datatype ;
+    owl:oneOf ( "Kilograms" "SquareMetres" "MetresPerSecond" "Share" ) ;
+    rdfs:comment "What the amount of a deed is in. A share is that of somebody's whole health." .
+
+dragon:Deed a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Deed" ;
+    dragon:oneForEach dragon:DeedName ;
+    dragon:onlyForTheBuild true ;
+    dragon:readBy "the site, which says what is known about each deed. Whatever asks for deeds in its data gets a check that reads it too" ;
+    dragon:fields ( dragon:doneTo dragon:amountOf ) ;
+    rdfs:comment "What is known about a kind of deed, besides who did it, where and when." .
+
+dragon:doneTo a owl:DatatypeProperty ;
+    rdfs:domain dragon:Deed ;
+    rdfs:range dragon:DoneTo ;
+    rdfs:comment "To whom it is done. Of an animal, one also knows what it is and how well done." .
+
+dragon:amountOf a owl:DatatypeProperty ;
+    rdfs:domain dragon:Deed ;
+    rdfs:range dragon:AmountOf ;
+    rdfs:comment "What its amount is in, if it has one." .
