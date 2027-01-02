@@ -163,6 +163,7 @@ impl Audio {
         self.status()
     }
 
+    #[cfg_attr(not(feature = "developer"), allow(dead_code))]
     pub fn status(&self) -> String {
         let note = if self.device.is_none() {
             " (no output device)"

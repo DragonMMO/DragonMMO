@@ -67,7 +67,9 @@
       "@id": "dragon:KeyBinding_FreeCamera", "@type": "dragon:KeyBinding",
       "summary": "Leaves the dragon alone and flies through the world.",
       "does": "FreeCamera",
-      "keys": ["KeyP"]
+      "keys": ["KeyP"],
+      "inMenu": "View",
+      "menuLabel": "Free camera"
     },
     {
       "@id": "dragon:KeyBinding_Release", "@type": "dragon:KeyBinding",
@@ -103,7 +105,9 @@
       "@id": "dragon:KeyBinding_Quality", "@type": "dragon:KeyBinding",
       "summary": "Goes through Low, Medium and High.",
       "does": "Quality",
-      "keys": ["F2"]
+      "keys": ["F2"],
+      "inMenu": "View",
+      "menuLabel": "Quality"
     },
     {
       "@id": "dragon:KeyBinding_Save", "@type": "dragon:KeyBinding",
@@ -134,140 +138,122 @@
       "summary": "Calls an opponent as large as the dragon, for testing.",
       "does": "Opponent",
       "keys": ["KeyO"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "World",
+      "menuLabel": "Call an opponent"
     },
     {
       "@id": "dragon:KeyBinding_Part", "@type": "dragon:KeyBinding",
       "summary": "Sends the opponent away, for testing.",
       "does": "Part",
       "keys": ["KeyL"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "World",
+      "menuLabel": "Send it away"
     },
     {
       "@id": "dragon:KeyBinding_Later", "@type": "dragon:KeyBinding",
       "summary": "Makes it an hour later, for testing.",
       "does": "Later",
       "keys": ["KeyT"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "World",
+      "menuLabel": "An hour later"
     },
     {
       "@id": "dragon:KeyBinding_Earlier", "@type": "dragon:KeyBinding",
       "summary": "Makes it an hour earlier, for testing.",
       "does": "Earlier",
       "keys": ["KeyG"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "World",
+      "menuLabel": "An hour earlier"
     },
     {
       "@id": "dragon:KeyBinding_Younger", "@type": "dragon:KeyBinding",
       "summary": "Makes the dragon younger, for testing.",
       "does": "Younger",
       "keys": ["BracketLeft"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Dragon",
+      "menuLabel": "Younger"
     },
     {
       "@id": "dragon:KeyBinding_Older", "@type": "dragon:KeyBinding",
       "summary": "Makes the dragon older, for testing.",
       "does": "Older",
       "keys": ["BracketRight"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Dragon",
+      "menuLabel": "Older"
     },
     {
       "@id": "dragon:KeyBinding_Numbers", "@type": "dragon:KeyBinding",
       "summary": "Shows how long everything takes.",
       "does": "Numbers",
       "keys": ["F3"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "View",
+      "menuLabel": "Timings"
     },
     {
       "@id": "dragon:KeyBinding_Transport", "@type": "dragon:KeyBinding",
       "summary": "Changes how messages travel, to see if they could cross a network.",
       "does": "Transport",
       "keys": ["F4"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Tools",
+      "menuLabel": "How messages travel"
     },
     {
       "@id": "dragon:KeyBinding_Reload", "@type": "dragon:KeyBinding",
       "summary": "Reads shaders and numbers again.",
       "does": "Reload",
       "keys": ["F5"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Tools",
+      "menuLabel": "Reload shaders and numbers"
     },
     {
       "@id": "dragon:KeyBinding_Style", "@type": "dragon:KeyBinding",
       "summary": "Changes between key poses and trained reflexes.",
       "does": "Style",
       "keys": ["F7"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Dragon",
+      "menuLabel": "How it moves"
     },
     {
       "@id": "dragon:KeyBinding_AnotherLook", "@type": "dragon:KeyBinding",
       "summary": "Makes the own dragon look like another one.",
       "does": "AnotherLook",
       "keys": ["KeyN"],
+      "forDevelopers": true,
+      "inMenu": "Dragon",
+      "menuLabel": "Another look"
+    },
+    {
+      "@id": "dragon:KeyBinding_Overlay", "@type": "dragon:KeyBinding",
+      "summary": "Shows the tools for developers, or hides all of them.",
+      "does": "Overlay",
+      "keys": ["F8"],
       "forDevelopers": true
     },
     {
       "@id": "dragon:KeyBinding_Tune", "@type": "dragon:KeyBinding",
       "summary": "Opens the panel that changes numbers while the game runs.",
       "does": "Tune",
-      "keys": ["F8"],
-      "forDevelopers": true
+      "forDevelopers": true,
+      "inMenu": "Tune",
+      "menuLabel": "All numbers"
     },
     {
-      "@id": "dragon:KeyBinding_TuneUp", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: goes to the number above.",
-      "does": "TuneUp",
-      "keys": ["ArrowUp"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneDown", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: goes to the number below.",
-      "does": "TuneDown",
-      "keys": ["ArrowDown"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneLess", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: makes the number smaller. With Shift ten times as fast.",
-      "does": "TuneLess",
-      "keys": ["ArrowLeft"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneMore", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: makes the number larger. With Shift ten times as fast.",
-      "does": "TuneMore",
-      "keys": ["ArrowRight"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneBefore", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: goes to the definition before.",
-      "does": "TuneBefore",
-      "keys": ["PageUp"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneNext", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: goes to the next definition.",
-      "does": "TuneNext",
-      "keys": ["PageDown"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneBack", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: gives the number the value back that is in the data.",
-      "does": "TuneBack",
-      "keys": ["Backspace"],
-      "forDevelopers": true
-    },
-    {
-      "@id": "dragon:KeyBinding_TuneExport", "@type": "dragon:KeyBinding",
-      "summary": "In the panel: writes all changes to a file that the ontology's build can take over.",
-      "does": "TuneExport",
-      "keys": ["Enter"],
-      "forDevelopers": true
+      "@id": "dragon:KeyBinding_Changes", "@type": "dragon:KeyBinding",
+      "summary": "Opens the list of all numbers that changed, to undo or to save them.",
+      "does": "Changes",
+      "forDevelopers": true,
+      "inMenu": "Tune",
+      "menuLabel": "What changed"
     },
     {
       "@id": "dragon:HelpLine_Mouse", "@type": "dragon:HelpLine",
@@ -483,10 +469,10 @@
       "helpsDevelopers": true
     },
     {
-      "@id": "dragon:HelpLine_Tune", "@type": "dragon:HelpLine",
+      "@id": "dragon:HelpLine_Overlay", "@type": "dragon:HelpLine",
       "summary": "What the help says about f8.",
       "aboutKeys": "F8",
-      "says": "change numbers while the game runs",
+      "says": "tools for developers, and numbers that change while the game runs",
       "helpsDevelopers": true
     },
     {

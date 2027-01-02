@@ -22,14 +22,14 @@ pub struct ClientDefinitions {
     pub hotbar_feel: HotbarFeel,
     /// A slot of the hotbar, from left to right. Its key never changes, and an ability is in it, or nothing yet.
     pub hotbar_slots: Vec<HotbarSlot>,
-    /// What a key does.
+    /// What a key does, or an entry in a menu of the tools for developers.
     pub key_bindings: Vec<KeyBinding>,
     /// The mix. The player's own volume comes on top of it.
     pub sound_mix: SoundMix,
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "5ef12965d6f88b8e";
+pub const FINGERPRINT: &str = "7b0af9ffc1162ff9";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -47,7 +47,7 @@ impl AbilityName {
     pub const ALL: [Self; 6] = [Self::Bite, Self::Fire, Self::Fireball, Self::Claws, Self::Dodge, Self::Roar];
 }
 
-/// Everything that a key can do, but for the abilities. Those are in the slots of the hotbar.
+/// Everything that a key or a menu can do, but for the abilities. Those are in the slots of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Action {
     Ahead,
@@ -82,20 +82,14 @@ pub enum Action {
     Reload,
     Style,
     AnotherLook,
+    Overlay,
     Tune,
-    TuneUp,
-    TuneDown,
-    TuneLess,
-    TuneMore,
-    TuneBefore,
-    TuneNext,
-    TuneBack,
-    TuneExport,
+    Changes,
 }
 
 #[allow(dead_code)]
 impl Action {
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 35] = [
         Self::Ahead,
         Self::Back,
         Self::ToTheLeft,
@@ -128,15 +122,9 @@ impl Action {
         Self::Reload,
         Self::Style,
         Self::AnotherLook,
+        Self::Overlay,
         Self::Tune,
-        Self::TuneUp,
-        Self::TuneDown,
-        Self::TuneLess,
-        Self::TuneMore,
-        Self::TuneBefore,
-        Self::TuneNext,
-        Self::TuneBack,
-        Self::TuneExport,
+        Self::Changes,
     ];
 }
 
@@ -189,21 +177,13 @@ pub enum Key {
     NumpadSubtract,
     BracketLeft,
     BracketRight,
-    ArrowUp,
-    ArrowDown,
-    ArrowLeft,
-    ArrowRight,
-    PageUp,
-    PageDown,
-    Backspace,
-    Enter,
     MouseLeft,
     MouseRight,
 }
 
 #[allow(dead_code)]
 impl Key {
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 48] = [
         Self::KeyA,
         Self::KeyC,
         Self::KeyD,
@@ -250,14 +230,6 @@ impl Key {
         Self::NumpadSubtract,
         Self::BracketLeft,
         Self::BracketRight,
-        Self::ArrowUp,
-        Self::ArrowDown,
-        Self::ArrowLeft,
-        Self::ArrowRight,
-        Self::PageUp,
-        Self::PageDown,
-        Self::Backspace,
-        Self::Enter,
         Self::MouseLeft,
         Self::MouseRight,
     ];
@@ -274,6 +246,21 @@ pub enum Situation {
 #[allow(dead_code)]
 impl Situation {
     pub const ALL: [Self; 3] = [Self::Anywhere, Self::OnTheGround, Self::InTheAir];
+}
+
+/// The menus in the bar of the tools for developers, from left to right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum ToolMenu {
+    Tune,
+    World,
+    Dragon,
+    View,
+    Tools,
+}
+
+#[allow(dead_code)]
+impl ToolMenu {
+    pub const ALL: [Self; 5] = [Self::Tune, Self::World, Self::Dragon, Self::View, Self::Tools];
 }
 
 /// How the screen shows an ability. There is one entry for each name, in the order of the names.
@@ -526,16 +513,20 @@ pub struct HotbarSlot {
     pub holds: Option<AbilityName>,
 }
 
-/// What a key does.
+/// What a key does, or an entry in a menu of the tools for developers.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KeyBinding {
     /// What it does.
     pub does: Action,
-    /// The keys that do it, each on its own.
+    /// The keys that do it, each on its own. Only a tool for developers that is in a menu can go without.
     pub keys: Vec<Key>,
     /// Whether only builds for development have it.
     pub for_developers: bool,
+    /// The menu that has it, in the order of this list. Only builds for development have menus.
+    pub in_menu: Option<ToolMenu>,
+    /// What the menu calls it.
+    pub menu_label: Option<String>,
 }
 
 /// The mix. The player's own volume comes on top of it.

@@ -11,6 +11,8 @@ from conftest import Copy, real
 
 from dragon_ontology import cli, knobs, release, replay
 from dragon_ontology.cli import ROOT
+from dragon_ontology.code import sources
+from dragon_ontology.game import DEVELOPER_FILES
 from dragon_ontology.model import OntologyError, load
 
 
@@ -113,10 +115,31 @@ def test_the_panel_has_every_number_that_counts_at_once() -> None:
     assert "Flock_Meadow" not in text and "Scenery_" not in text
 
 
+def test_the_panel_knows_the_rules_between_numbers() -> None:
+    """All of those in the shapes, also inside of parts, with the words of the shape."""
+    o = real()
+    flock = next(iter(o.all("SheepLife")))
+    listed = list(knobs.rules_between(o, flock))
+    assert ("fleeMetres", "noticeMetres", False) in [rule[:3] for rule in listed]
+    assert ("climbSlope", "climbSlopeAtMost", True) in [rule[:3] for rule in listed]
+    assert all("Sheep walk slower than they trot" in rule[3] for rule in listed)
+    text = knobs.knobs(o)
+    shown = [entry for entry in o.entries.values() if f'entry: "{entry.name}"' in text]
+    wanted = sum(len(list(knobs.rules_between(o, entry))) for entry in shown)
+    assert text.count("Between {") == wanted > 30
+
+
+def test_the_panel_groups_numbers_by_their_file() -> None:
+    o = real()
+    assert knobs.topic(o, o.entry("TheFireBreath")) == "Dragon, fire" and knobs.topic(o, o.entry("TheSheepLife")) == "Sheep"
+
+
 def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:
     program = tmp_path / "client.exe"
     program.write_bytes(b"\0game\0Messages travel through\0")
     assert "tool for developers" in release.program_problems(program)[0]
+    program.write_bytes(b"\0game\0crates/egui/src/context.rs\0")
+    assert "egui" in release.program_problems(program)[0]
     program.write_bytes(b"\0game\0")
     assert release.program_problems(program) == []
     assert "there is no" in release.program_problems(tmp_path / "nothing")[0]
@@ -125,9 +148,18 @@ def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:
 def test_the_marks_of_developer_tools_are_in_their_files() -> None:
     """Or the release check would look for words that no build has."""
     folder = ROOT / "crates/client/src"
-    files = [folder / "developer.rs", folder / "developer/tune.rs", folder / "link.rs"]
+    files = [folder / "developer.rs", *(folder / "developer").glob("*.rs")]
     text = b"".join(path.read_bytes() for path in files)
     assert all(mark in text for mark in release.MARKS)
+
+
+def test_no_other_file_has_a_mark_of_developer_tools() -> None:
+    """Or the release check would refuse every build. A comment never gets into a program."""
+    for source in sources(ROOT, "crates"):
+        if "/src/" not in source.path or source.path.startswith((*DEVELOPER_FILES, "crates/render/src/overlay.rs")):
+            continue
+        said = "".join(" " if comment.strip() else letter for letter, comment in zip(source.text, source.comments, strict=True))
+        assert [mark for mark in release.MARKS if mark.decode() in said] == [], source.path
 
 
 def test_a_release_of_something_that_nobody_has_is_refused(tmp_path: Path) -> None:

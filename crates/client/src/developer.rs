@@ -3,6 +3,8 @@
 //! refuses such an order anywhere else in the client, so a release can't have it by accident.
 
 mod knobs;
+pub mod overlay;
+mod save;
 pub mod tune;
 
 use std::path::{Path, PathBuf};
@@ -11,13 +13,19 @@ use std::time::{Duration, Instant, SystemTime};
 
 use defs::Definitions;
 use flight::Style;
-use protocol::Command;
+use protocol::{Command, Snapshot};
+use winit::event::WindowEvent;
+use winit::keyboard::PhysicalKey;
 
 use crate::Playing;
+use crate::duel::Duel;
 use crate::game::{Game, ME};
-use crate::keys::Keys;
+use crate::keys::{Button, Keys};
 use crate::sound::Cue;
 use crate::tuning::{Action, ClientDefinitions};
+use overlay::{Sees, Timings, Want};
+use save::Saving;
+use tune::Numbers;
 
 impl Playing {
     /// Does what a key for developers means, if it is one.
@@ -51,9 +59,14 @@ impl Playing {
                     self.say(format!("{mass:.0} kg"));
                 }
             }
-            Action::Numbers => {
-                self.numbers = !self.numbers;
-                self.game.sounds.toggle(self.numbers);
+            Action::Overlay => self.switch_tools(),
+            Action::Tune | Action::Changes | Action::Numbers => {
+                let hidden = !self.overlay.on;
+                let open = self.overlay.toggle(action).unwrap_or_default();
+                if hidden {
+                    self.overlay.point(&self.window);
+                }
+                self.game.sounds.toggle(open);
             }
             Action::Transport => {
                 self.game.link.carry = self.game.link.carry.next();
@@ -80,37 +93,157 @@ impl Playing {
                 self.game.send(Command::SetLook(None));
                 self.game.sounds.ui(Cue::On);
             }
-            Action::Tune => {
-                self.panel.open = !self.panel.open;
-                self.game.sounds.toggle(self.panel.open);
-            }
-            _ => self.turn_knob(action),
+            _ => {}
         }
     }
 
-    /// What the panel does with a key, while it is open.
-    pub fn turn_knob(&mut self, action: Action) {
-        if !self.panel.open {
-            return;
-        }
-        if action == Action::TuneExport {
-            let path = self.game.assets.join("../tuned.json");
-            let done = self.panel.export(&path, &self.game.numbers, &self.game.defs);
-            self.game.sounds.ui(if done.is_ok() { Cue::Saved } else { Cue::Error });
-            match done {
-                Ok(count) => {
-                    self.say(format!("{count} changes are in tuned.json. In ontology/: uv run dragon-ontology apply ../tuned.json"))
-                }
-                Err(error) => self.say(format!("Not exported: {error}")),
+    /// Shows the tools, or hides all of them. They need the pointer, and the game gets it back after them.
+    fn switch_tools(&mut self) {
+        if self.overlay.on {
+            if self.overlay.hide(&self.window) {
+                self.look(true);
             }
+        } else {
+            let took = self.looking;
+            if took {
+                self.let_go();
+                self.look(false);
+            }
+            self.overlay.show(took);
+            self.overlay.point(&self.window);
+        }
+        self.game.sounds.toggle(self.overlay.on);
+    }
+
+    /// Whether an event is for the tools alone.
+    pub fn tools_take(&mut self, event: &WindowEvent) -> bool {
+        // Whoever types a number can still hide everything.
+        if let WindowEvent::KeyboardInput { event, .. } = event
+            && let PhysicalKey::Code(key) = event.physical_key
+            && self.keys.of(Button::Key(key)).any(|action| action == Action::Overlay)
+        {
+            return false;
+        }
+        let takes = self.overlay.takes(&self.window, event, self.looking);
+        if takes && matches!(event, WindowEvent::CursorMoved { .. }) {
+            // Nothing below a panel is under the pointer.
+            self.cursor = None;
+        }
+        takes
+    }
+
+    /// Does what somebody asked for with the tools since the last picture.
+    pub fn follow_tools(&mut self, seconds: f64) {
+        self.pace += (seconds - self.pace) * 0.05;
+        for want in self.overlay.wants() {
+            match want {
+                Want::Act(action) => {
+                    self.act(action);
+                    self.develop(action);
+                }
+                Want::Set(new) => {
+                    let (mut numbers, mut client) = (self.game.numbers.clone(), self.game.defs.clone());
+                    new.iter().for_each(|(knob, value)| (knob.set)(&mut numbers, &mut client, *value));
+                    self.game.defs = client;
+                    self.game.tune(numbers);
+                    self.refresh();
+                }
+                Want::Export => {
+                    let done = self.export(self.game.assets.with_file_name("tuned.json"));
+                    self.game.sounds.ui(if done.is_ok() { Cue::Saved } else { Cue::Error });
+                    self.overlay.tune.said = Some(match done {
+                        Ok(path) => {
+                            (true, format!("They are in {}. In ontology/: uv run dragon-ontology apply ../tuned.json", path.display()))
+                        }
+                        Err(error) => (false, error),
+                    });
+                }
+                // Which numbers count is still to be said.
+                Want::Save if self.overlay.tune.coming.is_some() => {}
+                Want::Save => match self.export(std::env::temp_dir().join(format!("dragon-changes-{}.json", std::process::id()))) {
+                    Ok(path) => {
+                        self.overlay.tune.said = None;
+                        self.overlay.tune.saved = Some((self.game.numbers.clone(), self.game.defs.clone()));
+                        self.overlay.tune.saving = Some(Saving::begin(path, self.game.assets.with_file_name("ontology")));
+                    }
+                    Err(error) => self.overlay.tune.said = Some((false, error)),
+                },
+                Want::Take => {
+                    if let Some((data, both)) = self.overlay.tune.chosen(&self.game.numbers, &self.game.defs) {
+                        let restart = self.take(data, both);
+                        self.tell(Ok(restart), "Took the new numbers");
+                    }
+                }
+                Want::Leave => self.overlay.tune.leave(),
+            }
+        }
+        if let Some(saved) = self.overlay.tune.saving.as_ref().and_then(Saving::done) {
+            self.overlay.tune.saving = None;
+            if saved.is_err() {
+                self.overlay.tune.saved = None;
+            }
+            self.game.sounds.ui(if saved.is_ok() { Cue::Saved } else { Cue::Error });
+            self.overlay.tune.said = Some(match saved {
+                Ok(()) => (true, "Saved to the ontology.".into()),
+                Err(error) => (false, error),
+            });
+        }
+        self.take_new_numbers();
+    }
+
+    fn export(&self, path: PathBuf) -> Result<PathBuf, String> {
+        let done = self.overlay.tune.export(&path, &self.game.numbers, &self.game.defs);
+        done.map(|_| path).map_err(|error| format!("Not written: {error}"))
+    }
+
+    /// Lays the tools out above the picture that comes next.
+    pub fn show_tools(&mut self, shown: &Snapshot) {
+        if !self.overlay.draws() {
             return;
         }
-        let (mut numbers, mut client) = (self.game.numbers.clone(), self.game.defs.clone());
-        if self.panel.act(action, self.held.fast(), &mut numbers, &mut client) {
-            self.game.defs = client;
-            self.game.tune(numbers);
-            self.refresh();
+        let me = self.game.me(shown);
+        let sees = Sees {
+            keys: &self.keys,
+            numbers: &self.game.numbers,
+            client: &self.game.defs,
+            hour: shown.hour,
+            pace: self.pace,
+            quality: self.quality,
+            free_camera: self.eye.free.is_some(),
+            carry: self.game.link.carry.name(),
+            moves: match me.map(|dragon| dragon.style) {
+                Some(Style::Reflexes) => "trained reflexes",
+                _ => "key poses",
+            },
+            note: self.note.as_ref().filter(|note| note.1 > Instant::now()).map(|note| note.0.as_str()),
+            timings: if self.overlay.times() { self.timings(shown) } else { Timings::default() },
+        };
+        if let Some(drawn) = self.overlay.draw(&self.window, &sees, self.looking) {
+            self.renderer.overlay(drawn);
         }
+    }
+
+    fn timings(&self, shown: &Snapshot) -> Timings {
+        let times = self.renderer.times();
+        let whole = times.iter().map(|time| time.1).sum::<f32>();
+        let mut steps = vec![("a whole frame".into(), (self.pace * 1000.0) as f32), ("the card for it".into(), whole)];
+        steps.extend(times.iter().map(|(name, time)| (format!("    {name}"), *time)));
+        steps.push(("a simulation tick".into(), self.game.tick_time as f32));
+        let mut lines = vec![self.audio.status()];
+        if let Some(dragon) = self.game.me(shown) {
+            let p = dragon.pose.position;
+            lines.push(format!("{:.0} kg, {:.0} m high at {:.0}, {:.0}", dragon.mass, p.y, p.x, p.z));
+            lines.push(format!("{:.0} m/s, {:+.1} up", dragon.velocity.length(), dragon.velocity.y));
+            let [stamina, fire, fed, water] = [dragon.reserve, dragon.fuel, dragon.fed, dragon.water].map(|share| share * 100.0);
+            lines.push(format!("stamina {stamina:.0}%, fire {fire:.0}%"));
+            lines.push(format!("food {fed:.0}%, water {water:.0}%"));
+            if let Some(foe) = Duel::foe(Some(dragon), shown) {
+                let far = foe.pose.position.distance(p);
+                let [own, other] = [dragon, foe].map(|dragon| dragon.fight.life * 100.0);
+                lines.push(format!("life {own:.0}%, opponent {other:.0}%, {far:.0} m away"));
+            }
+        }
+        Timings { steps, lines }
     }
 
     /// Everything that keeps a copy of numbers gets the new ones.
@@ -126,19 +259,23 @@ impl Playing {
         self.hotbar.tune(client);
     }
 
-    /// Takes the numbers that a build of the ontology wrote a moment ago, such as `dragon-ontology watch` does it.
-    pub fn take_new_numbers(&mut self) {
+    /// Takes the numbers that a build of the ontology wrote a moment ago, such as `dragon-ontology watch` does it. If some were
+    /// changed here too, somebody has to choose.
+    fn take_new_numbers(&mut self) {
         if !self.fresh.look() {
             return;
         }
-        let tuned = !self.panel.changes(&self.game.numbers, &self.game.defs).is_empty();
-        // What F8 changed is only here, unless `dragon-ontology apply` has just put it into the data.
-        if tuned && self.game.read().is_ok_and(|(client, defs)| client != self.game.defs || defs != self.game.numbers) {
-            self.game.sounds.ui(Cue::Error);
-            self.say("There are new numbers. F5 takes them, and forgets what you changed with F8");
-            return;
-        }
-        let read = self.reload().map_err(|error| format!("The new numbers don't fit, so the old ones stay: {error}"));
+        let read = match self.game.read() {
+            Ok((client, defs)) => match self.overlay.tune.comes((defs, client), &self.game.numbers, &self.game.defs) {
+                Some((data, both)) => Ok(self.take(data, both)),
+                None => {
+                    self.game.sounds.ui(Cue::Error);
+                    self.say("Some numbers changed in the data, and you changed them here too. The tools (F8) ask which ones count");
+                    return;
+                }
+            },
+            Err(error) => Err(format!("The new numbers don't fit, so the old ones stay: {error}")),
+        };
         self.tell(read, "Took the new numbers");
     }
 
@@ -152,15 +289,21 @@ impl Playing {
         });
     }
 
-    /// Reads all numbers again. Says whether some of them only count after a restart.
+    /// Reads all numbers again, and forgets what was changed here. Says whether some of them only count after a restart.
     fn reload(&mut self) -> std::io::Result<bool> {
-        let restart = self.game.reload()?;
         self.fresh = Fresh::new(&self.game.assets);
-        self.panel = self.panel.renewed(&self.game.numbers, &self.game.defs);
+        let (client, defs) = self.game.read()?;
+        Ok(self.take((defs.clone(), client.clone()), (defs, client)))
+    }
+
+    /// Goes on with other numbers. `data` is what the files say, and `new` is what counts, with changes that stay.
+    fn take(&mut self, data: Numbers, new: Numbers) -> bool {
+        let restart = self.game.take(new.0, new.1);
+        self.overlay.tune.renew(data);
         self.keys = Arc::new(Keys::new(&self.game.defs));
         self.held.tune(self.keys.clone());
         self.refresh();
-        Ok(restart)
+        restart
     }
 }
 
@@ -219,17 +362,20 @@ impl Fresh {
 impl Game {
     fn read(&self) -> std::io::Result<(ClientDefinitions, Definitions)> {
         let data = self.assets.join("data");
-        Ok((ClientDefinitions::read(&data)?, Definitions::read(&data)?))
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
+        if !knobs::fits(&defs, &client) {
+            return Err(std::io::Error::other("they have other entries than this build knows, so build the game again"));
+        }
+        Ok((client, defs))
     }
 
-    /// Reads the numbers in the data files again. Says whether some of them only count after a restart.
-    pub fn reload(&mut self) -> std::io::Result<bool> {
-        let (client, defs) = self.read()?;
+    /// Goes on with other numbers. Says whether some of them only count after a restart.
+    fn take(&mut self, defs: Definitions, client: ClientDefinitions) -> bool {
         let old = &self.numbers;
         let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.flocks != defs.flocks || old.shoals != defs.shoals;
         self.defs = client;
         self.tune(defs);
-        Ok(restart)
+        restart
     }
 
     /// Calls an opponent as large as the own dragon to where the player looks. Whichever was there before goes.

@@ -14,6 +14,8 @@ mod jets;
 mod land;
 mod mosaic;
 mod nature;
+#[cfg(feature = "overlay")]
+mod overlay;
 mod pace;
 mod rings;
 mod shader;
@@ -33,6 +35,8 @@ pub use dust::{Burst, Dust, Stuff};
 pub use frame::{Camera, Frame, Renderer, Scene};
 pub use gpu::Unsupported;
 pub use jets::{Drop, Fate, Fire};
+#[cfg(feature = "overlay")]
+pub use overlay::Overlay;
 pub use rings::Rings;
 pub use text::{Line, Sign, Tile};
 pub use trails::Trails;

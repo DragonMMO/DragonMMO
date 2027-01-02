@@ -1073,6 +1073,9 @@
     "hurriesDown": {
       "@type": "xsd:double"
     },
+    "inMenu": {
+      "@type": "dragon:ToolMenu"
+    },
     "indented": {
       "@type": "xsd:boolean"
     },

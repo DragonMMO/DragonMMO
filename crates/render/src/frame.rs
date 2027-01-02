@@ -594,6 +594,8 @@ pub struct Renderer {
     exposure: wgpu::Buffer,
     letters: Letters,
     letter_buffer: wgpu::Buffer,
+    #[cfg(feature = "overlay")]
+    overlay: crate::overlay::Painter,
     /// What the last frame showed, for motion.
     last: Option<Last>,
     frame: u32,
@@ -812,6 +814,8 @@ impl Renderer {
             exposure: gpu.buffer("exposure", 32, B::STORAGE | B::COPY_SRC),
             letters: Letters::load(&gpu, assets)?,
             letter_buffer: gpu.buffer("letters", 8192 * size_of::<Letter>() as u64, B::VERTEX),
+            #[cfg(feature = "overlay")]
+            overlay: crate::overlay::Painter::new(&gpu, screen),
             gpu,
             window,
             canvas,
@@ -1049,6 +1053,12 @@ impl Renderer {
     /// The dragons that burn, and the breath that lands on them, until someone says otherwise.
     pub fn blazes(&mut self, blazes: &Blazes) {
         self.blazes.clone_from(blazes);
+    }
+
+    /// What the next frame shows above everything else.
+    #[cfg(feature = "overlay")]
+    pub fn overlay(&mut self, overlay: crate::overlay::Overlay) {
+        self.overlay.take(&self.gpu, overlay);
     }
 
     /// Draws one frame. Without a window it goes to [`Self::picture`].
@@ -1896,6 +1906,10 @@ impl Renderer {
             pass.draw(0..6, 0..count as u32);
         }
         self.timers.mark(steps.encoder(), "glow, display");
+        #[cfg(feature = "overlay")]
+        if self.overlay.draw(gpu, steps.encoder(), screen, targets.output) {
+            self.timers.mark(steps.encoder(), "tools");
+        }
         self.last = Some(Last { steady, eye: camera.eye, time: frame.time });
         self.targets.last_light = self.targets.behind.clone();
     }

@@ -1,14 +1,17 @@
-//! The tune panel: changes numbers of the ontology while the game runs. F8 opens it. Which numbers there are, their ranges
-//! and what they mean comes from the schema, through the generated `knobs.rs`. Nothing here is saved by itself: Enter
-//! writes all changes to a file, and `uv run dragon-ontology apply` puts them into the data.
+//! The panels that change numbers of the ontology while the game runs: all numbers, what changed, and what to do when the
+//! data changed too. Which numbers there are, their ranges, what they mean and which has to be less than which comes from the
+//! ontology, through the generated `knobs.rs`. Nothing here goes into the data by itself, see `save.rs`.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
 
 use defs::Definitions;
-use render::{Line, Tile};
+use egui::{Button, CollapsingHeader, DragValue, Label, Layout, RichText, ScrollArea, Slider, SliderClamping, TextEdit, Ui, vec2};
 
 use super::knobs::GROUPS;
+use super::overlay::{AMBER, DIM, RED, Want};
+use super::save::Saving;
 use crate::tuning::{Action, ClientDefinitions};
 
 /// What the schema says about a field.
@@ -33,14 +36,26 @@ pub struct Knob {
     pub set: fn(&mut Definitions, &mut ClientDefinitions, f64),
 }
 
+/// A rule between two numbers of an entry, by their places in its list.
+pub struct Between {
+    pub less: usize,
+    pub more: usize,
+    /// Whether they may be the same.
+    pub same: bool,
+    /// Why, in the words of the ontology.
+    pub says: &'static str,
+}
+
 /// All numbers of one entry.
 pub struct Group {
+    pub topic: &'static str,
     pub entry: &'static str,
     pub knobs: &'static [Knob],
+    pub rules: &'static [Between],
 }
 
 impl About {
-    /// How far one press goes: a round number, about a hundredth of what there is.
+    /// How far one step goes: a round number, about a hundredth of what there is.
     fn step(&self) -> f64 {
         if self.whole {
             return ((self.most - self.least) / 200.0).round().max(1.0);
@@ -50,9 +65,22 @@ impl About {
         [1.0, 2.0, 5.0].into_iter().map(|times| times * ten).rfind(|step| *step <= rough).unwrap_or(ten)
     }
 
+    /// The same for somebody who drags it. Most ranges are wide, so small numbers go in smaller steps, with two digits.
+    fn step_at(&self, value: f64) -> f64 {
+        if self.whole {
+            return 1.0;
+        }
+        let digits = 10f64.powf((value.abs().log10().floor() - 1.0).clamp(-9.0, 9.0));
+        digits.clamp(0.01 * self.step(), self.step())
+    }
+
+    fn flag(&self) -> bool {
+        self.unit == "yes or no"
+    }
+
     /// The number with as many digits as it needs.
     fn written(&self, value: f64) -> String {
-        if self.unit == "yes or no" {
+        if self.flag() {
             return if value > 0.5 { "true" } else { "false" }.into();
         }
         if self.whole {
@@ -62,156 +90,406 @@ impl About {
         if text.contains('.') { text } else { text + ".0" }
     }
 
-    /// Some steps farther, on a multiple of the step, and never beyond the range of the schema.
-    fn moved(&self, value: f64, steps: f64) -> f64 {
-        let step = self.step();
+    /// What somebody dragged to, on a multiple of the step, and never beyond the range of the schema.
+    fn dragged(&self, value: f64) -> f64 {
+        let step = self.step_at(value);
         let digits = (-step.log10().floor()).max(0.0) as i32 + 1;
         let round = 10f64.powi(digits);
-        (((value + steps * step) / step).round() * step * round).round().clamp(self.least * round, self.most * round) / round
-    }
-}
-
-/// The panel, and the numbers as they are in the data.
-pub struct Panel {
-    pub open: bool,
-    group: usize,
-    knob: usize,
-    before: (Definitions, ClientDefinitions),
-}
-
-impl Panel {
-    /// The same place in the panel, with other numbers in the data.
-    pub fn renewed(&self, game: &Definitions, client: &ClientDefinitions) -> Self {
-        Self { before: (game.clone(), client.clone()), ..*self }
+        ((value / step).round() * step * round).round().clamp(self.least * round, self.most * round) / round
     }
 
-    pub fn new(game: &Definitions, client: &ClientDefinitions) -> Self {
-        Self { open: false, group: 0, knob: 0, before: (game.clone(), client.clone()) }
+    /// What somebody typed, which may be between two steps.
+    fn typed(&self, value: f64) -> f64 {
+        if self.whole { value.round() } else { value }.clamp(self.least, self.most)
     }
 
-    fn knob(&self) -> &'static Knob {
-        &GROUPS[self.group].knobs[self.knob]
-    }
-
-    /// Does what a key means. Says whether a number has changed.
-    pub fn act(&mut self, action: Action, fast: bool, game: &mut Definitions, client: &mut ClientDefinitions) -> bool {
-        let (groups, knobs) = (GROUPS.len(), GROUPS[self.group].knobs.len());
-        let knob = self.knob();
-        match action {
-            Action::TuneUp => self.knob = (self.knob + knobs - 1) % knobs,
-            Action::TuneDown => self.knob = (self.knob + 1) % knobs,
-            Action::TuneBefore => (self.group, self.knob) = ((self.group + groups - 1) % groups, 0),
-            Action::TuneNext => (self.group, self.knob) = ((self.group + 1) % groups, 0),
-            Action::TuneLess | Action::TuneMore => {
-                let old = (knob.get)(game, client);
-                let steps = if action == Action::TuneMore { 1.0 } else { -1.0 } * if fast { 10.0 } else { 1.0 };
-                (knob.set)(game, client, knob.about.moved(old, steps));
-                return (knob.get)(game, client) != old;
-            }
-            Action::TuneBack => {
-                (knob.set)(game, client, (knob.get)(&self.before.0, &self.before.1));
-                return true;
-            }
-            _ => {}
+    fn explain(&self, ui: &mut Ui) {
+        ui.set_max_width(380.0);
+        ui.label(self.help);
+        if !self.more.is_empty() {
+            ui.label(format!("With more of it, {}.", self.more));
         }
-        false
+        ui.colored_label(DIM, format!("{}, from {} to {}", self.unit, self.written(self.least), self.written(self.most)));
+    }
+}
+
+impl Group {
+    /// The rules between its numbers that don't hold right now.
+    fn broken(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<&'static Between> {
+        let value = |place: usize| (self.knobs[place].get)(game, client);
+        let holds = |rule: &Between| value(rule.less) < value(rule.more) || rule.same && value(rule.less) == value(rule.more);
+        self.rules.iter().filter(|rule| !holds(rule)).collect()
     }
 
-    /// All numbers that are no longer as in the data: the entry, the field and the value.
-    pub fn changes(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<(&'static str, &'static str, String)> {
-        let changed = |knob: &&Knob| (knob.get)(game, client) != (knob.get)(&self.before.0, &self.before.1);
-        let all = GROUPS.iter().flat_map(|group| group.knobs.iter().filter(changed).map(move |knob| (group.entry, knob)));
-        all.map(|(entry, knob)| (entry, knob.field, knob.about.written((knob.get)(game, client)))).collect()
+    fn tells(&self, rule: &Between) -> String {
+        let how = if rule.same { "at most" } else { "less than" };
+        format!("{} has to be {how} {}. {}", self.knobs[rule.less].field, self.knobs[rule.more].field, rule.says)
+    }
+}
+
+/// All numbers of the game.
+pub type Numbers = (Definitions, ClientDefinitions);
+
+/// A number by the places of its group and of itself.
+type Place = (usize, usize);
+
+fn at((group, knob): Place) -> &'static Knob {
+    &GROUPS[group].knobs[knob]
+}
+
+fn everywhere() -> impl Iterator<Item = Place> {
+    GROUPS.iter().enumerate().flat_map(|(group, one)| (0..one.knobs.len()).map(move |knob| (group, knob)))
+}
+
+/// New numbers in the data files, while some were changed here.
+pub struct Coming {
+    numbers: Numbers,
+    /// Where the one in the file counts. Everywhere else the one of the game stays.
+    theirs: BTreeSet<Place>,
+}
+
+/// The panels, and the numbers as they are in the data.
+pub struct Tune {
+    before: Numbers,
+    search: String,
+    /// What the search finds.
+    found: Vec<Place>,
+    pub coming: Option<Coming>,
+    pub saving: Option<Saving>,
+    /// The numbers that are being saved. When they come back as new ones, that is no surprise.
+    pub saved: Option<Numbers>,
+    /// What came of the last try to save: whether that is good, and what there is to say.
+    pub said: Option<(bool, String)>,
+}
+
+impl Tune {
+    pub fn new(game: &Definitions, client: &ClientDefinitions) -> Self {
+        Self {
+            before: (game.clone(), client.clone()),
+            search: String::new(),
+            found: Vec::new(),
+            coming: None,
+            saving: None,
+            saved: None,
+            said: None,
+        }
     }
 
-    /// Writes the changes to a file. Gives how many there are.
+    /// Other numbers are in the data now.
+    pub fn renew(&mut self, before: Numbers) {
+        (self.before, self.coming, self.saved) = (before, None, None);
+    }
+
+    fn was(&self, place: Place) -> f64 {
+        (at(place).get)(&self.before.0, &self.before.1)
+    }
+
+    fn changed(&self, game: &Definitions, client: &ClientDefinitions) -> Vec<Place> {
+        everywhere().filter(|place| (at(*place).get)(game, client) != self.was(*place)).collect()
+    }
+
+    /// Writes the changes to a file, in the way that `dragon-ontology apply` reads them. Gives how many there are.
     pub fn export(&self, path: &Path, game: &Definitions, client: &ClientDefinitions) -> std::io::Result<usize> {
-        let changes = self.changes(game, client);
+        let changes = self.changed(game, client);
         let mut text = String::from("{\"changes\": [");
-        for (i, (entry, field, value)) in changes.iter().enumerate() {
-            let comma = if i > 0 { "," } else { "" };
-            write!(text, "{comma}\n  {{\"entry\": \"{entry}\", \"field\": \"{field}\", \"value\": {value}}}")
+        for (i, place) in changes.iter().enumerate() {
+            let (comma, entry, knob) = (if i > 0 { "," } else { "" }, GROUPS[place.0].entry, at(*place));
+            let value = knob.about.written((knob.get)(game, client));
+            write!(text, "{comma}\n  {{\"entry\": \"{entry}\", \"field\": \"{}\", \"value\": {value}}}", knob.field)
                 .expect("text can always grow");
         }
         std::fs::write(path, text + "\n]}\n")?;
         Ok(changes.len())
     }
 
-    /// For a picture of so many pixels.
-    pub fn draw(&self, game: &Definitions, client: &ClientDefinitions, [width, height]: [f32; 2]) -> (Vec<Tile>, Vec<Line>) {
-        const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 0.95];
-        const DIM: [f32; 4] = [0.62, 0.62, 0.60, 0.95];
-        const AMBER: [f32; 4] = [1.0, 0.462, 0.027, 1.0];
-        const ROWS: usize = 14;
-        let size = (height / 62.0).max(13.0).round();
-        let (wide, x) = ((46.0 * size).min(0.94 * width), size);
-        let (group, chosen) = (&GROUPS[self.group], self.knob());
-        let mut lines = Vec::new();
-        let mut y = size;
-        let mut add = |text: String, dx: f32, color: [f32; 4], down: f32| {
-            lines.push(Line { at: [x + dx, y], size, color, middle: false, moves: false, text });
-            y += down * size;
-        };
-        let changes = self.changes(game, client).len();
-        add(format!("{}   {} of {}, {changes} changed", group.entry, self.group + 1, GROUPS.len()), size, AMBER, 1.7);
-        let first = self.knob.saturating_sub(ROWS / 2).min(group.knobs.len().saturating_sub(ROWS));
-        for (i, knob) in group.knobs.iter().enumerate().skip(first).take(ROWS) {
-            let (now, was) = ((knob.get)(game, client), (knob.get)(&self.before.0, &self.before.1));
-            let color = if i == self.knob { WHITE } else { DIM };
-            let was = if now == was { String::new() } else { format!("   was {}", knob.about.written(was)) };
-            add(format!("{} {}", if i == self.knob { ">" } else { "  " }, knob.field), size, color, 0.0);
-            add(format!("{}{was}", knob.about.written(now)), 25.0 * size, if was.is_empty() { color } else { AMBER }, 1.35);
-        }
-        add(String::new(), size, DIM, 0.4);
-        for line in wrapped(chosen.about.help, (wide / (0.52 * size)) as usize) {
-            add(line, size, WHITE, 1.3);
-        }
-        if !chosen.about.more.is_empty() {
-            for line in wrapped(&format!("With more of it, {}.", chosen.about.more), (wide / (0.52 * size)) as usize) {
-                add(line, size, WHITE, 1.3);
-            }
-        }
-        add(
-            format!(
-                "{}, from {} to {}",
-                chosen.about.unit,
-                chosen.about.written(chosen.about.least),
-                chosen.about.written(chosen.about.most)
-            ),
-            size,
-            DIM,
-            1.6,
-        );
-        add("Arrows choose and change, Shift faster, Page Up and Down other numbers".into(), size, DIM, 1.3);
-        add("Backspace as in the data, Enter export, F8 close".into(), size, DIM, 1.6);
-        (vec![Tile::plate([x, 0.5 * size, wide, y], 0.4 * size, [0.008, 0.010, 0.009, 0.9])], lines)
+    /// Numbers that changed here and in the data, to something else.
+    fn disputed(&self, new: &Numbers, game: &Definitions, client: &ClientDefinitions) -> Vec<Place> {
+        let theirs = |place: Place| (at(place).get)(&new.0, &new.1);
+        let own = |place: Place| self.saved.as_ref().is_some_and(|own| (at(place).get)(&own.0, &own.1) == theirs(place));
+        let mine = self.changed(game, client).into_iter();
+        let new = mine.filter(|place| theirs(*place) != self.was(*place) && theirs(*place) != (at(*place).get)(game, client));
+        new.filter(|place| !own(*place)).collect()
     }
-}
 
-/// Text in lines of so many letters.
-fn wrapped(text: &str, most: usize) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for word in text.split_whitespace() {
-        let line = lines.last_mut().expect("there is always one");
-        if !line.is_empty() && line.len() + word.len() >= most {
-            lines.push(word.into());
-        } else {
-            if !line.is_empty() {
-                line.push(' ');
+    /// Notes numbers that came into the data. Without a dispute, it gives the same as [`Self::chosen`] at once.
+    pub fn comes(&mut self, numbers: Numbers, game: &Definitions, client: &ClientDefinitions) -> Option<(Numbers, Numbers)> {
+        let disputed = self.disputed(&numbers, game, client);
+        // What somebody picked for other numbers still counts, as long as that is a question.
+        let theirs = self.coming.take().map(|old| old.theirs).unwrap_or_default();
+        let theirs = theirs.into_iter().filter(|place| disputed.contains(place)).collect();
+        self.coming = Some(Coming { numbers, theirs });
+        if disputed.is_empty() { self.chosen(game, client) } else { None }
+    }
+
+    /// What the data says now, and the same with what stays from here.
+    pub fn chosen(&mut self, game: &Definitions, client: &ClientDefinitions) -> Option<(Numbers, Numbers)> {
+        let Coming { numbers, mut theirs } = self.coming.take()?;
+        let disputed = self.disputed(&numbers, game, client);
+        theirs.retain(|place| disputed.contains(place));
+        let mut both = numbers.clone();
+        for place in self.changed(game, client) {
+            if !theirs.contains(&place) {
+                (at(place).set)(&mut both.0, &mut both.1, (at(place).get)(game, client));
             }
-            line.push_str(word);
+        }
+        Some((numbers, both))
+    }
+
+    /// Goes on with all numbers as they are. What the data says now is still what others are compared with.
+    pub fn leave(&mut self) {
+        if let Some(coming) = self.coming.take() {
+            self.renew(coming.numbers);
         }
     }
-    lines
+
+    fn look_up(&mut self) {
+        let words: Vec<_> = self.search.to_lowercase().split_whitespace().map(String::from).collect();
+        let fits = |place: &Place| {
+            let (group, knob) = (&GROUPS[place.0], at(*place));
+            let text = [group.topic, group.entry, knob.field, knob.about.help, knob.about.more].join(" ").to_lowercase();
+            words.iter().all(|word| text.contains(word))
+        };
+        self.found = if words.is_empty() { Vec::new() } else { everywhere().filter(fits).collect() };
+    }
+
+    /// The panel with all numbers.
+    pub fn numbers(&mut self, ui: &mut Ui, game: &Definitions, client: &ClientDefinitions, wants: &mut Vec<Want>) {
+        let changed = self.changed(game, client);
+        ui.horizontal(|ui| {
+            let search = TextEdit::singleline(&mut self.search).hint_text("Search names and descriptions").desired_width(260.0);
+            let mut new = ui.add(search).changed();
+            if !self.search.is_empty() && ui.button("Clear").clicked() {
+                self.search.clear();
+                new = true;
+            }
+            if new {
+                self.look_up();
+            }
+            if !changed.is_empty() && ui.button(RichText::new(format!("{} changed", changed.len())).color(AMBER)).clicked() {
+                wants.push(Want::Act(Action::Changes));
+            }
+        });
+        ui.separator();
+        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            if self.search.trim().is_empty() {
+                self.topics(ui, game, client, &changed, wants);
+                return;
+            }
+            if self.found.is_empty() {
+                ui.label("No number has all of these words.");
+            }
+            for some in self.found.chunk_by(|one, next| one.0 == next.0) {
+                let group = &GROUPS[some[0].0];
+                ui.add_space(6.0);
+                ui.label(RichText::new(format!("{}: {}", group.topic, group.entry)).strong());
+                self.rows(ui, some, false, game, client, wants);
+            }
+        });
+    }
+
+    fn topics(&self, ui: &mut Ui, game: &Definitions, client: &ClientDefinitions, changed: &[Place], wants: &mut Vec<Want>) {
+        let mut first = 0;
+        for topic in GROUPS.chunk_by(|one, next| one.topic == next.topic) {
+            let places = first..first + topic.len();
+            first = places.end;
+            let title = |name: &str, some: std::ops::Range<usize>| {
+                let count = changed.iter().filter(|place| some.contains(&place.0)).count();
+                let broken = some.clone().any(|group| !GROUPS[group].broken(game, client).is_empty());
+                let text = if count > 0 { format!("{name} ({count} changed)") } else { name.into() };
+                let text = RichText::new(text);
+                if broken {
+                    text.color(RED)
+                } else if count > 0 {
+                    text.color(AMBER)
+                } else {
+                    text
+                }
+            };
+            CollapsingHeader::new(title(topic[0].topic, places.clone())).id_salt(topic[0].topic).show(ui, |ui| {
+                for (group, one) in places.zip(topic) {
+                    CollapsingHeader::new(title(one.entry, group..group + 1)).id_salt(one.entry).show(ui, |ui| {
+                        let all: Vec<_> = (0..one.knobs.len()).map(|knob| (group, knob)).collect();
+                        self.rows(ui, &all, false, game, client, wants);
+                    });
+                }
+            });
+        }
+    }
+
+    /// Some numbers of one entry, each with the rules that it breaks below it.
+    fn rows(&self, ui: &mut Ui, some: &[Place], whole: bool, game: &Definitions, client: &ClientDefinitions, wants: &mut Vec<Want>) {
+        let group = &GROUPS[some[0].0];
+        let broken = group.broken(game, client);
+        for place in some {
+            let wrong = broken.iter().any(|rule| [rule.less, rule.more].contains(&place.1));
+            self.row(ui, *place, whole, wrong, game, client, wants);
+        }
+        for rule in broken.iter().filter(|rule| some.iter().any(|place| [rule.less, rule.more].contains(&place.1))) {
+            ui.add(Label::new(RichText::new(group.tells(rule)).color(RED)).wrap());
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn row(
+        &self,
+        ui: &mut Ui,
+        place: Place,
+        whole: bool,
+        wrong: bool,
+        game: &Definitions,
+        client: &ClientDefinitions,
+        wants: &mut Vec<Want>,
+    ) {
+        let (knob, about) = (at(place), at(place).about);
+        let (now, was) = ((knob.get)(game, client), self.was(place));
+        let mut new = now;
+        ui.push_id(place, |ui| {
+            ui.horizontal(|ui| {
+                let size = vec2(if whole { 250.0 } else { 180.0 }, ui.spacing().interact_size.y);
+                ui.allocate_ui_with_layout(size, Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.set_min_width(size.x);
+                    let name = if whole { format!("{}: {}", GROUPS[place.0].entry, knob.field) } else { knob.field.into() };
+                    let name = RichText::new(name);
+                    let name = if wrong {
+                        name.color(RED)
+                    } else if now != was {
+                        name.color(AMBER)
+                    } else {
+                        name
+                    };
+                    ui.add(Label::new(name).truncate().show_tooltip_when_elided(false)).on_hover_ui(|ui| about.explain(ui));
+                });
+                if about.flag() {
+                    let mut on = now > 0.5;
+                    if ui.checkbox(&mut on, "").changed() {
+                        new = f64::from(u8::from(on));
+                    }
+                } else {
+                    ui.spacing_mut().slider_width = 130.0;
+                    let mut value = now;
+                    let slider = Slider::new(&mut value, about.least..=about.most).show_value(false).clamping(SliderClamping::Edits);
+                    // Most numbers are near the beginning of a wide range.
+                    let slider = slider.logarithmic(about.least >= 0.0).smallest_positive(0.01 * about.step());
+                    if ui.add(slider).on_hover_ui(|ui| about.explain(ui)).changed() {
+                        new = about.dragged(value);
+                    }
+                    let mut value = now;
+                    let field = DragValue::new(&mut value).range(about.least..=about.most).speed(0.25 * about.step_at(now));
+                    let field = field.clamp_existing_to_range(false).update_while_editing(false);
+                    let field = ui.add(field.custom_formatter(|value, _| about.written(value)));
+                    if field.changed() {
+                        new = if field.dragged() { about.dragged(value) } else { about.typed(value) };
+                    }
+                    ui.colored_label(DIM, about.unit);
+                }
+                if now != was {
+                    ui.colored_label(AMBER, format!("was {}", about.written(was)));
+                    if ui.small_button("Undo").clicked() {
+                        new = was;
+                    }
+                }
+            });
+        });
+        if new != now {
+            wants.push(Want::Set(vec![(knob, new)]));
+        }
+    }
+
+    /// The panel with what changed.
+    pub fn changes(&mut self, ui: &mut Ui, game: &Definitions, client: &ClientDefinitions, wants: &mut Vec<Want>) {
+        let changed = self.changed(game, client);
+        let below = 2.0 * ui.spacing().interact_size.y + if self.said.is_some() { 135.0 } else { 0.0 };
+        let high = (ui.available_height() - below).max(60.0);
+        ScrollArea::vertical().auto_shrink([false, true]).max_height(high).show(ui, |ui| {
+            if changed.is_empty() {
+                ui.label("All numbers are as in the data.");
+            }
+            for some in changed.chunk_by(|one, next| one.0 == next.0) {
+                self.rows(ui, some, true, game, client, wants);
+            }
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            // Which numbers count comes before saving them.
+            let (some, idle) = (!changed.is_empty(), self.saving.is_none() && self.coming.is_none());
+            let save = ui.add_enabled(some && idle, Button::new("Save to the ontology"));
+            if save.on_hover_text("Checks everything first, and changes nothing if something is wrong").clicked() {
+                wants.push(Want::Save);
+            }
+            if ui.add_enabled(some && idle, Button::new("Only export")).on_hover_text("Writes them to tuned.json").clicked() {
+                wants.push(Want::Export);
+            }
+            if ui.add_enabled(some, Button::new("Undo all")).clicked() {
+                wants.push(Want::Set(changed.iter().map(|place| (at(*place), self.was(*place))).collect()));
+            }
+            if self.saving.is_some() {
+                ui.spinner();
+                ui.label("Checking...");
+            }
+        });
+        if let Some((good, said)) = &self.said {
+            if !good && ui.small_button("Copy").clicked() {
+                ui.ctx().copy_text(said.clone());
+            }
+            ScrollArea::vertical().id_salt("said").max_height(100.0).auto_shrink([false, true]).show(ui, |ui| {
+                ui.add(Label::new(RichText::new(said).color(if *good { AMBER } else { RED })).wrap());
+            });
+        }
+    }
+
+    /// The question which numbers count, when the data changed and somebody had changed them here too.
+    pub fn choose(&mut self, ui: &mut Ui, game: &Definitions, client: &ClientDefinitions, wants: &mut Vec<Want>) {
+        let Some(coming) = &self.coming else { return };
+        let disputed = self.disputed(&coming.numbers, game, client);
+        let Some(Coming { numbers, theirs }) = &mut self.coming else { return };
+        ui.label("These changed in the data, and you changed them here. Which ones should count?");
+        ui.separator();
+        ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            egui::Grid::new("choose").num_columns(3).striped(true).show(ui, |ui| {
+                for place in disputed {
+                    let knob = at(place);
+                    let [mine, new] = [(knob.get)(game, client), (knob.get)(&numbers.0, &numbers.1)];
+                    let name = format!("{}: {}", GROUPS[place.0].entry, knob.field);
+                    ui.label(name).on_hover_ui(|ui| knob.about.explain(ui));
+                    let picked = theirs.contains(&place);
+                    if ui.radio(!picked, format!("yours, {}", knob.about.written(mine))).clicked() {
+                        theirs.remove(&place);
+                    }
+                    if ui.radio(picked, format!("the data's, {}", knob.about.written(new))).clicked() {
+                        theirs.insert(place);
+                    }
+                    ui.end_row();
+                }
+            });
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            if ui.button("Take these").clicked() {
+                wants.push(Want::Take);
+            }
+            if ui
+                .button("Leave all as it is")
+                .on_hover_text("The game goes on with its numbers, and all that differ are under What changed")
+                .clicked()
+            {
+                wants.push(Want::Leave);
+            }
+        });
+    }
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn read() -> (Definitions, ClientDefinitions) {
+    pub fn read() -> (Definitions, ClientDefinitions) {
         let data = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"));
         (Definitions::read(data).unwrap(), ClientDefinitions::read(data).unwrap())
+    }
+
+    pub fn knob(entry: &str, field: &str) -> &'static Knob {
+        let group = GROUPS.iter().find(|group| group.entry == entry).unwrap();
+        group.knobs.iter().find(|knob| knob.field == field).unwrap()
     }
 
     #[test]
@@ -225,16 +503,133 @@ mod tests {
                 "{}: {old}",
                 knob.field
             );
-            for (steps, end) in [(1e6, knob.about.most), (-1e6, knob.about.least)] {
-                (knob.set)(&mut game, &mut client, knob.about.moved(old, steps));
-                let now = (knob.get)(&game, &client);
-                assert!((now - end).abs() <= 1e-5 * end.abs().max(1.0), "{}: {now} and not {end}", knob.field);
+            for (far, end) in [(1e12, knob.about.most), (-1e12, knob.about.least)] {
+                for new in [knob.about.dragged(far), knob.about.typed(far)] {
+                    (knob.set)(&mut game, &mut client, new);
+                    let now = (knob.get)(&game, &client);
+                    assert!((now - end).abs() <= 1e-5 * end.abs().max(1.0), "{}: {now} and not {end}", knob.field);
+                }
             }
-            let one = knob.about.moved(old, 1.0);
-            assert!(one > old || old == knob.about.most, "{}: a press does nothing from {old}", knob.field);
+            let one = knob.about.dragged(old + knob.about.step_at(old).max(knob.about.step_at(old + knob.about.step())));
+            assert!(one > old || old == knob.about.most, "{}: a step does nothing from {old}", knob.field);
             (knob.set)(&mut game, &mut client, old);
         }
         assert!(before == (game, client), "a number didn't come back");
+    }
+
+    #[test]
+    fn rules_between_numbers_hold_until_somebody_breaks_one() {
+        let (mut game, mut client) = read();
+        let broken = |game: &Definitions, client: &ClientDefinitions| -> Vec<String> {
+            GROUPS.iter().flat_map(|group| group.broken(game, client).into_iter().map(|rule| group.tells(rule))).collect()
+        };
+        assert_eq!(broken(&game, &client), Vec::<String>::new());
+        let [flees, notices] = ["fleeMetres", "noticeMetres"].map(|field| knob("TheSheepLife", field));
+        let far = (notices.get)(&game, &client);
+        (flees.set)(&mut game, &mut client, far);
+        let told = broken(&game, &client);
+        assert!(told.len() == 1 && told[0].starts_with("fleeMetres has to be less than noticeMetres. Sheep walk"), "{told:?}");
+        // These two may be the same.
+        let [least, most] = ["limpShortest", "limpLongest"].map(|field| knob("TheCrashing", field));
+        let (mut game, mut client) = read();
+        let long = (most.get)(&game, &client);
+        (least.set)(&mut game, &mut client, long);
+        assert!(broken(&game, &client).is_empty());
+        (least.set)(&mut game, &mut client, long + 1.0);
+        assert_eq!(broken(&game, &client).len(), 1);
+    }
+
+    #[test]
+    fn data_with_other_entries_is_not_for_this_build() {
+        let (game, mut client) = read();
+        assert!(super::super::knobs::fits(&game, &client));
+        let one = client.ages[0];
+        client.ages.insert(3, one);
+        assert!(!super::super::knobs::fits(&game, &client));
+        client.ages.truncate(3);
+        assert!(!super::super::knobs::fits(&game, &client));
+    }
+
+    /// The data changed, and so did two numbers here. One chooses for each, and keeps everything else that is new.
+    #[test]
+    fn new_numbers_wait_for_a_choice() {
+        let (game, client) = read();
+        let mut tune = Tune::new(&game, &client);
+        let [belly, raw, flees] =
+            [("TheDiet", "fullBellyMinutes"), ("TheDiet", "rawIsWorth"), ("TheSheepLife", "fleeMetres")].map(|(a, b)| knob(a, b));
+        let with = |changes: &[(&Knob, f64)]| {
+            let (mut game, mut client) = (game.clone(), client.clone());
+            changes.iter().for_each(|(knob, value)| (knob.set)(&mut game, &mut client, *value));
+            (game, client)
+        };
+        let mine = with(&[(belly, 31.0), (raw, 1.0625)]);
+        assert!(tune.changed(&mine.0, &mine.1).len() == 2 && tune.changed(&game, &client).is_empty());
+        // What was saved from here comes back, and somebody else changed another one. Nobody has to choose.
+        assert!(tune.comes(mine.clone(), &mine.0, &mine.1).is_some_and(|(data, both)| data == mine && both == mine));
+        let (data, both) = tune.comes(with(&[(flees, 61.0)]), &mine.0, &mine.1).unwrap();
+        assert!(data == with(&[(flees, 61.0)]) && both == with(&[(belly, 31.0), (raw, 1.0625), (flees, 61.0)]));
+        let new = with(&[(belly, 33.0), (flees, 61.0)]);
+        assert!(tune.comes(new.clone(), &mine.0, &mine.1).is_none());
+        tune.leave();
+        assert_eq!(tune.changed(&mine.0, &mine.1).len(), 3, "all that differ from the data, also the one that is old here");
+        tune.renew((game.clone(), client.clone()));
+        assert!(tune.comes(new.clone(), &mine.0, &mine.1).is_none());
+        let place = everywhere().find(|place| at(*place).field == belly.field).unwrap();
+        tune.coming.as_mut().unwrap().theirs.insert(place);
+        let (data, both) = tune.chosen(&mine.0, &mine.1).unwrap();
+        assert!(data == new && both == with(&[(belly, 33.0), (raw, 1.0625), (flees, 61.0)]));
+        tune.renew(data);
+        assert_eq!(tune.changed(&both.0, &both.1).len(), 1, "only what stayed from here is still a change");
+    }
+
+    #[test]
+    fn a_pick_is_only_for_what_is_still_a_question() {
+        let (game, client) = read();
+        let mut tune = Tune::new(&game, &client);
+        let belly = knob("TheDiet", "fullBellyMinutes");
+        let with = |value: f64| {
+            let (mut game, mut client) = (game.clone(), client.clone());
+            (belly.set)(&mut game, &mut client, value);
+            (game, client)
+        };
+        let mine = with(31.0);
+        assert!(tune.comes(with(33.0), &mine.0, &mine.1).is_none());
+        let place = everywhere().find(|place| at(*place).field == belly.field).unwrap();
+        tune.coming.as_mut().unwrap().theirs.insert(place);
+        // Before anybody takes it, the data goes back to what it was.
+        let (_, both) = tune.comes((game.clone(), client.clone()), &mine.0, &mine.1).unwrap();
+        assert!(both == mine, "the number from here is still there");
+    }
+
+    #[test]
+    fn nobody_is_asked_about_a_save_of_their_own() {
+        let (game, client) = read();
+        let mut tune = Tune::new(&game, &client);
+        let belly = knob("TheDiet", "fullBellyMinutes");
+        let with = |value: f64| {
+            let (mut game, mut client) = (game.clone(), client.clone());
+            (belly.set)(&mut game, &mut client, value);
+            (game, client)
+        };
+        tune.saved = Some(with(31.0));
+        // It goes on to change while that is being saved.
+        let mine = with(32.0);
+        let (data, both) = tune.comes(with(31.0), &mine.0, &mine.1).unwrap();
+        assert!(data == with(31.0) && both == mine);
+        tune.renew(data);
+        assert!(tune.comes(with(33.0), &mine.0, &mine.1).is_none(), "what somebody else saves is a question again");
+    }
+
+    #[test]
+    fn changes_are_exported_as_the_data_has_them() {
+        let (mut game, mut client) = read();
+        let tune = Tune::new(&game, &client);
+        (knob("TheDiet", "fullBellyMinutes").set)(&mut game, &mut client, 31.5);
+        let path = std::env::temp_dir().join(format!("dragon-tuned-{}.json", std::process::id()));
+        assert_eq!(tune.export(&path, &game, &client).unwrap(), 1);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(text.contains("\"entry\": \"TheDiet\", \"field\": \"fullBellyMinutes\", \"value\": 31.5"), "{text}");
     }
 
     type Knobs = Vec<(&'static Knob, f64)>;
@@ -243,7 +638,7 @@ mod tests {
     #[test]
     fn no_number_breaks_the_game() {
         let mut cases: Vec<(String, Knobs)> = Vec::new();
-        for Group { entry, knobs } in GROUPS {
+        for Group { entry, knobs, .. } in GROUPS {
             for most in [false, true] {
                 let end = |knob: &'static Knob| (knob, if most { knob.about.most } else { knob.about.least });
                 cases.extend(knobs.iter().map(|knob| (format!("{entry}.{} = {}", knob.field, end(knob).1), vec![end(knob)])));
@@ -258,7 +653,7 @@ mod tests {
     #[ignore = "takes minutes. Run it after a change to a formula or to a range"]
     fn no_two_numbers_break_the_game() {
         let mut cases: Vec<(String, Knobs)> = Vec::new();
-        for Group { entry, knobs } in GROUPS {
+        for Group { entry, knobs, .. } in GROUPS {
             for (i, one) in knobs.iter().enumerate() {
                 for other in &knobs[i + 1..] {
                     for [a, b] in [
@@ -475,82 +870,5 @@ mod tests {
             .flatten()
             .collect();
         assert!(wrong.is_empty(), "{} of {}:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
-    }
-
-    #[test]
-    fn changes_are_exported_as_the_data_has_them() {
-        let (mut game, mut client) = read();
-        let mut panel = Panel::new(&game, &client);
-        while GROUPS[panel.group].entry != "TheDiet" {
-            panel.act(Action::TuneNext, false, &mut game, &mut client);
-        }
-        assert!(panel.act(Action::TuneMore, true, &mut game, &mut client));
-        let path = std::env::temp_dir().join(format!("dragon-tuned-{}.json", std::process::id()));
-        assert_eq!(panel.export(&path, &game, &client).unwrap(), 1);
-        let text = std::fs::read_to_string(&path).unwrap();
-        std::fs::remove_file(&path).unwrap();
-        let wanted = format!("\"entry\": \"TheDiet\", \"field\": \"fullBellyMinutes\", \"value\": {:?}", game.diet.full_belly_minutes);
-        assert!(text.contains(&wanted), "{text}");
-        assert!(panel.act(Action::TuneBack, false, &mut game, &mut client));
-        assert!(panel.changes(&game, &client).is_empty());
-    }
-
-    #[test]
-    fn it_fits_on_a_small_screen() {
-        let (game, client) = read();
-        let mut panel = Panel::new(&game, &client);
-        for (group, one) in GROUPS.iter().enumerate() {
-            panel.group = group;
-            for size in [[1280.0, 720.0], [3840.0, 2160.0]] {
-                let (tiles, lines) = panel.draw(&game, &client, size);
-                assert!(tiles.len() == 1 && lines.iter().all(|line| line.at[1] + line.size < size[1]), "{}", one.entry);
-            }
-        }
-    }
-
-    #[test]
-    #[ignore = "writes a GPU preview to the path in TUNE_PREVIEW"]
-    fn preview_beside_the_meadow() {
-        use crate::eye::{Eye, Followed};
-        use render::{Frame, Quality, Renderer};
-        let mut game = crate::game::Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
-        let mut panel = Panel::new(&game.numbers, &game.defs);
-        while GROUPS[panel.group].entry != "TheSheepLife" {
-            panel.group += 1;
-        }
-        panel.knob = 11;
-        let (mut numbers, mut client) = (game.numbers.clone(), game.defs.clone());
-        panel.act(Action::TuneMore, true, &mut numbers, &mut client);
-        game.tune(numbers);
-        let size = [1600, 900];
-        let mut renderer = Renderer::for_pictures(size, &game.assets, &game.scene, Quality::High.into()).unwrap();
-        let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.6);
-        for _ in 0..40 {
-            let shown = game.pass(1.0 / 60.0);
-            let dragons = game.dragons(1.0 / 60.0, &shown);
-            let camera = eye.look(&Followed::new(game.me(&shown)), &game.scene.island, 1.0 / 60.0);
-            let (tiles, lines) = panel.draw(&game.numbers, &game.defs, size.map(|n| n as f32));
-            let (weather, time) = (&game.weather, shown.time);
-            let frame = Frame {
-                camera,
-                hour: 11.0,
-                time,
-                weather,
-                dragons: &dragons,
-                sheep: &[],
-                deer: &[],
-                trout: &[],
-                fires: &[],
-                burns: None,
-                signs: &[],
-                text: &lines,
-            };
-            renderer.draw_with_tiles(&frame, &tiles);
-        }
-        let ([w, h], bytes) = renderer.picture();
-        let path = std::env::var_os("TUNE_PREVIEW").expect("choose a destination for the preview PNG");
-        let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), w, h);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
     }
 }

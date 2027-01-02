@@ -51,6 +51,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Getting the game | A small zip for Windows. The game gets its large assets by itself, so there is no installer and no launcher. New versions are downloaded by hand | [Contributing](../CONTRIBUTING.md#the-download-for-players) |
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
 | Music | None, only a natural soundscape | [Sound](5-sound.md) |
+| Tools for developers | One overlay with menus and panels, made with [egui](https://github.com/emilk/egui), and only in builds for developers. What players see stays our own code. No release of egui is for wgpu 31 yet, so it comes from a fork that holds one commit, until there is one | [Contributing](../CONTRIBUTING.md#keys-for-testing) |
 | Online shape | 64-128 players on a server, one server process for each world | [Demo](4-demo.md#build-order) |
 
 ## Open

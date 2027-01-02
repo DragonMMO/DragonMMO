@@ -32,6 +32,12 @@ ron = "0.12"
 serde = { version = "1", features = ["derive"] }
 png = "0.18"
 
+# The tools for developers. No release of egui is for wgpu 31 yet, so this is the commit of emilk/egui#9018, in a fork that keeps
+# it. All three change to the normal release once there is one.
+egui = { git = "https://github.com/hmatt1/egui", rev = "919318047be52750242306255afcc20126c56cd9", default-features = false, features = ["persistence"] }
+egui-wgpu = { git = "https://github.com/hmatt1/egui", rev = "919318047be52750242306255afcc20126c56cd9", default-features = false }
+egui-winit = { git = "https://github.com/hmatt1/egui", rev = "919318047be52750242306255afcc20126c56cd9", default-features = false, features = ["clipboard"] }
+
 [profile.release]
 debug = "line-tables-only"
 incremental = true

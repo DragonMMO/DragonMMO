@@ -6,8 +6,8 @@ import itertools
 import math
 import re
 
-from .code import closes, sources
-from .model import Ontology, enforces
+from .code import closes, manifest, sources
+from .model import Ontology, enforces, text_of
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
 HALF_MAP = 4096.0
@@ -127,11 +127,13 @@ def check_styles(o: Ontology) -> list[str]:
 
 
 ALWAYS = "Anywhere"
+# The menus are behind this one, so it can't be in them.
+OPENS_THE_MENUS = "Overlay"
 
 
 @enforces("Game 11")
 def check_keys(o: Ontology) -> list[str]:
-    """No key does two things in one situation, every action has a key, and the keys of the hotbar do nothing else."""
+    """No key does two things in one situation, every action has a key or is a developer's tool in a menu, and slots share no key."""
     problems = []
     seen: list[tuple[str, str, str]] = []
     for binding in o.all("KeyBinding"):
@@ -146,6 +148,14 @@ def check_keys(o: Ontology) -> list[str]:
         if others:
             problems.append(f"{o.at(slot.name)} and {others[0]} both use {slot['slotKey']}, and the key of a slot does nothing else")
         slots[slot["slotKey"]] = slot.name
+    for binding in o.all("KeyBinding"):
+        tool = binding["forDevelopers"] and binding["inMenu"]
+        if not binding["keys"] and not tool:
+            problems.append(f"{o.at(binding.name)} has no key, and only a tool for developers that is in a menu can go without")
+        if bool(binding["inMenu"]) != bool(binding["menuLabel"]):
+            problems.append(f"{o.at(binding.name)} needs both inMenu and menuLabel, or neither")
+        if binding["forDevelopers"] and not tool and binding["does"] != OPENS_THE_MENUS:
+            problems.append(f"{o.at(binding.name)} is a tool for developers, so it needs a place in a menu: say which in inMenu")
     done = {binding["does"] for binding in o.all("KeyBinding")}
     actions = o.classes["KeyBinding"].fields["does"].choices if "KeyBinding" in o.classes else ()
     return problems + [f"nothing in the data has a key for {action}" for action in actions if action not in done]
@@ -177,7 +187,7 @@ def check_abilities(o: Ontology) -> list[str]:
 
 # Actions that change the world at once or look under the hood. Whoever plays could cheat with them, or be confused.
 FOR_DEVELOPERS = ("Opponent", "Part", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style")
-FOR_DEVELOPERS += ("AnotherLook", "Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
+FOR_DEVELOPERS += ("AnotherLook", "Overlay", "Tune", "Changes")
 DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
 TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle", "SetLook", "Duel", "Auto")
 ON_A_KEYBOARD = {"BracketLeft": "[", "BracketRight": "]"}
@@ -202,7 +212,7 @@ def check_testing_stays_out(o: Ontology) -> list[str]:
     for line in o.all("HelpLine"):
         about = line["aboutKeys"].lower()
         words = set(re.findall(r"[a-z]+\d*|\d|[\[\]]", about))
-        # Page Up is one key, whoever writes it as two words.
+        # Numpad Add is one key, whoever writes it as two words.
         told = sorted(key for key in testing if key in words or len(key) > 2 and key in re.sub(r"\s", "", about))
         if told and not line["helpsDevelopers"]:
             problems.append(f"{o.at(line.name)} tells everyone about {told[0]}, which is only for testing, so it needs helpsDevelopers")
@@ -223,6 +233,43 @@ def check_testing_stays_out(o: Ontology) -> list[str]:
     return problems
 
 
+# What draws the tools for developers, and the one feature of a crate that may bring it in.
+OVERLAY = "egui"
+BRINGS_IT_IN = {"client": "developer", "render": "overlay"}
+
+
+@enforces("Release 1")
+def check_the_overlay_stays_out(o: Ontology) -> list[str]:
+    """Only the features for developers bring in egui, and only the files of `developer` in the client name it."""
+    problems = []
+    for path in sorted((o.root / "crates").glob("*/Cargo.toml")):
+        said, crate = manifest(text_of(path)), path.parent.name
+        where, mine = f"crates/{crate}/Cargo.toml", BRINGS_IT_IN.get(crate)
+        for table in (said, *said.get("target", {}).values()):
+            for name, how in table.get("dependencies", {}).items():
+                about = how if isinstance(how, dict) else {}
+                if about.get("package", name).startswith(OVERLAY) and not about.get("optional"):
+                    problems.append(f"{where} always needs {name}, which is only for developers: make it optional")
+                if name == "render" and BRINGS_IT_IN["render"] in about.get("features", ()):
+                    problems.append(
+                        f"{where} always has render with its overlay: only the feature `developer` of the client may ask for it"
+                    )
+        for feature, needs in said.get("features", {}).items():
+            brings = [
+                need for need in needs if re.match(rf"(?:dep:)?{OVERLAY}|render\??/overlay$", need) or crate == "render" and need == mine
+            ]
+            if brings and feature != mine:
+                problems.append(f"{where} brings in {brings[0]} with the feature `{feature}`, but only `{mine or 'developer'}` may do that")
+    whole = o.root / "Cargo.toml"
+    shared = manifest(text_of(whole)).get("workspace", {}).get("dependencies", {}) if whole.is_file() else {}
+    if isinstance(shared.get("render"), dict) and BRINGS_IT_IN["render"] in shared["render"].get("features", ()):
+        problems.append("Cargo.toml gives everyone render with its overlay: only the feature `developer` of the client may ask for it")
+    for source in sources(o.root, "crates/client/src"):
+        if not source.path.startswith(DEVELOPER_FILES) and re.search(rf"\b{OVERLAY}", source.game):
+            problems.append(f"{source.path} names {OVERLAY}, which only builds for developers have: that belongs in developer.rs")
+    return problems
+
+
 CHECKS = [
     (
         "Game",
@@ -237,6 +284,7 @@ CHECKS = [
             check_keys,
             check_abilities,
             check_testing_stays_out,
+            check_the_overlay_stays_out,
         ],
     )
 ]

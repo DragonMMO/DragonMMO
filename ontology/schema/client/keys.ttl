@@ -8,12 +8,16 @@
 # Which keys do what, and what the help says about them.
 
 dragon:Key a rdfs:Datatype ;
-    owl:oneOf ( "KeyA" "KeyC" "KeyD" "KeyE" "KeyF" "KeyG" "KeyL" "KeyM" "KeyN" "KeyO" "KeyP" "KeyQ" "KeyR" "KeyS" "KeyT" "KeyV" "KeyW" "Digit1" "Digit2" "Digit3" "Digit4" "Digit5" "Digit6" "Digit7" "Digit8" "F1" "F2" "F3" "F4" "F5" "F6" "F7" "F8" "F9" "F11" "Space" "ControlLeft" "ShiftLeft" "AltLeft" "Escape" "Minus" "Equal" "NumpadAdd" "NumpadSubtract" "BracketLeft" "BracketRight" "ArrowUp" "ArrowDown" "ArrowLeft" "ArrowRight" "PageUp" "PageDown" "Backspace" "Enter" "MouseLeft" "MouseRight" ) ;
+    owl:oneOf ( "KeyA" "KeyC" "KeyD" "KeyE" "KeyF" "KeyG" "KeyL" "KeyM" "KeyN" "KeyO" "KeyP" "KeyQ" "KeyR" "KeyS" "KeyT" "KeyV" "KeyW" "Digit1" "Digit2" "Digit3" "Digit4" "Digit5" "Digit6" "Digit7" "Digit8" "F1" "F2" "F3" "F4" "F5" "F6" "F7" "F8" "F9" "F11" "Space" "ControlLeft" "ShiftLeft" "AltLeft" "Escape" "Minus" "Equal" "NumpadAdd" "NumpadSubtract" "BracketLeft" "BracketRight" "MouseLeft" "MouseRight" ) ;
     rdfs:comment "Keys and buttons that the game knows, by their place on a keyboard with English letters." .
 
 dragon:Action a rdfs:Datatype ;
-    owl:oneOf ( "Ahead" "Back" "ToTheLeft" "ToTheRight" "Rise" "Sink" "Fast" "Slow" "LookAround" "Use" "FreeCamera" "Release" "Mute" "Quieter" "Louder" "Help" "Quality" "Save" "Load" "FullScreen" "WaitForScreen" "Opponent" "Part" "Later" "Earlier" "Younger" "Older" "Numbers" "Transport" "Reload" "Style" "AnotherLook" "Tune" "TuneUp" "TuneDown" "TuneLess" "TuneMore" "TuneBefore" "TuneNext" "TuneBack" "TuneExport" ) ;
-    rdfs:comment "Everything that a key can do, but for the abilities. Those are in the slots of the hotbar." .
+    owl:oneOf ( "Ahead" "Back" "ToTheLeft" "ToTheRight" "Rise" "Sink" "Fast" "Slow" "LookAround" "Use" "FreeCamera" "Release" "Mute" "Quieter" "Louder" "Help" "Quality" "Save" "Load" "FullScreen" "WaitForScreen" "Opponent" "Part" "Later" "Earlier" "Younger" "Older" "Numbers" "Transport" "Reload" "Style" "AnotherLook" "Overlay" "Tune" "Changes" ) ;
+    rdfs:comment "Everything that a key or a menu can do, but for the abilities. Those are in the slots of the hotbar." .
+
+dragon:ToolMenu a rdfs:Datatype ;
+    owl:oneOf ( "Tune" "World" "Dragon" "View" "Tools" ) ;
+    rdfs:comment "The menus in the bar of the tools for developers, from left to right." .
 
 dragon:Situation a rdfs:Datatype ;
     owl:oneOf ( "Anywhere" "OnTheGround" "InTheAir" ) ;
@@ -23,8 +27,8 @@ dragon:KeyBinding a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "KeyBinding" ;
     dragon:onlyForTheClient true ;
-    dragon:fields ( dragon:does dragon:keys dragon:situation dragon:forDevelopers ) ;
-    rdfs:comment "What a key does." .
+    dragon:fields ( dragon:does dragon:keys dragon:situation dragon:forDevelopers dragon:inMenu dragon:menuLabel ) ;
+    rdfs:comment "What a key does, or an entry in a menu of the tools for developers." .
 
 dragon:HelpLine a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -41,7 +45,7 @@ dragon:does a owl:DatatypeProperty ;
 dragon:keys a owl:DatatypeProperty ;
     rdfs:domain dragon:KeyBinding ;
     rdfs:range dragon:Key ;
-    rdfs:comment "The keys that do it, each on its own." .
+    rdfs:comment "The keys that do it, each on its own. Only a tool for developers that is in a menu can go without." .
 
 dragon:situation a owl:DatatypeProperty ;
     dragon:onlyForTheBuild true ;
@@ -55,6 +59,16 @@ dragon:forDevelopers a owl:DatatypeProperty ;
     rdfs:range xsd:boolean ;
     dragon:defaultsTo false ;
     rdfs:comment "Whether only builds for development have it." .
+
+dragon:inMenu a owl:DatatypeProperty ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range dragon:ToolMenu ;
+    rdfs:comment "The menu that has it, in the order of this list. Only builds for development have menus." .
+
+dragon:menuLabel a owl:DatatypeProperty ;
+    rdfs:domain dragon:KeyBinding ;
+    rdfs:range xsd:string ;
+    rdfs:comment "What the menu calls it." .
 
 dragon:aboutKeys a owl:DatatypeProperty ;
     rdfs:domain dragon:HelpLine ;
