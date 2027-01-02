@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use glam::Vec3;
-use looks::body::Tailor;
+use glam::{Quat, Vec3};
+use looks::body::{SHUT, Tailor};
 use looks::{COUNT, Catalogue, Look, Trait, Wardrobe, shape_of};
 use world::skin::Skin;
 
@@ -50,8 +50,198 @@ fn the_usual_look_is_the_model() {
         let new = ["barb", "horn_second", "joint", "mane", "scute", "shoulder", "thorn"];
         let new = new.iter().chain(&["collar", "neckspike", "sickle", "tailspike", "whisker", "wingspike"]).any(|new| new == kind);
         assert_eq!(hidden, new, "{kind} {piece}");
-        let most = corners.iter().map(|&i| off(i)).fold(0.0, f32::max);
-        assert!(hidden || most < 0.01, "{kind} {piece} is {most} m off");
+        // Rims go where the skin is, which is farther.
+        let rim = |i: u32| varied.grain.iter().any(|grain| grain.corner == i && grain.ring == 0);
+        for (all, limit) in [(false, 0.01), (true, 0.04)] {
+            let most = corners.iter().filter(|&&i| all || !rim(i)).map(|&i| off(i)).fold(0.0, f32::max);
+            assert!(hidden || most < limit, "{kind} {piece} is {most} m off");
+        }
+    }
+}
+
+/// The point of a triangle that is nearest to another point.
+fn nearest(p: Vec3, [a, b, c]: [Vec3; 3]) -> Vec3 {
+    let out = (b - a).cross(c - a);
+    let flat = p - out * (p - a).dot(out) / out.length_squared().max(1e-20);
+    if [(a, b), (b, c), (c, a)].iter().all(|(a, b)| (b - a).cross(flat - a).dot(out) >= 0.0) {
+        return flat;
+    }
+    let on = |a: Vec3, b: Vec3| a + (b - a) * ((p - a).dot(b - a) / (b - a).length_squared().max(1e-20)).clamp(0.0, 1.0);
+    [on(a, b), on(b, c), on(c, a)].into_iter().min_by(|a, b| a.distance_squared(p).total_cmp(&b.distance_squared(p))).unwrap()
+}
+
+/// 1 inside of a closed skin, and 0 outside.
+fn around(p: Vec3, skin: impl Iterator<Item = [Vec3; 3]>) -> f32 {
+    let seen = |t: [Vec3; 3]| {
+        let [a, b, c] = t.map(|q| (q - p).normalize_or_zero());
+        2.0 * a.dot(b.cross(c)).atan2(1.0 + a.dot(b) + b.dot(c) + c.dot(a))
+    };
+    skin.map(seen).sum::<f32>() / (4.0 * std::f32::consts::PI)
+}
+
+#[test]
+fn nobody_can_look_into_a_horn() {
+    let tailor = Tailor::new(skin()).unwrap();
+    let catalogue = catalogue();
+    let varied = skin().varied.as_ref().unwrap();
+    let grown: HashSet<u32> = varied.grain.iter().map(|grain| grain.corner).collect();
+    // Wings have two sides in one place.
+    let full = skin().parts.iter().take(skin().materials.len()).filter(|part| {
+        let name = &skin().materials[part.material as usize].male.color;
+        !name.contains("wing") && !name.contains("eye")
+    });
+    let skins: Vec<[u32; 3]> = full
+        .flat_map(|part| skin().indices[part.first as usize..][..part.count as usize].as_chunks::<3>().0)
+        .filter(|t| !grown.contains(&t[0]))
+        .copied()
+        .collect();
+    let mut rims: HashMap<u16, Vec<u32>> = HashMap::new();
+    for grain in varied.grain.iter().filter(|grain| grain.ring == 0) {
+        // Near the mouth it may be the inside of that which is nearest.
+        if !["jaw", "chin", "whisker"].contains(&&varied.pieces[usize::from(grain.piece)].kind[..]) {
+            rims.entry(grain.piece).or_default().push(grain.corner);
+        }
+    }
+    let model = |i: u32| Vec3::from(skin().corners[i as usize].position);
+    let rims: Vec<(u16, Vec<u32>, Vec<[u32; 3]>)> = rims
+        .into_iter()
+        .map(|(piece, rim)| {
+            let root = model(rim[0]);
+            (piece, rim, skins.iter().filter(|t| model(t[0]).distance(root) < 0.4).copied().collect())
+        })
+        .collect();
+    for seed in 0..40 {
+        for young in [0.0, 0.5, 1.0] {
+            let points = tailor.points(&catalogue.values(&catalogue.any(seed)), young);
+            let at = |i: u32| Vec3::from(points[i as usize].position);
+            for (piece, rim, there) in &rims {
+                if rim.iter().all(|&i| at(i) == at(rim[0])) {
+                    continue;
+                }
+                let there: Vec<[Vec3; 3]> = there.iter().map(|t| t.map(at)).collect();
+                for &i in rim {
+                    let far = |t: &[Vec3; 3]| nearest(at(i), *t).distance_squared(at(i));
+                    let Some(t) = there.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { continue };
+                    let out = (t[1] - t[0]).cross(t[2] - t[0]).normalize_or_zero();
+                    let above = (at(i) - t[0]).dot(out);
+                    // Where an arm grows into the body, the nearest skin is inside of it. So look how much of it is all around.
+                    if above > 0.01 && around(at(i), skins.iter().map(|t| t.map(at))) > 0.5 {
+                        continue;
+                    }
+                    let kind = &varied.pieces[usize::from(*piece)].kind;
+                    assert!(above < 0.01, "look {seed}, young {young}: the rim of {kind} {piece} is {above} m above the skin");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_tooth_comes_out_of_the_other_jaw() {
+    let tailor = Tailor::new(skin()).unwrap();
+    let catalogue = catalogue();
+    let varied = skin().varied.as_ref().unwrap();
+    let jaw = skin().bones.iter().position(|bone| bone.name == "jaw").unwrap();
+    let on_jaw = |i: u32| usize::from(skin().corners[i as usize].bones[0]) == jaw;
+    let grown: HashSet<u32> = varied.grain.iter().map(|grain| grain.corner).collect();
+    let mut triangles: [Vec<[u32; 3]>; 2] = Default::default();
+    for part in skin().parts.iter().take(skin().materials.len()) {
+        let name = &skin().materials[part.material as usize].male.color;
+        let own = skin().indices[part.first as usize..][..part.count as usize].as_chunks::<3>().0;
+        if !name.contains("wing") && !name.contains("eye") {
+            triangles[usize::from(name.contains("hard"))].extend(own.iter().filter(|triangle| !grown.contains(&triangle[0])));
+        }
+    }
+    let [bare, hard] = triangles;
+    let place = |i: u32| skin().corners[i as usize].position.map(|x| (x + 0.0).to_bits());
+    let mut beside: HashMap<[u32; 3], Vec<u32>> = HashMap::new();
+    for triangle in &hard {
+        triangle.iter().for_each(|&i| beside.entry(place(i)).or_default().extend(triangle));
+    }
+    // The teeth that grow: their corners, and the one at the tip.
+    let shape = varied.shapes.iter().find(|shape| shape.name == "fangs").unwrap();
+    let grows: HashMap<u32, f32> =
+        varied.moves[shape.first as usize..][..shape.count as usize].iter().map(|by| (by.corner, Vec3::from(by.by).length())).collect();
+    let mut teeth: Vec<(Vec<u32>, u32)> = Vec::new();
+    for &corner in grows.keys() {
+        if teeth.iter().any(|(tooth, _)| tooth.contains(&corner)) {
+            continue;
+        }
+        let mut tooth = vec![corner];
+        let mut next = 0;
+        while next < tooth.len() {
+            let new: Vec<u32> = beside[&place(tooth[next])].iter().copied().filter(|i| !tooth.contains(i)).collect();
+            new.into_iter().for_each(|i| {
+                if !tooth.contains(&i) {
+                    tooth.push(i)
+                }
+            });
+            next += 1;
+        }
+        let long = |i: &u32| grows.get(i).copied().unwrap_or(0.0);
+        let tip = *tooth.iter().max_by(|a, b| long(a).total_cmp(&long(b))).unwrap();
+        teeth.push((tooth, tip));
+    }
+    assert_eq!(teeth.len(), 58);
+
+    for number in 0..200 {
+        let values = catalogue.values(&catalogue.any(number));
+        let points = tailor.points(&values, 0.0);
+        let hinge = skin().bones[jaw].at + tailor.figure(&values, 0.0, &points).joints[jaw];
+        let closed = |i: u32| {
+            let at = Vec3::from(points[i as usize].position);
+            if on_jaw(i) { hinge + Quat::from_rotation_x(SHUT) * (at - hinge) } else { at }
+        };
+        let mut skins: [Vec<[Vec3; 3]>; 2] = Default::default();
+        for triangle in &bare {
+            if triangle.iter().all(|&i| on_jaw(i) == on_jaw(triangle[0])) {
+                skins[usize::from(on_jaw(triangle[0]))].push(triangle.map(closed));
+            }
+        }
+        for (tooth, tip) in &teeth {
+            let end = closed(*tip);
+            let long = tooth.iter().map(|&i| closed(i).distance(end)).fold(0.0, f32::max);
+            let roots: Vec<Vec3> = tooth.iter().map(|&i| closed(i)).filter(|p| p.distance(end) > 0.85 * long).collect();
+            let root = roots.iter().sum::<Vec3>() / roots.len() as f32;
+            for &[a, b, c] in &skins[usize::from(!on_jaw(*tip))] {
+                let out = (b - a).cross(c - a);
+                let (from, to) = ((root - a).dot(out), (end - a).dot(out));
+                if from >= 0.0 || to <= 0.0 {
+                    continue;
+                }
+                let p = root + (end - root) * (from / (from - to));
+                let goes = [(a, b), (b, c), (c, a)].iter().all(|&(one, two)| out.dot((two - one).cross(p - one)) >= 0.0);
+                // Small teeth may just touch the skin.
+                assert!(!goes || p.distance(end) < 0.005, "look {number}: a tooth comes out by {:.0} mm", 1000.0 * p.distance(end));
+            }
+        }
+    }
+}
+
+#[test]
+fn motion_knows_where_fingers_of_wings_end() {
+    let tailor = Tailor::new(skin()).unwrap();
+    let catalogue = catalogue();
+    let joint = |name: String| skin().bones.iter().position(|bone| bone.name == name).unwrap();
+    // The ways of the last two parts of each finger of a wing.
+    let ways = |look: &Look, young: f32| {
+        let values = catalogue.values(look);
+        let figure = tailor.figure(&values, young, &tailor.points(&values, young));
+        std::array::from_fn::<_, 4, _>(|i| {
+            let [from, to] =
+                [2, 3].map(|part| joint(format!("wing_f{}_0{part}.R", i + 1))).map(|bone| skin().bones[bone].at + figure.joints[bone]);
+            [to - from, figure.tips[i]].map(Vec3::normalize)
+        })
+    };
+    for young in [0.0, 1.0] {
+        let usual = ways(&Look::default(), young);
+        for number in 0..200 {
+            for (finger, ([middle, tip], [was, ended])) in ways(&catalogue.any(number), young).into_iter().zip(usual).enumerate() {
+                // Traits turn whole fingers, and hardly bend one.
+                let bent = tip.angle_between(Quat::from_rotation_arc(was, middle) * ended).to_degrees();
+                assert!(bent < 30.0, "finger {} of look {number} at {young}: {bent:.0} degrees", finger + 1);
+            }
+        }
     }
 }
 

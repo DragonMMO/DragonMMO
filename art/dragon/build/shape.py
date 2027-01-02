@@ -198,6 +198,7 @@ def build(S=None):
     S.cone(rt, we, .155, .088, k=.06)
     S.muscle((.22, -.94, 2.20), rt + (we - rt) * .44 + V(0, -.03, .0), .165, flat=.95, k=.09)        # front wing muscle
     S.muscle((.24, .12, 2.22), rt + (we - rt) * .52 + V(0, .02, 0), .155, flat=.95, k=.09)           # rear wing muscle
+    S.muscle((.27, -.17, 2.27), rt + (we - rt) * .46 + V(0, .02, -.01), .150, flat=1.15, k=.10)     # closes the gap between these two, or a folded wing has a hole
     S.muscle(rt + (we - rt) * .12 + V(0, 0, .05), we + V(-.10, -.06, .02), .130, k=.05)
     S.muscle(rt + (we - rt) * .25 + V(0, .08, -.05), we + V(-.02, .04, 0), .105, k=.05)
     S.ell(we + V(.01, .05, 0), (.088, .080, .080), k=.05)

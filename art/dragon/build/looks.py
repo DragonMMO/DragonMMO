@@ -57,7 +57,7 @@ def tail_length(P, i, a, c):
 
 
 @shape_of("trunk", .7)
-def tail_thickness(P, i, a, c): return around(P, c) * (.42 * ss(12.2, 14.5, i) * ss(20.6, 18.5, i))[:, None]
+def tail_thickness(P, i, a, c): return around(P, c) * (.40 * ss(11.0, 14.2, i) * ss(20.8, 18.0, i))[:, None]
 
 
 @shape_of("trunk", .3)
@@ -70,7 +70,7 @@ def throat(P, i, a, c):
 def tail_club(P, i, a, c):
     """A heavy knob of bone at the end of the tail."""
     d = P - c; r = np.linalg.norm(d, axis=1); out = d / np.maximum(r, 1e-6)[:, None]; k = bump(i - 19.35, .62); lump = 1 + .16 * np.sin(np.radians(a) * 3 + 1) * np.sin(i * 9)
-    return out * (.185 * k * lump * V(1.25, 1, .85)[None].repeat(len(P), 0).T).T + around(P, c) * (.5 * bump(i - 18.0, .9))[:, None]
+    return out * (.170 * k * lump * V(1.25, 1, .85)[None].repeat(len(P), 0).T).T + around(P, c) * (.85 * ss(14.6, 18.2, i) * ss(20.0, 19.0, i))[:, None]      # no thread carries a club
 
 
 # ---- more of the trunk: how a neck, a back and a tail are built --------------------------------------------------------------------
@@ -120,7 +120,7 @@ def belly(P, i, a, c):
 @shape_of("trunk", .5)
 def hips(P, i, a, c):
     """Broad haunches."""
-    k = bump(i - 12.0, 1.35); return wide(P, c) * (.55 * k)[:, None] + np.outer(.15 * k * ss(10, 80, a), V(0, 0, 1))
+    k = bump(i - 12.0, np.where(i < 12, 1.35, 2.6)); return wide(P, c) * (.48 * k)[:, None] + np.outer(.13 * k * ss(10, 80, a), V(0, 0, 1))      # the tail takes up their width slowly
 
 
 @shape_of("trunk", .2)
@@ -133,20 +133,21 @@ def gaunt(P, i, a, c):
 
 @shape_of("trunk", .6)
 def tail_taper(P, i, a, c):
-    """Heavy at its root and thin as a whip behind, or as thick all the way to a blunt end."""
-    return around(P, c) * (.50 * bump(i - 13.2, 1.25) * ss(11.4, 12.6, i) - .55 * ss(15.0, 17.5, i) * ss(20.9, 20.0, i))[:, None]
+    """Heavy at its root and thin as a whip behind, or as thick all the way to a blunt end. It changes evenly along the whole
+    tail: where that happens within a short piece, the tail looks like a sack with a thread behind it."""
+    return around(P, c) * (ss(10.8, 12.8, i) * (.20 - .56 * np.clip((i - 12.8) / 6.7, 0, 1)))[:, None]
 
 
 @shape_of("trunk", .8)
 def tail_bulge(P, i, a, c):
     """A tail that is thickest in its middle, where some geckos keep their fat."""
-    return around(P, c) * (1.05 * np.exp(-np.abs((i - 15.3) / 1.5) ** 2.3) - .12 * bump(i - 12.9, .7))[:, None]
+    return around(P, c) * (.66 * np.exp(-np.abs((i - 15.2) / np.where(i < 15.2, 1.7, 3.3)) ** 2.3) - .08 * bump(i - 12.8, .8))[:, None]
 
 
 @shape_of("trunk", .5)
 def tail_depth(P, i, a, c):
     """High and narrow as the tail of a crocodile, or broad and flat."""
-    k = ss(12.8, 14.8, i) * ss(20.8, 19.4, i); return tall(P, c) * (.75 * k)[:, None] - wide(P, c) * (.34 * k)[:, None]
+    k = ss(12.0, 15.2, i) * ss(20.8, 18.6, i); return tall(P, c) * (.60 * k)[:, None] - wide(P, c) * (.30 * k)[:, None]
 
 
 # ---- limbs ------------------------------------------------------------------------------------------------------------------------
@@ -350,7 +351,7 @@ def wing_breadth(): return dict(FINGERS=fingers(BROAD))
 
 
 @shape_of("wing", .8)
-def wing_scallops(): return dict(SCALLOP=[.37, .37, .35, .32], FR=[(a, b * 1.25) for a, b in wings.FR])
+def wing_scallops(): return dict(SCALLOP=[.32, .29, .28, .26], FR=[(a, b * 1.25) for a, b in wings.FR])
 
 
 @shape_of("wing", .8)
@@ -375,8 +376,9 @@ def wing_streamers():
 
 @shape_of("wing", .6)
 def wing_split():
-    """A deep cut between the arm and the hand."""
-    return dict(SCALLOP=[.16, .62, .13, .12])
+    """A deep cut between the arm and the hand. Together with the deepest scallops it still ends well before the wrist, because
+    the skin there would follow the tips of the fingers when they fold."""
+    return dict(SCALLOP=[.16, .47, .13, .12])
 
 
 @shape_of("wing", .8)
@@ -388,7 +390,7 @@ def wing_root():
 @shape_of("wing", .6)
 def wing_billow():
     """Skin that is too large for its fingers and hangs between them."""
-    return dict(SAG=[.17, .17, .16, .13])
+    return dict(SAG=[.14, .14, .13, .11])
 
 
 def off_arm(P):
@@ -444,7 +446,7 @@ def extra():
         for j in range(8): i = .9 + off + j * .68; p, o, t, sd = on(i, ang); spike("mane", i, p, o, t, .32 * k * (1 - .35 * j / 7), .048, .75, sd, .62)
     for j in range(3): i = 6.7 + j * .62; p, o, t, sd = on(i, 50); spike("shoulder", j, p, o + V(0, 0, .5), t, (.38, .46, .36)[j], .078, .85, sd, .6)
     for ang, off in ((60, 0), (32, .38)):
-        for j in range(13): i = 7.0 + off + j * .74; p, o, t, sd = on(i, ang); w = np.interp(i, [6, 9, 13, 17], [.085, .100, .085, .045]); spike("scute", i, p, o, t, w * 1.75, w, .62, sd, .5)
+        for j in range(13): i = 7.0 + off + j * .74; p, o, t, sd = on(i, ang); w = np.interp(i, [6, 9, 13, 17], [.085, .100, .085, .045]); low = 1 - (.62 if ang < 45 else .25) * ss(6.8, 7.8, i) * ss(13.4, 12.6, i); spike("scute", i, p, o, t, w * 1.75 * low, w * low ** .5, .62, sd, .5)      # closed wings lie on those of the flank
     for j, (n, a, d, L) in enumerate((("elbow", ARM["elbow"] + V(.03, .10, .03), V(.25, 1, .25), .16), ("elbow", ARM["elbow"] + V(.05, .07, -.16), V(.3, 1, .1), .11), ("hock", LEG["hock"] + V(.02, .06, .05), V(.15, 1, .35), .17), ("hock", LEG["hock"] + V(.02, .055, -.14), V(.2, 1, .1), .11))):
         spike("joint", j, a, d, V(0, .3, 1), L, L * .26, .8)
     for j, i in enumerate((18.3, 18.95, 19.55)): p, o, t, sd = on(i, 22); spike("thorn", j, p, o + t * .35, t, (.30, .34, .28)[j], .044, .85, sd, .7)
@@ -488,7 +490,7 @@ def main():
     names, prims = load(os.path.join(art, "Dragon.glb")); ix = {n: i for i, n in enumerate(names)}; mesh = np.concatenate([[m] * len(d[0]) for m, d, _ in prims]); base = np.cumsum([0] + [len(d[0]) for _, d, _ in prims])
     pos, uv, jo, we = (np.concatenate([d[k] for _, d, _ in prims]) for k in range(4)); P = np.stack([pos[:, 0], -pos[:, 2], pos[:, 1]], 1).astype(float); N = len(P); we = we / we.sum(1, keepdims=True)
     of = lambda test: (we * np.array([test(n) for n in names])[jo]).sum(1)                                  # how much of a corner follows some bones
-    group = {"head": lambda n: n.startswith(("head", "jaw", "tongue", "eye")), "fore": lambda n: n.startswith(("upperarm", "forearm", "hand", "f_")), "hind": lambda n: n.startswith(("thigh", "shin", "foot", "h_")), "wing": lambda n: n.startswith("wing") and not n.startswith("wing_shoulder")}
+    group = {"head": lambda n: n.startswith(("head", "jaw", "tongue", "eye")), "fore": lambda n: n.startswith(("upperarm", "forearm", "hand", "f_")), "hind": lambda n: n.startswith(("thigh", "shin", "foot", "h_")), "wing": lambda n: n.startswith("wing")}
     share = {g: of(t) for g, t in group.items()}; share["trunk"] = 1 - sum(share.values()); T = rig.bone_table(); J = np.array([T[n][0] for n in names], float); mine = [next((g for g, t in group.items() if t(n)), "trunk") for n in names]
     roots = {"head": trunk(0)[0], "fore": ARM["shoulder"], "hind": LEG["hip"], "wing": WING["root"]}; flip = lambda Q: np.where(Q[:, :1] < 0, -1.0, 1.0) * V(1, 0, 0) + V(0, 1, 1); is_wing = mesh == "Dragon_Wings"
     # which hard part each corner is on

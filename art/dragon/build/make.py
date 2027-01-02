@@ -4,7 +4,8 @@
 
 Defaults: the folder above this one, 4096, a temporary folder. Needs rustc on PATH for the geometry kernel.
 The low-poly layout is stored in retopo.npz, because the automatic remesher gives a different and often worse mesh each time
-the sculpt changes. Add `retopo` to roll new ones after a big change of shape in shape.py."""
+the sculpt changes. Add `retopo` to roll new ones after a big change of shape in shape.py.
+If a change only fills a gap, `retopo.py -- <work folder> mend` takes the walls of the gap out of the layout that is there."""
 import bpy, sys, os, shutil, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 here = os.path.dirname(os.path.abspath(__file__)); a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; renders, reroll = "norenders" not in a, "retopo" in a; a = [x for x in a if x not in ("norenders", "retopo")]

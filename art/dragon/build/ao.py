@@ -3,7 +3,7 @@ import sys, os, time
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import numpy as np
-import stage, assemble
+import stage, assemble, bake
 W, res = sys.argv[-2], int(sys.argv[-1]); t0 = time.time()
 sc = stage.reset(); sc.cycles.use_denoising = False; sc.cycles.samples = 128
 A = assemble.build(W, "none")
@@ -20,13 +20,20 @@ for n, (v, F, uv) in jobs.items():
     bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     # take the original of this part out, keep its mirror twin and everything else as occluders
     for k in hide[n]: A[k].hide_render = True
+    bare = None
+    if n in ("body", "head"):                                   # no two dragons have the same horns and spines, so they must not leave their shade on the skin. Where a short horn stood in the place of a long one, it looked like a hole
+        A["hard"].hide_render = True; bare = stage.mesh("bare", d["hard_v"], d["hard_f"][np.isin(d["hard_mat"][d["hard_id"]], ("tooth", "claw"))])
     f2 = F[:, ::-1]; tw = stage.mesh("twin", v * MX, f2) if n != "hard" else None
     rest = None
     if n in ("body", "head"):
         o = d["head_f"] if n == "body" else d["body_f"]; rest = stage.mesh("rest", np.vstack([d["v"], d["v"] * MX]), np.vstack([o, o[:, ::-1] + len(d["v"])]))
     bpy.ops.object.bake(type="AO", margin=16, use_clear=False)
     a = np.empty(res * res * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(res, res, 4)[..., 0]
+    # The roots of wings, horns and spines lie inside the body, where no light comes. A flat fold or a horn that lies low shows some of that, and then it looked like a hole
+    if n == "wing": a = np.maximum(a, .7)
+    if n == "hard":
+        grown = np.isin(d["hard_mat"][d["hard_id"]], ("horn", "spine")); M = bake.Map(F, uv, res); a = np.maximum(a, .5 * M.finish(grown[M.face[M.tri]], 16)[..., 0])
     np.save(os.path.join(W, f"ao_{n}.npy"), a); print(n, "ao mean", a.mean().round(3), round(time.time() - t0, 1), "s")
-    for k in hide[n]: A[k].hide_render = False
-    for x in (ob, tw, rest):
+    for k in {*hide[n], "hard"}: A[k].hide_render = False
+    for x in (ob, tw, rest, bare):
         if x: bpy.data.objects.remove(x)

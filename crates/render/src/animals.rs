@@ -383,6 +383,7 @@ impl Animals {
             let radius = (high - low).length() / 2.0 + self.flesh * size * if animal.dress.is_some() { 1.5 } else { 1.1 };
             let old = self.last.get(&animal.id);
             let mut levels = [0; VIEWS];
+            let mut shown = u8::MAX;
             for (i, view) in views.iter().enumerate().take(VIEWS) {
                 // Pixels of a metre. The light has no distance.
                 let metre = view.pixels / if i == 0 { (middle.length() - radius).max(0.5) } else { 1.0 };
@@ -394,6 +395,12 @@ impl Animals {
                 let most = if i == 0 { 1.0 } else { IN_SHADOW };
                 let fits = |(level, off): &(u8, &f32)| **off * size * metre < most * PIXELS[usize::from(*level <= before)];
                 let level = (1..).zip(self.off).take(self.levels.len() - 1).take_while(fits).last().map_or(0, |(level, _)| level);
+                // Parts of a simpler shape lie outside of a finer one, most of all in the folds of a closed wing. Its shadow would
+                // make dark patches there, which look like holes.
+                let level = level.min(shown);
+                if i == 0 {
+                    shown = level;
+                }
                 levels[i] = level;
                 wanted[i].push((animal.female && self.usual.is_none(), level, place as u32));
             }

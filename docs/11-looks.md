@@ -33,7 +33,19 @@ Tests in `crates/rig/src/tests.rs` watch all three with dragons that chance made
 
 [styles.jsonld](../ontology/data/dragon/styles.jsonld) has 29 groups of styles, such as builds, necks, horns, wings and coats. Each dragon takes one style of every group, sometimes mixed with a second one, and then all its traits move a little. The seed of the world and the number of the dragon decide, so a saved world makes the same dragons again.
 
-`cargo run --release -p tools -- looks <picture> stands 1 2 3 4` draws the looks that chance makes of these numbers, side by side. Other views are `side`, `behind`, `above`, `open`, `head`, `neck` and `young`. `usual+WingLength=1+Bars=0.8` is the look of the model with two traits changed. `tools film` takes `look=5` to show one in motion.
+`cargo run --release -p tools -- looks <picture> stands 1 2 3 4` draws the looks that chance makes of these numbers, side by side. Other views are `side`, `behind`, `above`, `open`, `head`, `face`, `flank`, `neck`, `shoulders` and `young`. `usual+WingLength=1+Bars=0.8` is the look of the model with two traits changed. `tools film` takes `look=5` to show one in motion.
+
+## Nothing comes out where it shouldn't
+
+Any two traits can meet, and nobody can look at all of them. So the code that builds a body keeps it whole:
+
+- **Folded wings** keep their skin in layers that hardly cut through each other. The directions of the arm and the fingers in `FOLDS` were searched by measuring those cuts in many dragons. How far the tips of the fingers reach also counts. Raised and draped wings always stand a little away from strong hind legs. Very broad wings still cut through themselves a bit near the lowest finger.
+- **Horns and spines** begin below the skin, wherever traits move it, so nobody can look into one.
+- **Teeth** end inside the other jaw, however long they are and however slim it is. Tusks in front of the lips may be as long as they like.
+- **Tails** get thinner evenly from the hips to the tip. A shape that does that within a short piece looks like a sack with a thread behind it, so a new one for the tail should spread over at least half of it.
+- **The shade on the skin** is baked without horns and spines, because every dragon has others.
+
+Tests in `crates/looks` and `crates/rig` watch the wings, the horns and the teeth with dragons that chance made. A test can't see everything, so look at a few sheets after a change to a shape, also from `behind` and at the `face`.
 
 ## Genes later
 
@@ -48,7 +60,7 @@ Each trait has a name, a fixed number, a sentence that explains it, and its leas
 | A style, or how often it comes | Edit [styles.jsonld](../ontology/data/dragon/styles.jsonld) and build, and the game takes it by itself |
 | A trait of colour or pattern | Add its name at the **end** of `TraitName` in [looks.ttl](../ontology/schema/dragon/looks.ttl), say what it is and how far it goes at the end of [traits.jsonld](../ontology/data/dragon/traits.jsonld), and use it in `coat.rs` and `coat.wgsl`. Raise `saveVersion`, and the build tells you if you forget it |
 | A new shape | Write a function in [looks.py](../art/dragon/build/looks.py) and a trait of the same name. Then run the script and `tools dragon` |
-| A new way to fold the wings | Add directions to `FOLDS` in [wings.rs](../crates/rig/src/wings.rs) and a trait for it. A test makes sure that little skin turns inside out |
+| A new way to fold the wings | Add directions to `FOLDS` in [wings.rs](../crates/rig/src/wings.rs) and a trait for it. Tests make sure that little skin turns inside out or cuts through other skin |
 | A new posture | Add it to `Bearing` in [body.rs](../crates/looks/src/body.rs), and use it in [rig](../crates/rig/src/lib.rs) |
 
 The place of a trait in the list is its number in saves, so never move one or take one out.
