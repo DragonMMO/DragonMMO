@@ -9,6 +9,7 @@ pub(crate) fn all() -> Vec<Contract> {
         Contract::of("notice", crate::systems::notice::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Fighter>()
             .reads::<crate::components::Thirst>()
             .reads::<crate::grapple::Grip>()
@@ -23,6 +24,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::components::Clock>()
             .reads::<crate::Land>(),
         Contract::of("live", crate::systems::live::run)
+            .reads::<crate::components::Effects>()
             .reads::<crate::body::Body>()
             .reads::<crate::components::BreathReserve>()
             .reads::<crate::components::Thirst>()
@@ -79,6 +81,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Thirst>()
             .uses::<defs::Drinking>(),
         Contract::of("aim", crate::systems::aim::run)
+            .reads::<crate::components::Effects>()
             .reads::<crate::Id>()
             .reads::<crate::components::Intent>()
             .reads::<crate::body::Body>()
@@ -93,6 +96,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .uses::<defs::Fireball>()
             .uses::<defs::Grappling>(),
         Contract::of("fly", crate::systems::fly::run)
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Intent>()
             .reads::<crate::components::Hunt>()
             .reads::<crate::components::Needs>()
@@ -113,16 +117,29 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Land>()
             .reads::<crate::Moves>()
             .writes::<crate::body::Body>()
+            .writes::<crate::components::Effects>()
             .writes::<crate::components::Fighter>()
             .writes::<crate::grapple::Grip>()
             .writes::<crate::components::Hunt>()
             .uses::<defs::Grappling>()
             .uses::<defs::Clawing>()
             .uses::<defs::Healing>(),
+        Contract::of("endure", crate::systems::endure::run)
+            .reads::<crate::components::Clock>()
+            .reads::<crate::Land>()
+            .writes::<crate::body::Body>()
+            .writes::<crate::components::Effects>()
+            .writes::<crate::components::Fighter>()
+            .writes::<crate::components::Needs>()
+            .writes::<crate::components::BreathReserve>()
+            .uses::<defs::Every<defs::Effect>>()
+            .uses::<defs::Every<defs::ChangeLimit>>()
+            .uses::<defs::Healing>(),
         Contract::of("meet", crate::systems::meet::run)
             .reads::<crate::Id>()
             .reads::<crate::grapple::Grip>()
             .writes::<crate::body::Body>()
+            .writes::<crate::components::Effects>()
             .writes::<crate::components::Fighter>()
             .uses::<defs::Biting>()
             .uses::<defs::Clawing>()
@@ -132,6 +149,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .uses::<defs::Roaring>()
             .uses::<defs::Grappling>(),
         Contract::of("breathe", crate::systems::breathe::run)
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Intent>()
             .reads::<crate::body::Body>()
             .reads::<crate::components::Hunt>()
@@ -155,6 +173,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Land>()
             .writes::<crate::body::Body>()
             .writes::<crate::components::Fighter>()
+            .writes::<crate::components::Effects>()
             .writes::<crate::components::NextId>()
             .writes::<crate::components::Fireballs>()
             .uses::<defs::Fireball>()
@@ -166,6 +185,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Id>()
             .reads::<crate::breath::Jet>()
             .writes::<crate::components::Fighter>()
+            .writes::<crate::components::Effects>()
             .writes::<crate::body::Body>()
             .uses::<defs::FireHarm>()
             .uses::<defs::Healing>(),
@@ -199,6 +219,7 @@ pub(crate) fn all() -> Vec<Contract> {
         Contract::of("think", crate::systems::think::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Breed>()
             .reads::<crate::components::Stand>()
             .reads::<crate::components::Handling>()
@@ -256,8 +277,10 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
             .reads::<crate::components::Deeds>()
+            .writes::<crate::components::Effects>()
             .writes::<crate::components::Needs>()
-            .uses::<defs::Diet>(),
+            .uses::<defs::Diet>()
+            .uses::<defs::Every<defs::Creature>>(),
         Contract::of("restock", crate::systems::restock::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
@@ -278,6 +301,7 @@ pub(crate) fn all() -> Vec<Contract> {
         Contract::of("swim", crate::systems::swim::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Clock>()
             .reads::<crate::Land>()
             .reads::<crate::components::Pastures>()
@@ -288,6 +312,7 @@ pub(crate) fn all() -> Vec<Contract> {
         Contract::of("tell", crate::systems::tell::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
+            .reads::<crate::components::Effects>()
             .reads::<crate::components::Fighter>()
             .reads::<crate::components::Thirst>()
             .reads::<crate::grapple::Grip>()
@@ -300,5 +325,11 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::components::Earlier>()
             .writes::<crate::components::Deeds>()
             .uses::<defs::CrashHarm>(),
+        Contract::of("react", crate::systems::react::run)
+            .reads::<crate::Id>()
+            .reads::<crate::components::Deeds>()
+            .writes::<crate::components::Effects>()
+            .writes::<crate::components::Fighter>()
+            .uses::<defs::Every<defs::Effect>>(),
     ]
 }

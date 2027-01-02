@@ -16,7 +16,7 @@ dragon:Creature a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Creature" ;
     dragon:tunedByHand "There may be hundreds of them, and each has a file of its own." ;
-    dragon:fields ( dragon:creatureName dragon:temperament dragon:habitat dragon:roamMetres dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:symbol ) ;
+    dragon:fields ( dragon:creatureName dragon:temperament dragon:habitat dragon:roamMetres dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:eaterGets dragon:symbol ) ;
     rdfs:comment "One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt." .
 
 dragon:Form a owl:Class ;
@@ -154,10 +154,15 @@ dragon:grazesNoseDown a owl:DatatypeProperty ;
     dragon:unit dragon:Degrees ; dragon:moreMeans "its nose points more at the ground while it eats" ;
     rdfs:comment "How steeply its head points down while it grazes." .
 
-dragon:symbol a owl:DatatypeProperty ;
+dragon:eaterGets a owl:ObjectProperty ;
     rdfs:domain dragon:Creature ;
+    rdfs:range dragon:Give ;
+    rdfs:comment "The effects that whoever eats one gets, each as strong as its meat is worth." .
+
+dragon:symbol a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Creature dragon:EffectLook ) ] ;
     rdfs:range xsd:string ;
-    rdfs:comment "The outline above its herds, on a square of 100 units. `python art/symbols/make.py` writes it. Without one there is only a dot." .
+    rdfs:comment "Its outline on a square of 100 units, which shows above herds and for effects above the hotbar. `python art/symbols/make.py` writes it. A creature without one only has a dot." .
 
 dragon:form a owl:DatatypeProperty ;
     rdfs:domain dragon:Form ;

@@ -5,7 +5,7 @@
 //! see afterwards is written down by the system that knows it: who has lit some land, and what was swallowed.
 
 use ::deeds::Deed;
-use defs::{CrashHarm, DeedName};
+use defs::{CrashHarm, DeedName, Tag};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3Swizzles};
 use flight::Mode;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::Simulation;
 use crate::body::Body;
 use crate::combat::crashes;
-use crate::components::{Breed, Deeds, Fighter, Fireballs, Handling, Mood, Stand, Thirst, Toasted};
+use crate::components::{Breed, Deeds, Effects, Fighter, Fireballs, Handling, Mood, Stand, Thirst, Toasted};
 use crate::grapple::Grip;
 
 /// Everybody, sorted by their ids.
@@ -44,11 +44,11 @@ pub(crate) struct WasAnimal {
 }
 
 impl WasDragon {
-    pub fn new(body: &Body, fighter: &Fighter, thirst: &Thirst, grip: &Grip) -> Self {
+    pub fn new(body: &Body, fighter: &Fighter, effects: &Effects, thirst: &Thirst, grip: &Grip) -> Self {
         Self {
             mode: body.dragon.mode,
             beaten: fighter.beaten,
-            burns: fighter.burns_for > 0.0,
+            burns: effects.is(Tag::Burning),
             drinks: thirst.drinks,
             calls: fighter.calls,
             blows: fighter.blow.map_or(0, |blow| blow.count),
@@ -76,11 +76,11 @@ impl Before {
     pub fn dragon(
         &self,
         id: EntityId,
-        (body, fighter, thirst, grip): (&Body, &Fighter, &Thirst, &Grip),
+        (body, fighter, effects, thirst, grip): (&Body, &Fighter, &Effects, &Thirst, &Grip),
         (crash, balls): (&CrashHarm, &Fireballs),
     ) -> Vec<Deed> {
         let Ok(place) = self.dragons.binary_search_by_key(&id, |(id, _)| *id) else { return Vec::new() };
-        let (was, now) = (self.dragons[place].1, WasDragon::new(body, fighter, thirst, grip));
+        let (was, now) = (self.dragons[place].1, WasDragon::new(body, fighter, effects, thirst, grip));
         let (dragon, at) = (&body.dragon, body.dragon.position);
         let own = |deed: DeedName| Deed::new(deed, id, at);
         let mut deeds: Vec<Deed> = Vec::new();

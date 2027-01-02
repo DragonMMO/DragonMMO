@@ -4,15 +4,13 @@
 //! A herd here is what stands or lies close together, whichever pasture it comes from. So an animal that someone
 //! dropped somewhere has a symbol of its own.
 
-use std::collections::BTreeSet;
-use std::sync::{Mutex, PoisonError};
-
 use defs::Creature;
 use dragon_core::{EntityId, smoothstep};
 use glam::{DVec3, Vec2, Vec3};
 use protocol::{Animal, Dragon, Snapshot};
 use render::{Camera, Line, Sign};
 
+use crate::badges::kept;
 use crate::hints::{AMBER, WHITE};
 use crate::symbols;
 use crate::tuning::HerdMark;
@@ -25,18 +23,6 @@ const FALLS: f32 = 1.5; // fixed: slower than any fall, faster than coming to re
 const LETTER: [f32; 2] = [22.0, 15.0]; // fixed: fits to the sizes of the symbol and the key
 const WORD: [f32; 2] = [20.0, 13.0]; // fixed: fits to the sizes of the symbol and the key
 const GAP: [f32; 2] = [8.0, 5.0]; // fixed: fits to the sizes of the symbol and the key
-
-/// A symbol comes from a data file, and the sheet of letters knows it by its outline. There are few, and they stay.
-fn kept(outline: &str) -> &'static str {
-    static ALL: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
-    let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(known) = all.get(outline) {
-        return known;
-    }
-    let new: &'static str = Box::leak(outline.into());
-    all.insert(new);
-    new
-}
 
 /// The symbol of one herd.
 #[derive(Debug, Default)]

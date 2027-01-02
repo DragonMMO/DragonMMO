@@ -1,12 +1,12 @@
 //! Every dragon does what its muscles, the air and the ground make of its wish.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Diet, Grappling};
+use defs::{Biting, Changeable, Diet, Grappling};
 use dragon_core::glam::DVec3;
 use flight::{Anatomy, Dragon, Mode, Style};
 
 use crate::body::Body;
-use crate::components::{Clock, Fighter, Hunt, Intent, Needs, Thirst};
+use crate::components::{Clock, Effects, Fighter, Hunt, Intent, Needs, Thirst};
 use crate::grapple::Grip;
 use crate::needs;
 use crate::place::Place;
@@ -16,9 +16,9 @@ pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
     (reflexes, moves): (Res<Reflexes>, Res<Moves>),
     (diet, biting, grappling): (Res<Diet>, Res<Biting>, Res<Grappling>),
-    mut all: Query<(&Intent, &Hunt, &Needs, &Fighter, &Grip, &mut Thirst, &mut Body)>,
+    mut all: Query<(&Intent, &Hunt, &Needs, &Fighter, &Effects, &Grip, &mut Thirst, &mut Body)>,
 ) {
-    all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, grip, mut thirst, mut body)| {
+    all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, effects, grip, mut thirst, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place::new(&land.island, &land.trunks, dragon.position);
         if grip.moved() {
@@ -28,6 +28,7 @@ pub(crate) fn run(
         let mut goal = intent.steer.goal(dragon, anatomy, &moves.0.feel);
         grip.bend(&grappling, dragon, anatomy, &mut goal);
         dragon.bears(anatomy, grip.weight());
+        goal.go /= effects.times(Changeable::Weight);
         dragon.hunt(anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
         if thirst.drinks || thirst.drink.busy() {
             let pool = thirst.spot.filter(|_| thirst.drinks);
@@ -46,8 +47,13 @@ pub(crate) fn run(
             }
         }
         // A hungry one gets its strength back slowly.
-        dragon.reserve =
-            strength + (dragon.reserve - strength) * if dragon.reserve > strength { needs::strength(&diet, fed.fed) } else { 1.0 };
+        dragon.reserve = strength
+            + (dragon.reserve - strength)
+                * if dragon.reserve > strength {
+                    needs::strength(&diet, fed.fed) * effects.times(Changeable::StrengthReturns)
+                } else {
+                    1.0
+                };
         keep(&place, anatomy, dragon);
     });
 }

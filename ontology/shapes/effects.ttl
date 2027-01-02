@@ -1,0 +1,72 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+dragon:EffectShape a sh:NodeShape ;
+    sh:targetClass dragon:Effect ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:lastsSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 3600.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:again ; sh:datatype dragon:Again ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:atMost ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:makes ; sh:datatype dragon:Tag ] ;
+    sh:property [ sh:path dragon:clears ; sh:datatype dragon:Tag ] ;
+    sh:property [ sh:path dragon:keepsOff ; sh:datatype dragon:Tag ] ;
+    sh:property [ sh:path dragon:overTime ; sh:class dragon:Flow ] ;
+    sh:property [ sh:path dragon:changes ; sh:class dragon:Change ] ;
+    sh:property [ sh:path dragon:stops ; sh:datatype dragon:Act ] ;
+    sh:property [ sh:path dragon:onlyWhile ; sh:class dragon:When ] ;
+    sh:property [ sh:path dragon:endsWhen ; sh:class dragon:When ] ;
+    sh:property [ sh:path dragon:passesFaster ; sh:class dragon:Hurry ] ;
+    sh:property [ sh:path dragon:whenFull ; sh:class dragon:Effect ] ;
+    sh:property [ sh:path dragon:atEnd ; sh:class dragon:Effect ] ;
+    sh:property [ sh:path dragon:reactions ; sh:class dragon:Reaction ] ;
+    sh:property [ sh:path dragon:reactsAgainSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 3600.0 ; sh:maxCount 1 ] .
+
+dragon:FlowShape a sh:NodeShape ;
+    sh:targetClass dragon:Flow ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:pool ; sh:datatype dragon:Pool ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:eachSecond ; sh:datatype xsd:double ; sh:minInclusive -1000.0 ; sh:maxInclusive 1000.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ChangeShape a sh:NodeShape ;
+    sh:targetClass dragon:Change ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:what ; sh:datatype dragon:Changeable ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:times ; sh:datatype xsd:double ; sh:minInclusive 0.010 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:HurryShape a sh:NodeShape ;
+    sh:targetClass dragon:Hurry ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:whenever ; sh:class dragon:When ; sh:minCount 1 ] ;
+    sh:property [ sh:path dragon:faster ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ReactionShape a sh:NodeShape ;
+    sh:targetClass dragon:Reaction ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:whenDoes ; sh:datatype dragon:DeedName ] ;
+    sh:property [ sh:path dragon:whenSuffers ; sh:datatype dragon:DeedName ] ;
+    sh:property [ sh:path dragon:selfGets ; sh:class dragon:Give ] ;
+    sh:property [ sh:path dragon:otherGets ; sh:class dragon:Give ] .
+
+dragon:GiveShape a sh:NodeShape ;
+    sh:targetClass dragon:Give ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:effect ; sh:class dragon:Effect ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:power ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 10.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ChangeLimitShape a sh:NodeShape ;
+    sh:targetClass dragon:ChangeLimit ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:limits ; sh:datatype dragon:Changeable ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:limitLeast ; sh:datatype xsd:double ; sh:minInclusive 0.010 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:limitMost ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] .

@@ -1,7 +1,7 @@
 //! Turns wishes into what the flight code needs to know: where jaws, claws and a ball of fire go, and whom to look at.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Clawing, Dodging, FireBreath, Fireball, Grappling, Healing};
+use defs::{Act, Biting, Clawing, Dodging, FireBreath, Fireball, Grappling, Healing};
 use dragon_core::glam::Vec3;
 use flight::strike::REACHES;
 use flight::{Swipe, Throw, rake};
@@ -9,28 +9,29 @@ use flight::{Swipe, Throw, rake};
 use crate::Id;
 use crate::body::Body;
 use crate::combat::{Shape, mark};
-use crate::components::{BreathReserve, Fighter, Intent};
+use crate::components::{BreathReserve, Effects, Fighter, Intent};
 use crate::grapple::{self, Grip};
 use crate::together::together;
 
 pub(crate) fn run(
     (rules, claws, dodging, healing): (Res<Biting>, Res<Clawing>, Res<Dodging>, Res<Healing>),
     (fire, ball, grappling): (Res<FireBreath>, Res<Fireball>, Res<Grappling>),
-    mut all: Query<(Entity, &Id, &Intent, &Body, &BreathReserve, &Grip, &mut Fighter)>,
+    mut all: Query<(Entity, &Id, &Intent, &Body, &BreathReserve, &Effects, &Grip, &mut Fighter)>,
 ) {
-    let shape =
-        |(entity, id, _, body, _, _, fighter): (_, &Id, _, _, _, _, &Fighter)| Shape::new(&dodging, entity, id.0, body, fighter.beaten);
+    let shape = |(entity, id, _, body, _, _, _, fighter): (_, &Id, _, _, _, _, _, &Fighter)| {
+        Shape::new(&dodging, entity, id.0, body, fighter.beaten)
+    };
     let mut shapes: Vec<_> = all.iter().map(shape).collect();
     shapes.sort_by_key(|shape| shape.id);
     // Everybody only looks at the others.
     let intent = |own: &Shape| {
-        let (_, _, wish, body, breath, grip, fighter) = all.get(own.entity).ok()?;
+        let (_, _, wish, body, breath, effects, grip, fighter) = all.get(own.entity).ok()?;
         let Body { anatomy, dragon, .. } = body;
         let aim = wish.steer.aim;
         let look = if aim.is_finite() { aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
         // Nobody reaches whoever is on its back.
-        let bite = (fighter.bite || fighter.tapped) && !fighter.beaten && !grip.carries();
-        let swipe = (fighter.swipe || fighter.swiped) && !fighter.beaten && !grip.carries();
+        let bite = (fighter.bite || fighter.tapped) && !fighter.beaten && !effects.stops(Act::Jaws) && !grip.carries();
+        let swipe = (fighter.swipe || fighter.swiped) && !fighter.beaten && !effects.stops(Act::Claws) && !grip.carries();
         let with = grip.with().and_then(|with| shapes.iter().find(|shape| shape.id == with));
         let bitten = match with {
             _ if !(bite || dragon.fight.winds() || dragon.fight.lunges()) => None,
@@ -59,7 +60,9 @@ pub(crate) fn run(
         // fixed: as good as nothing
         let enough = breath.fuel >= if throwing { 1e-4 } else { ball.ball_costs * ball.ball_least };
         let loaded = enough && (throwing || !breath.recharging(&fire));
-        let hurl = fighter.throws_at.filter(|_| fighter.charges && !fighter.beaten && loaded && grip.with().is_none());
+        let hurl = fighter
+            .throws_at
+            .filter(|_| fighter.charges && !fighter.beaten && !effects.stops(Act::Fire) && loaded && grip.with().is_none());
         // The small have less to fill, and are quicker at everything.
         let throw = hurl.map(|at| Throw {
             way: (at - dragon.throat(anatomy)).as_vec3(),
@@ -71,7 +74,16 @@ pub(crate) fn run(
             fades: ball.ball_fades_seconds,
             aside: ball.ball_aside,
         });
-        let intent = flight::Intent { bite, again, snap: fighter.dodge, aim: look, mark: bitten, watches, hurl: throw, swipe };
+        let intent = flight::Intent {
+            bite,
+            again,
+            snap: fighter.dodge.filter(|_| !effects.stops(Act::Dodge)),
+            aim: look,
+            mark: bitten,
+            watches,
+            hurl: throw,
+            swipe,
+        };
         // Jaws and claws take turns, so a press for one waits until the other one is done.
         // fixed: with nothing left to wait for, it bites at once
         let soon = |waits: f32| (0.01..rules.presses_early).contains(&waits);

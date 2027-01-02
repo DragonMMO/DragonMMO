@@ -209,8 +209,10 @@ fn it_tells_a_fireball_from_a_bite() {
         let Some(hit) = play.did(DeedName::Blasts).first().copied() else { continue };
         let now = play.now.of(OTHER).unwrap();
         assert_eq!((hit.who, hit.to, hit.much), (Some(me.id), Some(other.id), now.fight.blow.unwrap().harm));
+        // Whatever somebody gives begins with the next tick.
+        play.say(&[]);
         let kindled = play.did(DeedName::Kindles);
-        assert!(now.fight.burns && kindled.len() == 1 && (kindled[0].who, kindled[0].to) == (hit.who, hit.to), "{:?}", play.deeds);
+        assert!(kindled.len() == 1 && (kindled[0].who, kindled[0].to) == (hit.who, hit.to), "{:?}", play.deeds);
         assert_eq!(play.did(DeedName::Bites), []);
         return;
     }

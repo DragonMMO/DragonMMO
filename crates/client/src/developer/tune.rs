@@ -381,7 +381,7 @@ mod tests {
                     simulation.tune(game);
                     let mut eye = Eye::new(feel, aiming, 0.0);
                     let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.herd_mark, &numbers.creatures));
-                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.herd_mark), Arrow::default());
+                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client, &numbers), Pools::new(client.herd_mark), Arrow::default());
                     let (mut duel, rules) = (Duel::new(client.hint_times), Rules::of(&client, &numbers));
                     duel.call(true, false);
                     eye.wheel(3.0);

@@ -40,10 +40,11 @@ To move something, open an issue or change this page in a pull request, and say 
 | Growth | Mass is the only growth value, and everything else follows from it | [Biology](2-flight-and-biology.md#body) |
 | Looks | Every dragon [looks different](11-looks.md), by chance until there are genes. No fins, because a species that swims may have them, and no antlers. A look never changes how a dragon flies or fights | [Looks](11-looks.md) |
 | Needs | Burst, hunger, water and health exist. Growth is open | [Biology](2-flight-and-biology.md#body) |
-| Eating | Raw or toasted, in flight or on foot. Toasted fills more. Nobody starves, but the hungry tire. Eaten sheep and deer come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
+| Eating | Raw or toasted, in flight or on foot. Toasted fills more. Deer are good for strength and sheep for fire, and only the last meal counts. Nobody starves, but the hungry tire. Eaten sheep and deer come back while no dragon is near | [Hunger](2-flight-and-biology.md#hunger) |
 | Drinking | On purpose, with the key for hunting. Swimming alone fills nobody. An empty dial has no effect yet | [Water](2-flight-and-biology.md#water) |
 | Abilities | Bite, claws, tail and breath | [Demo](4-demo.md#in-the-demo) |
 | Grabbing another dragon | With E, like a sheep, in the air and on the ground. From behind it costs strength, less for a bigger dragon, and bites cost nothing. Face to face both hold on for a few seconds | [Combat](9-combat.md#grabbing-another-dragon) |
+| Effects | Whatever is on a dragon for a while is data, and one system runs all of it. The screen only shows those that one can't see on the dragon | [Effects](15-effects.md) |
 | Burning | Fire blackens grass and takes the leaves off trees, and creeps on only a little. Burnt land stays burnt, also in saves | [Rendering](3-rendering.md#burning-land) |
 | Other life | Flocks of sheep and smaller herds of deer as food for dragons, and trout, which all exist. A region only says how dense their herds are, from 0 to 100%. How many there are and where they live is luck, in every world. Then fish as food, and one rival dragon | [Demo](4-demo.md#in-the-demo) |
 | Biomes | Each is an island of its own. The desert comes first, and volcanoes later. They grow beside the demo and don't hold it up | [Architecture](1-architecture.md#world-data) |
@@ -61,6 +62,7 @@ To move something, open an issue or change this page in a pull request, and say 
 |---|---|
 | Should thirst have a penalty, and how long does growing up take? | Needs and growth |
 | Which attacks does a dragon have, and what does losing a fight cost? There is a [first try](9-combat.md) | Abilities, rival |
+| Which [effects](15-effects.md) come after burning, bleeding, venison and mutton? | Combat, food, creatures |
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |

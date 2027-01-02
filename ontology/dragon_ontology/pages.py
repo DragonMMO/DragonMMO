@@ -7,7 +7,7 @@ import re
 
 from rdflib import SH
 
-from . import bestiary, code, game, sides, site, structure
+from . import bestiary, code, effects_page, game, sides, site, structure
 from .code import GENERATED, Source, sources
 from .model import ENFORCERS, D, Ontology, Rule, data_context, snake
 from .rust import is_built, is_for_tools, plural, system_name
@@ -176,4 +176,5 @@ def generate(o: Ontology) -> dict[str, str]:
         "CODEMAP.md": codemap(o),
         **site.generate(o),
         **bestiary.generate(o),
+        **effects_page.generate(o),
     }

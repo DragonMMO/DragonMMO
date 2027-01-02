@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 from conftest import Case, Copy, real
 
-from dragon_ontology import cli, code, game, rust, sides, structure
+from dragon_ontology import cli, code, effects, game, rust, sides, structure
 from dragon_ontology.cli import find_problems, generate
 from dragon_ontology.model import ENFORCERS, OntologyError, load
 
@@ -14,6 +16,7 @@ SCHEMA, SHAPES = "ontology/schema/dragon/needs.ttl", "ontology/shapes/dragon/nee
 CORE, STATE, RULES = "ontology/schema/core.ttl", "ontology/schema/state.ttl", "ontology/rules.ttl"
 LIVE = "crates/sim/src/systems/live.rs"
 REGIONS = "ontology/data/regions.jsonld"
+ENDURE = "crates/sim/src/systems/endure.rs"
 USED_BESIDES = '    dragon:usedBesides "Orders find the dragon of their player by it, and snapshots tell a client which one is theirs." ;\n'
 
 
@@ -217,13 +220,13 @@ WORLD = {
     "read and written": Case(lambda c: c.set("System_Live", reads=["dragon:Needs"]), "lists Needs as read and written"),
     "changing what is not state": Case(lambda c: c.set("System_Live", writes=["dragon:Diet"]), "writes Diet, which is not a component"),
     "two writers without a reason": Case(
-        lambda c: c.edit(STATE, '    dragon:writersBecause "Time uses them up, and a meal fills them." ;\n', ""),
+        lambda c: c.edit(STATE, '    dragon:writersBecause "Time uses them up, a meal fills them, and effects can do both." ;\n', ""),
         "all change Needs, so it must say why",
         "check_writers",
     ),
     "a reason for nothing": Case(
-        lambda c: c.set("System_Digest", writes=["dragon:Thirst"]),
-        "Needs explains why several systems",
+        lambda c: c.set("System_Endure", writes=["dragon:Body", "dragon:Effects", "dragon:Fighter", "dragon:Needs"]),
+        "BreathReserve explains why several systems",
         "check_writers",
     ),
     "state that nothing touches": Case(
@@ -297,7 +300,10 @@ GAME = {
         "check_regions",
     ),
     "a creature that is gone": Case(
-        lambda c: c.append("ontology/creature-numbers.txt", "7 Creature_Cow"), "Creature_Cow is gone", "check_creature_numbers"
+        lambda c: c.append("ontology/creature-numbers.txt", "7 Creature_Cow"), "Creature_Cow is gone", "check_fixed_numbers"
+    ),
+    "an effect that is gone": Case(
+        lambda c: c.append("ontology/effect-numbers.txt", "99 Effect_Curse"), "Effect_Curse is gone", "check_fixed_numbers"
     ),
     "two creatures of one name": Case(
         lambda c: c.set("Creature_Deer", creatureName="sheep"), "has the same creatureName as Creature_Sheep", "check_creatures"
@@ -487,6 +493,122 @@ GAME = {
     ),
 }
 
+
+def burning(**fields: object) -> Callable[[Copy], object]:
+    """Changes what fire leaves on somebody."""
+    return lambda c: c.set("Effect_Burning", **fields)
+
+
+def another(**fields: object) -> Callable[[Copy], object]:
+    """A second effect, which fire gives too and which one can see."""
+
+    def add(c: Copy) -> None:
+        plain = {"overTime": None, "endsWhen": None, "makes": None}
+        c.twin("Effect_Burning", "Effect_Other")
+        c.set("Effect_Other", **{**plain, **fields})
+        c.twin("EffectLook_Burning", "EffectLook_Other", looksOf="dragon:Effect_Other")
+        c.set("TheFireHarm", fireGives=[{"effect": f"dragon:Effect_{name}", "power": 1.0} for name in ("Burning", "Other")])
+
+    return add
+
+
+def reacts(**fields: object) -> Callable[[Copy], object]:
+    """Flames that do something when somebody bites whoever burns."""
+    usual = {"whenSuffers": ["Bites"], "otherGets": [{"effect": "dragon:Effect_Burning", "power": 1.0}]}
+    return burning(reactions=[{key: value for key, value in {**usual, **fields}.items() if value}], reactsAgainSeconds=2.0)
+
+
+EFFECTS = {
+    "one that adds up without an end": Case(
+        burning(again="AddsUp"), "must say in atMost how much of it there can be, exactly if it adds up", "check_effects_end"
+    ),
+    "one that has a most and never adds up": Case(burning(atMost=3.0), "exactly if it adds up", "check_effects_end"),
+    "one that is never full": Case(
+        another(whenFull=["dragon:Effect_Burning"]), "Effect_Other is never full, because it doesn't add up", "check_effects_end"
+    ),
+    "one that hurts whoever gave up": Case(
+        burning(endsWhen=[{"motion": ["Water"]}]), "takes health, so it must end when somebody is Beaten", "check_effects_end"
+    ),
+    "one that hurts whoever gave up on land": Case(
+        burning(endsWhen=[{"is": ["Beaten"], "motion": ["Water"]}]), "whatever else is true", "check_effects_end"
+    ),
+    "one that wins a fight alone": Case(
+        burning(lastsSeconds=40.0), "alone takes 100 points of health, and 60 is the most", "check_effects_end"
+    ),
+    "one that brings itself back": Case(
+        burning(atEnd=["dragon:Effect_Burning"]), "brings itself back, so it would never end", "check_effects_end"
+    ),
+    "two that bring each other back": Case(
+        lambda c: (another(atEnd=["dragon:Effect_Burning"])(c), c.set("Effect_Burning", atEnd=["dragon:Effect_Other"])),
+        "Effect_Other brings itself back",
+        "check_effects_end",
+    ),
+    "one against something that isn't there": Case(
+        another(clears=["Beaten"]), "Effect_Other is against Beaten, which no effect makes", "check_effects_fit_together"
+    ),
+    "a question that is always answered with no": Case(
+        burning(makes=None, endsWhen=[{"is": ["Beaten"]}, {"isNot": ["Burning"]}]),
+        "asks for Burning, which nothing makes",
+        "check_effects_fit_together",
+    ),
+    "two that are both stronger": Case(
+        lambda c: (another(makes=["Burning"], keepsOff=["Burning"])(c), c.set("Effect_Burning", clears=["Burning"])),
+        "Effect_Burning takes away Effect_Other, which keeps it off",
+        "check_effects_fit_together",
+    ),
+    "one that changes the same thing twice": Case(
+        burning(changes=[{"what": "Thirst", "times": 2.0}, {"what": "Thirst", "times": 1.5}]),
+        "changes Thirst twice",
+        "check_effects_fit_together",
+    ),
+    "one that nothing gives": Case(
+        lambda c: c.set("TheFireHarm", fireGives=None), "Effect_Burning is given by nothing", "check_effects_are_given_and_seen"
+    ),
+    "one that nobody can see": Case(
+        lambda c: c.remove("EffectLook_Burning"), "Effect_Burning has 0 looks", "check_effects_are_given_and_seen"
+    ),
+    "one that stops what no system asks for": Case(
+        lambda c: c.edit("ontology/schema/effects.ttl", '"Fire" "Jaws"', '"Sight" "Fire" "Jaws"'),
+        "no system asks for stops(Act::Sight)",
+        "check_effects_are_asked_for",
+    ),
+    "a system that asks for an effect": Case(
+        lambda c: c.append(ENDURE, "fn burns(one: &Effects) -> bool {\n    one.shown().iter().any(|one| one.which == 0)\n}"),
+        "endure.rs looks into Effects with `.which ==`",
+        "check_effects_are_asked_for",
+    ),
+    "a limit that is missing": Case(lambda c: c.remove("Limit_Thirst"), "Thirst"),
+    "a look that shows nothing": Case(
+        lambda c: c.set("EffectLook_Burning", shownAs=None),
+        "shows nothing: it needs shownAs, a symbol, or both",
+        "check_effects_are_given_and_seen",
+    ),
+    "a symbol without words": Case(
+        lambda c: c.set("EffectLook_Bleeding", caption=None),
+        "needs a caption exactly if it has a symbol",
+        "check_effects_are_given_and_seen",
+    ),
+    "a reaction to what an effect can do": Case(
+        reacts(whenSuffers=["Bites", "Kindles"]), "reacts to Deed_Kindles, which an effect can bring about by itself", "check_reactions"
+    ),
+    "a reaction without a rest": Case(
+        lambda c: (reacts()(c), c.set("Effect_Burning", reactsAgainSeconds=None)),
+        "must say in reactsAgainSeconds how long it rests",
+        "check_reactions",
+    ),
+    "a rest from nothing": Case(burning(reactsAgainSeconds=2.0), "exactly if it has reactions", "check_reactions"),
+    "a reaction to nothing": Case(reacts(whenSuffers=None), "has a reaction that does nothing", "check_reactions"),
+    "a reaction without a gift": Case(reacts(otherGets=None), "has a reaction that does nothing", "check_reactions"),
+    "a reaction to what nobody suffers": Case(
+        reacts(whenSuffers=["Roars"]), "reacts to Deed_Roars with another dragon, and nobody does that to one", "check_reactions"
+    ),
+    "a gift for an animal": Case(
+        reacts(whenSuffers=None, whenDoes=["Eats"]),
+        "reacts to Deed_Eats with another dragon, and nobody does that to one",
+        "check_reactions",
+    ),
+}
+
 CODE = {
     "a loose number": Case(
         lambda c: c.edit(LIVE, "let work = 1.0 +", "let work = 1.37 +"),
@@ -576,7 +698,7 @@ CODE = {
     ),
 }
 
-ALL = {**INPUT, **VOCABULARY, **ENTRIES, **WORLD, **GAME, **CODE}
+ALL = {**INPUT, **VOCABULARY, **ENTRIES, **WORLD, **GAME, **EFFECTS, **CODE}
 
 
 @pytest.mark.parametrize("case", ALL.values(), ids=ALL.keys())
@@ -605,7 +727,7 @@ def test_saves_in_another_order_need_a_new_version_too(copy: Copy) -> None:
     assert any("the same in another order" in problem for problem in copy.problems())
 
 
-@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt", "creature-numbers.txt"])
+@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt", "creature-numbers.txt", "effect-numbers.txt"])
 def test_what_the_last_build_left_has_to_be_there(copy: Copy, name: str) -> None:
     (copy.root / "ontology" / name).unlink()
     assert any(f"{name} is missing" in problem for problem in copy.problems())
@@ -619,7 +741,7 @@ def test_everything_that_holds_a_rule_is_broken_by_a_case() -> None:
 
 def test_every_check_is_run() -> None:
     run = {check.__name__ for _, checks in cli.STAGES for check in checks}
-    assert {name for module in (structure, game, code, sides) for name in vars(module) if name.startswith("check_")} == run
+    assert {name for module in (structure, game, code, sides, effects) for name in vars(module) if name.startswith("check_")} == run
 
 
 @pytest.mark.parametrize("broken", ["{", '{"@context": "elsewhere", "@graph": []}'])

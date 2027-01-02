@@ -1,0 +1,4 @@
+0 Effect_Burning
+1 Effect_Bleeding
+2 Effect_Mutton
+3 Effect_Venison

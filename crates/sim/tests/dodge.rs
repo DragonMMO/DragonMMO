@@ -122,15 +122,15 @@ fn fire_hurts_and_goes_on_burning() {
             }
             let now = sim.snapshot();
             assert_eq!(now.of(BITES).unwrap().fight.life, 1.0);
-            now.of(DODGES).unwrap().fight.clone()
+            (now.of(DODGES).unwrap().fight.clone(), !now.of(DODGES).unwrap().effects.is_empty())
         };
-        let hot = breathe(true, 3.0);
-        let later = breathe(false, 2.0);
-        let cold = breathe(false, 5.0);
+        let (hot, burns) = breathe(true, 3.0);
+        let (later, _) = breathe(false, 2.0);
+        let (cold, still) = breathe(false, 5.0);
         println!("{mass:.0} kg: {:.2} after 3 s of fire, {:.2} after 2 s more, {:.2} in the end", hot.life, later.life, cold.life);
-        assert!(hot.burns && hot.life < 0.92 && hot.life > 0.7, "{hot:?}");
+        assert!(burns && hot.life < 0.92 && hot.life > 0.7, "{hot:?}");
         assert!(later.life < hot.life - 0.03 && later.blow.is_none());
-        assert!(!cold.burns && cold.life <= later.life && cold.foe.is_some());
+        assert!(!still && cold.life <= later.life && cold.foe.is_some());
     }
 }
 

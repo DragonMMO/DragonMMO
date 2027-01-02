@@ -19,6 +19,7 @@ dragon:CreatureShape a sh:NodeShape ;
     sh:property [ sh:path dragon:forms ; sh:class dragon:Form ; sh:minCount 1 ; sh:maxCount 3 ] ;
     sh:property [ sh:path dragon:grazesAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:grazesNoseDown ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 90.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:eaterGets ; sh:class dragon:Give ] ;
     sh:property [ sh:path dragon:symbol ; sh:datatype xsd:string ; sh:pattern "^M[0-9MLCQZ. -]+Z$" ; sh:maxCount 1 ] .
 
 dragon:FormShape a sh:NodeShape ;

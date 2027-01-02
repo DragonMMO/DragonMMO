@@ -5,6 +5,7 @@
 
 pub mod animal;
 pub mod combat;
+pub mod effects;
 pub mod fireball;
 pub mod fish;
 
@@ -22,6 +23,7 @@ use world::burns::Lit;
 
 pub use animal::Animal;
 pub use combat::Fight;
+pub use effects::Effect;
 pub use fireball::{Ball, Blast};
 pub use fish::Fish;
 
@@ -129,6 +131,8 @@ pub struct Dragon {
     /// Hydration, from empty to full.
     pub water: f32,
     pub fight: Fight,
+    /// What is on it for a while.
+    pub effects: Vec<Effect>,
     /// What moves it in the air.
     pub style: Style,
     /// What it looks like, in all its traits.
@@ -255,6 +259,7 @@ mod tests {
                 fed: 1.0,
                 water: 1.0,
                 fight: Fight::default(),
+                effects: Vec::new(),
                 style: Style::Poses,
                 look: Look::default(),
             }],

@@ -13,6 +13,8 @@ pub struct Definitions {
     /// What happens to an animal that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies
     /// somewhere.
     pub carcass: Carcass,
+    /// How far all effects together can change something. There is one for each name of Changeable.
+    pub change_limits: Vec<ChangeLimit>,
     /// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the
     /// body moves then is in crates/flight/src/rake.rs.
     pub clawing: Clawing,
@@ -30,6 +32,9 @@ pub struct Definitions {
     pub dodging: Dodging,
     /// When a dragon goes to the water, and which water it goes to.
     pub drinking: Drinking,
+    /// Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number,
+    /// which the build remembers in ontology/effect-numbers.txt.
+    pub effects: Vec<Effect>,
     /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
     /// Smaller dragons breathe less far and for a shorter time.
     pub fire_breath: FireBreath,
@@ -107,7 +112,65 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "2b62780fbbd0bf22";
+pub const FINGERPRINT: &str = "53ca65d2f49fac48";
+
+/// What a dragon can do, and an effect can stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Act {
+    Fire,
+    Jaws,
+    Claws,
+    Dodge,
+}
+
+#[allow(dead_code)]
+impl Act {
+    pub const ALL: [Self; 4] = [Self::Fire, Self::Jaws, Self::Claws, Self::Dodge];
+}
+
+/// What happens when somebody gets an effect again. Renews: the new one takes the place of the old one. AddsUp: both
+/// count, until there is most. KeepsStronger: the stronger one stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Again {
+    Renews,
+    AddsUp,
+    KeepsStronger,
+}
+
+#[allow(dead_code)]
+impl Again {
+    pub const ALL: [Self; 3] = [Self::Renews, Self::AddsUp, Self::KeepsStronger];
+}
+
+/// What an effect can change about a dragon. HarmTaken and HarmDealt are about bites, claws and fire, and not about
+/// crashes or other effects. Noticed is from how far away animals see it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Changeable {
+    HarmTaken,
+    HarmDealt,
+    Weight,
+    StrengthReturns,
+    Healing,
+    Hunger,
+    Thirst,
+    FireReturns,
+    Noticed,
+}
+
+#[allow(dead_code)]
+impl Changeable {
+    pub const ALL: [Self; 9] = [
+        Self::HarmTaken,
+        Self::HarmDealt,
+        Self::Weight,
+        Self::StrengthReturns,
+        Self::Healing,
+        Self::Hunger,
+        Self::Thirst,
+        Self::FireReturns,
+        Self::Noticed,
+    ];
+}
 
 /// What a dragon can have done in a tick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -188,6 +251,53 @@ impl GroundKind {
     pub const ALL: [Self; 8] = [Self::Grass, Self::Moss, Self::Soil, Self::Mud, Self::Pebbles, Self::Sand, Self::Rock, Self::Earth];
 }
 
+/// What can be measured. Health, food, water, fire and strength go from 0 to 1. Speed is in metres per second, height
+/// in metres above the ground or the water, and weight in kilograms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum MeasureName {
+    Health,
+    Food,
+    Water,
+    Fire,
+    Strength,
+    Speed,
+    Height,
+    Weight,
+}
+
+#[allow(dead_code)]
+impl MeasureName {
+    pub const ALL: [Self; 8] = [Self::Health, Self::Food, Self::Water, Self::Fire, Self::Strength, Self::Speed, Self::Height, Self::Weight];
+}
+
+/// On what somebody moves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Motion {
+    Ground,
+    Air,
+    Water,
+}
+
+#[allow(dead_code)]
+impl Motion {
+    pub const ALL: [Self; 3] = [Self::Ground, Self::Air, Self::Water];
+}
+
+/// What a dragon can have more or less of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Pool {
+    Health,
+    Strength,
+    Food,
+    Water,
+    Fire,
+}
+
+#[allow(dead_code)]
+impl Pool {
+    pub const ALL: [Self; 5] = [Self::Health, Self::Strength, Self::Food, Self::Water, Self::Fire];
+}
+
 /// The key poses. Code asks for each by its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PoseName {
@@ -241,6 +351,20 @@ pub enum SceneryKind {
 #[allow(dead_code)]
 impl SceneryKind {
     pub const ALL: [Self; 7] = [Self::Grand, Self::Pine, Self::Broadleaf, Self::Young, Self::Dead, Self::Rock, Self::Cliff];
+}
+
+/// What is true or not about somebody. Beaten is who gave up. Most others are true because an effect makes them so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Tag {
+    Beaten,
+    Burning,
+    Bleeding,
+    WellFed,
+}
+
+#[allow(dead_code)]
+impl Tag {
+    pub const ALL: [Self; 4] = [Self::Beaten, Self::Burning, Self::Bleeding, Self::WellFed];
 }
 
 /// Everything in which dragons of one kind can look different. The place in this list is the number of a trait in
@@ -652,7 +776,7 @@ pub struct Aiming {
 }
 
 /// How dragons bite, and what their jaws find.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct Biting {
@@ -682,6 +806,9 @@ pub struct Biting {
     /// A press counts from this long before the jaws or the claws are ready. With more of it, pressing the key too
     /// early counts more often.
     pub presses_early: f32,
+    /// The effects that a bite gives to whoever it finds, each as strong as the one who bites is heavy compared to
+    /// them.
+    pub bite_gives: Vec<Give>,
 }
 
 /// What happens to an animal that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
@@ -716,9 +843,22 @@ pub struct Carcass {
     pub gets_up_seconds: f32,
 }
 
+/// How far all effects together can change something. There is one for each name of Changeable.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct ChangeLimit {
+    /// What it is the limit of.
+    pub limits: Changeable,
+    /// The least that all effects together can make of it. With more of it, effects can lower it less.
+    pub limit_least: f32,
+    /// The most that all effects together can make of it. With more of it, effects can raise it more.
+    pub limit_most: f32,
+}
+
 /// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body
 /// moves then is in crates/flight/src/rake.rs.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct Clawing {
@@ -748,6 +888,9 @@ pub struct Clawing {
     /// adult's is 0.42 s, and small ones are quicker. With more of it, swipes arrive later, so others are more often
     /// somewhere else by then.
     pub claw_cuts: f32,
+    /// The effects that a swipe gives to whoever it catches, each as strong as the one who swipes is heavy compared to
+    /// them.
+    pub claw_gives: Vec<Give>,
     /// What a rake with both paws takes from someone of the same weight on whose back it hangs. With more of it, raking
     /// a back hurts more.
     pub rake_damage: f32,
@@ -764,6 +907,8 @@ pub struct Clawing {
     /// How long both paws are on their way down that back. In Paces: the dragon's own time, so the same number fits
     /// every age. An adult's is 0.42 s, and small ones are quicker. With more of it, raking a back takes longer.
     pub rake_cuts: f32,
+    /// The same for both paws on a back.
+    pub rake_gives: Vec<Give>,
 }
 
 /// What it costs to fly into something.
@@ -885,8 +1030,10 @@ pub struct Creature {
     /// How steeply its head points down while it grazes. With more of it, its nose points more at the ground while it
     /// eats.
     pub grazes_nose_down: f32,
-    /// The outline above its herds, on a square of 100 units. `python art/symbols/make.py` writes it. Without one there
-    /// is only a dot.
+    /// The effects that whoever eats one gets, each as strong as its meat is worth.
+    pub eater_gets: Vec<Give>,
+    /// Its outline on a square of 100 units, which shows above herds and for effects above the hotbar. `python
+    /// art/symbols/make.py` writes it. A creature without one only has a dot.
     pub symbol: Option<String>,
 }
 
@@ -994,6 +1141,47 @@ pub struct Drinking {
     pub drink_scared: f32,
 }
 
+/// Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which
+/// the build remembers in ontology/effect-numbers.txt.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Effect {
+    /// How long it stays after it was last given. With more of it, it stays for longer.
+    pub lasts_seconds: f32,
+    /// What happens when somebody gets it again.
+    pub again: Again,
+    /// How many times as much there can be when it adds up. With more of it, more of it fits on one dragon.
+    pub at_most: Option<f32>,
+    /// What a dragon is while it has this.
+    pub makes: Vec<Tag>,
+    /// It takes away all others that make a dragon any of these.
+    pub clears: Vec<Tag>,
+    /// While it is there, none can begin that makes a dragon any of these.
+    pub keeps_off: Vec<Tag>,
+    /// What it gives or takes all the time.
+    pub over_time: Vec<Flow>,
+    /// What it changes while it lasts.
+    pub changes: Vec<Change>,
+    /// What a dragon can not do while it has this.
+    pub stops: Vec<Act>,
+    /// It does something only while all of these are true. Its time goes on anyway.
+    pub only_while: Vec<When>,
+    /// Each of these ends it at once, and it can not begin while one is true.
+    pub ends_when: Vec<When>,
+    /// When it is over sooner.
+    pub passes_faster: Vec<Hurry>,
+    /// What a dragon gets instead when this has added up to most.
+    pub when_full: Vec<u32>,
+    /// What a dragon gets when the time of this is over.
+    pub at_end: Vec<u32>,
+    /// What it does when something happens. What somebody gets from that begins with the next tick.
+    pub reactions: Vec<Reaction>,
+    /// How long it rests after a reaction, also if it is given again in the meantime. With more of it, it reacts more
+    /// rarely.
+    pub reacts_again_seconds: Option<f32>,
+}
+
 /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
 /// Smaller dragons breathe less far and for a shorter time.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1055,17 +1243,15 @@ pub struct FireBreath {
 }
 
 /// What fire does to other dragons.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct FireHarm {
     /// What each second does while about all of a jet hits the body. With more of it, fire hurts more.
     pub fire_damage: f32,
-    /// What each second does while somebody burns after that. With more of it, whoever burns loses more.
-    pub burning_damage: f32,
-    /// How long somebody burns after the last fire that touched them. Water puts it out. With more of it, dragons burn
-    /// for longer.
-    pub burning_seconds: f32,
+    /// The effects that fire gives to whoever it touches, each as strong as the one who breathes is heavy compared to
+    /// them.
+    pub fire_gives: Vec<Give>,
 }
 
 /// How fire goes on by itself, through grass and trees.
@@ -2363,6 +2549,16 @@ pub struct Bend {
     pub rolled: f32,
 }
 
+/// A number that an effect changes while it lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    /// What it changes.
+    pub what: Changeable,
+    /// How many times as much there is of that. With more of it, there is more of that.
+    pub times: f32,
+}
+
 /// From how near a dragon frightens it, and for how long. Distances are those to an adult that stands still. Smaller
 /// ones may come closer, and faster ones seem nearer.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -2405,6 +2601,16 @@ pub struct FishHere {
     pub density: f32,
 }
 
+/// Something that an effect gives or takes all the time.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Flow {
+    /// What there is more or less of.
+    pub pool: Pool,
+    /// How much of that comes in a second. Below 0 it goes. With more of it, it gives more, or takes less.
+    pub each_second: f32,
+}
+
 /// A male, a female or a young one of a creature, with its body.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2440,6 +2646,16 @@ pub struct Form {
     pub call_pitch: f32,
 }
 
+/// An effect that somebody gets, and how strong it is.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Give {
+    /// Which effect it is.
+    pub effect: u32,
+    /// How many times as much it does as its entry says. With more of it, the effect does more.
+    pub power: f32,
+}
+
 /// How long it eats grass before it does something else.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2470,6 +2686,16 @@ pub struct Herding {
     pub runs_along: f32,
 }
 
+/// When the time of an effect passes faster.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hurry {
+    /// All of these have to be true.
+    pub whenever: Vec<When>,
+    /// How many times as fast its time passes then. With more of it, it is over sooner.
+    pub faster: f32,
+}
+
 /// One way in which a part of a dragon can look. What it doesn't say is usual.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2481,6 +2707,18 @@ pub struct LookStyle {
     pub turns: f32,
     /// The traits that it is about.
     pub sets: Vec<TraitValue>,
+}
+
+/// One thing about somebody that is a number, and between what it has to be.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Measure {
+    /// What is measured.
+    pub of: MeasureName,
+    /// It has to be more than that. With more of it, the one it is about needs more.
+    pub above: Option<f32>,
+    /// It has to be less than that. With more of it, the one it is about may have more.
+    pub below: Option<f32>,
 }
 
 /// How fast it is, how long it can run, how quickly it turns, and how steep it goes.
@@ -2530,6 +2768,20 @@ pub struct PawPlace {
     pub ahead: f32,
     /// How far above the ground it is. With more of it, the paw is lifted higher.
     pub above_ground: f32,
+}
+
+/// What an effect does when something happens to the one who has it, such as a bite.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reaction {
+    /// It reacts when the one who has it does any of these.
+    pub when_does: Vec<DeedName>,
+    /// It reacts when another dragon does any of these to the one who has it.
+    pub when_suffers: Vec<DeedName>,
+    /// What the one who has it gets then. That is stronger if the effect is.
+    pub self_gets: Vec<Give>,
+    /// What the other dragon gets then. That is stronger if the effect is.
+    pub other_gets: Vec<Give>,
 }
 
 /// A creature that lives in a region, and how dense its herds are there.
@@ -2583,6 +2835,26 @@ pub struct Watching {
     pub glance_seconds_more: f32,
 }
 
+/// Something that has to be true right now. All that is written counts, and a list of them means all of them, unless
+/// the field that holds the list says something else.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct When {
+    /// On what it moves. Any of these will do.
+    pub motion: Vec<Motion>,
+    /// How much it has to have or to be. All of them count.
+    pub measures: Vec<Measure>,
+    /// What it has to be. All of them count.
+    pub is: Vec<Tag>,
+    /// What it must not be. None of them may be true.
+    pub is_not: Vec<Tag>,
+    /// From which hour on it counts. With `hourUntil` below it, that goes past midnight. With more of it, it begins to
+    /// count later in the day.
+    pub hour_from: Option<f32>,
+    /// Until which hour it counts. With more of it, it counts until later in the day.
+    pub hour_until: Option<f32>,
+}
+
 /// How a flying dragon holds its wings and its body. Whatever is left out is at rest.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2614,17 +2886,19 @@ impl Definitions {
     /// Gives each of them to a world, one by one, so that a system says which it uses.
     pub fn insert_into(&self, world: &mut bevy_ecs::prelude::World) {
         world.insert_resource(self.aiming);
-        world.insert_resource(self.biting);
+        world.insert_resource(self.biting.clone());
         world.insert_resource(self.carcass);
-        world.insert_resource(self.clawing);
+        world.insert_resource(crate::Every(self.change_limits.clone()));
+        world.insert_resource(self.clawing.clone());
         world.insert_resource(self.crash_harm);
         world.insert_resource(self.crashing);
         world.insert_resource(crate::Every(self.creatures.clone()));
         world.insert_resource(self.diet);
         world.insert_resource(self.dodging);
         world.insert_resource(self.drinking);
+        world.insert_resource(crate::Every(self.effects.clone()));
         world.insert_resource(self.fire_breath);
-        world.insert_resource(self.fire_harm);
+        world.insert_resource(self.fire_harm.clone());
         world.insert_resource(self.fire_spread);
         world.insert_resource(self.fireball);
         world.insert_resource(crate::Every(self.fish.clone()));

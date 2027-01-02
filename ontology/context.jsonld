@@ -4,6 +4,9 @@
     "ability": {
       "@type": "dragon:AbilityName"
     },
+    "above": {
+      "@type": "xsd:double"
+    },
     "aboveAnimal": {
       "@type": "xsd:double"
     },
@@ -15,6 +18,9 @@
     },
     "actorMass": {
       "@type": "xsd:double"
+    },
+    "again": {
+      "@type": "dragon:Again"
     },
     "age": {
       "@type": "dragon:TargetAge"
@@ -70,8 +76,14 @@
     "at": {
       "@type": "xsd:double"
     },
+    "atEnd": {
+      "@type": "@id"
+    },
     "atFirst": {
       "@type": "@id"
+    },
+    "atMost": {
+      "@type": "xsd:double"
     },
     "away": {
       "@type": "@id"
@@ -172,6 +184,9 @@
     "bellyHolds": {
       "@type": "xsd:double"
     },
+    "below": {
+      "@type": "xsd:double"
+    },
     "bends": {
       "@type": "@id"
     },
@@ -207,6 +222,9 @@
     },
     "biteFrontWithin": {
       "@type": "xsd:double"
+    },
+    "biteGives": {
+      "@type": "@id"
     },
     "biteHelpsWithin": {
       "@type": "xsd:double"
@@ -253,23 +271,17 @@
     "breathes": {
       "@type": "xsd:boolean"
     },
-    "burningDamage": {
-      "@type": "xsd:double"
-    },
-    "burningSeconds": {
-      "@type": "xsd:double"
-    },
     "burns": {
       "@type": "@id"
-    },
-    "burnsFor": {
-      "@type": "xsd:double"
     },
     "burntIsWorth": {
       "@type": "xsd:double"
     },
     "burstCosts": {
       "@type": "xsd:double"
+    },
+    "byEffects": {
+      "@type": "xsd:boolean"
     },
     "callPitch": {
       "@type": "xsd:double"
@@ -304,6 +316,9 @@
     "catchesFall": {
       "@type": "xsd:double"
     },
+    "changes": {
+      "@type": "@id"
+    },
     "charges": {
       "@type": "xsd:boolean"
     },
@@ -325,6 +340,9 @@
     "clawFrontWithin": {
       "@type": "xsd:double"
     },
+    "clawGives": {
+      "@type": "@id"
+    },
     "clawHelpsWithin": {
       "@type": "xsd:double"
     },
@@ -339,6 +357,9 @@
     },
     "clawsNotice": {
       "@type": "xsd:double"
+    },
+    "clears": {
+      "@type": "dragon:Tag"
     },
     "climbBleeds": {
       "@type": "xsd:double"
@@ -550,6 +571,9 @@
     "does": {
       "@type": "dragon:Action"
     },
+    "doesGood": {
+      "@type": "xsd:boolean"
+    },
     "doing": {
       "@type": "@id"
     },
@@ -629,8 +653,14 @@
     "dropsEachTick": {
       "@type": "xsd:integer"
     },
+    "eachSecond": {
+      "@type": "xsd:double"
+    },
     "east": {
       "@type": "xsd:double"
+    },
+    "eaterGets": {
+      "@type": "@id"
     },
     "eats": {
       "@type": "xsd:boolean"
@@ -638,8 +668,14 @@
     "eatsAfterSeconds": {
       "@type": "xsd:double"
     },
+    "effect": {
+      "@type": "@id"
+    },
     "elbow": {
       "@type": "xsd:double"
+    },
+    "endsWhen": {
+      "@type": "@id"
     },
     "expectSeconds": {
       "@type": "xsd:double"
@@ -665,6 +701,9 @@
     "farCosts": {
       "@type": "xsd:double"
     },
+    "faster": {
+      "@type": "xsd:double"
+    },
     "fastestWater": {
       "@type": "xsd:double"
     },
@@ -688,6 +727,9 @@
     },
     "fireDries": {
       "@type": "xsd:double"
+    },
+    "fireGives": {
+      "@type": "@id"
     },
     "fishAir": {
       "@type": "xsd:boolean"
@@ -868,6 +910,9 @@
     },
     "getsUpSeconds": {
       "@type": "xsd:double"
+    },
+    "given": {
+      "@type": "@id"
     },
     "gives": {
       "@type": "xsd:double"
@@ -1136,6 +1181,12 @@
     "hour": {
       "@type": "xsd:double"
     },
+    "hourFrom": {
+      "@type": "xsd:double"
+    },
+    "hourUntil": {
+      "@type": "xsd:double"
+    },
     "hoverBrakes": {
       "@type": "xsd:double"
     },
@@ -1160,11 +1211,17 @@
     "interface": {
       "@type": "xsd:double"
     },
+    "is": {
+      "@type": "dragon:Tag"
+    },
     "isCreature": {
       "@type": "xsd:integer"
     },
     "isForm": {
       "@type": "@id"
+    },
+    "isNot": {
+      "@type": "dragon:Tag"
     },
     "island": {
       "@type": "xsd:double"
@@ -1183,6 +1240,9 @@
     },
     "jetCone": {
       "@type": "xsd:double"
+    },
+    "keepsOff": {
+      "@type": "dragon:Tag"
     },
     "keepsPlan": {
       "@type": "xsd:double"
@@ -1209,6 +1269,9 @@
       "@type": "dragon:Key"
     },
     "landsBelow": {
+      "@type": "xsd:double"
+    },
+    "lastsSeconds": {
       "@type": "xsd:double"
     },
     "later": {
@@ -1280,6 +1343,15 @@
     "likesWater": {
       "@type": "@id"
     },
+    "limitLeast": {
+      "@type": "xsd:double"
+    },
+    "limitMost": {
+      "@type": "xsd:double"
+    },
+    "limits": {
+      "@type": "dragon:Changeable"
+    },
     "limpAgain": {
       "@type": "xsd:double"
     },
@@ -1328,6 +1400,9 @@
     "looksBelowFlight": {
       "@type": "xsd:double"
     },
+    "looksOf": {
+      "@type": "@id"
+    },
     "loose": {
       "@type": "@id"
     },
@@ -1352,6 +1427,9 @@
     "lunges": {
       "@type": "xsd:double"
     },
+    "makes": {
+      "@type": "dragon:Tag"
+    },
     "markFades": {
       "@type": "xsd:double"
     },
@@ -1363,6 +1441,9 @@
     },
     "measure": {
       "@type": "dragon:BalanceMeasure"
+    },
+    "measures": {
+      "@type": "@id"
     },
     "mindSees": {
       "@type": "xsd:double"
@@ -1384,6 +1465,9 @@
     },
     "mostTrees": {
       "@type": "xsd:double"
+    },
+    "motion": {
+      "@type": "dragon:Motion"
     },
     "mouseTurns": {
       "@type": "xsd:double"
@@ -1424,8 +1508,14 @@
     "noticeMetres": {
       "@type": "xsd:double"
     },
+    "of": {
+      "@type": "dragon:MeasureName"
+    },
     "often": {
       "@type": "xsd:double"
+    },
+    "onlyWhile": {
+      "@type": "@id"
     },
     "onlyWith": {
       "@type": "@id"
@@ -1442,11 +1532,17 @@
     "order": {
       "@type": "xsd:integer"
     },
+    "otherGets": {
+      "@type": "@id"
+    },
     "overFoe": {
       "@type": "xsd:double"
     },
     "overThrows": {
       "@type": "xsd:double"
+    },
+    "overTime": {
+      "@type": "@id"
     },
     "ownLook": {
       "@type": "@id"
@@ -1462,6 +1558,9 @@
     },
     "passesAt": {
       "@type": "xsd:double"
+    },
+    "passesFaster": {
+      "@type": "@id"
     },
     "patchBegins": {
       "@type": "xsd:double"
@@ -1493,6 +1592,9 @@
     "plungesPast": {
       "@type": "xsd:double"
     },
+    "pool": {
+      "@type": "dragon:Pool"
+    },
     "poorBelow": {
       "@type": "xsd:double"
     },
@@ -1501,6 +1603,9 @@
     },
     "position": {
       "@type": "@id"
+    },
+    "power": {
+      "@type": "xsd:double"
     },
     "powerFollows": {
       "@type": "xsd:double"
@@ -1547,6 +1652,9 @@
     "rakeDamage": {
       "@type": "xsd:double"
     },
+    "rakeGives": {
+      "@type": "@id"
+    },
     "rakeLeaves": {
       "@type": "xsd:double"
     },
@@ -1566,6 +1674,12 @@
       "@type": "xsd:double"
     },
     "reachOnFoot": {
+      "@type": "xsd:double"
+    },
+    "reactions": {
+      "@type": "@id"
+    },
+    "reactsAgainSeconds": {
       "@type": "xsd:double"
     },
     "reactsSeconds": {
@@ -1682,6 +1796,9 @@
     "runSpeed": {
       "@type": "xsd:double"
     },
+    "running": {
+      "@type": "@id"
+    },
     "runsAlong": {
       "@type": "xsd:double"
     },
@@ -1709,9 +1826,6 @@
     "saw": {
       "@type": "xsd:boolean"
     },
-    "scorches": {
-      "@type": "xsd:double"
-    },
     "scrapesHard": {
       "@type": "xsd:double"
     },
@@ -1720,6 +1834,9 @@
     },
     "seesWithin": {
       "@type": "xsd:double"
+    },
+    "selfGets": {
+      "@type": "@id"
     },
     "sent": {
       "@type": "@id"
@@ -1738,6 +1855,9 @@
     },
     "shortest": {
       "@type": "xsd:double"
+    },
+    "shownAs": {
+      "@type": "dragon:Shown"
     },
     "showsAhead": {
       "@type": "xsd:double"
@@ -1907,6 +2027,9 @@
     "stoopSpeed": {
       "@type": "xsd:double"
     },
+    "stops": {
+      "@type": "dragon:Act"
+    },
     "strengthLasts": {
       "@type": "xsd:double"
     },
@@ -1920,6 +2043,9 @@
       "@type": "xsd:double"
     },
     "styles": {
+      "@type": "@id"
+    },
+    "sums": {
       "@type": "@id"
     },
     "sways": {
@@ -2029,6 +2155,9 @@
     },
     "tileNumber": {
       "@type": "xsd:integer"
+    },
+    "times": {
+      "@type": "xsd:double"
     },
     "tip": {
       "@type": "xsd:double"
@@ -2251,6 +2380,21 @@
     },
     "weightMost": {
       "@type": "xsd:double"
+    },
+    "what": {
+      "@type": "dragon:Changeable"
+    },
+    "whenDoes": {
+      "@type": "dragon:DeedName"
+    },
+    "whenFull": {
+      "@type": "@id"
+    },
+    "whenSuffers": {
+      "@type": "dragon:DeedName"
+    },
+    "whenever": {
+      "@type": "@id"
     },
     "windFrom": {
       "@type": "xsd:double"

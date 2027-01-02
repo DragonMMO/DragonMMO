@@ -24,7 +24,7 @@ dragon:Deed a owl:Class ;
     dragon:oneForEach dragon:DeedName ;
     dragon:onlyForTheBuild true ;
     dragon:readBy "the site, which says what is known about each deed. Whatever asks for deeds in its data gets a check that reads it too" ;
-    dragon:fields ( dragon:doneTo dragon:amountOf ) ;
+    dragon:fields ( dragon:doneTo dragon:amountOf dragon:byEffects ) ;
     rdfs:comment "What is known about a kind of deed, besides who did it, where and when." .
 
 dragon:doneTo a owl:DatatypeProperty ;
@@ -36,3 +36,8 @@ dragon:amountOf a owl:DatatypeProperty ;
     rdfs:domain dragon:Deed ;
     rdfs:range dragon:AmountOf ;
     rdfs:comment "What its amount is in, if it has one." .
+
+dragon:byEffects a owl:DatatypeProperty ;
+    rdfs:domain dragon:Deed ;
+    rdfs:range xsd:boolean ;
+    rdfs:comment "Whether an effect can bring it about by itself. Then no effect may react to it, or two of them could go on forever." .

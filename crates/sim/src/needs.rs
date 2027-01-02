@@ -7,7 +7,7 @@ use flight::Anatomy;
 use crate::components::Needs;
 
 /// What a kilogram of meat is worth. `toasted` is 0 for raw, 1 for well done and 2 for burnt.
-fn worth(diet: &Diet, toasted: f32) -> f32 {
+pub(crate) fn worth(diet: &Diet, toasted: f32) -> f32 {
     if toasted < 1.0 {
         lerp(diet.raw_is_worth, diet.toasted_is_worth, toasted.max(0.0))
     } else {

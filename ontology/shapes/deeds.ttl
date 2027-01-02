@@ -1,6 +1,7 @@
 @prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 dragon:DeedShape a sh:NodeShape ;
     sh:targetClass dragon:Deed ;
@@ -8,4 +9,5 @@ dragon:DeedShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:doneTo ; sh:datatype dragon:DoneTo ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:amountOf ; sh:datatype dragon:AmountOf ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:amountOf ; sh:datatype dragon:AmountOf ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:byEffects ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .

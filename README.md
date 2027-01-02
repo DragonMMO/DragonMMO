@@ -28,7 +28,7 @@ It is intended to keep the architecture as modularized as possible to keep mergi
 | Walking, running, leaping, flying, diving, landing, crashing and swimming at any age | Growing up by eating |
 | An 8 km map with one island: cliffs, forest, canyon, lake, rivers and a nest cave | Other animals, and rival dragons that live on the island |
 | Flocks of sheep and small herds of deer that graze, look up and run from dragons. Every world has them in other places. Trout in the lake and the river that rise, jump and dart away | The tail, lasting wounds and what losing a fight costs |
-| A first try at fighting: call an opponent, bite, swipe, dodge, grab it and wrestle, rake its back, burn, and charge fireballs that burst | |
+| A first try at fighting: call an opponent, bite, swipe, dodge, grab it and wrestle, rake its back, burn, bleed, and charge fireballs that burst | |
 | Hunger, hunting sheep and deer, drinking fresh water and the Ember & Sky hotbar | Menus and guidance for new players |
 | Sky, clouds, sea, day and night, three quality levels | A server, and playing together |
 | Fire breath that bends with the head, lights what is around it and leaves black smoke. It burns grass and the leaves of trees | |
@@ -70,6 +70,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/systems/live.rs` and `digest.rs` | Food and water work, growth is open |
 | Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/sim/src/fireball.rs`, the systems `aim`, `meet`, `scorch`, `clinch`, `wrestle` and `hurl`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
+| Effects on dragons | `ontology/data/effects`, `crates/sim/src/effects.rs`, the systems `endure` and `react`. [How effects work](docs/15-effects.md) | Works, with burning, bleeding and two meals |
 | Animals and hunting | `ontology/data/creatures`, `ontology/data/regions.jsonld`, `art/<name>`, `crates/sim/src/systems`, `crates/sim/src/herd.rs`, `crates/sim/src/fish.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Sheep and deer live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet. The [bestiary](docs/site/bestiary.html) shows all |
 | Rival dragons | `crates/sim/src/minds.rs` and the system `decide`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
@@ -117,6 +118,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Looks](docs/11-looks.md) | Why every dragon looks different, and how to add to it |
 | [Creatures](docs/12-creatures.md) | How to add an animal, with one data file and one model, and say where it lives |
 | [Abilities](docs/13-abilities.md) | A plan for creatures that do special things, put together from pieces |
+| [Effects](docs/15-effects.md) | How everything works that is on a dragon for a while, such as fire, wounds and a good meal. [The list](docs/site/effects.html) of them |
 | [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |

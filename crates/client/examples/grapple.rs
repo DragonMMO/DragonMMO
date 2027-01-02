@@ -10,6 +10,9 @@
 #[path = "../src/abilities.rs"]
 mod abilities;
 #[allow(unused)]
+#[path = "../src/badges.rs"]
+mod badges;
+#[allow(unused)]
 #[path = "../src/duel.rs"]
 mod duel;
 #[allow(unused)]
@@ -205,7 +208,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, draws: bool
     let mut eye = Eye::new(game.defs.camera_feel, game.numbers.aiming, 0.0);
     eye.pitch = -0.14;
     // What the player has on the screen.
-    let (mut bar, mut duel) = (Hotbar::new(&game.defs), Duel::new(game.defs.hint_times));
+    let (mut bar, mut duel) = (Hotbar::new(&game.defs, &game.numbers), Duel::new(game.defs.hint_times));
     let (keys, rules) = (Keys::new(&game.defs), abilities::Rules::of(&game.defs, &game.numbers));
     let screen = SIZE.map(|x| x as f32);
     let mut held: Option<i32> = None;

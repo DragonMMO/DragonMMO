@@ -142,8 +142,9 @@ impl Skin {
 }
 
 impl Scorched {
-    /// Goes a tick on, with everything that was hit in it. Says what the dragon `me` feels of that.
-    pub fn tick(&mut self, now: &Snapshot, hits: &[Hit], me: Option<EntityId>) -> Vec<Felt> {
+    /// Goes a tick on, with everything that was hit in it. `flames` says which effects are flames. Says what the dragon `me`
+    /// feels of that.
+    pub fn tick(&mut self, now: &Snapshot, hits: &[Hit], me: Option<EntityId>, flames: impl Fn(&Dragon) -> bool) -> Vec<Felt> {
         let mut felt = Vec::new();
         for hit in hits {
             let skin = self.skins.entry(hit.on).or_default();
@@ -151,18 +152,19 @@ impl Scorched {
             skin.soot[hit.piece] = (skin.soot[hit.piece] + BLACKENS).min(1.0);
         }
         for dragon in &now.dragons {
+            let burns = flames(dragon);
             for blast in &now.blasts {
                 let near =
                     blast.at.distance(dragon.pose.position) < f64::from(BURSTS * blast.size + 9.0 * flight::anatomy::size_of(dragon.mass));
-                if blast.on == Struck::Dragon(dragon.id) || near && dragon.fight.burns {
+                if blast.on == Struck::Dragon(dragon.id) || near && burns {
                     self.skins.entry(dragon.id).or_default().bursts(dragon, blast);
                 }
             }
-            if dragon.fight.burns {
+            if burns {
                 self.skins.entry(dragon.id).or_default();
             }
             if let Some(skin) = self.skins.get_mut(&dragon.id) {
-                skin.burns(dragon.fight.burns, dragon.pose.mode == Mode::Water);
+                skin.burns(burns, dragon.pose.mode == Mode::Water);
             }
         }
         self.skins.retain(|id, skin| !skin.clean() && now.dragons.iter().any(|dragon| dragon.id == *id));
@@ -237,10 +239,16 @@ mod tests {
     const ME: EntityId = EntityId(1);
     const OTHER: EntityId = EntityId(2);
 
+    fn flames(dragon: &Dragon) -> bool {
+        !dragon.effects.is_empty()
+    }
+
     fn world(burns: bool) -> Snapshot {
         let dragon = |id: EntityId| {
             let mut dragon = Dragon { id, ..flies(DVec3::Y * 50.0) };
-            dragon.fight.burns = burns && id == OTHER;
+            if burns && id == OTHER {
+                dragon.effects.push(protocol::Effect { which: 0, power: 1.0, left: 1.0 });
+            }
             dragon
         };
         Snapshot { dragons: vec![dragon(ME), dragon(OTHER)], ..Default::default() }
@@ -251,19 +259,19 @@ mod tests {
         let mut scorched = Scorched::default();
         let hit = Hit { by: ME, on: OTHER, piece: 2, at: Vec3::Y, way: Vec3::NEG_Z, age: 0.2 };
         for _ in 0..60 {
-            scorched.tick(&world(true), &[hit, hit], Some(ME));
+            scorched.tick(&world(true), &[hit, hit], Some(ME), flames);
         }
         let skin = *scorched.of(OTHER).unwrap();
         assert!(skin.heat[2] > 0.95 && skin.heat[1] > 0.3 && skin.heat[9] < 0.1, "{:.2?}", skin.heat);
         assert!(skin.soot[2] > 0.4 && scorched.of(ME).is_none());
         assert!(scorched.spots.len() == 1 && scorched.spots[0].strong > 0.95);
         // It goes on burning, and then only the soot is left.
-        (0..180).for_each(|_| _ = scorched.tick(&world(true), &[], Some(ME)));
+        (0..180).for_each(|_| _ = scorched.tick(&world(true), &[], Some(ME), flames));
         assert!(scorched.of(OTHER).unwrap().heat[2] >= STAYS && scorched.spots.is_empty());
-        (0..120).for_each(|_| _ = scorched.tick(&world(false), &[], Some(ME)));
+        (0..120).for_each(|_| _ = scorched.tick(&world(false), &[], Some(ME), flames));
         let skin = *scorched.of(OTHER).unwrap();
         assert!(skin.heat[2] == 0.0 && skin.soot[2] > 0.4);
-        (0..60 * (CLEARS as u32 + 1)).for_each(|_| _ = scorched.tick(&world(false), &[], Some(ME)));
+        (0..60 * (CLEARS as u32 + 1)).for_each(|_| _ = scorched.tick(&world(false), &[], Some(ME), flames));
         assert!(scorched.of(OTHER).is_none());
     }
 
@@ -271,14 +279,14 @@ mod tests {
     fn whoever_is_hit_feels_a_push_and_then_shakes() {
         let hit = |by, on| [Hit { by, on, piece: 1, at: Vec3::Y, way: Vec3::NEG_Z, age: 0.2 }; 2];
         let mut scorched = Scorched::default();
-        let first = scorched.tick(&world(false), &hit(OTHER, ME), Some(ME));
+        let first = scorched.tick(&world(false), &hit(OTHER, ME), Some(ME), flames);
         assert!(first[0].way.z < -0.99 && first[1].way == Vec3::ZERO);
-        let next = scorched.tick(&world(false), &hit(OTHER, ME), Some(ME));
+        let next = scorched.tick(&world(false), &hit(OTHER, ME), Some(ME), flames);
         assert!(next.len() == 1 && next[0].way == Vec3::ZERO && next[0].hard > first[1].hard);
         // Whoever breathes only feels a little of it.
         let mut scorched = Scorched::default();
-        let own: Vec<_> = (0..60).flat_map(|_| scorched.tick(&world(false), &hit(ME, OTHER), Some(ME))).collect();
+        let own: Vec<_> = (0..60).flat_map(|_| scorched.tick(&world(false), &hit(ME, OTHER), Some(ME), flames)).collect();
         assert!(own.iter().all(|felt| felt.way == Vec3::ZERO && felt.hard <= LANDS));
-        assert!(scorched.tick(&world(false), &hit(ME, OTHER), None).is_empty());
+        assert!(scorched.tick(&world(false), &hit(ME, OTHER), None, flames).is_empty());
     }
 }

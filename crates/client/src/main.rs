@@ -2,6 +2,7 @@
 
 mod abilities;
 mod arrow;
+mod badges;
 mod boot;
 #[cfg(feature = "developer")]
 mod developer;
@@ -209,7 +210,7 @@ impl Playing {
             charges: false,
             aim: Aim::default(),
             hints: Hints::new(&game.defs, &game.numbers),
-            hotbar: Hotbar::new(&game.defs),
+            hotbar: Hotbar::new(&game.defs, &game.numbers),
             cursor: None,
             duel: Duel::new(game.defs.hint_times),
             arrow: Arrow::default(),

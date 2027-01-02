@@ -9,7 +9,8 @@ use protocol::fireball::Struck;
 use rig::blast::SOUND;
 
 use super::motion::Body;
-use super::{Bed, Cue, Layer, Mix, Sounds, Source};
+use super::{Bed, Cue, Layer, Mix, Sounds, Source, shows};
+use crate::tuning::{EffectLook, Shown};
 
 impl Sounds {
     /// Balls of fire that leave the jaws, and those that burst.
@@ -54,7 +55,7 @@ impl Sounds {
 }
 
 impl Mix {
-    pub(super) fn fire(&mut self, shown: &Snapshot, fires: &[render::Fire]) {
+    pub(super) fn fire(&mut self, shown: &Snapshot, fires: &[render::Fire], looks: &[EffectLook]) {
         for ball in &shown.balls {
             let size = ball.size * SCALE;
             let (near, pan) = self.listener.direction(ball.at, 10.0 * size, 170.0 * size);
@@ -75,7 +76,7 @@ impl Mix {
                 self.loudest(Bed::Jet, 0.22 * near * grown * grown, pan, lerp(0.55, 0.80, grown));
             }
         }
-        for dragon in shown.dragons.iter().filter(|dragon| dragon.fight.burns) {
+        for dragon in shown.dragons.iter().filter(|dragon| shows(looks, dragon, Shown::Flames)) {
             let size = size_of(dragon.mass);
             let (near, pan) = self.listener.direction(dragon.pose.position, 11.0 * size, 120.0 * size);
             self.loudest(Bed::Embers, 0.62 * near, pan, 1.12 + 0.30 * (1.0 - size / SCALE));

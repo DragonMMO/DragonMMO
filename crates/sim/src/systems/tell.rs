@@ -6,18 +6,18 @@ use defs::CrashHarm;
 
 use crate::Id;
 use crate::body::Body;
-use crate::components::{Breed, Deeds, Earlier, Fighter, Fireballs, Handling, Mood, Stand, Thirst, Toasted};
+use crate::components::{Breed, Deeds, Earlier, Effects, Fighter, Fireballs, Handling, Mood, Stand, Thirst, Toasted};
 use crate::deeds::at;
 use crate::grapple::Grip;
 
 pub(crate) fn run(
     (crash, balls, earlier): (Res<CrashHarm>, Res<Fireballs>, Res<Earlier>),
     mut deeds: ResMut<Deeds>,
-    dragons: Query<(&Id, &Body, &Fighter, &Thirst, &Grip)>,
+    dragons: Query<(&Id, &Body, &Fighter, &Effects, &Thirst, &Grip)>,
     animals: Query<(&Id, &Breed, &Stand, &Mood, &Handling, &Toasted)>,
 ) {
-    for (id, body, fighter, thirst, grip) in &dragons {
-        deeds.now.extend(earlier.all.dragon(id.0, (body, fighter, thirst, grip), (&crash, &balls)));
+    for (id, body, fighter, effects, thirst, grip) in &dragons {
+        deeds.now.extend(earlier.all.dragon(id.0, (body, fighter, effects, thirst, grip), (&crash, &balls)));
     }
     let near = |place| at(dragons.iter().map(|(id, body, ..)| (id.0, body)), place);
     for (id, is, stand, mood, handling, toasted) in &animals {

@@ -49,6 +49,12 @@ What makes it this game. Change these only on purpose.
    - A check: No system knows how a dragon looks. The dice for it are for whoever makes a new dragon. (`check_looks_are_only_looks`)
 16. **No code of the game names a creature. What is special about one is in its data.** *Why:* There may be hundreds. Each name in the code would be one more place to look at for every new one.
    - A check: No code of the game names a creature, or adding one would need code again. Tests and comments may. (`check_no_creature_by_name`)
+17. **Every effect ends by itself. None hurts somebody who gave up, and none takes more than 60 of 100 points of health alone.** *Why:* What should stay is given again in each tick. So nobody can forget to take it away, and effects help in a fight without winning it.
+   - A check:  (`check_effects_end`)
+18. **No system asks for an effect. It asks how many times as much of something there is, whether something is stopped, or what a dragon is.** *Why:* So a hundred effects and none are the same line of code, and no feature has to know another one.
+   - A check:  (`check_effects_are_asked_for`)
+19. **No reaction of an effect causes another reaction, and each one rests afterwards.** *Why:* Two dragons with hot scales both burn after a bite, and that is the end of it.
+   - A check:  (`check_reactions`)
 
 ## The ontology
 
@@ -94,8 +100,8 @@ The build writes nothing while anything is wrong. What it writes is never change
    - A test: `crates/sim/tests/headless.rs::a_save_continues_exactly`.
    - A test: `crates/sim/tests/herd.rs::a_save_in_the_middle_of_a_flight_continues_exactly`.
    - A test: `crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly`.
-3. **The number of a creature never changes, and new ones go to the end.** *Why:* Saves and messages know a creature by it. With other numbers, sheep would turn into deer.
-   - A check: A creature keeps its number. One that is gone would give its number to another one. (`check_creature_numbers`)
+3. **The number of a creature or an effect never changes, and new ones go to the end.** *Why:* Saves and messages know them by it. With other numbers, sheep would turn into deer, and a good meal into a wound.
+   - A check: A creature or an effect keeps its number. One that is gone would give its number to another one. (`check_fixed_numbers`)
 
 ## Releases
 

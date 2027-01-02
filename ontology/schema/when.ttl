@@ -1,0 +1,82 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What has to be true right now. Effects ask it, and whatever else wants to can ask the same things. What looks at it in Rust
+# is crates/sim/src/when.rs, which knows no effect.
+
+dragon:OfItsMeasure a dragon:Unit ; rdfs:comment "Whatever its measure is in." .
+
+dragon:MeasureName a rdfs:Datatype ;
+    owl:oneOf ( "Health" "Food" "Water" "Fire" "Strength" "Speed" "Height" "Weight" ) ;
+    rdfs:comment "What can be measured. Health, food, water, fire and strength go from 0 to 1. Speed is in metres per second, height in metres above the ground or the water, and weight in kilograms." .
+
+dragon:Motion a rdfs:Datatype ;
+    owl:oneOf ( "Ground" "Air" "Water" ) ;
+    rdfs:comment "On what somebody moves." .
+
+dragon:Tag a rdfs:Datatype ;
+    owl:oneOf ( "Beaten" "Burning" "Bleeding" "WellFed" ) ;
+    rdfs:comment "What is true or not about somebody. Beaten is who gave up. Most others are true because an effect makes them so." .
+
+dragon:Measure a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:of dragon:above dragon:below ) ;
+    rdfs:comment "One thing about somebody that is a number, and between what it has to be." .
+
+dragon:When a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:motion dragon:measures dragon:is dragon:isNot dragon:hourFrom dragon:hourUntil ) ;
+    rdfs:comment "Something that has to be true right now. All that is written counts, and a list of them means all of them, unless the field that holds the list says something else." .
+
+dragon:of a owl:DatatypeProperty ;
+    rdfs:domain dragon:Measure ;
+    rdfs:range dragon:MeasureName ;
+    rdfs:comment "What is measured." .
+
+dragon:above a owl:DatatypeProperty ;
+    rdfs:domain dragon:Measure ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:OfItsMeasure ; dragon:moreMeans "the one it is about needs more" ;
+    rdfs:comment "It has to be more than that." .
+
+dragon:below a owl:DatatypeProperty ;
+    rdfs:domain dragon:Measure ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:OfItsMeasure ; dragon:moreMeans "the one it is about may have more" ;
+    rdfs:comment "It has to be less than that." .
+
+dragon:motion a owl:DatatypeProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range dragon:Motion ;
+    rdfs:comment "On what it moves. Any of these will do." .
+
+dragon:measures a owl:ObjectProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range dragon:Measure ;
+    rdfs:comment "How much it has to have or to be. All of them count." .
+
+dragon:is a owl:DatatypeProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range dragon:Tag ;
+    rdfs:comment "What it has to be. All of them count." .
+
+dragon:isNot a owl:DatatypeProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range dragon:Tag ;
+    rdfs:comment "What it must not be. None of them may be true." .
+
+dragon:hourFrom a owl:DatatypeProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "it begins to count later in the day" ;
+    rdfs:comment "From which hour on it counts. With `hourUntil` below it, that goes past midnight." .
+
+dragon:hourUntil a owl:DatatypeProperty ;
+    rdfs:domain dragon:When ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:HourOfDay ; dragon:moreMeans "it counts until later in the day" ;
+    rdfs:comment "Until which hour it counts." .

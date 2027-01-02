@@ -1,4 +1,4 @@
-35
+36
 AnimalEntity.Id { crate::Id }
 AnimalEntity.Breed { isCreature: u32, isForm: defs::FormName, herd: u32 }
 AnimalEntity.Stand { position: dragon_core::glam::DVec3, yaw: f32, pace: f32 }
@@ -16,7 +16,8 @@ DragonEntity.Jet { crate::breath::Jet }
 DragonEntity.Hunt { prey: Option<dragon_core::EntityId>, goes: bool, pressed: bool, still: f32, drops: bool, look: dragon_core::glam::Vec3, kept: Option<f32>, eats: bool, spent: bool }
 DragonEntity.Needs { fed: f32, water: f32 }
 DragonEntity.Thirst { drinkMotion: flight::Drink, spot: Option<dragon_core::glam::DVec3>, drinks: bool, looksAgain: f32 }
-DragonEntity.Fighter { bite: bool, tapped: bool, swipe: bool, swiped: bool, dodge: Option<dragon_core::glam::Vec3>, charges: bool, throwsAt: Option<dragon_core::glam::DVec3>, life: f32, beaten: bool, foe: Option<dragon_core::EntityId>, harmedBy: Option<dragon_core::EntityId>, calm: f32, burnsFor: f32, scorches: f32, roars: bool, hoarse: f32, calls: u32, blow: Option<protocol::combat::Blow> }
+DragonEntity.Fighter { bite: bool, tapped: bool, swipe: bool, swiped: bool, dodge: Option<dragon_core::glam::Vec3>, charges: bool, throwsAt: Option<dragon_core::glam::DVec3>, life: f32, beaten: bool, foe: Option<dragon_core::EntityId>, harmedBy: Option<dragon_core::EntityId>, calm: f32, roars: bool, hoarse: f32, calls: u32, blow: Option<protocol::combat::Blow> }
+DragonEntity.Effects { running: Vec<crate::effects::Running>, given: Vec<(u32, f32)>, sums: crate::effects::Sums }
 DragonEntity.Grip { crate::grapple::Grip }
 maybe DragonEntity.Pilot { crate::Pilot }
 maybe DragonEntity.Rival { crate::minds::Rival }

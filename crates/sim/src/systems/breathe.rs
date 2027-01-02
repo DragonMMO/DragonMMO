@@ -1,20 +1,20 @@
 //! Dragons breathe fire or charge a ball of it, or get their reserve back.
 
 use bevy_ecs::prelude::*;
-use defs::{Aiming, FireBreath, Fireball};
+use defs::{Act, Aiming, Changeable, FireBreath, Fireball};
 use dragon_core::glam::Vec3;
 use dragon_core::{TICK, smoothstep};
 
 use crate::Land;
 use crate::body::Body;
 use crate::breath::{Mouth, meets, within};
-use crate::components::{BreathReserve, Hunt, Intent};
+use crate::components::{BreathReserve, Effects, Hunt, Intent};
 
 pub(crate) fn run(
     (land, fire, ball, aiming): (Res<Land>, Res<FireBreath>, Res<Fireball>, Res<Aiming>),
-    mut all: Query<(&Intent, &Body, &Hunt, &mut BreathReserve)>,
+    mut all: Query<(&Intent, &Body, &Hunt, &Effects, &mut BreathReserve)>,
 ) {
-    all.par_iter_mut().for_each(|(intent, body, hunt, mut breath)| {
+    all.par_iter_mut().for_each(|(intent, body, hunt, effects, mut breath)| {
         let dt = TICK as f32;
         let mouth = Mouth::new(&body.dragon.pose(), &body.anatomy, body.dragon.velocity);
         // Nobody spits fire under water.
@@ -23,7 +23,7 @@ pub(crate) fn run(
         breath.ran_dry = breath.recharging(&fire);
         // A ball of fire grows between its jaws.
         let hurl = &body.dragon.fight.hurl;
-        let wants = intent.breathes && dry && !breath.ran_dry && !hurl.holds();
+        let wants = intent.breathes && dry && !breath.ran_dry && !hurl.holds() && !effects.stops(Act::Fire);
 
         let pace = body.anatomy.growth.sqrt();
         let step = dt / (fire.begins_seconds * pace);
@@ -33,7 +33,7 @@ pub(crate) fn run(
             true if hurl.fills() => -ball.ball_costs / ball.ball_fills_seconds,
             true => -ball.ball_feeds,
             false if wants => -strength / fire.fuel_seconds,
-            false => 1.0 / fire.refill_seconds,
+            false => effects.times(Changeable::FireReturns) / fire.refill_seconds,
         };
         breath.fuel = (breath.fuel + change * dt / pace).clamp(0.0, 1.0);
         let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(mouth.ahead) } else { mouth.ahead };

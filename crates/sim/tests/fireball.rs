@@ -305,7 +305,7 @@ fn it_hurts_whom_it_hits_and_that_one_burns() {
     let harm = other(hit - 1).fight.life - other(hit).fight.life;
     println!("it takes {harm:.3} at once, and {:.3} in the end", 1.0 - other(all.len() - 1).fight.life);
     let blow = other(hit).fight.blow.unwrap();
-    assert!((harm - numbers.fireball.ball_damage * soft(blow.part) / 100.0).abs() < 0.01 && other(hit).fight.burns);
+    assert!((harm - numbers.fireball.ball_damage * soft(blow.part) / 100.0).abs() < 0.01 && !other(hit).effects.is_empty());
     // The flames go on for a while.
     assert!(1.0 - other(all.len() - 1).fight.life > harm + 0.07);
     // It still flies as before, and whoever threw it has nothing.
@@ -348,7 +348,7 @@ fn whoever_throws_it_is_not_hurt() {
     let (blast, all) = throw(&mut sim, me + (ahead * 6.0 - Vec3::Y * 6.0).as_dvec3());
     assert!(blast.at.distance(me) < 16.0, "{:.0} m away", blast.at.distance(me));
     let own = all.last().unwrap().of(ME).unwrap();
-    assert!(own.fight.life == 1.0 && !own.fight.burns);
+    assert!(own.fight.life == 1.0 && own.effects.is_empty());
 }
 
 /// It lights the grass where it bursts, and a client knows the same.

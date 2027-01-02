@@ -289,10 +289,11 @@ pub(crate) fn part(rules: &Grappling, own: &mut Wrestler, other: &mut Wrestler, 
 }
 
 // fixed: which way both go, which only has to look right. How hard is in the ontology
-/// Whoever hangs on a back tears that open with both front paws, and kicks itself off.
-pub(crate) fn rake((rules, claws, healing): (&Grappling, &Clawing, &Healing), own: &mut Wrestler, other: &mut Wrestler) {
+/// Whoever hangs on a back tears that open with both front paws, and kicks itself off. `much` is how many times as much that
+/// hurts as usual.
+pub(crate) fn rake((rules, claws, healing): (&Grappling, &Clawing, &Healing), much: f32, own: &mut Wrestler, other: &mut Wrestler) {
     let turn = other.body.dragon.turn;
-    let harm = harm(healing, claws.rake_damage * soft(healing, Part::Body), own.body.anatomy.mass, other.body.anatomy.mass);
+    let harm = much * harm(healing, claws.rake_damage * soft(healing, Part::Body), own.body.anatomy.mass, other.body.anatomy.mass);
     let Body { anatomy, dragon, .. } = &*other.body;
     let withers = (WITHERS - ROOT) * anatomy.size - anatomy.hinges[CHEST].at;
     let at = dragon.places(anatomy).point(CHEST, withers);

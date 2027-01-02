@@ -138,6 +138,159 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "Limit_HarmTaken",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[0].limit_least),
+                set: |game, _, x| game.change_limits[0].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[0].limit_most),
+                set: |game, _, x| game.change_limits[0].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_HarmDealt",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[1].limit_least),
+                set: |game, _, x| game.change_limits[1].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[1].limit_most),
+                set: |game, _, x| game.change_limits[1].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_Weight",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[2].limit_least),
+                set: |game, _, x| game.change_limits[2].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[2].limit_most),
+                set: |game, _, x| game.change_limits[2].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_StrengthReturns",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[3].limit_least),
+                set: |game, _, x| game.change_limits[3].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[3].limit_most),
+                set: |game, _, x| game.change_limits[3].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_Healing",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[4].limit_least),
+                set: |game, _, x| game.change_limits[4].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[4].limit_most),
+                set: |game, _, x| game.change_limits[4].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_Hunger",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[5].limit_least),
+                set: |game, _, x| game.change_limits[5].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[5].limit_most),
+                set: |game, _, x| game.change_limits[5].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_Thirst",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[6].limit_least),
+                set: |game, _, x| game.change_limits[6].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[6].limit_most),
+                set: |game, _, x| game.change_limits[6].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_FireReturns",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[7].limit_least),
+                set: |game, _, x| game.change_limits[7].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[7].limit_most),
+                set: |game, _, x| game.change_limits[7].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Limit_Noticed",
+        knobs: &[
+            Knob {
+                field: "limitLeast",
+                about: &LIMIT_LEAST,
+                get: |game, _| f64::from(game.change_limits[8].limit_least),
+                set: |game, _, x| game.change_limits[8].limit_least = x as f32,
+            },
+            Knob {
+                field: "limitMost",
+                about: &LIMIT_MOST,
+                get: |game, _| f64::from(game.change_limits[8].limit_most),
+                set: |game, _, x| game.change_limits[8].limit_most = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheClawing",
         knobs: &[
             Knob {
@@ -189,6 +342,12 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.clawing.claw_cuts = x as f32,
             },
             Knob {
+                field: "clawGives[0].power",
+                about: &POWER,
+                get: |game, _| f64::from(game.clawing.claw_gives[0].power),
+                set: |game, _, x| game.clawing.claw_gives[0].power = x as f32,
+            },
+            Knob {
                 field: "rakeDamage",
                 about: &RAKE_DAMAGE,
                 get: |game, _| f64::from(game.clawing.rake_damage),
@@ -217,6 +376,12 @@ pub const GROUPS: &[Group] = &[
                 about: &RAKE_CUTS,
                 get: |game, _| f64::from(game.clawing.rake_cuts),
                 set: |game, _, x| game.clawing.rake_cuts = x as f32,
+            },
+            Knob {
+                field: "rakeGives[0].power",
+                about: &POWER,
+                get: |game, _| f64::from(game.clawing.rake_gives[0].power),
+                set: |game, _, x| game.clawing.rake_gives[0].power = x as f32,
             },
         ],
     },
@@ -564,6 +729,80 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "Effect_Burning",
+        knobs: &[
+            Knob {
+                field: "lastsSeconds",
+                about: &LASTS_SECONDS,
+                get: |game, _| f64::from(game.effects[0].lasts_seconds),
+                set: |game, _, x| game.effects[0].lasts_seconds = x as f32,
+            },
+            Knob {
+                field: "overTime[0].eachSecond",
+                about: &EACH_SECOND,
+                get: |game, _| f64::from(game.effects[0].over_time[0].each_second),
+                set: |game, _, x| game.effects[0].over_time[0].each_second = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Effect_Bleeding",
+        knobs: &[
+            Knob {
+                field: "lastsSeconds",
+                about: &LASTS_SECONDS,
+                get: |game, _| f64::from(game.effects[1].lasts_seconds),
+                set: |game, _, x| game.effects[1].lasts_seconds = x as f32,
+            },
+            Knob {
+                field: "overTime[0].eachSecond",
+                about: &EACH_SECOND,
+                get: |game, _| f64::from(game.effects[1].over_time[0].each_second),
+                set: |game, _, x| game.effects[1].over_time[0].each_second = x as f32,
+            },
+            Knob {
+                field: "passesFaster[0].faster",
+                about: &FASTER,
+                get: |game, _| f64::from(game.effects[1].passes_faster[0].faster),
+                set: |game, _, x| game.effects[1].passes_faster[0].faster = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Effect_Mutton",
+        knobs: &[
+            Knob {
+                field: "lastsSeconds",
+                about: &LASTS_SECONDS,
+                get: |game, _| f64::from(game.effects[2].lasts_seconds),
+                set: |game, _, x| game.effects[2].lasts_seconds = x as f32,
+            },
+            Knob {
+                field: "changes[0].times",
+                about: &TIMES,
+                get: |game, _| f64::from(game.effects[2].changes[0].times),
+                set: |game, _, x| game.effects[2].changes[0].times = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "Effect_Venison",
+        knobs: &[
+            Knob {
+                field: "lastsSeconds",
+                about: &LASTS_SECONDS,
+                get: |game, _| f64::from(game.effects[3].lasts_seconds),
+                set: |game, _, x| game.effects[3].lasts_seconds = x as f32,
+            },
+            Knob {
+                field: "changes[0].times",
+                about: &TIMES,
+                get: |game, _| f64::from(game.effects[3].changes[0].times),
+                set: |game, _, x| game.effects[3].changes[0].times = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheFireBreath",
         knobs: &[
             Knob {
@@ -698,16 +937,10 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.fire_harm.fire_damage = x as f32,
             },
             Knob {
-                field: "burningDamage",
-                about: &BURNING_DAMAGE,
-                get: |game, _| f64::from(game.fire_harm.burning_damage),
-                set: |game, _, x| game.fire_harm.burning_damage = x as f32,
-            },
-            Knob {
-                field: "burningSeconds",
-                about: &BURNING_SECONDS,
-                get: |game, _| f64::from(game.fire_harm.burning_seconds),
-                set: |game, _, x| game.fire_harm.burning_seconds = x as f32,
+                field: "fireGives[0].power",
+                about: &POWER,
+                get: |game, _| f64::from(game.fire_harm.fire_gives[0].power),
+                set: |game, _, x| game.fire_harm.fire_gives[0].power = x as f32,
             },
         ],
     },
@@ -7031,6 +7264,24 @@ const GETS_UP_SECONDS: About = About {
     help: "How long one lies there that lived through its fall, before it runs.",
     more: "an animal that was dropped lies there for longer",
 };
+const LIMIT_LEAST: About = About {
+    unit: "Factor",
+    least: 0.01,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "The least that all effects together can make of it.",
+    more: "effects can lower it less",
+};
+const LIMIT_MOST: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "The most that all effects together can make of it.",
+    more: "effects can raise it more",
+};
 const CLAW_DAMAGE: About = About {
     unit: "Health",
     least: 0.0,
@@ -7102,6 +7353,15 @@ const CLAW_CUTS: About = About {
     short: true,
     help: "How long the claws are on their way.",
     more: "swipes arrive later, so others are more often somewhere else by then",
+};
+const POWER: About = About {
+    unit: "Factor",
+    least: 0.01,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How many times as much it does as its entry says.",
+    more: "the effect does more",
 };
 const RAKE_DAMAGE: About = About {
     unit: "Health",
@@ -7625,6 +7885,42 @@ const DRINK_SCARED: About = About {
     help: "How long nobody drinks after something hurt them.",
     more: "a dragon that was hurt waits longer until it drinks",
 };
+const LASTS_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 3600.0,
+    whole: false,
+    short: true,
+    help: "How long it stays after it was last given.",
+    more: "it stays for longer",
+};
+const EACH_SECOND: About = About {
+    unit: "PercentEachSecond",
+    least: -1000.0,
+    most: 1000.0,
+    whole: false,
+    short: true,
+    help: "How much of that comes in a second. Below 0 it goes.",
+    more: "it gives more, or takes less",
+};
+const FASTER: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How many times as fast its time passes then.",
+    more: "it is over sooner",
+};
+const TIMES: About = About {
+    unit: "Factor",
+    least: 0.01,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How many times as much there is of that.",
+    more: "there is more of that",
+};
 const DROP_SPEED: About = About {
     unit: "MetresPerSecond",
     least: 1.0,
@@ -7813,24 +8109,6 @@ const FIRE_DAMAGE: About = About {
     short: true,
     help: "What each second does while about all of a jet hits the body.",
     more: "fire hurts more",
-};
-const BURNING_DAMAGE: About = About {
-    unit: "Health",
-    least: 0.0,
-    most: 1000.0,
-    whole: false,
-    short: true,
-    help: "What each second does while somebody burns after that.",
-    more: "whoever burns loses more",
-};
-const BURNING_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 60.0,
-    whole: false,
-    short: true,
-    help: "How long somebody burns after the last fire that touched them. Water puts it out.",
-    more: "dragons burn for longer",
 };
 const GROUND_BURNS: About = About {
     unit: "Share",

@@ -10,6 +10,9 @@
 #[path = "../src/abilities.rs"]
 mod abilities;
 #[allow(unused)]
+#[path = "../src/badges.rs"]
+mod badges;
+#[allow(unused)]
 #[path = "../src/duel.rs"]
 mod duel;
 #[allow(unused)]

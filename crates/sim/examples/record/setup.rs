@@ -141,7 +141,7 @@ impl World {
                 numbers.biting.bite_damage = 25.0;
                 numbers.biting.bite_again_seconds = 0.8;
                 numbers.fire_harm.fire_damage = 12.0;
-                numbers.fire_harm.burning_seconds = 8.0;
+                numbers.effects[numbers.fire_harm.fire_gives[0].effect as usize].lasts_seconds = 8.0;
                 numbers.crash_harm.crash_damage = 80.0;
                 numbers.healing.weight_counts = 1.0;
                 numbers.healing.heals_after_seconds = 2.0;

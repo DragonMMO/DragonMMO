@@ -174,6 +174,7 @@ pub(crate) mod tests {
             fed: 1.0,
             water: 1.0,
             fight: Fight::default(),
+            effects: Vec::new(),
             style: Style::Poses,
             look: Default::default(),
         }

@@ -121,7 +121,7 @@ Each row is a pull request of its own, and worth having without the next one.
 | # | Step | Done when |
 |---|---|---|
 | 1 | **A creature has only the parts that it needs.** A barnacle doesn't graze, and a porcupine doesn't flee. It names its body plan, and fish become creatures like all others instead of a list of their own | Recordings show that all animals still do the same |
-| 2 | **Effects**, first from eating | Deer meat does something that you feel |
+| 2 | **Effects**, first from eating. [They are built](15-effects.md) | Deer meat does something that you feel |
 | 3 | **Abilities** with Warn, Turn and Shoot | A porcupine defends itself |
 | 4 | **Cling** | Barnacles sit on you, others see them there, and fire burns them off |
 | 5 | **Leap**, and animals that live in trees | A climber jumps at you |
@@ -138,4 +138,4 @@ Each row is a pull request of its own, and worth having without the next one.
 | What happens if you grab a porcupine? | Spines hurt your paw, unless fire has burned them off. So it is prey for those who know how |
 | Should the screen show effects? | You see the animal on your dragon. A small symbol above the hotbar only for what you can't see, such as a meal |
 | May a hatchling be killed by animals? | No. Like trees, they never take the last 10 health |
-| Do burning and later bleeding become effects as well? | Yes, but not at first, because burning works |
+| Do burning and later bleeding become effects as well? | [Both are](15-effects.md#what-there-is-today) |
