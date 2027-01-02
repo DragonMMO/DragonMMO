@@ -24,12 +24,14 @@ fn cloud_at(p: vec3f, detail: i32) -> f32 {
     if s <= 0.0 { return min(s, -0.01); }
     var d = saturate(s * 2.6);
     if detail > 0 {
+        // Air that swirls pulls the curls apart, so they have no even size.
+        let drawn = q + (vec3f(base, large, 1.2 - base) - 0.6) * vec3f(520.0, 300.0, 520.0);
         // Round heads on top, and wisps below. They eat into the edge alone.
         let up = smoothstep(0.03, 0.25, t);
-        let fine = saturate((textureSampleLevel(lumps, smooth_repeat, q.zxy / 830.0, 0.0).g - 0.5) * 2.6 + 0.5);
-        d = eaten(d, mix(fine, 1.0 - fine, up) * 0.72);
+        let fine = saturate((textureSampleLevel(lumps, smooth_repeat, drawn.zxy / 830.0, 0.0).g - 0.5) * 2.2 + 0.5);
+        d = eaten(d, mix(fine, 1.0 - fine, up) * 0.62);
         if detail > 1 && d > 0.0 {
-            let small = saturate((textureSampleLevel(lumps, smooth_repeat, q.yzx / 233.0, 0.0).g - 0.5) * 2.6 + 0.5);
+            let small = saturate((textureSampleLevel(lumps, smooth_repeat, drawn.yzx / 233.0, 0.0).g - 0.5) * 2.6 + 0.5);
             d = eaten(d, mix(small, 1.0 - small, up) * 0.42);
             if detail > 2 && d > 0.0 {
                 let tiny = saturate((textureSampleLevel(lumps, smooth_repeat, q.xzy / 71.0, 0.0).g - 0.5) * 2.6 + 0.5);
@@ -41,6 +43,8 @@ fn cloud_at(p: vec3f, detail: i32) -> f32 {
     var shreds = (1.0 - textureSampleLevel(lumps, smooth_repeat, q.zxy / 830.0, 0.0).g) * 0.07;
     if detail > 1 { shreds += (textureSampleLevel(lumps, smooth_repeat, q.yxz / 310.0, 0.0).g - 0.45) * 0.10; }
     let under = t - shreds * smoothstep(0.25, 0.0, t);
+    // Thin at the edge, where the cloud dries up.
+    d *= mix(smoothstep(0.0, 0.55, d), 1.0, 0.12);
     return d * smoothstep(0.0, 0.06, under) * (0.45 + 0.55 * smoothstep(0.0, 0.4, t));
 }
 

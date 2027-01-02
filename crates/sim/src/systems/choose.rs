@@ -19,7 +19,8 @@ pub(crate) fn run(
     mut dragons: Query<(&Id, &Intent, &Body, &Thirst, &Grip, &mut Hunt)>,
 ) {
     let all = || sheep.iter().map(|(id, is, stand, handling, toasted)| (id.0, Seen { is, stand, handling }, toasted.toasted));
-    for (id, intent, body, thirst, grip, mut hunt) in &mut dragons {
+    // No dragon needs to know what another one looks at.
+    dragons.par_iter_mut().for_each(|(id, intent, body, thirst, grip, mut hunt)| {
         let hunt = &mut *hunt;
         let Body { anatomy, dragon, style } = body;
         hunt.still = (hunt.still - TICK as f32).max(0.0);
@@ -27,12 +28,12 @@ pub(crate) fn run(
         let holds = Limb::ALL.into_iter().any(|limb| dragon.grasp.holds(limb));
         if holds || dragon.mode == Mode::Water || *style != Style::Poses {
             hunt.prey = None;
-            continue;
+            return;
         }
         // The key is for another dragon if there is one, and then claws open for that.
         if grip.with().is_some() || grip.near.is_some() {
             (hunt.prey, hunt.goes) = (None, grip.with().is_none() && dragon.mode == Mode::Air && hunt.wants(intent));
-            continue;
+            return;
         }
 
         // The middle of the picture is a little below where the dragon flies.
@@ -104,11 +105,10 @@ pub(crate) fn run(
         if flies {
             hunt.goes = wants;
             if !wants {
-                continue;
+                return;
             }
             // Its claws take what comes closest to them, wherever the player looks.
-            let place =
-                Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+            let place = Place::new(&land.island, &land.trunks, dragon.position);
             let near = f64::from(rules.claws_notice * anatomy.size);
             let meets = all().filter_map(|(id, sheep, _)| {
                 if sheep.handling.held().is_some() || own(&sheep) || sheep.middle().distance_squared(dragon.position) > near * near {
@@ -121,7 +121,7 @@ pub(crate) fn run(
             if let Some((_, id, prey)) = meets.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) {
                 (hunt.prey, hunt.aim) = (Some(id), Some(prey));
             }
-            continue;
+            return;
         }
 
         // Whoever leaps does that first.
@@ -133,5 +133,5 @@ pub(crate) fn run(
             hunt.aim = Some(prey.prey(&land, &kinds));
             hunt.goes = true;
         }
-    }
+    });
 }

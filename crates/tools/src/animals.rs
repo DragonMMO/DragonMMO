@@ -99,8 +99,11 @@ pub fn make(animal: &Animal, art: &Path, assets: &Path, pictures: bool) -> Resul
     let path = assets.join("models").join(animal.name).with_extension("skin");
     fs::write(&path, skin.to_bytes())?;
     println!("{}: {} bones, {} corners, {triangles} triangles", path.display(), skin.bones.len(), skin.corners.len());
-    for level in skin.parts.chunks(skin.materials.len()).skip(1) {
-        println!("  and {} from farther away", level.iter().map(|part| part.count / 3).sum::<u32>());
+    let mut levels = skin.parts.chunks(skin.materials.len());
+    let full = levels.next().ok_or("it has no parts")?;
+    for level in levels {
+        let triangles = level.iter().map(|part| part.count / 3).sum::<u32>();
+        println!("  and {triangles} from farther away, {:.3} m off", simpler::off(&skin, full, level));
     }
     if !pictures {
         return Ok(());

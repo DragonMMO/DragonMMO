@@ -2,15 +2,25 @@
 
 use bevy_ecs::prelude::*;
 use defs::{FireSpread, Fireball};
+use dragon_core::glam::DVec3;
 use dragon_core::{EntityId, TICK_RATE};
-use rayon::prelude::*;
-use world::burns::Lit;
+use world::burns::{Lit, Square};
+use world::here::Here;
 use world::trunks::Crown;
 
 use crate::body::Body;
 use crate::breath::{Drop, Jet};
+use crate::burn::{again, lights, reaches};
 use crate::components::{Burning, Clock, Fireballs};
+use crate::together::together;
 use crate::{Id, Land, oil};
+
+/// What a drop gets hot in this tick: squares of the land with how hot they burn, and trees.
+struct Touch {
+    at: DVec3,
+    squares: Vec<(Square, u8)>,
+    around: Vec<Crown>,
+}
 
 pub(crate) fn run(
     (land, spread, ball, clock): (Res<Land>, Res<FireSpread>, Res<Fireball>, Res<Clock>),
@@ -32,24 +42,32 @@ pub(crate) fn run(
     let mut dragons: Vec<(EntityId, f32, &[Drop])> =
         all.iter().map(|(id, body, jet)| (id.0, body.anatomy.growth, &jet.drops[..])).filter(|dragon| !dragon.2.is_empty()).collect();
     dragons.sort_by_key(|dragon| dragon.0);
-    // Where trees are never changes, so all dragons can look at once.
-    let look = |(i, drop): (usize, &Drop)| {
+    // Where the ground and the trees are never changes, so all dragons can look at once. Most of the land below a
+    // breath burns already, and nobody has to light that.
+    let burns = &burning.burns;
+    let look = |here: &Here, (id, size): (EntityId, f32), (i, drop): (usize, &Drop)| {
         // Most of a jet on a meadow has no tree around it.
         // fixed: a drop is so near the mouth until then that only the dragon is in its way
-        let around = if drop.age > 0.05 { land.trunks.over(drop.at) } else { Vec::new() };
-        (i, *drop, around)
+        let around = if drop.age > 0.05 { land.trunks.over_here(here, drop.at) } else { Vec::new() };
+        let squares = if reaches(&spread, drop, size, here.height(drop.at.x, drop.at.z)) {
+            let all = lights(&spread, drop, size, (id.0 as i32) << 12 | i as i32, tick);
+            all.filter(|(square, _)| again(&spread, burns.mark(*square), tick)).collect()
+        } else {
+            Vec::new()
+        };
+        (!squares.is_empty() || !around.is_empty()).then_some(Touch { at: drop.at, squares, around })
     };
     let turns = u64::from(spread.drop_turns);
-    let touches = |drops: &[Drop]| -> Vec<(usize, Drop, Vec<Crown>)> {
+    let touches = |who: (EntityId, f32), drops: &[Drop]| -> Vec<Touch> {
+        let here = Here::new(&land.island);
         let turn = drops.iter().enumerate().filter(|(i, _)| (*i as u64 + tick).is_multiple_of(turns));
-        turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).map(look).collect()
+        turn.filter(|(_, drop)| !land.island.in_cave(drop.at)).filter_map(|drop| look(&here, who, drop)).collect()
     };
-    let touches: Vec<_> = dragons.par_iter().with_min_len(4).map(|(.., drops)| touches(drops)).collect();
-    for ((id, size, _), touches) in dragons.into_iter().zip(touches) {
-        for (i, drop, around) in touches {
-            burning.touch(&land, &spread, &drop, size, (id.0 as i32) << 12 | i as i32, tick);
-            burning.warm(&land, &spread, &around, drop.at, turns as f32 / TICK_RATE as f32, tick);
+    for Touch { at, squares, around } in together(&dragons, 4, |(id, size, drops)| touches((*id, *size), drops)).into_iter().flatten() {
+        for (square, heat) in squares {
+            burning.light(&land, &spread, square, heat, false, tick);
         }
+        burning.warm(&land, &spread, &around, at, turns as f32 / TICK_RATE as f32, tick);
     }
     for blast in &fireballs.blasts {
         burning.blast(&land, &spread, blast, oil::reach(blast.oil, ball.heat_kindles), tick);

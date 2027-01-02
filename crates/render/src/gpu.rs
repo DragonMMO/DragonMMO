@@ -1,7 +1,8 @@
 //! The graphics card: device, small helpers, and a timer for every pass.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Instant;
 
 use bytemuck::{NoUninit, Pod};
 use wgpu::util::DeviceExt;
@@ -14,7 +15,9 @@ pub const IMMEDIATES: u32 = 64;
 
 pub struct Gpu {
     pub device: wgpu::Device,
-    pub queue: wgpu::Queue,
+    /// Only through [`Self::queue`].
+    queue: wgpu::Queue,
+    sender: Sender,
     pub name: String,
     pub(crate) cache: Option<wgpu::PipelineCache>,
 }
@@ -35,6 +38,9 @@ impl Gpu {
     pub fn new<'w>(window: Option<wgpu::SurfaceTarget<'w>>) -> Result<(Self, Option<(wgpu::Surface<'w>, wgpu::Adapter)>), Unsupported> {
         let mut about = wgpu::InstanceDescriptor::new_without_display_handle();
         about.backends = wgpu::Backends::VULKAN;
+        // Otherwise the card looks at each list that it has made for itself before it draws it. Our shaders never write
+        // more into one than it has room for, see `cull.wgsl`, `scatter.wgsl` and `grass_blades.wgsl`.
+        about.flags -= wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL;
         let instance = wgpu::Instance::new(about);
         let surface = window.map(|window| instance.create_surface(window)).transpose();
         let surface = surface.map_err(|error| Unsupported(error.to_string()))?;
@@ -58,6 +64,7 @@ impl Gpu {
             | wgpu::Features::RG11B10UFLOAT_RENDERABLE
             | wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | wgpu::Features::DEPTH_CLIP_CONTROL
+            | wgpu::Features::SHADER_EARLY_DEPTH_TEST
             | wgpu::Features::IMMEDIATES;
         let missing = needed - adapter.features();
         if !missing.is_empty() {
@@ -86,8 +93,38 @@ impl Gpu {
         }))
         .map_err(|error| Unsupported(error.to_string()))?;
         let info = adapter.get_info();
-        let gpu = Self { cache: pipeline_cache(&device, &info), name: info.name, device, queue };
+        let gpu = Self { cache: pipeline_cache(&device, &info), name: info.name, device, queue, sender: Sender::new() };
         Ok((gpu, surface.map(|surface| (surface, adapter))))
+    }
+
+    /// Waits until the last frame is sent.
+    pub fn settle(&self) {
+        self.sender.settle();
+    }
+
+    /// What the card gets to do. Whatever is written belongs to the next commands that are sent, so a frame that is still
+    /// on its way goes first.
+    pub fn queue(&self) -> &wgpu::Queue {
+        self.sender.settle();
+        &self.queue
+    }
+
+    /// Sends a frame, and then does `after`, without waiting for it. Much of the work on a frame is only done when it is
+    /// sent, and the game can go on with the next one meanwhile.
+    pub fn send(&self, encoder: wgpu::CommandEncoder, after: impl FnOnce(&wgpu::Queue) + Send + 'static) {
+        let (device, queue) = (self.device.clone(), self.queue.clone());
+        self.sender.start(Box::new(move || {
+            queue.submit([encoder.finish()]);
+            after(&queue);
+            // Says what the card has done since then, and it only fails if the card is gone.
+            let _ = device.poll(wgpu::PollType::Poll);
+        }));
+    }
+
+    /// Milliseconds that it took to send the last frame.
+    pub fn sending(&self) -> f32 {
+        self.sender.settle();
+        f32::from_bits(self.sender.took.load(Ordering::Relaxed))
     }
 
     /// Compiled pipelines are kept between runs, so the second start is quick.
@@ -101,6 +138,7 @@ impl Gpu {
     }
 
     pub fn wait(&self) {
+        self.sender.settle();
         self.device.poll(wgpu::PollType::wait_indefinitely()).expect("the graphics card stopped");
     }
 
@@ -130,13 +168,13 @@ impl Gpu {
 
     pub fn write<T: NoUninit>(&self, buffer: &wgpu::Buffer, data: &[T]) {
         if !data.is_empty() {
-            self.queue.write_buffer(buffer, 0, bytemuck::cast_slice(data));
+            self.queue().write_buffer(buffer, 0, bytemuck::cast_slice(data));
         }
     }
 
     /// Writes from so many bytes on.
     pub fn write_at<T: NoUninit>(&self, buffer: &wgpu::Buffer, start: u64, data: &[T]) {
-        self.queue.write_buffer(buffer, start, bytemuck::cast_slice(data));
+        self.queue().write_buffer(buffer, start, bytemuck::cast_slice(data));
     }
 
     pub fn texture(&self, label: &str, size: [u32; 2], format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> Texture {
@@ -198,7 +236,7 @@ impl Gpu {
         let format = texture.format();
         let block = format.block_copy_size(None).expect("a plain format");
         let (wide, high) = format.block_dimensions();
-        self.queue.write_texture(
+        self.queue().write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: mip,
@@ -218,7 +256,7 @@ impl Gpu {
     /// Fills a part of a layer of a texture without mips, from a corner on.
     pub fn upload_part(&self, texture: &wgpu::Texture, layer: u32, [x, y]: [u32; 2], [width, height]: [u32; 2], bytes: &[u8]) {
         let pixel = texture.format().block_copy_size(None).expect("a plain format");
-        self.queue.write_texture(
+        self.queue().write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
@@ -259,11 +297,59 @@ impl Gpu {
         });
         let mut encoder = self.encoder("read back");
         encoder.copy_buffer_to_buffer(buffer, 0, &copy, 0, size.next_multiple_of(4));
-        self.queue.submit([encoder.finish()]);
+        self.queue().submit([encoder.finish()]);
         copy.slice(..).map_async(wgpu::MapMode::Read, |_| ());
         self.wait();
         let bytes = copy.slice(..).get_mapped_range().expect("mapped");
         bytemuck::pod_collect_to_vec(&bytes[..size as usize])
+    }
+}
+
+/// Sends frames on a thread of its own, one at a time.
+struct Sender {
+    jobs: mpsc::Sender<Box<dyn FnOnce() + Send>>,
+    done: Mutex<mpsc::Receiver<()>>,
+    /// Whether nobody has waited for the last one yet.
+    busy: AtomicBool,
+    /// Milliseconds of the last one, as bits.
+    took: Arc<AtomicU32>,
+}
+
+impl Sender {
+    fn new() -> Self {
+        let (jobs, all) = mpsc::channel::<Box<dyn FnOnce() + Send>>();
+        let (tell, done) = mpsc::channel();
+        let took = Arc::new(AtomicU32::new(0));
+        let time = took.clone();
+        let work = move || {
+            for job in all {
+                let start = Instant::now();
+                job();
+                time.store((start.elapsed().as_secs_f32() * 1000.0).to_bits(), Ordering::Relaxed);
+                if tell.send(()).is_err() {
+                    break;
+                }
+            }
+        };
+        std::thread::Builder::new().name("frames".into()).spawn(work).expect("a thread");
+        Self { jobs, done: Mutex::new(done), busy: AtomicBool::new(false), took }
+    }
+
+    fn start(&self, job: Box<dyn FnOnce() + Send>) {
+        self.settle();
+        self.busy.store(true, Ordering::Release);
+        self.jobs.send(job).expect("the thread that sends frames stopped");
+    }
+
+    /// Waits until the last one is done. It costs nothing if there is none.
+    fn settle(&self) {
+        if self.busy.load(Ordering::Acquire) {
+            let done = self.done.lock().expect("nobody stops while waiting");
+            if self.busy.load(Ordering::Acquire) {
+                done.recv().expect("the thread that sends frames stopped");
+                self.busy.store(false, Ordering::Release);
+            }
+        }
     }
 }
 
@@ -324,6 +410,8 @@ pub struct Timers {
     pub times: Vec<(&'static str, f32)>,
     /// The same for the last measured frame alone.
     pub last: Vec<(&'static str, f32)>,
+    /// The scale that this frame was drawn with.
+    pub scale: f32,
     /// How many frames were measured so far.
     pub measured: u32,
     period: f32,
@@ -332,6 +420,7 @@ pub struct Timers {
 struct Waiting {
     buffer: wgpu::Buffer,
     names: Vec<&'static str>,
+    scale: f32,
     ready: Arc<AtomicBool>,
     busy: bool,
 }
@@ -347,6 +436,7 @@ impl Timers {
                 mapped_at_creation: false,
             }),
             names: Vec::new(),
+            scale: 0.0,
             ready: Arc::new(AtomicBool::new(false)),
             busy: false,
         });
@@ -361,8 +451,9 @@ impl Timers {
             names: Vec::new(),
             times: Vec::new(),
             last: Vec::new(),
+            scale: 0.0,
             measured: 0,
-            period: gpu.queue.get_timestamp_period(),
+            period: gpu.queue().get_timestamp_period(),
         }
     }
 
@@ -379,28 +470,32 @@ impl Timers {
         }
     }
 
-    /// Call it before the commands are sent. Returns which buffer to wait for, if one is free.
-    pub fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) -> Option<usize> {
+    /// Call it before the commands are sent, with the scale of the picture. Returns which buffer to wait for, if one is free.
+    pub fn finish(&mut self, encoder: &mut wgpu::CommandEncoder, scale: f32) -> Option<usize> {
         let count = self.names.len() as u32 + 1;
         encoder.resolve_query_set(&self.marks, 0..count, &self.resolved, 0);
         let slot = self.waiting.iter().position(|waiting| !waiting.busy)?;
         let waiting = &mut self.waiting[slot];
         encoder.copy_buffer_to_buffer(&self.resolved, 0, &waiting.buffer, 0, u64::from(count) * 8);
         waiting.names.clone_from(&self.names);
+        waiting.scale = scale;
         waiting.busy = true;
         waiting.ready.store(false, Ordering::Relaxed);
         Some(slot)
     }
 
-    /// Call it after the commands were sent.
-    pub fn collect(&mut self, gpu: &Gpu, sent: Option<usize>) {
-        if let Some(slot) = sent {
-            let ready = self.waiting[slot].ready.clone();
-            self.waiting[slot].buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
-                ready.store(result.is_ok(), Ordering::Release);
-            });
+    /// What to do right after the commands were sent, with what [`Self::finish`] said.
+    pub fn ask(&self, sent: Option<usize>) -> impl FnOnce() + Send + 'static {
+        let asked = sent.map(|slot| (self.waiting[slot].buffer.clone(), self.waiting[slot].ready.clone()));
+        move || {
+            if let Some((buffer, ready)) = asked {
+                buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| ready.store(result.is_ok(), Ordering::Release));
+            }
         }
-        let _ = gpu.device.poll(wgpu::PollType::Poll);
+    }
+
+    /// Takes the times that have arrived.
+    pub fn collect(&mut self) {
         for slot in 0..self.waiting.len() {
             let waiting = &mut self.waiting[slot];
             if !waiting.busy || !waiting.ready.load(Ordering::Acquire) {
@@ -410,6 +505,7 @@ impl Timers {
                 let marks: Vec<u64> = bytemuck::pod_collect_to_vec(&bytes[..(waiting.names.len() + 1) * 8]);
                 let spans = marks.windows(2).map(|pair| pair[1].saturating_sub(pair[0]) as f32 * self.period / 1e6);
                 self.last = waiting.names.iter().copied().zip(spans).collect();
+                self.scale = waiting.scale;
                 self.measured = self.measured.wrapping_add(1);
             }
             waiting.buffer.unmap();

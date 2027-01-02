@@ -3,6 +3,8 @@
 //! This takes the whole world, because whoever joins can already be steered by the next order of the same tick. So nobody
 //! can measure what it touches, and it does as little as it can.
 
+use std::collections::HashMap;
+
 use bevy_ecs::prelude::*;
 use defs::{Diet, Hunting, NewDragon};
 use dragon_core::glam::{DVec3, Quat, Vec3};
@@ -19,14 +21,22 @@ use crate::{Id, Land, Pilot};
 
 pub(crate) fn run(world: &mut World) {
     let orders = std::mem::take(&mut world.resource_mut::<Orders>().sent);
+    let mut all = pilots(world);
     for order in &orders {
-        follow(world, order);
+        follow(world, order, all.get(&order.player).copied());
+        // Only these can change who is there.
+        if matches!(order.command, Command::Join | Command::Leave | Command::Duel(_)) {
+            all = pilots(world);
+        }
     }
 }
 
-fn follow(world: &mut World, order: &Order) {
-    let mut pilots = world.query::<(Entity, &Pilot)>();
-    let own = pilots.iter(world).find(|(_, pilot)| pilot.0 == order.player).map(|(entity, _)| entity);
+/// The dragon of each player.
+fn pilots(world: &mut World) -> HashMap<PlayerId, Entity> {
+    world.query::<(Entity, &Pilot)>().iter(world).map(|(entity, pilot)| (pilot.0, entity)).collect()
+}
+
+fn follow(world: &mut World, order: &Order, own: Option<Entity>) {
     match (&order.command, own) {
         (Command::Join, None) => join(world, order.player),
         (Command::Leave, Some(own)) => {

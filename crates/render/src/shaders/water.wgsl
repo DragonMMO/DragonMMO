@@ -1,8 +1,10 @@
 //use sky
 //use shadows
+//use cloud_shadow
 //use air
 //use lamps
 //use rings
+//use under
 // Sea, lake and rivers, drawn over the finished light of everything solid.
 
 @group(1) @binding(0) var behind: texture_2d<f32>;
@@ -20,10 +22,11 @@
 
 // The layer of the ground textures with foam.
 const T_FOAM = 13;
+// What a lake scatters on each metre, next to `SCATTERED` of the sea: less blue, because more lives in it.
+const LAKE: vec3f = vec3f(0.0011, 0.0031, 0.0043);
 const METRES = array<f32, 3>(211.0, 37.0, 6.7);
-// What clear water takes and scatters per metre.
-const TAKEN: vec3f = vec3f(0.36, 0.072, 0.050);
-const SCATTERED: vec3f = vec3f(0.0022, 0.0088, 0.0160);
+// How steep the waves are that are too small for the last square, as a mean square.
+const SMALLEST: f32 = 0.004;
 
 struct Seen {
     @builtin(position) clip: vec4f,
@@ -32,10 +35,12 @@ struct Seen {
     @location(1) rest: vec2f,
     // Metres per second to the east and south.
     @location(2) flow: vec2f,
-    // How much of the waves is left, white water, and 1 for the sea.
+    // How much of the waves is left, metres that a stream falls per metre, and 1 for the sea.
     @location(3) kind: vec3f,
     // Where it is across falling water, seconds on the way, metres fallen, and how much of it falls.
     @location(4) sheet: vec4f,
+    // Metres from the middle of a stream, and from its spring, and how much of the water belongs to the lake.
+    @location(5) run: vec3f,
 }
 
 struct Square {
@@ -130,21 +135,61 @@ fn sea(@builtin(vertex_index) i: u32, square: Square) -> Seen {
     seen.flow = vec2f(0.0);
     seen.kind = vec3f(much, 0.0, 1.0);
     seen.sheet = vec4f(0.0);
+    seen.run = vec3f(0.0);
     return seen;
 }
 
 fn square_of(x: f32) -> f32 { return x * x; }
 
 @vertex
-fn fresh(@location(0) p: vec3f, @location(1) flow: vec2f, @location(2) white: f32, @location(3) sheet: vec4f) -> Seen {
+fn fresh(@location(0) p: vec3f, @location(1) flow: vec2f, @location(2) run: vec4f, @location(3) sheet: vec4f) -> Seen {
     var seen: Seen;
     seen.away = from_eye(p);
     seen.clip = g.clip * vec4f(seen.away, 1.0);
     seen.rest = p.xz;
     seen.flow = flow;
-    seen.kind = vec3f(0.13, white, 0.0);
+    seen.kind = vec3f(0.13, run.x, 0.0);
     seen.sheet = sheet;
+    seen.run = run.yzw;
     return seen;
+}
+
+/// Steps in the bed of a stream, `size` metres one after the other. They go across it, but never straight. Gives how much
+/// foam there is, and how steep the water is next to the whole stream: it slides over each edge, and lies calm behind it.
+fn steps(at: vec2f, size: f32, foot: f32) -> vec2f {
+    let p = at / size;
+    let bend = (value_noise(vec2f(p.x * 1.2, p.y * 0.45) + size * 11.0) - 0.5) * 1.5 + (value_noise(p * 3.1 + 5.0) - 0.5) * 0.3;
+    let place = p.y + bend;
+    let luck = random3(vec3u(bitcast<u32>(i32(floor(place))), u32(size * 10.0), 3u));
+    let after = fract(place);
+    let long = 0.30 + 0.60 * luck.x;
+    let foam = smoothstep(0.0, max(0.07, 1.5 * foot / size), after) * smoothstep(long, 0.3 * long, after) * (0.5 + 0.5 * luck.y);
+    let steep = 0.45 + 1.9 * (smoothstep(0.80, 1.0, after) + smoothstep(0.14, 0.0, after));
+    return mix(vec2f(foam, steep), vec2f(0.33, 1.0), smoothstep(0.15, 0.5, foot / size));
+}
+
+/// Strands that run along with the water, from 0 to 1.
+fn strands_at(across: f32, t: f32, foot: f32) -> f32 {
+    return value_noise(vec2f(across * 1.3 + 40.0, t * 0.8)) * 0.40
+        + mix(value_noise(vec2f(across * 3.7 + 90.0, t * 1.7)), 0.5, smoothstep(0.10, 0.35, foot)) * 0.35
+        + mix(value_noise(vec2f(across * 9.0 + 20.0, t * 3.5)), 0.5, smoothstep(0.04, 0.14, foot)) * 0.25;
+}
+
+struct Brook {
+    // The share that is white.
+    white: f32,
+    // How steep the surface is right here.
+    fall: f32,
+}
+
+/// Water that runs down over stones: foam below each step, clear water before the next one.
+fn brook(at: vec2f, fall: f32, foot: f32) -> Brook {
+    let brisk = smoothstep(0.03, 0.22, fall);
+    if brisk <= 0.0 { return Brook(0.0, fall); }
+    let large = steps(at, 3.7, foot);
+    let small = steps(at + 7.0, 1.45, foot);
+    let foam = max(large.x, small.x * 0.8);
+    return Brook(saturate(brisk * (0.05 + 0.80 * foam) + 0.30 * smoothstep(0.3, 1.2, fall)), fall * mix(large.y, small.y, 0.35));
 }
 
 struct Written {
@@ -241,6 +286,10 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     // How much more light gets through a wave, because it bundles that.
     var lens = 0.0;
     var beach = Surf(0.0, vec2f(0.0), 0.0, vec2f(0.0), 1.0);
+    let foot = max(length(dx), length(dy));
+    let down = seen.flow / max(length(seen.flow), 1e-3);
+    var stream = Brook(0.0, 0.0);
+    let lake = seen.run.z;
     if is_sea {
         // Gusts roughen the sea in patches, which show from high up.
         let gusts = noises(seen.rest - g.wind * g.time * 0.8, 1700.0, max(length(dx), length(dy)));
@@ -252,12 +301,28 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             rough += max(s.z - dot(s.xy, s.xy), 0.0) * square(strength[i]);
             folded = min(folded, 1.0 + (s.a - 1.0) * strength[i]);
         }
+        // Ripples that the wind makes on top of them: the smallest square once more, smaller and turned.
+        let p = vec2f(seen.rest.x * 0.829 - seen.rest.y * 0.559, seen.rest.x * 0.559 + seen.rest.y * 0.829) / 1.83;
+        let px = vec2f(dx.x * 0.829 - dx.y * 0.559, dx.x * 0.559 + dx.y * 0.829) / 1.83;
+        let py = vec2f(dy.x * 0.829 - dy.y * 0.559, dy.x * 0.559 + dy.y * 0.829) / 1.83;
+        let s = textureSampleGrad(slope, fine_repeat, p, 2, px, py);
+        let much = strength[2] * 0.62;
+        tilt += vec2f(s.x * 0.829 + s.y * 0.559, s.y * 0.829 - s.x * 0.559) * much;
+        rough += max(s.z - dot(s.xy, s.xy), 0.0) * square(much) + SMALLEST * (0.5 + wild);
         if far < 6000.0 { beach = surf(seen.rest); }
-        tilt += beach.tilt;
+        // From behind nobody sees the front of a wave. Where the surface would turn away, it only leans as far as the eye can
+        // see, or it would be a bright line that mirrors the sky.
+        let leans = dot(beach.tilt, -way.xz);
+        let room = 0.55 * max(-way.y, 0.0) - dot(tilt, -way.xz);
+        tilt += beach.tilt * select(1.0, saturate(room / max(leans, 1e-4)), leans > 0.0);
     } else {
         // Ripples ride on the current. Two copies take turns, so they never stretch.
         let pace = length(seen.flow);
-        let lively = 0.10 + min(pace * 0.16, 0.5) + seen.kind.y * 0.6;
+        var lively = 0.10 + min(pace * 0.16, 0.5) + smoothstep(0.07, 0.40, seen.kind.y) * 0.6;
+        // Gusts roughen a lake in patches that drift over it, and between them it is a mirror.
+        let gusts = noises(seen.rest - g.wind * g.time * 0.5, 230.0, foot);
+        let blown = smoothstep(0.42, 0.68, gusts.r * 0.6 + noises(seen.rest - g.wind * g.time * 0.7, 61.0, foot).b * 0.4);
+        lively *= mix(1.0, mix(0.55, 2.8, blown), lake);
         for (var i = 0; i < 2; i++) {
             let age = fract(g.time * 0.35 + f32(i) * 0.5);
             let p = seen.rest - seen.flow * (age - 0.5) / 0.35 + f32(i) * 3.1;
@@ -267,12 +332,16 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             tilt += s.xy * much;
             rough += max(s.z - dot(s.xy, s.xy), 0.0) * much * much;
         }
-        let ring = ringed(seen.rest, max(length(dx), length(dy)));
+        let ring = ringed(seen.rest, foot);
         tilt += ring.xy;
         lens = ring.z;
+        stream = brook(seen.run.xy, seen.kind.y, foot);
     }
+    let waves = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
+    tilt -= down * min(stream.fall, 1.5);
     var n = normalize(vec3f(-tilt.x, 1.0, -tilt.y));
-    let above = front || !is_sea;
+    // Rivers fall and turn, so their sides say nothing. What counts is where the eye is.
+    let above = select(g.under <= 0.0, front, is_sea);
     if !above { n = -n; }
     // A wave that faces away from the eye can't be seen.
     let facing = dot(n, -way);
@@ -282,7 +351,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     // What is under the surface, bent by the waves.
     let straight = textureLoad(depth_map, vec2u(seen.clip.xy), 0);
     let gap = g.near / max(straight, 1e-7) - seen.clip.w;
-    let bent = clamp(screen + n.xz * vec2f(1.0, -1.0) * 0.32 * saturate(gap * 0.4) / (1.0 + far * 0.08) * vec2f(g.size.y / g.size.x, 1.0), vec2f(0.001), vec2f(0.999));
+    let bent = clamp(screen + waves.xz * vec2f(1.0, -1.0) * 0.32 * saturate(gap * 0.4) / (1.0 + far * 0.08) * vec2f(g.size.y / g.size.x, 1.0), vec2f(0.001), vec2f(0.999));
     var uv = bent;
     var depth = textureLoad(depth_map, vec2u(bent * g.size), 0);
     if g.near / max(depth, 1e-7) < seen.clip.w {
@@ -299,16 +368,20 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     let glow = mix(sun, g.light, 0.22) * max(g.to_light.y, 0.0) + up;
     var result: vec3f;
     if above {
-        // Rivers carry silt.
-        let murky = select(vec3f(0.55, 0.50, 0.62), vec3f(0.0), is_sea);
-        let lost = TAKEN + SCATTERED * 2.0 + murky * 0.35;
+        // Rivers carry silt, and it sinks in a lake.
+        let murky = select(vec3f(0.55, 0.50, 0.62) * (1.0 - 0.50 * lake), vec3f(0.0), is_sea);
+        let coast = select(0.0, exp(-deep(world.xz) / 16.0), is_sea && far < 12000.0);
+        let sent = mix(SCATTERED, LAKE, lake) + COASTAL * coast;
+        let lost = TAKEN + sent * 2.0 + murky * 0.35;
         // Light has to get down there first.
         let height = max(seen.away.y - under.y, 0.0);
         let left = exp(-lost * (thick + min(height, 200.0) * 0.8));
-        let scattered = SCATTERED * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * 0.022;
+        let scattered = sent * mix(vec3f(0.80, 0.86, 0.96), vec3f(1.3, 1.16, 1.05), wild) + murky * mix(0.022, 0.012, lake);
         // Crests glow when the sun stands behind them.
         let crest = 1.0 + 2.5 * pow(saturate(dot(way, g.to_light)), 4.0) * saturate(world.y * 0.6 + 0.2) * f32(is_sea);
         let body = glow * scattered / lost * 0.36 * crest * (1.0 - exp(-lost * thick * 1.8));
+        // Where little water runs fast over stones, one sees how dark they are when they are wet.
+        below *= mix(1.0, 0.42, smoothstep(0.06, 0.40, stream.fall));
         below = (below * left + body) * (1.0 + clamp(1.7 * lens, -0.5, 0.9));
         let mirror = 0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 6.0 * sqrt(rough));
         var r = reflect(way, n);
@@ -324,7 +397,10 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             shown = mix(shown, near.rgb, near.a);
         }
         result = mix(below, shown, mirror);
-        result += sun * min(glint(n, -way, g.to_light, 0.0006 + rough * 0.5), 60.0);
+        // No eye sees how bright the middle of the sun's path is, but where it ends and its colour. So it gets there gently.
+        let path = glint(n, -way, g.to_light, 0.0006 + rough * 0.5);
+        let most = mix(0.3, 5.0, smoothstep(0.05, 0.40, g.to_light.y));
+        result += sun * most * (1.0 - exp(-path / most));
         // Fire over the water: its picture in the waves, and what it lights in the water.
         let fire = glow_on(world, vec3f(0.0, 1.0, 0.0));
         result += fire.all * min(glint(n, -way, fire.way, 0.02 + rough * 0.5), 6.0);
@@ -332,7 +408,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
     } else {
         // From below: a round window to the sky, and a mirror of the deep around it.
         let window = smoothstep(0.60, 0.72, nv);
-        result = mix(glow * SCATTERED / TAKEN * 0.05, below, window * 0.9);
+        result = mix(glow * SCATTERED / (TAKEN + SCATTERED * 2.0) * 0.30, below, window * 0.9);
     }
 
     // White water: on breaking crests, along the shore and where rivers fall. This is the share that
@@ -360,15 +436,31 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
             white = max(white, smoothstep(0.08, 0.75, rock * (0.7 + 0.6 * surge)) * smoothstep(0.30, 0.62, lace.r * 0.6 + lace.b * 0.4 + rock * 0.35) * smoothstep(0.07, 0.17, length(slope)));
         }
     } else {
-        white = seen.kind.y + smoothstep(0.10, 0.0, thick) * 0.25 * smoothstep(1.2, 3.0, length(seen.flow));
+        white = stream.white + smoothstep(0.10, 0.0, thick) * 0.25 * smoothstep(1.2, 3.0, length(seen.flow));
     }
     white *= 1.0 - smoothstep(900.0, 4000.0, far) * 0.5;
     let foam = (sun * max(g.to_light.y, 0.1) + up) / PI * 0.72;
-    if white > 0.004 {
+    if white > 0.004 && !is_sea {
+        // It runs along with the water, and the water never jumps back.
+        let t = seen.sheet.y - g.time;
+        let at = vec2f(seen.run.x, t * 2.2);
+        let ax = dpdx(at);
+        let ay = dpdy(at);
+        let bubbles = textureSampleGrad(ground_color, fine_repeat, at / 4.3, T_FOAM, ax / 4.3, ay / 4.3).a;
+        let field = bubbles * 0.42 + strands_at(seen.run.x, t, foot) * 0.58;
+        let bare = mix(0.74, 0.26, white);
+        let much = smoothstep(bare - 0.10, bare + 0.10, field);
+        let covered = mix(much, white, smoothstep(0.3, 1.2, foot));
+        result = mix(result, foam * vec3f(0.42, 0.74, 0.78), saturate(white * 1.1) * 0.35 * smoothstep(0.1, 1.4, thick));
+        // Each strand has a side to the light.
+        let n = normalize(vec3f(down.x * stream.fall, 1.0, down.y * stream.fall));
+        let lights = (sun * max(dot(n, g.to_light), 0.1) + up) / PI;
+        let thickness = saturate((field - bare) * 2.6 + 0.15);
+        result = mix(result, lights * mix(vec3f(0.24, 0.28, 0.30), vec3f(0.66), thickness), covered);
+    } else if white > 0.004 {
         // Two sizes of the same foam slide over each other, so it never looks printed.
-        let at = seen.rest + beach.drawn - seen.flow * 0.6 * fract(g.time * 0.5);
+        let at = seen.rest + beach.drawn;
         let q = vec2f(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8) + g.time * vec2f(0.11, 0.07);
-        let foot = max(length(dx), length(dy));
         let a = textureSampleGrad(ground_color, fine_repeat, at / 7.0, T_FOAM, dx / 7.0, dy / 7.0).a;
         let b = textureSampleGrad(ground_color, fine_repeat, q / 19.0, T_FOAM, dx / 19.0, dy / 19.0).a;
         let lace = a * 0.62 + b * 0.38;
@@ -401,7 +493,7 @@ fn fragment(seen: Seen, @builtin(front_facing) front: bool) -> Written {
 
     // Thin at the edge, so it doesn't end in a hard line.
     let edge = smoothstep(0.0, select(0.10, 0.02, beach.thin < 0.5), gap) * closed * smoothstep(0.0, 0.004, beach.thin);
-    result = select(through_air(result, screen, far), through_water(result, far), g.under > 0.0);
+    result = select(through_air(result, screen, far), through_water(result, seen.away, grain(seen.clip.xy)), g.under > 0.0);
     // Beyond the last slice of the air there is more of it, up to the horizon. It takes blue first.
     let beyond = max(far - haze_reach(screen), 0.0) * 0.001;
     if beyond > 0.0 && g.under <= 0.0 {

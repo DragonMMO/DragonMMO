@@ -1,18 +1,13 @@
 //use mountains
 // How much of the sun gets to a point. The file that uses this has the maps.
 
+/// Metres in which trees and dragons throw shadows into the air.
+const SHAFTS: f32 = 160.0;
+
 struct Lit {
     // Trees, rocks and land nearby, and mountains.
     direct: f32,
     clouds: f32,
-}
-
-fn cloud_shadow(p: vec3f) -> f32 {
-    // Along the light to the height of the sea, where the map is.
-    let q = p.xz - g.to_light.xz / max(g.to_light.y, 0.08) * p.y;
-    let uv = q / 16000.0 + 0.5;
-    let edge = smoothstep(0.5, 0.42, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
-    return mix(1.0, textureSampleLevel(cloud_shade, smooth_clamp, uv, 0.0).r, edge);
 }
 
 /// `p` is relative to the eye and `n` is the way the surface faces. Leaves shade each other, so in the
@@ -51,7 +46,7 @@ fn sun_on(p: vec3f, n: vec3f, leaf: bool, pixel: vec2f, taps: i32) -> f32 {
         for (var i = 0; i < 5; i++) {
             let r = sqrt((f32(i) + 0.5) / 5.0) * search;
             let a = f32(i) * 2.399963 + turn;
-            let depth = textureSampleLevel(shadow_maps, sharp_clamp, at.xy + vec2f(cos(a), sin(a)) * r, which, 0i);
+            let depth = textureSampleLevel(shadow_maps, sharp_clamp, (at.xy + vec2f(cos(a), sin(a)) * r) * g.shadow_part, which, 0i);
             if depth > at.z {
                 sum += depth;
                 count += 1.0;
@@ -65,7 +60,7 @@ fn sun_on(p: vec3f, n: vec3f, leaf: bool, pixel: vec2f, taps: i32) -> f32 {
     for (var i = 0; i < taps; i++) {
         let r = sqrt((f32(i) + 0.5) / f32(taps)) * wide;
         let a = f32(i) * 2.399963 + turn;
-        open += textureSampleCompareLevel(shadow_maps, compare, at.xy + vec2f(cos(a), sin(a)) * r, which, at.z);
+        open += textureSampleCompareLevel(shadow_maps, compare, (at.xy + vec2f(cos(a), sin(a)) * r) * g.shadow_part, which, at.z);
     }
     return lit * open / f32(taps);
 }

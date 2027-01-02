@@ -22,7 +22,7 @@ use crate::burn::{self, Burning};
 use crate::crowds::{CROWDS, Crowds, ROOM};
 use crate::dust::{self, Dust};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
-use crate::jets::Fire;
+use crate::jets::{Fire, Jets};
 use crate::land::{Land, SQUARE, Square};
 use crate::nature::{CORNER, FACE_SIDE, FACES, Library, MOST_BATCHES, PICTURES};
 use crate::pace::Pace;
@@ -43,6 +43,8 @@ pub(crate) const VIEWS: usize = 5;
 const LISTS: usize = 6;
 const CHANGING: usize = 5;
 const CASCADES: usize = 4;
+/// So many times coarser shadows, steps through fire and steps through clouds get at most, when the card is too slow.
+const MOST_COARSE: f32 = 2.0;
 /// Room for small plants around the camera.
 const PLANTS: u32 = 60_000;
 /// Room for what one view sees. From high above the first island, with 4K, that is nearly half a million.
@@ -180,7 +182,9 @@ struct Globals {
     focus: Vec3,
     burn_time: f32,
     trees: f32,
-    unused: [f32; 3],
+    fire_step: u32,
+    shadow_part: f32,
+    coarse: f32,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -229,6 +233,7 @@ struct Programs {
     pyramid: Compute,
     corners: Compute,
     corners_blur: Compute,
+    shafts: Compute,
     resolve: Compute,
     count: Compute,
     expose: Compute,
@@ -314,6 +319,7 @@ impl Programs {
             pyramid: build.compute("pyramid", "main"),
             corners: build.compute_with("corners", "main", &slices),
             corners_blur: build.compute("corners_blur", "main"),
+            shafts: build.compute("shafts", "main"),
             resolve: build.compute("resolve", "main"),
             count: build.compute("expose", "count"),
             expose: build.compute("expose", "settle"),
@@ -391,15 +397,23 @@ struct Targets {
     gbuffer: [Texture; 3],
     pyramid: Texture,
     pyramid_mips: Vec<wgpu::TextureView>,
-    corners: [Texture; 2],
+    corners: Texture,
+    /// The same without noise, in this frame and in the last one.
+    smooth_corners: [Texture; 2],
+    shafts: Texture,
+    /// What was solid in the last frame, as it was lit. It is the same as `behind`, but for the first frame of a new scale.
+    last_light: Texture,
     light: Texture,
     /// Copies of light and depth for looking through water.
     behind: Texture,
     depth_behind: Texture,
     clouds: [Texture; 2],
     cloud_far: [Texture; 2],
-    /// The light of fire, and how it moves.
+    /// The light of fire, and how it moves. Many flames only take a quarter of it, see `fire_step`.
     fire: [Texture; 2],
+    /// Where fire already hides all that is behind it.
+    fire_shut: Texture,
+    hot_air: Texture,
     history: [Texture; 2],
     glow: Vec<Texture>,
     glow_up: Vec<Texture>,
@@ -421,17 +435,23 @@ impl Targets {
         );
         let attached = |label, format| gpu.texture(label, size, format, U::RENDER_ATTACHMENT);
         let glow = |i: u32| output.map(|x| (x >> (i + 1)).max(1));
+        let behind = gpu.texture("behind", size, HDR, U::COPY_DST);
         Self {
             depth: gpu.texture("depth", size, DEPTH, U::RENDER_ATTACHMENT | U::COPY_SRC),
             depth_behind: gpu.texture("depth behind", size, DEPTH, U::COPY_DST),
-            behind: gpu.texture("behind", size, HDR, U::COPY_DST),
+            last_light: behind.clone(),
+            behind,
             clouds: [0, 1].map(|_| gpu.texture("clouds", half, HDR, U::STORAGE_BINDING)),
             cloud_far: [0, 1].map(|_| gpu.texture("cloud distance", half, wgpu::TextureFormat::R32Float, U::STORAGE_BINDING)),
-            fire: [0, 1].map(|_| gpu.texture("flames", half, HDR, U::STORAGE_BINDING | U::RENDER_ATTACHMENT)),
+            fire: [0, 1].map(|_| gpu.texture("flames", size, HDR, U::RENDER_ATTACHMENT)),
+            fire_shut: attached("shut by flames", DEPTH),
+            hot_air: gpu.texture("hot air", size.map(|x| x.div_ceil(8)), HDR, U::STORAGE_BINDING),
             gbuffer: GBUFFER.map(|format| attached("surface", format)),
             pyramid_mips: (0..mips).map(|mip| pyramid.mip(mip)).collect(),
             pyramid,
-            corners: [0, 1].map(|_| gpu.texture("corners", half, wgpu::TextureFormat::Rg16Float, U::STORAGE_BINDING)),
+            corners: gpu.texture("corners", half, HDR, U::STORAGE_BINDING),
+            smooth_corners: [0, 1].map(|_| gpu.texture("smooth corners", half, HDR, U::STORAGE_BINDING)),
+            shafts: gpu.texture("shafts", half, wgpu::TextureFormat::R16Float, U::STORAGE_BINDING),
             light: gpu.texture("light", size, HDR, U::RENDER_ATTACHMENT | U::STORAGE_BINDING | U::COPY_SRC),
             history: [0, 1].map(|_| gpu.texture("history", output, HDR, U::STORAGE_BINDING)),
             glow: (0..GLOW_STEPS).map(|i| gpu.texture("glow", glow(i), HDR, U::STORAGE_BINDING)).collect(),
@@ -447,20 +467,23 @@ impl Targets {
         Self {
             clouds: copy(&self.clouds),
             cloud_far: copy(&self.cloud_far),
+            smooth_corners: copy(&self.smooth_corners),
             history: copy(&self.history),
+            last_light: self.last_light.clone(),
             glow: self.glow.clone(),
             glow_up: self.glow_up.clone(),
             ..Self::new(gpu, self.output, scale)
         }
     }
 
-    /// Clouds are drawn at half size. After a change of scale the old ones have another size.
-    fn fit_clouds(&mut self, gpu: &Gpu, now: usize) {
+    /// Clouds and dark corners are drawn at half size. After a change of scale the old ones have another size.
+    fn fit_halves(&mut self, gpu: &Gpu, now: usize) {
         let half = self.pyramid.size();
         if self.clouds[now].size() != half {
             let texture = |label, format| gpu.texture(label, half, format, wgpu::TextureUsages::STORAGE_BINDING);
             self.clouds[now] = texture("clouds", HDR);
             self.cloud_far[now] = texture("cloud distance", wgpu::TextureFormat::R32Float);
+            self.smooth_corners[now] = texture("smooth corners", HDR);
         }
     }
 }
@@ -487,6 +510,8 @@ pub struct Renderer {
     pace: Pace,
     /// The scale that detail is chosen for. It follows the one in use.
     detail_scale: f32,
+    /// Pixels along each side of the shadow maps that are in use. The rest is empty.
+    shadow_side: u32,
     /// Milliseconds that the last frame took, if somebody knows them better than the timers. They don't
     /// see how long a frame waits for other programs.
     pub took: Option<f32>,
@@ -518,6 +543,7 @@ pub struct Renderer {
     deer: Animals,
     trout: Animals,
     burning: Burning,
+    jets: Jets,
     bare: Bare,
     /// In the place of the picture of a fire while there is none.
     empty: Texture,
@@ -656,7 +682,7 @@ impl Renderer {
         let trout = Animals::load(&gpu, assets, "trout", &TROUT_OFF)?;
 
         let crowds = Crowds::new(&gpu, island, &library.balls, PLANTS);
-        let burning = Burning::new(&gpu, &scene.nature);
+        let (burning, jets) = (Burning::new(&gpu, &scene.nature), Jets::new(&gpu));
         let crowd_list = gpu.buffer("crowds", CROWDS as u64 * 8, B::STORAGE);
         let lists = LISTS as u64;
         let most = MOST_BATCHES as u64;
@@ -707,10 +733,12 @@ impl Renderer {
         gpu.keep_cache();
         let waits = window.is_none();
         let canvas = waits.then(|| canvas(&gpu, size, screen));
+        let pace = Pace::new(settings.budget, settings.scale);
         Ok(Self {
-            targets: Targets::new(&gpu, size, settings.scale),
-            pace: Pace::new(settings.budget, settings.scale),
+            targets: Targets::new(&gpu, size, pace.scale()),
+            pace,
             detail_scale: settings.scale,
+            shadow_side: settings.shadows,
             took: None,
             timers: Timers::new(&gpu),
             views: gpu.buffer("views", VIEWS as u64 * size_of::<View>() as u64, B::UNIFORM),
@@ -777,7 +805,8 @@ impl Renderer {
             cloud_shade: lut("cloud shade", [512; 2], wgpu::TextureFormat::Rgba8Unorm),
             island: scene.island.clone(),
             burning,
-            bare: Bare::new(&gpu),
+            jets,
+            bare: Bare::new(&gpu, library.portraits.len()),
             empty: gpu.texture("empty", [1; 2], HDR, U::COPY_DST),
             bins: gpu.buffer("bins", 64 * 4, B::STORAGE),
             exposure: gpu.buffer("exposure", 32, B::STORAGE | B::COPY_SRC),
@@ -837,6 +866,11 @@ impl Renderer {
         &self.timers.last
     }
 
+    /// Milliseconds that a thread beside the game needed to send the last frame. Only for measurements, because it waits.
+    pub fn sending(&self) -> f32 {
+        self.gpu.sending()
+    }
+
     /// Drawn pixels per pixel of the screen, along each side. It goes down when the card is too slow.
     pub fn scale(&self) -> f32 {
         self.pace.scale()
@@ -856,8 +890,8 @@ impl Renderer {
             (self.shadow_maps, self.shadow_layers) = shadow_maps(&self.gpu, settings.shadows);
             self.maps = [None; CASCADES];
         }
-        self.targets = Targets::new(&self.gpu, self.targets.output, settings.scale);
         self.pace = Pace::new(settings.budget, settings.scale);
+        self.targets = Targets::new(&self.gpu, self.targets.output, self.pace.scale());
         self.settings = settings;
         let builder = Builder { gpu: &self.gpu, shared: &self.shared_layout, pictures: &self.pictures_layout };
         self.programs = Programs::new(&builder, &self.settings, self.screen);
@@ -883,6 +917,8 @@ impl Renderer {
         if size.contains(&0) || size == self.targets.output {
             return;
         }
+        // No frame may be on its way to the window while that changes.
+        self.gpu.settle();
         if let Some(window) = &mut self.window {
             [window.about.width, window.about.height] = size;
             window.surface.configure(&self.gpu.device, &window.about);
@@ -895,6 +931,7 @@ impl Renderer {
 
     /// Whether to wait for the screen before showing the next picture.
     pub fn wait_for_screen(&mut self, wait: bool) {
+        self.gpu.settle();
         if let Some(window) = &mut self.window {
             window.about.present_mode = if wait { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
             window.surface.configure(&self.gpu.device, &window.about);
@@ -973,7 +1010,7 @@ impl Renderer {
                         texture.texture.size(),
                     );
                 }
-                self.gpu.queue.submit([encoder.finish()]);
+                self.gpu.queue().submit([encoder.finish()]);
                 let [colors, shapes]: [Vec<[u16; 4]>; 2] = [0, 1].map(|i| self.gpu.read(&copies[i], (size[0] * size[1]) as usize));
                 all.extend(colors.iter().zip(&shapes).map(|(color, shape)| {
                     let number = |i: usize| from_half(if i < 4 { color[i] } else { shape[i - 4] });
@@ -1022,6 +1059,15 @@ impl Renderer {
     /// As in [Self::draw], with pictures and plates below the signs and letters.
     pub fn draw_with_tiles(&mut self, frame: &Frame, overlay: &[Tile]) {
         use wgpu::CurrentSurfaceTexture as Current;
+        self.gpu.settle();
+        let measured = self.timers.measured;
+        self.timers.collect();
+        if self.timers.measured != measured {
+            let time = self.took.take().unwrap_or_else(|| self.timers.last.iter().map(|time| time.1).sum());
+            if let Some(scale) = self.pace.feed(time, self.timers.scale) {
+                self.targets = self.targets.at(&self.gpu, scale);
+            }
+        }
         let shown = match &self.window {
             None => None,
             Some(window) => match window.surface.get_current_texture() {
@@ -1041,24 +1087,20 @@ impl Renderer {
         let mut encoder = self.gpu.encoder("frame");
         self.timers.begin(&mut encoder);
         self.record(&mut encoder, frame, &screen, overlay);
-        let sent = self.timers.finish(&mut encoder);
-        self.gpu.queue.submit([encoder.finish()]);
-        let measured = self.timers.measured;
-        self.timers.collect(&self.gpu, sent);
-        if self.timers.measured != measured {
-            let time = self.took.take().unwrap_or_else(|| self.timers.last.iter().map(|time| time.1).sum());
-            if let Some(scale) = self.pace.feed(time) {
-                self.targets = self.targets.at(&self.gpu, scale);
+        let sent = self.timers.finish(&mut encoder, self.pace.scale());
+        let ask = self.timers.ask(sent);
+        self.gpu.send(encoder, move |queue| {
+            ask();
+            if let Some(shown) = shown {
+                queue.present(shown);
             }
-        }
-        if let Some(shown) = shown {
-            self.gpu.queue.present(shown);
-        }
+        });
         self.frame = self.frame.wrapping_add(1);
     }
 
     /// Waits until the card has drawn everything.
     pub fn wait(&self) {
+        self.gpu.settle();
         // It only fails if the card is gone, and then the next frame says so.
         let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
     }
@@ -1082,7 +1124,7 @@ impl Renderer {
             ("sheep", self.sheep.room()),
             ("deer", self.deer.room()),
             ("trout", self.trout.room()),
-            ("breaths", [self.burning.jets.wanted, self.burning.jets.count]),
+            ("breaths", [self.jets.wanted, self.jets.count]),
             ("burning land", pages),
             ("flames, smoke", boxes),
         ]
@@ -1103,7 +1145,7 @@ impl Renderer {
             },
             canvas.texture.size(),
         );
-        self.gpu.queue.submit([encoder.finish()]);
+        self.gpu.queue().submit([encoder.finish()]);
         let bytes: Vec<u8> = self.gpu.read(&copy, (row * height) as usize);
         let rows = bytes.chunks(row as usize).flat_map(|line| &line[..width as usize * 4]);
         ([width, height], rows.copied().collect())
@@ -1128,7 +1170,7 @@ impl Renderer {
             let middle = ((start + end) / 2.0 * (1.0 + wide * wide)).min(end);
             let radius = (middle - end).hypot(end * wide).max((middle - start).hypot(start * wide));
             start = end * 0.92;
-            let texel = 2.0 * radius / self.settings.shadows as f32;
+            let texel = 2.0 * radius / self.shadow_side as f32;
             // Steps of whole texels in the world keep edges still.
             let middle = (ahead * middle).as_dvec3() + camera.eye;
             let snap = |axis: Vec3| {
@@ -1164,7 +1206,7 @@ impl Renderer {
         self.island.tiles.rest();
         let weather = frame.weather;
         let [now, old] = if self.frame.is_multiple_of(2) { [0, 1] } else { [1, 0] };
-        self.targets.fit_clouds(&self.gpu, now);
+        self.targets.fit_halves(&self.gpu, now);
         let size = Vec2::from(self.targets.size.map(|x| x as f32));
         let output = Vec2::from(self.targets.output.map(|x| x as f32));
         let fresh = u32::from(self.last.is_none());
@@ -1196,8 +1238,15 @@ impl Renderer {
 
         // The light.
         let (to_light, light) = sky::light(frame.hour, camera.eye.y as f32, weather.haze);
+        // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
+        let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
+        self.detail_scale = self.pace.scale() + behind * 0.9;
+        // What nobody can see in fewer pixels is also left out of shadows, fire and clouds.
+        let eased = self.detail_scale / self.settings.scale;
+        let shadow_side = shadow_side(self.settings.shadows, eased);
+        let turned = self.map_light.dot(to_light) < 0.99995 || shadow_side != self.shadow_side;
+        self.shadow_side = shadow_side;
         let mut cascades = self.cascades(camera, to_light);
-        let turned = self.map_light.dot(to_light) < 0.99995;
         let mut fresh_maps = [true; CASCADES];
         for (i, cascade) in cascades.iter_mut().enumerate() {
             // The third in every second frame, and the last in every fourth, but never both.
@@ -1213,13 +1262,103 @@ impl Renderer {
         if fresh_maps == [true; CASCADES] || turned {
             self.map_light = to_light;
         }
-        // Detail follows the scale within a few tenths of a second, or a whole wood would change in one frame.
-        let behind = if fresh == 1 { 0.0 } else { self.detail_scale - self.pace.scale() };
-        self.detail_scale = self.pace.scale() + behind * 0.9;
-        self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
+        // Flames are drawn as fine as everything else, until there are so many that it would take too long.
+        let fire_step = self.burning.step(self.settings.fire * size.x * size.y);
+        // What each view sees. Shadows get simpler together with the picture.
+        let share = eased.powi(2);
+        let pixels = focal * self.detail_scale / self.pace.scale();
+        let camera_sides = frustum(&steady, true);
+        let mut views =
+            vec![View { sides: camera_sides, pixels, density: self.settings.detail, smallest: 1.6, pictures: self.settings.pictures }];
+        views.extend(cascades.iter().map(|(clip, texel, _)| View {
+            sides: frustum(clip, false),
+            pixels: 1.0 / texel,
+            density: self.settings.detail * 0.35 * share,
+            smallest: 2.2,
+            pictures: 0.0,
+        }));
+        // Far shadows hardly change, so they are drawn only now and then.
+        for (view, _) in views[1..].iter_mut().zip(&fresh_maps).filter(|(_, fresh)| !**fresh) {
+            view.smallest = f32::MAX;
+        }
+        self.gpu.write(&self.views, &views);
+        let blowing = wind::blowing(weather);
+        // Trees, everything that burns, and the rest need nothing from each other.
+        let trees = || {
+            let near = self.crowds.near(|crowd| {
+                let p = (crowd.middle - camera.eye.as_vec3()).extend(1.0);
+                let far = p.xyz().length() - crowd.radius;
+                let seen = views.iter().enumerate().map(|(i, view)| {
+                    let size = 2.0 * crowd.largest * view.pixels / if i == 0 { far.max(0.5) } else { 1.0 };
+                    let inside = view.sides.iter().all(|side| side.dot(p) > -crowd.radius);
+                    u32::from(size >= view.smallest && inside) << i
+                });
+                seen.sum()
+            });
+            self.gpu.write(&self.crowd_list, &near);
+            near.len() as u32
+        };
+        let others = || {
+            let mut squares = Vec::new();
+            let mut ranges = Vec::new();
+            for (i, view) in views.iter().enumerate() {
+                let start = squares.len();
+                if i > 0 && !fresh_maps[i - 1] {
+                    ranges.push(start as u32..start as u32);
+                    continue;
+                }
+                self.land.select(camera.eye, focus, self.settings.land, &view.sides, i.saturating_sub(1).min(3), &mut squares);
+                squares.truncate(MOST_SQUARES);
+                squares[start..].sort_by_key(|square| square.touches(self.hole_square));
+                ranges.push(start as u32..squares.len() as u32);
+            }
+            let start = squares.len();
+            water::sea(&self.land, camera.eye, focus, self.settings.land * 0.35, &camera_sides, &mut squares);
+            squares.truncate(MOST_SQUARES);
+            let sea = start as u32..squares.len() as u32;
+            self.gpu.write(&self.squares, &squares);
+            // Only patches with the cave have to ask where the hole is.
+            let around_hole = squares[..ranges[0].end as usize].partition_point(|square| !square.touches(self.hole_square));
+            let around_hole = around_hole as u32..ranges[0].end;
+            if self.spectrum_wind != blowing {
+                self.gpu.write(&self.spectrum, &water::spectrum(blowing));
+                self.spectrum_wind = blowing;
+            }
+
+            // Meshes that stand alone. The camera moves, and they don't.
+            let instances: Vec<_> = (self.fixed.iter())
+                .map(|&(at, _)| {
+                    let now = (at - camera.eye).as_vec3().extend(0.0);
+                    Instance { now, before: now }
+                })
+                .collect();
+            self.gpu.write(&self.bodies, &instances);
+            self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
+            let clean = (&HashMap::new(), &HashMap::new());
+            self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
+            self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
+            self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
+            self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
+            let bursts = self.dust.packed(camera.eye, frame.time);
+            if !bursts.is_empty() {
+                self.gpu.write(&self.dusty, &bursts);
+            }
+            let threads = self.trails.packed(camera.eye, frame.time);
+            if !threads.is_empty() {
+                self.gpu.write(&self.threads, &threads);
+            }
+            (ranges, sea, around_hole, bursts.len() as u32, threads.len() as u32)
+        };
+        let fire = || {
+            let keep = || self.burning.keep(&self.gpu, frame, &self.island, &self.crowds);
+            let breathe = || self.jets.show(&self.gpu, frame.fires, (&self.balls, &self.blazes), frame.time, camera.eye.as_vec3(), blowing);
+            let (_, breath) = rayon::join(keep, breathe);
+            self.burning.show(&self.gpu, frame, (&self.jets, breath), &self.island, &views[0]);
+        };
+        let (_, (near, (ranges, sea, around_hole, bursts, threads))) = rayon::join(fire, || rayon::join(trees, others));
+
         // Seconds are counted from a round number, because 32 bits don't last for days.
         let wrapped = |time: f64| (time % 3600.0) as f32;
-        let blowing = wind::blowing(weather);
         self.gpu.write(
             &self.globals,
             &[Globals {
@@ -1254,95 +1393,18 @@ impl Renderer {
                 patch_area: self.land.patch_area,
                 land_blends: self.land.mosaic.blends(chooser),
                 lawn: self.lawn,
-                shadow_size: self.settings.shadows as f32,
+                shadow_size: shadow_side as f32,
                 grass_reach: self.settings.grass,
                 under: self.island.water(camera.eye.x, camera.eye.z).map_or(0.0, |level| (f64::from(level) - camera.eye.y).max(0.0) as f32),
                 ahead: self.pace.scale() / self.detail_scale,
                 focus,
                 burn_time: self.burning.beat(frame.time),
                 trees: self.crowds.reach()[0],
-                unused: [0.0; 3],
+                fire_step,
+                shadow_part: shadow_side as f32 / self.settings.shadows as f32,
+                coarse: (1.0 / eased).clamp(1.0, MOST_COARSE),
             }],
         );
-
-        // What each view sees. Shadows get simpler together with the picture.
-        let share = (self.detail_scale / self.settings.scale).powi(2);
-        let pixels = focal * self.detail_scale / self.pace.scale();
-        let camera_sides = frustum(&steady, true);
-        let mut views =
-            vec![View { sides: camera_sides, pixels, density: self.settings.detail, smallest: 1.6, pictures: self.settings.pictures }];
-        views.extend(cascades.iter().map(|(clip, texel, _)| View {
-            sides: frustum(clip, false),
-            pixels: 1.0 / texel,
-            density: self.settings.detail * 0.35 * share,
-            smallest: 2.2,
-            pictures: 0.0,
-        }));
-        // Far shadows hardly change, so they are drawn only now and then.
-        for (view, _) in views[1..].iter_mut().zip(&fresh_maps).filter(|(_, fresh)| !**fresh) {
-            view.smallest = f32::MAX;
-        }
-        self.gpu.write(&self.views, &views);
-        let near = self.crowds.near(|crowd| {
-            let p = (crowd.middle - camera.eye.as_vec3()).extend(1.0);
-            let far = p.xyz().length() - crowd.radius;
-            let seen = views.iter().enumerate().map(|(i, view)| {
-                let size = 2.0 * crowd.largest * view.pixels / if i == 0 { far.max(0.5) } else { 1.0 };
-                let inside = view.sides.iter().all(|side| side.dot(p) > -crowd.radius);
-                u32::from(size >= view.smallest && inside) << i
-            });
-            seen.sum()
-        });
-        self.gpu.write(&self.crowd_list, &near);
-        let mut squares = Vec::new();
-        let mut ranges = Vec::new();
-        for (i, view) in views.iter().enumerate() {
-            let start = squares.len();
-            if i > 0 && !fresh_maps[i - 1] {
-                ranges.push(start as u32..start as u32);
-                continue;
-            }
-            self.land.select(camera.eye, focus, self.settings.land, &view.sides, i.saturating_sub(1).min(3), &mut squares);
-            squares.truncate(MOST_SQUARES);
-            squares[start..].sort_by_key(|square| square.touches(self.hole_square));
-            ranges.push(start as u32..squares.len() as u32);
-        }
-        let start = squares.len();
-        water::sea(&self.land, camera.eye, focus, self.settings.land * 0.35, &camera_sides, &mut squares);
-        squares.truncate(MOST_SQUARES);
-        let sea = start as u32..squares.len() as u32;
-        self.gpu.write(&self.squares, &squares);
-        // Only patches with the cave have to ask where the hole is.
-        let around_hole = squares[..ranges[0].end as usize].partition_point(|square| !square.touches(self.hole_square));
-        let around_hole = around_hole as u32..ranges[0].end;
-        if self.spectrum_wind != blowing {
-            self.gpu.write(&self.spectrum, &water::spectrum(blowing));
-            self.spectrum_wind = blowing;
-        }
-
-        // Meshes that stand alone. The camera moves, and they don't.
-        let instances: Vec<_> = (self.fixed.iter())
-            .map(|&(at, _)| {
-                let now = (at - camera.eye).as_vec3().extend(0.0);
-                Instance { now, before: now }
-            })
-            .collect();
-        self.gpu.write(&self.bodies, &instances);
-        self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
-        let clean = (&HashMap::new(), &HashMap::new());
-        self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
-        self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
-        self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
-        self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
-        let bursts = self.dust.packed(camera.eye, frame.time);
-        if !bursts.is_empty() {
-            self.gpu.write(&self.dusty, &bursts);
-        }
-        let threads = self.trails.packed(camera.eye, frame.time);
-        if !threads.is_empty() {
-            self.gpu.write(&self.threads, &threads);
-        }
-        self.burning.show(&self.gpu, frame, (&self.balls, &self.blazes), &self.island, &views[0]);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1377,7 +1439,12 @@ impl Renderer {
         self.shaded_from[self.shade_turn] = here;
         self.shade_turn = (self.shade_turn + 1) % SHADE_TURNS;
         steps.run(&programs.view, &[&self.transmittance, &self.scatter, &self.sky], &[], tiles([256, 128]));
-        steps.run(&programs.air, &[&self.transmittance, &self.scatter, &self.shade, &self.air], &[], tiles([AIR[0], AIR[1]]));
+        steps.run(
+            &programs.air,
+            &[&self.transmittance, &self.scatter, &self.shade, &self.cloud_shade, &self.air],
+            &[],
+            tiles([AIR[0], AIR[1]]),
+        );
         steps.run(&programs.ambient, &[&self.sky, &self.ambient], &[], [1, 1, 1]);
         // Clouds drift slowly, so their map and their shadows take turns.
         let turn = self.shade_turn % 4;
@@ -1389,7 +1456,8 @@ impl Renderer {
         }
         self.timers.mark(steps.encoder(), "sky");
         self.burning.burn(steps, &programs.burn);
-        if self.burning.has_trees() {
+        self.bare.want(self.burning.fresh().filter_map(|[kind, luck]| self.library.portrait(kind, luck)));
+        if self.bare.waits() {
             let lists: [&dyn Bound; 2] = [&self.crowds.objects, &self.visible];
             self.bare.take(gpu, steps.encoder(), &programs.bare, &self.library, [&self.shared, &self.pictures], lists);
         }
@@ -1478,7 +1546,7 @@ impl Renderer {
         let pictures = library.batch_count as u32;
         let [large, small] = self.crowds.reach().map(f32::to_bits);
         let range = [0, 0, SEEN, pictures, large, small];
-        steps.run(&programs.find, &bound, bytemuck::bytes_of(&range), [near.len() as u32, 1, 1]);
+        steps.run(&programs.find, &bound, bytemuck::bytes_of(&range), [near, 1, 1]);
         // The number of plants is only known to the card.
         steps.run_counted(&programs.find, &bound, bytemuck::bytes_of(&[ROOM, 1, SEEN, pictures, large, small]), (&self.strewn, 0));
         steps.run(&programs.order, &bound, bytemuck::bytes_of(&range), [LISTS as u32, 1, 1]);
@@ -1545,6 +1613,8 @@ impl Renderer {
         // Shadows.
         for i in (0..CASCADES).filter(|&i| fresh_maps[i]) {
             let mut pass = begin(steps.encoder(), "shadows", &[], Some((&self.shadow_layers[i], clear)));
+            pass.set_viewport(0.0, 0.0, shadow_side as f32, shadow_side as f32, 0.0, 1.0);
+            pass.set_scissor_rect(0, 0, shadow_side, shadow_side);
             draw_land(&mut pass, &programs.land_shadow, ranges[i + 1].clone(), Some(i as u32));
             draw_nature(&mut pass, &programs.nature_shadow, i + 1);
             draw_far(&mut pass, &programs.far_trees_shadow, i + 1);
@@ -1594,8 +1664,12 @@ impl Renderer {
             let size = half.map(|x| (x >> i).max(1));
             steps.run(&programs.pyramid, &[&targets.pyramid_mips[i - 1], &targets.pyramid_mips[i]], &[], tiles(size));
         }
-        steps.run(&programs.corners, &[&targets.pyramid, &targets.gbuffer[1], &targets.corners[0]], &[], tiles(half));
-        steps.run(&programs.corners_blur, &[&targets.corners[0], &targets.corners[1]], &[], tiles(half));
+        let bound: [&dyn Bound; 4] = [&targets.pyramid, &targets.gbuffer[1], &targets.corners, &targets.last_light];
+        steps.run(&programs.corners, &bound, bytemuck::bytes_of(&fresh), tiles(half));
+        let [smooth, was] = [now, old].map(|i| &targets.smooth_corners[i]);
+        let bound: [&dyn Bound; 4] = [&targets.corners, &targets.pyramid, was, smooth];
+        steps.run(&programs.corners_blur, &bound, bytemuck::bytes_of(&fresh), tiles(half));
+        steps.run(&programs.shafts, &[&targets.pyramid, &self.shadow_maps, &self.shade, &targets.shafts], &[], tiles(half));
         self.timers.mark(steps.encoder(), "corners");
 
         // Light.
@@ -1607,11 +1681,11 @@ impl Renderer {
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
         };
-        let bound: [&dyn Bound; 11] = [
+        let bound: [&dyn Bound; 14] = [
             &targets.depth,
             &targets.gbuffer[0],
             &targets.gbuffer[1],
-            &targets.corners[1],
+            smooth,
             &self.shadow_maps,
             &self.shade,
             &self.cloud_shade,
@@ -1619,6 +1693,9 @@ impl Renderer {
             &self.air,
             &self.ambient,
             &self.burning.lamps,
+            &self.exposure,
+            &targets.pyramid,
+            &targets.shafts,
         ];
         fill(steps.encoder(), &programs.lighting, &bound, &targets.light.view);
         self.timers.mark(steps.encoder(), "lighting");
@@ -1669,21 +1746,21 @@ impl Renderer {
             pass.set_pipeline(&programs.mist.pipeline);
             pass.set_vertex_buffer(0, self.spray.slice(..));
             pass.draw(0..6, 0..self.spray_count);
-            if !bursts.is_empty() {
+            if bursts > 0 {
                 let bound: [&dyn Bound; 7] =
                     [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient, &self.dusty];
                 let group = crate::shader::group(gpu, &programs.dust.layout, &bound);
                 pass.set_bind_group(1, &group, &[]);
                 pass.set_pipeline(&programs.dust.pipeline);
-                pass.draw(0..6, 0..dust::EACH * bursts.len() as u32);
+                pass.draw(0..6, 0..dust::EACH * bursts);
             }
-            if threads.len() > 1 {
+            if threads > 1 {
                 let bound: [&dyn Bound; 7] =
                     [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient, &self.threads];
                 let group = crate::shader::group(gpu, &programs.trails.layout, &bound);
                 pass.set_bind_group(1, &group, &[]);
                 pass.set_pipeline(&programs.trails.pipeline);
-                pass.draw(0..6, 0..threads.len() as u32 - 1);
+                pass.draw(0..6, 0..threads - 1);
             }
         }
         self.timers.mark(steps.encoder(), "water");
@@ -1715,17 +1792,34 @@ impl Renderer {
         // Fire, and what it set on fire.
         let burns = self.burning.burns();
         if burns {
-            let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-            let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&programs.burn);
-            let bound: [&dyn Bound; 8] = [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
+            let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&self.jets, &programs.burn);
+            let bound: [&dyn Bound; 9] =
+                [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets, &self.burning.lamps];
             // Both programs need the same.
             let group = group(gpu, &flames.layout, &bound);
-            let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
-            pass.set_bind_group(0, shared, &[]);
-            pass.set_bind_group(1, &group, &[]);
-            for (ball, boxes) in self.burning.runs() {
-                pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
-                pass.draw(0..36, boxes.clone());
+            let [x, y] = targets.size.map(|x| x.div_ceil(fire_step) as f32);
+            let shut = &programs.burn.shut;
+            let covered = crate::shader::group(gpu, &shut.layout, &[&targets.fire[0]]);
+            let depth = |load| Some((&targets.fire_shut.view, Some(wgpu::Operations { load, store: wgpu::StoreOp::Store })));
+            let mut load = (wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), depth(wgpu::LoadOp::Clear(0.0)));
+            for (i, part) in self.burning.parts().iter().enumerate() {
+                if i > 0 {
+                    let mut pass = begin_with(steps.encoder(), "shut", &[], wgpu::LoadOp::Load, depth(wgpu::LoadOp::Load));
+                    pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
+                    pass.set_pipeline(&shut.pipeline);
+                    pass.set_bind_group(0, shared, &[]);
+                    pass.set_bind_group(1, &covered, &[]);
+                    pass.draw(0..3, 0..1);
+                }
+                let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load.0, load.1);
+                load = (wgpu::LoadOp::Load, depth(wgpu::LoadOp::Load));
+                pass.set_viewport(0.0, 0.0, x, y, 0.0, 1.0);
+                pass.set_bind_group(0, shared, &[]);
+                pass.set_bind_group(1, &group, &[]);
+                for (ball, boxes) in part {
+                    pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
+                    pass.draw(0..36, boxes.clone());
+                }
             }
         }
         if burns {
@@ -1746,12 +1840,15 @@ impl Renderer {
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
             pass.draw(0..3, 0..1);
-            let (program, [boxes, map, places, jets], [corners, count]) = self.burning.sparks(&programs.burn);
+            let (program, [boxes, map, places, jets], [corners, count]) = self.burning.sparks(&self.jets, &programs.burn);
             let group = crate::shader::group(gpu, &program.layout, &[boxes, map, places, &targets.depth, jets]);
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(1, &group, &[]);
             pass.set_immediates(0, bytemuck::bytes_of(&self.burning.sparkling()));
             pass.draw(0..corners, 0..count);
+        }
+        if burns {
+            steps.run(&programs.burn.hot_air, &[&targets.fire[1], &targets.hot_air], &[], tiles(targets.hot_air.size()));
         }
         self.timers.mark(steps.encoder(), "flames");
 
@@ -1759,7 +1856,9 @@ impl Renderer {
         let flames = if burns { &targets.fire[1] } else { &self.empty };
         let bound: [&dyn Bound; 6] =
             [&targets.light, &targets.gbuffer[2], &targets.depth, &targets.history[old], &targets.history[now], flames];
-        steps.run(&programs.resolve, &bound, bytemuck::bytes_of(&fresh), tiles(targets.output));
+        // By day, the sun outshines what flickers.
+        let flickers = if burns { 1.0 - crate::jets::smoothstep(-0.12, 0.10, sun(frame.hour).y) } else { 0.0 };
+        steps.run(&programs.resolve, &bound, bytemuck::cast_slice(&[fresh, flickers.to_bits()]), tiles(targets.output));
         self.timers.mark(steps.encoder(), "anti-aliasing");
 
         // Glow and exposure.
@@ -1781,7 +1880,8 @@ impl Renderer {
         let bound: [&dyn Bound; 4] = [small, &self.bins, &self.exposure, &self.burning.lamps];
         steps.run(&programs.count, &bound, bytemuck::bytes_of(&fresh), tiles(small.size()));
         steps.run(&programs.expose, &bound, bytemuck::bytes_of(&fresh), [1, 1, 1]);
-        fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure], screen);
+        let hot_air = if burns { &targets.hot_air } else { &self.empty };
+        fill(steps.encoder(), &programs.show, &[whole, &targets.glow_up[0], &self.exposure, hot_air, &targets.depth], screen);
 
         let letters = self.letters.lay_out(gpu, overlay, frame.signs, frame.text);
         let count = letters.len().min(8192);
@@ -1797,11 +1897,13 @@ impl Renderer {
         }
         self.timers.mark(steps.encoder(), "glow, display");
         self.last = Some(Last { steady, eye: camera.eye, time: frame.time });
+        self.targets.last_light = self.targets.behind.clone();
     }
 }
 
 impl Drop for Renderer {
     fn drop(&mut self) {
+        self.gpu.settle();
         self.gpu.keep_cache();
     }
 }
@@ -1849,6 +1951,13 @@ fn frustum(clip: &Mat4, camera: bool) -> [Vec4; 5] {
 
 fn canvas(gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat) -> Texture {
     gpu.texture("picture", size, format, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC)
+}
+
+/// Pixels along each side of the shadow maps for a picture with fewer pixels than the settings want. `eased` is how many
+/// there are along each side, next to that. Half of a map takes half the time. In steps, because all maps change with it.
+fn shadow_side(most: u32, eased: f32) -> u32 {
+    const STEP: u32 = 256;
+    (((most as f32 * eased.max(1.0 / MOST_COARSE)) as u32).next_multiple_of(STEP)).min(most)
 }
 
 fn shadow_maps(gpu: &Gpu, side: u32) -> (Texture, Vec<wgpu::TextureView>) {
@@ -2008,6 +2117,19 @@ fn pictures_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, library: &Library) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadow_maps_follow_the_picture() {
+        for most in [1024, 1536, 2048] {
+            assert_eq!(shadow_side(most, 1.0), most);
+            // A moment after a change, detail may still be ahead of the scale.
+            assert_eq!(shadow_side(most, 1.3), most);
+            assert_eq!(shadow_side(most, 0.5), most / 2);
+            assert_eq!(shadow_side(most, 0.1), most / 2);
+            let sides: Vec<_> = (0..=50).map(|i| shadow_side(most, 0.5 + i as f32 / 100.0)).collect();
+            assert!(sides.is_sorted() && sides.iter().all(|side| side % 256 == 0), "{sides:?}");
+        }
+    }
 
     /// Needs a graphics card. Without one there is nothing to check.
     #[test]

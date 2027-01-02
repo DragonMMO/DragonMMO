@@ -1,4 +1,5 @@
 //use shadows
+//use cloud_shadow
 //use air
 // Spray of waterfalls: soft pictures that drift with the wind, with a rainbow away from the sun.
 
@@ -45,6 +46,8 @@ fn vertex(@builtin(vertex_index) i: u32, @location(0) p: vec3f, @location(1) siz
 
 @fragment
 fn fragment(seen: Seen) -> @location(0) vec4f {
+    // Here it would lie in front of the water.
+    if g.under > 0.0 { discard; }
     let round = 1.0 - dot(seen.spot, seen.spot);
     if round <= 0.0 { discard; }
     let far = length(seen.away);

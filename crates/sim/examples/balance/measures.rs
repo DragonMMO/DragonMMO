@@ -13,7 +13,6 @@ use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::combat::Bite;
 use protocol::sheep::Kind;
 use protocol::{Command, Sheep, Snapshot, Steer};
-use rayon::ThreadPoolBuilder;
 use world::burns::SQUARE;
 
 use crate::play::{Play, World};
@@ -107,15 +106,13 @@ fn in_turn<T>(play: impl FnOnce() -> T) -> T {
     play()
 }
 
-/// Does something for each number, all at once. Each try has a pool of its own with one thread: a simulation also uses rayon,
-/// and in a shared pool it would wait for other tries that its threads took up in the meantime.
+/// Does something for each number, all at once.
 fn all_at_once<T: Send>(count: usize, play: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let next = AtomicUsize::new(0);
     let threads = std::thread::available_parallelism().map_or(1, usize::from).min(count);
     let work = || {
-        let pool = ThreadPoolBuilder::new().num_threads(1).build().expect("one more thread");
         let mine = || std::iter::repeat_with(|| next.fetch_add(1, Ordering::Relaxed)).take_while(|i| *i < count);
-        mine().map(|i| (i, in_turn(|| pool.install(|| play(i))))).collect::<Vec<_>>()
+        mine().map(|i| (i, in_turn(|| play(i)))).collect::<Vec<_>>()
     };
     let mut done: Vec<(usize, T)> = std::thread::scope(|scope| {
         let threads: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();

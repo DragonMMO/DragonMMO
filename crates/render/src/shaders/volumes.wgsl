@@ -2,7 +2,8 @@
 //use air
 //use boxes
 //use jets
-// Boxes with something inside that the card looks through, at half the size of the picture: flames, smoke, breath and
+//use lamps
+// Boxes with something inside that the card looks through, at half the size of the picture if there are many: flames, smoke, breath and
 // balls of fire. Here is what all of them need: the sides of the boxes, and the part of a ray that is worth a look.
 
 @group(1) @binding(0) var<storage, read> boxes: array<Box>;
@@ -13,10 +14,67 @@
 @group(1) @binding(5) var<storage, read> ambient: array<vec4f, 9>;
 @group(1) @binding(6) var<storage, read> exposure: vec4f;
 @group(1) @binding(7) var<storage, read> jets: array<End>;
+@group(1) @binding(8) var<storage, read> lamps: array<vec4f, 34>;
 
 struct Seen {
     @builtin(position) clip: vec4f,
     @location(0) @interpolate(flat) which: u32,
+    // Light of all fire around it, from all sides.
+    @location(1) @interpolate(flat) around: vec3f,
+}
+
+/// Metres from the middle of a column of smoke to where nothing is left of it, so far above its foot. See `in_smoke`.
+fn column_wide(box: Box, up: f32) -> f32 { return (box.b.y + up * 0.27) * 1.3; }
+
+/// How far the middle of a column moves for each metre that it rises.
+fn column_leans() -> vec3f { return vec3f(g.wind.x, 0.0, g.wind.y) * (0.6 / 3.2); }
+
+/// Three directions at right angles. The third is the third side of a hand whose first is `along`.
+fn turned(along: vec3f, across: vec3f) -> mat3x3f {
+    let side = cross(along, across);
+    let u = select(normalize(cross(along, vec3f(0.3, 0.9, 0.3))), normalize(side), dot(side, side) > 1e-6);
+    return mat3x3f(along, u, cross(along, u));
+}
+
+/// A corner of a box, next to the eye. `p` is from 0 to 1. Where only a part of the box has something in it, this lies close
+/// around that part, because every pixel of a box costs something, also if nothing is there. Boxes of a breath overlap many
+/// times if they all stand square to the world.
+fn corner(box: Box, p: vec3f) -> vec3f {
+    let half = (box.high - box.low) * 0.5;
+    let middle = from_eye(box.low + half);
+    if box.page == SMOKE {
+        // A column leans with the wind.
+        let up = p.y * box.a.w;
+        let n = normalize(middle.xz + vec2f(1e-3, 0.0));
+        let to = (p.xz * 2.0 - 1.0) * (column_wide(box, up) * 1.01);
+        return from_eye(vec3f(box.a.x, box.a.y + up, box.a.z)) + vec3f(n.x, 0.0, n.y) * to.x + vec3f(-n.y, 0.0, n.x) * to.y + column_leans() * up;
+    }
+    if box.page == SOOT || box.page == SPLASH {
+        // These are round, so their box may face the eye.
+        let sides = turned(normalize(middle + vec3f(0.0, 1e-3, 0.0)), vec3f(0.0, 1.0, 0.0));
+        return middle + sides * ((p * 2.0 - 1.0) * half.x * 1.01);
+    }
+    if box.page == JET || box.page == TRAIL {
+        let one = jets[u32(box.a.x)];
+        let two = jets[u32(box.a.x) + 1u];
+        let way = two.at - one.at;
+        let long = length(way);
+        // As in `in_piece`.
+        let along = normalize(way + one.along * 1e-3);
+        let wide = (half.x - 0.5 * abs(way.x)) * 1.01;
+        // The cuts at both ends lean, so they reach farther at the edge.
+        let straight = max(vec2f(dot(one.along, along), dot(two.along, along)), vec2f(0.05));
+        let lean = wide * sqrt(max(1.0 - straight * straight, vec2f(0.0))) / straight;
+        let most = select(0.0, wide, two.size < 0.0) / straight.y;
+        // Never farther than the box itself.
+        let whole = dot(abs(along), half);
+        let begin = max(-lean.x, 0.5 * long - whole);
+        let end = min(long + lean.y + most, 0.5 * long + whole);
+        let first = from_eye(one.at);
+        let sides = turned(along, first + along * 0.5 * long);
+        return first + sides * vec3f(mix(begin, end, p.x), (p.yz * 2.0 - 1.0) * wide);
+    }
+    return middle + (p * 2.0 - 1.0) * half;
 }
 
 /// The six sides of a box, facing inwards, so that it is also there for an eye inside it.
@@ -30,7 +88,9 @@ fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) which: u32) ->
     var p = vec3f(out, c);
     if side % 3u == 1u { p = vec3f(c.y, out, c.x); } else if side % 3u == 2u { p = vec3f(c, out); }
     let box = boxes[which];
-    return Seen(g.clip * vec4f(from_eye(mix(box.low, box.high, p)), 1.0), which);
+    // Columns of smoke are high, and only their feet are near the fire.
+    let around = glow_in(mix(box.low, box.high, vec3f(0.5, 0.3, 0.5)));
+    return Seen(g.clip * vec4f(corner(box, p), 1.0), which, around);
 }
 
 struct Flame {
@@ -57,7 +117,7 @@ struct Ray {
 
 /// What a pixel sees of a box in front of everything solid.
 fn ray_into(clip: vec4f, box: Box) -> Ray {
-    let pixel = min(vec2u(clip.xy) * 2u + drawn_corner(), vec2u(g.size) - 1u);
+    let pixel = fire_pixel(vec2u(clip.xy));
     let depth = textureLoad(depth_map, pixel, 0);
     let behind = away((vec2f(pixel) + 0.5) / g.size, max(depth, 1e-7));
     let way = normalize(behind);
@@ -100,6 +160,24 @@ fn in_piece(ray: Ray, one: End, two: End, reach: f32) -> Ray {
     begin = max(begin, (-half - sqrt(under)) / max(across, 1e-6));
     end = min(end, (-half + sqrt(under)) / max(across, 1e-6));
     return Ray(ray.way, begin, end);
+}
+
+/// Only what lies in a column of smoke.
+fn in_column(ray: Ray, box: Box) -> Ray {
+    let leans = column_leans().xz;
+    let up = g.eye.y - box.a.y;
+    let o = g.eye.xz - box.a.xz - leans * up;
+    let d = ray.way.xz - leans * ray.way.y;
+    let wide = column_wide(box, up);
+    let wider = column_wide(box, 1.0) - column_wide(box, 0.0);
+    let grows = wider * ray.way.y;
+    let across = dot(d, d) - grows * grows;
+    // Nearly along it. Then the box is enough.
+    if across < 1e-4 { return ray; }
+    let half = dot(o, d) - wide * grows;
+    let under = half * half - across * (dot(o, o) - wide * wide);
+    if under <= 0.0 { return Ray(ray.way, 0.0, 0.0); }
+    return Ray(ray.way, max(ray.begin, (-half - sqrt(under)) / across), min(ray.end, (-half + sqrt(under)) / across));
 }
 
 /// What a pixel gets: light, how much is left of what is behind, and the metres to it times how much that covers.

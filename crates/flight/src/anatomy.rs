@@ -275,6 +275,12 @@ pub fn size_of(mass: f32) -> f32 {
     (mass / MODEL).cbrt()
 }
 
+/// See [`Anatomy::young`].
+pub fn young_of(mass: f32) -> f32 {
+    let grown = (mass / HATCHLING).ln() / (ADULT / HATCHLING).ln();
+    1.0 - grown.clamp(0.0, 1.0).powf(0.55)
+}
+
 /// A dragon of one size.
 #[derive(Clone, Debug)]
 pub struct Anatomy {
@@ -388,8 +394,7 @@ impl Anatomy {
     /// How much its shape has of a hatchling: 1 for a hatchling, and 0 for an adult. Juveniles and
     /// subadults of docs/2 get the shapes that were made for them.
     pub fn young(&self) -> f32 {
-        let grown = (self.mass / HATCHLING).ln() / (ADULT / HATCHLING).ln();
-        1.0 - grown.clamp(0.0, 1.0).powf(0.55)
+        young_of(self.mass)
     }
 
     /// The most that its wing muscles can do, in watts, averaged over a beat.

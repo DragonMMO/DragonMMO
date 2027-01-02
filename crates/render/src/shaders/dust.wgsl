@@ -1,4 +1,5 @@
 //use shadows
+//use cloud_shadow
 //use air
 // What flies up where something hits the land. Nothing keeps the parts of a burst: where each one is follows from its
 // number and the time. The first ones are soft clouds, and the others pieces that fall down again.

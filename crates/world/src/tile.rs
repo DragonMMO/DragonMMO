@@ -161,6 +161,27 @@ impl Tile {
         small + size_of_val(&self.ground[..]) + self.woods.len() * 4 + size_of_val(&self.objects[..]) + self.numbers.len() * 4
     }
 
+    /// The highest ground, rock or water in each square that is so many metres wide. Only at scale 0.
+    pub(crate) fn tops(&self, side: usize) -> Vec<f32> {
+        let row = TILE / side;
+        let mut tops = vec![f32::MIN; row * row];
+        // Squares share the points on their edges. The level of water is that of the nearest point.
+        let mut raise = |x: usize, z: usize, high: f32| {
+            let squares = |x: usize| x.saturating_sub(2) / side..=((x + 2) / side).min(row - 1);
+            for top in squares(z).flat_map(|z| squares(x).map(move |x| z * row + x)) {
+                tops[top] = tops[top].max(high);
+            }
+        };
+        for i in 0..HEIGHTS * HEIGHTS {
+            let rock = self.rocks.get(i).map_or(0.0, |rock| f32::from(*rock) * ROCK_STEP);
+            raise(i % HEIGHTS, i / HEIGHTS, self.heights.get(i) + rock);
+        }
+        for (i, level) in self.water.iter().enumerate() {
+            raise(i % LEVELS * 2, i / LEVELS * 2, *level);
+        }
+        tops
+    }
+
     /// x and z of the normal of a square of the height map at scale 0, between its four heights.
     pub fn slope(&self, x: usize, z: usize) -> [i8; 2] {
         let i = z * HEIGHTS + x;

@@ -63,6 +63,9 @@ struct Wall {
 fn wrapped(layer: i32, metres: f32, p: vec3f, n: vec3f, dx: vec3f, dy: vec3f) -> Wall {
     var w = max(abs(n) - 0.22, vec3f(0.0));
     w *= w * w;
+    // At ledges the smooth normal says little about how a triangle lies, and a side that it turns away from would smear.
+    let face = cross(dx, dy);
+    w *= smoothstep(vec3f(0.10), vec3f(0.55), abs(face) / max(length(face), 1e-20)) + 1e-4;
     w /= w.x + w.y + w.z;
     let scale = 1.0 / metres;
     var wall = Wall(vec4f(0.0), vec3f(0.0), 0.0, 0.0);
@@ -419,10 +422,16 @@ fn boulder(p: vec3f, n: vec3f, dx: vec3f, dy: vec3f, open: f32, edge: f32) -> Su
         let t = smoothstep(0.38, 0.86, green + (l.color.a - 0.5) * 0.45 + (small.a - 0.5) * 0.5);
         // No blades stand here, so it is as light as they would be.
         let blades = 1.0 / mix(0.50, 1.0, smoothstep(4.0, 75.0, distance(p, g.eye)));
-        s.albedo = mix(s.albedo, l.color.rgb * mix(1.0, blades, 0.7), t);
+        // Little earth holds little water. So it is drier than a meadow, most of all at its edges, and grows in tufts.
+        let tufts = noises(at, 0.83, foot);
+        let dry = smoothstep(0.30, 0.78, wide.b * 0.35 + small.g * 0.35 + tufts.r * 0.30 + (1.0 - t) * 0.25);
+        let olive = brightness(l.color.rgb) * mix(vec3f(1.22, 1.12, 0.36), vec3f(1.72, 1.20, 0.52), dry);
+        let grown = mix(l.color.rgb, olive, 0.60 + 0.35 * dry) * mix(0.62, 1.16, smoothstep(0.28, 0.66, tufts.g * 0.6 + small.b * 0.4));
+        s.albedo = mix(s.albedo, grown * mix(1.0, blades, 0.7), t);
         s.normal = normalize(mix(s.normal, bend(n, vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), l.shape, 1.0), max(t, around * 0.4)));
         s.roughness = mix(s.roughness, 0.92, max(t, around));
         s.occlusion = mix(s.occlusion, l.shape.w, t);
+        s.transmission = select(s.transmission, 0.34, t > 0.6);
     }
     s.occlusion *= mix(0.30, 1.0, open);
     if g.burn_time < 0.0 { return s; }

@@ -11,6 +11,7 @@ use crate::body::Body;
 use crate::combat::{Shape, mark};
 use crate::components::{BreathReserve, Fighter, Intent};
 use crate::grapple::{self, Grip};
+use crate::together::together;
 
 pub(crate) fn run(
     (rules, claws, dodging, healing): (Res<Biting>, Res<Clawing>, Res<Dodging>, Res<Healing>),
@@ -21,9 +22,9 @@ pub(crate) fn run(
         |(entity, id, _, body, _, _, fighter): (_, &Id, _, _, _, _, &Fighter)| Shape::new(&dodging, entity, id.0, body, fighter.beaten);
     let mut shapes: Vec<_> = all.iter().map(shape).collect();
     shapes.sort_by_key(|shape| shape.id);
-    let mut intents = Vec::with_capacity(shapes.len());
-    for own in &shapes {
-        let Ok((_, _, wish, body, breath, grip, fighter)) = all.get(own.entity) else { continue };
+    // Everybody only looks at the others.
+    let intent = |own: &Shape| {
+        let (_, _, wish, body, breath, grip, fighter) = all.get(own.entity).ok()?;
         let Body { anatomy, dragon, .. } = body;
         let aim = wish.steer.aim;
         let look = if aim.is_finite() { aim.normalize_or(dragon.ahead()) } else { dragon.ahead() };
@@ -78,9 +79,9 @@ pub(crate) fn run(
             soon(dragon.fight.waits()) || dragon.fight.rake.cuts(anatomy),
             soon(dragon.fight.rake.waits()) || dragon.fight.winds() || dragon.fight.lunges(),
         ];
-        intents.push((own.entity, intent, off.is_some(), early));
-    }
-    for (entity, intent, near, early) in intents {
+        Some((own.entity, intent, off.is_some(), early))
+    };
+    for (entity, intent, near, early) in together(&shapes, 4, intent).into_iter().flatten() {
         let Ok((.., mut fighter)) = all.get_mut(entity) else { continue };
         fighter.intent = intent;
         fighter.dodge = None;

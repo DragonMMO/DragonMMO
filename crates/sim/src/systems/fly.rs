@@ -20,7 +20,7 @@ pub(crate) fn run(
 ) {
     all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, grip, mut thirst, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
-        let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+        let place = Place::new(&land.island, &land.trunks, dragon.position);
         if grip.moved() {
             // Whoever holds somebody moves with that one, and after it.
             return dragon.fights(&biting, &moves.0.dodging, anatomy, &fighter.intent);

@@ -9,7 +9,7 @@
 //! of [`flight::rake`]. The systems `aim`, `meet`,
 //! `hurl` and `scorch` say when.
 
-use std::cell::OnceCell;
+use std::sync::OnceLock;
 
 use bevy_ecs::prelude::*;
 use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing};
@@ -192,12 +192,12 @@ pub(crate) struct Shape<'a> {
     /// It throws itself aside, so nobody can bite it now.
     slips: bool,
     /// Made when somebody comes close.
-    pieces: OnceCell<Vec<Piece>>,
+    pieces: OnceLock<Vec<Piece>>,
 }
 
 impl<'a> Shape<'a> {
     pub fn new(rules: &Dodging, entity: Entity, id: EntityId, body: &'a Body, beaten: bool) -> Self {
-        Self { entity, id, body, beaten, slips: body.dragon.fight.slips(rules, &body.anatomy), pieces: OnceCell::new() }
+        Self { entity, id, body, beaten, slips: body.dragon.fight.slips(rules, &body.anatomy), pieces: OnceLock::new() }
     }
 
     pub fn pieces(&self) -> &[Piece] {
@@ -302,7 +302,7 @@ pub(crate) fn keep_apart(all: &mut Query<(Entity, &Id, &Grip, &mut Body, &mut Fi
     let trunk = |body: &Body| line(&body.anatomy, &body.dragon.places(&body.anatomy));
     let moves = {
         let mut bodies: Vec<_> =
-            all.iter().map(|(entity, id, grip, body, _)| (entity, (id.0, grip.with()), body, OnceCell::new())).collect();
+            all.iter().map(|(entity, id, grip, body, _)| (entity, (id.0, grip.with()), body, OnceLock::new())).collect();
         bodies.sort_by_key(|(_, (id, _), ..)| *id);
         let mut moves: Vec<_> = bodies.iter().map(|(entity, ..)| (*entity, Vec3A::ZERO)).collect();
         for (j, (_, (_, with), b, theirs)) in bodies.iter().enumerate() {

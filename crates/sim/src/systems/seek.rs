@@ -47,7 +47,7 @@ pub(crate) fn run(
                 thirst.wait = 0.0;
             }
         }
-        let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved };
+        let place = Place::new(&land.island, &land.trunks, dragon.position);
         if !thirst.drinks && needs.water >= rules.thirsty_below {
             thirst.spot = None;
         } else if thirst.wait <= 0.0 && (!thirst.drinks || dragon.mode == Mode::Water) {

@@ -19,7 +19,11 @@ const GRAVITY: f32 = 9.81;
 pub struct Ripple {
     pub position: [f32; 3],
     pub flow: [f32; 2],
-    pub white: f32,
+    /// Metres that the stream falls per metre around here, and where it is in the stream: metres from its middle, and from
+    /// its spring.
+    pub run: [f32; 3],
+    /// How much of it is water of the lake, which is clear and still.
+    pub lake: f32,
     /// Where it is across falling water, from -1 to 1, seconds on the way, metres fallen, and how
     /// much of it falls.
     pub sheet: [f32; 4],
@@ -28,7 +32,7 @@ pub struct Ripple {
 pub const RIPPLE: wgpu::VertexBufferLayout = wgpu::VertexBufferLayout {
     array_stride: size_of::<Ripple>() as u64,
     step_mode: wgpu::VertexStepMode::Vertex,
-    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32, 3 => Float32x4],
+    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4],
 };
 
 /// Height and phase of each wave at the start: its own, and the one that comes the other way. The
@@ -149,7 +153,8 @@ fn lake(island: &Island, points: &mut Vec<Ripple>, indices: &mut Vec<u32>) {
                 points.push(Ripple {
                     position: [at(x + i * STEP), lake.level, at(z + j * STEP)],
                     flow: [0.12, 0.03],
-                    white: 0.0,
+                    run: [0.0; 3],
+                    lake: 1.0,
                     sheet: [0.0; 4],
                 });
             }

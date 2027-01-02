@@ -154,8 +154,10 @@ pub fn together(copies: usize, quality: &str, hour: f32) -> Result<(), Box<dyn E
 /// scale follows the time until a frame is done, with all that the other copies do in between.
 pub fn one(quality: &str, start: u128, share: f64, hour: f32) -> Result<(), Box<dyn Error>> {
     const SECONDS: f64 = 120.0;
-    let quality =
-        [Quality::High, Quality::Medium, Quality::Low].into_iter().find(|q| format!("{q:?}") == quality).ok_or("unknown quality")?;
+    let quality = [Quality::High, Quality::Medium, Quality::Low]
+        .into_iter()
+        .find(|q| format!("{q:?}").eq_ignore_ascii_case(quality))
+        .ok_or("the quality is high, medium or low")?;
     let scene = crate::shots::scene()?;
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let mut renderer = Renderer::for_pictures([1920, 1080], Path::new("assets"), &scene, quality.into())?;

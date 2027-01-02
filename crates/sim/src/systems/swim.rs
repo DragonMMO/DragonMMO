@@ -2,7 +2,7 @@
 
 use bevy_ecs::prelude::*;
 use defs::{Every, Shoal, TroutLife};
-use dragon_core::glam::Vec3Swizzles;
+use dragon_core::glam::{DVec3, Vec3, Vec3Swizzles};
 use flight::anatomy::SCALE;
 use protocol::trout::Doing;
 
@@ -30,18 +30,20 @@ pub(crate) fn run(
         })
         .collect();
     mates.sort_by_key(|mate| mate.id);
+    let dragons: Vec<_> = (dragons.iter())
+        // fixed: how much its size counts
+        .map(|(id, body)| (id.0, body.dragon.position, body.dragon.velocity, 0.35 + 0.65 * body.anatomy.size / SCALE))
+        .collect();
     let lively = lively(&life, clock.hour as f32);
     for (id, mut trout) in &mut all {
         let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(trout.length) };
         if (clock.tick + id.0.0).is_multiple_of(LOOKS) && !trout.air {
-            let threat = |(id, body): (&Id, &Body)| {
-                let to = (trout.position - body.dragon.position).as_vec3();
+            let threat = |&(id, at, velocity, large): &(_, DVec3, Vec3, f32)| {
+                let to = (trout.position - at).as_vec3();
                 let far = to.length();
-                let toward = body.dragon.velocity.dot(to / far.max(1.0)).max(0.0);
-                // fixed: how much its size counts
-                let large = 0.35 + 0.65 * body.anatomy.size / SCALE;
-                let calm = body.dragon.velocity.length() < life.fish_still_speed;
-                (Threat { at: body.dragon.position.xz(), near: (far - toward * life.fish_expect) / large, calm }, id.0)
+                let toward = velocity.dot(to / far.max(1.0)).max(0.0);
+                let calm = velocity.length() < life.fish_still_speed;
+                (Threat { at: at.xz(), near: (far - toward * life.fish_expect) / large, calm }, id)
             };
             // Of two that are as near, always the same one, also after a save.
             let nearest = dragons.iter().map(threat).min_by(|(a, one), (b, other)| a.near.total_cmp(&b.near).then(one.cmp(other)));
