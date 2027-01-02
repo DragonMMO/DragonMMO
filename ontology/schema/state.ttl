@@ -321,7 +321,7 @@ dragon:looksAgain a owl:DatatypeProperty ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "it takes longer to notice water" ;
     rdfs:comment "How long until it looks for a place at the water again." .
 dragon:Fighter a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, claws, crashes, fireballs and fire hurt it." ;
+    dragon:writersBecause "Minds press its keys, one system aims, others hold it, bites, claws, crashes, fireballs and fire hurt it, and effects that react to a deed say who did that." ;
     dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:harmedBy dragon:calm dragon:roars dragon:hoarse dragon:calls dragon:blow dragon:fightWish ) ;
     rdfs:comment "How a dragon is doing in a fight, and what it wants there." .
 dragon:bite a owl:DatatypeProperty ;

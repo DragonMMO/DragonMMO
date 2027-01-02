@@ -71,6 +71,11 @@ pub(crate) fn look(body: &Body, fighter: &Fighter, needs: &Needs, breath: &Breat
     Seen { motion, measures, tags: Tags::default().with(Tag::Beaten, fighter.beaten), hour: hour as f32 }
 }
 
+/// Whether an effect takes health.
+pub(crate) fn hurts(effect: &Effect) -> bool {
+    effect.over_time.iter().any(|flow| flow.pool == Pool::Health && flow.each_second < 0.0)
+}
+
 impl Effects {
     /// Puts an effect on a dragon, as strong as `power` says. It begins with the next tick.
     pub fn give(&mut self, which: u32, power: f32) {

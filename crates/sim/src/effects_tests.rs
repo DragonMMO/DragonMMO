@@ -324,7 +324,11 @@ fn two_dragons_with_hot_scales_dont_go_on_forever() {
         // The player bites too, at whoever is in front of its jaws.
         sim.step(&[Order { player: PlayerId(1), command: Command::Bite(tick % 90 < 45) }]);
         bites += sim.deeds().iter().filter(|deed| deed.deed == DeedName::Bites).count();
-        burned += sim.deeds().iter().filter(|deed| deed.deed == DeedName::Kindles).count();
+        for deed in sim.deeds().iter().filter(|deed| deed.deed == DeedName::Kindles) {
+            burned += 1;
+            // It is the one with the scales who did that, also to somebody whom nobody has hurt yet.
+            assert!(deed.who.is_some() && deed.who != deed.to, "nobody knows who did that: {deed:?}");
+        }
         if tick > 60 * 60 {
             sim.step(&[Order { player: PlayerId(1), command: Command::Duel(None) }]);
         }

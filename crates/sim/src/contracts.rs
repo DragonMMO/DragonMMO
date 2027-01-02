@@ -329,6 +329,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::Id>()
             .reads::<crate::components::Deeds>()
             .writes::<crate::components::Effects>()
+            .writes::<crate::components::Fighter>()
             .uses::<defs::Every<defs::Effect>>(),
     ]
 }

@@ -48,7 +48,7 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 26 | [restock](crates/sim/src/systems/restock.rs) | Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, WorldSeed; **changes** NextId, Pastures; **numbers of** Wildlife, Temperament, Creature, Region, Habitat; **spawns** AnimalEntity |
 | 27 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Effects, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish |
 | 28 | [tell](crates/sim/src/systems/tell.rs) | All that dragons did in this tick goes into one list. | **reads** Id, Body, Effects, Fighter, Thirst, Grip, Breed, Stand, Mood, Handling, Toasted, Fireballs, Earlier; **changes** Deeds; **numbers of** CrashHarm |
-| 29 | [react](crates/sim/src/systems/react.rs) | What happened in this tick makes effects react, such as scales that burn whoever bites them. | **reads** Id, Deeds; **changes** Effects; **numbers of** Effect |
+| 29 | [react](crates/sim/src/systems/react.rs) | What happened in this tick makes effects react, such as scales that burn whoever bites them. | **reads** Id, Deeds; **changes** Effects, Fighter; **numbers of** Effect |
 
 ## What changes
 
@@ -61,7 +61,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | endure, breathe | live, aim, spray, roast |
 | **Breed** | AnimalEntity | What an animal is. It never changes. | nobody | choose, hurl, roast, think, walk, fall, grab, restock, tell |
 | **Effects** | DragonEntity | What is on a dragon for a while. | wrestle, endure, meet, hurl, scorch, digest, react | notice, live, aim, fly, breathe, think, swim, tell |
-| **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, endure, meet, hurl, scorch | notice, seek, fly, tell |
+| **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, endure, meet, hurl, scorch, react | notice, seek, fly, tell |
 | **Grip** | DragonEntity | Whom a dragon holds, who holds it, and how long until it can grab again. | clinch, wrestle | notice, decide, choose, seek, aim, fly, meet, tell |
 | **Handling** | AnimalEntity | What happens to an animal that does not stand on its own feet. | roast, fall, grab | notice, choose, hurl, think, walk, restock, tell |
 | **Hunt** | DragonEntity | What a dragon has in mind with animals, and what the key for that does. | decide, clinch, choose, seek, wrestle, grab | fly, breathe |

@@ -258,7 +258,7 @@
       "order": 29,
       "sourceFile": "crates/sim/src/systems/react.rs",
       "reads": ["dragon:Id", "dragon:Deeds"],
-      "writes": ["dragon:Effects"],
+      "writes": ["dragon:Effects", "dragon:Fighter"],
       "uses": ["dragon:Effect"]
     }
   ]
