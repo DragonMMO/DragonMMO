@@ -17,11 +17,12 @@ mod components;
 mod contract;
 #[cfg(test)]
 mod contracts;
+#[cfg(feature = "developer")]
+mod developer;
 mod drink;
 pub mod fireball;
 mod grapple;
 mod hunt;
-pub mod minds;
 mod needs;
 pub mod oil;
 mod place;
@@ -52,9 +53,21 @@ use components::{
     Appearance, BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders,
     SheepEntity, SheepIs, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
+#[cfg(feature = "developer")]
+pub use developer::minds;
 use grapple::Grip;
-use minds::Rival;
 pub use save::{Save, SaveError};
+
+/// In builds for others no dragon has a mind of its own. Both kinds of builds read the same saves, as long as no opponent
+/// is in them, so there is a place for one here too.
+#[cfg(not(feature = "developer"))]
+mod minds {
+    use bevy_ecs::prelude::Component;
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+    pub(crate) enum Rival {}
+}
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
 #[derive(Clone, Resource)]
@@ -137,13 +150,6 @@ impl Simulation {
     pub fn step(&mut self, orders: &[Order]) {
         self.world.resource_mut::<Orders>().sent.extend_from_slice(orders);
         self.schedule.run(&mut self.world);
-    }
-
-    /// What the minds of opponents have in mind, for whoever tunes them.
-    pub fn plans(&mut self) -> Vec<(EntityId, minds::Plan)> {
-        let mut all: Vec<_> = self.world.query::<(&Id, &Rival)>().iter(&self.world).map(|(id, mind)| (id.0, mind.plan)).collect();
-        all.sort_by_key(|(id, _)| *id);
-        all
     }
 
     /// Everything that has burned. Snapshots only say what caught fire just now.

@@ -126,7 +126,11 @@ dragon:Release a dragon:RuleGroup ; dragon:number 5 ; dragon:title "Releases" .
 
 dragon:Release1 a dragon:Rule ; dragon:group dragon:Release ; dragon:number 1 ;
     dragon:statement "A build for others has no keys, panels or help for testing, and never sends an order that is only for testing." ;
-    dragon:why "The simulation still understands these orders. A server has to refuse them from players." ;
+    dragon:why "The simulation still understands most of these orders. A server has to refuse them from players." ;
+    dragon:enforcedBy "Check" .
+dragon:Release2 a dragon:Rule ; dragon:group dragon:Release ; dragon:number 2 ;
+    dragon:statement "A build for others has no opponents. All of their code is in `crates/sim/src/developer.rs` and its folder, and only the feature `developer` brings it in." ;
+    dragon:why "They are only there to test fights, until something else takes their place." ;
     dragon:enforcedBy "Check" .
 
 dragon:Game12 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 12 ;

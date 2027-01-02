@@ -124,9 +124,11 @@ The laws for size and time are the model of Martinsen and Marx, as [this compari
 
 ### Opponents
 
+**They are only there to test fights.** The main game will have none of them, or something else in their place, so all of it is in `crates/sim/src/developer.rs` and its folder. Only builds with the feature `developer` have it.
+
 An opponent is a mind that sends the same commands as a player to the same body. It gets no extra health and no turns that you can't fly, and it sees everything 0.27 s late. It swipes when you are close and its jaws rest. It grabs too, more often from behind than face to face, rakes your back before its strength runs out, and throws itself about when somebody holds it. It can't breathe fire or throw fireballs yet. How it thinks is in `ontology/data/dragon/minds.jsonld`.
 
-`O` calls one, as heavy as you, to where you look, and `L` sends it away. Both keys are for testing, so only builds with the feature `developer` have them. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
+`O` calls one, as heavy as you, to where you look, and `L` sends it away. It shows itself for a moment before it attacks. An amber arrow says where it is while you can't see it, and Left Alt looks there.
 
 ### What fights look like in numbers
 
@@ -191,7 +193,7 @@ Suggestions, in this order. None of them is decided.
 | Fire on dragons: whom the drops hit, how a body burns, how it looks | `flight/src/hide.rs`, `sim/src/splash.rs`, `rig/src/scorch.rs`, `render/src/blaze.rs` and `blazes.wgsl` |
 | Balls of fire: how the jaws charge and throw them, how they fly and burst, what burning oil does, how they look | the system `hurl`, with `flight/src/hurl.rs`, `sim/src/fireball.rs`, `sim/src/oil.rs`, `render/src/balls.rs` and `blasts.wgsl` |
 | Where a ball goes, and the ring, the dots and the circle that show it | `client/src/throw.rs`, `course` and `meets` in `sim/src/fireball.rs` |
-| Minds of opponents | the system `decide`, with `sim/src/minds.rs` and `ontology/data/dragon/minds.jsonld` |
+| Opponents, only for testing | `sim/src/developer.rs` and its folder, with the system `decide` and `ontology/data/dragon/minds.jsonld` |
 | What others see of a fight | `protocol/src/combat.rs` |
 | Health, the arrow, words | `health.rs`, `hotbar.rs`, `arrow.rs` and `duel.rs` in `client/src` |
 | Keys, moves in their slots, what works right now, and how that looks | `ontology/data/client`, and `keys.rs`, `abilities.rs` and `hotbar.rs` in `client/src` |

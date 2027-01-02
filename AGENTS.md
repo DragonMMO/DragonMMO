@@ -173,6 +173,7 @@ pub(crate) fn run(chill: Res<Chill>, mut all: Query<(&Body, &mut Needs)>) {
 - **The simulation knows no window, no player and no luck of its own.** The same commands give the same world.
 - **A number may ruin the game, but never stop it.** The tune panel lets anyone go to the end of a range, and a test tries that with every number.
 - **Tools for developers stay in `crates/client/src/developer.rs` and its folder**, behind the feature `developer`. It is on by default. Builds for others use `--no-default-features`.
+- **Opponents are only for testing, and stay in `crates/sim/src/developer.rs` and its folder**, behind the same feature. Nothing of the main game may need them. A system whose `sourceFile` is in that folder is only in builds for developers.
 - **Old data has no second way in.** A format that changes gets a new version, and the old one is refused with a clear message.
 - **Plain words** in names, comments and messages, like in the rest of the docs. A comment says why.
 

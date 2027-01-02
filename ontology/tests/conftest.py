@@ -28,6 +28,7 @@ class Copy:
         self.root = root
         shutil.copytree(ROOT / "ontology", root / "ontology", ignore=shutil.ignore_patterns(".venv", "tests", "__pycache__", ".*cache"))
         shutil.copytree(ROOT / "crates", root / "crates", ignore=shutil.ignore_patterns("*.wgsl", "*.bin", "target"))
+        shutil.copy(ROOT / "Cargo.toml", root)
 
     def _file_with(self, name: str) -> tuple[Path, dict]:
         for path in sorted((self.root / "ontology/data").rglob("*.jsonld")):

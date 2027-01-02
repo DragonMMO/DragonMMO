@@ -367,7 +367,7 @@ dragon:Grip a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten 
     rdfs:comment "Whom a dragon holds, who holds it, and how long until it can grab again." .
 dragon:Rival a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::minds::Rival" ;
     dragon:because "It is all that a mind remembers, and nobody but that mind looks inside." ;
-    rdfs:comment "The mind of a dragon that flies without a player." .
+    rdfs:comment "The mind of a dragon that flies without a player. Only builds for developers have any." .
 dragon:Swimmer a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:fields ( dragon:shoal dragon:fishLength dragon:fishPosition dragon:fishYaw dragon:fishSpin dragon:fishPitch dragon:fishPace dragon:fishClimb dragon:fishDoing dragon:fishLeft dragon:fishGoal dragon:fishWay dragon:fishWish dragon:fishHeight dragon:fishLikes dragon:fishLevel dragon:fishJump dragon:fishAir dragon:fishDanger dragon:fishSaw dragon:fishUsed dragon:fishTired dragon:fishDraws ) ;
     rdfs:comment "A trout: what it is, where it is, and what it has in mind." .

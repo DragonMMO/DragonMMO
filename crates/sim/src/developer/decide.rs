@@ -9,8 +9,8 @@ use flight::{Mode, Steer};
 use crate::births::Remover;
 use crate::body::Body;
 use crate::components::{DragonEntity, Fighter, Hunt, Intent};
+use crate::developer::minds::{Plan, Rival, Seen, front};
 use crate::grapple::Grip;
-use crate::minds::{Plan, Rival, Seen, front};
 use crate::place::Place;
 use crate::{Id, Land};
 
@@ -78,7 +78,7 @@ pub(crate) fn run(
             let circles = Quat::from_rotation_y(ROUND * mind.side) * dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z);
             // fixed: a wide bow that keeps its height
             intent.steer = Steer { aim: circles + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
-            mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
+            mind.wary.past((&rules, &feel), dragon, anatomy, &around, &mut intent.steer);
             fighter.press(false);
             fighter.swipe(false);
             intent.hunts = false;
@@ -99,7 +99,7 @@ pub(crate) fn run(
             mind.clinches(&rules, anatomy, dragon, grip, &mut intent.steer, &mut fighter)
         } else {
             mind.fly(&rules, (&biting, &clawing), anatomy, dragon, &mut intent.steer, &mut fighter);
-            mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
+            mind.wary.past((&rules, &feel), dragon, anatomy, &around, &mut intent.steer);
             mind.wants(&rules, dragon, grip, &seen)
         };
         if grabs && !intent.hunts {

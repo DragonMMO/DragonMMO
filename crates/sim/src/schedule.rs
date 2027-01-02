@@ -8,7 +8,7 @@ use bevy_ecs::prelude::*;
 /// 2. pass_time: A tick passes, and the day goes on.
 /// 3. scout: The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it.
 /// 4. live: Food and water run low, and drinking fills up the water again.
-/// 5. decide: Opponents decide what their dragons want, as players do for theirs.
+/// 5. decide: Opponents, which are only for testing, decide what their dragons want, as players do for theirs.
 /// 6. clinch: Dragons that are close take hold of each other, and let go.
 /// 7. choose: Every dragon looks for something to catch.
 /// 8. seek: Every thirsty dragon looks for water, and drinks if its player wants that.
@@ -38,7 +38,8 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::pass_time::run,
                 crate::systems::scout::run,
                 crate::systems::live::run,
-                crate::systems::decide::run,
+                #[cfg(feature = "developer")]
+                crate::developer::decide::run,
                 crate::systems::clinch::run,
                 crate::systems::choose::run,
                 crate::systems::seek::run,

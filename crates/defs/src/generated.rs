@@ -55,7 +55,7 @@ pub struct Definitions {
     pub lookout_dragons: Vec<LookoutDragon>,
     /// The dragon that a new player gets.
     pub new_dragon: NewDragon,
-    /// How a dragon without a player fights. All that makes an opponent good or bad is here.
+    /// How a dragon without a player fights, which is only for testing. All that makes an opponent good or bad is here.
     pub opponent_mind: OpponentMind,
     /// A small plant that the renderer scatters around the camera.
     pub plants: Vec<Plant>,
@@ -94,7 +94,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "dff60eeb17e1c3f5";
+pub const FINGERPRINT: &str = "dc4a46f700e4706f";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -1202,9 +1202,6 @@ pub struct FlightFeel {
     /// How far down the player has to look, as the sine of that angle, until the dragon reacts as quickly as it can.
     /// With more of it, dragons have to look down farther to react at once.
     pub hurries_down: f32,
-    /// Opponents keep this much room below them for their wings. In Sizes: lengths of the dragon's trunk, so the same
-    /// number fits every age. An adult's is 1.7 m. With more of it, opponents stay higher above the ground.
-    pub beat_room: f32,
     /// From how far above the ground on it gets ready to land. In Sizes: lengths of the dragon's trunk, so the same
     /// number fits every age. An adult's is 1.7 m. With more of it, landings begin higher up.
     pub lands_below: f32,
@@ -1311,18 +1308,6 @@ pub struct FlightFeel {
     /// Above this speed it flies. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is
     /// 4.1 m/s. With more of it, dragons need more speed to fly with their body level.
     pub flies_above: f32,
-    /// How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after
-    /// that themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
-    /// m. With more of it, opponents stay farther away from the ground.
-    pub dive_margin: f32,
-    /// How far below their shoulders opponents want nothing to be when they fly on level. Players look after that
-    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
-    /// With more of it, opponents stay farther away from the ground.
-    pub near_margin: f32,
-    /// How far below their shoulders opponents want nothing to be when they want to be low. Players look after that
-    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
-    /// With more of it, opponents stay farther away from the ground.
-    pub low_margin: f32,
     /// How much room below its shoulders a wing takes for granted when it looks for something in its way. In Sizes:
     /// lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, a dragon
     /// takes more room below its wings for granted.
@@ -1597,7 +1582,7 @@ pub struct NewDragon {
     pub appears_at: String,
 }
 
-/// How a dragon without a player fights. All that makes an opponent good or bad is here.
+/// How a dragon without a player fights, which is only for testing. All that makes an opponent good or bad is here.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -1702,6 +1687,21 @@ pub struct OpponentMind {
     /// This far away from the other one, an opponent that fled is gone for good. With more of it, one can see an
     /// opponent that fled for longer.
     pub gone_beyond: f64,
+    /// Opponents keep this much room below them for their wings. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, opponents stay higher above the ground.
+    pub beat_room: f32,
+    /// How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after
+    /// that themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
+    /// m. With more of it, opponents stay farther away from the ground.
+    pub dive_margin: f32,
+    /// How far below their shoulders opponents want nothing to be when they fly on level. Players look after that
+    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, opponents stay farther away from the ground.
+    pub near_margin: f32,
+    /// How far below their shoulders opponents want nothing to be when they want to be low. Players look after that
+    /// themselves. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, opponents stay farther away from the ground.
+    pub low_margin: f32,
 }
 
 /// A small plant that the renderer scatters around the camera.

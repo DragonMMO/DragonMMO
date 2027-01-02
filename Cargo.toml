@@ -20,7 +20,8 @@ world = { path = "crates/world" }
 flight = { path = "crates/flight" }
 packs = { path = "crates/packs" }
 rig = { path = "crates/rig" }
-sim = { path = "crates/sim" }
+# Without opponents, which are only for testing: whoever needs them asks for the feature `developer`.
+sim = { path = "crates/sim", default-features = false }
 render = { path = "crates/render" }
 
 bevy_ecs = { version = "0.20.1", default-features = false, features = ["std", "multi_threaded"] }

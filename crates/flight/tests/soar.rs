@@ -3,7 +3,7 @@
 use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, CHEST, GRAVITY, HATCHLING, PELVIS, SKULL, WING};
 use flight::pilot::unit;
-use flight::{Anatomy, Around, Dragon, Floor, Mind, Mode, Pose, Poses, Steer, Wary};
+use flight::{Anatomy, Around, Dragon, Floor, Mind, Mode, Pose, Poses, Steer};
 
 const NORTH: Vec3 = Vec3::NEG_Z;
 const DT: f32 = 1.0 / 60.0;
@@ -580,53 +580,6 @@ fn it_dives_and_pulls_up_without_a_somersault() {
     }
 }
 
-/// Steep hills and valleys, and thin rocks that stand on them.
-struct Hills;
-
-impl Hills {
-    fn height(p: DVec3) -> f64 {
-        let hills = 45.0 * ((p.x * 0.012).sin() + (p.z * 0.015).sin());
-        let rock = |x: f64| (x.rem_euclid(230.0) - 115.0).abs() < 4.0;
-        hills + if rock(p.x) && rock(p.z) { 60.0 } else { 0.0 }
-    }
-}
-
-impl Around for Hills {
-    fn floor(&self, p: DVec3) -> Floor {
-        let at = |x: f64, z: f64| Self::height(p + DVec3::new(x, 0.0, z));
-        let up = Vec3::new((at(-0.5, 0.0) - at(0.5, 0.0)) as f32, 1.0, (at(0.0, -0.5) - at(0.0, 0.5)) as f32);
-        Floor { height: Self::height(p), up: up.normalize() }
-    }
-}
-
-#[test]
-fn whoever_flies_without_a_player_pulls_out_of_dives_between_hills() {
-    let (mut dives, mut hits) = (0, 0);
-    for share in SHARES {
-        for i in 0..40 {
-            let part = |x: f32| (i as f32 * x + 0.1).fract();
-            let (yaw, steep) = (part(0.618) * std::f32::consts::TAU, 0.4 + 0.9 * part(0.414));
-            let way = |steep: f32| Quat::from_rotation_y(yaw) * Vec3::new(0.0, -steep.sin(), -steep.cos());
-            let mut trial = Trial::new(share, Some(260.0));
-            trial.dragon.position += DVec3::new(f64::from(part(0.732)) * 500.0, 0.0, f64::from(part(0.325)) * 500.0);
-            // Some players never look up again, and others do it after a while.
-            let looks_up = if i % 2 == 0 { f32::MAX } else { 2.0 + 3.0 * part(0.255) };
-            let (mut hit, mut wary) = (0.0f32, Wary::default());
-            for tick in 0..trial.ticks(9.0) {
-                let late = tick as f32 * DT > looks_up * trial.anatomy.size.sqrt();
-                let mut steer = Steer { aim: way(if late { 0.0 } else { steep }), ahead: 1.0, ..Default::default() };
-                wary.past(&trial.poses.feel, &trial.dragon, &trial.anatomy, &Hills, &mut steer);
-                trial.tick_over(&Hills, steer);
-                hit = hit.max(trial.dragon.hit);
-            }
-            dives += 1;
-            hits += u32::from(hit > unit(&trial.anatomy));
-        }
-    }
-    println!("{hits} of {dives} dives between hills hit something");
-    assert!(hits * 25 <= dives, "{hits} of {dives} dives hit something");
-}
-
 #[test]
 fn it_falls_like_a_falcon_and_opens_its_wings_to_pull_out() {
     for share in SHARES {
@@ -680,25 +633,6 @@ fn nothing_stands_in_the_air_above_a_cliff() {
             assert!(trial.dragon.hit == 0.0, "it hits the air at {}", trial.dragon.position);
         }
         assert!(trial.dragon.position.z < -20.0);
-    }
-}
-
-#[test]
-fn whoever_flies_without_a_player_never_flies_into_the_ground() {
-    for share in SHARES {
-        let mut trial = Trial::new(share, Some(0.0));
-        trial.dragon.position.y = f64::from(60.0 * trial.anatomy.size);
-        let down = Steer { aim: Vec3::new(0.0, -0.9, -0.44), ahead: 1.0, ..Default::default() };
-        let mut wary = Wary::default();
-        for _ in 0..trial.ticks(25.0) {
-            let mut steer = down;
-            wary.past(&trial.poses.feel, &trial.dragon, &trial.anatomy, &Plain, &mut steer);
-            trial.tick(steer);
-            assert!(trial.dragon.hit == 0.0, "{:.0} kg hits the ground with {:.1} m/s", trial.anatomy.mass, trial.dragon.hit);
-        }
-        let high = trial.dragon.above * trial.anatomy.span / trial.anatomy.size;
-        println!("{:.0} kg flies {high:.1} sizes above the ground", trial.anatomy.mass);
-        assert!(high < 6.0 && trial.dragon.mode == Mode::Air);
     }
 }
 

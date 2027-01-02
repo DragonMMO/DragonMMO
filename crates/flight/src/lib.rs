@@ -28,7 +28,6 @@ pub mod soar;
 pub mod strike;
 pub mod tread;
 pub mod tree;
-pub mod wary;
 
 pub use anatomy::Anatomy;
 pub use crash::{Crash, Touch};
@@ -45,4 +44,3 @@ pub use poses::Poses;
 pub use rake::Swipe;
 pub use soar::Style;
 pub use strike::{Fight, Intent, Mark, Part};
-pub use wary::Wary;

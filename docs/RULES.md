@@ -91,5 +91,7 @@ The build writes nothing while anything is wrong. What it writes is never change
 
 ## Releases
 
-1. **A build for others has no keys, panels or help for testing, and never sends an order that is only for testing.** *Why:* The simulation still understands these orders. A server has to refuse them from players.
+1. **A build for others has no keys, panels or help for testing, and never sends an order that is only for testing.** *Why:* The simulation still understands most of these orders. A server has to refuse them from players.
    - A check: Keys for testing are only in builds for developers, and only the files of that feature send orders that are for testing. (`check_testing_stays_out`)
+2. **A build for others has no opponents. All of their code is in `crates/sim/src/developer.rs` and its folder, and only the feature `developer` brings it in.** *Why:* They are only there to test fights, until something else takes their place.
+   - A check: The simulation has its folder for developers behind the feature `developer`, and only the client's own feature asks for that. (`check_opponents_stay_out`)

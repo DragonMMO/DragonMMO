@@ -13,11 +13,12 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::pilot::unit;
 use flight::strike::REACHES;
-use flight::{Anatomy, Dragon, Mode, Steer, Wary, rake};
+use flight::{Anatomy, Dragon, Mode, Steer, rake};
 use serde::{Deserialize, Serialize};
 
 use crate::Land;
 use crate::components::Fighter;
+use crate::developer::wary::Wary;
 use crate::grapple::Grip;
 
 /// What it does right now.
@@ -311,7 +312,7 @@ impl Rival {
         // From a back that is the last thing it does there. Face to face, it uses its claws while its jaws rest.
         let swipes = if grip.rides() { dragon.reserve < rules.rakes_below } else { dragon.fight.waits() > 0.0 };
         fighter.swipe(self.jerks <= 0.0 && !grip.carries() && swipes);
-        if !grip.holds() {
+        if grip.hold.is_none() {
             // It throws itself to one side and then to the other one.
             if self.jerks <= 0.0 && dragon.fight.snaps() {
                 self.side = -self.side;

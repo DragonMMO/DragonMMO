@@ -108,11 +108,6 @@ impl Grip {
         self.held.is_some_and(|held| held.1 == Side::Back)
     }
 
-    /// Whether it holds somebody.
-    pub fn holds(&self) -> bool {
-        self.hold.is_some()
-    }
-
     /// Whether the other one moves it, and not its own wings and legs.
     pub fn moved(&self) -> bool {
         self.hold.is_some() || self.held.is_some_and(|held| held.1 == Side::Front)

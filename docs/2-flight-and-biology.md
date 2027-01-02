@@ -101,7 +101,7 @@ Every tick, at 60 Hz:
 
 **A dive** on key poses is like that of a falcon. Whoever holds W and looks down steeply rolls over, throws itself down and closes its wings. A hatchling reaches 58 m/s and an adult 82 m/s, and with Shift 70 and 98 m/s. Looking up, letting go of W, Space or S opens the wings and ends the dive. From 60° and full speed that takes a hatchling 1.0 s and 28 m of height, and an adult 1.4 s and 55 m. It keeps the speed for a while.
 
-**Nobody holds it up.** The player steers, and the dragon goes there, into the ground too. It doesn't climb, turn away, stop or pull out by itself. Whoever flies without a player uses `Wary` in `wary.rs`, which looks at the land ahead and changes what they want before they send it. An opponent does that, as a careful player would.
+**Nobody holds it up.** The player steers, and the dragon goes there, into the ground too. It doesn't climb, turn away, stop or pull out by itself. Whoever flies without a player uses `Wary` in `crates/sim/src/developer/wary.rs`, which looks at the land ahead and changes what they want before they send it. An opponent does that, as a careful player would.
 
 **A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike. It loses hold of itself from `crashTumbles` on, which is 5.2 units and in `dragon/combat` of the ontology. How long that lasts, how it bounces and when it gets up is in `dragon/crashing`:
 
