@@ -123,7 +123,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     // Smooth between its pixels, or the edge of a fire would show them.
     let fires = vec2f(textureDimensions(fire_map));
     let fire = textureSampleLevel(fire_map, smooth_clamp, min(at / f32(g.fire_step), ceil(g.size / f32(g.fire_step)) - 0.5) / fires, 0.0);
-    if fire.a > 0.35 { motion = fire.xy / fire.a; }
+    // Beside the edge of something before the fire, that is what counts, or the edge would get steps as large as drawn pixels.
+    if fire.a > 0.35 && fire.z / fire.a < length(away(uv, max(nearest, 1e-7))) { motion = fire.xy / fire.a; }
     let before = uv - motion;
     if told.fresh == 1u || any(before < vec2f(0.0)) || any(before > vec2f(1.0)) {
         textureStore(to, id.xy, vec4f(wild(join(soft)), most));
