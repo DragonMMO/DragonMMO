@@ -59,8 +59,8 @@ pub const SCENARIOS: &[Scenario] = &[
     new("drop-into-water", 70, drop_into_water),
     new("two-at-one-sheep", 50, two_at_one_sheep),
     new("leave-with-a-sheep", 60, leave_with_a_sheep),
-    new("frightened-flock", 90, frightened_flock),
-    new("peaceful-flocks", 120, peaceful_flocks),
+    new("frightened-flock", 90, frightened_herd),
+    new("peaceful-flocks", 120, peaceful_herds),
     new("carcass-rots-and-flocks-grow", 420, carcass),
     new("burn-meadow", 40, burn_meadow),
     new("burn-forest", 60, burn_forest),
@@ -158,14 +158,14 @@ fn swim(play: &mut Play, tick: u32, age: usize) {
     play.steer(1, circle(0.2 * t, 0.1), if t > 26.0 { 0.0 } else { 1.0 }, if t > 26.0 { 1.0 } else { 0.0 }, t > 5.0 && t < 8.0);
 }
 
-pub fn near_a_flock(play: &mut Play, pasture: usize, mass: f32, away: f64, high: f64) {
+pub fn near_a_herd(play: &mut Play, pasture: usize, mass: f32, away: f64, high: f64) {
     let (x, z) = PASTURES[pasture];
     play.join(1, mass, play.above(x, z + away, high));
 }
 
 fn hunt_on_foot(play: &mut Play, tick: u32, age: usize) {
     if tick == 0 {
-        near_a_flock(play, 1, AGES[age], 30.0, 1.0);
+        near_a_herd(play, 1, AGES[age], 30.0, 1.0);
     }
     if tick == 30 || tick == 1500 {
         play.send(1, Command::Hunt(true));
@@ -179,7 +179,7 @@ fn hunt_on_foot(play: &mut Play, tick: u32, age: usize) {
 /// Catches and eats one after the other.
 fn hunt_in_the_air(play: &mut Play, tick: u32, age: usize) {
     if tick == 0 {
-        near_a_flock(play, age % 3, AGES[age], 170.0, 60.0);
+        near_a_herd(play, age % 3, AGES[age], 170.0, 60.0);
     }
     if tick % 900 == 30 {
         play.send(1, Command::Hunt(true));
@@ -205,7 +205,7 @@ pub fn catch(play: &mut Play, tick: u32) -> bool {
 
 fn carry_toast_toss(play: &mut Play, tick: u32) {
     if tick == 0 {
-        near_a_flock(play, 1, 0.5 * ADULT, 170.0, 60.0);
+        near_a_herd(play, 1, 0.5 * ADULT, 170.0, 60.0);
     }
     if tick < 3000 {
         if catch(play, tick) {
@@ -226,7 +226,7 @@ fn carry_toast_toss(play: &mut Play, tick: u32) {
 
 fn drop_it(play: &mut Play, tick: u32, high: f64) {
     if tick == 0 {
-        near_a_flock(play, 1, ADULT, 26.0, 1.0);
+        near_a_herd(play, 1, ADULT, 26.0, 1.0);
     }
     if tick < 1800 && catch(play, tick) {
         let climbs = high > 10.0 && play.high(1) < high;
@@ -240,7 +240,7 @@ fn drop_it(play: &mut Play, tick: u32, high: f64) {
 /// Takes a sheep to the lake.
 fn drop_into_water(play: &mut Play, tick: u32) {
     if tick == 0 {
-        near_a_flock(play, 1, ADULT, 170.0, 60.0);
+        near_a_herd(play, 1, ADULT, 170.0, 60.0);
     }
     if tick < 3600 && catch(play, tick) {
         let lake = &play.world.island.info.lake;
@@ -273,7 +273,7 @@ fn two_at_one_sheep(play: &mut Play, tick: u32) {
 
 fn leave_with_a_sheep(play: &mut Play, tick: u32) {
     if tick == 0 {
-        near_a_flock(play, 1, ADULT, 170.0, 60.0);
+        near_a_herd(play, 1, ADULT, 170.0, 60.0);
         play.join(2, HATCHLING, play.place("beach") + DVec3::Y * 4.0);
     }
     if play.me(1).is_some() && catch(play, tick) {
@@ -287,10 +287,10 @@ fn leave_with_a_sheep(play: &mut Play, tick: u32) {
     }
 }
 
-/// Low passes over a flock, on foot through it, and then away.
-fn frightened_flock(play: &mut Play, tick: u32) {
+/// Low passes over a herd, on foot through it, and then away.
+fn frightened_herd(play: &mut Play, tick: u32) {
     if tick == 0 {
-        near_a_flock(play, 0, ADULT, 250.0, 60.0);
+        near_a_herd(play, 0, ADULT, 250.0, 60.0);
     }
     if tick < 2400 {
         play.chase(1);
@@ -300,14 +300,14 @@ fn frightened_flock(play: &mut Play, tick: u32) {
 }
 
 /// Nobody comes near. Only somebody far away flies by.
-fn peaceful_flocks(play: &mut Play, tick: u32) {
+fn peaceful_herds(play: &mut Play, tick: u32) {
     if tick == 0 {
         play.join(1, HATCHLING, play.above(1000.0, 1040.0, 90.0));
     }
     play.steer(1, circle(0.25 * seconds(tick), 0.0), 1.0, 0.0, false);
 }
 
-/// Kills some of a flock with fire and flies away. What is dead rots, and new ones come.
+/// Kills some of a herd with fire and flies away. What is dead rots, and new ones come.
 fn carcass(play: &mut Play, tick: u32) {
     if tick == 0 {
         play.join(1, ADULT, play.place("meadow") + DVec3::Y * 4.0);

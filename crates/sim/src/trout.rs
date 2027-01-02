@@ -9,13 +9,13 @@ use bevy_ecs::prelude::*;
 use defs::{Every, Shoal, TroutLife};
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3Swizzles};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
-use protocol::sheep::turn;
+use protocol::animal::turn;
 use protocol::trout::{Doing, FIN, NOSE};
 use world::island::Island;
 use world::noise::{hash, unit};
 
 use crate::components::{NextId, Swimmer};
-use crate::sheep::{ahead, heading};
+use crate::herd::{ahead, heading};
 use crate::{Id, Land};
 
 const SEED: u32 = 0x7207;

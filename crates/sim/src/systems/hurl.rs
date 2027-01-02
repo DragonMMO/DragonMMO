@@ -1,22 +1,21 @@
 //! Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
 
 use bevy_ecs::prelude::*;
-use defs::{Dodging, FireHarm, Fireball, Healing};
-use protocol::sheep::size;
+use defs::{Creature, Dodging, Every, FireHarm, Fireball, Healing};
 
 use crate::body::Body;
 use crate::breath::Mouth;
 use crate::combat::Shape;
-use crate::components::{Fighter, Fireballs, Handling, NextId, SheepIs, Stand};
+use crate::components::{Breed, Fighter, Fireballs, Handling, NextId, Stand};
 use crate::fireball::{Ball, Blast, strikes, throws};
 use crate::{Id, Land};
 
 pub(crate) fn run(
     (rules, dodging, fire, healing): (Res<Fireball>, Res<Dodging>, Res<FireHarm>, Res<Healing>),
-    land: Res<Land>,
+    (land, creatures): (Res<Land>, Res<Every<Creature>>),
     (mut next, mut fireballs): (ResMut<NextId>, ResMut<Fireballs>),
     mut all: Query<(Entity, &Id, &mut Body, &mut Fighter)>,
-    sheep: Query<(&Id, &SheepIs, &Stand, &Handling)>,
+    animals: Query<(&Id, &Breed, &Stand, &Handling)>,
 ) {
     let Fireballs { balls, blasts } = &mut *fireballs;
     blasts.clear();
@@ -25,11 +24,13 @@ pub(crate) fn run(
             all.iter().map(|(entity, id, body, fighter)| Shape::new(&dodging, entity, id.0, body, fighter.beaten)).collect();
         // In a fixed order, or a save would decide who is hit first.
         shapes.sort_by_key(|shape| shape.id);
-        let mut flock: Vec<_> =
-            sheep.iter().map(|(id, is, stand, handling)| (id.0, stand.middle(is.kind, handling), size(is.kind))).collect();
-        flock.sort_by_key(|sheep| sheep.0);
+        let mut herd: Vec<_> = animals
+            .iter()
+            .map(|(id, is, stand, handling)| (id.0, stand.middle(is.body(&creatures), handling), is.body(&creatures).size))
+            .collect();
+        herd.sort_by_key(|animal| animal.0);
         balls.retain_mut(|ball| {
-            let Some((on, at, out, part)) = ball.fly(&rules, &land, &shapes, &flock) else { return true };
+            let Some((on, at, out, part)) = ball.fly(&rules, &land, &shapes, &herd) else { return true };
             let Ball { id, by, mass, oil, charge, velocity, .. } = *ball;
             blasts.push(Blast { ball: id, by, mass, oil, charge, at, out, velocity, on, part });
             false

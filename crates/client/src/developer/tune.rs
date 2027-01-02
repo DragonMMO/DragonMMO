@@ -309,7 +309,7 @@ mod tests {
         let new = || Simulation::new(land.clone(), mind.clone(), game.clone());
         let begin = || {
             let mut simulation = new();
-            let flock = &game.flocks[2];
+            let flock = &game.herds[2];
             let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south + 45.0);
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
             // The fight has gone on for a while by then, so both do all that one does in a fight.
@@ -378,14 +378,14 @@ mod tests {
                     let numbers = game.clone();
                     simulation.tune(game);
                     let mut eye = Eye::new(feel, aiming, 0.0);
-                    let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.flock_mark));
-                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.flock_mark), Arrow::default());
+                    let (mut hints, mut marks) = (Hints::new(&client, &numbers), Marks::new(client.herd_mark, &numbers.creatures));
+                    let (mut bar, mut pools, mut arrow) = (Hotbar::new(&client), Pools::new(client.herd_mark), Arrow::default());
                     let (mut duel, rules) = (Duel::new(client.hint_times), Rules::of(&client, &numbers));
                     duel.call(true, false);
                     eye.wheel(3.0);
                     eye.wheel(-1.0);
                     let (mut wrestles, mut ring) = (Eye::new(feel, aiming, 0.0), Aim::default());
-                    let throws = Throws { rules: &numbers.fireball, land: &land };
+                    let throws = Throws { rules: &numbers.fireball, creatures: &numbers.creatures, land: &land };
                     let mut said = String::new();
                     let other = |player, command| Order { player: PlayerId(player), command };
                     for tick in 0..100 {
@@ -410,7 +410,7 @@ mod tests {
                         let followed = Followed::new(now.of(PlayerId(1)));
                         // As if it caught something, first with a paw and then with the jaws.
                         let held = [None, Some((Limb::Right, false)), None, Some((Limb::Jaws, true))][tick / 25];
-                        eye.follow(now.sheep.first().map(|sheep| sheep.middle()), &followed, 1.0 / 60.0);
+                        eye.follow(now.animals.first().map(|sheep| sheep.middle(&numbers.creatures)), &followed, 1.0 / 60.0);
                         eye.glance(held, &followed, 1.0 / 60.0);
                         let camera = eye.look(&followed, &island, 1.0 / 60.0);
                         hints.follow(now.of(PlayerId(1)), &now, tick > 60, 1.0 / 60.0);
@@ -537,8 +537,7 @@ mod tests {
                 time,
                 weather,
                 dragons: &dragons,
-                sheep: &[],
-                deer: &[],
+                animals: &[],
                 trout: &[],
                 fires: &[],
                 burns: None,

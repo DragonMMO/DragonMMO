@@ -195,7 +195,7 @@ impl Mixer {
 
         self.voices.retain_mut(|voice| {
             let play = voice.play;
-            let clip = &self.bank.cues[play.cue as usize][play.take];
+            let clip = self.bank.clip(play.sound, play.take);
             if voice.at >= clip.len() as f64 {
                 return false;
             }

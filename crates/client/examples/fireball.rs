@@ -259,7 +259,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
         }
         let Some(begun) = pressed else { continue };
         dragons.extend(game.family(TICK as f32, camera.eye));
-        let [sheep, deer] = game.sheep(TICK as f32, &shown, &dragons, camera.eye);
+        let animals = game.animals(TICK as f32, &shown, &dragons, camera.eye);
         renderer.rings(&game.rings);
         renderer.dust(&game.dust);
         renderer.balls(&game.balls);
@@ -270,8 +270,7 @@ fn film(sheet: &Sheet, folder: &Path, quality: Quality, every: bool, share: f32)
             time: shown.time,
             weather: &game.weather,
             dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
+            animals: &animals,
             trout: &[],
             fires: &fires,
             burns: Some(&game.burns),

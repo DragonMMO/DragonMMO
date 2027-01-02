@@ -3,7 +3,7 @@
 mod animals;
 mod blocks;
 mod compare;
-mod deer;
+mod creature;
 mod duels;
 mod film;
 mod flowers;
@@ -29,13 +29,15 @@ cargo run --release -p tools -- <what>
   fetch [pack]...   gets the large assets that fit this version. Without a name it gets all that the game
                     needs. The pack dragon is for work on the model. The word replace puts files back that
                     were changed here, and from <folder> takes the packs out of a folder
-  pack <folder>     makes packs of the large assets that have changed
+  pack <folder> [pack]...   makes packs of the large assets that have changed, or only some of them. A creature has
+                    two: creature-<name> is what the game loads, and <name> is the work on its model
   island [folder]   makes the island in assets/island, and pictures of it in the folder
   looks <file> <view> <looks>  a sheet of dragons that look different. The view is stands, side, behind, above, open, head,
                     face, flank, neck or young, and a look is a number for one by chance, usual, or the name of a
                     known look. With the word large, each picture is as large as a screen
-  dragon, sheep, deer, trout   turn the models in art into the files that the game loads. dragon shape
-                    leaves the textures as they are, which is quicker
+  dragon, trout     turn the models in art into the files that the game loads. dragon shape leaves the
+                    textures as they are, which is quicker
+  creature <name>   the same for a creature, such as sheep, as art/<name>/model.json says it
   rocks             makes the models of cliffs and boulders
   flowers           makes the models of flowers and tall grass, and their textures
   twigs             connects loose twigs in the models of trees
@@ -47,8 +49,8 @@ cargo run --release -p tools -- <what>
                     plus is above the ground. name=flight,0.35 is a place on the flight of speed
   compare <old folder> <new folder> [folder]   compares pictures of the same name, and marks what changed
   film <folder> [kilograms] [scene]...  shows how a dragon moves, in sheets of pictures. The word
-                    reflexes among the scenes lets it fly on those, and not on key poses, and the word
-                    deer lets it hunt those, and not sheep. look=5 or look=usual says how it looks
+                    reflexes among the scenes lets it fly on those, and not on key poses, and the name
+                    of a creature lets it hunt those, and not sheep. look=5 or look=usual says how it looks
   duels             lets the minds of opponents fight each other many times, and counts what happens.
                     With the word circles, the first of each pair only flies in circles. With words
                     such as turns_speed=5 it tries other numbers than those in the ontology.
@@ -66,22 +68,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut words = std::env::args().skip(1);
     match words.next().as_deref() {
         Some("fetch") => Ok(packs::fetch(Path::new("."), &words.collect::<Vec<_>>())?),
-        Some("pack") => Ok(packs::pack(Path::new("."), Path::new(&words.next().ok_or("pack needs a folder for the packs")?))?),
+        Some("pack") => Ok(packs::pack(
+            Path::new("."),
+            Path::new(&words.next().ok_or("pack needs a folder for the packs")?),
+            &words.collect::<Vec<_>>(),
+        )?),
         Some("island") => {
             let pictures = words.next().map(PathBuf::from);
             Ok(island::make(Path::new("assets/island"), pictures.as_deref())?)
         }
         Some("dragon") => {
             let pictures = words.next().as_deref() != Some("shape");
-            animals::make(&animals::DRAGON, Path::new("art"), Path::new("assets"), pictures)
+            animals::make(Path::new("art"), Path::new("assets"), pictures)
         }
         Some("looks") => {
             let words: Vec<String> = words.collect();
             let [path, what, looks @ ..] = &words[..] else { return Err("say which file, which view, and which looks".into()) };
             looks::sheet(Path::new(path), what, looks)
         }
-        Some("sheep") => animals::make(&animals::SHEEP, Path::new("art"), Path::new("assets"), true),
-        Some("deer") => deer::make(Path::new("art"), Path::new("assets")),
+        Some("creature") => creature::make(&words.next().ok_or("Which creature?")?, Path::new("art"), Path::new("assets")),
         Some("trout") => trout::make(Path::new("art"), Path::new("assets")),
         Some("rocks") => Ok(rocks::make()?),
         Some("flowers") => Ok(flowers::make()?),

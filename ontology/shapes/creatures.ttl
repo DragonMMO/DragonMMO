@@ -5,30 +5,46 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Sheep and deer: their flocks, how they live, and what fire and dragons do to them.
+# Animals: what each creature is, where its herds live, how they live, and what fire and dragons do to them.
 
-dragon:SheepKindShape a sh:NodeShape ;
-    sh:targetClass dragon:SheepKind ;
+dragon:CreatureShape a sh:NodeShape ;
+    sh:targetClass dragon:Creature ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
-    sh:property [ sh:path dragon:kind ; sh:datatype dragon:SheepKindName ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:sheepMass ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 1000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:walksFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:runsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 5.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:creatureName ; sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9_]*$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:forms ; sh:class dragon:Form ; sh:minCount 1 ; sh:maxCount 3 ] ;
+    sh:property [ sh:path dragon:grazesAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:grazesNoseDown ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 90.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:symbol ; sh:datatype xsd:string ; sh:pattern "^M[0-9MLCQZ. -]+Z$" ; sh:maxCount 1 ] .
 
-dragon:FlockShape a sh:NodeShape ;
-    sh:targetClass dragon:Flock ;
+dragon:FormShape a sh:NodeShape ;
+    sh:targetClass dragon:Form ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:form ; sh:datatype dragon:FormName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:weighs ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:bodySize ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 4.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:toMiddle ; sh:datatype xsd:double ; sh:minInclusive 0.02 ; sh:maxInclusive 3.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:toSkin ; sh:datatype xsd:double ; sh:minInclusive 0.01 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:walksFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 5.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:runsFaster ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 5.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:stepPitch ; sh:datatype xsd:double ; sh:minInclusive 0.25 ; sh:maxInclusive 4.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:call ; sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9_]*/[a-z][a-z0-9_]*$" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:callPitch ; sh:datatype xsd:double ; sh:minInclusive 0.25 ; sh:maxInclusive 4.0 ; sh:maxCount 1 ] .
+
+dragon:HerdShape a sh:NodeShape ;
+    sh:targetClass dragon:Herd ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:creature ; sh:class dragon:Creature ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:pastureEast ; sh:datatype xsd:double ; sh:minInclusive -4096.0 ; sh:maxInclusive 4096.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:pastureSouth ; sh:datatype xsd:double ; sh:minInclusive -4096.0 ; sh:maxInclusive 4096.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:roamMetres ; sh:datatype xsd:double ; sh:minInclusive 5.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:rams ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:ewes ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:lambs ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:deer ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:males ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:females ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:young ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] .
 
 dragon:SheepLifeShape a sh:NodeShape ;
     sh:targetClass dragon:SheepLife ;
@@ -107,10 +123,10 @@ dragon:RoastingShape a sh:NodeShape ;
     sh:property [ sh:path dragon:grassHeat ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 50.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:diesAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
-dragon:SheepPacesRule a sh:NodeShape ;
+dragon:PacesRule a sh:NodeShape ;
     sh:targetClass dragon:SheepLife ;
     dragon:enforces dragon:Game4 ;
-    sh:message "Sheep walk slower than they trot, trot slower than they run, look up before they run, and turn and start faster in a flight." ;
+    sh:message "Animals walk slower than they trot, trot slower than they run, look up before they run, and turn and start faster in a flight." ;
     sh:property [ sh:path dragon:walkSpeed ; sh:lessThan dragon:trotSpeed ] ;
     sh:property [ sh:path dragon:trotSpeed ; sh:lessThan dragon:runSpeed ] ;
     sh:property [ sh:path dragon:fleeMetres ; sh:lessThan dragon:noticeMetres ] ;

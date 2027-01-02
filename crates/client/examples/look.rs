@@ -130,8 +130,8 @@ impl Program {
             hotbar: Hotbar::new(&game.defs),
             duel: Duel::new(game.defs.hint_times),
             arrow: Arrow::default(),
-            marks: Marks::new(game.defs.flock_mark),
-            pools: Pools::new(game.defs.flock_mark),
+            marks: Marks::new(game.defs.herd_mark, &game.numbers.creatures),
+            pools: Pools::new(game.defs.herd_mark),
             flies: false,
             carries: false,
             down: HashSet::new(),
@@ -250,7 +250,7 @@ impl Program {
         let mut dragons = self.game.dragons(short, &shown);
         let me = self.game.me(&shown);
         self.flies = me.is_some_and(|dragon| dragon.pose.mode == Mode::Air);
-        let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.sheep.iter().find(|sheep| Some(sheep.id) == me.prey));
+        let prey = me.filter(|me| me.hunts && !self.flies).and_then(|me| shown.animals.iter().find(|sheep| Some(sheep.id) == me.prey));
         let followed = Followed::new(me);
         let foe = Duel::foe(me, &shown);
         self.duel.follow(me, foe, short);
@@ -258,8 +258,8 @@ impl Program {
         self.eye.wrestle(me, &shown, short);
         let felt = std::mem::take(&mut self.game.felt);
         felt.iter().for_each(|felt| self.eye.hit(felt.way, felt.hard));
-        self.eye.follow(prey.map(|sheep| sheep.middle()), &followed, short);
-        let held = me.and_then(|me| shown.sheep.iter().find_map(|sheep| sheep.held_by(me.id)));
+        self.eye.follow(prey.map(|sheep| sheep.middle(&self.game.numbers.creatures)), &followed, short);
+        let held = me.and_then(|me| shown.animals.iter().find_map(|sheep| sheep.held_by(me.id)));
         self.carries = held.is_some();
         self.eye.glance(held, &followed, short);
         self.hints.follow(me, &shown, self.game.hunts(), short);
@@ -283,7 +283,7 @@ impl Program {
         let fires = self.game.fires(&shown, &dragons);
         self.game.throws(&shown, &dragons);
         self.game.blaze(&shown, &dragons);
-        let [sheep, deer] = self.game.sheep(short, &shown, &dragons, camera.eye);
+        let animals = self.game.animals(short, &shown, &dragons, camera.eye);
         let trout = self.game.trout(short, &shown, camera.eye);
         let heard = sound::written(&mut self.game, &shown, camera, self.eye.free.is_some(), &fires);
 
@@ -315,7 +315,9 @@ impl Program {
         news(out, "rings", &mut self.rings, format!("{:?}", self.game.rings))?;
         let bones = |animals: &[render::Animal]| animals.iter().map(|one| one.bones.len() as f32 + bone(one)).sum::<f32>();
         let drops = fires.iter().map(|fire| fire.drops.len()).sum::<usize>();
-        let all = [bones(&dragons), bones(&sheep), bones(&deer), bones(&trout)];
+        let of = |creature: u32| animals.iter().find(|(own, _)| *own == creature).map_or(0.0, |(_, all)| bones(all));
+        let most = animals.iter().map(|(creature, _)| creature + 1).max().unwrap_or(0).max(2);
+        let all: Vec<_> = [bones(&dragons)].into_iter().chain((0..most).map(of)).chain([bones(&trout)]).collect();
         writeln!(out, "  bones {all:?}, {} fires with {drops} drops", fires.len())?;
         news(out, "balls", &mut self.balls, format!("{:?}", self.game.balls))?;
         news(out, "blazes", &mut self.blazes, format!("{:?}", self.game.blazes))?;
@@ -387,7 +389,7 @@ fn hands(program: &mut Program, part: u32) {
 fn hunts(program: &mut Program, shown: &Snapshot, carried: &mut u32) {
     let Some(me) = program.game.me(shown) else { return };
     program.key(W, true);
-    if shown.sheep.iter().any(|sheep| sheep.held_by(me.id).is_some()) {
+    if shown.animals.iter().any(|sheep| sheep.held_by(me.id).is_some()) {
         *carried += 1;
         program.eye.pitch = 0.1;
         // A short press drops it, and a long one eats it.
@@ -397,9 +399,9 @@ fn hunts(program: &mut Program, shown: &Snapshot, carried: &mut u32) {
     }
     *carried = 0;
     let at = me.pose.position;
-    let near = |a: &&protocol::Sheep, b: &&protocol::Sheep| a.position.distance(at).total_cmp(&b.position.distance(at));
-    let Some(sheep) = shown.sheep.iter().min_by(near) else { return };
-    program.aim((sheep.middle() - at).as_vec3());
+    let near = |a: &&protocol::Animal, b: &&protocol::Animal| a.position.distance(at).total_cmp(&b.position.distance(at));
+    let Some(sheep) = shown.animals.iter().min_by(near) else { return };
+    program.aim((sheep.middle(&program.game.numbers.creatures) - at).as_vec3());
     program.key(E, true);
 }
 

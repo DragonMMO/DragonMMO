@@ -1,29 +1,28 @@
-//! Sheep live in flocks, and deer in smaller ones just like them. They graze, stay together, look up at dragons, and run from those that come too
-//! close. This is where they can go and how they appear. What they do is in the systems `think` and `walk`, and what
+//! Animals live in herds. They graze, stay together, look up at dragons, and run from those that come too close. This is where they can go and how they appear. What they do is in the systems `think` and `walk`, and what
 //! happens to one that a dragon catches is in [`crate::carcass`].
 
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Flock, SheepKind, SheepLife};
+use defs::{Creature, Every, Form, FormName, Herd, SheepLife, body_of};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
-use protocol::sheep::{Doing, Kind};
+use protocol::animal::Doing;
 use world::noise::{hash, unit};
 
-use crate::components::{Burning, Handling, Luck, Mood, NextId, Route, SheepIs, Stand, Toasted};
+use crate::components::{Breed, Burning, Handling, Luck, Mood, NextId, Route, Stand, Toasted};
 use crate::{Id, Land};
 
-/// All that sheep do by luck begins here.
+/// All that animals do by luck begins here.
 const SEED: u32 = 0x5EE9;
 /// Metres ahead that must be free. A single tick is too short to tell a slope from a wall.
-pub(crate) const NEXT: f64 = 0.7; // fixed: half the length of a sheep
+pub(crate) const NEXT: f64 = 0.7; // fixed: half the length of an animal
 
-/// What a sheep knows about another one of its flock.
+/// What an animal knows about another one of its herd.
 pub(crate) struct Mate {
     pub id: EntityId,
-    pub kind: Kind,
-    pub flock: u32,
+    pub form: FormName,
+    pub herd: u32,
     pub at: DVec2,
     pub yaw: f32,
     /// What it saw and runs from.
@@ -33,16 +32,16 @@ pub(crate) struct Mate {
 impl Mate {
     /// Everyone sees the others as they were before a system changes them. In a fixed order, sums come out the same after
     /// a save. Whoever isn't on its own feet is no company.
-    pub fn all<'a>(sheep: impl Iterator<Item = (&'a Id, &'a SheepIs, &'a Stand, &'a Mood, &'a Handling)>) -> Vec<Self> {
-        let mate = |(id, is, stand, mood, _): (&Id, &SheepIs, &Stand, &Mood, _)| Self {
+    pub fn all<'a>(animal: impl Iterator<Item = (&'a Id, &'a Breed, &'a Stand, &'a Mood, &'a Handling)>) -> Vec<Self> {
+        let mate = |(id, is, stand, mood, _): (&Id, &Breed, &Stand, &Mood, _)| Self {
             id: id.0,
-            kind: is.kind,
-            flock: is.flock,
+            form: is.form,
+            herd: is.herd,
             at: stand.position.xz(),
             yaw: stand.yaw,
             danger: (mood.saw && mood.doing == Doing::Flee).then_some(mood.danger),
         };
-        let mut all: Vec<_> = sheep.filter(|(.., handling)| handling.loose.is_none()).map(mate).collect();
+        let mut all: Vec<_> = animal.filter(|(.., handling)| handling.loose.is_none()).map(mate).collect();
         all.sort_by_key(|mate| mate.id);
         all
     }
@@ -57,30 +56,32 @@ pub(crate) fn ahead(yaw: f32) -> DVec2 {
     Vec2::new(yaw.sin(), -yaw.cos()).as_dvec2()
 }
 
-/// The entry of a kind of sheep. The build makes sure that they are in the order of their names.
-pub(crate) fn of_kind(kinds: &Every<SheepKind>, kind: Kind) -> &SheepKind {
-    &kinds.0[kind as usize]
+impl Breed {
+    /// How large and how heavy it is.
+    pub fn body<'a>(&self, creatures: &'a Every<Creature>) -> &'a Form {
+        body_of(&creatures.0, self.creature, self.form)
+    }
 }
 
-/// The middle of the pasture of a flock, and how far a sheep may be from there.
-pub(crate) fn home(flocks: &Every<Flock>, is: &SheepIs, here: DVec2) -> (DVec2, f64) {
-    // fixed: only for a save that knows a flock that is no longer there
-    flocks.0.get(is.flock as usize).map_or((here, 20.0), |flock| (pasture(flock), flock.roam_metres))
+/// The middle of the pasture of a herd, and how far an animal may be from there.
+pub(crate) fn home(herds: &Every<Herd>, is: &Breed, here: DVec2) -> (DVec2, f64) {
+    // fixed: only for a save that knows a herd that is no longer there
+    herds.0.get(is.herd as usize).map_or((here, 20.0), |herd| (pasture(herd), herd.roam_metres))
 }
 
-pub(crate) fn pasture(flock: &Flock) -> DVec2 {
-    DVec2::new(flock.pasture_east, flock.pasture_south)
+pub(crate) fn pasture(herd: &Herd) -> DVec2 {
+    DVec2::new(herd.pasture_east, herd.pasture_south)
 }
 
-/// The next number from 0 to 1 that is up to luck for this sheep.
+/// The next number from 0 to 1 that is up to luck for this animal.
 pub(crate) fn random(luck: &mut Luck, id: EntityId) -> f32 {
     luck.draws = luck.draws.wrapping_add(1);
     unit(hash(id.0 as i32, luck.draws as i32, SEED))
 }
 
-/// Where a sheep comes to stand that goes from one point to another one nearby, unless there is water, a tree or
+/// Where an animal comes to stand that goes from one point to another one nearby, unless there is water, a tree or
 /// a steep step in the way.
-// fixed: they follow from the size of a sheep: how deep its hooves are, and how wide it is
+// fixed: they follow from the size of an animal: how deep its hooves are, and how wide it is
 pub(crate) fn step(land: &Land, from: DVec3, to: DVec2, steep: f64) -> Option<DVec3> {
     let island = &land.island;
     let at = DVec3::new(to.x, island.floor(DVec3::new(to.x, from.y + 1.0, to.y)), to.y);
@@ -93,7 +94,7 @@ pub(crate) fn step(land: &Land, from: DVec3, to: DVec2, steep: f64) -> Option<DV
 
 /// Whether a straight line is free.
 pub(crate) fn straight(land: &Land, from: DVec3, to: DVec2, steep: f64) -> bool {
-    let steps = (from.xz().distance(to) / 1.5).ceil().max(1.0) as u32; // fixed: metres, a little more than a sheep is long
+    let steps = (from.xz().distance(to) / 1.5).ceil().max(1.0) as u32; // fixed: metres, a little more than an animal is long
     let mut p = Some(from);
     for i in 1..=steps {
         p = p.and_then(|p| step(land, p, from.xz().lerp(to, f64::from(i) / f64::from(steps)), steep));
@@ -128,21 +129,21 @@ pub(crate) fn free(land: &Land, from: DVec3, wish: f32, far: f64, steep: f64) ->
     best.1
 }
 
-/// Everything that a sheep has but its id.
-pub(crate) type NewSheep = (SheepIs, Stand, Mood, Route, Luck, Handling, Toasted);
+/// Everything that an animal has but its id.
+pub(crate) type NewAnimal = (Breed, Stand, Mood, Route, Luck, Handling, Toasted);
 
-/// A new sheep in a flock, at a place where there is room, if there is one within `wide` metres of the middle.
+/// A new animal in a herd, at a place where there is room, if there is one within `wide` metres of the middle.
 /// Each `seed` has a luck of its own.
 // fixed: how it looks for a level place, and that not all of them begin to walk at once
 pub(crate) fn appear(
     land: &Land,
     life: &SheepLife,
-    (flock, number): (&Flock, u32),
-    kind: Kind,
+    (herd, number): (&Herd, u32),
+    form: FormName,
     wide: f64,
     taken: &[DVec2],
     seed: i32,
-) -> Option<NewSheep> {
+) -> Option<NewAnimal> {
     let mut luck = 0;
     let mut random = || {
         luck += 1;
@@ -150,14 +151,14 @@ pub(crate) fn appear(
     };
     let position = (0..60).find_map(|_| {
         let (far, side) = (f64::from(random().sqrt()) * wide, random() * TAU);
-        let at = pasture(flock) + ahead(side) * far;
+        let at = pasture(herd) + ahead(side) * far;
         let high = land.island.height(at.x, at.y);
         let good = land.island.normal(at.x, at.y).y > 0.85 && taken.iter().all(|other| other.distance(at) > life.room_metres);
         step(land, DVec3::new(at.x, high.into(), at.y), at, life.climb_slope).filter(|_| good)
     })?;
     let yaw = random() * TAU;
     Some((
-        SheepIs { kind, flock: number },
+        Breed { creature: herd.creature, form, herd: number },
         Stand { position, yaw, pace: 0.0 },
         Mood { doing: Doing::Graze, left: random() * 15.0, gaze: Vec3::ZERO, danger: position.xz(), saw: false, used: 0.0, tired: 0.0 },
         Route { way: yaw, goal: position.xz(), trail: Vec::new(), tries: 0 },
@@ -167,31 +168,30 @@ pub(crate) fn appear(
     ))
 }
 
-/// Puts all flocks on their pastures.
+/// Puts all herds on their pastures.
 pub(crate) fn settle(world: &mut World) {
-    let (land, flocks) = (world.resource::<Land>().clone(), world.resource::<Every<Flock>>().clone());
+    let (land, herds) = (world.resource::<Land>().clone(), world.resource::<Every<Herd>>().clone());
     let life = *world.resource::<SheepLife>();
-    for (number, flock) in (0..).zip(&flocks.0) {
-        let count = flock.rams + flock.ewes + flock.lambs + flock.deer;
-        let wide = (f64::from(count).sqrt() * 4.5).min(flock.roam_metres); // fixed: metres, so that small flocks begin close together
+    for (number, herd) in (0..).zip(&herds.0) {
+        let count = herd.females + herd.males + herd.young;
+        let wide = (f64::from(count).sqrt() * 4.5).min(herd.roam_metres); // fixed: metres, so that small herds begin close together
         let mut taken: Vec<DVec2> = Vec::new();
         for i in 0..count {
-            let kind = match i {
-                i if i < flock.ewes => Kind::Ewe,
-                i if i < flock.ewes + flock.rams => Kind::Ram,
-                i if i < flock.ewes + flock.rams + flock.lambs => Kind::Lamb,
-                _ => Kind::Deer,
+            let form = match i {
+                i if i < herd.females => FormName::Female,
+                i if i < herd.females + herd.males => FormName::Male,
+                _ => FormName::Young,
             };
             // There may be no room for more.
-            let Some(sheep) = appear(&land, &life, (flock, number), kind, wide, &taken, (number * 1000 + i) as i32) else { continue };
-            taken.push(sheep.1.position.xz());
+            let Some(animal) = appear(&land, &life, (herd, number), form, wide, &taken, (number * 1000 + i) as i32) else { continue };
+            taken.push(animal.1.position.xz());
             let id = Id(world.resource_mut::<NextId>().take());
-            world.spawn((id, sheep));
+            world.spawn((id, animal));
         }
     }
 }
 
-/// The fire around a sheep that it runs from.
+/// The fire around an animal that it runs from.
 // fixed: metres around it, a little more than it is long
 pub(crate) fn burning(fire: &Burning, at: DVec3, tick: u64) -> Option<DVec3> {
     let mut ways = [DVec3::NEG_Z, DVec3::X, DVec3::Z, DVec3::NEG_X].into_iter().map(|way| at + way * 3.5);
@@ -199,8 +199,19 @@ pub(crate) fn burning(fire: &Burning, at: DVec3, tick: u64) -> Option<DVec3> {
 }
 
 /// What clients get to see of it.
-pub(crate) fn shown(id: &Id, is: &SheepIs, stand: &Stand, mood: &Mood, handling: &Handling, toasted: &Toasted) -> protocol::Sheep {
+pub(crate) fn shown(id: &Id, is: &Breed, stand: &Stand, mood: &Mood, handling: &Handling, toasted: &Toasted) -> protocol::Animal {
     let Stand { position, yaw, pace } = *stand;
     let loose = handling.loose.as_ref().map(crate::carcass::Loose::shown);
-    protocol::Sheep { id: id.0, kind: is.kind, position, yaw, pace, doing: mood.doing, gaze: mood.gaze, loose, toasted: toasted.toasted }
+    protocol::Animal {
+        id: id.0,
+        creature: is.creature,
+        form: is.form,
+        position,
+        yaw,
+        pace,
+        doing: mood.doing,
+        gaze: mood.gaze,
+        loose,
+        toasted: toasted.toasted,
+    }
 }

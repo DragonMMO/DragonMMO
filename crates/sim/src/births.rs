@@ -10,8 +10,8 @@ use bevy_ecs::system::SystemParam;
 
 use crate::Id;
 use crate::body::{Body, NewDragonBundle};
-use crate::components::{DragonEntity, SheepEntity, SheepIs};
-use crate::sheep::NewSheep;
+use crate::components::{AnimalEntity, Breed, DragonEntity};
+use crate::herd::NewAnimal;
 
 /// A kind of entity that systems may bring in or take away.
 pub(crate) trait Kind: Send + Sync + 'static {
@@ -21,9 +21,9 @@ pub(crate) trait Kind: Send + Sync + 'static {
     type Mark: Component;
 }
 
-impl Kind for SheepEntity {
-    type New = (Id, NewSheep);
-    type Mark = SheepIs;
+impl Kind for AnimalEntity {
+    type New = (Id, NewAnimal);
+    type Mark = Breed;
 }
 
 impl Kind for DragonEntity {

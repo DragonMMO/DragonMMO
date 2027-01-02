@@ -168,15 +168,15 @@ fn drink_on_reflexes(play: &mut Play, tick: u32) {
     }
 }
 
-/// A flock behind it and the lake in front of it. It looks at one, then at the other, between them, and all around.
+/// A herd behind it and the lake in front of it. It looks at one, then at the other, between them, and all around.
 fn drink_or_sheep(play: &mut Play, tick: u32) {
     if tick == 0 {
         (play.goal, play.way) = play.shore(2, 5.0);
-        let flock = play.goal - play.way.as_dvec3() * 14.0;
-        play.begin(Tuned::ThirstyShepherd(flock.x, flock.z));
+        let herd = play.goal - play.way.as_dvec3() * 14.0;
+        play.begin(Tuned::ThirstyShepherd(herd.x, herd.z));
         play.join(1, ADULT, play.goal);
     }
-    let sheep = play.nearest(1).map_or(play.goal, |sheep| sheep.middle());
+    let sheep = play.nearest(1).map_or(play.goal, |sheep| play.world.middle(sheep));
     let to = play.to(1, sheep).normalize_or(play.way);
     let aim = match tick / 600 % 4 {
         0 => play.way,

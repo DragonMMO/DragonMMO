@@ -67,18 +67,20 @@ For a change to the picture, add pictures from before and after (`tools shots`) 
 
 ## Large assets
 
-Textures, models, the island, sounds and the art of the dragon aren't in Git, because Git keeps every old version of a file forever. They are packs in the release [`assets`](https://github.com/DragonMMO/DragonMMO/releases/tag/assets), and `assets/packs.ron` says which packs fit this version of the code.
+Textures, models, the island, sounds, creatures and the art of models aren't in Git, because Git keeps every old version of a file forever. They are packs in the release [`assets`](https://github.com/DragonMMO/DragonMMO/releases/tag/assets), and `assets/packs.ron` says which packs fit this version of the code.
 
 **The game gets them when it starts**, and after a `git pull` only the packs that have changed. If you changed a file in one of them, it leaves that whole pack alone and tells you. `tools fetch` does the same without starting the game, and also brings back files that you deleted.
 
 **To change an asset:**
 
 1. Make it again with its script or tool, or put the new file in its folder.
-2. Run `tools pack <folder>`. It makes a new pack of everything that has changed, and writes it into `assets/packs.ron`.
+2. Run `tools pack <folder>`. It makes a new pack of everything that has changed, and writes it into `assets/packs.ron`. With names after the folder, it only makes those.
 3. Commit `assets/packs.ron`, together with the script.
 4. Put the new packs into a release of your own fork, and link it in the pull request.
 
 Whoever merges it tries the packs with `tools fetch from <folder>`, and adds them to the release `assets` before merging. Old packs stay there, because older versions of the code need them.
+
+**Each creature has its own packs:** `creature-sheep` is what the game loads, and `sheep` is the work on its model, which the game doesn't need. So nobody has to upload all models again for a new animal. `tools pack` finds new ones by their folders in `assets/creatures` and `art`.
 
 `tools fetch dragon` also gets the Blender file, the full textures and the pictures of the dragon, 566 MB. Only work on the model needs them.
 
@@ -100,7 +102,7 @@ F1 shows all keys. These help most while you work. All but P, F1 and F2 are only
 | Key | What it does |
 |---|---|
 | Nothing | New numbers count as soon as `dragon-ontology build` has written them. While `dragon-ontology watch` runs, that is each time you save a file in `ontology` |
-| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, the number of sheep and trout, and `flight.mind` need a restart |
+| F5 | Reads shaders and all numbers again while the game runs. Trees, plants, the number of animals and trout, and `flight.mind` need a restart |
 | F8 | Changes numbers while the game runs, with their ranges and what they mean. Enter exports them, and `dragon-ontology apply ../tuned.json` puts them into the ontology |
 | F3 | Numbers: time for each pass, simulation tick, position, speed |
 | F4 | Sends messages through memory, as bytes, or as bytes with 0.1 s delay |
@@ -117,14 +119,14 @@ Run them with `cargo run --release -p tools -- <command>`.
 
 | Command | What it does |
 |---|---|
-| `fetch`, `pack <folder>` | Get and make the packs of [large assets](#large-assets) |
+| `fetch`, `pack <folder> [pack]...` | Get and make the packs of [large assets](#large-assets) |
 | `island` | Makes the island again from code, in about 40 seconds |
 | `rocks`, `textures` | Make the models of cliffs and boulders, and textures of the ground |
 | `flowers` | Makes the models of flowers and tall grass, and their textures |
 | `twigs` | Connects loose twigs in the models of trees |
 | `portraits` | Takes the pictures that stand in for far trees, in about 2 minutes. Needed after a change to a tree |
 | `looks <picture> <view> <look>...` | Draws dragons that [look different](docs/11-looks.md) side by side |
-| `dragon`, `sheep`, `deer`, `trout` | Turn `art/dragon`, `art/sheep`, `art/deer` and `art/trout` into the files that the game reads |
+| `dragon`, `trout`, `creature <name>` | Turn `art/dragon`, `art/trout` and the folder of any other animal into the files that the game reads |
 | `models` | Lists models and textures, and checks that none is missing |
 | `film <folder> <kilograms> <scene>...` | Shows how a dragon moves, in sheets of pictures |
 | `shots <folder> <spot>...` | Takes pictures without a window, of any place at any hour |

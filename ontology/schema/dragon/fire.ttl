@@ -124,26 +124,26 @@ dragon:restartsAt a owl:DatatypeProperty ;
 dragon:bendsQuickly a owl:DatatypeProperty ;
     rdfs:domain dragon:FireBreath ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:PerSecond ; dragon:moreMeans "the jet turns to a sheep faster" ;
-    rdfs:comment "How quickly the jet bends towards the sheep that the player looks at." .
+    dragon:unit dragon:PerSecond ; dragon:moreMeans "the jet turns to an animal faster" ;
+    rdfs:comment "How quickly the jet bends towards the animal that the player looks at." .
 
 dragon:helpsWithin a owl:DatatypeProperty ;
     rdfs:domain dragon:FireBreath ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Radians ; dragon:moreMeans "the jet also bends to sheep farther to the side" ;
-    rdfs:comment "How far a sheep may be from where the player looks for the jet to bend towards it at all." .
+    dragon:unit dragon:Radians ; dragon:moreMeans "the jet also bends to animals farther to the side" ;
+    rdfs:comment "How far an animal may be from where the player looks for the jet to bend towards it at all." .
 
 dragon:helpsFullyWithin a owl:DatatypeProperty ;
     rdfs:domain dragon:FireBreath ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Radians ; dragon:moreMeans "the jet bends all the way to more sheep" ;
-    rdfs:comment "How near a sheep has to be to where the player looks for the jet to bend all the way." .
+    dragon:unit dragon:Radians ; dragon:moreMeans "the jet bends all the way to more animals" ;
+    rdfs:comment "How near an animal has to be to where the player looks for the jet to bend all the way." .
 
 dragon:helpsUntil a owl:DatatypeProperty ;
     rdfs:domain dragon:FireBreath ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Share ; dragon:moreMeans "the jet also bends to sheep farther away" ;
-    rdfs:comment "How much of their time drops may need to a sheep before the help with aiming fades." .
+    dragon:unit dragon:Share ; dragon:moreMeans "the jet also bends to animals farther away" ;
+    rdfs:comment "How much of their time drops may need to an animal before the help with aiming fades." .
 
 dragon:groundBurns a owl:DatatypeProperty ;
     rdfs:domain dragon:FireSpread ;

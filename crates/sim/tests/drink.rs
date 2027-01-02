@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, Diet, Flock, NewDragon};
+use defs::{Definitions, Diet, Herd, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING};
@@ -42,15 +42,15 @@ struct Play {
 }
 
 impl Play {
-    /// Stands somewhere, looks one way and has so much water. There may be a flock.
-    fn new(share: f32, at: DVec3, aim: Vec3, water: f32, flock: Option<DVec3>) -> Self {
+    /// Stands somewhere, looks one way and has so much water. There may be a herd.
+    fn new(share: f32, at: DVec3, aim: Vec3, water: f32, herd: Option<DVec3>) -> Self {
         let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
         let numbers = Definitions::read(&assets().join("data")).unwrap();
-        let one = |p: DVec3| Flock { pasture_east: p.x, pasture_south: p.z, ..numbers.flocks[0] };
-        let flocks = flock.map(one).into_iter().collect();
+        let one = |p: DVec3| Herd { pasture_east: p.x, pasture_south: p.z, ..numbers.herds[0] };
+        let herds = herd.map(one).into_iter().collect();
         let diet = Diet { begins_watered: water, ..numbers.diet };
         let new_dragon = NewDragon { new_mass: share * ADULT, appears_at: "meadow".into() };
-        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, flocks, diet, ..numbers });
+        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, herds, diet, ..numbers });
         let at = at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.2);
         let steer = Steer { aim, ..Default::default() };
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);
@@ -236,7 +236,7 @@ fn it_drinks_from_a_river_and_while_it_swims_but_not_from_the_sea() {
 fn one_key_goes_for_what_is_closer() {
     let (at, aim) = shores(4.0)[0];
     each(|share| {
-        // A flock right behind the shore, and a player who looks at the water.
+        // A herd right behind the shore, and a player who looks at the water.
         let mut play = Play::new(share, at, aim, 0.3, Some(at - aim.as_dvec3() * 16.0));
         assert!(play.me().pool.is_some() && play.me().prey.is_none());
         play.step(Some(Command::Hunt(true)));
@@ -250,10 +250,10 @@ fn one_key_goes_for_what_is_closer() {
         }
         // Now it does, with the water still near.
         play.step(Some(Command::Hunt(false)));
-        let from = play.now.sheep.len();
+        let from = play.now.animals.len();
         let me = play.me().pose.position;
-        let near = play.now.sheep.iter().min_by(|a, b| a.position.distance(me).total_cmp(&b.position.distance(me))).unwrap();
-        play.steer.aim = (near.middle() - me).as_vec3().normalize();
+        let near = play.now.animals.iter().min_by(|a, b| a.position.distance(me).total_cmp(&b.position.distance(me))).unwrap();
+        play.steer.aim = (near.middle(&Definitions::read(&assets().join("data")).unwrap().creatures) - me).as_vec3().normalize();
         play.wait(0.5);
         assert!(play.me().prey.is_some(), "{share}: {from} sheep");
         play.step(Some(Command::Hunt(true)));

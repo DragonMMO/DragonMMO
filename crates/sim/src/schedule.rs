@@ -21,13 +21,13 @@ use bevy_ecs::prelude::*;
 /// 15. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
 /// 16. scorch: Fire hurts and pushes the dragons that it hits, and they burn for a while.
 /// 17. burn: Drops and balls of fire light what they touch, and fire creeps on through the grass.
-/// 18. roast: Fire toasts the sheep that it touches, and a ball of fire throws them away from where it bursts.
-/// 19. think: Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.
-/// 20. walk: Every sheep goes where it wants to, and remembers the way home.
-/// 21. fall: Sheep that nobody holds fall and lie there. Some get up again, and the dead rot.
-/// 22. grab: Dragons take hold of sheep, carry them, let go of them and swallow them.
+/// 18. roast: Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.
+/// 19. think: Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
+/// 20. walk: Every animal goes where it wants to, and remembers the way home.
+/// 21. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
+/// 22. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
 /// 23. digest: What dragons swallowed in this tick fills them.
-/// 24. restock: Another one joins a flock or a herd that lost some, while no dragon is near.
+/// 24. restock: Another one joins a herd that lost some, while no dragon is near.
 /// 25. swim: Every trout does what the water, its shoal and the dragons make it do.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();

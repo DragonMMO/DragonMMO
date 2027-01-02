@@ -79,7 +79,7 @@ VOCABULARY = {
         "check_numbers",
     ),
     "a number that doesn't say what more means": Case(
-        lambda c: c.edit(SCHEMA, '; dragon:moreMeans "it takes more sheep to fill a dragon"', ""),
+        lambda c: c.edit(SCHEMA, '; dragon:moreMeans "it takes more animals to fill a dragon"', ""),
         "bellyHolds holds a number, so it must say in dragon:moreMeans",
         "check_numbers",
     ),
@@ -231,9 +231,7 @@ WORLD = {
 }
 
 GAME = {
-    "sheep that run before they look": Case(
-        lambda c: c.set("TheSheepLife", noticeMetres=50.0), "look up before they run", "SheepPacesRule"
-    ),
+    "sheep that run before they look": Case(lambda c: c.set("TheSheepLife", noticeMetres=50.0), "look up before they run", "PacesRule"),
     "a hunt that flickers": Case(lambda c: c.set("TheHunting", seesWithin=0.8), "A hunt must not end where it could begin"),
     "a wind that moves dragons": Case(
         lambda c: c.set("System_Fly", uses=["dragon:Diet", "dragon:Weather"]),
@@ -241,13 +239,32 @@ GAME = {
         "check_air_moves_nobody",
     ),
     "a pasture in the sea": Case(
-        lambda c: c.set("Flock_Meadow", pastureEast=4090.0), "Flock_Meadow grazes 54 m beyond the edge of the map", "check_pastures"
+        lambda c: c.set("Herd_Meadow", pastureEast=4090.0), "Herd_Meadow grazes 54 m beyond the edge of the map", "check_pastures"
     ),
-    "two flocks on one pasture": Case(
-        lambda c: c.set("Flock_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
+    "two herds on one pasture": Case(
+        lambda c: c.set("Herd_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
     ),
-    "lambs without an ewe": Case(lambda c: c.set("Flock_Meadow", ewes=0), "has lambs, but no ewe", "check_pastures"),
-    "a herd of nobody": Case(lambda c: c.set("Flock_Clearing", deer=None), "has neither sheep nor deer", "check_pastures"),
+    "young ones without a female": Case(lambda c: c.set("Herd_Meadow", females=0), "has young ones, but no female", "check_pastures"),
+    "a herd of nobody": Case(lambda c: c.set("Herd_Clearing", males=0), "Herd_Clearing has no animals", "check_pastures"),
+    "a herd with a form that there isn't": Case(
+        lambda c: c.set("Herd_Clearing", young=2, females=1), "has young, but Creature_Deer has no form Young", "check_pastures"
+    ),
+    "a creature that is gone": Case(
+        lambda c: c.append("ontology/creature-numbers.txt", "7 Creature_Cow"), "Creature_Cow is gone", "check_creature_numbers"
+    ),
+    "two creatures of one name": Case(
+        lambda c: c.set("Creature_Deer", creatureName="sheep"), "has the same creatureName as Creature_Sheep", "check_creatures"
+    ),
+    "two creatures in one file": Case(
+        lambda c: c.twin("Creature_Deer", "Creature_Elk", creatureName="elk"),
+        "a file of its own, data/creatures/elk.jsonld",
+        "check_creatures",
+    ),
+    "a form twice": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"form": "Female"', '"form": "Male"'),
+        "has the form Male twice",
+        "check_creatures",
+    ),
     "a system that favours the player": Case(
         lambda c: (c.set("System_Live", onlyWith=["dragon:Pilot"]), c.edit(STATE, USED_BESIDES, "")),
         "onlyWith Pilot, but dragons are all alike to a system",
@@ -387,11 +404,7 @@ GAME = {
         "must have `mod developer` behind",
         "check_testing_stays_out",
     ),
-    "a symbol that is gone before it fades": Case(lambda c: c.set("TheFlockMark", markFades=200.0), "A symbol fades before it is gone"),
-    "kinds out of order": Case(
-        lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),
-        "there must be one SheepKind for each of Ram, Ewe, Lamb",
-    ),
+    "a symbol that is gone before it fades": Case(lambda c: c.set("TheHerdMark", markFades=200.0), "A symbol fades before it is gone"),
     "a system that knows its targets": Case(
         lambda c: c.set("System_Live", uses=["dragon:Diet", "dragon:BalanceTarget"]),
         "uses BalanceTarget, which is not a definition that the simulation gets",
@@ -535,7 +548,7 @@ def test_saves_in_another_order_need_a_new_version_too(copy: Copy) -> None:
     assert any("the same in another order" in problem for problem in copy.problems())
 
 
-@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt"])
+@pytest.mark.parametrize("name", ["save-layout.txt", "tile-numbers.txt", "creature-numbers.txt"])
 def test_what_the_last_build_left_has_to_be_there(copy: Copy, name: str) -> None:
     (copy.root / "ontology" / name).unlink()
     assert any(f"{name} is missing" in problem for problem in copy.problems())

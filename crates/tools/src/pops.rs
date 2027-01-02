@@ -42,20 +42,7 @@ pub fn find(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
 
 /// A frame with nothing but the land.
 fn still(camera: Camera, time: f64, weather: &Weather) -> Frame<'_> {
-    Frame {
-        camera,
-        hour: 10.0,
-        time,
-        weather,
-        dragons: &[],
-        sheep: &[],
-        deer: &[],
-        trout: &[],
-        fires: &[],
-        burns: None,
-        signs: &[],
-        text: &[],
-    }
+    Frame { camera, hour: 10.0, time, weather, dragons: &[], animals: &[], trout: &[], fires: &[], burns: None, signs: &[], text: &[] }
 }
 
 fn fly(folder: Option<&Path>, quality: Quality, scene: &Scene) -> Result<(), Box<dyn Error>> {

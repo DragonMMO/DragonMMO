@@ -56,7 +56,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let (view, wanted) = (word(3).unwrap_or("above"), word(4).unwrap_or("cruise"));
         let mut numbers = Definitions::read(&assets.join("data"))?;
         numbers.shoals = vec![*numbers.shoals.get(number.parse::<usize>()?).ok_or("no such shoal")?];
-        numbers.flocks.clear();
+        numbers.herds.clear();
         let land = Land { island: island.clone(), trunks: Arc::new(Trunks::new(&island, &nature)) };
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         let mut sim = Simulation::new(land, mind, numbers);
@@ -174,8 +174,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             time,
             weather: &weather,
             dragons: &[],
-            sheep: &[],
-            deer: &[],
+            animals: &[],
             trout: &trout,
             fires: &[],
             burns: None,

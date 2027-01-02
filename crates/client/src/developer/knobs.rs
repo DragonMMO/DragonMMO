@@ -4925,98 +4925,6 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        entry: "SheepKind_Ram",
-        knobs: &[
-            Knob {
-                field: "sheepMass",
-                about: &SHEEP_MASS,
-                get: |game, _| f64::from(game.sheep_kinds[0].sheep_mass),
-                set: |game, _, x| game.sheep_kinds[0].sheep_mass = x as f32,
-            },
-            Knob {
-                field: "walksFaster",
-                about: &WALKS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[0].walks_faster),
-                set: |game, _, x| game.sheep_kinds[0].walks_faster = x as f32,
-            },
-            Knob {
-                field: "runsFaster",
-                about: &RUNS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[0].runs_faster),
-                set: |game, _, x| game.sheep_kinds[0].runs_faster = x as f32,
-            },
-        ],
-    },
-    Group {
-        entry: "SheepKind_Ewe",
-        knobs: &[
-            Knob {
-                field: "sheepMass",
-                about: &SHEEP_MASS,
-                get: |game, _| f64::from(game.sheep_kinds[1].sheep_mass),
-                set: |game, _, x| game.sheep_kinds[1].sheep_mass = x as f32,
-            },
-            Knob {
-                field: "walksFaster",
-                about: &WALKS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[1].walks_faster),
-                set: |game, _, x| game.sheep_kinds[1].walks_faster = x as f32,
-            },
-            Knob {
-                field: "runsFaster",
-                about: &RUNS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[1].runs_faster),
-                set: |game, _, x| game.sheep_kinds[1].runs_faster = x as f32,
-            },
-        ],
-    },
-    Group {
-        entry: "SheepKind_Lamb",
-        knobs: &[
-            Knob {
-                field: "sheepMass",
-                about: &SHEEP_MASS,
-                get: |game, _| f64::from(game.sheep_kinds[2].sheep_mass),
-                set: |game, _, x| game.sheep_kinds[2].sheep_mass = x as f32,
-            },
-            Knob {
-                field: "walksFaster",
-                about: &WALKS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[2].walks_faster),
-                set: |game, _, x| game.sheep_kinds[2].walks_faster = x as f32,
-            },
-            Knob {
-                field: "runsFaster",
-                about: &RUNS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[2].runs_faster),
-                set: |game, _, x| game.sheep_kinds[2].runs_faster = x as f32,
-            },
-        ],
-    },
-    Group {
-        entry: "SheepKind_Deer",
-        knobs: &[
-            Knob {
-                field: "sheepMass",
-                about: &SHEEP_MASS,
-                get: |game, _| f64::from(game.sheep_kinds[3].sheep_mass),
-                set: |game, _, x| game.sheep_kinds[3].sheep_mass = x as f32,
-            },
-            Knob {
-                field: "walksFaster",
-                about: &WALKS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[3].walks_faster),
-                set: |game, _, x| game.sheep_kinds[3].walks_faster = x as f32,
-            },
-            Knob {
-                field: "runsFaster",
-                about: &RUNS_FASTER,
-                get: |game, _| f64::from(game.sheep_kinds[3].runs_faster),
-                set: |game, _, x| game.sheep_kinds[3].runs_faster = x as f32,
-            },
-        ],
-    },
-    Group {
         entry: "TheSheepLife",
         knobs: &[
             Knob {
@@ -6710,73 +6618,73 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        entry: "TheFlockMark",
+        entry: "TheHerdMark",
         knobs: &[
             Knob {
                 field: "markFades",
                 about: &MARK_FADES,
-                get: |_, client| f64::from(client.flock_mark.mark_fades),
-                set: |_, client, x| client.flock_mark.mark_fades = x as f32,
+                get: |_, client| f64::from(client.herd_mark.mark_fades),
+                set: |_, client, x| client.herd_mark.mark_fades = x as f32,
             },
             Knob {
                 field: "markGone",
                 about: &MARK_GONE,
-                get: |_, client| f64::from(client.flock_mark.mark_gone),
-                set: |_, client, x| client.flock_mark.mark_gone = x as f32,
+                get: |_, client| f64::from(client.herd_mark.mark_gone),
+                set: |_, client, x| client.herd_mark.mark_gone = x as f32,
             },
             Knob {
-                field: "flockWithin",
-                about: &FLOCK_WITHIN,
-                get: |_, client| client.flock_mark.flock_within,
-                set: |_, client, x| client.flock_mark.flock_within = x,
+                field: "herdWithin",
+                about: &HERD_WITHIN,
+                get: |_, client| client.herd_mark.herd_within,
+                set: |_, client, x| client.herd_mark.herd_within = x,
             },
             Knob {
-                field: "flockUntil",
-                about: &FLOCK_UNTIL,
-                get: |_, client| client.flock_mark.flock_until,
-                set: |_, client, x| client.flock_mark.flock_until = x,
+                field: "herdUntil",
+                about: &HERD_UNTIL,
+                get: |_, client| client.herd_mark.herd_until,
+                set: |_, client, x| client.herd_mark.herd_until = x,
             },
             Knob {
-                field: "aboveFlock",
-                about: &ABOVE_FLOCK,
-                get: |_, client| client.flock_mark.above_flock,
-                set: |_, client, x| client.flock_mark.above_flock = x,
+                field: "aboveHerd",
+                about: &ABOVE_HERD,
+                get: |_, client| client.herd_mark.above_herd,
+                set: |_, client, x| client.herd_mark.above_herd = x,
             },
             Knob {
-                field: "aboveSheep",
-                about: &ABOVE_SHEEP,
-                get: |_, client| client.flock_mark.above_sheep,
-                set: |_, client, x| client.flock_mark.above_sheep = x,
+                field: "aboveAnimal",
+                about: &ABOVE_ANIMAL,
+                get: |_, client| client.herd_mark.above_animal,
+                set: |_, client, x| client.herd_mark.above_animal = x,
             },
             Knob {
                 field: "keyStays",
                 about: &KEY_STAYS,
-                get: |_, client| f64::from(client.flock_mark.key_stays),
-                set: |_, client, x| client.flock_mark.key_stays = x as f32,
+                get: |_, client| f64::from(client.herd_mark.key_stays),
+                set: |_, client, x| client.herd_mark.key_stays = x as f32,
             },
             Knob {
                 field: "symbolSize",
                 about: &SYMBOL_SIZE,
-                get: |_, client| f64::from(client.flock_mark.symbol_size),
-                set: |_, client, x| client.flock_mark.symbol_size = x as f32,
+                get: |_, client| f64::from(client.herd_mark.symbol_size),
+                set: |_, client, x| client.herd_mark.symbol_size = x as f32,
             },
             Knob {
                 field: "symbolLeast",
                 about: &SYMBOL_LEAST,
-                get: |_, client| f64::from(client.flock_mark.symbol_least),
-                set: |_, client, x| client.flock_mark.symbol_least = x as f32,
+                get: |_, client| f64::from(client.herd_mark.symbol_least),
+                set: |_, client, x| client.herd_mark.symbol_least = x as f32,
             },
             Knob {
                 field: "keySize",
                 about: &KEY_SIZE,
-                get: |_, client| f64::from(client.flock_mark.key_size),
-                set: |_, client, x| client.flock_mark.key_size = x as f32,
+                get: |_, client| f64::from(client.herd_mark.key_size),
+                set: |_, client, x| client.herd_mark.key_size = x as f32,
             },
             Knob {
                 field: "keyLeast",
                 about: &KEY_LEAST,
-                get: |_, client| f64::from(client.flock_mark.key_least),
-                set: |_, client, x| client.flock_mark.key_least = x as f32,
+                get: |_, client| f64::from(client.herd_mark.key_least),
+                set: |_, client, x| client.herd_mark.key_least = x as f32,
             },
         ],
     },
@@ -6999,7 +6907,7 @@ const STRUGGLE_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long one still kicks in a paw. In the jaws it is half of that.",
-    more: "a caught sheep kicks for longer",
+    more: "a caught animal kicks for longer",
 };
 const DEADLY_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -7008,7 +6916,7 @@ const DEADLY_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast one hits the ground when that kills it.",
-    more: "sheep survive higher falls",
+    more: "animals survive higher falls",
 };
 const ROT_SECONDS: About = About {
     unit: "Seconds",
@@ -7017,7 +6925,7 @@ const ROT_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long a dead one stays where it is.",
-    more: "dead sheep lie there for longer",
+    more: "dead animals lie there for longer",
 };
 const PAW_SWINGS: About = About {
     unit: "RadiansPerSecond",
@@ -7026,7 +6934,7 @@ const PAW_SWINGS: About = About {
     whole: false,
     short: true,
     help: "How fast one swings that hangs in a paw.",
-    more: "a sheep in a paw swings faster",
+    more: "an animal in a paw swings faster",
 };
 const PAW_CALMS: About = About {
     unit: "Factor",
@@ -7035,7 +6943,7 @@ const PAW_CALMS: About = About {
     whole: false,
     short: true,
     help: "How soon that swinging stops.",
-    more: "a sheep in a paw stops swinging sooner",
+    more: "an animal in a paw stops swinging sooner",
 };
 const JAWS_SWING: About = About {
     unit: "RadiansPerSecond",
@@ -7044,7 +6952,7 @@ const JAWS_SWING: About = About {
     whole: false,
     short: true,
     help: "How fast one swings that hangs in the jaws.",
-    more: "a sheep in the jaws follows the head faster",
+    more: "an animal in the jaws follows the head faster",
 };
 const JAWS_CALM: About = About {
     unit: "Factor",
@@ -7053,7 +6961,7 @@ const JAWS_CALM: About = About {
     whole: false,
     short: true,
     help: "How soon that swinging stops.",
-    more: "a sheep in the jaws stops swinging sooner",
+    more: "an animal in the jaws stops swinging sooner",
 };
 const SETTLES_QUICKLY: About = About {
     unit: "PerSecond",
@@ -7062,7 +6970,7 @@ const SETTLES_QUICKLY: About = About {
     whole: false,
     short: true,
     help: "How quickly one slides to where it hangs well.",
-    more: "a sheep slides into its place in a paw faster",
+    more: "an animal slides into its place in a paw faster",
 };
 const TRAILS_IN_WIND: About = About {
     unit: "PerMetre",
@@ -7071,7 +6979,7 @@ const TRAILS_IN_WIND: About = About {
     whole: false,
     short: true,
     help: "How much the air pushes one back that hangs in a paw.",
-    more: "a carried sheep trails behind more in fast flight",
+    more: "a carried animal trails behind more in fast flight",
 };
 const GROUND_HOLDS: About = About {
     unit: "Weights",
@@ -7080,7 +6988,7 @@ const GROUND_HOLDS: About = About {
     whole: false,
     short: true,
     help: "How hard the ground stops one that slides over it.",
-    more: "a sheep that falls slides less far",
+    more: "an animal that falls slides less far",
 };
 const GETS_UP_SECONDS: About = About {
     unit: "Seconds",
@@ -7089,7 +6997,7 @@ const GETS_UP_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long one lies there that lived through its fall, before it runs.",
-    more: "a sheep that was dropped lies there for longer",
+    more: "an animal that was dropped lies there for longer",
 };
 const CLAW_DAMAGE: About = About {
     unit: "Health",
@@ -7449,7 +7357,7 @@ const BELLY_HOLDS: About = About {
     whole: false,
     short: true,
     help: "The meat that fills a dragon, as a share of its own weight.",
-    more: "it takes more sheep to fill a dragon",
+    more: "it takes more animals to fill a dragon",
 };
 const RAW_IS_WORTH: About = About {
     unit: "Factor",
@@ -7467,7 +7375,7 @@ const TOASTED_IS_WORTH: About = About {
     whole: false,
     short: true,
     help: "What a kilogram of meat is worth that is well done.",
-    more: "toasting a sheep first pays more",
+    more: "toasting an animal first pays more",
 };
 const BURNT_IS_WORTH: About = About {
     unit: "Factor",
@@ -7476,7 +7384,7 @@ const BURNT_IS_WORTH: About = About {
     whole: false,
     short: true,
     help: "What a kilogram of burnt meat is worth.",
-    more: "burning a sheep costs less",
+    more: "burning an animal costs less",
 };
 const HUNGRY_BELOW: About = About {
     unit: "Share",
@@ -7835,8 +7743,8 @@ const BENDS_QUICKLY: About = About {
     most: 100.0,
     whole: false,
     short: true,
-    help: "How quickly the jet bends towards the sheep that the player looks at.",
-    more: "the jet turns to a sheep faster",
+    help: "How quickly the jet bends towards the animal that the player looks at.",
+    more: "the jet turns to an animal faster",
 };
 const HELPS_WITHIN: About = About {
     unit: "Radians",
@@ -7844,8 +7752,8 @@ const HELPS_WITHIN: About = About {
     most: 3.1,
     whole: false,
     short: true,
-    help: "How far a sheep may be from where the player looks for the jet to bend towards it at all.",
-    more: "the jet also bends to sheep farther to the side",
+    help: "How far an animal may be from where the player looks for the jet to bend towards it at all.",
+    more: "the jet also bends to animals farther to the side",
 };
 const HELPS_FULLY_WITHIN: About = About {
     unit: "Radians",
@@ -7853,8 +7761,8 @@ const HELPS_FULLY_WITHIN: About = About {
     most: 3.1,
     whole: false,
     short: true,
-    help: "How near a sheep has to be to where the player looks for the jet to bend all the way.",
-    more: "the jet bends all the way to more sheep",
+    help: "How near an animal has to be to where the player looks for the jet to bend all the way.",
+    more: "the jet bends all the way to more animals",
 };
 const HELPS_UNTIL: About = About {
     unit: "Share",
@@ -7862,8 +7770,8 @@ const HELPS_UNTIL: About = About {
     most: 0.99,
     whole: false,
     short: true,
-    help: "How much of their time drops may need to a sheep before the help with aiming fades.",
-    more: "the jet also bends to sheep farther away",
+    help: "How much of their time drops may need to an animal before the help with aiming fades.",
+    more: "the jet also bends to animals farther away",
 };
 const FIRE_DAMAGE: About = About {
     unit: "Health",
@@ -9245,8 +9153,8 @@ const SEES_WITHIN: About = About {
     most: 3.1,
     whole: false,
     short: true,
-    help: "How near a sheep has to be to where the player looks.",
-    more: "a dragon goes for sheep farther from the middle of the picture",
+    help: "How near an animal has to be to where the player looks.",
+    more: "a dragon goes for animals farther from the middle of the picture",
 };
 const NEAR_WIDENS: About = About {
     unit: "Radians",
@@ -9254,8 +9162,8 @@ const NEAR_WIDENS: About = About {
     most: 3.1,
     whole: false,
     short: true,
-    help: "How much wider that is for a sheep right in front of the dragon, because close things are hard to keep in view.",
-    more: "sheep close by are easier to pick",
+    help: "How much wider that is for an animal right in front of the dragon, because close things are hard to keep in view.",
+    more: "animals close by are easier to pick",
 };
 const LEAVES_BEYOND: About = About {
     unit: "Radians",
@@ -9272,8 +9180,8 @@ const REACH_FLYING: About = About {
     most: 500.0,
     whole: false,
     short: true,
-    help: "How far away a sheep may be while the dragon flies.",
-    more: "a dragon picks sheep from farther away in the air",
+    help: "How far away an animal may be while the dragon flies.",
+    more: "a dragon picks animals from farther away in the air",
 };
 const REACH_ON_FOOT: About = About {
     unit: "Sizes",
@@ -9281,8 +9189,8 @@ const REACH_ON_FOOT: About = About {
     most: 500.0,
     whole: false,
     short: true,
-    help: "How far away a sheep may be while the dragon walks.",
-    more: "a dragon picks sheep from farther away on the ground",
+    help: "How far away an animal may be while the dragon walks.",
+    more: "a dragon picks animals from farther away on the ground",
 };
 const SNAPS_WITHIN: About = About {
     unit: "Sizes",
@@ -9290,8 +9198,8 @@ const SNAPS_WITHIN: About = About {
     most: 500.0,
     whole: false,
     short: true,
-    help: "How near a falling sheep has to be to come before all others.",
-    more: "a dragon snaps after falling sheep from farther away",
+    help: "How near a falling animal has to be to come before all others.",
+    more: "a dragon snaps after falling animals from farther away",
 };
 const CLAWS_NOTICE: About = About {
     unit: "Sizes",
@@ -9299,8 +9207,8 @@ const CLAWS_NOTICE: About = About {
     most: 500.0,
     whole: false,
     short: true,
-    help: "How near a sheep has to be for open claws to reckon with it.",
-    more: "open claws reach for sheep earlier",
+    help: "How near an animal has to be for open claws to reckon with it.",
+    more: "open claws reach for animals earlier",
 };
 const FAR_COSTS: About = About {
     unit: "Points",
@@ -9308,7 +9216,7 @@ const FAR_COSTS: About = About {
     most: 10.0,
     whole: false,
     short: true,
-    help: "What a sheep at the edge of its reach costs when it chooses, compared with radians.",
+    help: "What an animal at the edge of its reach costs when it chooses, compared with radians.",
     more: "a dragon prefers what is near to what is in the middle of the picture",
 };
 const KEEPS_PREY: About = About {
@@ -9317,7 +9225,7 @@ const KEEPS_PREY: About = About {
     most: 10.0,
     whole: false,
     short: true,
-    help: "How much better another sheep has to be.",
+    help: "How much better another animal has to be.",
     more: "a dragon changes its mind less often",
 };
 const DONE_AT: About = About {
@@ -9326,8 +9234,8 @@ const DONE_AT: About = About {
     most: 2.0,
     whole: false,
     short: true,
-    help: "How far toasted a sheep is when the breath no longer bends towards it. Well done is one.",
-    more: "the breath still helps with aiming at toasted sheep",
+    help: "How far toasted an animal is when the breath no longer bends towards it. Well done is one.",
+    more: "the breath still helps with aiming at toasted animals",
 };
 const TAP_SECONDS: About = About {
     unit: "Seconds",
@@ -9345,7 +9253,7 @@ const EATS_AFTER_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long after a catch the dragon eats if the player still holds the key.",
-    more: "there is more time to let go of the key and carry the sheep",
+    more: "there is more time to let go of the key and carry the animal",
 };
 const TOSS_PAUSE: About = About {
     unit: "Paces",
@@ -9914,7 +9822,7 @@ const ROAST_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long one has to be in the middle of the fire until it is well done. After twice that it is burnt.",
-    more: "it takes longer to toast a sheep, and also to burn it",
+    more: "it takes longer to toast an animal, and also to burn it",
 };
 const FULL_HEAT: About = About {
     unit: "Factor",
@@ -9932,7 +9840,7 @@ const JAWS_HEAT: About = About {
     whole: false,
     short: true,
     help: "How hot it is between the teeth of a dragon that breathes fire, counted in drops.",
-    more: "a sheep between the teeth is toasted faster",
+    more: "an animal between the teeth is toasted faster",
 };
 const GRASS_HEAT: About = About {
     unit: "Factor",
@@ -9950,34 +9858,7 @@ const DIES_AT: About = About {
     whole: false,
     short: true,
     help: "How far one is toasted when it dies.",
-    more: "sheep survive more fire",
-};
-const SHEEP_MASS: About = About {
-    unit: "Kilograms",
-    least: 1.0,
-    most: 1000.0,
-    whole: false,
-    short: true,
-    help: "How heavy it is, which is how much meat it has.",
-    more: "it fills a dragon more",
-};
-const WALKS_FASTER: About = About {
-    unit: "Factor",
-    least: 0.1,
-    most: 5.0,
-    whole: false,
-    short: true,
-    help: "How fast it walks, compared with a ewe.",
-    more: "it walks faster than others",
-};
-const RUNS_FASTER: About = About {
-    unit: "Factor",
-    least: 0.1,
-    most: 5.0,
-    whole: false,
-    short: true,
-    help: "How fast it runs, compared with a ewe.",
-    more: "it is harder to catch than others",
+    more: "animals survive more fire",
 };
 const WALK_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -9986,7 +9867,7 @@ const WALK_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast they walk from grass to grass.",
-    more: "sheep walk faster",
+    more: "animals walk faster",
 };
 const TROT_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -9995,7 +9876,7 @@ const TROT_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast they go home.",
-    more: "sheep are home sooner after they fled",
+    more: "animals are home sooner after they fled",
 };
 const TROTS_BEYOND: About = About {
     unit: "Metres",
@@ -10003,8 +9884,8 @@ const TROTS_BEYOND: About = About {
     most: 500.0,
     whole: false,
     short: true,
-    help: "Farther than this from where it wants to be, a sheep trots.",
-    more: "sheep walk longer ways home without a hurry",
+    help: "Farther than this from where it wants to be, an animal trots.",
+    more: "animals walk longer ways home without a hurry",
 };
 const RUN_SPEED: About = About {
     unit: "MetresPerSecond",
@@ -10013,7 +9894,7 @@ const RUN_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast they run from a dragon.",
-    more: "sheep are harder to catch",
+    more: "animals are harder to catch",
 };
 const TIRE_SECONDS: About = About {
     unit: "Seconds",
@@ -10022,7 +9903,7 @@ const TIRE_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long they can run until they are out of breath.",
-    more: "sheep run at full speed for longer",
+    more: "animals run at full speed for longer",
 };
 const TIRED_SPEED: About = About {
     unit: "Factor",
@@ -10031,7 +9912,7 @@ const TIRED_SPEED: About = About {
     whole: false,
     short: true,
     help: "How fast they still run when they are out of breath, compared with fresh ones.",
-    more: "tired sheep are still hard to catch",
+    more: "tired animals are still hard to catch",
 };
 const RESTS_SLOWER: About = About {
     unit: "Factor",
@@ -10040,7 +9921,7 @@ const RESTS_SLOWER: About = About {
     whole: false,
     short: true,
     help: "How much longer it takes to get their breath back than to lose it.",
-    more: "sheep need longer to get their breath back",
+    more: "animals need longer to get their breath back",
 };
 const ROOM_METRES: About = About {
     unit: "Metres",
@@ -10049,7 +9930,7 @@ const ROOM_METRES: About = About {
     whole: false,
     short: false,
     help: "How much room they like between each other.",
-    more: "sheep stand farther apart",
+    more: "animals stand farther apart",
 };
 const TOUCH_METRES: About = About {
     unit: "Metres",
@@ -10057,8 +9938,8 @@ const TOUCH_METRES: About = About {
     most: 5.0,
     whole: false,
     short: false,
-    help: "How near the middles of two sheep are when they touch.",
-    more: "sheep push each other away from farther off",
+    help: "How near the middles of two animals are when they touch.",
+    more: "animals push each other away from farther off",
 };
 const PUSH_SPEED: About = About {
     unit: "PerSecond",
@@ -10067,7 +9948,7 @@ const PUSH_SPEED: About = About {
     whole: false,
     short: false,
     help: "How fast they push each other apart, for each metre that they are too close.",
-    more: "sheep that touch move apart faster",
+    more: "animals that touch move apart faster",
 };
 const NOTICE_METRES: About = About {
     unit: "Metres",
@@ -10076,7 +9957,7 @@ const NOTICE_METRES: About = About {
     whole: false,
     short: true,
     help: "How far away a dragon is when they look up.",
-    more: "sheep look up earlier",
+    more: "animals look up earlier",
 };
 const FLEE_METRES: About = About {
     unit: "Metres",
@@ -10085,7 +9966,7 @@ const FLEE_METRES: About = About {
     whole: false,
     short: true,
     help: "How far away a dragon is when they run.",
-    more: "sheep run earlier",
+    more: "animals run earlier",
 };
 const STAYS_AFRAID: About = About {
     unit: "Factor",
@@ -10094,7 +9975,7 @@ const STAYS_AFRAID: About = About {
     whole: false,
     short: true,
     help: "How much farther away a dragon has to be before those who saw it stop running.",
-    more: "sheep that run stop later",
+    more: "animals that run stop later",
 };
 const TIRED_AFRAID: About = About {
     unit: "Factor",
@@ -10103,7 +9984,7 @@ const TIRED_AFRAID: About = About {
     whole: false,
     short: true,
     help: "How much closer a dragon may come to one that is out of breath.",
-    more: "tired sheep still run early",
+    more: "tired animals still run early",
 };
 const EXPECT_SECONDS: About = About {
     unit: "Seconds",
@@ -10112,7 +9993,7 @@ const EXPECT_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How much of the dragon's way they expect.",
-    more: "sheep run earlier from a fast dragon",
+    more: "animals run earlier from a fast dragon",
 };
 const CALM_FACTOR: About = About {
     unit: "Factor",
@@ -10121,7 +10002,7 @@ const CALM_FACTOR: About = About {
     whole: false,
     short: true,
     help: "How much farther than to flee a dragon has to be for them to graze while they see it.",
-    more: "sheep only graze again when the dragon is farther away",
+    more: "animals only graze again when the dragon is farther away",
 };
 const CALM_SECONDS: About = About {
     unit: "Seconds",
@@ -10130,7 +10011,7 @@ const CALM_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long they watch after they ran, before they graze again.",
-    more: "sheep watch longer after a flight",
+    more: "animals watch longer after a flight",
 };
 const ALARM_METRES: About = About {
     unit: "Metres",
@@ -10138,8 +10019,8 @@ const ALARM_METRES: About = About {
     most: 500.0,
     whole: false,
     short: false,
-    help: "How near the others of its flock have to be to run too.",
-    more: "the fright of one sheep spreads farther",
+    help: "How near the others of its herd have to be to run too.",
+    more: "the fright of one animal spreads farther",
 };
 const ALARM_CHANCE: About = About {
     unit: "Chance",
@@ -10148,7 +10029,7 @@ const ALARM_CHANCE: About = About {
     whole: false,
     short: true,
     help: "How likely one is to follow in each tick, so that not all of them run at once.",
-    more: "the whole flock runs sooner after the first one",
+    more: "the whole herd runs sooner after the first one",
 };
 const LOOK_UP_CHANCE: About = About {
     unit: "Chance",
@@ -10157,7 +10038,7 @@ const LOOK_UP_CHANCE: About = About {
     whole: false,
     short: true,
     help: "How likely one is to look up in each tick at a dragon that is new to it.",
-    more: "sheep look at a new dragon sooner",
+    more: "animals look at a new dragon sooner",
 };
 const USED_LOOK_UP_CHANCE: About = About {
     unit: "Chance",
@@ -10166,7 +10047,7 @@ const USED_LOOK_UP_CHANCE: About = About {
     whole: false,
     short: true,
     help: "How likely one is to look up in each tick at a dragon that it is used to.",
-    more: "sheep still look at a dragon that they know",
+    more: "animals still look at a dragon that they know",
 };
 const USED_TO_SECONDS: About = About {
     unit: "Seconds",
@@ -10175,7 +10056,7 @@ const USED_TO_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long until they are used to a dragon that stays where it is.",
-    more: "sheep stay wary for longer",
+    more: "animals stay wary for longer",
 };
 const FORGET_SECONDS: About = About {
     unit: "Seconds",
@@ -10184,7 +10065,7 @@ const FORGET_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long until they forget that again.",
-    more: "sheep stay used to dragons for longer",
+    more: "animals stay used to dragons for longer",
 };
 const GRAZE_SECONDS: About = About {
     unit: "Seconds",
@@ -10193,7 +10074,7 @@ const GRAZE_SECONDS: About = About {
     whole: false,
     short: true,
     help: "The least time that they graze before they do something else.",
-    more: "sheep graze longer at one place",
+    more: "animals graze longer at one place",
 };
 const GRAZE_SECONDS_MORE: About = About {
     unit: "Seconds",
@@ -10202,7 +10083,7 @@ const GRAZE_SECONDS_MORE: About = About {
     whole: false,
     short: true,
     help: "How much longer it may be, by luck.",
-    more: "sheep differ more in how long they graze",
+    more: "animals differ more in how long they graze",
 };
 const GLANCE_CHANCE: About = About {
     unit: "Chance",
@@ -10211,7 +10092,7 @@ const GLANCE_CHANCE: About = About {
     whole: false,
     short: true,
     help: "How likely they look around after they grazed, although nothing is there.",
-    more: "sheep look around more often while they graze",
+    more: "animals look around more often while they graze",
 };
 const GLANCE_SECONDS: About = About {
     unit: "Seconds",
@@ -10220,7 +10101,7 @@ const GLANCE_SECONDS: About = About {
     whole: false,
     short: true,
     help: "The least time that this takes.",
-    more: "sheep look around for longer",
+    more: "animals look around for longer",
 };
 const GLANCE_SECONDS_MORE: About = About {
     unit: "Seconds",
@@ -10229,7 +10110,7 @@ const GLANCE_SECONDS_MORE: About = About {
     whole: false,
     short: true,
     help: "How much longer it may be, by luck.",
-    more: "sheep differ more in how long they look around",
+    more: "animals differ more in how long they look around",
 };
 const WATCH_SECONDS: About = About {
     unit: "Seconds",
@@ -10238,7 +10119,7 @@ const WATCH_SECONDS: About = About {
     whole: false,
     short: true,
     help: "The least time that they look at a dragon.",
-    more: "sheep watch a dragon for longer",
+    more: "animals watch a dragon for longer",
 };
 const WATCH_SECONDS_MORE: About = About {
     unit: "Seconds",
@@ -10247,7 +10128,7 @@ const WATCH_SECONDS_MORE: About = About {
     whole: false,
     short: true,
     help: "How much longer it may be, by luck.",
-    more: "sheep differ more in how long they watch",
+    more: "animals differ more in how long they watch",
 };
 const STEER_CALM: About = About {
     unit: "RadiansPerSecond",
@@ -10256,7 +10137,7 @@ const STEER_CALM: About = About {
     whole: false,
     short: true,
     help: "How fast they turn while they walk.",
-    more: "sheep turn faster while they walk",
+    more: "animals turn faster while they walk",
 };
 const STEER_FLEEING: About = About {
     unit: "RadiansPerSecond",
@@ -10265,7 +10146,7 @@ const STEER_FLEEING: About = About {
     whole: false,
     short: true,
     help: "How fast they turn while they run.",
-    more: "sheep dodge better",
+    more: "animals dodge better",
 };
 const START_CALM: About = About {
     unit: "MetresPerSecondSquared",
@@ -10274,7 +10155,7 @@ const START_CALM: About = About {
     whole: false,
     short: true,
     help: "How quickly they start and stop while they walk.",
-    more: "sheep start and stop walking faster",
+    more: "animals start and stop walking faster",
 };
 const START_FLEEING: About = About {
     unit: "MetresPerSecondSquared",
@@ -10283,7 +10164,7 @@ const START_FLEEING: About = About {
     whole: false,
     short: true,
     help: "How quickly they start to run.",
-    more: "sheep get away faster",
+    more: "animals get away faster",
 };
 const UPHILL_COSTS: About = About {
     unit: "Factor",
@@ -10292,7 +10173,7 @@ const UPHILL_COSTS: About = About {
     whole: false,
     short: true,
     help: "How much of their speed a steep slope costs.",
-    more: "sheep are slower uphill",
+    more: "animals are slower uphill",
 };
 const CLIMB_SLOPE: About = About {
     unit: "Slope",
@@ -10301,7 +10182,7 @@ const CLIMB_SLOPE: About = About {
     whole: false,
     short: false,
     help: "The steepest step that they take.",
-    more: "sheep get to steeper places",
+    more: "animals get to steeper places",
 };
 const CLIMB_SLOPE_AT_MOST: About = About {
     unit: "Slope",
@@ -10310,7 +10191,7 @@ const CLIMB_SLOPE_AT_MOST: About = About {
     whole: false,
     short: false,
     help: "The steepest step if there is no other way home.",
-    more: "sheep get home over steeper rocks",
+    more: "animals get home over steeper rocks",
 };
 const STAYS_TOGETHER: About = About {
     unit: "Factor",
@@ -10318,8 +10199,8 @@ const STAYS_TOGETHER: About = About {
     most: 5.0,
     whole: false,
     short: true,
-    help: "How much a fleeing sheep goes to the middle of its flock, compared with away from the danger.",
-    more: "a fleeing flock stays closer together",
+    help: "How much a fleeing animal goes to the middle of its herd, compared with away from the danger.",
+    more: "a fleeing herd stays closer together",
 };
 const RUNS_ALONG: About = About {
     unit: "Factor",
@@ -10327,8 +10208,8 @@ const RUNS_ALONG: About = About {
     most: 5.0,
     whole: false,
     short: true,
-    help: "How much a fleeing sheep goes where the others go.",
-    more: "a fleeing flock runs more in one direction",
+    help: "How much a fleeing animal goes where the others go.",
+    more: "a fleeing herd runs more in one direction",
 };
 const LOOK_TICKS: About = About {
     unit: "Ticks",
@@ -10337,7 +10218,7 @@ const LOOK_TICKS: About = About {
     whole: true,
     short: true,
     help: "How often they look at the ground ahead.",
-    more: "sheep react later to the ground and cost less time",
+    more: "animals react later to the ground and cost less time",
 };
 const TRAIL_POINTS: About = About {
     unit: "Count",
@@ -10345,8 +10226,8 @@ const TRAIL_POINTS: About = About {
     most: 10000.0,
     whole: true,
     short: true,
-    help: "How many points of the way that it fled a sheep remembers.",
-    more: "sheep find home from farther away",
+    help: "How many points of the way that it fled an animal remembers.",
+    more: "animals find home from farther away",
 };
 const TRAIL_METRES: About = About {
     unit: "Metres",
@@ -10355,7 +10236,7 @@ const TRAIL_METRES: About = About {
     whole: false,
     short: false,
     help: "How far apart these points are.",
-    more: "sheep remember their way less exactly and farther",
+    more: "animals remember their way less exactly and farther",
 };
 const RETURN_SECONDS: About = About {
     unit: "Seconds",
@@ -10363,8 +10244,8 @@ const RETURN_SECONDS: About = About {
     most: 36000.0,
     whole: false,
     short: true,
-    help: "How long until another sheep joins a flock that lost some, if no dragon is near.",
-    more: "flocks grow back more slowly",
+    help: "How long until another animal joins a herd that lost some, if no dragon is near.",
+    more: "herds grow back more slowly",
 };
 const STRENGTH_LASTS: About = About {
     unit: "Seconds",
@@ -11489,7 +11370,7 @@ const GLANCE_PAW: About = About {
     whole: false,
     short: true,
     help: "How far it goes to the side to show what a paw holds.",
-    more: "the camera shows a sheep in a paw more from the side",
+    more: "the camera shows an animal in a paw more from the side",
 };
 const GLANCE_JAWS: About = About {
     unit: "Radians",
@@ -11734,41 +11615,41 @@ const MARK_GONE: About = About {
     help: "How far away a symbol is gone.",
     more: "symbols can be seen from farther away",
 };
-const FLOCK_WITHIN: About = About {
+const HERD_WITHIN: About = About {
     unit: "Metres",
     least: 1.0,
     most: 500.0,
     whole: false,
     short: false,
-    help: "How near two sheep have to be to share a symbol.",
-    more: "scattered sheep share a symbol",
+    help: "How near two animals have to be to share a symbol.",
+    more: "scattered animals share a symbol",
 };
-const FLOCK_UNTIL: About = About {
+const HERD_UNTIL: About = About {
     unit: "Metres",
     least: 1.0,
     most: 500.0,
     whole: false,
     short: false,
-    help: "How far apart two sheep may get that shared one a moment ago.",
-    more: "a flock that runs keeps one symbol for longer",
+    help: "How far apart two animals may get that shared one a moment ago.",
+    more: "a herd that runs keeps one symbol for longer",
 };
-const ABOVE_FLOCK: About = About {
+const ABOVE_HERD: About = About {
     unit: "Metres",
     least: 0.0,
     most: 50.0,
     whole: false,
     short: false,
-    help: "How high above the middle of a flock the symbol is.",
-    more: "symbols hang higher above a flock",
+    help: "How high above the middle of a herd the symbol is.",
+    more: "symbols hang higher above a herd",
 };
-const ABOVE_SHEEP: About = About {
+const ABOVE_ANIMAL: About = About {
     unit: "Metres",
     least: 0.0,
     most: 50.0,
     whole: false,
     short: false,
-    help: "How high above a sheep the key is.",
-    more: "the key hangs higher above a sheep",
+    help: "How high above an animal the key is.",
+    more: "the key hangs higher above an animal",
 };
 const KEY_STAYS: About = About {
     unit: "Seconds",
@@ -11776,7 +11657,7 @@ const KEY_STAYS: About = About {
     most: 5.0,
     whole: false,
     short: true,
-    help: "How long the key stays when the dragon could no longer grab that sheep.",
+    help: "How long the key stays when the dragon could no longer grab that animal.",
     more: "the key flickers less and lies more",
 };
 const SYMBOL_SIZE: About = About {
@@ -11785,8 +11666,8 @@ const SYMBOL_SIZE: About = About {
     most: 300.0,
     whole: false,
     short: true,
-    help: "How large the symbol of a flock is.",
-    more: "the symbol of a flock is larger",
+    help: "How large the symbol of a herd is.",
+    more: "the symbol of a herd is larger",
 };
 const SYMBOL_LEAST: About = About {
     unit: "Pixels",
@@ -11878,7 +11759,7 @@ const KEY_TAP_SECONDS: About = About {
     whole: false,
     short: true,
     help: "How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key eats it.",
-    more: "one may hold E for longer and still drop the sheep",
+    more: "one may hold E for longer and still drop the animal",
 };
 const DODGE_WAITS: About = About {
     unit: "Seconds",

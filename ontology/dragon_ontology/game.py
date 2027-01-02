@@ -7,7 +7,7 @@ import math
 import re
 
 from .code import closes, sources
-from .model import Ontology, enforces
+from .model import CREATURE_NUMBERS, Ontology, enforces, numbered_before
 
 # Half of the island's map, in metres. The files of the island have the same size: see TILES in crates/world/src/island.rs.
 HALF_MAP = 4096.0
@@ -25,21 +25,60 @@ def check_air_moves_nobody(o: Ontology) -> list[str]:
 
 @enforces("Game 6")
 def check_pastures(o: Ontology) -> list[str]:
-    """Each pasture is on the map, has sheep or deer, and is apart from all others."""
+    """Each pasture is on the map, has animals that there are, and is apart from all others."""
     problems = []
-    flocks = o.all("Flock")
-    for flock in flocks:
-        far = max(abs(flock["pastureEast"]), abs(flock["pastureSouth"])) + flock["roamMetres"]
+    herds = o.all("Herd")
+    counts = {"Male": "males", "Female": "females", "Young": "young"}
+    for herd in herds:
+        far = max(abs(herd["pastureEast"]), abs(herd["pastureSouth"])) + herd["roamMetres"]
         if far > HALF_MAP:
-            problems.append(f"{o.at(flock.name)} grazes {far - HALF_MAP:.0f} m beyond the edge of the map")
-        if not flock["rams"] + flock["ewes"] + flock["lambs"] + flock["deer"]:
-            problems.append(f"{o.at(flock.name)} has neither sheep nor deer")
-        if flock["lambs"] and not flock["ewes"]:
-            problems.append(f"{o.at(flock.name)} has lambs, but no ewe that they could stay with")
-    for one, other in itertools.combinations(flocks, 2):
+            problems.append(f"{o.at(herd.name)} grazes {far - HALF_MAP:.0f} m beyond the edge of the map")
+        if not any(herd[count] for count in counts.values()):
+            problems.append(f"{o.at(herd.name)} has no animals")
+        if herd["young"] and not herd["females"]:
+            problems.append(f"{o.at(herd.name)} has young ones, but no female that they could stay with")
+        creature = o.entries.get(herd["creature"])
+        known = {form["form"] for form in creature["forms"]} if creature else set(counts)
+        problems += [
+            f"{o.at(herd.name)} has {count}, but {creature.name} has no form {form}"
+            for form, count in counts.items()
+            if creature and herd[count] and form not in known
+        ]
+    for one, other in itertools.combinations(herds, 2):
         apart = math.hypot(one["pastureEast"] - other["pastureEast"], one["pastureSouth"] - other["pastureSouth"])
         if apart < one["roamMetres"] + other["roamMetres"]:
             problems.append(f"{o.at(one.name)} and {other.name} graze on the same land")
+    return problems
+
+
+def creature_numbers(o: Ontology) -> str:
+    return "".join(f"{number} {entry.name}\n" for number, entry in enumerate(o.all("Creature")))
+
+
+@enforces("Saves 3")
+def check_creature_numbers(o: Ontology) -> list[str]:
+    """A creature keeps its number. One that is gone would give its number to another one."""
+    if not (o.root / CREATURE_NUMBERS).is_file():
+        return [f"{CREATURE_NUMBERS} is missing. Without it, a creature could get the number of another one. Get it back from Git"]
+    return [
+        f"{name} is gone, but saves know it by its number. Take its line out of {CREATURE_NUMBERS} and raise saveVersion"
+        for name in numbered_before(o)
+        if name not in o.entries
+    ]
+
+
+def check_creatures(o: Ontology) -> list[str]:
+    """Each creature has a name and a file of its own, called like it, and no form twice."""
+    problems, names = [], {}
+    for entry in o.all("Creature"):
+        name, file = entry["creatureName"], o.files[entry.name]
+        if name in names:
+            problems.append(f"{o.at(entry.name)} has the same creatureName as {names[name]}")
+        names[name] = entry.name
+        if file != f"data/creatures/{name}.jsonld":
+            problems.append(f"{o.at(entry.name)} belongs into a file of its own, data/creatures/{name}.jsonld")
+        forms = [form["form"] for form in entry["forms"]]
+        problems += [f"{o.at(entry.name)} has the form {form} twice" for form in sorted({f for f in forms if forms.count(f) > 1})]
     return problems
 
 
@@ -229,6 +268,8 @@ CHECKS = [
         [
             check_air_moves_nobody,
             check_pastures,
+            check_creatures,
+            check_creature_numbers,
             check_no_system_knows_the_player,
             check_scenery_numbers,
             check_wingbeat,

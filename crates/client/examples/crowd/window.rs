@@ -188,7 +188,7 @@ impl Open {
         let size = window.inner_size();
         let scene = &crowd.game.scene;
         let renderer = Renderer::for_window(window.clone(), [size.width, size.height], wish.assets, scene, wish.quality.into())?;
-        let audio = Audio::new(wish.assets, crowd.game.defs.sound_mix, game::data_folder().ok());
+        let audio = Audio::new(wish.assets, crowd.game.sounds.voices(), crowd.game.defs.sound_mix, game::data_folder().ok());
         Ok(Self {
             window,
             renderer,
@@ -281,7 +281,7 @@ impl Open {
         self.camera = camera.eye;
         dragons.extend(game.family(seconds as f32, camera.eye));
         let fires = game.fires(&shown, &dragons);
-        let [sheep, deer] = game.sheep(seconds as f32, &shown, &dragons, camera.eye);
+        let animals = game.animals(seconds as f32, &shown, &dragons, camera.eye);
         let trout = game.trout(seconds as f32, &shown, camera.eye);
         self.audio.listen(game, &shown, camera, self.eye.free.is_some(), &fires);
         let text = self.text(wish);
@@ -292,8 +292,7 @@ impl Open {
             time: shown.time,
             weather: &self.crowd.game.weather,
             dragons: &dragons,
-            sheep: &sheep,
-            deer: &deer,
+            animals: &animals,
             trout: &trout,
             fires: &fires,
             burns: Some(&self.crowd.game.burns),

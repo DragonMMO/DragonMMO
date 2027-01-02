@@ -1,0 +1,5 @@
+{
+  "shapes": { "Male": ["SheepRam"], "Female": ["Sheep"], "Young": ["SheepLamb"] },
+  "side": 1024,
+  "simpler": [5000, 1500, 400]
+}

@@ -47,7 +47,7 @@ def for_people(o: Ontology) -> dict[str, str]:
     """The pages, and what the next build has to know about this one."""
     # Without the layout, nobody would notice that a save holds something else. So it is as needed as the others.
     layout = {structure.LAYOUT: f"{rust.save_version(o)}\n{rust.save_layout(o)}"} if o.one("SaveFormat") else {}
-    numbers = {game.TILE_NUMBERS: game.tile_numbers(o)}
+    numbers = {game.TILE_NUMBERS: game.tile_numbers(o), game.CREATURE_NUMBERS: game.creature_numbers(o)}
     return {**pages.generate(o), **layout, **numbers}
 
 

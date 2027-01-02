@@ -8,13 +8,13 @@ use std::f32::consts::TAU;
 
 use dragon_core::glam::{Affine3A, DVec3, Mat3A, Quat, Vec3, Vec3A};
 use dragon_core::{lerp, smoothstep};
-use protocol::sheep::turn;
+use protocol::animal::turn;
 use protocol::trout::{Doing, NOSE, Trout};
 use world::skin::Skin;
 
 use crate::Spring;
 use crate::cast::Shown;
-use crate::sheep::{bend, waver};
+use crate::hoofed::{bend, waver};
 
 /// Farther away than this, one is too small to see.
 pub const SEEN: f64 = 150.0;

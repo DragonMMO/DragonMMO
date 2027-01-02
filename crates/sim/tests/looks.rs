@@ -27,7 +27,7 @@ fn world(seed: u64) -> Simulation {
         Land { trunks: Arc::new(Trunks::new(&island, &nature)), island }
     });
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let defs = Definitions { flocks: Vec::new(), ..Definitions::read(&assets().join("data")).unwrap() };
+    let defs = Definitions { herds: Vec::new(), ..Definitions::read(&assets().join("data")).unwrap() };
     let mut sim = Simulation::new(land.clone(), mind, defs);
     sim.seed(seed);
     let say = |player: u32, command: Command| Order { player: PlayerId(player), command };

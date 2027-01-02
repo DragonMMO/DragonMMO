@@ -40,7 +40,7 @@ fn simulation(mass: f32, x: f64, z: f64) -> Simulation {
     let data = assets().join("data");
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind")).unwrap()));
     let mut numbers = Definitions::read(&data).unwrap();
-    numbers.flocks.clear();
+    numbers.herds.clear();
     numbers.new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
     let mut sim = Simulation::new(land(), mind, numbers);
     let y = f64::from(land().island.height(x, z)) + 4.0;

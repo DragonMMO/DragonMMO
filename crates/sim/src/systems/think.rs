@@ -1,17 +1,17 @@
-//! Every sheep decides what to do: graze, walk, watch a dragon, or run from it with the others.
+//! Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
 
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Flock, SheepLife};
+use defs::{Every, FormName, Herd, SheepLife};
 use dragon_core::glam::{DVec2, DVec3, Vec3, Vec3Swizzles};
 use dragon_core::{TICK, lerp};
 use flight::anatomy::SCALE;
-use protocol::sheep::{Doing, Kind};
+use protocol::animal::Doing;
 
 use crate::body::Body;
-use crate::components::{Burning, Clock, Handling, Luck, Mood, Route, SheepIs, Stand};
-use crate::sheep::{Mate, ahead, burning, home, random, step};
+use crate::components::{Breed, Burning, Clock, Handling, Luck, Mood, Route, Stand};
+use crate::herd::{Mate, ahead, burning, home, random, step};
 use crate::{Id, Land};
 
 /// The nearest dragon.
@@ -23,9 +23,9 @@ struct Threat {
 
 pub(crate) fn run(
     (land, clock, fire): (Res<Land>, Res<Clock>, Res<Burning>),
-    (life, flocks): (Res<SheepLife>, Res<Every<Flock>>),
+    (life, herds): (Res<SheepLife>, Res<Every<Herd>>),
     dragons: Query<(&Id, &Body)>,
-    mut all: Query<(&Id, &SheepIs, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
+    mut all: Query<(&Id, &Breed, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
 ) {
     let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, _, handling)| (id, is, stand, mood, handling)));
     // Everyone sees the others as they were before this tick.
@@ -45,13 +45,13 @@ pub(crate) fn run(
         let looks = (clock.tick + id.0.0).is_multiple_of(life.look_ticks.into());
         let burns = if looks { burning(&fire, stand.position, clock.tick) } else { None };
         let threat = burns.map(|at| Threat { at, near: 0.0 }).or(threat);
-        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.flock == is.flock && mate.id != id.0).collect();
+        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.herd == is.herd && mate.id != id.0).collect();
         let mut luck = || random(&mut luck, id.0);
 
         mood.left -= TICK as f32;
         fear(&life, stand, &mut mood, &mut luck, &mates, threat.as_ref());
         if mood.left <= 0.0 {
-            let home = home(&flocks, is, stand.position.xz());
+            let home = home(&herds, is, stand.position.xz());
             choose(&land, &life, (is, stand, home), &mut mood, &mut route, &mut luck, &mates);
         }
     });
@@ -108,7 +108,7 @@ fn fear(life: &SheepLife, stand: &Stand, mood: &mut Mood, luck: &mut impl FnMut(
 fn choose(
     land: &Land,
     life: &SheepLife,
-    (is, stand, (home, roam)): (&SheepIs, &Stand, (DVec2, f64)),
+    (is, stand, (home, roam)): (&Breed, &Stand, (DVec2, f64)),
     mood: &mut Mood,
     route: &mut Route,
     luck: &mut impl FnMut() -> f32,
@@ -134,9 +134,9 @@ fn choose(
         return;
     }
 
-    // A few steps to the next grass, back to the pasture, or after an ewe.
-    let ewes = mates.iter().filter(|mate| mate.kind == Kind::Ewe);
-    let ewe = ewes.map(|mate| mate.at).min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)));
+    // A few steps to the next grass, back to the pasture, or after a female.
+    let females = mates.iter().filter(|mate| mate.form == FormName::Female);
+    let mother = females.map(|mate| mate.at).min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)));
     for _ in 0..8 {
         let (side, far) = (luck(), f64::from(luck()));
         if lost && let Some(last) = route.trail.last() {
@@ -146,9 +146,9 @@ fn choose(
             route.tries += 1;
             return;
         }
-        let goal = match ewe {
-            // fixed: metres, a few lengths of a sheep
-            Some(ewe) if is.kind == Kind::Lamb && ewe.distance(here) > 5.0 && !lost => ewe + ahead(side * TAU) * (1.5 + far),
+        let goal = match mother {
+            // fixed: metres, a few lengths of an animal
+            Some(mother) if is.form == FormName::Young && mother.distance(here) > 5.0 && !lost => mother + ahead(side * TAU) * (1.5 + far),
             _ if lost => home + ahead(side * TAU) * (roam * 0.6 * far.sqrt()), // fixed: well inside of its pasture
             _ => here + ahead(stand.yaw + (side - 0.5) * 2.6) * (0.8 + 4.0 * far), // fixed: some steps, to the next grass
         };

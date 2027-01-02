@@ -19,8 +19,20 @@ pub(crate) struct BreathReserve {
     pub ran_dry: bool,
     /// Where it breathes. The length says how hard, up to one.
     pub flame: dragon_core::glam::Vec3,
-    /// How far the jet turns towards the sheep that the player looks at.
+    /// How far the jet turns towards the animal that the player looks at.
     pub bends: dragon_core::glam::Vec3,
+}
+
+/// What an animal is. It never changes.
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Breed {
+    /// The number of its creature, which is its place in the list of creatures. With more of it, it is one that came
+    /// into the game later.
+    pub creature: u32,
+    /// Whether it is a male, a female or a young one.
+    pub form: defs::FormName,
+    /// The place of its herd in the list of herds. With more of it, it belongs to a herd farther down the list.
+    pub herd: u32,
 }
 
 /// How a dragon is doing in a fight, and what it wants there.
@@ -61,14 +73,14 @@ pub(crate) struct Fighter {
     pub intent: flight::Intent,
 }
 
-/// What happens to a sheep that does not stand on its own feet.
+/// What happens to an animal that does not stand on its own feet.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Handling {
     /// Who holds it, or how it falls and lies. Nothing while it stands.
     pub loose: Option<crate::carcass::Loose>,
 }
 
-/// What a dragon has in mind with sheep, and what the key for that does.
+/// What a dragon has in mind with animals, and what the key for that does.
 #[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Hunt {
     /// What it goes for, or could go for.
@@ -92,7 +104,7 @@ pub(crate) struct Hunt {
     /// What flight needs to know about the prey.
     #[serde(skip)]
     pub aim: Option<flight::Prey>,
-    /// Where the sheep that the player looks at is, and how fast it moves, until it is done. The breath needs that.
+    /// Where the animal that the player looks at is, and how fast it moves, until it is done. The breath needs that.
     #[serde(skip)]
     pub sees: Option<(dragon_core::glam::DVec3, dragon_core::glam::Vec3)>,
     /// Metres to what it could go for, and less than that if the player looks straight at it.
@@ -111,18 +123,18 @@ pub(crate) struct Intent {
     pub hunts: bool,
 }
 
-/// What is up to luck for a sheep, the same in each world that goes the same way.
+/// What is up to luck for an animal, the same in each world that goes the same way.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Luck {
     /// How often it was up to luck so far. With more of it, more was up to luck so far.
     pub draws: u32,
 }
 
-/// What a sheep does and feels.
+/// What an animal does and feels.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Mood {
     /// What it does.
-    pub doing: protocol::sheep::Doing,
+    pub doing: protocol::animal::Doing,
     /// How long until it does something else. With more of it, it goes on for longer.
     pub left: f32,
     /// The direction of what it looks at, or nothing if it is nothing special.
@@ -146,7 +158,7 @@ pub(crate) struct Needs {
     pub water: f32,
 }
 
-/// Where a sheep goes, and how it gets home.
+/// Where an animal goes, and how it gets home.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Route {
     /// The heading that it chose when it last looked at the ground ahead. With more of it, its way is farther to the
@@ -160,16 +172,7 @@ pub(crate) struct Route {
     pub tries: u32,
 }
 
-/// What a sheep is. It never changes.
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct SheepIs {
-    /// Its kind.
-    pub kind: protocol::sheep::Kind,
-    /// The place of its flock in the list of flocks. With more of it, it belongs to a flock farther down the list.
-    pub flock: u32,
-}
-
-/// Where a sheep is.
+/// Where an animal is.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Stand {
     /// Between its feet, on the ground. If it lies or hangs, this point turns with it.
@@ -244,7 +247,7 @@ pub(crate) struct Thirst {
     pub wait: f32,
 }
 
-/// What fire did to a sheep.
+/// What fire did to an animal.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Toasted {
     /// Raw at 0, well done at 1, and burnt at twice that. With more of it, it is closer to well done, and then to
@@ -279,7 +282,7 @@ pub(crate) struct Clock {
 pub(crate) struct Fireballs {
     /// Those that fly.
     pub balls: Vec<crate::fireball::Ball>,
-    /// Those that burst in this tick. Snapshots pass them on, and they burn land and sheep.
+    /// Those that burst in this tick. Snapshots pass them on, and they burn land and animals.
     pub blasts: Vec<crate::fireball::Blast>,
 }
 
@@ -309,6 +312,56 @@ pub(crate) struct Orders {
 pub(crate) struct WorldSeed {
     /// Any number. The same one always gives the same dragons.
     pub begins_with: u64,
+}
+
+/// Everything that a save keeps of it. One animal, alive or dead.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct AnimalEntity {
+    pub id: crate::Id,
+    pub breed: crate::components::Breed,
+    pub stand: crate::components::Stand,
+    pub mood: crate::components::Mood,
+    pub route: crate::components::Route,
+    pub luck: crate::components::Luck,
+    pub handling: crate::components::Handling,
+    pub toasted: crate::components::Toasted,
+}
+
+#[allow(clippy::clone_on_copy)] // Some components are only a number.
+impl AnimalEntity {
+    /// All of them in a world, sorted by their ids.
+    pub fn all(world: &mut World) -> Vec<Self> {
+        let mut all = world.query::<(
+            &crate::Id,
+            &crate::components::Breed,
+            &crate::components::Stand,
+            &crate::components::Mood,
+            &crate::components::Route,
+            &crate::components::Luck,
+            &crate::components::Handling,
+            &crate::components::Toasted,
+        )>();
+        let mut all: Vec<_> = all
+            .iter(world)
+            .map(|(id, breed, stand, mood, route, luck, handling, toasted)| Self {
+                id: id.clone(),
+                breed: breed.clone(),
+                stand: stand.clone(),
+                mood: mood.clone(),
+                route: route.clone(),
+                luck: luck.clone(),
+                handling: handling.clone(),
+                toasted: toasted.clone(),
+            })
+            .collect();
+        all.sort_by_key(|one| one.id.0);
+        all
+    }
+
+    pub fn spawn(self, world: &mut World) {
+        let Self { id, breed, stand, mood, route, luck, handling, toasted } = self;
+        world.spawn((id, breed, stand, mood, route, luck, handling, toasted));
+    }
 }
 
 /// Everything that a save keeps of it. One dragon.
@@ -382,56 +435,6 @@ impl DragonEntity {
     }
 }
 
-/// Everything that a save keeps of it. One sheep or deer, alive or dead.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct SheepEntity {
-    pub id: crate::Id,
-    pub sheep_is: crate::components::SheepIs,
-    pub stand: crate::components::Stand,
-    pub mood: crate::components::Mood,
-    pub route: crate::components::Route,
-    pub luck: crate::components::Luck,
-    pub handling: crate::components::Handling,
-    pub toasted: crate::components::Toasted,
-}
-
-#[allow(clippy::clone_on_copy)] // Some components are only a number.
-impl SheepEntity {
-    /// All of them in a world, sorted by their ids.
-    pub fn all(world: &mut World) -> Vec<Self> {
-        let mut all = world.query::<(
-            &crate::Id,
-            &crate::components::SheepIs,
-            &crate::components::Stand,
-            &crate::components::Mood,
-            &crate::components::Route,
-            &crate::components::Luck,
-            &crate::components::Handling,
-            &crate::components::Toasted,
-        )>();
-        let mut all: Vec<_> = all
-            .iter(world)
-            .map(|(id, sheep_is, stand, mood, route, luck, handling, toasted)| Self {
-                id: id.clone(),
-                sheep_is: sheep_is.clone(),
-                stand: stand.clone(),
-                mood: mood.clone(),
-                route: route.clone(),
-                luck: luck.clone(),
-                handling: handling.clone(),
-                toasted: toasted.clone(),
-            })
-            .collect();
-        all.sort_by_key(|one| one.id.0);
-        all
-    }
-
-    pub fn spawn(self, world: &mut World) {
-        let Self { id, sheep_is, stand, mood, route, luck, handling, toasted } = self;
-        world.spawn((id, sheep_is, stand, mood, route, luck, handling, toasted));
-    }
-}
-
 /// Everything that a save keeps of it. One trout.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct TroutEntity {
@@ -486,4 +489,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 30;
+pub(crate) const SAVE_VERSION: u32 = 31;

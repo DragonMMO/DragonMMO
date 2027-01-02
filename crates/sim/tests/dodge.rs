@@ -29,7 +29,7 @@ fn two(mass: f32) -> (Simulation, DVec3) {
     let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
     let mind = Arc::new(Mind::load(assets.join("data/flight.mind")).unwrap());
     let at = land.island.place("meadow").unwrap() + DVec3::Y * 200.0;
-    (Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, flocks: Vec::new(), ..numbers }).alone(), at)
+    (Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, herds: Vec::new(), ..numbers }).alone(), at)
 }
 
 const fn order(player: PlayerId, command: Command) -> Order {

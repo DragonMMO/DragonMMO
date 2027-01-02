@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use defs::{Definitions, FireBreath, Fireball, Weather};
+use defs::{Creature, Definitions, FireBreath, Fireball, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
 use flight::anatomy::young_of;
 use flight::hide::PIECES;
@@ -14,13 +14,13 @@ use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
 use looks::{Catalogue, Dress, Wardrobe};
 use protocol::fireball::Struck;
-use protocol::sheep::Kind;
-use protocol::{Command, Order, Snapshot, Steer};
+use protocol::{Animal, Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Fate, Rings, Scene};
 use rig::cast::{Cast, Shown};
 use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
+use rig::creatures::Rigs;
 use rig::gust::Gusts;
 use rig::scorch::{Hit, Scorched};
 use rig::wounds::Wounds;
@@ -36,7 +36,7 @@ use world::skin::Skin;
 use world::trunks::Trunks;
 
 use crate::link::Link;
-use crate::sound::Sounds;
+use crate::sound::{Sounds, Voices};
 use crate::tuning::ClientDefinitions;
 
 pub const ME: PlayerId = PlayerId(1);
@@ -126,9 +126,9 @@ pub struct Game {
     worn: HashMap<EntityId, Arc<Dress>>,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
-    sheep: rig::sheep::Rigs,
-    /// What is left of the last picture of each sheep.
-    flocks: HashMap<EntityId, rig::sheep::Motion>,
+    animals: Rigs,
+    /// What is left of the last picture of each animal.
+    herds: HashMap<EntityId, rig::hoofed::Motion>,
     trout: rig::trout::Rig,
     /// The same for each trout.
     shoals: HashMap<EntityId, rig::trout::Motion>,
@@ -143,6 +143,7 @@ pub struct Game {
 #[derive(Clone, Copy)]
 pub struct Throws<'a> {
     pub rules: &'a Fireball,
+    pub creatures: &'a [Creature],
     pub land: &'a Land,
 }
 
@@ -225,7 +226,8 @@ impl Game {
         let skin = Skin::load(assets.join("models/dragon.skin"))?;
         let rig = Rig::new(&skin.bones).map_err(std::io::Error::other)?;
         let wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs)).map_err(std::io::Error::other)?;
-        let sheep = rig::sheep::Rigs::load(&assets.join("models"))?;
+        let animals = Rigs::new(assets, &defs.creatures);
+        let voices = Arc::new(Voices::new(assets, &defs.creatures));
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
@@ -243,7 +245,7 @@ impl Game {
             new,
             weather,
             scene: Scene { island, nature },
-            sounds: Sounds::new(trunks, fire.opens_at),
+            sounds: Sounds::new(trunks, voices, fire.opens_at),
             sent: None,
             fire,
             land,
@@ -272,8 +274,8 @@ impl Game {
             wardrobe,
             worn: HashMap::new(),
             shown: HashMap::new(),
-            sheep,
-            flocks: HashMap::new(),
+            animals,
+            herds: HashMap::new(),
             trout,
             shoals: HashMap::new(),
             family,
@@ -317,7 +319,7 @@ impl Game {
 
     /// What a player who aims a ball of fire can find out about it.
     pub fn throwing(&self) -> Throws<'_> {
-        Throws { rules: &self.numbers.fireball, land: &self.land }
+        Throws { rules: &self.numbers.fireball, creatures: &self.numbers.creatures, land: &self.land }
     }
 
     /// Goes for what the player looks at from now on, and eats it, or stops.
@@ -543,26 +545,26 @@ impl Game {
         self.family.show(&self.rig, &mut self.wardrobe, eye, seconds).into_iter().map(drawn)
     }
 
-    /// The sheep and the deer that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
-    /// simulation come first.
-    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, drawn_dragons: &[render::Animal], eye: DVec3) -> [Vec<render::Animal>; 2] {
-        let near: Vec<_> = shown.sheep.iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN).collect();
-        self.flocks.retain(|id, _| near.iter().any(|sheep| sheep.id == *id));
-        let island = &self.scene.island;
-        let mut show = |sheep: &protocol::Sheep| {
-            let motion = self.flocks.entry(sheep.id).or_default();
-            // The young have other necks and paws than their bodies in the simulation.
-            let held = sheep.loose.and_then(|loose| loose.held).and_then(|(by, limb)| {
-                let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
-                let anatomy = &self.shown.get(&by)?.0;
-                Some(self.rig.held(anatomy, own.figure(), &own.bones, &dragon.pose, limb))
-            });
-            drawn(self.sheep.of(sheep.kind).show(sheep, motion, seconds, held, |p| island.floor(p)))
+    /// The animals that are near enough to see, by the number of their creature, see [`render::Frame::animals`].
+    /// `drawn_dragons` are all dragons of this picture, and those of the simulation come first.
+    pub fn animals(
+        &mut self,
+        seconds: f32,
+        shown: &Snapshot,
+        drawn_dragons: &[render::Animal],
+        eye: DVec3,
+    ) -> Vec<(u32, Vec<render::Animal>)> {
+        // The young have other necks and paws than their bodies in the simulation.
+        let held = |animal: &Animal| {
+            let (by, limb) = animal.loose.and_then(|loose| loose.held)?;
+            let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
+            let anatomy = &self.shown.get(&by)?.0;
+            Some(self.rig.held(anatomy, own.figure(), &own.bones, &dragon.pose, limb))
         };
-        let (deer, sheep): (Vec<_>, Vec<_>) = near.into_iter().partition(|sheep| sheep.kind == Kind::Deer);
-        let herds = [sheep, deer].map(|all| all.into_iter().map(&mut show).collect());
-        self.sounds.sheep(shown, eye, &self.flocks);
-        herds
+        let island = &self.scene.island;
+        let all = self.animals.show(&shown.animals, &mut self.herds, eye, seconds, held, |p| island.floor(p));
+        self.sounds.animals(shown, eye, &self.herds);
+        all.into_iter().map(|(creature, same)| (creature, same.into_iter().map(drawn).collect())).collect()
     }
 
     /// The trout that are near enough to see. Where one touches the surface, that moves.
@@ -704,6 +706,9 @@ impl Game {
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
         self.sounds.tune(defs.fire_breath.opens_at);
         self.wardrobe.tune(Catalogue::new(&defs));
+        if self.numbers.creatures != defs.creatures {
+            self.animals = Rigs::new(&self.assets, &defs.creatures);
+        }
         self.simulation.tune(defs.clone());
         self.numbers = defs;
     }

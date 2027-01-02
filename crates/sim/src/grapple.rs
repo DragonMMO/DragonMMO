@@ -1,6 +1,6 @@
 //! Dragons grab each other.
 //!
-//! The key is the one for sheep. Whoever holds it down close to another dragon takes hold of that one, and keeps it as
+//! The key is the one for animals. Whoever holds it down close to another dragon takes hold of that one, and keeps it as
 //! long as the key is down. Nothing steers it there: the player has to get close enough.
 //!
 //! From behind it hangs on the back of the other one. That costs it strength all the time, but it can bite as often as

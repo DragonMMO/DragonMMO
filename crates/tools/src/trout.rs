@@ -9,32 +9,23 @@ use std::path::Path;
 use glam::Vec3;
 use rig::trout::{FINS, LENGTH, MIDDLE};
 use world::model::{pack_normal, unpack_normal};
-use world::skin::{Corner, Shape, Skin};
+use world::skin::{Corner, Material, Pictures, Shape, Skin};
 
-use crate::animals::{Animal, pictures, skin, stack};
+use crate::animals::{pictures, skin, stack};
 
 /// The full model, and what stands in for it farther away.
 const LEVELS: [&str; 3] = ["copperfin_trout_lod0", "copperfin_trout_lod1", "copperfin_trout_lod2"];
 const SIDE: usize = 512;
 
-pub const TROUT: Animal = Animal {
-    name: "trout",
-    // All of them look alike, whatever their sex and age.
-    kinds: [("", "trout"); 3],
-    materials: &[("", "", SIDE)],
-    pupils: [0.0; 2],
-    small: 1.0,
-    looks: None,
-    levels: &[],
-    bends: 0.0,
-};
-
 pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
     let read = |name: &str| fs::read(art.join("trout").join(name).with_extension("glb"));
+    // All of them look alike, whatever their sex and age.
+    let own = Pictures { color: "trout_color".into(), normal: Some("trout_normal".into()), surface: Some("trout_surface".into()) };
+    let material = Material { male: own.clone(), female: own.clone(), young: own, roughness: 0.08, pupils: [0.0; 2] };
     let mut whole = Skin::default();
     let mut scale = None;
     for name in LEVELS {
-        let mut level = skin(&TROUT, &read(name)?)?;
+        let mut level = skin(&read(name)?, &[""], vec![material.clone()])?;
         smooth(&mut level);
         two_sided(&mut level);
         // Simpler shapes are a little shorter, but their bones are the same.
@@ -49,7 +40,7 @@ pub fn make(art: &Path, assets: &Path) -> Result<(), Box<dyn Error>> {
     fs::write(&path, whole.to_bytes())?;
     println!("{}: {} bones, {} corners", path.display(), whole.bones.len(), whole.corners.len());
 
-    pictures(&read(LEVELS[0])?, assets, "trout", SIDE)
+    pictures(&read(LEVELS[0])?, &assets.join("textures"), "trout", SIDE)
 }
 
 /// Degrees between two triangles that still look like one round surface. The edges of fins are sharper.

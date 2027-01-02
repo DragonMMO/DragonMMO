@@ -28,7 +28,7 @@ pub enum Struck {
     Tree,
     Water,
     Dragon(EntityId),
-    Sheep(EntityId),
+    Animal(EntityId),
 }
 
 /// A ball that burst in this tick.

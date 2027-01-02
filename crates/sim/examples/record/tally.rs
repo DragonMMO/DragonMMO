@@ -49,7 +49,7 @@ impl Tally {
         ] {
             self.add(what, now.trout.iter().filter(|trout| trout.doing == doing).count());
         }
-        let held = |shown: &Snapshot| shown.sheep.iter().filter(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())).count();
+        let held = |shown: &Snapshot| shown.animals.iter().filter(|sheep| sheep.loose.is_some_and(|loose| loose.held.is_some())).count();
         self.add("sheep caught", held(now).saturating_sub(held(before)));
         self.add("sheep let go or eaten", held(before).saturating_sub(held(now)));
     }

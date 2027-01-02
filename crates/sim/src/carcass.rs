@@ -1,25 +1,25 @@
-//! What happens to a sheep that doesn't stand on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
+//! What happens to an animal that doesn't stand on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
 
-use defs::Carcass;
+use defs::{Carcass, Form};
 use dragon_core::glam::{Mat3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::anatomy::GRAVITY;
 use flight::grasp::{AIR, THROAT};
 use flight::{Anatomy, Around, Dragon, Limb};
-use protocol::sheep::{Doing, ENDS, Kind, middle as middle_of, size as size_of, thick as thick_of};
+use protocol::animal::{Doing, ENDS};
 use serde::{Deserialize, Serialize};
 
-use crate::components::{Handling, Mood, Route, SheepIs, Stand, Toasted};
+use crate::components::{Handling, Mood, Route, Stand, Toasted};
 use crate::fireball::Blast;
 use crate::place::Place;
 use crate::{Land, oil};
 
-/// Metres from the nose to the tail of an adult sheep.
+/// Metres from the nose to the tail of an animal of size 1.
 const LONG: f32 = 1.3; // fixed: the length of the model
 /// How far a ball of fire throws one, next to how far its flames reach.
 const TOSSES: f32 = 1.2; // fixed: it only has to look right
 
-/// See [`protocol::sheep::Loose`].
+/// See [`protocol::animal::Loose`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Loose {
     pub turn: Quat,
@@ -39,7 +39,7 @@ pub(crate) struct Loose {
 }
 
 impl Loose {
-    /// How a sheep begins to hang or to fall.
+    /// How an animal begins to hang or to fall.
     pub fn new(stand: &Stand) -> Self {
         let turn = Quat::from_rotation_y(-stand.yaw);
         Self {
@@ -56,9 +56,9 @@ impl Loose {
         }
     }
 
-    pub fn shown(&self) -> protocol::sheep::Loose {
+    pub fn shown(&self) -> protocol::animal::Loose {
         let Self { turn, velocity, held, alive, gone, .. } = *self;
-        protocol::sheep::Loose { turn, velocity, held, alive, gone }
+        protocol::animal::Loose { turn, velocity, held, alive, gone }
     }
 
     /// Turns on for a tick, and swings towards another way to hang.
@@ -89,10 +89,9 @@ fn upright(up: Vec3, ahead: Vec3) -> Quat {
 }
 
 /// Hangs in a paw or in the jaws, that are `at` a place and turned in some way.
-pub(crate) fn hang(rules: &Carcass, kind: Kind, stand: &mut Stand, handling: &mut Handling, dragon: &Dragon, anatomy: &Anatomy) {
-    let (size, dt) = (size_of(kind), TICK as f32);
-    let before = stand.middle(kind, handling);
-    let above = middle_of(kind);
+pub(crate) fn hang(rules: &Carcass, body: &Form, stand: &mut Stand, handling: &mut Handling, dragon: &Dragon, anatomy: &Anatomy) {
+    let (size, above, dt) = (body.size, body.to_middle, TICK as f32);
+    let before = stand.middle(body, handling);
     let Some(loose) = &mut handling.loose else { return };
     let Some((_, limb)) = loose.held else { return };
     let (at, turn) = dragon.hold(anatomy, limb);
@@ -104,7 +103,7 @@ pub(crate) fn hang(rules: &Carcass, kind: Kind, stand: &mut Stand, handling: &mu
     let throat = THROAT * anatomy.size;
     let rest = match limb {
         Limb::Jaws => Vec3::Z * lerp(-0.25 * LONG * size * turned, throat + ENDS[1] * size, gone), // fixed: follows from the models
-        _ => Vec3::NEG_Y * (0.8 * thick_of(kind)),                                                 // fixed: follows from the models
+        _ => Vec3::NEG_Y * (0.8 * body.to_skin),                                                   // fixed: follows from the models
     };
     loose.off += (rest - loose.off) * (1.0 - (-rules.settles_quickly * dt / anatomy.pace).exp());
     // What is behind the root of the tongue is down.
@@ -136,14 +135,14 @@ pub(crate) fn hang(rules: &Carcass, kind: Kind, stand: &mut Stand, handling: &mu
 // fixed: how bodies bounce, roll over and come to rest. It only has to look right
 pub(crate) fn fall(
     (land, rules): (&Land, &Carcass),
-    is: &SheepIs,
+    body: &Form,
     stand: &mut Stand,
     mood: &mut Mood,
     route: &mut Route,
     handling: &mut Handling,
 ) {
-    let (size, dt) = (size_of(is.kind), TICK as f32);
-    let mut p = stand.middle(is.kind, handling);
+    let (size, thick, above, dt) = (body.size, body.to_skin, body.to_middle, TICK as f32);
+    let mut p = stand.middle(body, handling);
     let Some(loose) = &mut handling.loose else { return };
     loose.since += dt;
     if loose.lies > 4.0 && loose.velocity.length() < 0.05 {
@@ -154,7 +153,6 @@ pub(crate) fn fall(
     loose.velocity.y -= GRAVITY * dt;
     loose.velocity *= 1.0 - AIR * loose.velocity.length() * dt;
     p += (loose.velocity * dt).as_dvec3();
-    let (thick, above) = (thick_of(is.kind), middle_of(is.kind));
     if let Some((far, out)) = place.wall(p)
         && far < thick
     {
@@ -174,7 +172,7 @@ pub(crate) fn fall(
     if p.y < level + f64::from(high) {
         p.y = level + f64::from(high);
         let into = -loose.velocity.dot(up);
-        // Sheep that fall into the sea don't come back.
+        // Animals that fall into the sea don't come back.
         loose.alive &= into < rules.deadly_speed && water.is_none();
         loose.velocity += up * (1.15 * into.max(0.0));
         let along = loose.velocity - up * loose.velocity.dot(up);
@@ -205,9 +203,9 @@ pub(crate) fn fall(
 
 /// A ball of fire bursts, which toasts it and throws it away from there, if it is near.
 // fixed: how bodies fly from that. It only has to look right
-pub(crate) fn tossed(blast: &Blast, is: &SheepIs, stand: &Stand, handling: &mut Handling, toasted: &mut Toasted) {
-    let to = (stand.middle(is.kind, handling) - blast.at).as_vec3();
-    let share = 1.0 - (to.length() - 0.5 * size_of(is.kind)).max(0.0) / (TOSSES * oil::flames(blast.oil));
+pub(crate) fn tossed(blast: &Blast, body: &Form, stand: &Stand, handling: &mut Handling, toasted: &mut Toasted) {
+    let to = (stand.middle(body, handling) - blast.at).as_vec3();
+    let share = 1.0 - (to.length() - 0.5 * body.size).max(0.0) / (TOSSES * oil::flames(blast.oil));
     if share <= 0.0 {
         return;
     }

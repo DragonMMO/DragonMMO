@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{ART, Here, PACKS, Packs, bring, paths};
+use crate::{Here, Packs, art, bring, paths};
 
 /// What Git holds of `assets`, and what a download comes with.
 const SMALL: [&str; 3] = ["data", "fonts", "packs.ron"];
@@ -62,28 +62,27 @@ fn whole(assets: &Path) -> bool {
 
 /// The packs to get. A pack with files that no pack brought is left alone, because somebody made them here. With
 /// `repair`, one that has lost a file comes again.
-fn wanted(root: &Path, repair: bool) -> io::Result<Vec<&'static str>> {
+fn wanted(root: &Path, repair: bool) -> io::Result<Vec<String>> {
     let assets = root.join("assets");
     let list = Packs::read(&assets)?;
     let mut wanted = Vec::new();
-    for (name, _) in PACKS {
-        let Some(pack) = list.packs.get(name).filter(|_| !ART.contains(&name)) else { continue };
+    for (name, pack) in list.packs.iter().filter(|(name, _)| !art(name)) {
         let old = match Here::read(&assets, name)? {
             Some(here) => here.pack != pack.sha256 || repair && here.files.keys().any(|path| !root.join(path).is_file()),
             // The archive goes away when all of its files are in place.
             None => assets.join(".packs").join(pack.file(name)).is_file() || paths(root, name)?.is_empty(),
         };
         if old {
-            wanted.push(name);
+            wanted.push(name.clone());
         }
     }
     Ok(wanted)
 }
 
-fn announce(assets: &Path, wanted: &[&str]) -> io::Result<()> {
+fn announce(assets: &Path, wanted: &[String]) -> io::Result<()> {
     if !wanted.is_empty() {
         let list = Packs::read(assets)?;
-        let bytes: u64 = wanted.iter().filter_map(|name| list.packs.get(*name)).map(|pack| pack.bytes).sum();
+        let bytes: u64 = wanted.iter().filter_map(|name| list.packs.get(name)).map(|pack| pack.bytes).sum();
         println!("The game gets its large files now: {}, {} MB.", wanted.join(", "), bytes.div_ceil(1 << 20));
         println!("This happens once, and again only for what has changed. If it stops, start the game again and it goes on.");
     }
@@ -107,7 +106,7 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::Project;
+    use crate::tests::{ART, Project};
 
     /// The packs that are in the list of a project and that the game needs.
     const NEEDED: [&str; 4] = ["textures", "models", "island", "sounds"];
@@ -210,6 +209,9 @@ mod tests {
         for name in NEEDED {
             b.put(&format!("assets/{name}/mine"), "mine");
         }
+        b.put("assets/creatures/sheep/mine", "mine");
+        assert_eq!(wanted(&b.0, false).unwrap(), ["creature-goat"], "a new creature comes, and a changed one stays");
+        b.put("assets/creatures/goat/mine", "mine");
         assert!(wanted(&b.0, false).unwrap().is_empty());
         // Unless they come from a pack that was cut off halfway.
         let list = Packs::read(&b.0.join("assets")).unwrap();

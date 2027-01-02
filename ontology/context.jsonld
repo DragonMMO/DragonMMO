@@ -4,13 +4,13 @@
     "ability": {
       "@type": "dragon:AbilityName"
     },
-    "aboveFlock": {
+    "aboveAnimal": {
       "@type": "xsd:double"
     },
     "aboveGround": {
       "@type": "xsd:double"
     },
-    "aboveSheep": {
+    "aboveHerd": {
       "@type": "xsd:double"
     },
     "actorMass": {
@@ -208,6 +208,9 @@
     "blowsApart": {
       "@type": "xsd:double"
     },
+    "bodySize": {
+      "@type": "xsd:double"
+    },
     "bodySoft": {
       "@type": "xsd:double"
     },
@@ -248,6 +251,9 @@
       "@type": "xsd:double"
     },
     "burstCosts": {
+      "@type": "xsd:double"
+    },
+    "callPitch": {
       "@type": "xsd:double"
     },
     "calls": {
@@ -382,6 +388,9 @@
     "crashTumbles": {
       "@type": "xsd:double"
     },
+    "creature": {
+      "@type": "@id"
+    },
     "creepChance": {
       "@type": "xsd:double"
     },
@@ -432,9 +441,6 @@
     },
     "deadlySpeed": {
       "@type": "xsd:double"
-    },
-    "deer": {
-      "@type": "xsd:integer"
     },
     "diesAt": {
       "@type": "xsd:double"
@@ -608,9 +614,6 @@
     "elbow": {
       "@type": "xsd:double"
     },
-    "ewes": {
-      "@type": "xsd:integer"
-    },
     "expectSeconds": {
       "@type": "xsd:double"
     },
@@ -640,6 +643,9 @@
     },
     "female": {
       "@type": "xsd:boolean"
+    },
+    "females": {
+      "@type": "xsd:integer"
     },
     "fightWish": {
       "@type": "@id"
@@ -761,15 +767,6 @@
     "flight": {
       "@type": "xsd:double"
     },
-    "flock": {
-      "@type": "xsd:integer"
-    },
-    "flockUntil": {
-      "@type": "xsd:double"
-    },
-    "flockWithin": {
-      "@type": "xsd:double"
-    },
     "foe": {
       "@type": "@id"
     },
@@ -799,6 +796,12 @@
     },
     "forgetSeconds": {
       "@type": "xsd:double"
+    },
+    "form": {
+      "@type": "dragon:FormName"
+    },
+    "forms": {
+      "@type": "@id"
     },
     "freeFast": {
       "@type": "xsd:double"
@@ -897,6 +900,12 @@
       "@type": "xsd:double"
     },
     "grazeSecondsMore": {
+      "@type": "xsd:double"
+    },
+    "grazesAt": {
+      "@type": "xsd:double"
+    },
+    "grazesNoseDown": {
       "@type": "xsd:double"
     },
     "groundBurns": {
@@ -1004,6 +1013,15 @@
     "helpsWithin": {
       "@type": "xsd:double"
     },
+    "herd": {
+      "@type": "xsd:integer"
+    },
+    "herdUntil": {
+      "@type": "xsd:double"
+    },
+    "herdWithin": {
+      "@type": "xsd:double"
+    },
     "hidesSeconds": {
       "@type": "xsd:double"
     },
@@ -1079,7 +1097,10 @@
     "interface": {
       "@type": "xsd:double"
     },
-    "isKind": {
+    "isCreature": {
+      "@type": "xsd:integer"
+    },
+    "isForm": {
       "@type": "@id"
     },
     "island": {
@@ -1123,12 +1144,6 @@
     },
     "keys": {
       "@type": "dragon:Key"
-    },
-    "kind": {
-      "@type": "dragon:SheepKindName"
-    },
-    "lambs": {
-      "@type": "xsd:integer"
     },
     "landsBelow": {
       "@type": "xsd:double"
@@ -1261,6 +1276,9 @@
     },
     "lunges": {
       "@type": "xsd:double"
+    },
+    "males": {
+      "@type": "xsd:integer"
     },
     "markFades": {
       "@type": "xsd:double"
@@ -1460,9 +1478,6 @@
     "rakesBelow": {
       "@type": "xsd:double"
     },
-    "rams": {
-      "@type": "xsd:integer"
-    },
     "ranDry": {
       "@type": "xsd:boolean"
     },
@@ -1620,9 +1635,6 @@
       "@type": "@id"
     },
     "settlesQuickly": {
-      "@type": "xsd:double"
-    },
-    "sheepMass": {
       "@type": "xsd:double"
     },
     "shoal": {
@@ -1784,6 +1796,9 @@
     "steerFleeing": {
       "@type": "xsd:double"
     },
+    "stepPitch": {
+      "@type": "xsd:double"
+    },
     "stepsFaster": {
       "@type": "xsd:double"
     },
@@ -1923,6 +1938,12 @@
       "@type": "xsd:double"
     },
     "tiredSpeed": {
+      "@type": "xsd:double"
+    },
+    "toMiddle": {
+      "@type": "xsd:double"
+    },
+    "toSkin": {
       "@type": "xsd:double"
     },
     "toTheRight": {
@@ -2108,6 +2129,9 @@
     "weakensBelow": {
       "@type": "xsd:double"
     },
+    "weighs": {
+      "@type": "xsd:double"
+    },
     "weightCounts": {
       "@type": "xsd:double"
     },
@@ -2183,6 +2207,9 @@
     "xsd": "http://www.w3.org/2001/XMLSchema#",
     "yaw": {
       "@type": "xsd:double"
+    },
+    "young": {
+      "@type": "xsd:integer"
     },
     "youngSpin": {
       "@type": "xsd:double"

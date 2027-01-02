@@ -96,7 +96,7 @@ def rust_type(f: Field) -> str:
     elif f.kind == "nested" or f.kind == "choice":
         one = f.range
     else:
-        one = {"flag": "bool", "text": "String", "reference": "String"}[f.kind]
+        one = {"flag": "bool", "text": "String", "reference": "u32" if f.as_number else "String"}[f.kind]
     if f.by_each:
         return f"[{one}; {len(f.by_each)}]"
     if f.many:
@@ -137,7 +137,7 @@ def can_copy(o: Ontology, cls: Class) -> bool:
     def plain(f: Field) -> bool:
         if f.many and not (f.most is not None and f.most == f.least):
             return False
-        return can_copy(o, o.classes[f.range]) if f.kind == "nested" else f.kind in ("number", "flag", "choice")
+        return can_copy(o, o.classes[f.range]) if f.kind == "nested" else f.as_number or f.kind in ("number", "flag", "choice")
 
     return all(plain(f) for f in cls.fields.values() if said_in_game(f))
 
@@ -240,6 +240,8 @@ def ron_one(o: Ontology, value: object, f: Field) -> str:
         return str(value)
     if f.kind == "reference":
         entry = o.entry(str(value))
+        if f.as_number:
+            return str(o.all(entry.cls.name).index(entry))
         by = o._said(entry.cls.uri, o_term("calledBy"))
         return quoted(entry[by] if by else entry.name)
     return quoted(str(value))

@@ -4,7 +4,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, lerp};
 use serde::{Deserialize, Serialize};
 
-use crate::sheep::turn;
+use crate::animal::turn;
 
 /// From the middle of its body to its nose, and how high and how low its fins reach from there, all as shares of
 /// its length.

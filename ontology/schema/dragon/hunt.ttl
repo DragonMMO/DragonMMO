@@ -12,19 +12,19 @@ dragon:Hunting a owl:Class ;
     dragon:idPrefix "TheHunting" ;
     dragon:single true ;
     dragon:fields ( dragon:seesWithin dragon:nearWidens dragon:leavesBeyond dragon:reachFlying dragon:reachOnFoot dragon:snapsWithin dragon:clawsNotice dragon:farCosts dragon:keepsPrey dragon:doneAt dragon:tapSeconds dragon:eatsAfterSeconds dragon:tossPause ) ;
-    rdfs:comment "Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size." .
+    rdfs:comment "Which animals a dragon goes for, and what the key for it does. Distances are in the dragon's own size." .
 
 dragon:seesWithin a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Radians ; dragon:moreMeans "a dragon goes for sheep farther from the middle of the picture" ;
-    rdfs:comment "How near a sheep has to be to where the player looks." .
+    dragon:unit dragon:Radians ; dragon:moreMeans "a dragon goes for animals farther from the middle of the picture" ;
+    rdfs:comment "How near an animal has to be to where the player looks." .
 
 dragon:nearWidens a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Radians ; dragon:moreMeans "sheep close by are easier to pick" ;
-    rdfs:comment "How much wider that is for a sheep right in front of the dragon, because close things are hard to keep in view." .
+    dragon:unit dragon:Radians ; dragon:moreMeans "animals close by are easier to pick" ;
+    rdfs:comment "How much wider that is for an animal right in front of the dragon, because close things are hard to keep in view." .
 
 dragon:leavesBeyond a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
@@ -35,44 +35,44 @@ dragon:leavesBeyond a owl:DatatypeProperty ;
 dragon:reachFlying a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon picks sheep from farther away in the air" ;
-    rdfs:comment "How far away a sheep may be while the dragon flies." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon picks animals from farther away in the air" ;
+    rdfs:comment "How far away an animal may be while the dragon flies." .
 
 dragon:reachOnFoot a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon picks sheep from farther away on the ground" ;
-    rdfs:comment "How far away a sheep may be while the dragon walks." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon picks animals from farther away on the ground" ;
+    rdfs:comment "How far away an animal may be while the dragon walks." .
 
 dragon:snapsWithin a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon snaps after falling sheep from farther away" ;
-    rdfs:comment "How near a falling sheep has to be to come before all others." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "a dragon snaps after falling animals from farther away" ;
+    rdfs:comment "How near a falling animal has to be to come before all others." .
 
 dragon:clawsNotice a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Sizes ; dragon:moreMeans "open claws reach for sheep earlier" ;
-    rdfs:comment "How near a sheep has to be for open claws to reckon with it." .
+    dragon:unit dragon:Sizes ; dragon:moreMeans "open claws reach for animals earlier" ;
+    rdfs:comment "How near an animal has to be for open claws to reckon with it." .
 
 dragon:farCosts a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Points ; dragon:moreMeans "a dragon prefers what is near to what is in the middle of the picture" ;
-    rdfs:comment "What a sheep at the edge of its reach costs when it chooses, compared with radians." .
+    rdfs:comment "What an animal at the edge of its reach costs when it chooses, compared with radians." .
 
 dragon:keepsPrey a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Points ; dragon:moreMeans "a dragon changes its mind less often" ;
-    rdfs:comment "How much better another sheep has to be." .
+    rdfs:comment "How much better another animal has to be." .
 
 dragon:doneAt a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Factor ; dragon:moreMeans "the breath still helps with aiming at toasted sheep" ;
-    rdfs:comment "How far toasted a sheep is when the breath no longer bends towards it. Well done is one." .
+    dragon:unit dragon:Factor ; dragon:moreMeans "the breath still helps with aiming at toasted animals" ;
+    rdfs:comment "How far toasted an animal is when the breath no longer bends towards it. Well done is one." .
 
 dragon:tapSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
@@ -83,7 +83,7 @@ dragon:tapSeconds a owl:DatatypeProperty ;
 dragon:eatsAfterSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Hunting ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Seconds ; dragon:moreMeans "there is more time to let go of the key and carry the sheep" ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "there is more time to let go of the key and carry the animal" ;
     rdfs:comment "How long after a catch the dragon eats if the player still holds the key." .
 
 dragon:tossPause a owl:DatatypeProperty ;

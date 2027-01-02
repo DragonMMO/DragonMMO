@@ -57,19 +57,19 @@ def test_nothing_else_in_the_data_changes(copy: Copy) -> None:
 def test_the_function_asks_for_what_the_entry_says(copy: Copy) -> None:
     text = put(
         copy,
-        wanted(reads=["Body", "Clock", "SheepIs", "Id"], writes=["Needs", "Meals"], uses=["Diet", "Flock"], removes=["SheepEntity"]),
+        wanted(reads=["Body", "Clock", "Breed", "Id"], writes=["Needs", "Meals"], uses=["Diet", "Herd"], removes=["AnimalEntity"]),
     )
     flat = " ".join(text.split())
     for said in (
         "diet: Res<Diet>",
-        "flock: Res<Every<Flock>>",
+        "herd: Res<Every<Herd>>",
         "clock: Res<Clock>",
         "mut meals: ResMut<Meals>",
-        "mut removes: Remover<SheepEntity>",
+        "mut removes: Remover<AnimalEntity>",
         "mut all_dragon: Query<(&Body, &Id, &mut Needs)>",
-        "all_sheep: Query<&SheepIs>",
+        "all_animal: Query<&Breed>",
         "for (body, id, mut needs) in &mut all_dragon {",
-        "for sheep_is in &all_sheep {",
+        "for breed in &all_animal {",
         "use crate::births::Remover;",
         "use crate::Id;",
     ):
@@ -85,7 +85,7 @@ def test_the_function_asks_for_what_the_entry_says(copy: Copy) -> None:
         (wanted(after="lives"), "there is no system lives: there are obey"),
         (wanted(writes=["needs"]), "there is no state needs: did you mean Needs?"),
         (wanted(uses=["CameraFeel"]), "there is no definition for the simulation CameraFeel"),
-        (wanted(spawns=["Sheep"]), "there is no entity Sheep"),
+        (wanted(spawns=["Animal"]), "there is no entity Animal"),
         (wanted(reads=["Needs"]), "say only that it is written"),
         (wanted(writes=[], reads=["Body"]), "a system that changes nothing does nothing"),
     ],

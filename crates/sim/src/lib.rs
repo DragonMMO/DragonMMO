@@ -20,6 +20,7 @@ mod contracts;
 mod drink;
 pub mod fireball;
 mod grapple;
+mod herd;
 mod hunt;
 pub mod minds;
 mod needs;
@@ -27,7 +28,6 @@ pub mod oil;
 mod place;
 mod save;
 mod schedule;
-mod sheep;
 pub mod splash;
 mod systems;
 mod together;
@@ -49,8 +49,8 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    Appearance, BreathReserve, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs, NextId, Orders,
-    SheepEntity, SheepIs, Stand, Swimmer, Thirst, Toasted, WorldSeed,
+    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs,
+    NextId, Orders, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
@@ -106,10 +106,10 @@ impl Simulation {
         world.insert_resource(Fireballs::default());
         world.insert_resource(trout::Waters::default());
         births::permit::<DragonEntity>(&mut world);
-        births::permit::<SheepEntity>(&mut world);
+        births::permit::<AnimalEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(defs);
-        sheep::settle(&mut simulation.world);
+        herd::settle(&mut simulation.world);
         trout::settle(&mut simulation.world);
         simulation
     }
@@ -200,17 +200,17 @@ impl Simulation {
             })
             .collect();
         dragons.sort_by_key(|dragon| dragon.id);
-        let mut all = self.world.query::<(&Id, &SheepIs, &Stand, &Mood, &Handling, &Toasted)>();
+        let mut all = self.world.query::<(&Id, &Breed, &Stand, &Mood, &Handling, &Toasted)>();
         let shown =
-            |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| sheep::shown(id, is, stand, mood, handling, toasted);
-        let mut sheep: Vec<protocol::Sheep> = all.iter(&self.world).map(shown).collect();
-        sheep.sort_by_key(|sheep| sheep.id);
+            |(id, is, stand, mood, handling, toasted): (&_, &_, &_, &_, &_, &_)| herd::shown(id, is, stand, mood, handling, toasted);
+        let mut animals: Vec<protocol::Animal> = all.iter(&self.world).map(shown).collect();
+        animals.sort_by_key(|animal| animal.id);
         let mut all = self.world.query::<(&Id, &Swimmer)>();
         let mut trout: Vec<protocol::Trout> = all.iter(&self.world).map(|(id, trout)| trout.shown(id.0)).collect();
         trout.sort_by_key(|trout| trout.id);
         let (balls, blasts) = self.world.resource::<Fireballs>().shown();
         let lit = self.world.resource::<Burning>().lit.clone();
         let (tick, hour, time) = (clock.tick, clock.hour as f32, clock.tick as f64 * TICK);
-        Snapshot { tick, hour, time, dragons, sheep, trout, balls, blasts, lit }
+        Snapshot { tick, hour, time, dragons, animals, trout, balls, blasts, lit }
     }
 }

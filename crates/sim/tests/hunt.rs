@@ -3,23 +3,32 @@
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, Diet, Flock, NewDragon};
+use defs::{Creature, Definitions, Diet, FormName, Herd, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
-use protocol::sheep::{Doing, Kind};
-use protocol::{Command, Dragon, Limb, Mode, Order, Sheep, Snapshot, Steer};
+use protocol::animal::Doing;
+use protocol::{Animal, Command, Dragon, Limb, Mode, Order, Snapshot, Steer};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
 const ME: PlayerId = PlayerId(1);
+/// Their numbers never change, see `ontology/creature-numbers.txt`.
+const SHEEP: u32 = 0;
+const DEER: u32 = 1;
 /// Dragons of all ages, as shares of the weight of an adult.
 const SHARES: [f32; 4] = [HATCHLING / ADULT, 0.25, 0.5, 1.0];
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
+}
+
+/// What the animals of the game are like.
+fn creatures() -> &'static [Creature] {
+    static ALL: OnceLock<Vec<Creature>> = OnceLock::new();
+    ALL.get_or_init(|| Definitions::read(&assets().join("data")).unwrap().creatures)
 }
 
 fn land() -> Land {
@@ -32,7 +41,7 @@ fn land() -> Land {
     land.clone()
 }
 
-/// A player with a dragon, near one of the flocks.
+/// A player with a dragon, near one of the herds.
 struct Play {
     sim: Simulation,
     now: Snapshot,
@@ -46,20 +55,20 @@ struct Play {
 }
 
 impl Play {
-    /// `away` is how many metres south of the flock it begins, and how high above the ground.
-    fn new(mass: f32, flock: usize, away: f64, high: f64) -> Self {
-        Self::with(mass, away, high, |flocks| vec![flocks[flock]])
+    /// `away` is how many metres south of the herd it begins, and how high above the ground.
+    fn new(mass: f32, herd: usize, away: f64, high: f64) -> Self {
+        Self::with(mass, away, high, |herds| vec![herds[herd]])
     }
 
-    fn with(mass: f32, away: f64, high: f64, flocks: impl Fn(&[Flock]) -> Vec<Flock>) -> Self {
+    fn with(mass: f32, away: f64, high: f64, herds: impl Fn(&[Herd]) -> Vec<Herd>) -> Self {
         let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-        let flocks = flocks(&numbers.flocks);
-        let at = (flocks[0].pasture_east, flocks[0].pasture_south);
+        let herds = herds(&numbers.herds);
+        let at = (herds[0].pasture_east, herds[0].pasture_south);
         // Hungry enough for a whole sheep.
         let diet = Diet { begins_fed: 0.3, ..numbers.diet };
-        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, flocks, ..numbers });
+        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, herds, ..numbers });
         let island = land().island;
         let at = DVec3::new(at.0, 0.0, at.1 + away);
         let at = at.with_y(f64::from(island.height(at.x, at.z)) + high);
@@ -73,18 +82,18 @@ impl Play {
         self.now.of(ME).unwrap()
     }
 
-    fn sheep(&self, id: EntityId) -> Option<&Sheep> {
-        self.now.sheep.iter().find(|sheep| sheep.id == id)
+    fn sheep(&self, id: EntityId) -> Option<&Animal> {
+        self.now.animals.iter().find(|sheep| sheep.id == id)
     }
 
-    fn held(&self) -> Option<(&Sheep, Limb)> {
-        self.now.sheep.iter().find_map(|sheep| Some((sheep, sheep.loose?.held?.1)))
+    fn held(&self) -> Option<(&Animal, Limb)> {
+        self.now.animals.iter().find_map(|sheep| Some((sheep, sheep.loose?.held?.1)))
     }
 
     fn step(&mut self, command: Option<Command>) {
         if let Some(sheep) = self.watches.and_then(|id| self.sheep(id)) {
             let me = self.me();
-            let to = (sheep.middle() - me.pose.position).as_vec3();
+            let to = (sheep.middle(creatures()) - me.pose.position).as_vec3();
             let way = me.velocity.with_y(0.0).normalize_or(me.pose.ahead().with_y(0.0));
             if me.pose.mode == Mode::Air && self.steer.ahead > 0.0 {
                 // Nobody can turn to something close beside or behind them. They fly on for a bit, and turn around then.
@@ -101,10 +110,10 @@ impl Play {
         self.seconds += 1.0 / 60.0;
         let before = std::mem::replace(&mut self.now, self.sim.snapshot());
         // Nothing jumps, whatever happens to it.
-        for sheep in &self.now.sheep {
-            let Some(old) = before.sheep.iter().find(|old| old.id == sheep.id) else { continue };
+        for sheep in &self.now.animals {
+            let Some(old) = before.animals.iter().find(|old| old.id == sheep.id) else { continue };
             let speed = self.me().velocity.length().max(sheep.loose.map_or(0.0, |loose| loose.velocity.length()));
-            let moved = (sheep.middle() - old.middle()).as_vec3().length() * 60.0;
+            let moved = (sheep.middle(creatures()) - old.middle(creatures())).as_vec3().length() * 60.0;
             assert!(moved < speed + 6.0 * self.size as f32 + 12.0, "a sheep jumps with {moved:.0} m/s at {:.2} s", self.seconds);
             let turned = sheep.turned().angle_between(old.turned()) * 60.0;
             assert!(turned < 16.0, "a sheep turns with {turned:.0} rad/s at {:.2} s", self.seconds);
@@ -130,7 +139,7 @@ impl Play {
     /// Looks at the sheep that the dragon could catch, as a player does.
     fn watch(&mut self) -> EntityId {
         let me = self.me().pose.position;
-        let near = self.now.sheep.iter().min_by(|a, b| a.position.distance(me).total_cmp(&b.position.distance(me))).unwrap();
+        let near = self.now.animals.iter().min_by(|a, b| a.position.distance(me).total_cmp(&b.position.distance(me))).unwrap();
         self.watches = Some(near.id);
         near.id
     }
@@ -147,11 +156,11 @@ fn each(test: impl Fn(f32) + Sync) {
 }
 
 #[test]
-fn one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight() {
+fn one_key_snatches_a_sheep_out_of_a_real_herd_and_eats_it_in_flight() {
     each(|mass| {
-        for flock in [0, 2, 3] {
-            let mut play = Play::new(mass, flock, 170.0, 60.0);
-            let count = play.now.sheep.len();
+        for herd in [0, 2, 3] {
+            let mut play = Play::new(mass, herd, 170.0, 60.0);
+            let count = play.now.animals.len();
             play.steer.ahead = 1.0;
             play.wait(0.5);
             play.watch();
@@ -160,7 +169,7 @@ fn one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight() {
             let (sheep, limb) = play.held().map(|(sheep, limb)| (sheep.id, limb)).unwrap();
             // Between trees and hills it sometimes has to land for it.
             let flies = limb != Limb::Jaws;
-            assert!(flies || flock != 2);
+            assert!(flies || herd != 2);
             // The player looks ahead again and over the trees, and still holds the key.
             play.watches = None;
             play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.25).normalize();
@@ -168,11 +177,11 @@ fn one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight() {
             let ate = play.until(12.0, "a meal", |play| play.sheep(sheep).is_none());
             let high = play.me().pose.position.y - f64::from(land().island.height(play.me().pose.position.x, play.me().pose.position.z));
             println!(
-                "{mass:.0} kg, flock {flock}: caught after {caught:.1} s, eaten {ate:.1} s later, {high:.0} m high, fed {fed:.2} to {:.2}",
+                "{mass:.0} kg, herd {herd}: caught after {caught:.1} s, eaten {ate:.1} s later, {high:.0} m high, fed {fed:.2} to {:.2}",
                 play.me().fed
             );
             assert!((play.me().pose.mode == Mode::Air || !flies) && play.me().fed > fed);
-            assert_eq!(play.now.sheep.len(), count - 1);
+            assert_eq!(play.now.animals.len(), count - 1);
             // The same press doesn't go for the next one.
             assert!(!play.me().hunts);
         }
@@ -186,7 +195,7 @@ fn deer_are_caught_like_sheep_and_fill_more() {
         play.step(Some(Command::Hunt(true)));
         let caught = play.until(40.0, "a catch", |play| play.held().is_some());
         let (deer, limb) = play.held().map(|(deer, limb)| (deer.clone(), limb)).unwrap();
-        assert_eq!(deer.kind, Kind::Deer);
+        assert_eq!(deer.creature, DEER);
         play.watches = None;
         play.steer.aim = play.steer.aim.with_y(0.0).normalize().with_y(0.25).normalize();
         let fed = play.me().fed;
@@ -196,17 +205,17 @@ fn deer_are_caught_like_sheep_and_fill_more() {
     };
     each(|mass| {
         // From the air above an open meadow, because these players don't look out for trees.
-        let mut play = Play::with(mass, 170.0, 60.0, |flocks| vec![Flock { rams: 0, ewes: 0, lambs: 0, deer: 5, ..flocks[2] }]);
+        let mut play = Play::with(mass, 170.0, 60.0, |herds| vec![Herd { creature: DEER, males: 5, females: 0, young: 0, ..herds[2] }]);
         play.steer.ahead = 1.0;
         play.wait(0.5);
         let (limb, fills) = catch(&mut play);
         assert_ne!(limb, Limb::Jaws);
         // More than the heaviest sheep, for whoever has room for it.
         let numbers = Definitions::read(&assets().join("data")).unwrap();
-        let ram = numbers.sheep_kinds[Kind::Ram as usize].sheep_mass * numbers.diet.raw_is_worth / (numbers.diet.belly_holds * mass);
+        let ram = defs::body_of(creatures(), SHEEP, FormName::Male).weighs * numbers.diet.raw_is_worth / (numbers.diet.belly_holds * mass);
         assert!(fills > (1.1 * ram).min(0.6), "a ram fills {ram:.2}");
         // On foot, wherever a herd lives.
-        for herd in (0..numbers.flocks.len()).filter(|&i| numbers.flocks[i].deer > 0) {
+        for herd in (0..numbers.herds.len()).filter(|&i| numbers.herds[i].creature == DEER) {
             assert_eq!(catch(&mut Play::new(mass, herd, 24.0, 0.5)).0, Limb::Jaws);
         }
     });
@@ -231,7 +240,7 @@ fn whoever_lets_go_of_the_key_carries_it_and_eats_later() {
         let me = play.me();
         let anatomy = flight::Anatomy::new(mass);
         let paw = me.pose.position + me.pose.hold(&anatomy, limb).0.as_dvec3();
-        assert!(paw.distance(sheep.middle()) < 0.5, "{}", paw.distance(sheep.middle()));
+        assert!(paw.distance(sheep.middle(creatures())) < 0.5, "{}", paw.distance(sheep.middle(creatures())));
         // A short press is enough.
         play.step(Some(Command::Hunt(true)));
         play.step(Some(Command::Hunt(false)));
@@ -309,7 +318,7 @@ fn it_strikes_on_foot_tosses_and_catches_again() {
         assert!(play.held().is_some());
         play.step(Some(Command::Drop));
         play.until(3.0, "a toss", |play| play.held().is_none());
-        let from = play.sheep(sheep).unwrap().middle().y;
+        let from = play.sheep(sheep).unwrap().middle(creatures()).y;
         play.watches = Some(sheep);
         let up = play.sheep(sheep).unwrap().loose.unwrap().velocity.y;
         println!("{mass:.0} kg: caught on foot after {caught:.1} s, tossed with {up:.1} m/s from {from:.1}");
@@ -382,7 +391,7 @@ fn the_key_opens_the_claws_and_the_player_flies() {
         other.step(None);
         let me = open.me();
         assert!(me.hunts && !other.me().hunts);
-        // High above the flock, the key changes nothing about the way that the dragon flies.
+        // High above the herd, the key changes nothing about the way that the dragon flies.
         assert_eq!((me.pose.position, me.velocity), (other.me().pose.position, other.me().velocity));
         assert_eq!(me.prey, other.me().prey);
         let far = me.prey.map(|id| open.sheep(id).unwrap().position.distance(me.pose.position));
@@ -453,17 +462,21 @@ fn fire_toasts_a_sheep_and_that_fills_more() {
     for _ in 0..600 {
         play.steer.walk = play.steer.aim.with_y(0.0).normalize();
         play.step(None);
-        if play.now.sheep.iter().any(|sheep| sheep.loose.is_some_and(|loose| !loose.alive)) {
+        if play.now.animals.iter().any(|sheep| sheep.loose.is_some_and(|loose| !loose.alive)) {
             break;
         }
     }
     play.step(Some(Command::Breathe(false)));
     play.steer = Steer { aim: play.steer.aim, ..Default::default() };
-    let down = play.now.sheep.iter().find(|sheep| sheep.loose.is_some()).expect("fire reaches one").id;
+    let down = play.now.animals.iter().find(|sheep| sheep.loose.is_some()).expect("fire reaches one").id;
     play.wait(3.0);
     let sheep = play.sheep(down).unwrap();
-    let floor = land().island.floor(sheep.middle() + DVec3::Y);
-    assert!(sheep.toasted > 0.3 && (sheep.middle().y - floor - 0.25).abs() < 0.2, "it lies {:.2} m high", sheep.middle().y - floor);
+    let floor = land().island.floor(sheep.middle(creatures()) + DVec3::Y);
+    assert!(
+        sheep.toasted > 0.3 && (sheep.middle(creatures()).y - floor - 0.25).abs() < 0.2,
+        "it lies {:.2} m high",
+        sheep.middle(creatures()).y - floor
+    );
 }
 
 #[test]
@@ -535,9 +548,9 @@ fn it_toasts_a_sheep_from_the_air_and_then_snatches_it() {
             play.watches.and_then(|id| play.sheep(id)).is_some_and(|sheep| sheep.position.distance(play.me().pose.position) < reach)
         });
         play.step(Some(Command::Breathe(true)));
-        let fire = play.until(6.0, "toasting", |play| play.now.sheep.iter().any(|sheep| sheep.toasted > 0.5));
+        let fire = play.until(6.0, "toasting", |play| play.now.animals.iter().any(|sheep| sheep.toasted > 0.5));
         play.step(Some(Command::Breathe(false)));
-        let id = play.now.sheep.iter().max_by(|a, b| a.toasted.total_cmp(&b.toasted)).unwrap().id;
+        let id = play.now.animals.iter().max_by(|a, b| a.toasted.total_cmp(&b.toasted)).unwrap().id;
         // It only looks where the sheep is, and holds one key.
         play.watches = Some(id);
         play.step(Some(Command::Hunt(true)));
@@ -560,20 +573,20 @@ fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
     // Dragons themselves don't frighten these.
     let numbers = Definitions::read(&assets().join("data")).unwrap();
     let mut numbers = numbers;
-    numbers.flocks = vec![numbers.flocks[2]];
+    numbers.herds = vec![numbers.herds[2]];
     numbers.sheep_life.flee_metres = 0.5;
     play.sim.tune(numbers);
     let id = play.watch();
-    play.until(30.0, "peace", |play| play.now.sheep.iter().all(|sheep| sheep.doing != Doing::Flee));
-    let burns = |play: &Play, sheep: &Sheep| play.sim.burns().burning(sheep.middle(), 0.8, play.now.tick);
+    play.until(30.0, "peace", |play| play.now.animals.iter().all(|sheep| sheep.doing != Doing::Flee));
+    let burns = |play: &Play, sheep: &Animal| play.sim.burns().burning(sheep.middle(creatures()), 0.8, play.now.tick);
     // They ran from its arrival, so it goes after them.
     let at = play.sheep(id).unwrap().position + DVec3::new(0.0, 0.0, 22.0);
     play.step(Some(Command::Move(at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.5))));
     play.wait(1.0);
     play.step(Some(Command::Breathe(true)));
-    play.until(6.0, "fire", |play| play.now.sheep.iter().any(|sheep| sheep.loose.is_some()));
-    let id = play.now.sheep.iter().find(|sheep| sheep.loose.is_some()).unwrap().id;
-    let fled = play.now.sheep.iter().filter(|sheep| sheep.doing == Doing::Flee).count();
+    play.until(6.0, "fire", |play| play.now.animals.iter().any(|sheep| sheep.loose.is_some()));
+    let id = play.now.animals.iter().find(|sheep| sheep.loose.is_some()).unwrap().id;
+    let fled = play.now.animals.iter().filter(|sheep| sheep.doing == Doing::Flee).count();
     let before = play.sheep(id).unwrap().clone();
     play.step(Some(Command::Breathe(false)));
     play.wait(3.0);
@@ -585,8 +598,8 @@ fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
 }
 
 #[test]
-fn hunger_comes_slowly_and_flocks_grow_back() {
-    let mut play = Play::with(ADULT, 170.0, 60.0, |flocks| vec![Flock { ewes: 4, rams: 1, lambs: 0, ..flocks[0] }]);
+fn hunger_comes_slowly_and_herds_grow_back() {
+    let mut play = Play::with(ADULT, 170.0, 60.0, |herds| vec![Herd { females: 4, males: 1, young: 0, ..herds[0] }]);
     play.steer.ahead = 1.0;
     play.watch();
     play.step(Some(Command::Hunt(true)));
@@ -594,7 +607,7 @@ fn hunger_comes_slowly_and_flocks_grow_back() {
     play.watches = None;
     // Up, before it gets to the forest.
     play.steer.aim = play.me().velocity.with_y(0.0).normalize().with_y(0.5).normalize();
-    play.until(12.0, "a meal", |play| play.now.sheep.len() == 4);
+    play.until(12.0, "a meal", |play| play.now.animals.len() == 4);
     let fed = play.me().fed;
     let far = land().island.place("nest").unwrap() + DVec3::Y * 200.0;
     play.step(Some(Command::Move(far)));
@@ -604,5 +617,5 @@ fn hunger_comes_slowly_and_flocks_grow_back() {
     play.now = play.sim.snapshot();
     println!("fed {fed:.3}, and {:.3} after 200 s", play.me().fed);
     assert!(play.me().fed < fed - 0.05 && play.me().fed > fed - 0.4);
-    assert_eq!(play.now.sheep.len(), 5);
+    assert_eq!(play.now.animals.len(), 5);
 }

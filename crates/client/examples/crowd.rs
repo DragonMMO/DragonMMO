@@ -388,8 +388,7 @@ struct Shown {
     now: Snapshot,
     camera: Camera,
     dragons: Vec<Animal>,
-    sheep: Vec<Animal>,
-    deer: Vec<Animal>,
+    animals: Vec<(u32, Vec<Animal>)>,
     trout: Vec<Animal>,
     fires: Vec<Fire>,
     start: Instant,
@@ -424,11 +423,11 @@ impl Stage {
         game.throws(&now, &dragons);
         game.blaze(&now, &dragons);
         next = table.took(tick, "fires", next);
-        let [sheep, deer] = game.sheep(TICK as f32, &now, &dragons, camera.eye);
+        let animals = game.animals(TICK as f32, &now, &dragons, camera.eye);
         next = table.took(tick, "sheep", next);
         let trout = game.trout(TICK as f32, &now, camera.eye);
         table.took(tick, "trout", next);
-        Shown { now, camera, dragons, sheep, deer, trout, fires, start }
+        Shown { now, camera, dragons, animals, trout, fires, start }
     }
 
     fn draw(&self, renderer: &mut Renderer, shown: &Shown) {
@@ -443,8 +442,7 @@ impl Stage {
             time: shown.now.time,
             weather: &game.weather,
             dragons: &shown.dragons,
-            sheep: &shown.sheep,
-            deer: &shown.deer,
+            animals: &shown.animals,
             trout: &shown.trout,
             fires: &shown.fires,
             burns: Some(&game.burns),

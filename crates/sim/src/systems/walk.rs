@@ -1,29 +1,29 @@
-//! Every sheep goes where it wants to, around what is in its way, and remembers the way home.
+//! Every animal goes where it wants to, around what is in its way, and remembers the way home.
 
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Flock, SheepKind, SheepLife};
+use defs::{Creature, Every, Form, Herd, SheepLife};
 use dragon_core::glam::{DVec2, Vec2, Vec3Swizzles};
 use dragon_core::{TICK, lerp, smoothstep};
-use protocol::sheep::{Doing, turn};
+use protocol::animal::{Doing, turn};
 
-use crate::components::{Clock, Handling, Mood, Route, SheepIs, Stand};
-use crate::sheep::{Mate, NEXT, ahead, free, heading, home, of_kind, step, straight};
+use crate::components::{Breed, Clock, Handling, Mood, Route, Stand};
+use crate::herd::{Mate, NEXT, ahead, free, heading, home, step, straight};
 use crate::{Id, Land};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (life, kinds, flocks): (Res<SheepLife>, Res<Every<SheepKind>>, Res<Every<Flock>>),
-    mut all: Query<(&Id, &SheepIs, &mut Stand, &mut Mood, &mut Route, &Handling)>,
+    (life, creatures, herds): (Res<SheepLife>, Res<Every<Creature>>, Res<Every<Herd>>),
+    mut all: Query<(&Id, &Breed, &mut Stand, &mut Mood, &mut Route, &Handling)>,
 ) {
     let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, handling)| (id, is, stand, mood, handling)));
     for (id, is, mut stand, mut mood, mut route, _) in all.iter_mut().filter(|(.., handling)| handling.loose.is_none()) {
         let looks = (clock.tick + id.0.0).is_multiple_of(life.look_ticks.into());
-        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.flock == is.flock && mate.id != id.0).collect();
-        let home = home(&flocks, is, stand.position.xz());
+        let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.herd == is.herd && mate.id != id.0).collect();
+        let home = home(&herds, is, stand.position.xz());
         remember(&land, &life, &stand, &mut mood, &mut route, home, looks);
-        go(&land, &life, of_kind(&kinds, is.kind), &mut stand, &mut mood, &mut route, home, &mates, looks);
+        go(&land, &life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, &mates, looks);
     }
 }
 
@@ -32,7 +32,7 @@ pub(crate) fn run(
 fn go(
     land: &Land,
     life: &SheepLife,
-    kind: &SheepKind,
+    body: &Form,
     stand: &mut Stand,
     mood: &mut Mood,
     route: &mut Route,
@@ -53,12 +53,12 @@ fn go(
             if far < 0.3 && route.trail.is_empty() {
                 mood.left = 0.0;
             }
-            let pace = if far > life.trots_beyond || route.trail.len() > 4 { life.trot_speed } else { life.walk_speed * kind.walks_faster };
+            let pace = if far > life.trots_beyond || route.trail.len() > 4 { life.trot_speed } else { life.walk_speed * body.walks_faster };
             // fixed: it slows down over the last metres, and never quite stands before it is there
             (heading(to.as_vec2()), pace.min(0.25 + far), f64::from(far.clamp(0.5, 5.0)))
         }
         Doing::Flee => {
-            let run = life.run_speed * kind.runs_faster;
+            let run = life.run_speed * body.runs_faster;
             let tired = lerp(1.0, life.tired_speed, smoothstep(0.5, 1.0, mood.tired));
             (flight(life, stand, mood, mates, home), run * tired, 16.0) // fixed: metres that it looks ahead for a free way
         }
@@ -158,7 +158,7 @@ fn remember(land: &Land, life: &SheepLife, stand: &Stand, mood: &mut Mood, route
 }
 
 /// Where it runs: away from the danger, with the others, and round its pasture instead of off it.
-// fixed: at which distances each of these counts, from the size of a sheep and of a pasture
+// fixed: at which distances each of these counts, from the size of an animal and of a pasture
 fn flight(life: &SheepLife, stand: &Stand, mood: &Mood, mates: &[&Mate], (home, roam): (DVec2, f64)) -> f32 {
     let here = stand.position.xz();
     let away = (here - mood.danger).as_vec2();

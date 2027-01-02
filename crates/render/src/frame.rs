@@ -6,19 +6,22 @@ use std::path::Path;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use defs::Weather;
+use defs::{Definitions, Weather};
 use glam::{DVec2, DVec3, Mat4, Quat, Vec2, Vec3, Vec4, Vec4Swizzles};
+use looks::Catalogue;
+use looks::coat::Coat;
 use world::burns::Burns;
 use world::island::Island;
 use world::nature::Nature;
 use world::wind::{self, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF, Wound};
+use crate::animals::{Animal, Animals, DRAGON_OFF, Files, SKIN, TROUT_OFF, Wound};
 use crate::balls::Balls;
 use crate::bare::{self, Bare};
 use crate::blaze::Blazes;
 use crate::burn::{self, Burning};
+use crate::creatures::Creatures;
 use crate::crowds::{CROWDS, Crowds, ROOM};
 use crate::dust::{self, Dust};
 use crate::gpu::{DEPTH, Gpu, HDR, Texture, Timers, Unsupported};
@@ -123,8 +126,9 @@ pub struct Frame<'a> {
     pub time: f64,
     pub weather: &'a Weather,
     pub dragons: &'a [Animal],
-    pub sheep: &'a [Animal],
-    pub deer: &'a [Animal],
+    /// Animals by the number of their creature. Those without any are near enough that one could see some soon, so their
+    /// model gets ready.
+    pub animals: &'a [(u32, Vec<Animal>)],
     pub trout: &'a [Animal],
     pub fires: &'a [Fire],
     /// What burned so far, if anything did.
@@ -539,8 +543,7 @@ pub struct Renderer {
     grass_indices: wgpu::Buffer,
     bodies: wgpu::Buffer,
     dragons: Animals,
-    sheep: Animals,
-    deer: Animals,
+    creatures: Creatures,
     trout: Animals,
     burning: Burning,
     jets: Jets,
@@ -676,10 +679,12 @@ impl Renderer {
         let island = &*scene.island;
         let land = Land::load(&gpu, assets, island)?;
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
-        let dragons = Animals::load(&gpu, assets, "dragon", &DRAGON_OFF)?;
-        let sheep = Animals::load(&gpu, assets, "sheep", &SHEEP_OFF)?;
-        let deer = Animals::load(&gpu, assets, "deer", &DEER_OFF)?;
-        let trout = Animals::load(&gpu, assets, "trout", &TROUT_OFF)?;
+        let defs = Definitions::read(&assets.join("data"))?;
+        let usual = Coat::new(&Catalogue::new(&defs).values(&looks::Look::default()), 0.0);
+        let files = |name: &str| Files::read(&assets.join("models").join(name), &assets.join("textures"));
+        let dragons = Animals::new(&gpu, files("dragon.skin")?, &DRAGON_OFF, Some(usual));
+        let trout = Animals::new(&gpu, files("trout.skin")?, &TROUT_OFF, None);
+        let creatures = Creatures::new(assets, defs.creatures);
 
         let crowds = Crowds::new(&gpu, island, &library.balls, PLANTS);
         let (burning, jets) = (Burning::new(&gpu, &scene.nature), Jets::new(&gpu));
@@ -829,8 +834,7 @@ impl Renderer {
             crowd_list,
             fixed,
             dragons,
-            sheep,
-            deer,
+            creatures,
             trout,
             hole,
             shadow_maps,
@@ -1113,7 +1117,7 @@ impl Renderer {
     }
 
     /// What the last frame was asked to show, and how much of that there was room for. Only for measurements.
-    pub fn room(&self) -> [(&'static str, [usize; 2]); 9] {
+    pub fn room(&self) -> [(&'static str, [usize; 2]); 8] {
         let [pages, boxes] = self.burning.room();
         let totals: Vec<u32> = self.gpu.read(&self.totals, LISTS * 8);
         let seen = (0..LISTS).map(|i| totals[i * 8 + 3] as usize).max().unwrap_or(0);
@@ -1121,8 +1125,7 @@ impl Renderer {
             ("trees, rocks", self.crowds.count()),
             ("in one view", [seen, seen.min(SEEN as usize)]),
             ("dragons", self.dragons.room()),
-            ("sheep", self.sheep.room()),
-            ("deer", self.deer.room()),
+            ("animals", self.creatures.room()),
             ("trout", self.trout.room()),
             ("breaths", [self.jets.wanted, self.jets.count]),
             ("burning land", pages),
@@ -1335,8 +1338,7 @@ impl Renderer {
             self.gpu.write(&self.bodies, &instances);
             self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
             let clean = (&HashMap::new(), &HashMap::new());
-            self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
-            self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
+            self.creatures.show(&self.gpu, frame.animals, camera.eye, self.last.is_some(), &views, frame.time);
             self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
             self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
             let bursts = self.dust.packed(camera.eye, frame.time);
@@ -1597,16 +1599,14 @@ impl Renderer {
             }
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
-        let sheep_groups = self.sheep.groups(gpu, &programs.dragon);
-        let deer_groups = self.deer.groups(gpu, &programs.dragon);
+        let creatures = self.creatures.groups(gpu, &programs.dragon);
         let trout_groups = self.trout.groups(gpu, &programs.dragon);
         let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_immediates(0, bytemuck::bytes_of(&(view as u32).saturating_sub(1)));
             self.dragons.draw(pass, &dragon_groups, view);
-            self.sheep.draw(pass, &sheep_groups, view);
-            self.deer.draw(pass, &deer_groups, view);
+            creatures.iter().for_each(|(model, groups)| model.draw(pass, groups, view));
             self.trout.draw(pass, &trout_groups, view);
         };
 

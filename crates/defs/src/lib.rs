@@ -56,6 +56,36 @@ impl Definitions {
     }
 }
 
+impl Definitions {
+    /// The number of a creature by its name, for files and for programs for developers. The game itself goes by numbers.
+    pub fn creature(&self, name: &str) -> Option<u32> {
+        self.creatures.iter().position(|creature| creature.name == name).map(|number| number as u32)
+    }
+}
+
+impl Creature {
+    /// The body of one of its forms. One that it doesn't have is like its first.
+    pub fn form(&self, name: FormName) -> &Form {
+        self.forms.iter().find(|form| form.form == name).unwrap_or(&self.forms[0])
+    }
+
+    /// Where its model, its pictures and its voice are. `assets` is the folder of all that the game loads.
+    pub fn folder(&self, assets: &Path) -> std::path::PathBuf {
+        assets.join("creatures").join(&self.name)
+    }
+
+    /// How large one of its forms is next to its model. The model of a young one is as large as an adult, so that the same
+    /// bones fit both.
+    pub fn scale(&self, name: FormName) -> f32 {
+        if name == FormName::Young { self.form(name).size / self.forms[0].size } else { 1.0 }
+    }
+}
+
+/// The body of an animal, by the number of its creature and by its form.
+pub fn body_of(creatures: &[Creature], creature: u32, form: FormName) -> &Form {
+    creatures[creature as usize].form(form)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

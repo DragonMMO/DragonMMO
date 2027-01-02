@@ -110,7 +110,7 @@ def test_the_panel_has_every_number_that_counts_at_once() -> None:
     text = knobs.knobs(real())
     assert '"fullBellyMinutes"' in text and '"moments[5].wings.tail"' in text and '"groundBurns.Earth"' in text
     # These only count after a restart.
-    assert "Flock_Meadow" not in text and "Scenery_" not in text
+    assert "Herd_Meadow" not in text and "Scenery_" not in text
 
 
 def test_a_release_with_tools_for_developers_is_refused(tmp_path: Path) -> None:

@@ -43,12 +43,12 @@ fn say(sim: &mut Simulation, player: PlayerId, commands: &[Command]) {
 }
 
 /// A player with a dragon of so many kilograms.
-fn simulation(mass: f32, at: DVec3, flocks: bool) -> Simulation {
+fn simulation(mass: f32, at: DVec3, herds: bool) -> Simulation {
     let numbers = numbers();
     let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-    let flocks = if flocks { numbers.flocks.clone() } else { Vec::new() };
+    let herds = if herds { numbers.herds.clone() } else { Vec::new() };
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, flocks, ..numbers });
+    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, herds, ..numbers });
     say(&mut sim, ME, &[Command::Join, Command::Move(at)]);
     sim
 }
@@ -418,20 +418,21 @@ fn it_bursts_in_the_air_after_a_while() {
 #[test]
 fn it_toasts_and_throws_sheep() {
     let mut sim = simulation(ADULT, above("meadow", 2.0), true);
-    let sheep = sim.snapshot().sheep[0].clone();
+    let creatures = numbers().creatures;
+    let sheep = sim.snapshot().animals[0].clone();
     // It stays there in the air until its ball is full.
     let ahead = sim.snapshot().of(ME).unwrap().pose.ahead().with_y(0.0).normalize();
     let from = sheep.position + DVec3::Y * 25.0 - (ahead * 45.0).as_dvec3();
     say(&mut sim, ME, &[Command::Move(from), Command::Steer(Steer { aim: ahead, ahead: -1.0, ..Default::default() })]);
     let id = sheep.id;
-    let at = |sim: &mut Simulation| sim.snapshot().sheep.iter().find(|sheep| sheep.id == id).cloned();
-    say(&mut sim, ME, &[Command::Fireball(Some(sheep.middle()))]);
+    let at = |sim: &mut Simulation| sim.snapshot().animals.iter().find(|sheep| sheep.id == id).cloned();
+    say(&mut sim, ME, &[Command::Fireball(Some(sheep.middle(&creatures)))]);
     let mut high = 0.0f64;
     let mut thrown = false;
     for _ in 0..60 * 5 {
         let Some(now) = at(&mut sim) else { break };
         thrown |= holds(&sim.snapshot(), 1.0);
-        say(&mut sim, ME, &[Command::Fireball((!thrown).then_some(now.middle()))]);
+        say(&mut sim, ME, &[Command::Fireball((!thrown).then_some(now.middle(&creatures)))]);
         high = high.max(now.position.y - f64::from(land().island.height(now.position.x, now.position.z)));
     }
     let end = at(&mut sim).expect("it still lies there");

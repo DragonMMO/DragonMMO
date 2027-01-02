@@ -47,7 +47,7 @@ impl Trial {
         let fire = numbers.fire_breath;
         let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let mind = Arc::new(Mind::load(assets.join("data/flight.mind")).unwrap());
-        let mut sim = Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, flocks: Vec::new(), ..numbers }).alone();
+        let mut sim = Simulation::new(land.clone(), Reflexes(mind), Definitions { new_dragon, herds: Vec::new(), ..numbers }).alone();
         let at = land.island.place("meadow").unwrap() + DVec3::Y * 200.0;
         let both = |first, second| [order(BREATHES, first), order(BURNS, second)];
         sim.step(&both(Command::Join, Command::Join));

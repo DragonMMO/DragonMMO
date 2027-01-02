@@ -1,4 +1,4 @@
-//! What is measured, and how. Each measure plays several times, and what differs between the tries is the flock, the side
+//! What is measured, and how. Each measure plays several times, and what differs between the tries is the herd, the side
 //! from which the dragon comes, or its heading. There is no other luck, so the same game always gives the same numbers.
 //!
 //! The numbers in here say how a player plays and how a try is set up. What is right for the game is in the ontology.
@@ -7,17 +7,19 @@ use std::f64::consts::TAU;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError};
 
-use defs::{Definitions, Flock};
+use defs::{Definitions, FormName, Herd};
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::combat::Bite;
-use protocol::sheep::Kind;
-use protocol::{Command, Sheep, Snapshot, Steer};
+use protocol::{Animal, Command, Snapshot, Steer};
 use world::burns::SQUARE;
 
 use crate::play::{Play, World};
 use crate::targets::BalanceMeasure::{self, *};
 use crate::targets::TargetAge::{self, Adult, Hatchling, Juvenile, Subadult};
+
+/// Its number never changes, see `ontology/creature-numbers.txt`.
+const SHEEP: u32 = 0;
 
 /// What came out for a measure and an age. A try that didn't work took forever.
 pub struct Value {
@@ -30,7 +32,7 @@ type Measured = (&'static [BalanceMeasure], fn(&World) -> Vec<Value>);
 
 pub const MEASURED: &[Measured] = &[
     // This takes the longest, so it begins first.
-    (&[RegrowMinutes, MeadowFeedsMinutes, MeadowFeedsAdults], flocks),
+    (&[RegrowMinutes, MeadowFeedsMinutes, MeadowFeedsAdults], herds),
     (&[AirCatchSeconds, AirCatchShare], air_catches),
     (&[FootCatchSeconds, FootCatchShare], foot_catches),
     (&[MealsToFill], meals_to_fill),
@@ -69,10 +71,10 @@ fn mass(age: TargetAge) -> f32 {
     }
 }
 
-/// The largest flock, which is the one on the meadow, by its place in the list.
+/// The largest herd, which is the one on the meadow, by its place in the list.
 fn largest(world: &World) -> usize {
-    let count = |i: &usize| world.numbers.flocks[*i].rams + world.numbers.flocks[*i].ewes + world.numbers.flocks[*i].lambs;
-    (0..world.numbers.flocks.len()).max_by_key(count).expect("there are flocks")
+    let count = |i: &usize| world.numbers.herds[*i].males + world.numbers.herds[*i].females + world.numbers.herds[*i].young;
+    (0..world.numbers.herds.len()).max_by_key(count).expect("there are flocks")
 }
 
 /// How many tries run now, in all measures together.
@@ -138,28 +140,28 @@ fn way(i: usize) -> DVec3 {
     DVec3::new(x, 0.0, z)
 }
 
-fn with(world: &World, flocks: Vec<Flock>) -> Definitions {
-    Definitions { flocks, ..world.numbers.clone() }
+fn with(world: &World, herds: Vec<Herd>) -> Definitions {
+    Definitions { herds, ..world.numbers.clone() }
 }
 
-/// The flocks without the herds of deer. Targets that speak of sheep only count these.
-fn of_sheep(world: &World) -> Vec<Flock> {
-    world.numbers.flocks.iter().copied().filter(|flock| flock.ewes > 0).collect()
+/// The herds without the herds of deer. Targets that speak of sheep only count these.
+fn of_sheep(world: &World) -> Vec<Herd> {
+    world.numbers.herds.iter().copied().filter(|herd| herd.creature == SHEEP).collect()
 }
 
 /// The sheep that stands outermost on one side.
-fn outermost(now: &Snapshot, way: DVec3, fits: impl Fn(&Sheep) -> bool) -> &Sheep {
-    let all = now.sheep.iter().filter(|sheep| fits(sheep));
+fn outermost(now: &Snapshot, way: DVec3, fits: impl Fn(&Animal) -> bool) -> &Animal {
+    let all = now.animals.iter().filter(|sheep| fits(sheep));
     all.max_by(|a, b| a.position.dot(way).total_cmp(&b.position.dot(way)).then(a.id.cmp(&b.id))).expect("every flock has all kinds")
 }
 
-/// Sees a flock, flies there and snatches a sheep.
+/// Sees a herd, flies there and snatches a sheep.
 fn air_catches(world: &World) -> Vec<Value> {
-    let flocks = &of_sheep(world);
-    let all = each(4 * flocks.len(), |mass, i| {
-        let flock = flocks[i % flocks.len()];
-        let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south) + way(i) * 170.0;
-        let mut play = Play::new(world, mass, with(world, vec![flock]), |_| world.above(at.x, at.z, 60.0));
+    let herds = &of_sheep(world);
+    let all = each(4 * herds.len(), |mass, i| {
+        let herd = herds[i % herds.len()];
+        let at = DVec3::new(herd.pasture_east, 0.0, herd.pasture_south) + way(i) * 170.0;
+        let mut play = Play::new(world, mass, with(world, vec![herd]), |_| world.above(at.x, at.z, 60.0));
         play.hunt(true, 60.0).unwrap_or(f32::INFINITY)
     });
     with_share(all, AirCatchSeconds, AirCatchShare)
@@ -174,9 +176,9 @@ fn with_share(all: Vec<(TargetAge, Vec<f32>)>, seconds: BalanceMeasure, share: B
 
 /// Begins on its feet, 25 m from the nearest sheep.
 fn foot_catches(world: &World) -> Vec<Value> {
-    let flocks = &of_sheep(world);
-    let all = each(4 * flocks.len(), |mass, i| {
-        let mut play = Play::new(world, mass, with(world, vec![flocks[i % flocks.len()]]), |now| {
+    let herds = &of_sheep(world);
+    let all = each(4 * herds.len(), |mass, i| {
+        let mut play = Play::new(world, mass, with(world, vec![herds[i % herds.len()]]), |now| {
             let at = outermost(now, way(i), |_| true).position + way(i) * 25.0;
             world.above(at.x, at.z, 0.5)
         });
@@ -185,19 +187,20 @@ fn foot_catches(world: &World) -> Vec<Value> {
     with_share(all, FootCatchSeconds, FootCatchShare)
 }
 
-fn kilograms(world: &World, kind: Kind) -> f32 {
-    world.numbers.sheep_kinds[kind as usize].sheep_mass
+/// How heavy such a sheep is.
+fn kilograms(world: &World, form: FormName) -> f32 {
+    defs::body_of(&world.numbers.creatures, SHEEP, form).weighs
 }
 
 /// Begins with an empty belly over the meadow, and hunts until it is full. All meat is raw. Of the last sheep only the part
 /// counts that still fits. It counts in the weight of an ewe, since a lamb is only a quarter of one.
 fn meals_to_fill(world: &World) -> Vec<Value> {
     let all = each(6, |mass, i| {
-        let flock = world.numbers.flocks[largest(world)];
-        let mut numbers = with(world, vec![flock]);
+        let herd = world.numbers.herds[largest(world)];
+        let mut numbers = with(world, vec![herd]);
         numbers.diet.begins_fed = 0.0;
         let full = numbers.diet.belly_holds * mass / numbers.diet.raw_is_worth;
-        let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south) + way(i) * 170.0;
+        let at = DVec3::new(herd.pasture_east, 0.0, herd.pasture_south) + way(i) * 170.0;
         let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 60.0));
         let mut meals = 0.0;
         while play.seconds() < 600.0 {
@@ -205,9 +208,9 @@ fn meals_to_fill(world: &World) -> Vec<Value> {
             play.hunt(true, 60.0);
             let Some((sheep, before, after)) = play.eat() else { continue };
             if after >= 1.0 {
-                return meals + (1.0 - before) * full / kilograms(world, Kind::Ewe);
+                return meals + (1.0 - before) * full / kilograms(world, FormName::Female);
             }
-            meals += kilograms(world, sheep.kind) / kilograms(world, Kind::Ewe);
+            meals += kilograms(world, sheep.form) / kilograms(world, FormName::Female);
         }
         f32::INFINITY
     });
@@ -240,14 +243,14 @@ fn belly_minutes(world: &World) -> Vec<Value> {
 }
 
 /// Looks at a sheep of the meadow that isn't afraid, and toasts it if it should. Gives how many seconds of breath that took.
-fn roast(world: &World, mass: f32, i: usize, kind: Kind, toasted: bool) -> Option<(Play, f32)> {
-    let mut numbers = with(world, vec![world.numbers.flocks[largest(world)]]);
+fn roast(world: &World, mass: f32, i: usize, form: FormName, toasted: bool) -> Option<(Play, f32)> {
+    let mut numbers = with(world, vec![world.numbers.herds[largest(world)]]);
     numbers.diet.begins_fed = 0.0;
     // The sheep has to stand, so dragons don't frighten these. Only fire does.
     numbers.sheep_life.flee_metres = 0.5;
     let mut watches = None;
     let mut play = Play::new(world, mass, numbers, |now| {
-        let sheep = outermost(now, way(i), |sheep| sheep.kind == kind);
+        let sheep = outermost(now, way(i), |sheep| sheep.form == form);
         watches = Some(sheep.id);
         // As far as an adult likes to breathe, and nearer for small ones, whose breath is shorter.
         let at = sheep.position + way(i) * (22.0 * f64::from(size_of(mass) / size_of(ADULT)));
@@ -269,8 +272,8 @@ fn roast(world: &World, mass: f32, i: usize, kind: Kind, toasted: bool) -> Optio
 }
 
 /// How much a kilogram of such a sheep fills, once the fire on it is out.
-fn meal(world: &World, mass: f32, i: usize, kind: Kind, toasted: bool) -> Option<f32> {
-    let (mut play, _) = roast(world, mass, i, kind, toasted)?;
+fn meal(world: &World, mass: f32, i: usize, form: FormName, toasted: bool) -> Option<f32> {
+    let (mut play, _) = roast(world, mass, i, form, toasted)?;
     for _ in 0..60 {
         play.look();
         play.step(&[]);
@@ -278,51 +281,51 @@ fn meal(world: &World, mass: f32, i: usize, kind: Kind, toasted: bool) -> Option
     play.hunt(false, 60.0)?;
     let (sheep, before, after) = play.eat()?;
     // It may be another one that stood in the fire too. What doesn't fit into the belly would count for too little.
-    (after < 1.0).then(|| (after - before) / kilograms(world, sheep.kind))
+    (after < 1.0).then(|| (after - before) / kilograms(world, sheep.form))
 }
 
 fn toasting(world: &World) -> Vec<Value> {
-    let seconds = each(8, |mass, i| roast(world, mass, i, Kind::Ewe, true).map_or(f32::INFINITY, |(_, breathed)| breathed));
+    let seconds = each(8, |mass, i| roast(world, mass, i, FormName::Female, true).map_or(f32::INFINITY, |(_, breathed)| breathed));
     // A toasted lamb fits into every belly.
     let more = each(8, |mass, i| {
-        let [done, raw] = [true, false].map(|toasted| meal(world, mass, i, Kind::Lamb, toasted));
+        let [done, raw] = [true, false].map(|toasted| meal(world, mass, i, FormName::Young, toasted));
         done.zip(raw).map_or(0.0, |(done, raw)| done / raw)
     });
     [values(ToastSeconds, seconds), values(ToastedFillsMore, more)].into_iter().flatten().collect()
 }
 
-/// Minutes until a flock of which one ewe is left is complete, in real time and with nobody near.
-fn regrows(world: &World, flock: Flock) -> f32 {
-    let mut sim = world.begin(with(world, vec![Flock { rams: 0, ewes: 1, lambs: 0, ..flock }]));
-    sim.tune(with(world, vec![flock]));
-    let whole = (flock.rams + flock.ewes + flock.lambs) as usize;
+/// Minutes until a herd of which one ewe is left is complete, in real time and with nobody near.
+fn regrows(world: &World, herd: Herd) -> f32 {
+    let mut sim = world.begin(with(world, vec![Herd { males: 0, females: 1, young: 0, ..herd }]));
+    sim.tune(with(world, vec![herd]));
+    let whole = (herd.males + herd.females + herd.young) as usize;
     for second in 1..=2 * 3600 {
         (0..60).for_each(|_| sim.step(&[]));
-        if sim.snapshot().sheep.len() == whole {
+        if sim.snapshot().animals.len() == whole {
             return second as f32 / 60.0;
         }
     }
     f32::INFINITY
 }
 
-/// How long flocks need, and how many adults could always fly on what grows back on the meadow.
-fn flocks(world: &World) -> Vec<Value> {
-    let meadow = world.numbers.flocks[largest(world)];
-    let meat: f32 = [(Kind::Ram, meadow.rams), (Kind::Ewe, meadow.ewes), (Kind::Lamb, meadow.lambs)]
+/// How long herds need, and how many adults could always fly on what grows back on the meadow.
+fn herds(world: &World) -> Vec<Value> {
+    let meadow = world.numbers.herds[largest(world)];
+    let meat: f32 = [(FormName::Male, meadow.males), (FormName::Female, meadow.females), (FormName::Young, meadow.young)]
         .iter()
         .map(|(kind, count)| *count as f32 * kilograms(world, *kind))
         .sum();
     // One ewe stays, or nothing would grow back.
-    let meat = meat - kilograms(world, Kind::Ewe);
-    // First come the flocks, and then the adults that eat and fly.
-    let flocks = of_sheep(world);
-    let count = flocks.len();
+    let meat = meat - kilograms(world, FormName::Female);
+    // First come the herds, and then the adults that eat and fly.
+    let herds = of_sheep(world);
+    let count = herds.len();
     let mut tries = all_at_once(count + 3, |i| match i.checked_sub(count) {
-        None => regrows(world, flocks[i]),
-        Some(i) => meal(world, ADULT, i, Kind::Ewe, false).map_or(0.0, |filled| meat * filled * belly(world, ADULT, i)),
+        None => regrows(world, herds[i]),
+        Some(i) => meal(world, ADULT, i, FormName::Female, false).map_or(0.0, |filled| meat * filled * belly(world, ADULT, i)),
     });
     let feeds = tries.split_off(count);
-    let place = flocks.iter().position(|flock| *flock == meadow).expect("sheep graze on the meadow");
+    let place = herds.iter().position(|herd| *herd == meadow).expect("sheep graze on the meadow");
     let adults: Vec<f32> = feeds.iter().map(|minutes| minutes / tries[place]).collect();
     vec![
         Value { measure: RegrowMinutes, age: None, tries },
@@ -337,8 +340,8 @@ fn burns(world: &World, mass: f32, i: usize, creeps: bool) -> f32 {
     if !creeps {
         numbers.fire_spread.creep_chance = 0.0;
     }
-    let flock = world.numbers.flocks[largest(world)];
-    let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south) + way(i) * 30.0;
+    let herd = world.numbers.herds[largest(world)];
+    let at = DVec3::new(herd.pasture_east, 0.0, herd.pasture_south) + way(i) * 30.0;
     let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 0.5));
     let aim = |turn: f32| Steer { aim: way(i).as_vec3().rotate_y(turn).with_y(-0.3).normalize(), ..Default::default() };
     play.steer = aim(0.0);

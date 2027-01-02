@@ -2,16 +2,16 @@
 
 A hookhorn deer, named after its antlers, which curve down and forward. It is 1.6 m long in the game, a quarter longer than a ewe. It has one material, 39 bones, at most 4 bones per vertex, and four levels: 18,750, 4,687, 1,172 and 291 triangles. There is one adult with antlers for all of them, and no doe or fawn yet.
 
-`cargo run --release -p tools -- deer` turns it into the files that the game loads. On the way there it
+`cargo run --release -p tools -- creature deer` turns it into the files that the game loads. On the way there it
 
-- gives the bones the names that the sheep have, because in the files they only have numbers,
+- gives the bones the names that the sheep have, because in the files they only have numbers. Which is which is in [model.json](model.json),
 - moves the legs into an even stance, because it was modelled with one foot ahead of the other,
 - gives it its size, with the origin on the ground between its feet,
 - takes the three pictures out of the full model. They are the same in all four.
 
-Deer live like sheep: [the simulation](../../crates/sim/src/sheep.rs) and [the rig](../../crates/rig/src/sheep.rs) are the same for both. The files hold no animations. Where the herds live, how many deer each has, and what one weighs is in [sheep.jsonld](../../ontology/data/sheep.jsonld). The size is `DEER` in [the protocol](../../crates/protocol/src/sheep.rs), and after a change to it this command has to run again.
+Deer live like sheep: [the simulation](../../crates/sim/src/herd.rs) and [the rig](../../crates/rig/src/hoofed.rs) are the same for both. The files hold no animations. How large and heavy a deer is, is in [deer.jsonld](../../ontology/data/creatures/deer.jsonld), and after a change of its size this command has to run again. Where the herds live is in [herds.jsonld](../../ontology/data/herds.jsonld).
 
-Only this text is in Git. `cargo run --release -p tools -- fetch deer` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
+Only this text and `model.json` are in Git. `cargo run --release -p tools -- fetch deer` gets the files. [Large assets](../../CONTRIBUTING.md#large-assets) says how to publish new ones.
 
 | File | Use |
 | --- | --- |
@@ -28,5 +28,5 @@ A contributor made it for this project with AI tools: they worked out the idea w
 ## Notes
 
 - The nose points along +Z and up is +Y in the `.glb` files.
-- `NAMES` in [the command](../../crates/tools/src/deer.rs) says which number is which bone. A new export has to keep the numbers.
-- `cargo run --release -p tools --example flock -- sheet.png deer run` takes pictures of it beside a ewe, also for `graze`, `walk`, `trot`, `watch`, `hang`, `eaten` and `lie`.
+- `model.json` says which number is which bone. A new export has to keep the numbers.
+- `cargo run --release -p tools --example herd -- sheet.png deer male run` takes pictures of it beside a ewe, also for `graze`, `walk`, `trot`, `watch`, `hang`, `eaten` and `lie`.

@@ -3,9 +3,9 @@
 //! Commands say what a player wants, and snapshots say what is true. In one program they pass
 //! through memory. Later they can cross a network without either side noticing.
 
+pub mod animal;
 pub mod combat;
 pub mod fireball;
-pub mod sheep;
 pub mod trout;
 
 use defs::FlightFeel;
@@ -18,9 +18,9 @@ use looks::Look;
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
+pub use animal::Animal;
 pub use combat::Fight;
 pub use fireball::{Ball, Blast};
-pub use sheep::Sheep;
 pub use trout::Trout;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -78,7 +78,7 @@ pub struct Snapshot {
     /// Seconds since the world began. Clouds, waves and grass move with it.
     pub time: f64,
     pub dragons: Vec<Dragon>,
-    pub sheep: Vec<Sheep>,
+    pub animals: Vec<Animal>,
     pub trout: Vec<Trout>,
     /// The balls of fire in the air, and those that burst in this tick.
     pub balls: Vec<Ball>,
@@ -169,8 +169,8 @@ impl Snapshot {
             }
             Dragon { pose: old.pose.blend(&now.pose, t), velocity: old.velocity.lerp(now.velocity, t as f32), ..now.clone() }
         });
-        let sheep = later.sheep.iter().map(|now| {
-            let old = self.sheep.iter().find(|old| old.id == now.id);
+        let animals = later.animals.iter().map(|now| {
+            let old = self.animals.iter().find(|old| old.id == now.id);
             old.map_or_else(|| now.clone(), |old| old.blend(now, t))
         });
         let trout = later.trout.iter().map(|now| {
@@ -195,7 +195,7 @@ impl Snapshot {
             hour,
             time: self.time + (later.time - self.time) * t,
             dragons: dragons.collect(),
-            sheep: sheep.collect(),
+            animals: animals.collect(),
             trout: trout.collect(),
             balls: balls.chain(new).collect(),
             blasts: Vec::new(),
@@ -253,13 +253,14 @@ mod tests {
                 style: Style::Poses,
                 look: Look::default(),
             }],
-            sheep: vec![Sheep {
+            animals: vec![Animal {
                 id: EntityId(8),
-                kind: sheep::Kind::Ewe,
+                creature: 0,
+                form: defs::FormName::Female,
                 position: DVec3::new(x, 2.0, 4.0),
                 yaw: if tick == 1 { 0.1 } else { 6.2 },
                 pace: 1.0,
-                doing: sheep::Doing::Walk,
+                doing: animal::Doing::Walk,
                 gaze: Vec3::ZERO,
                 loose: None,
                 toasted: 0.0,
@@ -292,8 +293,8 @@ mod tests {
     fn blending_goes_halfway_and_over_midnight() {
         let between = snapshot(1, 0.0, 23.9).blend(&snapshot(2, 1.0, 0.1), 0.5);
         assert_eq!(between.dragons[0].pose.position.x, 0.5);
-        assert_eq!(between.sheep[0].position.x, 0.5);
-        for yaw in [between.sheep[0].yaw, between.trout[0].yaw] {
+        assert_eq!(between.animals[0].position.x, 0.5);
+        for yaw in [between.animals[0].yaw, between.trout[0].yaw] {
             assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
         }
         assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
@@ -306,6 +307,6 @@ mod tests {
         assert_eq!(first.balls.len(), 1);
         // A jump is not shown as a flight.
         let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
-        assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));
+        assert_eq!((jump.dragons[0].pose.position.x, jump.animals[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));
     }
 }

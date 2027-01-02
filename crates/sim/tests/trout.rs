@@ -39,7 +39,7 @@ fn begin(number: usize) -> Simulation {
     let shoals = vec![shoals()[number]];
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
     let numbers = Definitions::read(&assets().join("data")).unwrap();
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, flocks: Vec::new(), shoals, ..numbers })
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, herds: Vec::new(), shoals, ..numbers })
 }
 
 fn order(command: Command) -> Order {
@@ -125,7 +125,7 @@ fn trout_stay_in_their_water_and_move_smoothly() {
                 *way += far;
                 if now.doing != Doing::Leap && last.doing != Doing::Leap {
                     fastest = fastest.max(far / TICK);
-                    sharpest = sharpest.max(protocol::sheep::turn(last.yaw, now.yaw).abs() / TICK as f32);
+                    sharpest = sharpest.max(protocol::animal::turn(last.yaw, now.yaw).abs() / TICK as f32);
                 }
                 doing[now.doing as usize] += 1;
             }
@@ -177,7 +177,7 @@ fn in_a_current_they_hold_their_place_and_face_it() {
                         if flow.length() > 0.15 {
                             held += 1;
                             let up = sim_heading(-flow.as_dvec2());
-                            faces += u32::from(protocol::sheep::turn(trout.yaw, up).abs() < 0.6);
+                            faces += u32::from(protocol::animal::turn(trout.yaw, up).abs() < 0.6);
                         }
                     }
                     next.push((start, ticks + 1));
@@ -330,7 +330,7 @@ fn all_shoals_together_cost_little() {
     let run = |shoals: Vec<Shoal>| {
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let begin = Instant::now();
-        let mut sim = Simulation::new(land.clone(), Reflexes(mind.clone()), Definitions { flocks: Vec::new(), shoals, ..numbers });
+        let mut sim = Simulation::new(land.clone(), Reflexes(mind.clone()), Definitions { herds: Vec::new(), shoals, ..numbers });
         let settles = begin.elapsed().as_secs_f64() * 1e3;
         let time = |sim: &mut Simulation| {
             let begin = Instant::now();

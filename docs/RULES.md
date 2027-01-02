@@ -14,19 +14,19 @@ What makes it this game. Change these only on purpose.
    - A shape: With an empty belly a dragon must still get its strength back, at a tenth of the usual pace or faster. (`NobodyStarvesRule`)
 3. **Fire goes on by itself only a little. What burns down is what a dragon wanted to burn.**
    - A shape: Fire goes on by itself only a little, so creepChance is at most a half. (`FireStopsRule`)
-4. **Sheep give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home.**
-   - A shape: Sheep walk slower than they trot, trot slower than they run, look up before they run, and turn and start faster in a flight. (`SheepPacesRule`)
+4. **Animals give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home.**
+   - A shape: Animals walk slower than they trot, trot slower than they run, look up before they run, and turn and start faster in a flight. (`PacesRule`)
 5. **No wind moves a dragon. The weather is only there to see.** *Why:* A dragon goes where the player steers it, and nowhere else.
    - A check: No system that moves dragons knows the weather. (`check_air_moves_nobody`)
    - A test: `crates/sim/tests/headless.rs::no_wind_carries_a_dragon`.
-6. **Every flock has a pasture of its own, on dry land that sheep can walk on.**
-   - A check: Each pasture is on the map, has sheep or deer, and is apart from all others. (`check_pastures`)
-   - A test: `crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture`.
+6. **Every herd has a pasture of its own, on dry land that its animals can walk on.**
+   - A check: Each pasture is on the map, has animals that there are, and is apart from all others. (`check_pastures`)
+   - A test: `crates/sim/tests/herd.rs::a_herd_grazes_in_peace_and_stays_on_its_pasture`.
 7. **Height is speed. A dive is the fastest way to move, and strength makes it faster still.**
    - A shape: Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn. Whoever slows down begins to sink before it sinks fully. (`FlightSpeedsRule`)
-8. **A dragon of any age can catch a sheep, in the air and on foot.**
+8. **A dragon of any age can catch an animal, in the air and on foot.**
    - A test: `crates/sim/tests/hunt.rs::it_strikes_on_foot_tosses_and_catches_again`.
-   - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight`.
+   - A test: `crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_herd_and_eats_it_in_flight`.
 9. **The number of a tree or a rock never changes, and new ones go to the end.** *Why:* The files of the island name them by it. With other numbers, pines would turn into boulders.
    - A check: The numbers of trees and rocks go from nothing on without a gap, and those of the last build stay as they were. (`check_scenery_numbers`)
 10. **The hotbar promises nothing: what is in a slot does something, or says in the data what is missing.**
@@ -86,8 +86,10 @@ The build writes nothing while anything is wrong. What it writes is never change
 2. **A world goes on after a save as if nothing had happened, also in the middle of a hunt, a flight or a breath.**
    - A test: `crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly`.
    - A test: `crates/sim/tests/headless.rs::a_save_continues_exactly`.
+   - A test: `crates/sim/tests/herd.rs::a_save_in_the_middle_of_a_flight_continues_exactly`.
    - A test: `crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly`.
-   - A test: `crates/sim/tests/sheep.rs::a_save_in_the_middle_of_a_flight_continues_exactly`.
+3. **The number of a creature never changes, and new ones go to the end.** *Why:* Saves and messages know a creature by it. With other numbers, sheep would turn into deer.
+   - A check: A creature keeps its number. One that is gone would give its number to another one. (`check_creature_numbers`)
 
 ## Releases
 

@@ -4,7 +4,7 @@
 //! cargo run --release -p sim --example balance -- <assets> [part of a name]
 //! ```
 //!
-//! Simple players hunt, toast, burn, fly and dive with dragons of all ages, from many sides and at several flocks. The
+//! Simple players hunt, toast, burn, fly and dive with dragons of all ages, from many sides and at several herds. The
 //! median of all tries counts, and the worst one is only there to see. It ends with an error if a target in
 //! `ontology/data/tools.jsonld` is missed. The game is what it is: never bend a target to it without saying why.
 

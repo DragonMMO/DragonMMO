@@ -40,7 +40,7 @@ fn empty() -> Simulation {
     let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
     let numbers = Definitions::read(&assets().join("data")).unwrap();
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "meadow".into() };
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, flocks: Vec::new(), ..numbers })
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, herds: Vec::new(), ..numbers })
 }
 
 /// Two players, and what they press.
@@ -427,7 +427,7 @@ fn cost_of_a_crowd() {
     let middle = land().island.place("meadow").unwrap() + DVec3::Y * 140.0;
     for (what, looks, grabs) in [("nobody looks for others", false, false), ("nobody grabs", true, false), ("all grab", true, true)] {
         let mut numbers = Definitions::read(&assets().join("data")).unwrap();
-        numbers.flocks.clear();
+        numbers.herds.clear();
         numbers.new_dragon.new_mass = ADULT;
         if !looks {
             let grappling = &mut numbers.grappling;

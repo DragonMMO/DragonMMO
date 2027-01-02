@@ -73,7 +73,7 @@ dragon:Game3 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 3 ;
     dragon:enforcedBy "Shape" .
 
 dragon:Game4 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 4 ;
-    dragon:statement "Sheep give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home." ;
+    dragon:statement "Animals give a dragon a chance and themselves too: they look up before they run, and run faster than they walk home." ;
     dragon:enforcedBy "Shape" .
 
 dragon:Game5 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 5 ;
@@ -82,9 +82,9 @@ dragon:Game5 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 5 ;
     dragon:enforcedBy "Check" , "Test" ;
     dragon:heldIn "crates/sim/tests/headless.rs::no_wind_carries_a_dragon" .
 dragon:Game6 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 6 ;
-    dragon:statement "Every flock has a pasture of its own, on dry land that sheep can walk on." ;
+    dragon:statement "Every herd has a pasture of its own, on dry land that its animals can walk on." ;
     dragon:enforcedBy "Check" , "Test" ;
-    dragon:heldIn "crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture" .
+    dragon:heldIn "crates/sim/tests/herd.rs::a_herd_grazes_in_peace_and_stays_on_its_pasture" .
 
 dragon:Systems5 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 5 ;
     dragon:statement "There is no \"the player\" in the simulation. There are dragons, and some of them are controlled by a player." ;
@@ -100,15 +100,20 @@ dragon:Systems6 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 6 ;
 dragon:Saves2 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 2 ;
     dragon:statement "A world goes on after a save as if nothing had happened, also in the middle of a hunt, a flight or a breath." ;
     dragon:enforcedBy "Test" ;
-    dragon:heldIn "crates/sim/tests/headless.rs::a_save_continues_exactly" , "crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly" , "crates/sim/tests/sheep.rs::a_save_in_the_middle_of_a_flight_continues_exactly" , "crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly" .
+    dragon:heldIn "crates/sim/tests/headless.rs::a_save_continues_exactly" , "crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly" , "crates/sim/tests/herd.rs::a_save_in_the_middle_of_a_flight_continues_exactly" , "crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly" .
+
+dragon:Saves3 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 3 ;
+    dragon:statement "The number of a creature never changes, and new ones go to the end." ;
+    dragon:why "Saves and messages know a creature by it. With other numbers, sheep would turn into deer." ;
+    dragon:enforcedBy "Check" .
 
 dragon:Game7 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 7 ;
     dragon:statement "Height is speed. A dive is the fastest way to move, and strength makes it faster still." ;
     dragon:enforcedBy "Shape" .
 dragon:Game8 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 8 ;
-    dragon:statement "A dragon of any age can catch a sheep, in the air and on foot." ;
+    dragon:statement "A dragon of any age can catch an animal, in the air and on foot." ;
     dragon:enforcedBy "Test" ;
-    dragon:heldIn "crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_flock_and_eats_it_in_flight" , "crates/sim/tests/hunt.rs::it_strikes_on_foot_tosses_and_catches_again" .
+    dragon:heldIn "crates/sim/tests/hunt.rs::one_key_snatches_a_sheep_out_of_a_real_herd_and_eats_it_in_flight" , "crates/sim/tests/hunt.rs::it_strikes_on_foot_tosses_and_catches_again" .
 
 dragon:Game9 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 9 ;
     dragon:statement "The number of a tree or a rock never changes, and new ones go to the end." ;

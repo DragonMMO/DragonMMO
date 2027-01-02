@@ -6,15 +6,20 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Definitions, Flock};
+use defs::{Definitions, FormName, Herd};
 use dragon_core::EntityId;
+use dragon_core::glam::{DVec3, Vec3};
 use flight::Mind;
-use protocol::Snapshot;
+use protocol::animal::{Doing, Loose};
+use protocol::{Animal, Snapshot};
 use sim::breath::Jets;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
+
+/// An animal as older versions sent it.
+type Old = (EntityId, u64, DVec3, f32, f32, Doing, Vec3, Option<Loose>, f32);
 
 /// Which numbers a simulation has.
 #[derive(Clone, Copy, Default)]
@@ -28,7 +33,7 @@ pub enum Tuned {
     Fierce,
     /// New dragons have little water in them.
     Thirsty,
-    /// The same, and the only flock is at this place, in metres to the east and to the south.
+    /// The same, and the only herd is at this place, in metres to the east and to the south.
     ThirstyShepherd(f64, f64),
 }
 
@@ -46,6 +51,26 @@ impl World {
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
         Ok(Self { island, trunks, mind, numbers: Definitions::read(&assets.join("data"))? })
+    }
+
+    /// The middle of the trunk of an animal.
+    pub fn middle(&self, animal: &Animal) -> DVec3 {
+        animal.middle(&self.numbers.creatures)
+    }
+
+    /// Animals in the bytes that they had before every creature had a number. So the recordings of both versions can be
+    /// compared: rams were 0, ewes 1, lambs 2 and deer 3.
+    pub fn old(&self, animals: &[Animal]) -> Vec<Old> {
+        let old = |animal: &Animal| {
+            let kind = match (animal.creature, animal.form) {
+                (0, form) => form as u64,
+                (1, FormName::Male) => 3,
+                (creature, form) => 4 + 4 * u64::from(creature) + form as u64,
+            };
+            let Animal { id, position, yaw, pace, doing, gaze, loose, toasted, .. } = animal.clone();
+            (id, kind, position, yaw, pace, doing, gaze, loose, toasted)
+        };
+        animals.iter().map(old).collect()
     }
 
     fn land(&self) -> Land {
@@ -99,7 +124,7 @@ impl World {
             Tuned::Thirsty => numbers.diet.begins_watered = 0.3,
             Tuned::ThirstyShepherd(x, z) => {
                 numbers.diet.begins_watered = 0.3;
-                numbers.flocks = vec![Flock { pasture_east: x, pasture_south: z, ..numbers.flocks[0] }];
+                numbers.herds = vec![Herd { pasture_east: x, pasture_south: z, ..numbers.herds[0] }];
             }
         }
         numbers

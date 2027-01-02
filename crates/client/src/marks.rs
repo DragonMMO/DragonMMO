@@ -1,34 +1,49 @@
-//! A symbol in the world above each flock of sheep or deer. When the dragon could grab one of them, the symbol goes to
-//! that sheep and turns into the key for it. All of this is the same for live and toasted sheep.
+//! A symbol in the world above each herd of animals. When the dragon could grab one of them, the symbol goes to
+//! that animal and turns into the key for it. All of this is the same for live and toasted animals.
 //!
-//! A flock here is what stands or lies close together, whichever pasture it comes from. So a sheep that someone
+//! A herd here is what stands or lies close together, whichever pasture it comes from. So an animal that someone
 //! dropped somewhere has a symbol of its own.
 
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
+
+use defs::Creature;
 use dragon_core::{EntityId, smoothstep};
 use glam::{DVec3, Vec2, Vec3};
-use protocol::sheep::Kind;
-use protocol::{Dragon, Sheep, Snapshot};
+use protocol::{Animal, Dragon, Snapshot};
 use render::{Camera, Line, Sign};
 
 use crate::hints::{AMBER, WHITE};
 use crate::symbols;
-use crate::tuning::FlockMark;
+use crate::tuning::HerdMark;
 
-/// Metres per second at which a sheep on its own falls or rolls, and doesn't lie there.
+/// Metres per second at which an animal on its own falls or rolls, and doesn't lie there.
 const FALLS: f32 = 1.5; // fixed: slower than any fall, faster than coming to rest
 
 /// Pixels on a screen that is 1080 high, and the fewest on a smaller one: the letter on the key, the word below it, and the
-/// room between the sheep and what is above it.
+/// room between the animals and what is above it.
 const LETTER: [f32; 2] = [22.0, 15.0]; // fixed: fits to the sizes of the symbol and the key
 const WORD: [f32; 2] = [20.0, 13.0]; // fixed: fits to the sizes of the symbol and the key
 const GAP: [f32; 2] = [8.0, 5.0]; // fixed: fits to the sizes of the symbol and the key
 
-/// The symbol of one flock.
+/// A symbol comes from a data file, and the sheet of letters knows it by its outline. There are few, and they stay.
+fn kept(outline: &str) -> &'static str {
+    static ALL: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = all.get(outline) {
+        return known;
+    }
+    let new: &'static str = Box::leak(outline.into());
+    all.insert(new);
+    new
+}
+
+/// The symbol of one herd.
 #[derive(Debug, Default)]
 struct Mark {
-    sheep: Vec<EntityId>,
-    /// Whether most of them are deer.
-    deer: bool,
+    animals: Vec<EntityId>,
+    /// What most of them are.
+    creature: u32,
     /// The one that the dragon could grab, and seconds since that was so.
     prey: Option<EntityId>,
     rests: f32,
@@ -45,7 +60,10 @@ struct Mark {
 
 #[derive(Debug)]
 pub struct Marks {
-    rules: FlockMark,
+    rules: HerdMark,
+    creatures: Vec<Creature>,
+    /// The outline of each creature. See [`kept`].
+    symbols: Vec<&'static str>,
     all: Vec<Mark>,
 }
 
@@ -66,7 +84,7 @@ fn pixels(height: f32, [wish, least]: [f32; 2]) -> f32 {
 
 /// How far the middle of the key is above what it belongs to. The word is below it.
 // fixed: how the parts of a symbol stand to each other
-pub(crate) fn above(rules: &FlockMark, height: f32) -> f32 {
+pub(crate) fn above(rules: &HerdMark, height: f32) -> f32 {
     1.45 * pixels(height, WORD) + 0.5 * pixels(height, [rules.key_size, rules.key_least])
 }
 
@@ -82,7 +100,7 @@ pub(crate) struct Key {
 
 impl Key {
     // fixed: how the parts of a symbol stand to each other
-    pub fn draw(&self, rules: &FlockMark, height: f32, signs: &mut Vec<Sign>, lines: &mut Vec<Line>) {
+    pub fn draw(&self, rules: &HerdMark, height: f32, signs: &mut Vec<Sign>, lines: &mut Vec<Line>) {
         let Self { at: [x, y], middle, share, on, text } = *self;
         let [side, letter, word] = [[rules.key_size, rules.key_least], LETTER, WORD].map(|size| pixels(height, size));
         let mix = |from: [f32; 3], to: [f32; 3], clear: f32| {
@@ -100,46 +118,47 @@ impl Key {
     }
 }
 
-/// All sheep that stand or lie on the ground, in flocks. `old` says in which one a sheep was before.
-fn flocks<'a>(
-    rules: &FlockMark,
+/// All animals that stand or lie on the ground, in herds. `old` says in which one an animal was before.
+fn herds<'a>(
+    rules: &HerdMark,
     shown: &'a Snapshot,
     prey: Option<EntityId>,
     old: impl Fn(EntityId) -> Option<usize>,
-) -> Vec<Vec<&'a Sheep>> {
-    let rests = |sheep: &&Sheep| {
-        let still = |loose: protocol::sheep::Loose| loose.held.is_none() && loose.velocity.length() < FALLS;
-        Some(sheep.id) == prey || sheep.loose.is_none_or(still)
+) -> Vec<Vec<&'a Animal>> {
+    let rests = |animal: &&Animal| {
+        let still = |loose: protocol::animal::Loose| loose.held.is_none() && loose.velocity.length() < FALLS;
+        Some(animal.id) == prey || animal.loose.is_none_or(still)
     };
-    let mut left: Vec<_> = shown.sheep.iter().filter(rests).map(|sheep| (sheep, old(sheep.id))).collect();
+    let mut left: Vec<_> = shown.animals.iter().filter(rests).map(|animal| (animal, old(animal.id))).collect();
     let mut all = Vec::new();
     while let Some(first) = left.pop() {
-        let mut flock = vec![first];
+        let mut herd = vec![first];
         let mut next = 0;
-        while let Some(&(one, was)) = flock.get(next) {
-            let near = |(other, before): &(&Sheep, Option<usize>)| {
-                let far = if was.is_some() && was == *before { rules.flock_until } else { rules.flock_within };
+        while let Some(&(one, was)) = herd.get(next) {
+            let near = |(other, before): &(&Animal, Option<usize>)| {
+                let far = if was.is_some() && was == *before { rules.herd_until } else { rules.herd_within };
                 one.position.distance_squared(other.position) < far * far
             };
             let (with, without) = left.into_iter().partition::<Vec<_>, _>(near);
-            flock.extend(with);
+            herd.extend(with);
             left = without;
             next += 1;
         }
-        all.push(flock.into_iter().map(|(sheep, _)| sheep).collect());
+        all.push(herd.into_iter().map(|(animal, _)| animal).collect());
     }
     all
 }
 
 impl Marks {
-    pub fn new(rules: FlockMark) -> Self {
-        Self { rules, all: Vec::new() }
+    pub fn new(rules: HerdMark, creatures: &[Creature]) -> Self {
+        let symbols = creatures.iter().map(|creature| creature.symbol.as_deref().map_or(symbols::DOT, kept)).collect();
+        Self { rules, creatures: creatures.into(), symbols, all: Vec::new() }
     }
 
     /// Goes on with other numbers.
     #[cfg_attr(not(feature = "developer"), allow(dead_code))]
-    pub fn tune(&mut self, rules: FlockMark) {
-        self.rules = rules;
+    pub fn tune(&mut self, rules: HerdMark, creatures: &[Creature]) {
+        *self = Self { all: std::mem::take(&mut self.all), ..Self::new(rules, creatures) };
     }
 
     /// Lets time pass. `me` is the dragon of the player, if they look at the world through its camera. `hidden`
@@ -159,37 +178,44 @@ impl Marks {
             return;
         };
         let near = |now: f32, aim: bool, time: f32| (now + if aim { seconds } else { -seconds } / time).clamp(0.0, 1.0);
-        let mut flocks = flocks(&self.rules, shown, me.prey, |id| self.all.iter().position(|mark| mark.sheep.contains(&id)));
-        // The most sheep keep the symbol when a flock splits up.
-        flocks.sort_by_key(|flock| std::cmp::Reverse(flock.len()));
+        let mut herds = herds(&self.rules, shown, me.prey, |id| self.all.iter().position(|mark| mark.animals.contains(&id)));
+        // The most animals keep the symbol when a herd splits up.
+        herds.sort_by_key(|herd| std::cmp::Reverse(herd.len()));
         let mut old = std::mem::take(&mut self.all);
-        for flock in flocks {
-            let shared = |mark: &Mark| flock.iter().filter(|sheep| mark.sheep.contains(&sheep.id)).count();
+        for herd in herds {
+            let shared = |mark: &Mark| herd.iter().filter(|animal| mark.animals.contains(&animal.id)).count();
             let known = (0..old.len()).map(|i| (shared(&old[i]), i)).filter(|(count, _)| *count > 0).max();
             let known = known.map(|(_, i)| old.swap_remove(i));
             let new = known.is_none();
             let mut mark = known.unwrap_or_default();
 
             // A key that nobody sees would only take the symbol away.
-            let place = |sheep: &Sheep| sheep.middle() + DVec3::Y * (self.rules.above_sheep * f64::from(protocol::sheep::size(sheep.kind)));
-            let seen = |sheep: &Sheep| spot(camera, aspect, place(sheep)).is_some_and(|spot| spot.abs().cmplt(Vec2::new(0.95, 0.9)).all());
-            let find = |id: Option<EntityId>| flock.iter().find(|sheep| Some(sheep.id) == id).copied().filter(|sheep| seen(sheep));
+            let place = |animal: &Animal| {
+                let size = f64::from(animal.body(&self.creatures).size);
+                animal.middle(&self.creatures) + DVec3::Y * (self.rules.above_animal * size)
+            };
+            let seen =
+                |animal: &Animal| spot(camera, aspect, place(animal)).is_some_and(|spot| spot.abs().cmplt(Vec2::new(0.95, 0.9)).all());
+            let find = |id: Option<EntityId>| herd.iter().find(|animal| Some(animal.id) == id).copied().filter(|animal| seen(animal));
             let now = find(me.prey);
             mark.rests = if now.is_some() { 0.0 } else { mark.rests + seconds };
             let prey = now.or_else(|| find(mark.prey).filter(|_| mark.rests < self.rules.key_stays));
             let at = prey.map_or_else(
-                || flock.iter().map(|sheep| sheep.position).sum::<DVec3>() / flock.len() as f64 + DVec3::Y * self.rules.above_flock,
+                || herd.iter().map(|animal| animal.position).sum::<DVec3>() / herd.len() as f64 + DVec3::Y * self.rules.above_herd,
                 place,
             );
             // It never jumps, it goes there.
-            let (sheep, prey) = (flock.iter().map(|sheep| sheep.id).collect::<Vec<_>>(), prey.map(|sheep| sheep.id));
-            let same = sheep.len() == mark.sheep.len() && sheep.iter().all(|id| mark.sheep.contains(id));
+            let (animals, prey) = (herd.iter().map(|animal| animal.id).collect::<Vec<_>>(), prey.map(|animal| animal.id));
+            let same = animals.len() == mark.animals.len() && animals.iter().all(|id| mark.animals.contains(id));
             if !new && (!same || prey != mark.prey) {
                 mark.off += (mark.at - at).as_vec3();
             }
-            (mark.at, mark.sheep, mark.prey) = (at, sheep, prey);
+            (mark.at, mark.animals, mark.prey) = (at, animals, prey);
 
-            mark.deer = 2 * flock.iter().filter(|sheep| sheep.kind == Kind::Deer).count() > flock.len();
+            let many = |creature: u32| herd.iter().filter(|animal| animal.creature == creature).count();
+            // The one with the lowest number of those that are as many.
+            let most = herd.iter().map(|animal| (many(animal.creature), std::cmp::Reverse(animal.creature))).max();
+            mark.creature = most.map_or(mark.creature, |(_, creature)| creature.0);
 
             let clear = !hidden(at);
             mark.clear = if new { f32::from(clear) } else { near(mark.clear, clear, 0.35) };
@@ -198,10 +224,10 @@ impl Marks {
             mark.hunts = near(mark.hunts, prey.is_some() && me.hunts, 0.12);
             self.all.push(mark);
         }
-        // Nothing is left of these flocks.
+        // Nothing is left of these herds.
         for mut mark in old {
             mark.share = near(mark.share, false, 0.25);
-            (mark.sheep, mark.prey) = (Vec::new(), None);
+            (mark.animals, mark.prey) = (Vec::new(), None);
             if mark.share > 0.0 {
                 self.all.push(mark);
             }
@@ -236,7 +262,7 @@ impl Marks {
                     shadow: true,
                     moves: true,
                     turn: 0.0,
-                    path: if mark.deer { symbols::DEER } else { symbols::SHEEP },
+                    path: self.symbols.get(mark.creature as usize).copied().unwrap_or(symbols::DOT),
                 });
             }
             let share = key * share;
@@ -252,9 +278,10 @@ impl Marks {
 mod tests {
     use std::path::Path;
 
+    use defs::FormName;
     use dragon_core::TICK;
     use glam::Quat;
-    use protocol::sheep::{Doing, Loose};
+    use protocol::animal::{Doing, Loose};
     use protocol::{Command, Limb, Steer};
 
     use super::*;
@@ -264,6 +291,15 @@ mod tests {
     const ASPECT: f32 = 16.0 / 9.0;
     const STEP: f32 = 1.0 / 60.0;
 
+    /// Their numbers never change, see `ontology/creature-numbers.txt`.
+    const SHEEP: u32 = 0;
+    const DEER: u32 = 1;
+
+    fn outline(creature: u32) -> &'static str {
+        let all = defs::Definitions::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data")).unwrap().creatures;
+        kept(all[creature as usize].symbol.as_deref().unwrap())
+    }
+
     fn game() -> Game {
         Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap()
     }
@@ -272,10 +308,11 @@ mod tests {
         Camera { eye: DVec3::Y * 12.0, yaw: 0.0, pitch: -0.1, roll: 0.0, view: Camera::VIEW }
     }
 
-    fn sheep(id: u64, x: f64, z: f64) -> Sheep {
-        Sheep {
+    fn sheep(id: u64, x: f64, z: f64) -> Animal {
+        Animal {
             id: EntityId(id),
-            kind: Kind::Ewe,
+            creature: SHEEP,
+            form: FormName::Female,
             position: DVec3::new(x, 0.0, z),
             yaw: 0.0,
             pace: 0.0,
@@ -287,15 +324,15 @@ mod tests {
     }
 
     /// As it lies there after a good breath.
-    fn toast(sheep: &mut Sheep) {
+    fn toast(sheep: &mut Animal) {
         sheep.toasted = 1.0;
         sheep.loose = Some(Loose { turn: Quat::IDENTITY, velocity: Vec3::ZERO, held: None, alive: false, gone: 0.0 });
     }
 
     /// Twelve sheep in front of the camera, and the dragon of a player.
     fn world(game: &mut Game) -> Snapshot {
-        let sheep = (0..12).map(|i| sheep(100 + i, (i % 4) as f64 * 6.0 - 9.0, -80.0 - (i / 4) as f64 * 6.0)).collect();
-        Snapshot { sheep, ..game.pass(0.1) }
+        let animals = (0..12).map(|i| sheep(100 + i, (i % 4) as f64 * 6.0 - 9.0, -80.0 - (i / 4) as f64 * 6.0)).collect();
+        Snapshot { animals, ..game.pass(0.1) }
     }
 
     fn pass(marks: &mut Marks, game: &Game, shown: &Snapshot, seconds: f32) -> (Vec<Sign>, Vec<Line>) {
@@ -320,21 +357,21 @@ mod tests {
         let mut game = game();
         let live = world(&mut game);
         let mut toasted = live.clone();
-        toasted.sheep.iter_mut().for_each(toast);
+        toasted.animals.iter_mut().for_each(toast);
         let mut mixed = live.clone();
-        mixed.sheep.iter_mut().step_by(2).for_each(toast);
+        mixed.animals.iter_mut().step_by(2).for_each(toast);
         let mut seen = Vec::new();
         for mut shown in [live, toasted, mixed] {
-            let mut marks = Marks::new(game.defs.flock_mark);
+            let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
             let (signs, lines) = pass(&mut marks, &game, &shown, 1.0);
-            assert_eq!((signs.len(), count(&signs, symbols::SHEEP), lines.len()), (1, 1, 0));
+            assert_eq!((signs.len(), count(&signs, outline(SHEEP)), lines.len()), (1, 1, 0));
             let symbol = signs[0].at;
             shown.dragons[0].prey = Some(EntityId(103));
             let (signs, lines) = pass(&mut marks, &game, &shown, 1.0);
-            assert_eq!((count(&signs, symbols::SHEEP), count(&signs, symbols::RING)), (0, 1));
+            assert_eq!((count(&signs, outline(SHEEP)), count(&signs, symbols::RING)), (0, 1));
             assert_eq!(words(&lines), ["E", "HOLD TO GRAB"]);
             // It is right above that sheep.
-            let head = spot(&camera(), ASPECT, shown.sheep[3].middle()).unwrap();
+            let head = spot(&camera(), ASPECT, shown.animals[3].middle(&game.numbers.creatures)).unwrap();
             let [x, y] = [(head.x + 1.0) * 960.0, (head.y + 1.0) * 540.0];
             assert!((lines[0].at[0] - x).abs() < 2.0 && (15.0..90.0).contains(&(y - lines[0].at[1])), "{lines:?} {x} {y}");
             let key = lines[0].at;
@@ -344,7 +381,7 @@ mod tests {
             assert!(lines.iter().all(|line| line.text == "E" || line.color[3] == 0.0));
             (shown.dragons[0].prey, shown.dragons[0].hunts) = (None, false);
             let (signs, lines) = pass(&mut marks, &game, &shown, 1.0);
-            assert_eq!((count(&signs, symbols::SHEEP), signs.len(), lines.len()), (1, 1, 0));
+            assert_eq!((count(&signs, outline(SHEEP)), signs.len(), lines.len()), (1, 1, 0));
             seen.push((symbol, key));
         }
         let off = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
@@ -358,14 +395,14 @@ mod tests {
         let mut shown = world(&mut game);
         let mut far = sheep(200, -60.0, -120.0);
         toast(&mut far);
-        shown.sheep.push(far);
-        let mut marks = Marks::new(game.defs.flock_mark);
+        shown.animals.push(far);
+        let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
         assert_eq!(pass(&mut marks, &game, &shown, 1.0).0.len(), 2);
         let me = shown.dragons[0].id;
-        shown.sheep[12].loose.as_mut().unwrap().held = Some((me, Limb::Right));
+        shown.animals[12].loose.as_mut().unwrap().held = Some((me, Limb::Right));
         assert_eq!(pass(&mut marks, &game, &shown, 1.0).0.len(), 1);
         // The last one of a flock takes the symbol with it.
-        shown.sheep.clear();
+        shown.animals.clear();
         assert!(pass(&mut marks, &game, &shown, 1.0).0.is_empty());
         // With the free camera there are none at all.
         let shown = world(&mut game);
@@ -378,14 +415,14 @@ mod tests {
     fn a_herd_of_deer_has_a_symbol_of_its_own() {
         let mut game = game();
         let mut shown = world(&mut game);
-        shown.sheep.truncate(5);
-        shown.sheep.iter_mut().for_each(|sheep| sheep.kind = Kind::Deer);
-        let mut marks = Marks::new(game.defs.flock_mark);
+        shown.animals.truncate(5);
+        shown.animals.iter_mut().for_each(|sheep| (sheep.creature, sheep.form) = (DEER, FormName::Male));
+        let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
         let (signs, _) = pass(&mut marks, &game, &shown, 1.0);
-        assert_eq!((signs.len(), count(&signs, symbols::DEER)), (1, 1));
+        assert_eq!((signs.len(), count(&signs, outline(DEER))), (1, 1));
         shown.dragons[0].prey = Some(EntityId(103));
         let (signs, lines) = pass(&mut marks, &game, &shown, 1.0);
-        assert_eq!((count(&signs, symbols::DEER), count(&signs, symbols::RING)), (0, 1));
+        assert_eq!((count(&signs, outline(DEER)), count(&signs, symbols::RING)), (0, 1));
         assert_eq!(words(&lines), ["E", "HOLD TO GRAB"]);
     }
 
@@ -394,36 +431,36 @@ mod tests {
         let mut game = game();
         let near = world(&mut game);
         let mut far = near.clone();
-        far.sheep.iter_mut().for_each(|sheep| sheep.position.z -= 100.0);
-        assert!(pass(&mut Marks::new(game.defs.flock_mark), &game, &far, 1.0).0.is_empty());
-        let mut marks = Marks::new(game.defs.flock_mark);
+        far.animals.iter_mut().for_each(|sheep| sheep.position.z -= 100.0);
+        assert!(pass(&mut Marks::new(game.defs.herd_mark, &game.numbers.creatures), &game, &far, 1.0).0.is_empty());
+        let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
         assert_eq!(pass(&mut marks, &game, &near, 1.0).0.len(), 1);
         for _ in 0..60 {
             marks.follow(game.me(&near), &near, &camera(), ASPECT, |_| true, STEP);
         }
         assert!(marks.draw(&camera(), SIZE).0.is_empty());
         let behind = Camera { yaw: std::f32::consts::PI, ..camera() };
-        assert_eq!(spot(&behind, ASPECT, near.sheep[0].position), None);
+        assert_eq!(spot(&behind, ASPECT, near.animals[0].position), None);
     }
 
     /// Toasts one in the real game, and gets the key for it where it lies.
     #[test]
     fn a_toasted_sheep_on_the_ground_gets_the_key() {
         let mut game = game();
-        let first = game.pass(0.1).sheep[0].middle();
+        let first = game.pass(0.1).animals[0].middle(&game.numbers.creatures);
         game.send(Command::Move(first + DVec3::new(0.0, 25.0, 70.0)));
-        let mut marks = Marks::new(game.defs.flock_mark);
+        let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
         let mut done = None;
         for _ in 0..60 * 60 {
             let shown = game.pass(TICK);
             let me = game.me(&shown).unwrap();
             let own = me.pose.position;
             let lies =
-                |sheep: &Sheep| sheep.toasted > 0.5 && sheep.loose.is_some_and(|loose| !loose.alive && loose.velocity.length() < 0.1);
-            done = done.or_else(|| shown.sheep.iter().find(|sheep| lies(sheep)).map(|sheep| sheep.id));
-            let near = (shown.sheep.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
-            let target = done.and_then(|id| shown.sheep.iter().find(|sheep| sheep.id == id)).unwrap_or(near);
-            let to = (target.middle() - own).as_vec3();
+                |sheep: &Animal| sheep.toasted > 0.5 && sheep.loose.is_some_and(|loose| !loose.alive && loose.velocity.length() < 0.1);
+            done = done.or_else(|| shown.animals.iter().find(|sheep| lies(sheep)).map(|sheep| sheep.id));
+            let near = (shown.animals.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
+            let target = done.and_then(|id| shown.animals.iter().find(|sheep| sheep.id == id)).unwrap_or(near);
+            let to = (target.middle(&game.numbers.creatures) - own).as_vec3();
             // It flies there, and then stands in the air. From right above, it could mean the sheep beside it too.
             let above = to.y < -0.7 * to.length();
             // It looks through the camera, where the sheep is in the middle of the picture.
@@ -437,7 +474,7 @@ mod tests {
             });
             game.breathe(done.is_none() && to.length() < 60.0);
             let eye = own - to.normalize().as_dvec3() * 20.0 + DVec3::Y * 6.0;
-            let look = (target.middle() - eye).as_vec3().normalize();
+            let look = (target.middle(&game.numbers.creatures) - eye).as_vec3().normalize();
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: Camera::VIEW };
             marks.follow(Some(me), &shown, &camera, ASPECT, |_| false, TICK as f32);
             if done.is_some() && marks.all.iter().any(|mark| mark.prey == done && mark.key == 1.0) {
@@ -454,26 +491,26 @@ mod tests {
     fn nothing_jumps_during_a_hunt() {
         let mut game = game();
         let shown = game.pass(0.1);
-        let first = shown.sheep[0].middle();
+        let first = shown.animals[0].middle(&game.numbers.creatures);
         game.send(Command::Move(first + DVec3::new(0.0, 60.0, 170.0)));
-        let mut marks = Marks::new(game.defs.flock_mark);
+        let mut marks = Marks::new(game.defs.herd_mark, &game.numbers.creatures);
         let mut before: Vec<(Vec<EntityId>, DVec3)> = Vec::new();
         let (mut offered, mut caught, mut past) = (0, false, false);
         for tick in 0..60 * 60 {
             let shown = game.pass(TICK);
             let me = game.me(&shown).unwrap();
             let own = me.pose.position;
-            let near = (shown.sheep.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
-            let to = (near.middle() - own).as_vec3();
+            let near = (shown.animals.iter()).min_by(|a, b| a.position.distance(own).total_cmp(&b.position.distance(own))).unwrap();
+            let to = (near.middle(&game.numbers.creatures) - own).as_vec3();
             // Whoever has flown past them flies on for a bit, and turns around then.
             let off = me.velocity.with_y(0.0).angle_between(to.with_y(0.0));
             past = if past { to.length() < 100.0 && off > 0.3 } else { off > 0.6 && to.length() < 60.0 };
             let way = if past { me.velocity.with_y(0.0).normalize().with_y(0.1) } else { to }.normalize();
             let eye = own - way.as_dvec3() * 20.0 + DVec3::Y * 6.0;
-            let look = if past { way } else { (near.middle() - eye).as_vec3().normalize() };
+            let look = if past { way } else { (near.middle(&game.numbers.creatures) - eye).as_vec3().normalize() };
             let camera = Camera { eye, yaw: look.x.atan2(-look.z), pitch: look.y.asin(), roll: 0.0, view: Camera::VIEW };
             marks.follow(Some(me), &shown, &camera, ASPECT, |_| false, TICK as f32);
-            let now: Vec<_> = marks.all.iter().map(|mark| (mark.sheep.clone(), mark.at + mark.off.as_dvec3())).collect();
+            let now: Vec<_> = marks.all.iter().map(|mark| (mark.animals.clone(), mark.at + mark.off.as_dvec3())).collect();
             for (sheep, at) in now.iter().filter(|(sheep, _)| !sheep.is_empty() && tick > 5) {
                 let Some((_, old)) = before.iter().find(|(old, _)| old == sheep) else { continue };
                 // The longest way is from the middle of a flock to a sheep at its edge.
@@ -484,7 +521,7 @@ mod tests {
                 offered += 1;
                 assert!(marks.all.iter().any(|mark| mark.prey == me.prey), "no key at {tick}");
             }
-            caught |= shown.sheep.iter().any(|sheep| sheep.held_by(me.id).is_some());
+            caught |= shown.animals.iter().any(|sheep| sheep.held_by(me.id).is_some());
             if caught {
                 break;
             }

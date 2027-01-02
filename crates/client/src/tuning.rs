@@ -12,10 +12,10 @@ pub struct ClientDefinitions {
     pub ages: Vec<Age>,
     /// How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age.
     pub camera_feel: CameraFeel,
-    /// The symbol above a flock of sheep, which turns into the key when the dragon could grab one.
-    pub flock_mark: FlockMark,
     /// A line of the help on the screen.
     pub help_lines: Vec<HelpLine>,
+    /// The symbol above a herd of animals, which turns into the key when the dragon could grab one.
+    pub herd_mark: HerdMark,
     /// When hints come and go.
     pub hint_times: HintTimes,
     /// How keys feel, and when a slot of the hotbar lights up because its ability is worth it right here.
@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "5ef12965d6f88b8e";
+pub const FINGERPRINT: &str = "bf7bf290c5bad981";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -344,7 +344,7 @@ pub struct CameraFeel {
     /// The fastest that it turns to the opponent while the player looks around. With more of it, the camera finds the
     /// opponent faster.
     pub foe_turns_most: f32,
-    /// How far it goes to the side to show what a paw holds. With more of it, the camera shows a sheep in a paw more
+    /// How far it goes to the side to show what a paw holds. With more of it, the camera shows an animal in a paw more
     /// from the side.
     pub glance_paw: f32,
     /// How far it goes to the side to show what the jaws eat. With more of it, the camera shows a meal more from the
@@ -422,36 +422,6 @@ pub struct CameraFeel {
     pub free_fast: f64,
 }
 
-/// The symbol above a flock of sheep, which turns into the key when the dragon could grab one.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FlockMark {
-    /// How far away a symbol begins to fade. With more of it, symbols are clear from farther away.
-    pub mark_fades: f32,
-    /// How far away a symbol is gone. With more of it, symbols can be seen from farther away.
-    pub mark_gone: f32,
-    /// How near two sheep have to be to share a symbol. With more of it, scattered sheep share a symbol.
-    pub flock_within: f64,
-    /// How far apart two sheep may get that shared one a moment ago. With more of it, a flock that runs keeps one
-    /// symbol for longer.
-    pub flock_until: f64,
-    /// How high above the middle of a flock the symbol is. With more of it, symbols hang higher above a flock.
-    pub above_flock: f64,
-    /// How high above a sheep the key is. With more of it, the key hangs higher above a sheep.
-    pub above_sheep: f64,
-    /// How long the key stays when the dragon could no longer grab that sheep. With more of it, the key flickers less
-    /// and lies more.
-    pub key_stays: f32,
-    /// How large the symbol of a flock is. With more of it, the symbol of a flock is larger.
-    pub symbol_size: f32,
-    /// The least of that on a small screen. With more of it, the symbol is larger on small screens.
-    pub symbol_least: f32,
-    /// How large the key is. With more of it, the key is larger.
-    pub key_size: f32,
-    /// The least of that on a small screen. With more of it, the key is larger on small screens.
-    pub key_least: f32,
-}
-
 /// A line of the help on the screen.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -466,6 +436,36 @@ pub struct HelpLine {
     pub lists_abilities: bool,
     /// Whether only builds for development show it.
     pub helps_developers: bool,
+}
+
+/// The symbol above a herd of animals, which turns into the key when the dragon could grab one.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HerdMark {
+    /// How far away a symbol begins to fade. With more of it, symbols are clear from farther away.
+    pub mark_fades: f32,
+    /// How far away a symbol is gone. With more of it, symbols can be seen from farther away.
+    pub mark_gone: f32,
+    /// How near two animals have to be to share a symbol. With more of it, scattered animals share a symbol.
+    pub herd_within: f64,
+    /// How far apart two animals may get that shared one a moment ago. With more of it, a herd that runs keeps one
+    /// symbol for longer.
+    pub herd_until: f64,
+    /// How high above the middle of a herd the symbol is. With more of it, symbols hang higher above a herd.
+    pub above_herd: f64,
+    /// How high above an animal the key is. With more of it, the key hangs higher above an animal.
+    pub above_animal: f64,
+    /// How long the key stays when the dragon could no longer grab that animal. With more of it, the key flickers less
+    /// and lies more.
+    pub key_stays: f32,
+    /// How large the symbol of a herd is. With more of it, the symbol of a herd is larger.
+    pub symbol_size: f32,
+    /// The least of that on a small screen. With more of it, the symbol is larger on small screens.
+    pub symbol_least: f32,
+    /// How large the key is. With more of it, the key is larger.
+    pub key_size: f32,
+    /// The least of that on a small screen. With more of it, the key is larger on small screens.
+    pub key_least: f32,
 }
 
 /// When hints come and go.
@@ -495,7 +495,7 @@ pub struct HintTimes {
 #[serde(deny_unknown_fields)]
 pub struct HotbarFeel {
     /// How long E may be down before that is more than a tap. A tap drops what the dragon carries, and holding the key
-    /// eats it. With more of it, one may hold E for longer and still drop the sheep.
+    /// eats it. With more of it, one may hold E for longer and still drop the animal.
     pub key_tap_seconds: f32,
     /// How long a dodge waits for its direction, because nobody presses two keys at the same moment. With more of it, a
     /// direction still counts that is pressed later, and dodges without one begin later.

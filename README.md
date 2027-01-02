@@ -70,7 +70,7 @@ Each area can be worked on without waiting for the others. [Modules](docs/6-modu
 | Controls, camera and UI | `crates/client` | Controls, hotbar and world markers work |
 | Needs and growth | `crates/sim/src/systems/live.rs` and `digest.rs` | Food and water work, growth is open |
 | Abilities and combat | `crates/sim/src/combat.rs`, `crates/sim/src/breath.rs`, `crates/sim/src/burn.rs`, `crates/sim/src/fireball.rs`, the systems `aim`, `meet`, `scorch`, `clinch`, `wrestle` and `hurl`, `crates/render/src/jets.rs`. [How fights work](docs/9-combat.md) | A first try, open |
-| Animals and hunting | `art/sheep`, `art/deer`, `art/trout`, `crates/sim/src/systems`, `crates/sim/src/sheep.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep and herds of deer live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
+| Animals and hunting | `ontology/data/creatures`, `art/sheep`, `art/deer`, `art/trout`, `crates/sim/src/systems`, `crates/sim/src/herd.rs`, `crates/sim/src/trout.rs`, `crates/sim/src/hunt.rs`, `crates/flight/src/grasp.rs` | Flocks of sheep and herds of deer live on the island, and dragons hunt them. Trout live in fresh water, and nobody can catch them yet |
 | Rival dragons | `crates/sim/src/minds.rs` and the system `decide`, opponents for a duel | A first try, open |
 | Online play | none yet | After the demo |
 
@@ -96,7 +96,7 @@ The first build takes a few minutes. Then the game gets the [large assets](CONTR
 
 The build output goes to `target` and grows to several gigabytes. If the project is in a synced folder such as OneDrive, [put it somewhere else](CONTRIBUTING.md#set-up).
 
-To download the assets by hand, save the newest packs `textures`, `models`, `island` and `sounds` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
+To download the assets by hand, save the newest packs `textures`, `models`, `island`, `sounds` and all that begin with `creature-` from the release into one folder. Leave them packed, and run `cargo run --release -p tools -- fetch from <folder>`. [Large assets](CONTRIBUTING.md#large-assets) says more.
 
 ## Docs
 

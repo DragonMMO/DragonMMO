@@ -1,8 +1,9 @@
 //! Read everything once, before the sound card asks for samples.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use defs::{Creature, Form, FormName};
 use glam::Vec2;
 
 pub const RATE: u32 = 32_000;
@@ -80,10 +81,8 @@ clips!(Cue {
     Roar: "dragon/roar", 2;
     Young: "dragon/young", 2;
     Ignite: "dragon/ignite", 2;
-    Bleat: "sheep/bleat", 4;
-    Lamb: "sheep/lamb", 2;
-    Graze: "sheep/graze", 2;
-    Hoof: "sheep/hoof", 5;
+    Graze: "hoofed/graze", 2;
+    Hoof: "hoofed/hoof", 5;
     Gull: "island/gull", 3;
     Kite: "island/kite", 2;
     Owl: "island/owl", 3;
@@ -93,6 +92,71 @@ clips!(Cue {
     Loaded: "ui/loaded", 1;
     Error: "ui/error", 1;
 });
+
+/// What is played: a cue, or the call of a creature by its place in [`Voices::calls`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Sound {
+    Cue(Cue),
+    Call(usize),
+}
+
+impl From<Cue> for Sound {
+    fn from(cue: Cue) -> Self {
+        Self::Cue(cue)
+    }
+}
+
+/// What one form of a creature sounds like.
+#[derive(Clone, Copy, Debug)]
+pub struct Voice {
+    /// Without one it is silent.
+    pub call: Option<usize>,
+    pub pitch: f32,
+    /// How fast its steps and bites play.
+    pub steps: f32,
+}
+
+/// The voices of all creatures. Several can share the recordings of one.
+#[derive(Clone, Debug, Default)]
+pub struct Voices {
+    /// The recordings of each call, and how many of them there are. The name is that of the files, without their number.
+    pub calls: Vec<(PathBuf, usize)>,
+    /// For each creature, what its forms sound like.
+    all: Vec<Vec<(FormName, Voice)>>,
+}
+
+impl Voices {
+    pub fn new(assets: &Path, creatures: &[Creature]) -> Self {
+        let mut calls: Vec<(PathBuf, usize)> = Vec::new();
+        let mut voice = |form: &Form| {
+            let call = form.call.as_ref().map(|name| {
+                let path = assets.join("creatures").join(name);
+                calls.iter().position(|(own, _)| *own == path).unwrap_or_else(|| {
+                    let takes = (1..).take_while(|&i| recording(&path, i).is_file()).count();
+                    calls.push((path, takes));
+                    calls.len() - 1
+                })
+            });
+            (form.form, Voice { call, pitch: form.call_pitch, steps: form.step_pitch })
+        };
+        let all = creatures.iter().map(|creature| creature.forms.iter().map(&mut voice).collect()).collect();
+        Self { calls, all }
+    }
+
+    /// One that isn't in the data is silent.
+    pub fn of(&self, creature: u32, form: FormName) -> Voice {
+        let forms = self.all.get(creature as usize).map_or(&[][..], |forms| forms);
+        let own = forms.iter().find(|(own, _)| *own == form).or(forms.first());
+        own.map_or(Voice { call: None, pitch: 1.0, steps: 1.0 }, |(_, voice)| *voice)
+    }
+}
+
+/// The file of one of several recordings. The first one has the number 1.
+fn recording(path: &Path, number: usize) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!("-{number}.flac"));
+    name.into()
+}
 
 #[derive(Default)]
 pub struct Clip(Box<[[i16; 2]]>);
@@ -137,15 +201,22 @@ impl Clip {
 pub struct Bank {
     pub beds: Vec<Clip>,
     pub cues: Vec<Vec<Clip>>,
+    pub calls: Vec<Vec<Clip>>,
     pub missing: usize,
 }
 
 impl Bank {
-    pub fn load(assets: &Path) -> Self {
+    pub fn clip(&self, sound: Sound, take: usize) -> &Clip {
+        match sound {
+            Sound::Cue(cue) => &self.cues[cue as usize][take],
+            Sound::Call(call) => &self.calls[call][take],
+        }
+    }
+
+    pub fn load(assets: &Path, voices: &Voices) -> Self {
         let folder = assets.join("sounds");
         let mut missing = 0;
-        let mut read = |name: &str| {
-            let path = folder.join(name).with_extension("flac");
+        let mut read = |path: PathBuf| {
             Clip::read(&path).unwrap_or_else(|error| {
                 if missing < 3 {
                     eprintln!("Sound {}: {error}", path.display());
@@ -154,14 +225,17 @@ impl Bank {
                 Clip::default()
             })
         };
-        let beds = Bed::ALL.iter().map(|bed| read(bed.files().0)).collect();
+        let beds = Bed::ALL.iter().map(|bed| read(folder.join(bed.files().0).with_extension("flac"))).collect();
         let cues = Cue::ALL
             .iter()
             .map(|cue| {
                 let (name, count) = cue.files();
-                if count == 1 { vec![read(name)] } else { (1..=count).map(|i| read(&format!("{name}-{i}"))).collect() }
+                let path = folder.join(name);
+                if count == 1 { vec![read(path.with_extension("flac"))] } else { (1..=count).map(|i| read(recording(&path, i))).collect() }
             })
             .collect();
-        Self { beds, cues, missing }
+        // One without any recordings shows up as missing.
+        let calls = voices.calls.iter().map(|(path, takes)| (1..=(*takes).max(1)).map(|i| read(recording(path, i))).collect()).collect();
+        Self { beds, cues, calls, missing }
     }
 }
