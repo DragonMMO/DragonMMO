@@ -1,7 +1,7 @@
-//! Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else, but for those who hold each other.
+//! Jaws close, claws catch, crashes hurt, roars are heard, and nobody stays inside somebody else, but for those who hold each other.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Changeable, Clawing, CrashHarm, Dodging, Grappling, Healing};
+use defs::{Biting, Changeable, Clawing, CrashHarm, Dodging, Grappling, Healing, Roaring};
 use dragon_core::glam::Vec3A;
 use flight::Mode;
 use flight::anatomy::CHEST;
@@ -17,6 +17,7 @@ type Everybody<'w, 's, 'a> = Query<'w, 's, (Entity, &'a Id, &'a Grip, &'a mut Ef
 pub(crate) fn run(
     (rules, claws, dodging): (Res<Biting>, Res<Clawing>, Res<Dodging>),
     (crash, healing, grappling): (Res<CrashHarm>, Res<Healing>, Res<Grappling>),
+    roaring: Res<Roaring>,
     mut all: Everybody,
 ) {
     for (.., mut body, mut fighter) in &mut all {
@@ -24,6 +25,7 @@ pub(crate) fn run(
             let Body { anatomy, dragon, .. } = &mut *body;
             dragon.fight.hurl.drops(anatomy);
         }
+        fighter.speaks(&roaring);
         let harm = crashes(&crash, body.dragon.crash.blow, body.dragon.mode == Mode::Water);
         let left = fighter.life - crash.crash_leaves;
         fighter.hurt(harm.min(left));

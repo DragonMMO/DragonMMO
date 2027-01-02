@@ -242,7 +242,7 @@ impl Game {
     fn begin(assets: &Path, begin: impl FnOnce(Land, Reflexes, Definitions) -> Simulation) -> std::io::Result<Self> {
         let data = assets.join("data");
         let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
-        let (weather, fire) = (defs.weather, defs.fire_breath);
+        let (weather, fire, roaring) = (defs.weather, defs.fire_breath, defs.roaring);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(Nature::new(&defs));
         let trunks = Arc::new(Trunks::new(&island, &nature));
@@ -268,7 +268,7 @@ impl Game {
             new,
             weather,
             scene: Scene { island, nature },
-            sounds: Sounds::new(trunks, voices, fire.opens_at),
+            sounds: Sounds::new(trunks, voices, fire.opens_at, &roaring),
             sent: None,
             fire,
             land,
@@ -505,9 +505,13 @@ impl Game {
         shown.of(ME)
     }
 
+    /// Roars, if it has the breath for it.
     pub fn call(&mut self) {
-        if let Some(dragon) = self.new.of(ME) {
+        let Some(dragon) = self.new.of(ME) else { return };
+        // It is heard at once, and the simulation tells all others.
+        if self.sounds.voice(dragon.id, self.new.time) >= 1.0 {
             self.sounds.call(dragon, self.new.time);
+            self.send(Command::Roar);
         }
     }
 
@@ -726,7 +730,7 @@ impl Game {
     pub fn tune(&mut self, defs: Definitions) {
         self.family = family(&defs, &self.scene.island);
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
-        self.sounds.tune(defs.fire_breath.opens_at);
+        self.sounds.tune(defs.fire_breath.opens_at, &defs.roaring);
         self.wardrobe.tune(Catalogue::new(&defs));
         if self.numbers.creatures != defs.creatures {
             self.animals = Rigs::new(&self.assets, &defs.creatures);

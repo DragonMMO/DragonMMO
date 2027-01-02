@@ -85,7 +85,6 @@ impl Effects {
     }
 
     /// Whether an effect makes a dragon something, such as burning.
-    #[cfg(test)]
     pub fn is(&self, tag: Tag) -> bool {
         self.sums.tags.has(tag)
     }

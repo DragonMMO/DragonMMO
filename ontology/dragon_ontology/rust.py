@@ -7,7 +7,7 @@ import hashlib
 import subprocess
 from collections.abc import Iterable
 
-from .model import Class, Entry, Field, Ontology, OntologyError, snake
+from .model import Class, Entry, Field, Node, Ontology, OntologyError, name_of, snake
 
 GAME, CLIENT = "assets/data/game.ron", "assets/data/client.ron"
 DEFS, CLIENT_DEFS = "crates/defs/src/generated.rs", "crates/client/src/tuning.rs"
@@ -104,8 +104,8 @@ def rust_type(f: Field) -> str:
     return one if f.required or f.default is not None else f"Option<{one}>"
 
 
-def enums_of(o: Ontology, classes: Iterable[Class]) -> list[str]:
-    names: dict[str, tuple[str, ...]] = {}
+def enums_of(o: Ontology, classes: Iterable[Class], also: Iterable[Node] = ()) -> list[str]:
+    names = {name_of(listed): o.choices(listed) for listed in also}
     for cls in classes:
         for f in cls.fields.values():
             if f.kind == "choice":
@@ -188,7 +188,8 @@ def types(o: Ontology, client: bool, tools: bool = False) -> str:
     if known:
         out.append(f"use defs::{{{', '.join(known)}}};\n")
     parts = [part for part in parts if part not in shared]
-    out += [whole(o, client, tools), *enums_of(o, [*classes, *parts])]
+    also = o.lists_with_entries_for_the_build() if simulation else ()
+    out += [whole(o, client, tools), *enums_of(o, [*classes, *parts], also)]
     out += [struct(cls, simulation and cls.root == "Definition", can_copy(o, cls)) for cls in [*classes, *parts]]
     if not simulation:
         file = (TOOLS if tools else CLIENT).rsplit("/", 1)[-1]

@@ -52,7 +52,7 @@ pub(crate) fn run(
             let (mass, dealt) = from_whom.get(from).copied().unwrap_or((anatomy.mass, 1.0));
             let harm = harm(&healing, dealt * rules.fire_damage * soft(&healing, hit.part), mass, anatomy.mass);
             fighter.hurt(harm * effects.times(Changeable::HarmTaken) * HOT * TICK as f32);
-            fighter.foe = Some(*from);
+            (fighter.foe, fighter.harmed_by) = (Some(*from), Some(*from));
             effects.gets(&rules.fire_gives, weighs(&healing, mass, anatomy.mass));
         }
     });

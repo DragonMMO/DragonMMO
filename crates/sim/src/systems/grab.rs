@@ -4,7 +4,8 @@
 //! animal that two want.
 
 use bevy_ecs::prelude::*;
-use defs::{Carcass, Creature, Every, Hunting};
+use deeds::Deed;
+use defs::{Carcass, Creature, DeedName, Every, Hunting};
 use dragon_core::TICK;
 use dragon_core::glam::Vec3;
 use flight::grasp::throw;
@@ -14,9 +15,8 @@ use flight::{Dragon, Limb, Mode};
 use crate::births::Remover;
 use crate::body::Body;
 use crate::carcass::{Loose, hang};
-use crate::components::{AnimalEntity, Breed, Handling, Hunt, Intent, Meals, Stand, Toasted};
+use crate::components::{AnimalEntity, Breed, Deeds, Handling, Hunt, Intent, Stand, Toasted};
 use crate::hunt::Seen;
-use crate::needs::Meal;
 use crate::{Id, Land};
 
 /// How much of an animal may be in the throat for the jaws to let go of it.
@@ -25,7 +25,7 @@ const STUCK: f32 = 0.2; // fixed: until then its head is still between the teeth
 pub(crate) fn run(
     (rules, carcass, creatures, land): (Res<Hunting>, Res<Carcass>, Res<Every<Creature>>, Res<Land>),
     mut gone: Remover<AnimalEntity>,
-    mut meals: ResMut<Meals>,
+    mut deeds: ResMut<Deeds>,
     mut dragons: Query<(&Id, &Intent, &mut Body, &mut Hunt)>,
     mut animals: Query<(Entity, &Id, &Breed, &mut Stand, &mut Handling, &Toasted)>,
 ) {
@@ -92,7 +92,7 @@ pub(crate) fn run(
             dragon.grasp.free(Limb::Jaws);
         }
 
-        for (entity, _, is, stand, handling, toasted) in &mut herd {
+        for (entity, animal, is, stand, handling, toasted) in &mut herd {
             let Some((_, limb)) = handling.held().filter(|held| held.0 == id) else { continue };
             let body = is.body(&creatures);
             let middle = stand.middle(body, handling);
@@ -110,7 +110,13 @@ pub(crate) fn run(
                 loose.let_go(velocity);
             } else if limb == Limb::Jaws && dragon.grasp.swallowed(anatomy)[1] >= 1.0 {
                 dragon.grasp.done();
-                meals.eaten.push(Meal { dragon: id, creature: is.creature, mass: body.weighs, toasted: toasted.toasted });
+                deeds.now.push(Deed {
+                    to: Some(animal.0),
+                    creature: Some((is.creature, is.form)),
+                    toasted: toasted.toasted,
+                    much: body.weighs,
+                    ..Deed::new(DeedName::Eats, id, middle)
+                });
                 hunt.eats = false;
                 gone.remove(*entity);
             } else {

@@ -22,7 +22,7 @@ There is no server program yet. When these pages say *server*, they mean the sim
 
 | | Server | Client |
 |---|---|---|
-| Code | `sim` | `client`, `render`, `rig` |
+| Code | `sim`, `deeds` | `client`, `render`, `rig` |
 | Both have | `protocol`, `flight`, `world`, `defs`, `core` | the same |
 | Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, animals, fish, time | Keys, camera, hotbar, hints, sound, dust, pictures |
 | Knows | All state, and what a save holds | The last two snapshots, and what it makes of them |
@@ -32,7 +32,6 @@ Which side each system, each piece of state, each definition and each file belon
 Before there can be a server, this has to change:
 
 - **Orders for testing**, such as another weight, hour or place, work for anyone who sends them. A server has to refuse them from players.
-- **The roar of a player is only a sound in their own client**, so nobody else would hear it. Those of opponents are in the snapshots already.
 - **Saving and loading** happens in the client, in `game.rs`.
 - **Drops of fire**: the client works them out from snapshots with `Jets`, which is in `sim`. That part has to move into a crate that both have.
 

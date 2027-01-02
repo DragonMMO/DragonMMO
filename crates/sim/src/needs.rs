@@ -1,24 +1,10 @@
 //! Food and water. Hunger slows recovery. Thirst only tells the player to find fresh water.
 
 use defs::Diet;
-use dragon_core::EntityId;
 use dragon_core::{lerp, smoothstep};
 use flight::Anatomy;
-use serde::{Deserialize, Serialize};
 
 use crate::components::Needs;
-
-/// An animal that a dragon has swallowed.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Meal {
-    pub dragon: EntityId,
-    /// The number of the creature that it was.
-    pub creature: u32,
-    /// Kilograms.
-    pub mass: f32,
-    /// 0 is raw, 1 well done and 2 burnt.
-    pub toasted: f32,
-}
 
 /// What a kilogram of meat is worth. `toasted` is 0 for raw, 1 for well done and 2 for burnt.
 pub(crate) fn worth(diet: &Diet, toasted: f32) -> f32 {

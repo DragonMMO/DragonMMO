@@ -348,6 +348,11 @@ class Ontology:
                     found[path] = listed
         return found
 
+    def lists_with_entries_for_the_build(self) -> set[Node]:
+        """Choices that the code names, though the game doesn't get what the entries say about each of them."""
+        built = [cls.uri for cls in self.of_root("Definition") if self._marked(cls.uri, D.onlyForTheBuild)]
+        return {listed for uri in built for listed in self.schema.objects(uri, D.oneForEach)}
+
     def choices(self, listed: Node | None) -> tuple[str, ...]:
         names = self.schema.value(listed, OWL.oneOf) if listed is not None else None
         return tuple(str(name) for name in Collection(self.schema, names)) if names is not None else ()

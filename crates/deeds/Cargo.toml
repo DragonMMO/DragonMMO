@@ -1,0 +1,13 @@
+[package]
+name = "deeds"
+description = "What dragons do that others want to know of. Knows no island, no flight and no ECS, so whoever reads deeds needs none of them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+defs.workspace = true
+dragon_core.workspace = true
+serde.workspace = true

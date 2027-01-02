@@ -5123,6 +5123,15 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "TheRoaring",
+        knobs: &[Knob {
+            field: "roarAgainSeconds",
+            about: &ROAR_AGAIN_SECONDS,
+            get: |game, _| f64::from(game.roaring.roar_again_seconds),
+            set: |game, _, x| game.roaring.roar_again_seconds = x as f32,
+        }],
+    },
+    Group {
         entry: "TheRoasting",
         knobs: &[
             Knob {
@@ -10115,6 +10124,15 @@ const GONE_BEYOND: About = About {
     short: false,
     help: "This far away from the other one, an opponent that fled is gone for good.",
     more: "one can see an opponent that fled for longer",
+};
+const ROAR_AGAIN_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.5,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "From one roar to the next one. It has to be as long as the sound of it, or the next one would cut that off.",
+    more: "one hears it less often",
 };
 const ROAST_SECONDS: About = About {
     unit: "Seconds",

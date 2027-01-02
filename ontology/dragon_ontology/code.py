@@ -30,6 +30,7 @@ GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "cra
 # Files whose numbers have all been looked at. A number that stays in one of them says why.
 CONVERTED = (
     "crates/sim/src/",
+    "crates/deeds/src/",
     "crates/flight/src/crash.rs",
     "crates/flight/src/dodge.rs",
     "crates/flight/src/grapple.rs",
@@ -191,7 +192,9 @@ def check_loose_numbers(o: Ontology) -> list[str]:
 
 
 # The crates that the game is made of. Tools and examples may show one of them.
-GAME = tuple(f"crates/{name}/src" for name in ("core", "defs", "protocol", "flight", "looks", "world", "sim", "rig", "render", "client"))
+GAME = tuple(
+    f"crates/{name}/src" for name in ("core", "defs", "protocol", "flight", "looks", "deeds", "world", "sim", "rig", "render", "client")
+)
 
 
 @enforces("Game 16")

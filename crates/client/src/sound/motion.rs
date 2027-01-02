@@ -11,9 +11,7 @@ use world::trunks::Trunks;
 
 use super::{Cue, Events, Play, Sound, Source};
 
-/// Seconds until a dragon that called can call again.
-const AGAIN: f64 = 5.5;
-/// The same for a cry of pain.
+/// Seconds until a dragon that cried in pain can do it again.
 const CRIES: f64 = 7.0;
 
 /// More weight lowers both the footfalls and the voice. Distances scale with the model.
@@ -143,11 +141,11 @@ impl Track {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     pub fn tick(
         &mut self,
         events: &mut Events,
-        opens_at: f32,
+        (opens_at, again): (f32, f64),
         island: &Island,
         trees: &Trunks,
         old: &Dragon,
@@ -176,7 +174,7 @@ impl Track {
             body.play(events, Cue::Fold, 0.24);
         }
 
-        self.fight(events, &body, old, now, flames, time);
+        self.fight(events, &body, old, now, flames, (time, again));
         if old.fight.hurls == Vec3::ZERO && now.fight.hurls != Vec3::ZERO {
             // It sucks in the air for a ball of fire, and holds its breath until that is gone.
             events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Inhale, 0.34 * body.gain, 1.12 * body.rate);
@@ -360,7 +358,15 @@ impl Track {
     }
 
     /// Bites and claws that hit it, jaws and paws that shoot ahead, a snap, and roars at somebody.
-    fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, [burned, burns]: [bool; 2], time: f64) {
+    fn fight(
+        &mut self,
+        events: &mut Events,
+        body: &Body,
+        old: &Dragon,
+        now: &Dragon,
+        [burned, burns]: [bool; 2],
+        (time, again): (f64, f64),
+    ) {
         let (before, fight) = (&old.fight, &now.fight);
         if let Some(blow) = fight.blow.filter(|blow| before.blow.is_none_or(|old| old.count != blow.count)) {
             let force = smoothstep(0.02, 0.3, blow.harm);
@@ -411,7 +417,7 @@ impl Track {
             }
         }
         if fight.calls > before.calls {
-            self.call(events, now, time);
+            self.call(events, now, time, again);
         }
         match (before.clinch, fight.clinch) {
             // Claws catch, and two bodies hit each other.
@@ -506,12 +512,13 @@ impl Track {
     }
 
     /// How ready it is to call again, from 0 to 1.
-    pub fn voice(&self, time: f64) -> f32 {
-        self.call.map_or(1.0, |(start, _)| ((time - start) / AGAIN).clamp(0.0, 1.0) as f32)
+    /// It takes so many seconds from one call to the next one.
+    pub fn voice(&self, time: f64, again: f64) -> f32 {
+        self.call.map_or(1.0, |(start, _)| ((time - start) / again).clamp(0.0, 1.0) as f32)
     }
 
-    pub fn call(&mut self, events: &mut Events, dragon: &Dragon, time: f64) {
-        if self.voice(time) < 1.0 {
+    pub fn call(&mut self, events: &mut Events, dragon: &Dragon, time: f64, again: f64) {
+        if self.voice(time, again) < 1.0 {
             return;
         }
         let body = Body::new(dragon);

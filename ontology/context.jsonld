@@ -43,6 +43,9 @@
     "alarmMetres": {
       "@type": "xsd:double"
     },
+    "amountOf": {
+      "@type": "dragon:AmountOf"
+    },
     "answers": {
       "@type": "xsd:double"
     },
@@ -74,6 +77,9 @@
       "@type": "xsd:double"
     },
     "atEnd": {
+      "@type": "@id"
+    },
+    "atFirst": {
       "@type": "@id"
     },
     "atMost": {
@@ -571,6 +577,12 @@
     "doneAt": {
       "@type": "xsd:double"
     },
+    "doneNow": {
+      "@type": "@id"
+    },
+    "doneTo": {
+      "@type": "dragon:DoneTo"
+    },
     "dragon": "https://github.com/DragonMMO/DragonMMO/ontology#",
     "drawnSize": {
       "@type": "xsd:double"
@@ -643,9 +655,6 @@
     },
     "east": {
       "@type": "xsd:double"
-    },
-    "eaten": {
-      "@type": "@id"
     },
     "eaterGets": {
       "@type": "@id"
@@ -1034,6 +1043,9 @@
     "hangsSeconds": {
       "@type": "xsd:double"
     },
+    "harmedBy": {
+      "@type": "@id"
+    },
     "hastyFrom": {
       "@type": "xsd:double"
     },
@@ -1146,6 +1158,9 @@
       "@type": "xsd:double"
     },
     "hitTurns": {
+      "@type": "xsd:double"
+    },
+    "hoarse": {
       "@type": "xsd:double"
     },
     "holdBacksOff": {
@@ -1721,6 +1736,12 @@
     "roamMetres": {
       "@type": "xsd:double"
     },
+    "roarAgainSeconds": {
+      "@type": "xsd:double"
+    },
+    "roars": {
+      "@type": "xsd:boolean"
+    },
     "roastSeconds": {
       "@type": "xsd:double"
     },
@@ -2149,6 +2170,9 @@
     },
     "toasted": {
       "@type": "xsd:double"
+    },
+    "toastedBy": {
+      "@type": "@id"
     },
     "toastedIsWorth": {
       "@type": "xsd:double"

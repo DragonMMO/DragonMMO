@@ -126,6 +126,7 @@ def check_choices(o: Ontology) -> list[str]:
         for s in o.shapes.subjects(SH["in"], None)
     ]
     used = {o.schema.value(prop, RDFS.range) for prop in o.properties()} | set(o.schema.objects(None, D.byEach)) | {D.Enforcement}
+    used |= o.lists_with_entries_for_the_build()
     for listed in sorted(o.schema.subjects(RDF.type, RDFS.Datatype), key=str):
         names = o.choices(listed)
         if not names or len(set(names)) != len(names):
