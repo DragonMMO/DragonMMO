@@ -205,11 +205,23 @@
     "blow": {
       "@type": "@id"
     },
+    "blowsApart": {
+      "@type": "xsd:double"
+    },
     "bodySoft": {
       "@type": "xsd:double"
     },
     "bothWings": {
       "@type": "@id"
+    },
+    "bouncesHalfAt": {
+      "@type": "xsd:double"
+    },
+    "bouncesOffGround": {
+      "@type": "xsd:double"
+    },
+    "bouncesOffWalls": {
+      "@type": "xsd:double"
     },
     "brakesHard": {
       "@type": "xsd:double"
@@ -361,7 +373,13 @@
     "crashFull": {
       "@type": "xsd:double"
     },
+    "crashGrazes": {
+      "@type": "xsd:double"
+    },
     "crashLeaves": {
+      "@type": "xsd:double"
+    },
+    "crashTumbles": {
       "@type": "xsd:double"
     },
     "creepChance": {
@@ -404,6 +422,12 @@
       "@type": "xsd:double"
     },
     "dayMinutes": {
+      "@type": "xsd:double"
+    },
+    "dazedAfter": {
+      "@type": "xsd:double"
+    },
+    "dazedFor": {
       "@type": "xsd:double"
     },
     "deadlySpeed": {
@@ -1169,6 +1193,21 @@
     "likesRound": {
       "@type": "xsd:double"
     },
+    "limpAgain": {
+      "@type": "xsd:double"
+    },
+    "limpDrags": {
+      "@type": "xsd:double"
+    },
+    "limpLongest": {
+      "@type": "xsd:double"
+    },
+    "limpLongestAt": {
+      "@type": "xsd:double"
+    },
+    "limpShortest": {
+      "@type": "xsd:double"
+    },
     "listsAbilities": {
       "@type": "xsd:boolean"
     },
@@ -1526,6 +1565,12 @@
     "rotSeconds": {
       "@type": "xsd:double"
     },
+    "rubsCrashing": {
+      "@type": "xsd:double"
+    },
+    "rubsGrazing": {
+      "@type": "xsd:double"
+    },
     "runSpeed": {
       "@type": "xsd:double"
     },
@@ -1557,6 +1602,9 @@
       "@type": "xsd:boolean"
     },
     "scorches": {
+      "@type": "xsd:double"
+    },
+    "scrapesHard": {
       "@type": "xsd:double"
     },
     "sees": {
@@ -1692,6 +1740,9 @@
       "@type": "xsd:double"
     },
     "standsLonger": {
+      "@type": "xsd:double"
+    },
+    "standsUpBelow": {
       "@type": "xsd:double"
     },
     "startCalm": {
@@ -1961,6 +2012,9 @@
     "turnsIn": {
       "@type": "xsd:double"
     },
+    "turnsOverFor": {
+      "@type": "xsd:double"
+    },
     "turnsPast": {
       "@type": "xsd:double"
     },
@@ -2076,6 +2130,9 @@
       "@type": "xsd:double"
     },
     "wingSoft": {
+      "@type": "xsd:double"
+    },
+    "wingStaysShut": {
       "@type": "xsd:double"
     },
     "wings": {

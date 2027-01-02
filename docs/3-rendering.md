@@ -112,6 +112,8 @@ These are frames of one player in the crowd on High at 1080p, on an RTX 5090 wit
 | Card, Medium | 1.8 and 2.0 | 3.2 and 4.1 | 3.9 and 4.6 | 3.4 and 3.8 |
 | Card, Low | 1.3 and 1.4 | 2.4 and 3.0 | 2.7 and 3.1 | 2.6 and 2.9 |
 
+These are for 10 in the morning. In the evening and at night, `hour=17.5` and `hour=23`, the slowest twentieth on the card takes up to 0.6 ms more, most in a fight in fire at night. `size=2560x1440` draws a larger picture, which nobody has measured with so many dragons yet.
+
 So a full server holds 60 frames per second on this computer, with time to spare. In the first version, 128 breaths took 22.4 ms of the processor and 6.7 ms of the card.
 
 **On a slower card** the drawing scale has to help. `together=7` runs seven such crowds on this card at once, all at the same moment and each at 60 frames per second, so each one really has only a seventh of it. With `processors=12`, each also has only six cores of this processor, with a cache of their own. These are the least and the most of all copies in one to three runs:

@@ -17,6 +17,9 @@ pub struct Definitions {
     pub clawing: Clawing,
     /// What it costs to fly into something.
     pub crash_harm: CrashHarm,
+    /// What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces
+    /// and slides.
+    pub crashing: Crashing,
     /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
     pub diet: Diet,
     /// How a dragon throws itself aside with one hard beat of its wings.
@@ -91,7 +94,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "136d44ce68d4a813";
+pub const FINGERPRINT: &str = "dff60eeb17e1c3f5";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -712,6 +715,10 @@ pub struct CrashHarm {
     /// Nothing happens to whoever flies into something more slowly than this. In Speeds: the dragon's own speed, so the
     /// same number fits every age. An adult's is 4.1 m/s. With more of it, only harder crashes hurt.
     pub crash_begins: f32,
+    /// Whoever flies into something faster than this loses hold of itself and tumbles. Legs can't catch a faster fall
+    /// either. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more
+    /// of it, dragons keep hold of themselves in harder crashes, and land on their feet from faster falls.
+    pub crash_tumbles: f32,
     /// So fast, a crash does crashDamage. Between crashBegins and that it does a part of it, and even faster up to a
     /// quarter more. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With
     /// more of it, fast crashes hurt less.
@@ -724,6 +731,76 @@ pub struct CrashHarm {
     /// The share of its health that no crash can take. With more of it, a dragon that has crashed often is still better
     /// off.
     pub crash_leaves: f32,
+}
+
+/// What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces and
+/// slides.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Crashing {
+    /// Whoever flies into something no faster than this only grazes it and slides along. From crashTumbles on it loses
+    /// hold of itself. In Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s.
+    /// With more of it, harder hits only jolt a dragon.
+    pub crash_grazes: f32,
+    /// How long the lightest crash leaves a dragon without hold of itself. In Paces: the dragon's own time, so the same
+    /// number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, even a light crash
+    /// takes longer to get over.
+    pub limp_shortest: f32,
+    /// How long the worst crash does that. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, hard crashes take longer to get over.
+    pub limp_longest: f32,
+    /// From this speed on a crash leaves it without hold for limpLongest. In Speeds: the dragon's own speed, so the
+    /// same number fits every age. An adult's is 4.1 m/s. With more of it, only faster crashes are that bad.
+    pub limp_longest_at: f32,
+    /// How much of that time another crash gives it again while it still has no hold of itself. With more of it, a
+    /// dragon that bounces about takes longer to get over it.
+    pub limp_again: f32,
+    /// How long it takes to obey well again after a hit that was nearly a crash. When its wings catch it after a crash,
+    /// it takes dazedAfter of that. In Paces: the dragon's own time, so the same number fits every age. An adult's is
+    /// 0.42 s, and small ones are quicker. With more of it, a dragon obeys badly for longer after a hard hit.
+    pub dazed_for: f32,
+    /// How badly it obeys at first when its wings carry it again after a crash. At 1 that is as bad as after the
+    /// hardest hit. With more of it, a dragon obeys worse when its wings catch it after a crash.
+    pub dazed_after: f32,
+    /// How fast a wall throws it back at most. In Speeds: the dragon's own speed, so the same number fits every age. An
+    /// adult's is 4.1 m/s. With more of it, walls and trunks throw dragons back faster.
+    pub bounces_off_walls: f32,
+    /// How fast the ground does that at most. A body is no ball, and what falls stays there. In Speeds: the dragon's
+    /// own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, the ground throws dragons
+    /// up faster.
+    pub bounces_off_ground: f32,
+    /// How fast it has to fly into something to be thrown back half as fast as it can be. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, only faster hits throw a
+    /// dragon back far.
+    pub bounces_half_at: f32,
+    /// How much of its speed into something it also loses along the way when it grazes that. With more of it, a graze
+    /// slows a dragon down more.
+    pub rubs_grazing: f32,
+    /// The same when it crashes. With more of it, a crash slows a dragon down more.
+    pub rubs_crashing: f32,
+    /// How hard it brakes while it slides over something and still has hold of itself. With more of it, a dragon stops
+    /// sooner when it slides along something.
+    pub scrapes_hard: f32,
+    /// How hard a limp body brakes while it slides, compared with how hard it presses on the ground. With more of it, a
+    /// limp body slides less far.
+    pub limp_drags: f32,
+    /// How long after a blow another one counts that isn't harder. Without this, a body that bounces would hurt itself
+    /// in each tick. In Paces: the dragon's own time, so the same number fits every age. An adult's is 0.42 s, and
+    /// small ones are quicker. With more of it, a dragon that bounces about is hurt less often.
+    pub blows_apart: f32,
+    /// How fast it may still slide to get onto its feet after a crash. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon gets up while it still slides fast.
+    /// Faster ones fly on instead.
+    pub stands_up_below: f32,
+    /// How long it tries to turn over when its feet aren't below it. After that it gets up anyway. In Paces: the
+    /// dragon's own time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With
+    /// more of it, a dragon on its back lies there for longer.
+    pub turns_over_for: f32,
+    /// How long a wing stays closed after it hit a trunk or a rock. In Paces: the dragon's own time, so the same number
+    /// fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a wing that hits a tree is of
+    /// no use for longer.
+    pub wing_stays_shut: f32,
 }
 
 /// How food and water fill a dragon, how fast it uses them up, and what hunger does to it.
@@ -1219,8 +1296,8 @@ pub struct FlightFeel {
     /// in the way of a wing.
     pub slips_hard: f32,
     /// How fast it drops at most while it stands in the air on one wing. In Speeds: the dragon's own speed, so the same
-    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon drops faster beside a cliff. Above about
-    /// 5 it loses hold of itself on the ground.
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, a dragon drops faster beside a cliff. Above
+    /// crashTumbles it loses hold of itself on the ground.
     pub slumps_speed: f32,
     /// How far the wing that still beats tips it over. With more of it, a dragon tips over more when one of its wings
     /// has no room.
@@ -2282,6 +2359,7 @@ impl Definitions {
         world.insert_resource(self.carcass);
         world.insert_resource(self.clawing);
         world.insert_resource(self.crash_harm);
+        world.insert_resource(self.crashing);
         world.insert_resource(self.diet);
         world.insert_resource(self.dodging);
         world.insert_resource(self.drinking);

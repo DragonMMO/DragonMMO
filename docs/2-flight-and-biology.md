@@ -103,13 +103,13 @@ Every tick, at 60 Hz:
 
 **Nobody holds it up.** The player steers, and the dragon goes there, into the ground too. It doesn't climb, turn away, stop or pull out by itself. Whoever flies without a player uses `Wary` in `wary.rs`, which looks at the land ahead and changes what they want before they send it. An opponent does that, as a careful player would.
 
-**A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike:
+**A collision** depends on how fast the dragon goes into something, in units of its own size, so that all ages crash alike. It loses hold of itself from `crashTumbles` on, which is 5.2 units and in `dragon/combat` of the ontology. How long that lasts, how it bounces and when it gets up is in `dragon/crashing`:
 
 | Into it | What happens |
 |---|---|
-| Ground that one can walk on, up to 5 units (21 m/s for an adult) | Its legs catch it, see the landing below |
+| Ground that one can walk on, up to 5.2 units (21 m/s for an adult) | Its legs catch it, see the landing below |
 | Slowly, up to 1.2 units (5 m/s for an adult) | A jolt, and it slides along |
-| Harder, up to 5 units (21 m/s for an adult) | It bounces off, turns around the part that was hit, and obeys badly for a moment |
+| Harder, up to 5.2 units (21 m/s for an adult) | It bounces off, turns around the part that was hit, and obeys badly for a moment |
 | Faster | It loses hold of itself. A limp body with weight in all its parts tumbles, slides and falls for a second or two, drops what it carries, and finds its wings or its feet again |
 | A wing against a trunk or a rock | That wing snaps shut, and the dragon goes on |
 | Into water | It dives in a few lengths deep, and comes up again |
@@ -122,7 +122,7 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **A landing** on key poses comes down close to where the player began it. It sinks at full speed and catches itself just above the ground. The nose goes up, a few beats against the way it flies take the rest of its speed, and the hind feet touch first. Then it closes its wings. On reflexes it begins with a long, steep glide.
 
-**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down or glides lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
+**Whoever flies onto the ground lands on its feet too**, never on its belly. The legs reach out in time, the nose comes up, and the legs give and catch the body. Up to 5.2 units downwards they can do that, and faster is a crash. Whoever is too fast to run skids first: feet braced to the front, with dust and clods behind it, while the wings beat hard against the way it goes. Each stroke brakes. From cruising speed that is about a second and 20 body sizes, 34 m for an adult. Then it runs, and below 4.6 units it walks. Only whoever looks down or glides lands like this. Whoever looks ahead or up runs over a rise in the land without braking and flies on, and whoever skids and looks up takes off again. With open claws only the hind feet run. The code is `alight.rs` in `crates/flight/src`. With a catch in its paw it runs on its hind feet, and takes it into its mouth before it walks.
 
 **On the ground** the legs are not learned. Steps follow the speed like in real animals: walk, trot, gallop. A foot that stands stays where it is. A leap crouches, opens the wings and pushes off with all four legs, or from a run with the hind legs.
 

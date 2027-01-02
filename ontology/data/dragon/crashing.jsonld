@@ -1,0 +1,27 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:TheCrashing", "@type": "dragon:Crashing",
+      "summary": "A crash takes a dragon out of the air for a second or two, and never for good.",
+      "crashGrazes": 1.2,
+      "limpShortest": 2.0,
+      "limpLongest": 4.6,
+      "limpLongestAt": 18.0,
+      "limpAgain": 0.6,
+      "dazedFor": 2.2,
+      "dazedAfter": 0.45,
+      "bouncesOffWalls": 2.4,
+      "bouncesOffGround": 1.2,
+      "bouncesHalfAt": 6.0,
+      "rubsGrazing": 0.3,
+      "rubsCrashing": 0.55,
+      "scrapesHard": 0.35,
+      "limpDrags": 0.8,
+      "blowsApart": 1.0,
+      "standsUpBelow": 3.0,
+      "turnsOverFor": 3.0,
+      "wingStaysShut": 1.6
+    }
+  ]
+}

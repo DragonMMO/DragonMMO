@@ -1,8 +1,8 @@
 //! Whole dragons that fly into things. Nothing keeps them from that, and nothing helps them.
 
+use defs::Crashing;
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::anatomy::{ADULT, BODIES, HATCHLING};
-use flight::crash::TUMBLES;
 use flight::pilot::unit;
 use flight::{Anatomy, Around, Dragon, Floor, Mode, Poses, Steer};
 
@@ -63,9 +63,15 @@ struct Came {
     fast: f32,
 }
 
+fn poses() -> Poses {
+    Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap())
+}
+
 fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl Fn(&Dragon) -> Steer) -> (Came, Dragon) {
-    let poses =
-        Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
+    flies_with(&poses(), share, what, from, fast, way, steer)
+}
+
+fn flies_with(poses: &Poses, share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl Fn(&Dragon) -> Steer) -> (Came, Dragon) {
     let anatomy = Anatomy::new(share * ADULT);
     let (unit, size) = (unit(&anatomy), anatomy.size);
     let land = Land(what, f64::from(size));
@@ -76,7 +82,7 @@ fn flies(share: f32, what: What, from: Vec3, fast: f32, way: Vec3, steer: impl F
     for tick in 0..(40.0 * size.sqrt() / DT) as usize {
         let before = dragon.clone();
         let goal = steer(&dragon).goal(&dragon, &anatomy, &poses.feel);
-        dragon.soar(&anatomy, &poses, &land, &goal);
+        dragon.soar(&anatomy, poses, &land, &goal);
         let turned = before.turn.angle_between(dragon.turn) / DT * anatomy.pace;
         let bent = (0..BODIES).map(|i| (before.angles[i] - dragon.angles[i]).abs()).fold(0.0, f32::max) / DT * anatomy.pace;
         assert!(dragon.position.is_finite() && dragon.velocity.is_finite() && dragon.turn.is_finite());
@@ -204,12 +210,13 @@ fn it_slides_along_where_it_only_grazes_something() {
 
 #[test]
 fn a_crash_takes_its_hold_away_for_a_moment() {
+    let tumbles = poses().tumbles;
     for share in SHARES {
         let crashes = |what: String, (came, _): (Came, Dragon)| {
             let what = format!("{:.0} kg, {what}", share * ADULT);
             sound(&what, &came);
             assert!(came.limp > 0.4, "{what}: limp for {:.2} s", came.limp);
-            assert!((1..6).contains(&came.blows.len()) && came.blows[0] > TUMBLES, "{what}: {:?}", came.blows);
+            assert!((1..6).contains(&came.blows.len()) && came.blows[0] > tumbles, "{what}: {:?}", came.blows);
             came
         };
         for steep in [45.0f32, 53.0, 70.0] {
@@ -231,6 +238,158 @@ fn a_crash_takes_its_hold_away_for_a_moment() {
         let way = down(35.0);
         crashes("into a slope".into(), flies(share, What::Slope, Vec3::Y * 12.0, 12.0, way, then(way, -NORTH)));
     }
+}
+
+/// At both ends of what the ontology allows, it goes on, and the number alone says who loses hold.
+#[test]
+fn the_ontology_says_from_which_speed_on_it_loses_hold() {
+    for share in SHARES {
+        for (tumbles, loses) in [(1.5, true), (50.0, false)] {
+            let poses = Poses { tumbles, ..poses() };
+            let steep = down(53.0);
+            for (what, from, way) in [(What::Cliff, Vec3::new(0.0, 40.0, 14.0), NORTH), (What::Plain, Vec3::Y * 12.0, steep)] {
+                let (came, _) = flies_with(&poses, share, what, from, 14.0, way, ahead(way));
+                assert!(came.hit > 1.5, "{:.0} kg: it hits nothing", share * ADULT);
+                assert_eq!(came.limp > 0.0, loses, "{:.0} kg, {tumbles}: {came:.2?}", share * ADULT);
+            }
+        }
+    }
+}
+
+/// Numbers from the least and the most that the ontology allows for each, in the order in which it has them.
+fn allowed(mut pick: impl FnMut([f32; 2]) -> f32) -> Crashing {
+    Crashing {
+        crash_grazes: pick([0.1, 1.5]),
+        limp_shortest: pick([0.1, 30.0]),
+        limp_longest: pick([0.1, 30.0]),
+        limp_longest_at: pick([0.1, 100.0]),
+        limp_again: pick([0.0, 1.0]),
+        dazed_for: pick([0.1, 30.0]),
+        dazed_after: pick([0.0, 1.0]),
+        bounces_off_walls: pick([0.0, 30.0]),
+        bounces_off_ground: pick([0.0, 30.0]),
+        bounces_half_at: pick([0.1, 100.0]),
+        rubs_grazing: pick([0.0, 5.0]),
+        rubs_crashing: pick([0.0, 5.0]),
+        scrapes_hard: pick([0.0, 10.0]),
+        limp_drags: pick([0.0, 5.0]),
+        blows_apart: pick([0.01, 30.0]),
+        stands_up_below: pick([0.0, 50.0]),
+        turns_over_for: pick([0.0, 30.0]),
+        wing_stays_shut: pick([0.0, 30.0]),
+    }
+}
+
+/// [`flies_with`] looks at each tick whether everything still is a number.
+#[test]
+fn no_number_that_is_allowed_breaks_a_crash() {
+    for share in SHARES {
+        for (end, tumbles) in [0, 1].into_iter().flat_map(|end| [1.5, 5.2, 50.0].map(|tumbles| (end, tumbles))) {
+            let poses = Poses { crashing: allowed(|ends| ends[end]), tumbles, ..poses() };
+            let way = down(53.0);
+            flies_with(&poses, share, What::Plain, Vec3::Y * 12.0, 14.0, way, ahead(way));
+            flies_with(&poses, share, What::Cliff, Vec3::new(0.0, 40.0, 14.0), 14.0, NORTH, ahead(NORTH));
+            flies_with(&poses, share, What::Trunk(2.5), Vec3::new(0.0, 12.0, 20.0), 8.6, NORTH, ahead(NORTH));
+        }
+    }
+}
+
+/// Crashes onto a plain, and gives the dragon at the moment when it has hold of itself again, and how long that took in
+/// its pace.
+fn recovers(poses: &Poses, share: f32) -> (Dragon, f32) {
+    let anatomy = Anatomy::new(share * ADULT);
+    let (unit, size) = (unit(&anatomy), anatomy.size);
+    let (land, way) = (Land(What::Plain, f64::from(size)), down(53.0));
+    let mut dragon = Dragon::flying(DVec3::Y * f64::from(12.0 * size), way * (14.0 * unit), Quat::IDENTITY);
+    let mut limp = 0;
+    while limp == 0 || dragon.crash.tumbles() {
+        let goal = Steer { aim: way, ahead: 1.0, ..Default::default() }.goal(&dragon, &anatomy, &poses.feel);
+        dragon.soar(&anatomy, poses, &land, &goal);
+        assert!(dragon.position.is_finite() && dragon.velocity.is_finite() && dragon.turn.is_finite());
+        assert!(limp > 0 || dragon.crash.tumbles() || dragon.mode == Mode::Air, "it doesn't crash");
+        limp += usize::from(dragon.crash.tumbles());
+        assert!(limp as f32 * DT < 300.0 * anatomy.pace, "it never gets over it: {:?}", poses.crashing);
+    }
+    (dragon, limp as f32 * DT / anatomy.pace)
+}
+
+/// Also if somebody mixes the least of some numbers with the most of others.
+#[test]
+fn nobody_stays_limp_for_ever() {
+    for mix in 0..96u32 {
+        let mut number = 0;
+        let crashing = allowed(|ends| {
+            number += 1;
+            ends[((mix * 31 + number).wrapping_mul(0x9e37_79b9) >> 17) as usize & 1]
+        });
+        for share in [HATCHLING / ADULT, 1.0] {
+            recovers(&Poses { crashing, tumbles: 1.5, ..poses() }, share);
+        }
+    }
+    // Long without hold, and thrown up hard by each fall, which begins that again.
+    let mut worst = poses();
+    worst.tumbles = 1.5;
+    (worst.crashing.limp_shortest, worst.crashing.limp_longest, worst.crashing.limp_again) = (30.0, 30.0, 1.0);
+    for off in [8.0, 30.0] {
+        (worst.crashing.bounces_off_ground, worst.crashing.bounces_half_at) = (off, 0.1);
+        recovers(&worst, 1.0);
+    }
+}
+
+#[test]
+fn the_ontology_says_how_it_gets_over_a_crash() {
+    let after = |change: fn(&mut Poses)| {
+        let mut poses = poses();
+        change(&mut poses);
+        recovers(&poses, 1.0).0
+    };
+    // Whoever may still be fast gets up, and whoever has to lie still flies on.
+    assert_eq!(after(|it| it.crashing.stands_up_below = 50.0).mode, Mode::Ground);
+    assert_eq!(after(|it| it.crashing.stands_up_below = 0.0).mode, Mode::Air);
+    // It gets its strength back meanwhile, as fast as the ontology says.
+    let rested = |returns: f32| {
+        let mut poses = poses();
+        poses.stamina.strength_lasts = 5.0;
+        poses.stamina.strength_returns = returns;
+        let mut dragon = Dragon::flying(DVec3::Y * 20.0, down(53.0) * 57.0, Quat::IDENTITY);
+        dragon.reserve = 0.2;
+        let anatomy = Anatomy::new(ADULT);
+        let goal = Steer::default().goal(&dragon, &anatomy, &poses.feel);
+        let mut before = None;
+        loop {
+            dragon.soar(&anatomy, &poses, &Land(What::Plain, 1.7), &goal);
+            match before {
+                None if dragon.crash.tumbles() => before = Some(dragon.reserve),
+                Some(before) if !dragon.crash.tumbles() => return dragon.reserve - before,
+                _ => assert!(dragon.mode == Mode::Air),
+            }
+        }
+    };
+    assert!(rested(5.0) > rested(50.0) + 0.05, "{} and {}", rested(5.0), rested(50.0));
+}
+
+#[test]
+fn the_ontology_says_how_long_a_wing_stays_shut() {
+    let opens = |shut: f32| {
+        let mut poses = poses();
+        poses.crashing.wing_stays_shut = shut;
+        let (_, dragon) = flies_with(&poses, 1.0, What::Trunk(2.5), Vec3::new(0.0, 12.0, 20.0), 8.6, NORTH, ahead(NORTH));
+        dragon.open[0].min(dragon.open[1])
+    };
+    assert!(opens(1.6) > 0.5 && opens(30.0) < 0.4, "{} and {}", opens(1.6), opens(30.0));
+}
+
+#[test]
+fn the_ontology_says_how_long_a_crash_takes() {
+    let limp = |longer: f32| {
+        let mut poses = poses();
+        poses.crashing.limp_shortest *= longer;
+        poses.crashing.limp_longest *= longer;
+        let (came, _) = flies_with(&poses, 1.0, What::Cliff, Vec3::new(0.0, 40.0, 14.0), 12.0, NORTH, then(NORTH, -NORTH));
+        came.limp
+    };
+    let (short, usual) = (limp(0.3), limp(1.0));
+    assert!(short > 0.0 && short < 0.6 * usual, "{short:.2} and {usual:.2} s");
 }
 
 #[test]

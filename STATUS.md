@@ -1,6 +1,6 @@
 # Status
 
-*Updated on 31 December 2026*
+*Updated on 1 January 2027*
 
 **You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
 

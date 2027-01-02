@@ -12,7 +12,7 @@ use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{lerp, smoothstep};
 
 use crate::anatomy::{Anatomy, CHEST, GRAVITY, LEGS};
-use crate::crash::{TUMBLES, Touch};
+use crate::crash::Touch;
 use crate::dragon::{Around, Dragon, Goal, Mode};
 use crate::legs::{Way, level};
 use crate::pilot::unit;
@@ -96,8 +96,9 @@ impl Dragon {
         self.grasp.skims() && (flies || self.grasp.busy())
     }
 
-    /// Looks at the ground below, and gets ready for it. `rested` is what it pressed on before.
-    pub(crate) fn alights(&self, anatomy: &Anatomy, around: &impl Around, goal: &Goal, rested: Vec3) -> Alight {
+    /// Looks at the ground below, and gets ready for it. `rested` is what it pressed on before, and `tumbles` the speed from
+    /// which on a fall is a crash, here and below.
+    pub(crate) fn alights(&self, anatomy: &Anatomy, around: &impl Around, goal: &Goal, rested: Vec3, tumbles: f32) -> Alight {
         let (unit, size) = (unit(anatomy), anatomy.size);
         let away = Alight::default();
         let flat = self.velocity.with_y(0.0).length() / unit;
@@ -130,7 +131,7 @@ impl Dragon {
         let soon = if goal.land { soon / LATE } else { soon };
         let near = |[from, to]: [f32; 2]| smoothstep(from, to, soon);
         // It still hopes to catch itself when that is too fast, but not much.
-        let hopes = smoothstep(TUMBLES + 1.0, TUMBLES, falls);
+        let hopes = smoothstep(tumbles + 1.0, tumbles, falls);
         let (legs, flares) = if on { (1.0, 1.0) } else { (near(REACHES), near(FLARES) * hopes) };
         // Whoever flies this low has its legs half out.
         let legs = legs.max(0.6 * smoothstep(1.0, 0.2, gap));
@@ -145,7 +146,7 @@ impl Dragon {
     }
 
     /// Catches the body with the legs, and gives how fast it comes down onto them, in metres per second, if they do.
-    pub(crate) fn catches_itself(&mut self, anatomy: &Anatomy, alight: &mut Alight, dt: f32) -> Option<f32> {
+    pub(crate) fn catches_itself(&mut self, anatomy: &Anatomy, alight: &mut Alight, tumbles: f32, dt: f32) -> Option<f32> {
         let Alight { up, high, on, .. } = *alight;
         let flat = self.velocity.with_y(0.0).length() / unit(anatomy);
         alight.on = false;
@@ -159,7 +160,7 @@ impl Dragon {
         let full = anatomy.stand * HIGH * (1.0 - LOWER * alight.skids);
         let next = high + rate * dt;
         let leaves = if on { next > 1.06 * anatomy.stand } else { next > full || rate > 0.5 * unit(anatomy) };
-        if leaves || -rate * up.y > TUMBLES * unit(anatomy) {
+        if leaves || -rate * up.y > tumbles * unit(anatomy) {
             return None;
         }
         let quick = STIFF / anatomy.pace;
@@ -231,7 +232,7 @@ impl Dragon {
 
     /// What the body feels of its feet on the ground, where it came down with `falls` metres per second. Whoever is slow
     /// enough walks from here on. `rests` says how long it has pressed on them, from 0 to 1.
-    pub(crate) fn touches_down(&mut self, anatomy: &Anatomy, alight: &Alight, falls: f32, rests: f32) {
+    pub(crate) fn touches_down(&mut self, anatomy: &Anatomy, alight: &Alight, falls: f32, rests: f32, tumbles: f32) {
         let unit = unit(anatomy);
         if falls > 0.3 * unit {
             self.hit = self.hit.max(falls);
@@ -239,7 +240,7 @@ impl Dragon {
             self.touch = Touch { at: (at[0] + at[1]) * 0.5, out: alight.up, slides: self.velocity };
             // Neck, tail and wings still go down when the legs have the trunk.
             let places = self.places(anatomy);
-            let hard = smoothstep(0.5, TUMBLES, falls / unit);
+            let hard = smoothstep(0.5, tumbles, falls / unit);
             self.whips(anatomy, &places, alight.up * (0.7 * falls), lerp(1.5, 5.0, hard));
         }
         // Whoever wants to walk on all four feet first takes what a paw has into its mouth.
