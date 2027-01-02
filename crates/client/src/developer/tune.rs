@@ -306,7 +306,8 @@ mod tests {
         let land = Land { island: island.clone(), trunks: std::sync::Arc::new(trunks) };
         let send = |command| Order { player: PlayerId(1), command };
         let aim = |x: f32, y: f32| Command::Steer(Steer { aim: Vec3::new(x, y, -1.0).normalize(), ahead: 1.0, ..Default::default() });
-        let new = || Simulation::with_homes(land.clone(), mind.clone(), game.clone(), pastures::homes(&game));
+        // Each on one thread, because there are as many at once as there are processors.
+        let new = || Simulation::with_homes(land.clone(), mind.clone(), game.clone(), pastures::homes(&game)).alone();
         let begin = || {
             let mut simulation = new();
             // Beside a herd.
