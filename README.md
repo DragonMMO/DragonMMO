@@ -116,6 +116,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Flight and biology](docs/2-flight-and-biology.md) | The science, the cheats and the numbers |
 | [Looks](docs/11-looks.md) | Why every dragon looks different, and how to add to it |
 | [Creatures](docs/12-creatures.md) | How to add an animal, with one data file and one model, and say where it lives |
+| [Abilities](docs/13-abilities.md) | A plan for creatures that do special things, put together from pieces |
 | [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |
 | [Sound](docs/5-sound.md) | Recordings, mix and listening tests |
 | [Dragon model](art/dragon/README.md) | Files, growth and how to rebuild it |

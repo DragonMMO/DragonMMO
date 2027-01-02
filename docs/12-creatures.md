@@ -83,9 +83,8 @@ Measured on 2 January 2027 on a desktop PC, with 16 dragons and the herds many t
 
 | Question | What it holds up |
 |---|---|
-| What does an animal give besides food? Its weight in meat is all so far. Each new effect would be written once in Rust, and then any creature can have it | Rewards |
+| What does an animal give besides food, and can it do something to a dragon? [Abilities](13-abilities.md) is a plan for both | Rewards, and creatures that do special things |
 | How large may prey be? Nothing limits that, so a dragon would swallow a bull whole | Large animals |
-| Do any animals fight back? They would need health and attacks | Hunters |
 | Should players have a bestiary of their own, that fills in with what they saw, caught or ate? The text and the pictures are there, but it needs a menu and a memory in the save | A book for players |
 
 Also not built: birds, catching fish, and animals of one kind that look different from one another. Dragons have [traits](11-looks.md) for that.

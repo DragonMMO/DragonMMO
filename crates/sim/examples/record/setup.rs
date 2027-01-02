@@ -21,7 +21,7 @@ use world::trunks::Trunks;
 
 use crate::pastures::{HERDS, Herd, SHOALS, regions, waters};
 
-/// An animal as older versions sent it.
+/// An animal as older versions sent it. This and all that is called old can go once `main` has numbers for creatures too.
 type Old = (EntityId, u64, DVec3, f32, f32, Doing, Vec3, Option<Loose>, f32);
 
 /// A trout as older versions sent it.

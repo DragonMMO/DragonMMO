@@ -216,7 +216,7 @@ def framed(o: Ontology, one: dict[str, Any], sign: str, middle: str) -> str:
 <p class="lead">{escape(one["summary"])}</p>
 {middle}
 <h3>Where it lives</h3><p>{"Somewhere else in every world, in these regions:" if homes else "Nowhere yet."}</p><ul>{homes}</ul>
-<h3>What is missing</h3><ul class="missing">{missing or "<li>Nothing.</li>"}</ul>
+<h3>What is missing</h3>{f'<ul class="missing">{missing}</ul>' if missing else "<p>Nothing.</p>"}
 <p class="small">Change it in <code>ontology/{one["file"]}</code>.</p>
 </div>
 </article>"""

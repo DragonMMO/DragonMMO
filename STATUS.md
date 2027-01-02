@@ -26,7 +26,7 @@ The most urgent is on top. *Free* means that nobody has taken it yet.
 | **128 dragons on a midrange card.** An RTX 5090 [holds 60 frames per second](docs/3-rendering.md#a-crowd-of-128) with them, also when all of them fight in fire. Seven such games at once on that card each hold it too, also on High, so a card like the RTX 4060 should. It then draws only 0.36 to 0.54 of the pixels along each side while everything burns. Run `cargo run --release -p client --example crowd -- 128 high together=1` on one, with and without `brawl`, and on an older processor | |
 | Choose between key poses and trained reflexes, and take the other one out | 3 |
 | Build growth and the other needs | 8 |
-| Say what animals give besides food, and if large ones fight back. [Creatures](docs/12-creatures.md#what-is-open) has the open questions | Game design |
+| Creatures that do special things to a dragon, and food that does more than fill. [Abilities](docs/13-abilities.md) is a plan for both | Its questions |
 | Catching trout. They [live in the lake and the river](docs/6-modules.md#running-today), but a dragon can't grab or eat one yet | |
 | Play the [first fights](docs/9-combat.md), and decide what is missing: the tail, lasting wounds, what losing costs | |
 | **A second island with a desert.** The land and its trees [stream already](docs/3-rendering.md#a-world-larger-than-the-memory). Next, kinds of ground, air and the generator of the land become data for each island | |
