@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, FormName, Region, Temperament, Wildlife};
+use defs::{Creature, Every, FormName, Temperament, Wildlife};
 use dragon_core::glam::{DVec2, DVec3, Vec3, Vec3Swizzles};
 use dragon_core::{TICK, lerp};
 use flight::anatomy::SCALE;
@@ -23,8 +23,8 @@ struct Threat {
 
 pub(crate) fn run(
     (land, clock, fire): (Res<Land>, Res<Clock>, Res<Burning>),
-    (wild, lives): (Res<Wildlife>, Res<Every<Temperament>>),
-    (creatures, regions, pastures): (Res<Every<Creature>>, Res<Every<Region>>, Res<Pastures>),
+    (wild, pastures): (Res<Wildlife>, Res<Pastures>),
+    (creatures, lives): (Res<Every<Creature>>, Res<Every<Temperament>>),
     dragons: Query<(&Id, &Body)>,
     mut all: Query<(&Id, &Breed, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
 ) {
@@ -53,7 +53,7 @@ pub(crate) fn run(
         mood.left -= TICK as f32;
         fear(life, stand, &mut mood, &mut luck, mates, threat.as_ref());
         if mood.left <= 0.0 {
-            let home = home(&pastures, &regions, is, stand.position.xz());
+            let home = home(&pastures, is, stand.position.xz());
             choose(&land, life, (is, stand, home), &mut mood, &mut route, &mut luck, mates);
         }
     });

@@ -2,7 +2,7 @@
 
 *Updated on 2 January 2027*
 
-**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer, goats in the mountains and hunting them are built. More animals need [one data file and one model](docs/12-creatures.md) each. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
+**You can be a dragon and fly around a whole island, but there is little to do there yet.** Movement, landscape, sound, trout, flocks of sheep, herds of deer and hunting them are built. More animals need [one data file and one model](docs/12-creatures.md) each. Fighting is a [first try](docs/9-combat.md) with bites, claws that swipe and hold on, dodges, and fire. Growing is not built, and most of its design is open.
 
 **Pull requests are welcome.** [Contributing](CONTRIBUTING.md) says how to begin. The [licence](LICENSE) is MIT, and [Credits](CREDITS.md) lists what has its own.
 
@@ -42,7 +42,7 @@ What each one means is in [Demo](docs/4-demo.md#build-order).
 | 1 | Flight toy | **Built, not proven** | People who didn't build it want to keep flying (need 3) |
 | 2 | Island | **Built, not proven** | The way from the beach to the summit is fun as an adult. It takes about two minutes (need 3) |
 | 3 | Beauty | **Built, not measured** | 60 fps on a midrange PC (need 4) |
-| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, sheep, deer, goats, trout, hunger and hunting exist |
+| 4 | Life | **Begun** | Growth, other needs, abilities, catching fish, rival, nest. Saves, all ages, sheep, deer, trout, hunger and hunting exist |
 | 5 | Polish | **Not begun** | Menus, guidance, sound for new things. Movement and the island already have sound |
 
 ## Known gaps
@@ -54,7 +54,7 @@ Small things that are known and may be a good start:
 - A dragon that catches fire borrows the sound of an ignition and its own call, only higher. It needs a cry of its own, and the hiss of a jet that lands.
 - Catching prey has no sound of its own yet, and a bite in a fight borrows the sound of a collision. Drinking borrows the quiet sounds of paddling.
 - The game starts with an adult on the plateau, not with a hatchling in the nest.
-- Goats borrow the voice of the sheep, only higher, and deer have no female and no young. The [bestiary](docs/site/bestiary.html) says what each animal lacks.
+- Deer have no female and no young. The [bestiary](docs/site/bestiary.html) says what each animal lacks.
 - Swimming still uses the first way to move, with muscles. Walking and flying have moved on to key poses.
 - The hotbar shows fire charge, stamina, food and water. Menus and gamepad support are still missing.
 - Dragons look different only by chance, in 193 traits. Genes and young that inherit them are not built, and nobody can choose a look yet. On steep ground, long tails and draped wings may still touch it.

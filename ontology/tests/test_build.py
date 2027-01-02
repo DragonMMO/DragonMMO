@@ -248,7 +248,7 @@ GAME = {
         "check_creatures",
     ),
     "a creature that can't climb where it lives": Case(
-        lambda c: c.set("Creature_Sheep", habitat="dragon:Habitat_Crags"),
+        lambda c: c.set("Habitat_OpenGrass", steepestSlope=44.0),
         "likes ground of up to 44 degrees, but climbs only 37",
         "check_creatures",
     ),
@@ -264,14 +264,29 @@ GAME = {
         "check_regions",
     ),
     "a region without room": Case(
-        lambda c: c.edit(REGIONS, '"herdsHere": 1', '"herdsHere": 200'), "is too small: its herds need", "check_regions"
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"roamMetres": 50.0', '"roamMetres": 400.0'),
+        "Region_Plateau is too small for sheep, which roam 400 m",
+        "check_regions",
+    ),
+    "a creature twice in a region": Case(
+        lambda c: c.edit(REGIONS, '"dragon:Creature_Deer", "density": 0.05', '"dragon:Creature_Sheep", "density": 0.05'),
+        "has sheep twice",
+        "check_regions",
+    ),
+    "a herd of nobody": Case(
+        lambda c: c.edit("ontology/data/creatures/deer.jsonld", '"fewestTogether": 4', '"fewestTogether": 0'),
+        "Creature_Deer can have herds without animals",
+        "check_regions",
     ),
     "young ones without a female": Case(
-        lambda c: c.edit(REGIONS, '"females": 9, ', ""), "has young sheep, but no female that they could stay with", "check_regions"
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"fewestTogether": 6', '"fewestTogether": 0'),
+        "has young ones, but not always a female that they could stay with",
+        "check_regions",
     ),
-    "a herd of nobody": Case(lambda c: c.edit(REGIONS, ', "males": 4', ""), "has herds of deer without animals", "check_regions"),
-    "a herd with a form that there isn't": Case(
-        lambda c: c.edit(REGIONS, '"males": 5', '"males": 5, "females": 1'), "but Creature_Deer has no form Female", "check_regions"
+    "a herd upside down": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"mostTogether": 12', '"mostTogether": 2'),
+        "no larger than the largest one",
+        "HerdSizeRule",
     ),
     "a habitat that is nowhere": Case(
         lambda c: c.set("Habitat_OpenGrass", leastTrees=0.5), "There has to be ground between the least and the most", "HabitatRule"
@@ -412,9 +427,7 @@ GAME = {
     "fish that fear whoever is still": Case(
         lambda c: c.set("Swimming_ShyShoal", fishStill=30.0), "come closer than one that moves", "FishStillRule"
     ),
-    "a shoal upside down": Case(
-        lambda c: c.edit(REGIONS, '"shortest": 0.32', '"shortest": 0.9'), "no longer than the largest", "ShoalLengthRule"
-    ),
+    "fish upside down": Case(lambda c: c.set("Fish_Trout", shortest=0.9), "no longer than the largest", "FishLengthRule"),
     "water that is nowhere": Case(
         lambda c: c.set("FishWater_ClearWater", shallowestWater=9.0),
         "has no water between shallowestWater 9 and deepestWater 8",

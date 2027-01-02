@@ -457,6 +457,9 @@
     "deepestWater": {
       "@type": "xsd:double"
     },
+    "density": {
+      "@type": "xsd:double"
+    },
     "diesAt": {
       "@type": "xsd:double"
     },
@@ -665,7 +668,7 @@
     "female": {
       "@type": "xsd:boolean"
     },
-    "females": {
+    "fewestTogether": {
       "@type": "xsd:integer"
     },
     "fightWish": {
@@ -682,9 +685,6 @@
     },
     "fishClimb": {
       "@type": "xsd:double"
-    },
-    "fishCount": {
-      "@type": "xsd:integer"
     },
     "fishDanger": {
       "@type": "@id"
@@ -1067,9 +1067,6 @@
     "herds": {
       "@type": "@id"
     },
-    "herdsHere": {
-      "@type": "xsd:integer"
-    },
     "hidesSeconds": {
       "@type": "xsd:double"
     },
@@ -1340,9 +1337,6 @@
     "lunges": {
       "@type": "xsd:double"
     },
-    "males": {
-      "@type": "xsd:integer"
-    },
     "markFades": {
       "@type": "xsd:double"
     },
@@ -1369,6 +1363,9 @@
     },
     "mostScale": {
       "@type": "xsd:double"
+    },
+    "mostTogether": {
+      "@type": "xsd:integer"
     },
     "mostTrees": {
       "@type": "xsd:double"
@@ -1716,12 +1713,6 @@
       "@type": "xsd:double"
     },
     "shoal": {
-      "@type": "xsd:integer"
-    },
-    "shoalRoam": {
-      "@type": "xsd:double"
-    },
-    "shoalsHere": {
       "@type": "xsd:integer"
     },
     "shortest": {
@@ -2303,9 +2294,6 @@
     "xsd": "http://www.w3.org/2001/XMLSchema#",
     "yaw": {
       "@type": "xsd:double"
-    },
-    "young": {
-      "@type": "xsd:integer"
     },
     "youngSpin": {
       "@type": "xsd:double"

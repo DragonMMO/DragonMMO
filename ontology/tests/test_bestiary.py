@@ -30,15 +30,15 @@ def test_every_creature_is_there_with_all_that_it_has() -> None:
         assert creature["summary"] in said
         for form in creature["forms"]:
             assert form["form"] in said and f"{form['weighs']:.0f} kg" in said
-        for region, _ in bestiary.homes_of(o, creature):
-            assert region["summary"] in said
+        for region, one in bestiary.homes_of(o, creature):
+            assert f"{bestiary.words(region)}, {bestiary.percent(one['density'])}" in said and region["summary"] in said
         assert o.entries[creature["habitat"]]["summary"] in said
     for fish in o.all("Fish"):
         said = card(text, fish["creatureName"])
         assert fish["summary"] in said and o.entries[fish["likesWater"]]["summary"] in said
         for region, _ in bestiary.waters_of(o, fish):
             assert region["summary"] in said
-    assert text.count("<article") == len(o.all("Creature")) + len(o.all("Fish")) == text.count('<td data-by="') // 7
+    assert text.count("<article") == len(o.all("Creature")) + len(o.all("Fish")) == text.count('<td data-by="') // 6
 
 
 def test_regions_show_what_they_have_and_what_they_lack() -> None:
@@ -46,9 +46,18 @@ def test_regions_show_what_they_have_and_what_they_lack() -> None:
     assert table
     rows = re.findall(r"<tr><th>([^<]+)</th>(.*?)</tr>", table[0].split("<tbody>")[1], re.DOTALL)
     assert [name for name, _ in rows] == [bestiary.words(region) for region in real().all("Region")]
-    assert "sheep" in dict(rows)["Plateau"] and "–" in dict(rows)["Plateau"]
+    assert "sheep</a> 25%" in dict(rows)["Plateau"] and "–" in dict(rows)["Plateau"]
     assert "deer" in dict(rows)["East"] and "sheep" not in dict(rows)["East"]
     assert "trout" in dict(rows)["Lake"] and "trout" not in dict(rows)["East"]
+
+
+def test_what_is_luck_has_no_numbers() -> None:
+    """How many there are in the world is different in each one. How large a herd can be belongs to the creature."""
+    text = page(ROOT)
+    assert "in the world" not in text.lower()
+    assert "6 to 12" in card(text, "sheep") and "shoals of 8 to 16" in card(text, "trout")
+    row = re.search(r'<tr><td data-by="sheep">.*?</tr>', text)
+    assert row and ">3 to 25%</td>" in row[0]
 
 
 def test_it_says_how_filling_and_how_fast_they_are() -> None:

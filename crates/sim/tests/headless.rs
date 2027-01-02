@@ -12,12 +12,13 @@ use dragon_core::glam::{DVec3, Quat, Vec3};
 use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::{Command, Mode, Order, Steer};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Save, SaveError, Simulation};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, Pool, SHOALS, regions, waters};
+use crate::pastures::{HERDS, Herd, Pool, SHOALS, herds, waters};
 
 /// Kilograms of one that is two thirds as long as an adult.
 const YOUNG: f32 = 0.3 * ADULT;
@@ -52,14 +53,17 @@ fn simulation() -> Simulation {
 }
 
 fn begin(new_dragon: NewDragon) -> Simulation {
-    begin_on(land(), new_dragon)
+    Simulation::new(land(), reflexes(), with(new_dragon))
 }
 
-fn begin_on(land: Land, new_dragon: NewDragon) -> Simulation {
+fn with(new_dragon: NewDragon) -> Definitions {
+    Definitions { new_dragon, ..Definitions::read(&assets().join("data")).unwrap() }
+}
+
+fn reflexes() -> Reflexes {
     static MIND: OnceLock<Reflexes> = OnceLock::new();
     let read = || Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
-    let reflexes = MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone();
-    Simulation::new(land, reflexes, Definitions { new_dragon, ..Definitions::read(&assets().join("data")).unwrap() })
+    MIND.get_or_init(|| Reflexes(Arc::new(read()))).clone()
 }
 
 fn order(player: u32, command: Command) -> Order {
@@ -109,21 +113,23 @@ fn the_same_commands_give_the_same_world() {
 /// a dragon, shows only here: a save with one more number in it is longer. What a calm world doesn't have is in `save.rs`.
 #[test]
 fn a_save_is_as_long_as_its_version_was() {
-    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
-    let herd = regions(&numbers, &[Herd { males: 0, females: 1, young: 0, ..HERDS[0] }]);
-    numbers.regions = [herd, waters(&numbers, &[Pool { count: 1, ..SHOALS[0] }])].concat();
+    let numbers = Definitions::read(&assets().join("data")).unwrap();
+    let herds = herds(&numbers, &[Herd { males: 0, females: 1, young: 0, ..HERDS[0] }]);
+    let shoals = waters(&numbers, &[Pool { count: 1, ..SHOALS[0] }]);
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let mut sim = Simulation::new(land(), mind, numbers);
+    let mut sim = Simulation::with_homes(land(), mind, numbers, Homes { herds, shoals });
     sim.step(&[order(1, Command::Join), order(1, Command::Move(DVec3::new(0.0, 900.0, 0.0))), order(1, Command::Duel(Some(ADULT)))]);
     let length = sim.save().to_bytes().len();
     let why = "If what a save holds has changed, raise saveVersion in ontology/data/world.jsonld, and then write both numbers here";
-    assert_eq!((Save::VERSION, length), (33, 4633), "{why}");
+    assert_eq!((Save::VERSION, length), (34, 4648), "{why}");
 }
 
 #[test]
 fn a_jump_across_the_world_waits_for_its_land() {
     let run = |land: Land, ahead: bool| {
-        let mut sim = begin_on(land.clone(), NewDragon { new_mass: YOUNG, appears_at: "nest".into() });
+        // Without herds, because their land is there from the beginning.
+        let new_dragon = NewDragon { new_mass: YOUNG, appears_at: "nest".into() };
+        let mut sim = Simulation::with_homes(land.clone(), reflexes(), with(new_dragon), Homes::default());
         sim.step(&[order(1, Command::Join)]);
         // From the west to woods in the east, right above the ground, and then into it.
         let (x, z) = (1300.0, 700.0);

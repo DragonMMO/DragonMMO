@@ -14,6 +14,7 @@ use render::{Camera, Fate, Frame, Renderer};
 use rig::creatures::Rigs;
 use rig::{Figure, Motion, Rig};
 use sim::breath::Jets;
+use sim::pasture::{Homes, Pasture};
 use sim::splash::Met;
 use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
@@ -21,7 +22,7 @@ use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, SHOALS, regions, waters};
+use crate::pastures::{HERDS, SHOALS, herds, waters};
 use crate::{picture, shots};
 
 const ME: PlayerId = PlayerId(1);
@@ -838,20 +839,17 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let weather = Definitions::read(Path::new("assets/data"))?.weather;
     let skin = Skin::load("assets/models/dragon.skin")?;
     let mind = Reflexes(Arc::new(Mind::load("assets/data/flight.mind")?));
-    let mut numbers = Definitions::read(Path::new("assets/data"))?;
+    let numbers = Definitions::read(Path::new("assets/data"))?;
     let mut rigs = Rigs::new(Path::new("assets"), &numbers.creatures);
     let mut fish_rigs = rig::fish::Rigs::new(Path::new("assets"), &numbers.fish);
     // The name of a creature lets it hunt those on the same open meadows, instead of sheep.
     let prey = names.iter().find_map(|name| numbers.creature(name));
-    let herds: Vec<_> = HERDS.into_iter().filter(|herd| herd.creature == "sheep").collect();
-    numbers.regions = [regions(&numbers, &herds), waters(&numbers, &SHOALS)].concat();
+    let sheep: Vec<_> = HERDS.into_iter().filter(|herd| herd.creature == "sheep").collect();
+    let mut homes = Homes { herds: herds(&numbers, &sheep), shoals: waters(&numbers, &SHOALS) };
     if let Some(creature) = prey {
         let form = numbers.creatures[creature as usize].forms[0].form;
-        for resident in numbers.regions.iter_mut().flat_map(|region| &mut region.residents) {
-            let count = |one: FormName| if one == form { 5 } else { 0 };
-            (resident.creature, resident.males) = (creature, count(FormName::Male));
-            (resident.females, resident.young) = (count(FormName::Female), count(FormName::Young));
-        }
+        let [males, females, young] = FormName::ALL.map(|one| if one == form { 5 } else { 0 });
+        homes.herds.iter_mut().for_each(|herd| *herd = Pasture { creature, males, females, young, ..*herd });
     }
     let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.
@@ -874,7 +872,7 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
         if scene_now.drink.is_some() {
             numbers.diet.begins_watered = 0.2;
         }
-        let mut simulation = Simulation::new(land.clone(), mind.clone(), numbers);
+        let mut simulation = Simulation::with_homes(land.clone(), mind.clone(), numbers, homes.clone());
         let mut jets = Jets::default();
         let mut burns = Burns::default();
         let mut rings = render::Rings::default();

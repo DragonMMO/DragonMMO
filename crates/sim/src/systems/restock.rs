@@ -1,5 +1,5 @@
-//! Every now and then another animal joins a herd that lost some, while no dragon is there to see it. A herd that is all
-//! gone begins again somewhere else in its region.
+//! Every now and then another animal joins a herd that lost some, while no dragon is there to see it. In place of a herd that
+//! is all gone, another one begins somewhere else in its region.
 
 use bevy_ecs::prelude::*;
 use defs::{Creature, Every, FormName, Habitat, Region, Temperament, Wildlife};
@@ -28,9 +28,9 @@ pub(crate) fn run(
         if !(clock.tick + u64::from(number) * 97).is_multiple_of(every) {
             continue;
         }
-        let Some(herd) = pastures.grazed[number as usize].resident(&regions.0) else { continue };
+        let mut herd = pastures.grazed[number as usize];
         let likes = (life(herd.creature, &creatures, &lives), &habitats.0[creatures.0[herd.creature as usize].habitat as usize]);
-        let sees = f64::from(likes.0.fears.notice_metres) + herd.roam_metres;
+        let sees = f64::from(likes.0.fears.notice_metres) + herd.roams;
         let dragons = || dragons.iter().map(|body| body.dragon.position.xz());
         if !all.iter().any(|(_, is, ..)| is.herd == number) {
             let ground = Ground {
@@ -38,20 +38,16 @@ pub(crate) fn run(
                 wild: &wild,
                 creatures: &creatures.0,
                 habitats: &habitats.0,
-                fish: &[],
-                waters: &[],
                 regions: &regions.0,
                 seed: seed.begins_with,
             };
             let taken: Vec<(DVec2, f64)> = dragons().map(|at| (at, sees)).collect();
             // Only a few places each time, because a tick may have to wait for the land there.
             let tries = (wild.return_tries, clock.tick);
-            let found = ground.find(&pastures.grazed[number as usize], &pastures.grazed, &taken, tries);
-            let Some((_, at)) = found.filter(|(good, _)| *good >= wild.good_ground) else { continue };
-            pastures.grazed[number as usize].at = at;
+            let Some(new) = ground.again(&herd, &pastures.grazed, &taken, tries) else { continue };
+            (herd, pastures.grazed[number as usize]) = (new, new);
         }
-        let at = pastures.grazed[number as usize].at;
-        if dragons().any(|dragon| dragon.distance(at) < sees) {
+        if dragons().any(|dragon| dragon.distance(herd.at) < sees) {
             continue;
         }
         let own = || all.iter().filter(|(_, is, _, handling)| is.herd == number && handling.loose.is_none());
@@ -60,7 +56,7 @@ pub(crate) fn run(
         let Some((form, _)) = missing.into_iter().find(|&(form, count)| has(form) < count) else { continue };
         let taken: Vec<DVec2> = own().map(|(_, _, stand, _)| stand.position.xz()).collect();
         let luck = clock.tick as i32 ^ seed.begins_with as i32;
-        if let Some(animal) = appear(&land, likes, (at, number, herd.creature), form, herd.roam_metres, &taken, luck) {
+        if let Some(animal) = appear(&land, likes, (herd.at, number, herd.creature), form, herd.roams, &taken, luck) {
             born.spawn((Id(next.take()), animal));
         }
     }

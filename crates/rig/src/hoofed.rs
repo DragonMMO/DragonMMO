@@ -623,9 +623,7 @@ mod tests {
         for (creature, rig, forms) in all() {
             for name in forms {
                 let form = rig.form(name);
-                // Only those that climb graze where it is as steep as the last ones.
-                let rises = [-0.25, 0.0, 0.25, -0.5, 0.5];
-                for rise in rises.into_iter().take(if creature == "goat" { 5 } else { 3 }) {
+                for rise in [-0.5, -0.25, 0.0, 0.25, 0.5] {
                     let animal = animal(name, Doing::Graze);
                     let ground = |p: DVec3| rise * -p.z;
                     let mut motion = Motion::default();

@@ -14,7 +14,12 @@ dragon:FishShape a sh:NodeShape ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:creatureName ; sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9_]*$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:swims ; sh:class dragon:Swimming ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:likesWater ; sh:class dragon:FishWater ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:likesWater ; sh:class dragon:FishWater ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:roamMetres ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fewestTogether ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:mostTogether ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:shortest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:longest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:FishWaterShape a sh:NodeShape ;
     sh:targetClass dragon:FishWater ;
@@ -27,16 +32,12 @@ dragon:FishWaterShape a sh:NodeShape ;
     sh:property [ sh:path dragon:fastestWater ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100.0 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:leastWater ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
-dragon:ShoalShape a sh:NodeShape ;
-    sh:targetClass dragon:Shoal ;
+dragon:FishHereShape a sh:NodeShape ;
+    sh:targetClass dragon:FishHere ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path dragon:fishSort ; sh:class dragon:Fish ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:shoalsHere ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 500 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:shoalRoam ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:fishCount ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:shortest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:longest ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:density ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:SwimmingShape a sh:NodeShape ;
     sh:targetClass dragon:Swimming ;
@@ -60,9 +61,9 @@ dragon:SwimmingShape a sh:NodeShape ;
     sh:property [ sh:path dragon:livelyMorning ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:livelyEvening ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
-dragon:ShoalLengthRule a sh:NodeShape ;
-    sh:targetClass dragon:Shoal ;
-    sh:message "The smallest fish of a shoal is no longer than the largest one." ;
+dragon:FishLengthRule a sh:NodeShape ;
+    sh:targetClass dragon:Fish ;
+    sh:message "The smallest fish is no longer than the largest one." ;
     sh:property [ sh:path dragon:shortest ; sh:lessThanOrEquals dragon:longest ] .
 
 dragon:FishStillRule a sh:NodeShape ;

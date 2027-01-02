@@ -7,10 +7,11 @@
       "creatureName": "sheep",
       "temperament": "dragon:Temperament_SkittishHerd",
       "habitat": "dragon:Habitat_OpenGrass",
+      "roamMetres": 50.0,
       "forms": [
-        {"form": "Male", "weighs": 90.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "stepPitch": 0.78, "call": "sheep/bleat", "callPitch": 0.78},
-        {"form": "Female", "weighs": 70.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "call": "sheep/bleat"},
-        {"form": "Young", "weighs": 18.0, "bodySize": 0.56, "toMiddle": 0.3192, "toSkin": 0.14, "walksFaster": 1.4, "runsFaster": 0.94, "stepPitch": 1.18, "call": "sheep/lamb"}
+        {"form": "Male", "fewestTogether": 1, "mostTogether": 2, "weighs": 90.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "stepPitch": 0.78, "call": "sheep/bleat", "callPitch": 0.78},
+        {"form": "Female", "fewestTogether": 6, "mostTogether": 12, "weighs": 70.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "call": "sheep/bleat"},
+        {"form": "Young", "fewestTogether": 3, "mostTogether": 6, "weighs": 18.0, "bodySize": 0.56, "toMiddle": 0.3192, "toSkin": 0.14, "walksFaster": 1.4, "runsFaster": 0.94, "stepPitch": 1.18, "call": "sheep/lamb"}
       ],
       "grazesAt": 0.03,
       "grazesNoseDown": 74.0,

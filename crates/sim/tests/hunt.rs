@@ -12,11 +12,12 @@ use flight::Mind;
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::animal::Doing;
 use protocol::{Animal, Command, Dragon, Limb, Mode, Order, Snapshot, Steer};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, regions};
+use crate::pastures::{HERDS, Herd};
 
 const ME: PlayerId = PlayerId(1);
 /// Their numbers never change, see `ontology/creature-numbers.txt`.
@@ -69,10 +70,11 @@ impl Play {
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
         let herds = herds(&HERDS);
-        let (at, regions) = (herds[0].at, regions(&numbers, &herds));
+        let at = herds[0].at;
+        let homes = Homes { herds: pastures::herds(&numbers, &herds), ..Default::default() };
         // Hungry enough for a whole sheep.
         let diet = Diet { begins_fed: 0.3, ..numbers.diet };
-        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, regions, ..numbers });
+        let mut sim = Simulation::with_homes(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, ..numbers }, homes);
         let island = land().island;
         let at = DVec3::new(at[0], 0.0, at[1] + away);
         let at = at.with_y(f64::from(island.height(at.x, at.z)) + high);
@@ -222,27 +224,6 @@ fn deer_are_caught_like_sheep_and_fill_more() {
         for herd in (0..HERDS.len()).filter(|&i| HERDS[i].creature == "deer") {
             assert_eq!(catch(&mut Play::new(mass, herd, 24.0, 0.5)).0, Limb::Jaws);
         }
-    });
-}
-
-/// Three of the places where luck puts them on the mountain, which are as steep as any.
-#[test]
-fn goats_on_their_slopes_are_caught_from_the_air() {
-    each(|mass| {
-        let caught = |at: &[f64; 2]| {
-            let herd = Herd { creature: "goat", at: *at, roam_metres: 45.0, males: 1, females: 6, young: 3 };
-            let mut play = Play::with(mass, 150.0, 90.0, |_| vec![herd]);
-            play.steer.ahead = 1.0;
-            play.watch();
-            play.step(Some(Command::Hunt(true)));
-            while play.held().is_none() && play.seconds < 60.0 {
-                play.step(None);
-            }
-            play.held().is_some()
-        };
-        let count = [[-88.0, -237.0], [100.0, -1904.0], [-952.0, -1381.0]].iter().filter(|at| caught(at)).count();
-        println!("{mass:.0} kg: {count} of 3");
-        assert!(count >= 2);
     });
 }
 
@@ -596,9 +577,7 @@ fn it_toasts_a_sheep_from_the_air_and_then_snatches_it() {
 fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
     let mut play = Play::new(ADULT, 2, 36.0, 0.5);
     // Dragons themselves don't frighten these.
-    let numbers = Definitions::read(&assets().join("data")).unwrap();
-    let mut numbers = numbers;
-    numbers.regions = regions(&numbers, &HERDS[2..3]);
+    let mut numbers = Definitions::read(&assets().join("data")).unwrap();
     numbers.temperaments.iter_mut().for_each(|life| life.fears.flee_metres = 0.5);
     play.sim.tune(numbers);
     let id = play.watch();

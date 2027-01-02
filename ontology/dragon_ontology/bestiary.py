@@ -2,13 +2,14 @@
 
 It is for whoever designs the game. The page is `bestiary_template.html` with the creatures in it as plain HTML, so it also
 works without scripts. The pictures beside it, in docs/site/creatures, come from `tools creature`.
+
+It never says how many of them live in the world, or where exactly, because that is luck and differs between worlds.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
@@ -21,7 +22,7 @@ PICTURES = "docs/site/creatures"
 TEMPLATE = Path(__file__).with_name("bestiary_template.html")
 # Where the template gets its parts.
 MARKS = ("@@COUNT@@", "@@ROWS@@", "@@REGIONS@@", "@@CREATURES@@")
-FORMS = {"Male": "males", "Female": "females", "Young": "young"}
+FORMS = ("Male", "Female", "Young")
 
 
 def about(value: float) -> str:
@@ -38,19 +39,29 @@ def some(count: int, one: str, more: str) -> str:
     return f"{count} {one if count == 1 else more}"
 
 
+def span(least: float, most: float) -> str:
+    """What luck chooses from."""
+    return about(least) if least == most else f"{about(least)} to {about(most)}"
+
+
 def homes_of(o: Ontology, creature: Entry) -> list[tuple[Entry, Entry]]:
-    """The regions that it lives in, each with what its herds are like there."""
+    """The regions that it lives in, each with how dense its herds are there."""
     return [(region, one) for region in o.all("Region") for one in region["residents"] if one["creature"] == creature.name]
 
 
 def waters_of(o: Ontology, fish: Entry) -> list[tuple[Entry, Entry]]:
-    """The same for a fish and its shoals."""
+    """The same for a fish."""
     return [(region, one) for region in o.all("Region") for one in region["regionShoals"] if one["fishSort"] == fish.name]
 
 
-def heads(homes: list[tuple[Entry, Entry]]) -> Counter[str]:
-    """How many of each form there are in the whole world."""
-    return Counter({form: sum(one["herdsHere"] * one[field] for _, one in homes) for form, field in FORMS.items()})
+def percent(density: float) -> str:
+    return f"{about(100 * density)}%"
+
+
+def dense(homes: list[tuple[Entry, Entry]]) -> tuple[object, str]:
+    """How dense its herds are, from the least to the most in any region, and what to sort that by."""
+    here = [one["density"] for _, one in homes]
+    return max(here, default=0.0), f"{span(100 * min(here), 100 * max(here))}%" if here else "nowhere"
 
 
 def recipe(o: Ontology, name: str) -> dict[str, Any] | None:
@@ -128,8 +139,8 @@ def facts(o: Ontology, creature: Entry) -> dict[str, Any]:
         "life": life,
         "habitat": o.entries[creature["habitat"]],
         "homes": homes,
-        "herds": sum(one["herdsHere"] for _, one in homes),
-        "heads": heads(homes),
+        "dense": dense(homes),
+        "herd": {form["form"]: span(form["fewestTogether"], form["mostTogether"]) for form in creature["forms"]},
         "weights": weights,
         "speeds": speeds,
         "lacks": lacks(o, creature),
@@ -146,8 +157,9 @@ def fish_facts(o: Ontology, fish: Entry) -> dict[str, Any]:
         "life": o.entries[fish["swims"]],
         "water": o.entries[fish["likesWater"]],
         "homes": homes,
-        "shoals": sum(one["shoalsHere"] for _, one in homes),
-        "all": sum(one["shoalsHere"] * one["fishCount"] for _, one in homes),
+        "dense": dense(homes),
+        "shoal": span(fish["fewestTogether"], fish["mostTogether"]),
+        "long": span(100 * fish["shortest"], 100 * fish["longest"]),
         "lacks": fish_lacks(o, fish),
     }
 
@@ -171,8 +183,7 @@ def fish_row(one: dict[str, Any]) -> str:
     return cells(
         [
             (one["name"], f'<a href="#{one["name"]}">{one["name"]}</a>'),
-            (one["all"], str(one["all"])),
-            (one["shoals"], str(one["shoals"])),
+            one["dense"],
             (0, "–"),
             (0, "–"),
             (fast, f"{about(fast)} m/s"),
@@ -187,8 +198,7 @@ def row(o: Ontology, one: dict[str, Any]) -> str:
     return cells(
         [
             (one["name"], f'<a href="#{one["name"]}">{symbol(one["symbol"])}{one["name"]}</a>'),
-            (one["heads"].total(), str(one["heads"].total())),
-            (one["herds"], str(one["herds"])),
+            one["dense"],
             (heaviest, f"{about(heaviest)} kg"),
             (fills(o, heaviest, adult), f"{fills(o, heaviest, adult):.0%}"),
             (fastest, f"{about(fastest)} m/s"),
@@ -201,7 +211,7 @@ def framed(o: Ontology, one: dict[str, Any], sign: str, middle: str) -> str:
     """A card: the picture, then what is the same for all of them around what is not."""
     name = one["name"]
     homes = "".join(
-        f"<li><b>{words(region)}:</b> {escape(region['summary'])}</li>" for region in dict.fromkeys(region for region, _ in one["homes"])
+        f"<li><b>{words(region)}, {percent(own['density'])}:</b> {escape(region['summary'])}</li>" for region, own in one["homes"]
     )
     missing = "".join(f"<li>{escape(what)}</li>" for what in one["lacks"])
     picture = (
@@ -224,14 +234,11 @@ def framed(o: Ontology, one: dict[str, Any], sign: str, middle: str) -> str:
 
 def fish_card(o: Ontology, one: dict[str, Any]) -> str:
     life, water = one["life"], one["water"]
-    shoals = [shoal for _, shoal in one["homes"]]
-    shortest, longest = min((s["shortest"] for s in shoals), default=0.0), max((s["longest"] for s in shoals), default=0.0)
-    sizes = f"<p>{one['all']} in the world, {100 * shortest:.0f} to {100 * longest:.0f} cm long.</p>" if shoals else ""
     return framed(
         o,
         one,
         "",
-        f"""{sizes}
+        f"""<p>In shoals of {one["shoal"]}, and {one["long"]} cm long.</p>
 <h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
 <h3>What water it likes</h3><p>{words(water)}: {escape(water["summary"])}</p>""",
     )
@@ -240,7 +247,7 @@ def fish_card(o: Ontology, one: dict[str, Any]) -> str:
 def card(o: Ontology, one: dict[str, Any]) -> str:
     ages = o.all("DragonAge")
     forms = "".join(
-        f"<tr><th>{form}</th><td>{one['heads'][form]}</td><td>{about(weighs)} kg</td>"
+        f"<tr><th>{form}</th><td>{one['herd'][form]}</td><td>{about(weighs)} kg</td>"
         + "".join(f"<td>{fills(o, weighs, age):.0%}</td>" for age in (ages[0], ages[-1]))
         + f"<td>{about(one['speeds'][form])} m/s</td></tr>"
         for form, weighs in one["weights"].items()
@@ -253,7 +260,7 @@ def card(o: Ontology, one: dict[str, Any]) -> str:
         o,
         one,
         symbol(one["symbol"]),
-        f"""<table><thead><tr><th>Form</th><th>In the world</th><th>Weighs</th>{filled}<th>Runs</th></tr></thead>
+        f"""<table><thead><tr><th>Form</th><th>In a herd</th><th>Weighs</th>{filled}<th>Runs</th></tr></thead>
 <tbody>{forms}</tbody></table>
 <h3>Chased on foot</h3><ul>{chased}</ul>
 <h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
@@ -276,16 +283,17 @@ def roles(o: Ontology) -> list[tuple[str, Callable[[dict[str, Any]], bool]]]:
     ]
 
 
-def links(all_of_them: list[dict[str, Any]]) -> str:
-    return ", ".join(f'<a href="#{one["name"]}">{one["name"]}</a>' for one in all_of_them) or "–"
+def links(all_of_them: list[dict[str, Any]], own: dict[str, str]) -> str:
+    return ", ".join(f'<a href="#{one["name"]}">{one["name"]}</a> {own[one["entry"]]}' for one in all_of_them) or "–"
 
 
 def region(o: Ontology, one: Entry, animals: list[dict[str, Any]], fish: list[dict[str, Any]]) -> str:
     """Its line in the table of regions. An empty field is a gap in the map."""
-    own = {resident["creature"] for resident in one["residents"]} | {shoal["fishSort"] for shoal in one["regionShoals"]}
+    own = {resident["creature"]: percent(resident["density"]) for resident in one["residents"]}
+    own |= {each["fishSort"]: percent(each["density"]) for each in one["regionShoals"]}
     here = [creature for creature in animals if creature["entry"] in own]
-    fields = [links([creature for creature in here if fits(creature)]) for _, fits in roles(o)]
-    fields.append(links([each for each in fish if each["entry"] in own]))
+    fields = [links([creature for creature in here if fits(creature)], own) for _, fits in roles(o)]
+    fields.append(links([each for each in fish if each["entry"] in own], own))
     return f"<tr><th>{words(one)}</th>{''.join(f'<td>{field}</td>' for field in fields)}</tr>"
 
 
@@ -297,8 +305,7 @@ def generate(o: Ontology) -> dict[str, str]:
     pages.sort()
     text = TEMPLATE.read_text(encoding="utf-8")
     parts = (
-        f"{some(len(pages), 'creature', 'creatures')}, "
-        f"{sum(one['heads'].total() for one in animals) + sum(one['all'] for one in fish):,} animals",
+        some(len(pages), "creature", "creatures"),
         "\n".join(line for _, line, _ in pages),
         "<thead><tr><th>Region</th>"
         + "".join(f"<th>{role}</th>" for role in [*(role for role, _ in roles(o)), "In the water"])

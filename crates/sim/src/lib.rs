@@ -55,6 +55,7 @@ use components::{
 };
 use grapple::Grip;
 use minds::Rival;
+use pasture::{Homes, Pasture};
 pub use save::{Save, SaveError};
 
 /// What dragons learned about flying, from `assets/data/flight.mind`.
@@ -99,8 +100,20 @@ impl Simulation {
         Self::with_luck(land, reflexes, defs, 0)
     }
 
-    /// A world with its own luck. In another one, dragons look different and herds live elsewhere.
+    /// A world with its own luck. In another one, dragons look different, and there are other herds elsewhere.
     pub fn with_luck(land: Land, reflexes: Reflexes, defs: Definitions, seed: u64) -> Self {
+        let homes = Homes::find(&land, &defs, seed);
+        Self::begin(land, reflexes, defs, seed, homes)
+    }
+
+    /// The world whose luck begins with 0, but with these herds and shoals, for whoever needs them at a certain place. It
+    /// has no regions, so no others come when it loads a save.
+    pub fn with_homes(land: Land, reflexes: Reflexes, mut defs: Definitions, homes: Homes) -> Self {
+        defs.regions.clear();
+        Self::begin(land, reflexes, defs, 0, homes)
+    }
+
+    fn begin(land: Land, reflexes: Reflexes, defs: Definitions, seed: u64, homes: Homes) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
         world.insert_resource(Clock { tick: 0, hour: defs.weather.begins_at_hour.into() });
@@ -117,8 +130,8 @@ impl Simulation {
         births::permit::<AnimalEntity>(&mut world);
         let mut simulation = Self { world, schedule: schedule::tick() };
         simulation.tune(defs);
-        herd::settle(&mut simulation.world);
-        fish::settle(&mut simulation.world);
+        herd::settle(&mut simulation.world, homes.herds);
+        fish::settle(&mut simulation.world, &homes.shoals);
         simulation
     }
 
@@ -134,6 +147,11 @@ impl Simulation {
     pub fn tune(&mut self, defs: Definitions) {
         self.world.insert_resource(Moves(Poses::new(&defs)));
         defs.insert_into(&mut self.world);
+    }
+
+    /// How large each herd is when it is complete, and where it lives, for whoever measures that.
+    pub fn herds(&mut self) -> &mut Vec<Pasture> {
+        &mut self.world.resource_mut::<Pastures>().into_inner().grazed
     }
 
     /// Follows the orders and goes one tick on.

@@ -6,7 +6,12 @@
       "summary": "Swims in loose shoals, rises to the surface, jumps, and darts away from everything large. Nobody can catch one yet.",
       "creatureName": "trout",
       "swims": "dragon:Swimming_ShyShoal",
-      "likesWater": "dragon:FishWater_ClearWater"
+      "likesWater": "dragon:FishWater_ClearWater",
+      "roamMetres": 18.0,
+      "fewestTogether": 8,
+      "mostTogether": 16,
+      "shortest": 0.26,
+      "longest": 0.6
     }
   ]
 }

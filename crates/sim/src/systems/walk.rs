@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, Form, Region, Temperament, Wildlife};
+use defs::{Creature, Every, Form, Temperament, Wildlife};
 use dragon_core::glam::{DVec2, Vec2, Vec3Swizzles};
 use dragon_core::{TICK, lerp, smoothstep};
 use protocol::animal::{Doing, turn};
@@ -14,8 +14,8 @@ use crate::{Id, Land};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (wild, lives): (Res<Wildlife>, Res<Every<Temperament>>),
-    (creatures, regions, pastures): (Res<Every<Creature>>, Res<Every<Region>>, Res<Pastures>),
+    (wild, pastures): (Res<Wildlife>, Res<Pastures>),
+    (creatures, lives): (Res<Every<Creature>>, Res<Every<Temperament>>),
     mut all: Query<(&Id, &Breed, &mut Stand, &mut Mood, &mut Route, &Handling)>,
 ) {
     let herds = Herds::new(all.iter().map(|(id, is, stand, mood, _, handling)| (id, is, stand, mood, handling)));
@@ -25,7 +25,7 @@ pub(crate) fn run(
         }
         let looks = (clock.tick + id.0.0).is_multiple_of(wild.look_ticks.into());
         let mates = herds.around(id.0, is.herd);
-        let home = home(&pastures, &regions, is, stand.position.xz());
+        let home = home(&pastures, is, stand.position.xz());
         let life = is.life(&creatures, &lives);
         remember(&land, (&wild, life), &stand, &mut mood, &mut route, home, looks);
         go(&land, life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, mates, looks);

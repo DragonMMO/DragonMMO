@@ -1,12 +1,12 @@
-//! Where herds and shoals live. Each region says which creatures live there, and how many herds of each. The game finds each
-//! herd a pasture by luck, on ground that its creature likes: when a world begins, and again when a whole herd is gone.
-//! Shoals find their water the same way.
+//! Where herds and shoals live. Each region says which creatures live there and how densely. Luck does the rest when a world
+//! begins: how many herds there are, how large each one is, and which of the places it gets that its creature likes. When a whole herd is gone, another one begins elsewhere. Shoals find their water the same way.
 
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::World;
-use defs::{Creature, Definitions, Every, Fish, FishWater, Habitat, Region, Resident, Shoal, Wildlife};
+use defs::{Area, Creature, Definitions, Every, FishWater, FormName, Habitat, Region, Wildlife};
 use dragon_core::glam::{DVec2, DVec3};
+use dragon_core::lerp;
 use serde::{Deserialize, Serialize};
 use world::island::Island;
 use world::noise::{hash, unit};
@@ -21,35 +21,61 @@ const FISH: u32 = 0xF154;
 /// How far out the points are that a herd or a shoal looks at, as shares of how far it roams, and how many there are.
 const RINGS: [(f64, u32); 3] = [(0.0, 1), (0.5, 4), (0.9, 8)]; // fixed: spread evenly over the pasture
 
-/// A herd or a shoal, and where it lives.
+/// A herd, where it lives, and how large it is when it is complete.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pasture {
-    /// The place of its region in the list of regions.
-    pub region: u32,
-    /// The place of its creature in the list of who lives there, or of its fish in the list of shoals.
-    pub resident: u32,
-    /// Which of the herds or shoals of this kind there it is.
-    pub herd: u32,
+    /// The place of its region in the list of regions. Without one, the herd always comes back to the same place.
+    pub region: Option<u32>,
+    /// The number of its creature.
+    pub creature: u32,
     /// The middle.
     pub at: DVec2,
+    /// How far from there its animals graze.
+    pub roams: f64,
+    pub males: u32,
+    pub females: u32,
+    pub young: u32,
 }
 
 impl Pasture {
-    /// Whether it is the same herd, wherever it lives.
-    fn is(&self, other: &Self) -> bool {
-        (self.region, self.resident, self.herd) == (other.region, other.resident, other.herd)
+    /// How many animals it has when it is complete.
+    pub fn count(&self) -> u32 {
+        self.males + self.females + self.young
     }
+}
 
-    /// What the herd is like when it is complete. A save may know a herd that is no longer in any region.
-    pub fn resident<'a>(&self, regions: &'a [Region]) -> Option<&'a Resident> {
-        let resident = regions.get(self.region as usize)?.residents.get(self.resident as usize)?;
-        (self.herd < resident.herds).then_some(resident)
-    }
+/// A shoal and its water.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shoal {
+    /// The place of its region in the list of regions.
+    pub region: Option<u32>,
+    /// The number of its fish.
+    pub fish: u32,
+    /// The middle of its water.
+    pub at: DVec2,
+    /// How far from there it swims.
+    pub roams: f64,
+    /// How many fish there are. More than fit are left out.
+    pub count: u32,
+    /// Metres that the smallest and the largest one are long.
+    pub shortest: f32,
+    pub longest: f32,
+}
 
-    /// The same for a shoal.
-    pub fn shoal<'a>(&self, regions: &'a [Region]) -> Option<&'a Shoal> {
-        let shoal = regions.get(self.region as usize)?.shoals.get(self.resident as usize)?;
-        (self.herd < shoal.shoals).then_some(shoal)
+/// All herds and shoals of a world.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Homes {
+    pub herds: Vec<Pasture>,
+    pub shoals: Vec<Shoal>,
+}
+
+impl Homes {
+    /// Where luck puts them in a new world.
+    pub fn find(land: &Land, defs: &Definitions, seed: u64) -> Self {
+        let Definitions { wildlife: wild, creatures, habitats, regions, .. } = defs;
+        let mut herds = Vec::new();
+        Ground { land, wild, creatures, habitats, regions, seed }.settle(&mut herds);
+        Self { herds, shoals: shoals(&land.island, defs, seed) }
     }
 }
 
@@ -95,119 +121,172 @@ pub fn swims(island: &Island, water: &FishWater, at: DVec2, roams: f64) -> f32 {
     (good / all / water.least_water).min(1.0)
 }
 
-/// All that herds and shoals need to know to find a place.
+/// What luck gives one creature in one region. Each `which` is another draw, and always the same one.
+#[derive(Clone, Copy)]
+struct Chance(u32);
+
+impl Chance {
+    /// `sort` is the number of a creature or of a fish, and `begins` is another number for each of both, and each time.
+    fn new(seed: u64, region: u32, sort: u32, begins: u32) -> Self {
+        Self(hash(region as i32, sort as i32, fold(seed) ^ begins))
+    }
+
+    /// From 0 to 1.
+    fn draw(self, which: u32) -> f32 {
+        unit(hash(self.0 as i32, which as i32, SEED))
+    }
+
+    /// A whole number between two others, or one of them.
+    fn between(self, which: u32, least: u32, most: u32) -> u32 {
+        (least + (self.draw(which) * (most.saturating_sub(least) + 1) as f32) as u32).min(most.max(least))
+    }
+}
+
+/// Whoever looks for places in a region, where its herds or shoals roam so far.
+struct Search<'a> {
+    areas: &'a [Area],
+    roams: f64,
+    likes: &'a dyn Fn(DVec2) -> bool,
+    chance: Chance,
+}
+
+impl Search<'_> {
+    /// Some places by luck that are good, out of so many `tries`, with a larger piece of the region getting more of them.
+    fn good(&self, tries: u32) -> impl Iterator<Item = DVec2> {
+        // So that nobody leaves the region.
+        let wide = |area: &Area| (area.radius - self.roams).max(0.0);
+        let whole: f64 = self.areas.iter().map(|area| wide(area).powi(2)).sum();
+        (0..tries).filter_map(move |turn| {
+            let luck = |which: u32| f64::from(self.chance.draw(turn * 3 + which));
+            let mut left = luck(0) * whole;
+            let area = self.areas.iter().find(|area| {
+                left -= wide(area).powi(2);
+                left <= 0.0
+            });
+            let area = area.or(self.areas.last())?;
+            let at = DVec2::new(area.east, area.south) + ahead(luck(1) as f32 * TAU) * luck(2).sqrt() * wide(area);
+            (self.likes)(at).then_some(at)
+        })
+    }
+
+    /// Places for as many herds as fit side by side if nobody else were there, in an order by luck.
+    fn room(&self, tries: u32) -> Vec<DVec2> {
+        let mut room: Vec<DVec2> = Vec::new();
+        for at in self.good(tries) {
+            if room.iter().all(|other| other.distance(at) >= 2.0 * self.roams) {
+                room.push(at);
+            }
+        }
+        room
+    }
+}
+
+/// How many herds or shoals there are, if so many would fit.
+fn many(density: f32, room: usize, chance: Chance) -> usize {
+    // Numbers for this come after those of all tries.
+    let luck = |which: u32| chance.draw(u32::MAX - which);
+    // fixed: worlds differ by up to a third of the usual number, and less the fuller a region is
+    let other = 0.33 * (1.0 - density) * lerp(-1.0, 1.0, luck(0));
+    // The luck that is added makes one herd out of half a one in every second world.
+    ((density * room as f32 * (1.0 + other) + luck(1)) as usize).min(room)
+}
+
+/// All that herds need to know to find a place.
 pub(crate) struct Ground<'a> {
     pub land: &'a Land,
     pub wild: &'a Wildlife,
     pub creatures: &'a [Creature],
     pub habitats: &'a [Habitat],
-    pub fish: &'a [Fish],
-    pub waters: &'a [FishWater],
     pub regions: &'a [Region],
     /// The luck of this world.
     pub seed: u64,
 }
 
 impl Ground<'_> {
-    /// A pasture for a herd in its region, apart from all others and from places that are `taken` with some metres around
-    /// them, and how good it is. `when` gives another one each time. If none of so many `tries` is good enough, it is the
-    /// best that it saw.
-    pub fn find(&self, herd: &Pasture, others: &[Pasture], taken: &[(DVec2, f64)], (tries, when): (u32, u64)) -> Option<(f32, DVec2)> {
-        let resident = herd.resident(self.regions)?;
-        let habitat = &self.habitats[self.creatures[resident.creature as usize].habitat as usize];
-        let roams = resident.roam_metres;
-        let others = others.iter().filter(|other| !other.is(herd));
-        let others = others.filter_map(|other| Some((other.at, other.resident(self.regions)?.roam_metres + roams)));
-        let taken: Vec<(DVec2, f64)> = others.chain(taken.iter().copied()).collect();
-
-        let luck = fold(when) ^ SEED;
-        self.spot(herd, roams, &taken, (tries, luck), |at| fit(self.land, habitat, at, roams))
+    /// Whether a creature likes a place.
+    fn likes(&self, creature: u32, at: DVec2) -> bool {
+        let own = &self.creatures[creature as usize];
+        fit(self.land, &self.habitats[own.habitat as usize], at, own.roam_metres) >= self.wild.good_ground
     }
 
-    /// The same for a shoal.
-    fn find_water(&self, own: &Pasture, others: &[Pasture]) -> Option<(f32, DVec2)> {
-        let shoal = own.shoal(self.regions)?;
-        let water = &self.waters[self.fish[shoal.fish as usize].likes_water as usize];
-        let roams = shoal.shoal_roam;
-        let others = others.iter().filter_map(|other| Some((other.at, other.shoal(self.regions)?.shoal_roam + roams)));
-        let taken: Vec<(DVec2, f64)> = others.collect();
-        self.spot(own, roams, &taken, (self.wild.place_tries, FISH), |at| swims(&self.land.island, water, at, roams))
+    /// A herd of a size by luck. A small one stays closer together, so that each animal has as much grass.
+    fn herd(&self, region: u32, creature: u32, at: DVec2, chance: Chance) -> Pasture {
+        let own = &self.creatures[creature as usize];
+        let form = |name: FormName| own.forms.iter().find(|form| form.form == name);
+        let count = |name: FormName| form(name).map_or(0, |form| chance.between(name as u32, form.fewest, form.most));
+        let [males, females, young] = FormName::ALL.map(count);
+        let most: u32 = own.forms.iter().map(|form| form.most).sum();
+        let size = f64::from(males + females + young) / f64::from(most.max(1));
+        Pasture { region: Some(region), creature, at, roams: own.roam_metres * size.sqrt(), males, females, young }
     }
 
-    /// Tries some places in the region of a herd or a shoal, and says how good the best one is.
-    fn spot(
-        &self,
-        herd: &Pasture,
-        roams: f64,
-        taken: &[(DVec2, f64)],
-        (tries, luck): (u32, u32),
-        likes: impl Fn(DVec2) -> f32,
-    ) -> Option<(f32, DVec2)> {
-        let region = self.regions.get(herd.region as usize)?;
-        let whole: f64 = region.areas.iter().map(|area| area.radius * area.radius).sum();
-        let own = hash(herd.region as i32, (herd.resident * 1000 + herd.herd) as i32, fold(self.seed) ^ luck);
-        let mut best: Option<(f32, DVec2)> = None;
-        for turn in 0..tries {
-            let luck = |which: u32| unit(hash(own as i32, (turn * 3 + which) as i32, SEED));
-            // A larger piece of the region gets more herds.
-            let mut left = f64::from(luck(0)) * whole;
-            let area = region.areas.iter().find(|area| {
-                left -= area.radius * area.radius;
-                left <= 0.0
-            });
-            let area = area.or(region.areas.last())?;
-            let middle = DVec2::new(area.east, area.south);
-            // Programs that need a place that never changes ask for a region without any room.
-            if area.radius == 0.0 {
-                return Some((1.0, middle));
-            }
-            // So that its animals stay in the region.
-            let wide = (area.radius - roams).max(0.0);
-            let at = middle + ahead(luck(1) * TAU) * f64::from(luck(2).sqrt()) * wide;
-            if taken.iter().any(|(other, apart)| other.distance(at) < *apart) {
-                continue;
-            }
-            let good = likes(at);
-            if best.is_none_or(|(most, _)| good > most) {
-                best = Some((good, at));
-            }
-            if good >= self.wild.good_ground {
-                break;
-            }
-        }
-        best.filter(|(good, _)| *good > 0.0)
+    /// Another herd in place of one that is all gone, apart from all others and from places that are `taken` with some
+    /// metres around them. It only looks at so many places, and `when` gives others each time.
+    pub fn again(&self, gone: &Pasture, others: &[Pasture], taken: &[(DVec2, f64)], (tries, when): (u32, u64)) -> Option<Pasture> {
+        let Some(region) = gone.region else { return Some(*gone) };
+        let Pasture { creature, .. } = *gone;
+        let roams = self.creatures[creature as usize].roam_metres;
+        let others = || others.iter().filter(|other| other.at != gone.at).map(|other| (other.at, other.roams + roams));
+        let free = |at: DVec2| others().chain(taken.iter().copied()).all(|(other, apart)| other.distance(at) >= apart);
+        let chance = Chance::new(self.seed, region, creature, SEED ^ fold(when));
+        let likes = |at: DVec2| free(at) && self.likes(creature, at);
+        let areas = &self.regions.get(region as usize)?.areas;
+        let at = Search { areas, roams, likes: &likes, chance }.good(tries).next()?;
+        Some(self.herd(region, creature, at, Chance(chance.0 ^ FISH)))
     }
 
-    /// Adds a pasture for each herd that has none yet. Those that are there keep their places and their numbers.
-    pub fn settle(&self, pastures: &mut Vec<Pasture>) {
-        for (region, all) in (0..).zip(self.regions) {
-            for (resident, one) in (0..).zip(&all.residents) {
-                for herd in 0..one.herds {
-                    let new = Pasture { region, resident, herd, at: DVec2::ZERO };
-                    if !pastures.iter().any(|old| new.is(old)) {
-                        // Without any room, the herd isn't there in this world.
-                        let found = self.find(&new, pastures, &[], (self.wild.place_tries, 0));
-                        pastures.extend(found.map(|(_, at)| Pasture { at, ..new }));
-                    }
+    /// Adds the herds of all creatures that have none yet in a region. Those that are there keep their places and their
+    /// numbers.
+    pub fn settle(&self, herds: &mut Vec<Pasture>) {
+        for (number, region) in (0..).zip(self.regions) {
+            let old: Vec<u32> = herds.iter().filter(|old| old.region == Some(number)).map(|old| old.creature).collect();
+            let mut waiting = Vec::new();
+            for one in region.residents.iter().filter(|one| !old.contains(&one.creature)) {
+                let roams = self.creatures[one.creature as usize].roam_metres;
+                let chance = Chance::new(self.seed, number, one.creature, SEED);
+                let likes = |at: DVec2| self.likes(one.creature, at);
+                let room = Search { areas: &region.areas, roams, likes: &likes, chance }.room(self.wild.place_tries);
+                let left = many(one.density, room.len(), chance);
+                waiting.push((one.creature, roams, chance, left, room.into_iter()));
+            }
+            // They take turns, or whoever is first in the list would get all the land where a region is full.
+            while waiting.iter().any(|(.., left, _)| *left > 0) {
+                for (creature, roams, chance, left, room) in waiting.iter_mut().filter(|(.., left, _)| *left > 0) {
+                    let free = |at: &DVec2| herds.iter().all(|other| other.at.distance(*at) >= other.roams + *roams);
+                    let Some(at) = room.find(free) else {
+                        *left = 0;
+                        continue;
+                    };
+                    herds.push(self.herd(number, *creature, at, Chance(hash(chance.0 as i32, *left as i32, SEED))));
+                    *left -= 1;
                 }
             }
         }
     }
+}
 
-    /// The water of all shoals.
-    pub fn shoals(&self) -> Vec<Pasture> {
-        let mut pastures = Vec::new();
-        for (region, all) in (0..).zip(self.regions) {
-            for (resident, one) in (0..).zip(&all.shoals) {
-                for herd in 0..one.shoals {
-                    let new = Pasture { region, resident, herd, at: DVec2::ZERO };
-                    let found = self.find_water(&new, &pastures);
-                    pastures.extend(found.map(|(_, at)| Pasture { at, ..new }));
-                }
-            }
+/// The shoals of a new world. Different fish may share their water.
+fn shoals(island: &Island, defs: &Definitions, seed: u64) -> Vec<Shoal> {
+    let wild = &defs.wildlife;
+    let mut shoals = Vec::new();
+    for (number, region) in (0..).zip(&defs.regions) {
+        for one in &region.fish {
+            let (fish, chance) = (&defs.fish[one.fish as usize], Chance::new(seed, number, one.fish, FISH));
+            let (water, roams) = (&defs.fish_waters[fish.likes_water as usize], fish.roam_metres);
+            let likes = |at: DVec2| swims(island, water, at, roams) >= wild.good_ground;
+            let room = Search { areas: &region.areas, roams, likes: &likes, chance }.room(wild.place_tries);
+            let count = many(one.density, room.len(), chance);
+            shoals.extend(room.into_iter().take(count).zip(0..).map(|(at, which)| {
+                let chance = Chance(hash(chance.0 as i32, which, SEED));
+                // fixed: the fish of one shoal are of about the same size, within half of what there is
+                let half = 0.5 * (fish.longest - fish.shortest);
+                let shortest = fish.shortest + half * chance.draw(0);
+                let count = chance.between(1, fish.fewest, fish.most);
+                Shoal { region: Some(number), fish: one.fish, at, roams, count, shortest, longest: shortest + half }
+            }));
         }
-        pastures
     }
+    shoals
 }
 
 /// Both halves of a long number in a short one.
@@ -215,40 +294,17 @@ fn fold(long: u64) -> u32 {
     (long ^ (long >> 32)) as u32
 }
 
-/// Where all herds of a new world begin, for whoever draws a map or measures something.
-pub fn all(land: &Land, defs: &Definitions, seed: u64) -> Vec<Pasture> {
-    let mut pastures = Vec::new();
-    ground(land, defs, seed).settle(&mut pastures);
-    pastures
-}
-
-/// The same for all shoals.
-pub fn shoals(land: &Land, defs: &Definitions, seed: u64) -> Vec<Pasture> {
-    ground(land, defs, seed).shoals()
-}
-
-fn ground<'a>(land: &'a Land, defs: &'a Definitions, seed: u64) -> Ground<'a> {
-    let Definitions { wildlife: wild, creatures, habitats, fish, fish_waters: waters, regions, .. } = defs;
-    Ground { land, wild, creatures, habitats, fish, waters, regions, seed }
-}
-
-/// The ground of a world that is there.
-pub(crate) fn of(world: &World) -> Ground<'_> {
-    Ground {
+/// Finds a pasture for all herds of a world that have none.
+pub(crate) fn settle(world: &mut World) {
+    let mut pastures = std::mem::take(&mut world.resource_mut::<Pastures>().grazed);
+    let ground = Ground {
         land: world.resource::<Land>(),
         wild: world.resource::<Wildlife>(),
         creatures: &world.resource::<Every<Creature>>().0,
         habitats: &world.resource::<Every<Habitat>>().0,
-        fish: &world.resource::<Every<Fish>>().0,
-        waters: &world.resource::<Every<FishWater>>().0,
         regions: &world.resource::<Every<Region>>().0,
         seed: world.resource::<WorldSeed>().begins_with,
-    }
-}
-
-/// Finds a pasture for all herds of a world that have none.
-pub(crate) fn settle(world: &mut World) {
-    let mut pastures = std::mem::take(&mut world.resource_mut::<Pastures>().grazed);
-    of(world).settle(&mut pastures);
+    };
+    ground.settle(&mut pastures);
     world.resource_mut::<Pastures>().grazed = pastures;
 }

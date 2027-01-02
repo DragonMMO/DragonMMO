@@ -17,15 +17,6 @@
       "mostTrees": 0.5
     },
     {
-      "@id": "dragon:Habitat_Crags", "@type": "dragon:Habitat",
-      "summary": "Steep slopes with few trees, where others lose their footing.",
-      "grazesOn": {"Grass": 1.0, "Moss": 1.0, "Soil": 0.8, "Mud": 0.3, "Pebbles": 0.9, "Sand": 0.0, "Rock": 0.9, "Earth": 1.0},
-      "gentlestSlope": 20.0,
-      "steepestSlope": 44.0,
-      "mostTrees": 0.2,
-      "lowestGround": 40.0
-    },
-    {
       "@id": "dragon:FishWater_ClearWater", "@type": "dragon:FishWater",
       "summary": "Lakes near the shore and calm parts of rivers, where one sees the ground.",
       "shallowestWater": 0.6,

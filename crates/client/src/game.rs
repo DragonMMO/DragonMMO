@@ -43,7 +43,7 @@ pub const ME: PlayerId = PlayerId(1);
 
 #[cfg(test)]
 #[path = "../../sim/tests/pastures/mod.rs"]
-mod pastures;
+pub mod pastures;
 
 /// How hard a dragon feels it when a ball of fire leaves its jaws, from 0 to 1.
 const KICKS: f32 = 0.10;
@@ -225,20 +225,23 @@ impl Game {
 
     /// The same luck makes the same world.
     pub fn with_luck(assets: &Path, luck: u64) -> std::io::Result<Self> {
-        Self::begin(assets, Definitions::read(&assets.join("data"))?, luck)
+        Self::begin(assets, |land, mind, defs| Simulation::with_luck(land, mind, defs, luck))
     }
 
     /// For tests: always the same world, with herds at places that never change, also if their regions do.
     #[cfg(test)]
     pub fn for_tests() -> Self {
         let assets = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
-        let mut defs = Definitions::read(&assets.join("data")).unwrap();
-        defs.regions = [pastures::regions(&defs, &pastures::HERDS), pastures::waters(&defs, &pastures::SHOALS)].concat();
-        Self::begin(assets, defs, 0).unwrap()
+        let begin = |land, mind, defs| {
+            let homes = pastures::homes(&defs);
+            Simulation::with_homes(land, mind, defs, homes)
+        };
+        Self::begin(assets, begin).unwrap()
     }
 
-    fn begin(assets: &Path, defs: Definitions, luck: u64) -> std::io::Result<Self> {
-        let client = ClientDefinitions::read(&assets.join("data"))?;
+    fn begin(assets: &Path, begin: impl FnOnce(Land, Reflexes, Definitions) -> Simulation) -> std::io::Result<Self> {
+        let data = assets.join("data");
+        let (client, defs) = (ClientDefinitions::read(&data)?, Definitions::read(&data)?);
         let (weather, fire) = (defs.weather, defs.fire_breath);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = Arc::new(Nature::new(&defs));
@@ -252,7 +255,7 @@ impl Game {
         let voices = Arc::new(Voices::new(assets, &defs.creatures));
         let fish = rig::fish::Rigs::new(assets, &defs.fish);
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::with_luck(land.clone(), mind, defs.clone(), luck);
+        let mut simulation = begin(land.clone(), mind, defs.clone());
         let new = simulation.snapshot();
         let mut game = Self {
             defs: client,

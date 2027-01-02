@@ -68,8 +68,9 @@ pub struct Definitions {
     pub opponent_mind: OpponentMind,
     /// A small plant that the renderer scatters around the camera.
     pub plants: Vec<Plant>,
-    /// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature
-    /// likes the ground, and each shoal its water. In another world it is another one.
+    /// A part of the map, who lives there, and how dense their herds and shoals are. Luck does the rest when a world
+    /// begins: how many herds and shoals there are, how large each one is, and where they live. In another world that
+    /// is different.
     pub regions: Vec<Region>,
     /// How fire turns an animal into a better meal, and into a worse one.
     pub roasting: Roasting,
@@ -104,7 +105,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "b989d90ea6543214";
+pub const FINGERPRINT: &str = "52810597be9ba50f";
 
 /// The forms that a creature can have. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -824,6 +825,9 @@ pub struct Creature {
     pub temperament: u32,
     /// What ground it likes.
     pub habitat: u32,
+    /// How far from the middle of its pasture or its water the largest herd or shoal goes. Smaller ones need less. With
+    /// more of it, a herd or a shoal spreads over more land or water, and fewer of them fit into a region.
+    pub roam_metres: f64,
     /// What its males, females and young are like. One that only has males in the game lists only those.
     pub forms: Vec<Form>,
     /// How high above the ground it bites, for one of size 1. Long legs on a short neck need more. With more of it, it
@@ -1126,6 +1130,19 @@ pub struct Fish {
     pub swims: u32,
     /// What water it likes.
     pub likes_water: u32,
+    /// How far from the middle of its pasture or its water the largest herd or shoal goes. Smaller ones need less. With
+    /// more of it, a herd or a shoal spreads over more land or water, and fewer of them fit into a region.
+    pub roam_metres: f64,
+    /// How many of them a herd or a shoal has at least. With more of it, small herds or shoals are larger.
+    pub fewest: u32,
+    /// How many of them a herd or a shoal has at most. Luck chooses between the two. With more of it, large herds or
+    /// shoals are larger.
+    pub most: u32,
+    /// The length of the smallest one. The fish of one shoal are of about the same size. With more of it, its small
+    /// fish are longer.
+    pub shortest: f32,
+    /// The length of the largest one. With more of it, its large fish are longer.
+    pub longest: f32,
 }
 
 /// What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there.
@@ -1791,8 +1808,9 @@ pub struct Plant {
     pub most_scale: f32,
 }
 
-/// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes
-/// the ground, and each shoal its water. In another world it is another one.
+/// A part of the map, who lives there, and how dense their herds and shoals are. Luck does the rest when a world
+/// begins: how many herds and shoals there are, how large each one is, and where they live. In another world that is
+/// different.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -1802,7 +1820,7 @@ pub struct Region {
     /// Who lives there.
     pub residents: Vec<Resident>,
     /// Which fish live there.
-    pub shoals: Vec<Shoal>,
+    pub fish: Vec<FishHere>,
 }
 
 /// How fire turns an animal into a better meal, and into a worse one.
@@ -2196,8 +2214,8 @@ pub struct Wildlife {
     /// How much of a pasture has to be ground that the creature likes. With more of it, herds only settle where nearly
     /// everything around is as they like it.
     pub good_ground: f32,
-    /// How many places a herd looks at. If none is good enough, it takes the best of them. With more of it, herds look
-    /// longer for a good pasture, and a world takes longer to begin.
+    /// How many places each creature looks at in a region when a world begins. Only good ones count. With more of it,
+    /// small good places are found too, and a world takes longer to begin.
     pub place_tries: u32,
     /// How many places a herd that is gone looks at each time that it could come back. With more of it, a herd that was
     /// eaten up comes back sooner, but a tick may take longer.
@@ -2316,12 +2334,29 @@ pub struct Fearing {
     pub alarm_chance: f32,
 }
 
+/// A fish that lives in a region, and how dense its shoals are there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FishHere {
+    /// Which fish they are.
+    pub fish: u32,
+    /// How full of it the region is, counting only ground or water that suits it. At 0 none live there, and at 1 no
+    /// more herds or shoals would fit side by side. In between, each world has a little more or less. With more of it,
+    /// it has more herds or shoals in this region.
+    pub density: f32,
+}
+
 /// A male, a female or a young one of a creature, with its body.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Form {
     /// Which one it is.
     pub form: FormName,
+    /// How many of them a herd or a shoal has at least. With more of it, small herds or shoals are larger.
+    pub fewest: u32,
+    /// How many of them a herd or a shoal has at most. Luck chooses between the two. With more of it, large herds or
+    /// shoals are larger.
+    pub most: u32,
     /// How heavy it is. Of an animal, that is how much meat it has. With more of it, an animal fills a dragon more.
     pub weighs: f32,
     /// How large it is, next to a female, which is 1.3 m long. With more of it, it is larger.
@@ -2438,40 +2473,16 @@ pub struct PawPlace {
     pub above_ground: f32,
 }
 
-/// A creature that lives in a region, and what each of its herds there is like when it is complete.
+/// A creature that lives in a region, and how dense its herds are there.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resident {
     /// What lives here.
     pub creature: u32,
-    /// How many herds of it live there. With more of it, there are more herds.
-    pub herds: u32,
-    /// How far from the middle of its pasture a herd grazes. With more of it, the herd spreads over more land.
-    pub roam_metres: f64,
-    /// How many males the herd has when it is complete. With more of it, there are more males.
-    pub males: u32,
-    /// How many females the herd has when it is complete. With more of it, there are more females.
-    pub females: u32,
-    /// How many young ones the herd has when it is complete. With more of it, there are more young ones.
-    pub young: u32,
-}
-
-/// A fish that lives in a region, and what each of its shoals there is like.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Shoal {
-    /// Which fish they are.
-    pub fish: u32,
-    /// How many shoals of it there are in this region. With more of it, there are more shoals of it in this region.
-    pub shoals: u32,
-    /// How far from there they swim. With more of it, its fish swim about in more water.
-    pub shoal_roam: f64,
-    /// How many fish there are. With more of it, there are more fish. More than fit are left out.
-    pub fish_count: u32,
-    /// The length of the smallest one. With more of it, its small fish are longer.
-    pub shortest: f32,
-    /// The length of the largest one. With more of it, its large fish are longer.
-    pub longest: f32,
+    /// How full of it the region is, counting only ground or water that suits it. At 0 none live there, and at 1 no
+    /// more herds or shoals would fit side by side. In between, each world has a little more or less. With more of it,
+    /// it has more herds or shoals in this region.
+    pub density: f32,
 }
 
 /// A trait, and between which numbers chance puts it.

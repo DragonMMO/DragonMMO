@@ -38,13 +38,13 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 16 | [scorch](crates/sim/src/systems/scorch.rs) | Fire hurts and pushes the dragons that it hits, and they burn for a while. | **reads** Id, Jet; **changes** Fighter, Body; **numbers of** FireHarm, Healing |
 | 17 | [burn](crates/sim/src/systems/burn.rs) | Drops and balls of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Jet, Land, Clock, Fireballs; **changes** Burning; **numbers of** FireSpread, Fireball |
 | 18 | [roast](crates/sim/src/systems/roast.rs) | Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts. | **reads** Id, Body, BreathReserve, Jet, Breed, Stand, Clock, Land, Burning, Fireballs; **changes** Handling, Toasted; **numbers of** Roasting, Creature, FireBreath |
-| 19 | [think](crates/sim/src/systems/think.rs) | Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, Burning, Pastures; **changes** Mood, Route, Luck; **numbers of** Wildlife, Temperament, Creature, Region |
-| 20 | [walk](crates/sim/src/systems/walk.rs) | Every animal goes where it wants to, and remembers the way home. | **reads** Id, Breed, Handling, Land, Clock, Pastures; **changes** Stand, Mood, Route; **numbers of** Wildlife, Temperament, Creature, Region |
+| 19 | [think](crates/sim/src/systems/think.rs) | Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, Burning, Pastures; **changes** Mood, Route, Luck; **numbers of** Wildlife, Temperament, Creature |
+| 20 | [walk](crates/sim/src/systems/walk.rs) | Every animal goes where it wants to, and remembers the way home. | **reads** Id, Breed, Handling, Land, Clock, Pastures; **changes** Stand, Mood, Route; **numbers of** Wildlife, Temperament, Creature |
 | 21 | [fall](crates/sim/src/systems/fall.rs) | Animals that nobody holds fall and lie there. Some get up again, and the dead rot. | **reads** Id, Breed, Land; **changes** Stand, Mood, Route, Handling; **numbers of** Carcass, Creature; **only with** Body; **removes** AnimalEntity |
 | 22 | [grab](crates/sim/src/systems/grab.rs) | Dragons take hold of animals, carry them, let go of them and swallow them. | **reads** Id, Intent, Breed, Toasted, Land; **changes** Body, Hunt, Stand, Handling, Meals; **numbers of** Hunting, Carcass, Creature; **removes** AnimalEntity |
 | 23 | [digest](crates/sim/src/systems/digest.rs) | What dragons swallowed in this tick fills them. | **reads** Id, Body; **changes** Meals, Needs; **numbers of** Diet |
 | 24 | [restock](crates/sim/src/systems/restock.rs) | Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, WorldSeed; **changes** NextId, Pastures; **numbers of** Wildlife, Temperament, Creature, Region, Habitat; **spawns** AnimalEntity |
-| 25 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish, Region |
+| 25 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish |
 
 ## What changes
 
@@ -81,7 +81,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Moves** | the world | The key poses and the feel of flight. Only new numbers change it. | nobody | clinch, fly, wrestle |
 | **NextId** | the world | The id of the next entity. None is ever used twice. | hurl, restock | nobody else |
 | **Orders** | the world | What the players sent since the last tick. | nobody | nobody else |
-| **Pastures** | the world | Where each herd and each shoal lives. Luck chose the place, so no definition knows it. | restock | think, walk, swim |
+| **Pastures** | the world | Where each herd and each shoal lives, and how large each herd is when it is complete. Luck chose both, so no definition knows them. | restock | think, walk, swim |
 | **Reflexes** | the world | What dragons learned about flying. Nothing changes it. | nobody | fly |
 | **Waters** | the world | The water where fish live, as far as somebody has looked at it. A save doesn't need it. | swim | nobody else |
 | **WorldSeed** | the world | What chance starts from in this world. Whoever starts it chooses this, so another world has other dragons, and its herds live elsewhere. | nobody | restock |
@@ -102,7 +102,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **Clawing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs. | decide, aim, wrestle, meet |
 | **CrashHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What it costs to fly into something. | meet |
 | **Crashing** | server | [data/dragon/crashing.jsonld](ontology/data/dragon/crashing.jsonld) | 1 | What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces and slides. | code that reads `crashing` |
-| **Creature** | both | [data/creatures/sheep.jsonld](ontology/data/creatures/sheep.jsonld) | 3 | One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt. | choose, hurl, roast, think, walk, fall, grab, restock |
+| **Creature** | both | [data/creatures/sheep.jsonld](ontology/data/creatures/sheep.jsonld) | 2 | One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt. | choose, hurl, roast, think, walk, fall, grab, restock |
 | **Diet** | both | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **Dodging** | both | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon throws itself aside with one hard beat of its wings. | aim, meet, hurl |
 | **DragonAge** | tools | [data/tools.jsonld](ontology/data/tools.jsonld) | 4 | How heavy a dragon of each age is, where balance is measured. In the game they grow without steps. | the balance runs |
@@ -115,7 +115,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **FishWater** | server | [data/habitats.jsonld](ontology/data/habitats.jsonld) | 1 | What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there. *Shoals look for their water when a world begins.* | code that reads `fish_waters` |
 | **FlightFeel** | both | [data/dragon/flight.jsonld](ontology/data/dragon/flight.jsonld) | 1 | What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it takes. | decide |
 | **Grappling** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon takes hold of another one, from behind or face to face, and how that one gets free. | clinch, aim, fly, wrestle, meet |
-| **Habitat** | server | [data/habitats.jsonld](ontology/data/habitats.jsonld) | 3 | What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there. *Herds look for a pasture when a world begins.* | restock |
+| **Habitat** | server | [data/habitats.jsonld](ontology/data/habitats.jsonld) | 2 | What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there. *Herds look for a pasture when a world begins.* | restock |
 | **Healing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | Who gets how much of a hit, and how a dragon recovers. | aim, wrestle, meet, hurl, scorch |
 | **HelpLine** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 37 | A line of the help on the screen. | the client |
 | **HerdMark** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | The symbol above a herd of animals, which turns into the key when the dragon could grab one. | the client |
@@ -131,7 +131,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **OpponentMind** | server | [data/dragon/minds.jsonld](ontology/data/dragon/minds.jsonld) | 1 | How a dragon without a player fights. All that makes an opponent good or bad is here. | decide |
 | **Place** | build | [data/world.jsonld](ontology/data/world.jsonld) | 8 | A place of the island that has a name. The tools that make the island say where it is. | the build |
 | **Plant** | client | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 8 | A small plant that the renderer scatters around the camera. *Plants go to the graphics card once.* | code that reads `plants` |
-| **Region** | server | [data/regions.jsonld](ontology/data/regions.jsonld) | 9 | A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes the ground, and each shoal its water. In another world it is another one. *How many animals there are only counts when a world begins.* | think, walk, restock, swim |
+| **Region** | server | [data/regions.jsonld](ontology/data/regions.jsonld) | 8 | A part of the map, who lives there, and how dense their herds and shoals are. Luck does the rest when a world begins: how many herds and shoals there are, how large each one is, and where they live. In another world that is different. *Herds look for a place when a world begins.* | restock |
 | **Roasting** | server | [data/animals.jsonld](ontology/data/animals.jsonld) | 1 | How fire turns an animal into a better meal, and into a worse one. | roast |
 | **SaveFormat** | build | [data/world.jsonld](ontology/data/world.jsonld) | 1 | How saves are written. | the build |
 | **Scenery** | both | [data/scenery.jsonld](ontology/data/scenery.jsonld) | 32 | A tree or a rock that the tools place one by one. The files of the island know it by its number. *The island is loaded once.* | code that reads `scenery` |
@@ -140,7 +140,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **Steering** | server | [data/dragon/steering.jsonld](ontology/data/dragon/steering.jsonld) | 1 | How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in FlightFeel. | code that reads `steering` |
 | **StyleGroup** | server | [data/dragon/styles.jsonld](ontology/data/dragon/styles.jsonld) | 29 | Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several groups set the same trait, the last one in the list wins. | code that reads `style_groups` |
 | **Swimming** | server | [data/temperaments.jsonld](ontology/data/temperaments.jsonld) | 1 | How a fish swims, feeds and flees. Many can share one. Speeds are for one that is half a metre long, and smaller ones are slower. Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer. | swim |
-| **Temperament** | server | [data/temperaments.jsonld](ontology/data/temperaments.jsonld) | 2 | How an animal lives: each of its behaviours with its numbers. Many creatures can share one. | think, walk, restock |
+| **Temperament** | server | [data/temperaments.jsonld](ontology/data/temperaments.jsonld) | 1 | How an animal lives: each of its behaviours with its numbers. Many creatures can share one. | think, walk, restock |
 | **TraitRange** | server | [data/dragon/traits.jsonld](ontology/data/dragon/traits.jsonld) | 193 | How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any mix makes a whole dragon, and each can later depend on genes. | code that reads `traits` |
 | **Weather** | both | [data/world.jsonld](ontology/data/world.jsonld) | 1 | The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon. | pass_time |
 | **Wildlife** | server | [data/animals.jsonld](ontology/data/animals.jsonld) | 1 | What is the same for all animals, whatever their temperament. | think, walk, restock |
@@ -387,7 +387,7 @@ Side: **server**
 | [minds.rs](crates/sim/src/minds.rs) | src | Minds of opponents. |
 | [needs.rs](crates/sim/src/needs.rs) | src | Food and water. Hunger slows recovery. |
 | [oil.rs](crates/sim/src/oil.rs) | src | What some kilograms of burning oil do, by the laws that engineers use for tanks of fuel that burst. |
-| [pasture.rs](crates/sim/src/pasture.rs) | src | Where herds and shoals live. Each region says which creatures live there, and how many herds of each. |
+| [pasture.rs](crates/sim/src/pasture.rs) | src | Where herds and shoals live. Each region says which creatures live there and how densely. |
 | [place.rs](crates/sim/src/place.rs) | src | What a dragon feels of the island around it. |
 | [save.rs](crates/sim/src/save.rs) | src | Saves hold the whole state of a simulation, and a version for when that changes. What belongs to it is in the ontology: the components of each kind of entity, and what is saved of the world. |
 | [schedule.rs](crates/sim/src/schedule.rs) | src | *Generated.* |
@@ -408,7 +408,7 @@ Side: **server**
 | [mod.rs](crates/sim/src/systems/mod.rs) | src/systems | The steps of a tick, each in a file of its own. The ontology says in which order they run and what each may touch: see `ontology/data/systems.jsonld`. |
 | [obey.rs](crates/sim/src/systems/obey.rs) | src/systems | Follows what the players sent since the last tick. |
 | [pass_time.rs](crates/sim/src/systems/pass_time.rs) | src/systems | A tick passes, and the day goes on. |
-| [restock.rs](crates/sim/src/systems/restock.rs) | src/systems | Every now and then another animal joins a herd that lost some, while no dragon is there to see it. A herd that is all gone begins again somewhere else in its region. |
+| [restock.rs](crates/sim/src/systems/restock.rs) | src/systems | Every now and then another animal joins a herd that lost some, while no dragon is there to see it. In place of a herd that is all gone, another one begins somewhere else in its region. |
 | [roast.rs](crates/sim/src/systems/roast.rs) | src/systems | Fire toasts what it touches, and nobody survives much of it. Balls of it throw animals away. |
 | [scorch.rs](crates/sim/src/systems/scorch.rs) | src/systems | Fire hurts and pushes the dragons that it hits, and they burn for a while. |
 | [scout.rs](crates/sim/src/systems/scout.rs) | src/systems | Lets the land ahead of dragons load, and lets go of what nobody needs any more. What happens doesn't depend on it. |
@@ -431,7 +431,7 @@ Side: **server**
 | [hunt.rs](crates/sim/tests/hunt.rs) | tests | Dragons that catch, toast and eat sheep on the real island, with players who only look and press keys. |
 | [looks.rs](crates/sim/tests/looks.rs) | tests | Every dragon looks like no other, and stays that way. |
 | [mod.rs](crates/sim/tests/pastures/mod.rs) | tests/pastures | Herds and shoals at places that never change, for tests, recordings and films. In the game, each herd finds its own place by luck. |
-| [regions.rs](crates/sim/tests/regions.rs) | tests | Herds find their place by luck, somewhere in their region where the ground fits their creature. |
+| [regions.rs](crates/sim/tests/regions.rs) | tests | A region only says how dense the herds of a creature are. How many herds there are, how large they are and where they live is luck. |
 | [scald.rs](crates/sim/tests/scald.rs) | tests | Fire that hits another dragon stops there, and that one feels it. |
 
 ### tools
@@ -453,7 +453,7 @@ Side: **tools**
 | [film.rs](crates/tools/src/film.rs) | src | Sheets of pictures of a dragon that walks, leaps, flies and lands, by the real simulation. |
 | [fish.rs](crates/tools/src/fish.rs) | src | Turns the model of a fish in `art` into the files that the game loads, as its recipe there says it. Its pictures are inside of the models. |
 | [flowers.rs](crates/tools/src/flowers.rs) | src | Makes the models of flowers and tall grass, petal by petal, and their textures. The same code always gives the same files. |
-| [herds.rs](crates/tools/src/herds.rs) | src | Shows where each creature can live: a map for each, and for each region how much of it has good places for a herd or a shoal. |
+| [herds.rs](crates/tools/src/herds.rs) | src | Shows where each creature can live: a map for each, and for each region how many herds or shoals begin there, and how many there would be room for, side by side. |
 | [cover.rs](crates/tools/src/island/cover.rs) | src/island | What grows and lies where: ground materials, trees and rocks. |
 | [design.rs](crates/tools/src/island/design.rs) | src/island | Where things are on the island, before water shapes it. |
 | [erosion.rs](crates/tools/src/island/erosion.rs) | src/island | Rivers and rain. |

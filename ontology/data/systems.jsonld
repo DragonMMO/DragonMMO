@@ -166,7 +166,7 @@
       "sourceFile": "crates/sim/src/systems/think.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning", "dragon:Pastures"],
       "writes": ["dragon:Mood", "dragon:Route", "dragon:Luck"],
-      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature"]
     },
     {
       "@id": "dragon:System_Walk", "@type": "dragon:System",
@@ -175,7 +175,7 @@
       "sourceFile": "crates/sim/src/systems/walk.rs",
       "reads": ["dragon:Id", "dragon:Breed", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Pastures"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route"],
-      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature"]
     },
     {
       "@id": "dragon:System_Fall", "@type": "dragon:System",
@@ -224,7 +224,7 @@
       "sourceFile": "crates/sim/src/systems/swim.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Clock", "dragon:Land", "dragon:Pastures"],
       "writes": ["dragon:Swimmer", "dragon:Waters"],
-      "uses": ["dragon:Swimming", "dragon:Fish", "dragon:Region"]
+      "uses": ["dragon:Swimming", "dragon:Fish"]
     }
   ]
 }

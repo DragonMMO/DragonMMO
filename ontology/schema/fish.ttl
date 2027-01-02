@@ -5,14 +5,14 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Fish: what sorts there are, how they live, which water they like, and the shoals of each region. Code knows none of them by
-# name. Each is an entry in a file of its own, in ontology/data/creatures, like the other animals.
+# Fish: what sorts there are, how they live, which water they like, and how dense their shoals are in a region. Code knows
+# none of them by name. Each is an entry in a file of its own, in ontology/data/creatures, like the other animals.
 
 dragon:Fish a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Fish" ; dragon:listedAs "fish" ;
     dragon:tunedByHand "There may be many of them, and each has a file of its own." ;
-    dragon:fields ( dragon:creatureName dragon:swims dragon:likesWater ) ;
+    dragon:fields ( dragon:creatureName dragon:swims dragon:likesWater dragon:roamMetres dragon:fewestTogether dragon:mostTogether dragon:shortest dragon:longest ) ;
     rdfs:comment "One sort of fish. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt." .
 
 dragon:FishWater a owl:Class ;
@@ -22,10 +22,10 @@ dragon:FishWater a owl:Class ;
     dragon:fields ( dragon:shallowestWater dragon:deepestWater dragon:slowestWater dragon:fastestWater dragon:leastWater ) ;
     rdfs:comment "What water a fish likes. It is always fresh water. What an entry leaves out doesn't matter there." .
 
-dragon:Shoal a owl:Class ;
+dragon:FishHere a owl:Class ;
     rdfs:subClassOf dragon:Part ;
-    dragon:fields ( dragon:fishSort dragon:shoalsHere dragon:shoalRoam dragon:fishCount dragon:shortest dragon:longest ) ;
-    rdfs:comment "A fish that lives in a region, and what each of its shoals there is like." .
+    dragon:fields ( dragon:fishSort dragon:density ) ;
+    rdfs:comment "A fish that lives in a region, and how dense its shoals are there." .
 
 dragon:Swimming a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -80,41 +80,20 @@ dragon:leastWater a owl:DatatypeProperty ;
     rdfs:comment "How much of the place where a shoal swims has to be such water. The rest may be land, as beside a river." .
 
 dragon:fishSort a owl:ObjectProperty ;
-    rdfs:domain dragon:Shoal ;
+    rdfs:domain dragon:FishHere ;
     rdfs:range dragon:Fish ;
     dragon:rustName "fish" ;
     dragon:asNumber true ;
     rdfs:comment "Which fish they are." .
 
-dragon:shoalsHere a owl:DatatypeProperty ;
-    rdfs:domain dragon:Shoal ;
-    rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more shoals of it in this region" ;
-    dragon:defaultsTo 1 ;
-    dragon:rustName "shoals" ;
-    rdfs:comment "How many shoals of it there are in this region." .
-
-dragon:shoalRoam a owl:DatatypeProperty ;
-    rdfs:domain dragon:Shoal ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "its fish swim about in more water" ;
-    dragon:precise true ;
-    rdfs:comment "How far from there they swim." .
-
-dragon:fishCount a owl:DatatypeProperty ;
-    rdfs:domain dragon:Shoal ;
-    rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more fish. More than fit are left out" ;
-    rdfs:comment "How many fish there are." .
-
 dragon:shortest a owl:DatatypeProperty ;
-    rdfs:domain dragon:Shoal ;
+    rdfs:domain dragon:Fish ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "its small fish are longer" ;
-    rdfs:comment "The length of the smallest one." .
+    rdfs:comment "The length of the smallest one. The fish of one shoal are of about the same size." .
 
 dragon:longest a owl:DatatypeProperty ;
-    rdfs:domain dragon:Shoal ;
+    rdfs:domain dragon:Fish ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "its large fish are longer" ;
     rdfs:comment "The length of the largest one." .

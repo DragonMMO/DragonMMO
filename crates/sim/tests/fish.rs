@@ -14,6 +14,7 @@ use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::fish::{Doing, Fish, NOSE};
 use protocol::{Command, Order};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
@@ -38,8 +39,8 @@ fn begin(number: usize) -> Simulation {
     let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).expect("make it with `trainer learn`");
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
     let numbers = Definitions::read(&assets().join("data")).unwrap();
-    let regions = waters(&numbers, &[SHOALS[number]]);
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, regions, ..numbers })
+    let homes = Homes { shoals: waters(&numbers, &[SHOALS[number]]), ..Default::default() };
+    Simulation::with_homes(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, ..numbers }, homes)
 }
 
 fn order(command: Command) -> Order {
@@ -327,9 +328,9 @@ fn all_shoals_together_cost_little() {
     let land = land();
     let run = |shoals: &[Pool]| {
         let numbers = Definitions::read(&assets().join("data")).unwrap();
-        let regions = waters(&numbers, shoals);
+        let homes = Homes { shoals: waters(&numbers, shoals), ..Default::default() };
         let begin = Instant::now();
-        let mut sim = Simulation::new(land.clone(), Reflexes(mind.clone()), Definitions { regions, ..numbers });
+        let mut sim = Simulation::with_homes(land.clone(), Reflexes(mind.clone()), numbers, homes);
         let settles = begin.elapsed().as_secs_f64() * 1e3;
         let time = |sim: &mut Simulation| {
             let begin = Instant::now();

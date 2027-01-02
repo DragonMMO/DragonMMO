@@ -57,7 +57,8 @@ dragon:Doing a dragon:RustType ; dragon:rustPath "protocol::animal::Doing" ;
 dragon:Point a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec3" ; rdfs:comment "A place in the world, in metres." .
 dragon:MapPoint a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec2" ; rdfs:comment "A place on the map: metres to the east and to the south." .
 dragon:MapPoints a dragon:RustType ; dragon:rustPath "Vec<dragon_core::glam::DVec2>" ; rdfs:comment "Places on the map, in an order." .
-dragon:PastureList a dragon:RustType ; dragon:rustPath "Vec<crate::pasture::Pasture>" ; rdfs:comment "Pastures, each with the herd that it belongs to." .
+dragon:PastureList a dragon:RustType ; dragon:rustPath "Vec<crate::pasture::Pasture>" ; rdfs:comment "Pastures, each with how large its herd is when it is complete." .
+dragon:HomeList a dragon:RustType ; dragon:rustPath "Vec<crate::fish::Home>" ; rdfs:comment "Places in the water, each with how far its shoal goes from there." .
 dragon:MealList a dragon:RustType ; dragon:rustPath "Vec<crate::needs::Meal>" ; rdfs:comment "Meals, each with the dragon that swallowed it." .
 
 dragon:MaybeWay a dragon:RustType ; dragon:rustPath "Option<dragon_core::glam::Vec3>" ; rdfs:comment "A direction, or nothing." .
@@ -492,12 +493,12 @@ dragon:Pastures a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:grazed dragon:swum ) ;
-    rdfs:comment "Where each herd and each shoal lives. Luck chose the place, so no definition knows it." .
+    rdfs:comment "Where each herd and each shoal lives, and how large each herd is when it is complete. Luck chose both, so no definition knows them." .
 dragon:grazed a owl:ObjectProperty ;
     rdfs:domain dragon:Pastures ; rdfs:range dragon:PastureList ;
     rdfs:comment "The pasture of each herd, by the number that its animals know it by." .
 dragon:swum a owl:ObjectProperty ;
-    rdfs:domain dragon:Pastures ; rdfs:range dragon:PastureList ;
+    rdfs:domain dragon:Pastures ; rdfs:range dragon:HomeList ;
     rdfs:comment "The water of each shoal, by the number that its fish know it by." .
 dragon:WorldSeed a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;

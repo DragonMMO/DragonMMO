@@ -16,12 +16,12 @@ dragon:Creature a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Creature" ;
     dragon:tunedByHand "There may be hundreds of them, and each has a file of its own." ;
-    dragon:fields ( dragon:creatureName dragon:temperament dragon:habitat dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:symbol ) ;
+    dragon:fields ( dragon:creatureName dragon:temperament dragon:habitat dragon:roamMetres dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:symbol ) ;
     rdfs:comment "One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt." .
 
 dragon:Form a owl:Class ;
     rdfs:subClassOf dragon:Part ;
-    dragon:fields ( dragon:form dragon:weighs dragon:bodySize dragon:toMiddle dragon:toSkin dragon:walksFaster dragon:runsFaster dragon:stepPitch dragon:call dragon:callPitch ) ;
+    dragon:fields ( dragon:form dragon:fewestTogether dragon:mostTogether dragon:weighs dragon:bodySize dragon:toMiddle dragon:toSkin dragon:walksFaster dragon:runsFaster dragon:stepPitch dragon:call dragon:callPitch ) ;
     rdfs:comment "A male, a female or a young one of a creature, with its body." .
 
 dragon:Habitat a owl:Class ;
@@ -34,9 +34,9 @@ dragon:Habitat a owl:Class ;
 dragon:Region a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Region" ;
-    dragon:needsRestart "How many animals there are only counts when a world begins." ;
+    dragon:needsRestart "Herds look for a place when a world begins." ;
     dragon:fields ( dragon:areas dragon:residents dragon:regionShoals ) ;
-    rdfs:comment "A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes the ground, and each shoal its water. In another world it is another one." .
+    rdfs:comment "A part of the map, who lives there, and how dense their herds and shoals are. Luck does the rest when a world begins: how many herds and shoals there are, how large each one is, and where they live. In another world that is different." .
 
 dragon:Area a owl:Class ;
     rdfs:subClassOf dragon:Part ;
@@ -45,8 +45,8 @@ dragon:Area a owl:Class ;
 
 dragon:Resident a owl:Class ;
     rdfs:subClassOf dragon:Part ;
-    dragon:fields ( dragon:creature dragon:herdsHere dragon:roamMetres dragon:males dragon:females dragon:young ) ;
-    rdfs:comment "A creature that lives in a region, and what each of its herds there is like when it is complete." .
+    dragon:fields ( dragon:creature dragon:density ) ;
+    rdfs:comment "A creature that lives in a region, and how dense its herds are there." .
 
 dragon:Temperament a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -289,8 +289,8 @@ dragon:residents a owl:ObjectProperty ;
 
 dragon:regionShoals a owl:ObjectProperty ;
     rdfs:domain dragon:Region ;
-    rdfs:range dragon:Shoal ;
-    dragon:rustName "shoals" ;
+    rdfs:range dragon:FishHere ;
+    dragon:rustName "fish" ;
     rdfs:comment "Which fish live there." .
 
 dragon:areaEast a owl:DatatypeProperty ;
@@ -317,47 +317,38 @@ dragon:areaMetres a owl:DatatypeProperty ;
     dragon:precise true ;
     rdfs:comment "How far it goes from its middle." .
 
-dragon:herdsHere a owl:DatatypeProperty ;
-    rdfs:domain dragon:Resident ;
+dragon:density a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Resident dragon:FishHere ) ] ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it has more herds or shoals in this region" ;
+    rdfs:comment "How full of it the region is, counting only ground or water that suits it. At 0 none live there, and at 1 no more herds or shoals would fit side by side. In between, each world has a little more or less." .
+
+dragon:roamMetres a owl:DatatypeProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Creature dragon:Fish ) ] ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "a herd or a shoal spreads over more land or water, and fewer of them fit into a region" ;
+    dragon:precise true ;
+    rdfs:comment "How far from the middle of its pasture or its water the largest herd or shoal goes. Smaller ones need less." .
+
+dragon:fewestTogether a owl:DatatypeProperty ;
+    dragon:rustName "fewest" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Form dragon:Fish ) ] ;
     rdfs:range xsd:integer ;
-    dragon:rustName "herds" ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more herds" ;
-    dragon:defaultsTo 1 ;
-    rdfs:comment "How many herds of it live there." .
+    dragon:unit dragon:Count ; dragon:moreMeans "small herds or shoals are larger" ;
+    rdfs:comment "How many of them a herd or a shoal has at least." .
+
+dragon:mostTogether a owl:DatatypeProperty ;
+    dragon:rustName "most" ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Form dragon:Fish ) ] ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "large herds or shoals are larger" ;
+    rdfs:comment "How many of them a herd or a shoal has at most. Luck chooses between the two." .
 
 dragon:creature a owl:ObjectProperty ;
     rdfs:domain dragon:Resident ;
     rdfs:range dragon:Creature ;
     dragon:asNumber true ;
     rdfs:comment "What lives here." .
-
-dragon:roamMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:Resident ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "the herd spreads over more land" ;
-    dragon:precise true ;
-    rdfs:comment "How far from the middle of its pasture a herd grazes." .
-
-dragon:males a owl:DatatypeProperty ;
-    rdfs:domain dragon:Resident ;
-    rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more males" ;
-    dragon:defaultsTo 0 ;
-    rdfs:comment "How many males the herd has when it is complete." .
-
-dragon:females a owl:DatatypeProperty ;
-    rdfs:domain dragon:Resident ;
-    rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more females" ;
-    dragon:defaultsTo 0 ;
-    rdfs:comment "How many females the herd has when it is complete." .
-
-dragon:young a owl:DatatypeProperty ;
-    rdfs:domain dragon:Resident ;
-    rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "there are more young ones" ;
-    dragon:defaultsTo 0 ;
-    rdfs:comment "How many young ones the herd has when it is complete." .
 
 dragon:walkSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:Moving ;
@@ -729,8 +720,8 @@ dragon:goodGround a owl:DatatypeProperty ;
 dragon:placeTries a owl:DatatypeProperty ;
     rdfs:domain dragon:Wildlife ;
     rdfs:range xsd:integer ;
-    dragon:unit dragon:Count ; dragon:moreMeans "herds look longer for a good pasture, and a world takes longer to begin" ;
-    rdfs:comment "How many places a herd looks at. If none is good enough, it takes the best of them." .
+    dragon:unit dragon:Count ; dragon:moreMeans "small good places are found too, and a world takes longer to begin" ;
+    rdfs:comment "How many places each creature looks at in a region when a world begins. Only good ones count." .
 
 dragon:returnTries a owl:DatatypeProperty ;
     rdfs:domain dragon:Wildlife ;

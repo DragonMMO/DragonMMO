@@ -5,13 +5,14 @@
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, Form, FormName, Habitat, Region, Temperament, body_of};
+use defs::{Creature, Every, Form, FormName, Habitat, Temperament, body_of};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
 use protocol::animal::Doing;
 use world::noise::{hash, unit};
 
 use crate::components::{Breed, Burning, Handling, Luck, Mood, NextId, Pastures, Route, Stand, Toasted, WorldSeed};
+use crate::pasture::Pasture;
 use crate::{Id, Land};
 
 /// All that animals do by luck begins here.
@@ -98,8 +99,8 @@ pub(crate) fn life<'a>(creature: u32, creatures: &Every<Creature>, lives: &'a Ev
 }
 
 /// The middle of the pasture of a herd, and how far an animal may be from there.
-pub(crate) fn home(pastures: &Pastures, regions: &Every<Region>, is: &Breed, here: DVec2) -> (DVec2, f64) {
-    let own = pastures.grazed.get(is.herd as usize).and_then(|own| Some((own.at, own.resident(&regions.0)?.roam_metres)));
+pub(crate) fn home(pastures: &Pastures, is: &Breed, here: DVec2) -> (DVec2, f64) {
+    let own = pastures.grazed.get(is.herd as usize).map(|own| (own.at, own.roams));
     own.unwrap_or((here, 20.0)) // fixed: only for a save that knows a herd that is no longer there
 }
 
@@ -199,18 +200,15 @@ pub(crate) fn appear(
     ))
 }
 
-/// Finds all herds a pasture, and puts them there.
-pub(crate) fn settle(world: &mut World) {
-    crate::pasture::settle(world);
-    let (land, pastures) = (world.resource::<Land>().clone(), world.resource::<Pastures>().grazed.clone());
-    let (regions, habitats) = (world.resource::<Every<Region>>().clone(), world.resource::<Every<Habitat>>().clone());
+/// Puts all herds of a new world on their pastures.
+pub(crate) fn settle(world: &mut World, herds: Vec<Pasture>) {
+    let (land, habitats) = (world.resource::<Land>().clone(), world.resource::<Every<Habitat>>().clone());
     let (creatures, lives) = (world.resource::<Every<Creature>>().clone(), world.resource::<Every<Temperament>>().clone());
     let seed = world.resource::<WorldSeed>().begins_with;
-    for (number, own) in (0..).zip(&pastures) {
-        let Some(herd) = own.resident(&regions.0) else { continue };
+    for (number, herd) in (0..).zip(&herds) {
         let likes = (life(herd.creature, &creatures, &lives), &habitats.0[creatures.0[herd.creature as usize].habitat as usize]);
-        let count = herd.females + herd.males + herd.young;
-        let wide = (f64::from(count).sqrt() * 4.5).min(herd.roam_metres); // fixed: metres, so that small herds begin close together
+        let count = herd.count();
+        let wide = (f64::from(count).sqrt() * 4.5).min(herd.roams); // fixed: metres, so that small herds begin close together
         let mut taken: Vec<DVec2> = Vec::new();
         for i in 0..count {
             let form = match i {
@@ -220,12 +218,13 @@ pub(crate) fn settle(world: &mut World) {
             };
             // There may be no room for more.
             let luck = (number * 1000 + i) as i32 ^ seed as i32;
-            let Some(animal) = appear(&land, likes, (own.at, number, herd.creature), form, wide, &taken, luck) else { continue };
+            let Some(animal) = appear(&land, likes, (herd.at, number, herd.creature), form, wide, &taken, luck) else { continue };
             taken.push(animal.1.position.xz());
             let id = Id(world.resource_mut::<NextId>().take());
             world.spawn((id, animal));
         }
     }
+    world.resource_mut::<Pastures>().grazed = herds;
 }
 
 /// The fire around an animal that it runs from.

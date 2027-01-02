@@ -12,11 +12,12 @@ use flight::anatomy::{ADULT, HATCHLING};
 use flight::{Anatomy, Mind};
 use protocol::combat::Bite;
 use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, regions};
+use crate::pastures::{HERDS, Herd, herds};
 
 const ME: PlayerId = PlayerId(1);
 /// Dragons of all ages, as shares of the weight of an adult.
@@ -51,10 +52,10 @@ impl Play {
         let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let one = |p: DVec3| Herd { at: [p.x, p.z], ..HERDS[0] };
-        let regions = regions(&numbers, &herd.map(one).into_iter().collect::<Vec<_>>());
+        let homes = Homes { herds: herds(&numbers, &herd.map(one).into_iter().collect::<Vec<_>>()), ..Default::default() };
         let diet = Diet { begins_watered: water, ..numbers.diet };
         let new_dragon = NewDragon { new_mass: share * ADULT, appears_at: "meadow".into() };
-        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, regions, diet, ..numbers });
+        let mut sim = Simulation::with_homes(land(), mind, Definitions { new_dragon, diet, ..numbers }, homes);
         let at = at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.2);
         let steer = Steer { aim, ..Default::default() };
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);

@@ -19,7 +19,7 @@ use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, SHOALS, regions, waters};
+use crate::pastures::{HERDS, Herd, herds, homes};
 
 /// An animal as older versions sent it. This and all that is called old can go once `main` has numbers for creatures too.
 type Old = (EntityId, u64, DVec3, f32, f32, Doing, Vec3, Option<Loose>, f32);
@@ -66,9 +66,7 @@ impl World {
         let nature = world::nature::Nature::read(&assets.join("data"))?;
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        let mut numbers = Definitions::read(&assets.join("data"))?;
-        // Herds that find their place by luck would make other recordings whenever anything about regions changes.
-        numbers.regions = [regions(&numbers, &HERDS), waters(&numbers, &SHOALS)].concat();
+        let numbers = Definitions::read(&assets.join("data"))?;
         Ok(Self { island, trunks, mind, numbers })
     }
 
@@ -106,7 +104,13 @@ impl World {
     }
 
     pub fn begin(&self, tuned: Tuned) -> Simulation {
-        Simulation::new(self.land(), self.mind.clone(), self.numbers(tuned))
+        let numbers = self.numbers(tuned);
+        // Herds that find their place by luck would make other recordings whenever anything about regions changes.
+        let mut homes = homes(&numbers);
+        if let Tuned::ThirstyShepherd(x, z) = tuned {
+            homes.herds = herds(&numbers, &[Herd { at: [x, z], ..HERDS[0] }]);
+        }
+        Simulation::with_homes(self.land(), self.mind.clone(), numbers, homes)
     }
 
     /// Changes the numbers of a simulation that runs, as F5 does it.
@@ -149,11 +153,7 @@ impl World {
                 numbers.opponent_mind.takes_bites = 1.0;
                 numbers.opponent_mind.dodges_bites = 0.9;
             }
-            Tuned::Thirsty => numbers.diet.begins_watered = 0.3,
-            Tuned::ThirstyShepherd(x, z) => {
-                numbers.diet.begins_watered = 0.3;
-                numbers.regions = [regions(&numbers, &[Herd { at: [x, z], ..HERDS[0] }]), waters(&numbers, &SHOALS)].concat();
-            }
+            Tuned::Thirsty | Tuned::ThirstyShepherd(..) => numbers.diet.begins_watered = 0.3,
         }
         numbers
     }

@@ -5,16 +5,13 @@
       "@id": "dragon:Region_Plateau", "@type": "dragon:Region",
       "summary": "Around the plateau where a new dragon begins. Nobody has to look for food here.",
       "areas": [{"areaEast": -1000.0, "areaSouth": 1520.0, "areaMetres": 350.0}],
-      "residents": [{"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 45.0, "males": 1, "females": 9, "young": 4}]
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.25}]
     },
     {
       "@id": "dragon:Region_Tableland", "@type": "dragon:Region",
       "summary": "The wide high land in the south-west, down to the mouth of its river.",
       "areas": [{"areaEast": -1620.0, "areaSouth": 2100.0, "areaMetres": 1350.0}],
-      "residents": [
-        {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 45.0, "males": 1, "females": 7, "young": 3},
-        {"creature": "dragon:Creature_Deer", "herdsHere": 2, "roamMetres": 45.0, "males": 5}
-      ]
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.03}, {"creature": "dragon:Creature_Deer", "density": 0.03}]
     },
     {
       "@id": "dragon:Region_Meadow", "@type": "dragon:Region",
@@ -23,10 +20,7 @@
         {"areaEast": 1000.0, "areaSouth": 900.0, "areaMetres": 600.0},
         {"areaEast": 1900.0, "areaSouth": 1400.0, "areaMetres": 600.0}
       ],
-      "residents": [
-        {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 60.0, "males": 2, "females": 12, "young": 6},
-        {"creature": "dragon:Creature_Deer", "herdsHere": 2, "roamMetres": 45.0, "males": 5}
-      ]
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.1}, {"creature": "dragon:Creature_Deer", "density": 0.05}]
     },
     {
       "@id": "dragon:Region_NestCoast", "@type": "dragon:Region",
@@ -35,10 +29,7 @@
         {"areaEast": -3180.0, "areaSouth": -20.0, "areaMetres": 350.0},
         {"areaEast": -2790.0, "areaSouth": -840.0, "areaMetres": 250.0}
       ],
-      "residents": [
-        {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 35.0, "males": 1, "females": 6, "young": 4},
-        {"creature": "dragon:Creature_Deer", "herdsHere": 1, "roamMetres": 35.0, "males": 4}
-      ]
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.15}, {"creature": "dragon:Creature_Deer", "density": 0.15}]
     },
     {
       "@id": "dragon:Region_East", "@type": "dragon:Region",
@@ -47,7 +38,7 @@
         {"areaEast": 2600.0, "areaSouth": -180.0, "areaMetres": 420.0},
         {"areaEast": 2200.0, "areaSouth": -1330.0, "areaMetres": 350.0}
       ],
-      "residents": [{"creature": "dragon:Creature_Deer", "herdsHere": 1, "roamMetres": 40.0, "males": 6}]
+      "residents": [{"creature": "dragon:Creature_Deer", "density": 0.15}]
     },
     {
       "@id": "dragon:Region_North", "@type": "dragon:Region",
@@ -57,27 +48,13 @@
         {"areaEast": 1900.0, "areaSouth": -2880.0, "areaMetres": 400.0},
         {"areaEast": 2800.0, "areaSouth": -2000.0, "areaMetres": 550.0}
       ],
-      "residents": [
-        {"creature": "dragon:Creature_Sheep", "herdsHere": 1, "roamMetres": 38.0, "males": 1, "females": 8, "young": 4},
-        {"creature": "dragon:Creature_Deer", "herdsHere": 1, "roamMetres": 45.0, "males": 4}
-      ]
-    },
-    {
-      "@id": "dragon:Region_Heights", "@type": "dragon:Region",
-      "summary": "The steep slopes of the mountain, far above the woods.",
-      "areas": [
-        {"areaEast": -800.0, "areaSouth": -1000.0, "areaMetres": 1500.0},
-        {"areaEast": 300.0, "areaSouth": -300.0, "areaMetres": 900.0}
-      ],
-      "residents": [{"creature": "dragon:Creature_Goat", "herdsHere": 4, "roamMetres": 45.0, "males": 1, "females": 6, "young": 3}]
+      "residents": [{"creature": "dragon:Creature_Sheep", "density": 0.1}, {"creature": "dragon:Creature_Deer", "density": 0.03}]
     },
     {
       "@id": "dragon:Region_Lake", "@type": "dragon:Region",
       "summary": "The lake above the great meadow.",
       "areas": [{"areaEast": 600.0, "areaSouth": 330.0, "areaMetres": 420.0}],
-      "regionShoals": [
-        {"fishSort": "dragon:Fish_Trout", "shoalsHere": 4, "shoalRoam": 17.0, "fishCount": 14, "shortest": 0.32, "longest": 0.58}
-      ]
+      "regionShoals": [{"fishSort": "dragon:Fish_Trout", "density": 0.07}]
     },
     {
       "@id": "dragon:Region_MeadowRiver", "@type": "dragon:Region",
@@ -90,9 +67,7 @@
         {"areaEast": 1130.0, "areaSouth": 1550.0, "areaMetres": 75.0},
         {"areaEast": 1345.0, "areaSouth": 1650.0, "areaMetres": 75.0}
       ],
-      "regionShoals": [
-        {"fishSort": "dragon:Fish_Trout", "shoalsHere": 3, "shoalRoam": 18.0, "fishCount": 9, "shortest": 0.26, "longest": 0.43}
-      ]
+      "regionShoals": [{"fishSort": "dragon:Fish_Trout", "density": 0.12}]
     }
   ]
 }

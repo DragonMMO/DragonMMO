@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Fish, Region, Swimming};
+use defs::{Every, Fish, Swimming};
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3Swizzles};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use protocol::animal::turn;
@@ -16,6 +16,7 @@ use world::noise::{hash, unit};
 
 use crate::components::{NextId, Pastures, Swimmer, WorldSeed};
 use crate::herd::{ahead, heading};
+use crate::pasture::Shoal;
 use crate::{Id, Land};
 
 const SEED: u32 = 0x7207;
@@ -182,22 +183,15 @@ pub(crate) fn lively(life: &Swimming, hour: f32) -> f32 {
 /// Where a shoal lives: the middle of its water, and how far it may be from there.
 pub(crate) type Home = (DVec2, f64);
 
-/// Those of all shoals, by their numbers. A save may know a shoal that is no longer in any region.
-pub(crate) fn homes(pastures: &Pastures, regions: &[Region]) -> Vec<Option<Home>> {
-    pastures.swum.iter().map(|own| Some((own.at, own.shoal(regions)?.shoal_roam))).collect()
-}
-
-/// Puts all shoals into their water.
+/// Puts all shoals of a new world into their water.
 // fixed: how they begin, each a little different
-pub(crate) fn settle(world: &mut World) {
-    let places = crate::pasture::of(world).shoals();
-    let (land, regions) = (world.resource::<Land>().clone(), world.resource::<Every<Region>>().0.clone());
+pub(crate) fn settle(world: &mut World, shoals: &[Shoal]) {
+    let land = world.resource::<Land>().clone();
     let (fish, lives) = (world.resource::<Every<Fish>>().0.clone(), world.resource::<Every<Swimming>>().0.clone());
     let seed = world.resource::<WorldSeed>().begins_with as u32;
-    let shoals: Vec<_> = places.iter().filter_map(|own| Some((own.at, own.shoal(&regions)?))).collect();
     let mut waters = Waters::default();
     std::thread::scope(|s| {
-        let near = |(middle, shoal): &(DVec2, &defs::Shoal)| Waters::around(&land.island, *middle, shoal.shoal_roam + 3.0);
+        let near = |shoal: &Shoal| Waters::around(&land.island, shoal.at, shoal.roams + 3.0);
         let parts: Vec<_> = shoals.iter().map(|shoal| s.spawn(move || near(shoal))).collect();
         for part in parts {
             let part = part.join().expect("only looks at the water");
@@ -205,10 +199,10 @@ pub(crate) fn settle(world: &mut World) {
             waters.open.extend(part.open);
         }
     });
-    for (number, (middle, shoal)) in (0..).zip(shoals) {
+    for (number, shoal) in (0..).zip(shoals) {
         let room = lives[fish[shoal.fish as usize].swims as usize].fish_room;
         let mut taken: Vec<DVec2> = Vec::new();
-        for i in 0..shoal.fish_count {
+        for i in 0..shoal.count {
             let mut luck = 0;
             let mut random = || {
                 luck += 1;
@@ -217,8 +211,8 @@ pub(crate) fn settle(world: &mut World) {
             let length = lerp(shoal.shortest, shoal.longest, random());
             let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(length) };
             let place = (0..200).find_map(|_| {
-                let (far, side) = (f64::from(random().sqrt()) * shoal.shoal_roam, random() * TAU);
-                let at = middle + ahead(side) * far;
+                let (far, side) = (f64::from(random().sqrt()) * shoal.roams, random() * TAU);
+                let at = shoal.at + ahead(side) * far;
                 let free = taken.iter().all(|other| other.distance(at) > room);
                 pool.at(at).filter(|_| free).map(|cell| (at, cell))
             });
@@ -259,7 +253,7 @@ pub(crate) fn settle(world: &mut World) {
         }
     }
     *world.resource_mut::<Waters>() = waters;
-    world.resource_mut::<Pastures>().swum = places;
+    world.resource_mut::<Pastures>().swum = shoals.iter().map(|shoal| (shoal.at, shoal.roams)).collect();
 }
 
 /// Metres of water that one of this length needs.
@@ -280,9 +274,9 @@ impl Swimmer {
     }
 
     /// The middle of its water, and how far it may be from there.
-    fn home(&self, homes: &[Option<Home>]) -> Home {
+    fn home(&self, homes: &[Home]) -> Home {
         // fixed: only for a save with more shoals than there are now
-        homes.get(self.shoal as usize).copied().flatten().unwrap_or((self.position.xz(), 15.0))
+        homes.get(self.shoal as usize).copied().unwrap_or((self.position.xz(), 15.0))
     }
 
     /// The lowest and the highest that its middle may be, so that no fin is in the ground or in the air.
@@ -314,7 +308,7 @@ impl Swimmer {
         &mut self,
         id: EntityId,
         pool: &mut Pool,
-        (life, homes): (&Swimming, &[Option<Home>]),
+        (life, homes): (&Swimming, &[Home]),
         mates: &[&Mate],
         threat: Option<&Threat>,
         lively: f32,
@@ -438,7 +432,7 @@ impl Swimmer {
 
     /// What it does next, when it has done the last thing for long enough.
     // fixed: how long and how far, each a little different
-    fn choose(&mut self, id: EntityId, pool: &mut Pool, (life, homes): (&Swimming, &[Option<Home>]), mates: &[&Mate], flows: bool) {
+    fn choose(&mut self, id: EntityId, pool: &mut Pool, (life, homes): (&Swimming, &[Home]), mates: &[&Mate], flows: bool) {
         let (home, roam) = self.home(homes);
         let here = self.position.xz();
         let before = std::mem::replace(&mut self.doing, Doing::Hold);

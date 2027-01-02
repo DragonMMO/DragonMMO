@@ -285,7 +285,7 @@ mod tests {
         use crate::arrow::{Arrow, Target};
         use crate::duel::Duel;
         use crate::eye::{Eye, Followed};
-        use crate::game::Throws;
+        use crate::game::{Throws, pastures};
         use crate::hints::Hints;
         use crate::hotbar::Hotbar;
         use crate::marks::Marks;
@@ -306,16 +306,16 @@ mod tests {
         let land = Land { island: island.clone(), trunks: std::sync::Arc::new(trunks) };
         let send = |command| Order { player: PlayerId(1), command };
         let aim = |x: f32, y: f32| Command::Steer(Steer { aim: Vec3::new(x, y, -1.0).normalize(), ahead: 1.0, ..Default::default() });
-        let new = || Simulation::new(land.clone(), mind.clone(), game.clone());
+        let new = || Simulation::with_homes(land.clone(), mind.clone(), game.clone(), pastures::homes(&game));
         let begin = || {
             let mut simulation = new();
-            // Beside a herd, wherever the luck of this world puts it.
-            let flock = sim::pasture::all(&land, &game, 0)[0].at;
-            let at = DVec3::new(flock.x, 0.0, flock.y + 45.0);
+            // Beside a herd.
+            let [east, south] = pastures::HERDS[0].at;
+            let at = DVec3::new(east, 0.0, south + 45.0);
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
             // The fight has gone on for a while by then, so both do all that one does in a fight.
             let other = |player, command| Order { player: PlayerId(player), command };
-            let shoal = sim::pasture::shoals(&land, &game, 0)[0].at;
+            let shoal = glam::DVec2::from(pastures::SHOALS[0].at);
             let over = |x: f64, z: f64, high: f64| DVec3::new(x, f64::from(island.height(x, z)) + high, z);
             let dry = |x: &f64| island.water(*x, shoal.y).is_none();
             let shore = (0..400).map(|i| shoal.x - 0.5 * f64::from(i)).find(dry).unwrap();

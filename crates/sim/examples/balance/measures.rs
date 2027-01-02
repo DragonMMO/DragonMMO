@@ -7,15 +7,15 @@ use std::f64::consts::TAU;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, PoisonError};
 
-use defs::{Definitions, FormName, Resident};
+use defs::FormName;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING, size_of};
 use protocol::combat::Bite;
 use protocol::{Animal, Command, Snapshot, Steer};
+use sim::pasture::Pasture;
 use world::burns::SQUARE;
 
-use crate::pastures::{SHOALS, waters};
-use crate::play::{Herd, Play, World};
+use crate::play::{Play, World, middle};
 use crate::targets::BalanceMeasure::{self, *};
 use crate::targets::TargetAge::{self, Adult, Hatchling};
 
@@ -64,8 +64,8 @@ pub fn less_is_better(measure: BalanceMeasure) -> bool {
 }
 
 /// The largest herd of sheep, which is the one on the meadow.
-fn largest(world: &World) -> Herd {
-    of_sheep(world).into_iter().max_by_key(Herd::count).expect("there are flocks")
+fn largest(world: &World) -> Pasture {
+    of_sheep(world).into_iter().max_by_key(Pasture::count).expect("there are flocks")
 }
 
 /// How many tries run now, in all measures together.
@@ -131,15 +131,9 @@ fn way(i: usize) -> DVec3 {
     DVec3::new(x, 0.0, z)
 }
 
-/// The shoals are always the same, because opponents get their luck from how many live in the world before them.
-fn with(world: &World, herds: Vec<Herd>) -> Definitions {
-    let regions = herds.iter().map(Herd::region).chain(waters(&world.numbers, &SHOALS)).collect();
-    Definitions { regions, ..world.numbers.clone() }
-}
-
 /// The herds without the herds of deer. Targets that speak of sheep only count these.
-fn of_sheep(world: &World) -> Vec<Herd> {
-    world.herds.iter().copied().filter(|herd| herd.resident.creature == SHEEP).collect()
+fn of_sheep(world: &World) -> Vec<Pasture> {
+    world.herds.iter().copied().filter(|herd| herd.creature == SHEEP).collect()
 }
 
 /// The sheep that stands outermost on one side.
@@ -153,8 +147,8 @@ fn air_catches(world: &World) -> Vec<Value> {
     let herds = &of_sheep(world);
     let all = each(world, 4 * herds.len(), |mass, i| {
         let herd = herds[i % herds.len()];
-        let at = herd.middle() + way(i) * 170.0;
-        let mut play = Play::new(world, mass, with(world, vec![herd]), |_| world.above(at.x, at.z, 60.0));
+        let at = middle(&herd) + way(i) * 170.0;
+        let mut play = Play::new(world, mass, world.numbers.clone(), vec![herd], |_| world.above(at.x, at.z, 60.0));
         play.hunt(true, 60.0).unwrap_or(f32::INFINITY)
     });
     with_share(all, AirCatchSeconds, AirCatchShare)
@@ -171,7 +165,7 @@ fn with_share(all: Vec<(TargetAge, Vec<f32>)>, seconds: BalanceMeasure, share: B
 fn foot_catches(world: &World) -> Vec<Value> {
     let herds = &of_sheep(world);
     let all = each(world, 4 * herds.len(), |mass, i| {
-        let mut play = Play::new(world, mass, with(world, vec![herds[i % herds.len()]]), |now| {
+        let mut play = Play::new(world, mass, world.numbers.clone(), vec![herds[i % herds.len()]], |now| {
             let at = outermost(now, way(i), |_| true).position + way(i) * 25.0;
             world.above(at.x, at.z, 0.5)
         });
@@ -190,11 +184,11 @@ fn kilograms(world: &World, form: FormName) -> f32 {
 fn meals_to_fill(world: &World) -> Vec<Value> {
     let all = each(world, 6, |mass, i| {
         let herd = largest(world);
-        let mut numbers = with(world, vec![herd]);
+        let mut numbers = world.numbers.clone();
         numbers.diet.begins_fed = 0.0;
         let full = numbers.diet.belly_holds * mass / numbers.diet.raw_is_worth;
-        let at = herd.middle() + way(i) * 170.0;
-        let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 60.0));
+        let at = middle(&herd) + way(i) * 170.0;
+        let mut play = Play::new(world, mass, numbers, vec![herd], |_| world.above(at.x, at.z, 60.0));
         let mut meals = 0.0;
         while play.seconds() < 600.0 {
             // On foot is fine too.
@@ -212,10 +206,10 @@ fn meals_to_fill(world: &World) -> Vec<Value> {
 
 /// Flies for some minutes as people do, and works out from what that cost how long a full belly lasts.
 fn belly(world: &World, mass: f32, i: usize) -> f32 {
-    let mut numbers = with(world, vec![]);
+    let mut numbers = world.numbers.clone();
     numbers.diet.begins_fed = 1.0;
     let place = world.land.island.place("plateau").expect("a place of the island");
-    let mut play = Play::new(world, mass, numbers, |_| place + DVec3::Y * 400.0);
+    let mut play = Play::new(world, mass, numbers, vec![], |_| place + DVec3::Y * 400.0);
     let start = (play.seconds(), play.me().fed);
     for minute in 0..3 {
         // Half a minute ahead in a wide bow, then a climb, a glide, a sprint and a rest in the air.
@@ -237,12 +231,12 @@ fn belly_minutes(world: &World) -> Vec<Value> {
 
 /// Looks at a sheep of the meadow that isn't afraid, and toasts it if it should. Gives how many seconds of breath that took.
 fn roast(world: &World, mass: f32, i: usize, form: FormName, toasted: bool) -> Option<(Play, f32)> {
-    let mut numbers = with(world, vec![largest(world)]);
+    let mut numbers = world.numbers.clone();
     numbers.diet.begins_fed = 0.0;
     // The sheep has to stand, so dragons don't frighten these. Only fire does.
     numbers.temperaments.iter_mut().for_each(|life| life.fears.flee_metres = 0.5);
     let mut watches = None;
-    let mut play = Play::new(world, mass, numbers, |now| {
+    let mut play = Play::new(world, mass, numbers, vec![largest(world)], |now| {
         let sheep = outermost(now, way(i), |sheep| sheep.form == form);
         watches = Some(sheep.id);
         // As far as an adult likes to breathe, and nearer for small ones, whose breath is shorter.
@@ -288,9 +282,9 @@ fn toasting(world: &World) -> Vec<Value> {
 }
 
 /// Minutes until a herd of which one ewe is left is complete, in real time and with nobody near.
-fn regrows(world: &World, herd: Herd) -> f32 {
-    let mut sim = world.begin(with(world, vec![Herd { resident: Resident { males: 0, females: 1, young: 0, ..herd.resident }, ..herd }]));
-    sim.tune(with(world, vec![herd]));
+fn regrows(world: &World, herd: Pasture) -> f32 {
+    let mut sim = world.begin(world.numbers.clone(), vec![Pasture { males: 0, females: 1, young: 0, ..herd }]);
+    sim.herds()[0] = herd;
     let whole = herd.count() as usize;
     for second in 1..=2 * 3600 {
         (0..60).for_each(|_| sim.step(&[]));
@@ -304,8 +298,7 @@ fn regrows(world: &World, herd: Herd) -> f32 {
 /// How long herds need, and how many adults could always fly on what grows back on the meadow.
 fn herds(world: &World) -> Vec<Value> {
     let meadow = largest(world);
-    let whole = meadow.resident;
-    let meat: f32 = [(FormName::Male, whole.males), (FormName::Female, whole.females), (FormName::Young, whole.young)]
+    let meat: f32 = [(FormName::Male, meadow.males), (FormName::Female, meadow.females), (FormName::Young, meadow.young)]
         .iter()
         .map(|(kind, count)| *count as f32 * kilograms(world, *kind))
         .sum();
@@ -330,13 +323,13 @@ fn herds(world: &World) -> Vec<Value> {
 
 /// Stands on the meadow and breathes until nothing is left, from one side to the other. Gives the square metres that burned.
 fn burns(world: &World, mass: f32, i: usize, creeps: bool) -> f32 {
-    let mut numbers = with(world, vec![]);
+    let mut numbers = world.numbers.clone();
     if !creeps {
         numbers.fire_spread.creep_chance = 0.0;
     }
     let herd = largest(world);
-    let at = herd.middle() + way(i) * 30.0;
-    let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 0.5));
+    let at = middle(&herd) + way(i) * 30.0;
+    let mut play = Play::new(world, mass, numbers, vec![], |_| world.above(at.x, at.z, 0.5));
     let aim = |turn: f32| Steer { aim: way(i).as_vec3().rotate_y(turn).with_y(-0.3).normalize(), ..Default::default() };
     play.steer = aim(0.0);
     play.face();
@@ -367,7 +360,7 @@ fn burning(world: &World) -> Vec<Value> {
 fn flying(world: &World) -> Vec<Value> {
     let all = each(world, 3, |mass, i| {
         let place = world.land.island.place("plateau").expect("a place of the island");
-        let mut play = Play::new(world, mass, with(world, vec![]), |_| place + DVec3::Y * 3000.0);
+        let mut play = Play::new(world, mass, world.numbers.clone(), vec![], |_| place + DVec3::Y * 3000.0);
         let level = Steer { aim: way(i).as_vec3(), ahead: 1.0, ..Default::default() };
         // The mean over three seconds, since each wingbeat moves the body a little.
         let speed = |play: &mut Play, steer: Steer| {
@@ -400,7 +393,7 @@ fn running(world: &World) -> Vec<Value> {
     let herds = &of_sheep(world);
     let all = each(world, 2 * herds.len(), |mass, i| {
         let herd = herds[i % herds.len()];
-        let mut play = Play::new(world, mass, with(world, vec![]), |_| world.above(herd.middle().x, herd.middle().z, 0.5));
+        let mut play = Play::new(world, mass, world.numbers.clone(), vec![], |_| world.above(middle(&herd).x, middle(&herd).z, 0.5));
         play.steer.aim = way(i).as_vec3();
         play.face();
         play.go(5.0, Steer { walk: play.steer.aim, burst: true, ..play.steer });
@@ -414,7 +407,7 @@ fn running(world: &World) -> Vec<Value> {
 /// Stands at the shore of the lake without any water, and holds the key until it is full.
 fn drinking(world: &World) -> Vec<Value> {
     let all = each(world, 4, |mass, i| {
-        let mut numbers = with(world, vec![]);
+        let mut numbers = world.numbers.clone();
         numbers.diet.begins_watered = 0.0;
         let island = &world.land.island;
         let [x, z] = island.info.lake.middle.map(f64::from);
@@ -422,7 +415,7 @@ fn drinking(world: &World) -> Vec<Value> {
         let dry = |far: &f64| island.water(x + out.x * far, z + out.z * far).is_none();
         let shore = (0..4000).map(|i| 0.25 * f64::from(i)).find(dry).expect("a shore of the lake");
         let at = DVec3::new(x, 0.0, z) + out * (shore + f64::from(size_of(mass)));
-        let mut play = Play::new(world, mass, numbers, |_| world.above(at.x, at.z, 0.3));
+        let mut play = Play::new(world, mass, numbers, vec![], |_| world.above(at.x, at.z, 0.3));
         play.steer.aim = -out.as_vec3();
         play.face();
         let from = play.seconds();
@@ -442,7 +435,7 @@ fn drinking(world: &World) -> Vec<Value> {
 /// Bites in a hold don't count, because nobody can dodge them, and neither do claws.
 fn duel(world: &World, mass: f32, other: f32, i: usize) -> (f32, [f32; 2], bool) {
     let place = world.land.island.place("meadow").expect("a place of the island") + DVec3::Y * 120.0;
-    let mut play = Play::new(world, mass, with(world, vec![]), |_| place);
+    let mut play = Play::new(world, mass, world.numbers.clone(), vec![], |_| place);
     // Another moment makes another fight.
     play.go(0.1 * i as f32, play.steer);
     play.step(&[Command::Duel(Some(other)), Command::Auto(true)]);

@@ -15,12 +15,13 @@ use defs::Definitions;
 use dragon_core::PlayerId;
 use flight::Mind;
 use protocol::{Command, Order};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::nature::Nature;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, regions};
+use crate::pastures::{HERDS, herds};
 
 /// Milliseconds that the middle one of so many tries takes.
 fn usual(tries: usize, mut each: impl FnMut()) -> f64 {
@@ -42,10 +43,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mind = Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?));
     println!("{:>8} {:>10} {:>14} {:>11} {:>12}", "animals", "tick, ms", "snapshot, ms", "blend, ms", "snapshot, kB");
     for times in [0, 1, 10, 25, 50, 100] {
-        let mut numbers = Definitions::read(&data)?;
+        let numbers = Definitions::read(&data)?;
         // Many herds on the same pastures, because only herds of their own matter to animals.
-        numbers.regions = regions(&numbers, &HERDS.repeat(times));
-        let mut sim = Simulation::new(land.clone(), mind.clone(), numbers);
+        let homes = Homes { herds: herds(&numbers, &HERDS.repeat(times)), ..Default::default() };
+        let mut sim = Simulation::with_homes(land.clone(), mind.clone(), numbers, homes);
         sim.step(&(1..=16).map(|i| Order { player: PlayerId(i), command: Command::Join }).collect::<Vec<_>>());
         (0..240).for_each(|_| sim.step(&[]));
         let tick = usual(300, || sim.step(&[]));

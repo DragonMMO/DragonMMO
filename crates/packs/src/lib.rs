@@ -403,9 +403,9 @@ fn wrong(why: impl Into<String>) -> io::Error {
 mod tests {
     use super::*;
 
-    const CREATURES: [&str; 2] = ["goat", "sheep"];
+    const CREATURES: [&str; 2] = ["deer", "sheep"];
     /// The packs that the game runs without.
-    pub const ART: [&str; 3] = ["dragon", "goat", "sheep"];
+    pub const ART: [&str; 3] = ["deer", "dragon", "sheep"];
 
     /// An empty project folder that goes away after the test.
     pub struct Project(pub PathBuf);
@@ -491,12 +491,12 @@ mod tests {
             assert!(paths(&b.0, name).unwrap().is_empty(), "the game doesn't need the art");
         }
         b.follow(&a, &ART).unwrap();
-        assert_eq!(a.list(), ["creature-goat", "creature-sheep", "dragon", "goat", "island", "models", "sheep", "sounds", "textures"]);
+        assert_eq!(a.list(), ["creature-deer", "creature-sheep", "deer", "dragon", "island", "models", "sheep", "sounds", "textures"]);
         for name in &a.list() {
             assert_eq!(files(&a.0, name).unwrap(), files(&b.0, name).unwrap());
         }
-        assert_eq!(b.text("art/goat/Body.glb").as_deref(), Some("goat"));
-        for path in [PICTURE, "art/goat/model.json", "art/goat/README.md"] {
+        assert_eq!(b.text("art/deer/Body.glb").as_deref(), Some("deer"));
+        for path in [PICTURE, "art/deer/model.json", "art/deer/README.md"] {
             assert_eq!(b.text(path), None, "that is in Git");
         }
     }
@@ -520,7 +520,7 @@ mod tests {
     #[test]
     fn one_can_make_only_some_packs() {
         let a = Project::full("some");
-        let words = ["creature-goat", "goat"].map(String::from);
+        let words = ["creature-deer", "deer"].map(String::from);
         pack(&a.0, &a.packs(), &words).unwrap();
         assert_eq!(a.list(), words);
         let error = pack(&a.0, &a.packs(), &["cow".into()]).unwrap_err().to_string();
@@ -579,12 +579,12 @@ mod tests {
         for path in ["assets/textures/../../x", "/assets/textures/a", "C:/x", "assets/textures/a:b", "assets/data/a", ""] {
             assert!(!belongs("textures", path), "{path}");
         }
-        assert!(belongs("creature-goat", "assets/creatures/goat/model.skin") && belongs("goat", "art/goat/renders/a/b.png"));
-        for path in ["art/goat/model.json", "art/goat/a/Goat.glb", "art/goat", "art/goats/Goat.glb", "assets/creatures/goat/model.skin"] {
-            assert!(!belongs("goat", path), "{path}");
+        assert!(belongs("creature-deer", "assets/creatures/deer/model.skin") && belongs("deer", "art/deer/renders/a/b.png"));
+        for path in ["art/deer/model.json", "art/deer/a/Deer.glb", "art/deer", "art/deers/Deer.glb", "assets/creatures/deer/model.skin"] {
+            assert!(!belongs("deer", path), "{path}");
         }
-        for name in ["creature-..", "creature-", "creature-goat/..", "..", ""] {
-            assert!(!belongs(name, "assets/creatures/goat/model.skin") && !belongs(name, "art/x.glb"), "{name}");
+        for name in ["creature-..", "creature-", "creature-deer/..", "..", ""] {
+            assert!(!belongs(name, "assets/creatures/deer/model.skin") && !belongs(name, "art/x.glb"), "{name}");
         }
         assert!(
             belongs("dragon", "art/dragon/Dragon.glb") && !belongs("dragon", "art/dragon/Dragon.glb.exe") && !belongs("dragon", PICTURE)

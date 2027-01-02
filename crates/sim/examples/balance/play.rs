@@ -4,50 +4,34 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Area, Creature, Definitions, Region, Resident};
-use dragon_core::glam::{DVec2, DVec3, Vec3};
-use dragon_core::{EntityId, PlayerId, TICK_RATE};
+use defs::{Creature, Definitions, FormName};
+use dragon_core::glam::{DVec3, Vec3};
+use dragon_core::{EntityId, PlayerId, TICK_RATE, lerp};
 use flight::Mind;
 use flight::anatomy::size_of;
 use protocol::{Animal, Command, Dragon, Mode, Order, Snapshot, Steer};
+use sim::pasture::{Homes, Pasture};
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
+use crate::pastures::{HERDS, SHOALS, herds, waters};
 use crate::targets::{TargetAge, ToolDefinitions};
 
 const ME: PlayerId = PlayerId(1);
 
-/// A herd at the place that it has in the world whose luck begins with 0.
-#[derive(Clone, Copy, PartialEq)]
-pub struct Herd {
-    pub resident: Resident,
-    pub at: DVec2,
-}
-
-impl Herd {
-    /// How many animals it has when it is complete.
-    pub fn count(&self) -> u32 {
-        self.resident.males + self.resident.females + self.resident.young
-    }
-
-    /// The middle of its pasture on the map.
-    pub fn middle(&self) -> DVec3 {
-        DVec3::new(self.at.x, 0.0, self.at.y)
-    }
-
-    /// A region that is only this place, so that the herd is there in every world.
-    pub fn region(&self) -> Region {
-        let areas = vec![Area { east: self.at.x, south: self.at.y, radius: 0.0 }];
-        Region { areas, residents: vec![Resident { herds: 1, ..self.resident }], shoals: Vec::new() }
-    }
+/// The middle of a pasture on the map.
+pub fn middle(herd: &Pasture) -> DVec3 {
+    DVec3::new(herd.at.x, 0.0, herd.at.y)
 }
 
 pub struct World {
     pub land: Land,
     mind: Reflexes,
     pub numbers: Definitions,
-    pub herds: Vec<Herd>,
+    /// Sheep and deer at places that never change, so that changes of the map don't count as changes of the balance. Some
+    /// herds are as small as there can be, some as large, and the one on the meadow is the largest.
+    pub herds: Vec<Pasture>,
     /// How heavy a dragon of each age is, in kilograms.
     pub ages: [f32; TargetAge::ALL.len()],
 }
@@ -60,13 +44,22 @@ impl World {
         let nature = world::nature::Nature::read(&data)?;
         let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
         let numbers = Definitions::read(&data)?;
-        let all = sim::pasture::all(&land, &numbers, 0).into_iter();
-        let herds = all.filter_map(|own| Some(Herd { resident: *own.resident(&numbers.regions)?, at: own.at })).collect();
+        let size = |(i, herd): (usize, Pasture)| {
+            let share = [0.5, 0.25, 1.0, 0.0, 0.75][i % 5]; // fixed: from the smallest to the largest herd of its creature
+            let own = &numbers.creatures[herd.creature as usize].forms;
+            let form = |name: FormName| own.iter().find(|form| form.form == name);
+            let count = |name| form(name).map_or(0, |form| lerp(form.fewest as f32, form.most as f32, share).round() as u32);
+            let [males, females, young] = FormName::ALL.map(count);
+            Pasture { males, females, young, ..herd }
+        };
+        let herds = herds(&numbers, &HERDS).into_iter().enumerate().map(size).collect();
         Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers, herds, ages })
     }
 
-    pub fn begin(&self, numbers: Definitions) -> Simulation {
-        Simulation::new(self.land.clone(), self.mind.clone(), numbers)
+    /// The shoals are always the same, because opponents get their luck from how many live in the world before them.
+    pub fn begin(&self, numbers: Definitions, herds: Vec<Pasture>) -> Simulation {
+        let shoals = waters(&numbers, &SHOALS);
+        Simulation::with_homes(self.land.clone(), self.mind.clone(), numbers, Homes { herds, shoals })
     }
 
     /// Some metres above the ground, or above the water where there is some.
@@ -91,9 +84,9 @@ pub struct Play {
 
 impl Play {
     /// `start` says where the dragon begins, once the herds stand on their pastures.
-    pub fn new(world: &World, mass: f32, numbers: Definitions, start: impl FnOnce(&Snapshot) -> DVec3) -> Self {
+    pub fn new(world: &World, mass: f32, numbers: Definitions, herds: Vec<Pasture>, start: impl FnOnce(&Snapshot) -> DVec3) -> Self {
         let creatures = numbers.creatures.clone();
-        let mut sim = world.begin(numbers);
+        let mut sim = world.begin(numbers, herds);
         let at = start(&sim.snapshot());
         let orders = [Command::Join, Command::SetMass(mass), Command::Move(at)];
         sim.step(&orders.map(|command| Order { player: ME, command }));

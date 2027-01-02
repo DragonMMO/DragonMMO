@@ -1,4 +1,3 @@
 0 Creature_Sheep
 1 Creature_Deer
-2 Creature_Goat
 0 Fish_Trout

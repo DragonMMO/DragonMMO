@@ -1,7 +1,8 @@
 //! Herds and shoals at places that never change, for tests, recordings and films. In the game, each herd finds its own place by luck.
 #![allow(dead_code)]
 
-use defs::{Area, Definitions, Region, Resident, Shoal};
+use defs::Definitions;
+use sim::pasture::{Homes, Pasture, Shoal};
 
 /// A herd, with its creature by name.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,15 +36,14 @@ pub const HERDS: [Herd; 12] = [
     herd("deer", [-2800.0, -800.0], 35.0, [4, 0, 0]),
 ];
 
-/// A region for each herd that is only the middle of its pasture, so that luck has nothing to choose.
-pub fn regions(numbers: &Definitions, herds: &[Herd]) -> Vec<Region> {
-    let region = |herd: &Herd| {
-        let Herd { at: [east, south], roam_metres, males, females, young, .. } = *herd;
+/// The herds as a world wants them. They always come back to the same place.
+pub fn herds(numbers: &Definitions, herds: &[Herd]) -> Vec<Pasture> {
+    let pasture = |herd: &Herd| {
+        let Herd { at, roam_metres: roams, males, females, young, .. } = *herd;
         let creature = numbers.creature(herd.creature).expect("a creature of this name");
-        let resident = Resident { creature, herds: 1, roam_metres, males, females, young };
-        Region { areas: vec![Area { east, south, radius: 0.0 }], residents: vec![resident], shoals: Vec::new() }
+        Pasture { region: None, creature, at: at.into(), roams, males, females, young }
     };
-    herds.iter().map(region).collect()
+    herds.iter().map(pasture).collect()
 }
 
 /// A shoal of trout.
@@ -73,13 +73,17 @@ pub const SHOALS: [Pool; 7] = [
     pool([1386.0, 1655.0], 20.0, 10, [0.28, 0.44]),
 ];
 
-/// The same as [`regions`] for shoals.
-pub fn waters(numbers: &Definitions, shoals: &[Pool]) -> Vec<Region> {
+/// The same for shoals.
+pub fn waters(numbers: &Definitions, shoals: &[Pool]) -> Vec<Shoal> {
     let fish = numbers.fish.iter().position(|fish| fish.name == "trout").expect("trout") as u32;
-    let region = |pool: &Pool| {
-        let Pool { at: [east, south], roam_metres, count, long: [shortest, longest] } = *pool;
-        let shoal = Shoal { fish, shoals: 1, shoal_roam: roam_metres, fish_count: count, shortest, longest };
-        Region { areas: vec![Area { east, south, radius: 0.0 }], residents: Vec::new(), shoals: vec![shoal] }
+    let shoal = |pool: &Pool| {
+        let Pool { at, roam_metres: roams, count, long: [shortest, longest] } = *pool;
+        Shoal { region: None, fish, at: at.into(), roams, count, shortest, longest }
     };
-    shoals.iter().map(region).collect()
+    shoals.iter().map(shoal).collect()
+}
+
+/// All of them.
+pub fn homes(numbers: &Definitions) -> Homes {
+    Homes { herds: herds(numbers, &HERDS), shoals: waters(numbers, &SHOALS) }
 }

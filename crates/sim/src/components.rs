@@ -310,13 +310,14 @@ pub(crate) struct Orders {
     pub sent: Vec<protocol::Order>,
 }
 
-/// Where each herd and each shoal lives. Luck chose the place, so no definition knows it.
+/// Where each herd and each shoal lives, and how large each herd is when it is complete. Luck chose both, so no
+/// definition knows them.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Pastures {
     /// The pasture of each herd, by the number that its animals know it by.
     pub grazed: Vec<crate::pasture::Pasture>,
     /// The water of each shoal, by the number that its fish know it by.
-    pub swum: Vec<crate::pasture::Pasture>,
+    pub swum: Vec<crate::fish::Home>,
 }
 
 /// What chance starts from in this world. Whoever starts it chooses this, so another world has other dragons, and its
@@ -505,4 +506,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 33;
+pub(crate) const SAVE_VERSION: u32 = 34;

@@ -210,8 +210,8 @@ mod tests {
             b.put(&format!("assets/{name}/mine"), "mine");
         }
         b.put("assets/creatures/sheep/mine", "mine");
-        assert_eq!(wanted(&b.0, false).unwrap(), ["creature-goat"], "a new creature comes, and a changed one stays");
-        b.put("assets/creatures/goat/mine", "mine");
+        assert_eq!(wanted(&b.0, false).unwrap(), ["creature-deer"], "a new creature comes, and a changed one stays");
+        b.put("assets/creatures/deer/mine", "mine");
         assert!(wanted(&b.0, false).unwrap().is_empty());
         // Unless they come from a pack that was cut off halfway.
         let list = Packs::read(&b.0.join("assets")).unwrap();

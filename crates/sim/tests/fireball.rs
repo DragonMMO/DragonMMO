@@ -13,12 +13,13 @@ use flight::anatomy::{ADULT, HATCHLING};
 use protocol::combat::Part;
 use protocol::fireball::Struck;
 use protocol::{Blast, Command, Order, Snapshot, Steer};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, regions};
+use crate::pastures::{HERDS, herds};
 
 const ME: PlayerId = PlayerId(1);
 const OTHER: PlayerId = PlayerId(2);
@@ -47,12 +48,12 @@ fn say(sim: &mut Simulation, player: PlayerId, commands: &[Command]) {
 }
 
 /// A player with a dragon of so many kilograms.
-fn simulation(mass: f32, at: DVec3, herds: bool) -> Simulation {
+fn simulation(mass: f32, at: DVec3, sheep: bool) -> Simulation {
     let numbers = numbers();
     let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-    let regions = regions(&numbers, if herds { &HERDS } else { &[] });
+    let homes = Homes { herds: herds(&numbers, if sheep { &HERDS } else { &[] }), ..Default::default() };
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, regions, ..numbers });
+    let mut sim = Simulation::with_homes(land(), mind, Definitions { new_dragon, ..numbers }, homes);
     say(&mut sim, ME, &[Command::Join, Command::Move(at)]);
     sim
 }

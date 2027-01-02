@@ -121,7 +121,7 @@ Each row is a pull request of its own, and worth having without the next one.
 | # | Step | Done when |
 |---|---|---|
 | 1 | **A creature has only the parts that it needs.** A barnacle doesn't graze, and a porcupine doesn't flee. It names its body plan, and fish become creatures like all others instead of a list of their own | Recordings show that all animals still do the same |
-| 2 | **Effects**, first from eating | Goat meat does something that you feel |
+| 2 | **Effects**, first from eating | Deer meat does something that you feel |
 | 3 | **Abilities** with Warn, Turn and Shoot | A porcupine defends itself |
 | 4 | **Cling** | Barnacles sit on you, others see them there, and fire burns them off |
 | 5 | **Leap**, and animals that live in trees | A climber jumps at you |

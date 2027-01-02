@@ -7,10 +7,6 @@
             sha256: "f72a4432969e1f37e8b8445b5e36015e29e227d857768a34613e74c3c7ff5eb8",
             bytes: 3923462,
         ),
-        "creature-goat": (
-            sha256: "ffc627d06c6048a9baae74d6ca5fdc5a3ae9fae75289e6624f5e6b0106fe1b91",
-            bytes: 9046248,
-        ),
         "creature-sheep": (
             sha256: "43c2e34f8b3b79776d354933f08286cc4822a9815374539da913fc38b1637894",
             bytes: 8415878,
@@ -26,10 +22,6 @@
         "dragon": (
             sha256: "abdb11d2614d2fb13e842ec6884a1aae23254294ee290f27134e523d9e7cd08e",
             bytes: 608621688,
-        ),
-        "goat": (
-            sha256: "9569ffbc5d69992528b99f8f64a9b37e823e8692deb8ccb7778eeff830155818",
-            bytes: 73149586,
         ),
         "island": (
             sha256: "28b674f862a20ffa6a74a4af9e70e7c14b051da4720b4f32198b6016ba810cd0",

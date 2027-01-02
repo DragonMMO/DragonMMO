@@ -15,6 +15,7 @@ dragon:CreatureShape a sh:NodeShape ;
     sh:property [ sh:path dragon:creatureName ; sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9_]*$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:temperament ; sh:class dragon:Temperament ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:habitat ; sh:class dragon:Habitat ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:roamMetres ; sh:datatype xsd:double ; sh:minInclusive 5.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:forms ; sh:class dragon:Form ; sh:minCount 1 ; sh:maxCount 3 ] ;
     sh:property [ sh:path dragon:grazesAt ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:grazesNoseDown ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 90.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -25,6 +26,8 @@ dragon:FormShape a sh:NodeShape ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path dragon:form ; sh:datatype dragon:FormName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:fewestTogether ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:mostTogether ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 200 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:weighs ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 2000.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:bodySize ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 4.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:toMiddle ; sh:datatype xsd:double ; sh:minInclusive 0.02 ; sh:maxInclusive 3.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -55,7 +58,7 @@ dragon:RegionShape a sh:NodeShape ;
     sh:property dragon:SummaryField , dragon:KeptForField ;
     sh:property [ sh:path dragon:areas ; sh:class dragon:Area ; sh:minCount 1 ] ;
     sh:property [ sh:path dragon:residents ; sh:class dragon:Resident ] ;
-    sh:property [ sh:path dragon:regionShoals ; sh:class dragon:Shoal ] .
+    sh:property [ sh:path dragon:regionShoals ; sh:class dragon:FishHere ] .
 
 dragon:AreaShape a sh:NodeShape ;
     sh:targetClass dragon:Area ;
@@ -70,11 +73,7 @@ dragon:ResidentShape a sh:NodeShape ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path dragon:creature ; sh:class dragon:Creature ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:herdsHere ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 500 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:roamMetres ; sh:datatype xsd:double ; sh:minInclusive 5.0 ; sh:maxInclusive 500.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:males ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:females ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:young ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:maxInclusive 100 ; sh:maxCount 1 ] .
+    sh:property [ sh:path dragon:density ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:TemperamentShape a sh:NodeShape ;
     sh:targetClass dragon:Temperament ;
@@ -207,6 +206,12 @@ dragon:FearsRule a sh:NodeShape ;
     dragon:enforces dragon:Game4 ;
     sh:message "Animals look up before they run." ;
     sh:property [ sh:path dragon:fleeMetres ; sh:lessThan dragon:noticeMetres ] .
+
+dragon:HerdSizeRule a sh:NodeShape ;
+    sh:targetClass dragon:Form , dragon:Fish ;
+    dragon:enforces dragon:Game6 ;
+    sh:message "The smallest herd or shoal is no larger than the largest one." ;
+    sh:property [ sh:path dragon:fewestTogether ; sh:lessThanOrEquals dragon:mostTogether ] .
 
 dragon:HabitatRule a sh:NodeShape ;
     sh:targetClass dragon:Habitat ;

@@ -9,7 +9,7 @@
       "trailMetres": 3.0,
       "returnSeconds": 100.0,
       "goodGround": 0.75,
-      "placeTries": 300,
+      "placeTries": 2000,
       "returnTries": 8
     },
     {

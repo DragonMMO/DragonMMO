@@ -21,6 +21,7 @@ use glam::{DVec3, Quat, Vec3};
 use protocol::fish::{Doing, Fish};
 use protocol::{Command, Order};
 use render::{Camera, Frame, Renderer, Rings, Scene};
+use sim::pasture::Homes;
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
@@ -56,16 +57,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some((place @ ("shoal" | "home"), number)) = what.split_once('=') {
         hour = word(2).map_or(Ok(10.0), str::parse::<f32>)?;
         let (view, wanted) = (word(3).unwrap_or("above"), word(4).unwrap_or("cruise"));
-        let mut numbers = Definitions::read(&assets.join("data"))?;
+        let numbers = Definitions::read(&assets.join("data"))?;
         let land = Land { island: island.clone(), trunks: Arc::new(Trunks::new(&island, &nature)) };
         let number: usize = number.parse()?;
         let mut shoal = *pastures::SHOALS.get(number).ok_or("no such shoal")?;
         if place == "home" {
-            shoal.at = sim::pasture::shoals(&land, &numbers, 0).get(number).ok_or("no such shoal")?.at.into();
+            shoal.at = Homes::find(&land, &numbers, 0).shoals.get(number).ok_or("no such shoal")?.at.into();
         }
-        numbers.regions = pastures::waters(&numbers, &[shoal]);
+        let homes = Homes { shoals: pastures::waters(&numbers, &[shoal]), ..Default::default() };
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        let mut sim = Simulation::new(land, mind, numbers);
+        let mut sim = Simulation::with_homes(land, mind, numbers, homes);
         let order = |command| Order { player: PlayerId(1), command };
         sim.step(&[order(Command::Join), order(Command::SetHour(hour))]);
         (0..600).for_each(|_| sim.step(&[]));

@@ -1,19 +1,19 @@
 //! Every fish does what the water, its shoal and the dragons make it do.
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Fish, Region, Swimming};
+use defs::{Every, Fish, Swimming};
 use dragon_core::glam::{DVec3, Vec3, Vec3Swizzles};
 use flight::anatomy::SCALE;
 use protocol::fish::Doing;
 
 use crate::body::Body;
 use crate::components::{Clock, Pastures, Swimmer};
-use crate::fish::{LOOKS, Mate, Pool, Threat, Waters, homes, lively, needs};
+use crate::fish::{LOOKS, Mate, Pool, Threat, Waters, lively, needs};
 use crate::{Id, Land};
 
 pub(crate) fn run(
     (land, clock, pastures): (Res<Land>, Res<Clock>, Res<Pastures>),
-    (lives, sorts, regions): (Res<Every<Swimming>>, Res<Every<Fish>>, Res<Every<Region>>),
+    (lives, sorts): (Res<Every<Swimming>>, Res<Every<Fish>>),
     mut waters: ResMut<Waters>,
     dragons: Query<(&Id, &Body)>,
     mut all: Query<(&Id, &mut Swimmer)>,
@@ -35,7 +35,6 @@ pub(crate) fn run(
         // fixed: how much its size counts
         .map(|(id, body)| (id.0, body.dragon.position, body.dragon.velocity, 0.35 + 0.65 * body.anatomy.size / SCALE))
         .collect();
-    let homes = homes(&pastures, &regions.0);
     for (id, mut fish) in &mut all {
         let life = &lives.0[sorts.0[fish.fish as usize].swims as usize];
         let mut pool = Pool { waters: &mut waters, island: &land.island, needs: needs(fish.length) };
@@ -51,7 +50,7 @@ pub(crate) fn run(
             let nearest = dragons.iter().map(threat).min_by(|(a, one), (b, other)| a.near.total_cmp(&b.near).then(one.cmp(other)));
             let threat = nearest.map(|(threat, _)| threat);
             let near: Vec<&Mate> = mates.iter().filter(|mate| mate.shoal == fish.shoal && mate.id != id.0).collect();
-            fish.look(id.0, &mut pool, (life, &homes), &near, threat.as_ref(), lively(life, clock.hour as f32), clock.tick);
+            fish.look(id.0, &mut pool, (life, &pastures.swum), &near, threat.as_ref(), lively(life, clock.hour as f32), clock.tick);
         }
         if fish.doing == Doing::Leap { fish.leap(&mut pool) } else { fish.go(&mut pool) }
     }

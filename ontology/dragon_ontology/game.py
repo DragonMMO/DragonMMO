@@ -25,35 +25,29 @@ def check_air_moves_nobody(o: Ontology) -> list[str]:
 
 @enforces("Game 6")
 def check_regions(o: Ontology) -> list[str]:
-    """Each region is on the map, has room for all its herds, and only animals that there are, with mothers for the young."""
+    """Each region is on the map, and large enough for a herd. Herds have animals, and mothers for the young."""
     problems = []
-    counts = {"Male": "males", "Female": "females", "Young": "young"}
     for region in o.all("Region"):
-        at, room = o.at(region.name), 0.0
+        at = o.at(region.name)
         for area in region["areas"]:
             far = max(abs(area["areaEast"]), abs(area["areaSouth"])) + area["areaMetres"]
             if far > HALF_MAP:
                 problems.append(f"{at} goes {far - HALF_MAP:.0f} m beyond the edge of the map")
-            room += math.pi * area["areaMetres"] ** 2
-        if not region["residents"] and not region["regionShoals"]:
+        here = [o.entries[one["creature"]] for one in region["residents"]] + [o.entries[one["fishSort"]] for one in region["regionShoals"]]
+        if not here:
             problems.append(f"{at} has nobody who lives there")
-        needed = sum(one["shoalsHere"] * math.pi * one["shoalRoam"] ** 2 for one in region["regionShoals"])
-        for one in region["residents"]:
-            creature = o.entries[one["creature"]]
-            needed += one["herdsHere"] * math.pi * one["roamMetres"] ** 2
-            if not any(one[count] for count in counts.values()):
-                problems.append(f"{at} has herds of {creature['creatureName']} without animals")
-            if one["young"] and not one["females"]:
-                problems.append(f"{at} has young {creature['creatureName']}, but no female that they could stay with")
-            known = {form["form"] for form in creature["forms"]}
-            problems += [
-                f"{at} has {count} of {creature['creatureName']}, but {creature.name} has no form {form}"
-                for form, count in counts.items()
-                if one[count] and form not in known
-            ]
-        # Herds keep apart, and much of the land is too steep, too wet or too thick with trees.
-        if needed * 4 > room:
-            problems.append(f"{at} is too small: its herds need {needed * 4 / 1e6:.1f} square kilometres, and it has {room / 1e6:.1f}")
+        names = [one["creatureName"] for one in here]
+        problems += [f"{at} has {name} twice" for name in sorted({name for name in names if names.count(name) > 1})]
+        widest = max(area["areaMetres"] for area in region["areas"])
+        problems += [
+            f"{at} is too small for {one['creatureName']}, which roam {one['roamMetres']:g} m" for one in here if one["roamMetres"] > widest
+        ]
+    for creature in o.all("Creature"):
+        most, fewest = ({form["form"]: form[count] for form in creature["forms"]} for count in ("mostTogether", "fewestTogether"))
+        if not any(fewest.values()):
+            problems.append(f"{o.at(creature.name)} can have herds without animals, because no form has a fewestTogether of 1 or more")
+        if most.get("Young") and not fewest.get("Female"):
+            problems.append(f"{o.at(creature.name)} has young ones, but not always a female that they could stay with")
     for habitat in o.all("Habitat"):
         for least, most in (("gentlestSlope", "steepestSlope"), ("leastTrees", "mostTrees"), ("lowestGround", "highestGround")):
             if habitat[least] >= habitat[most]:

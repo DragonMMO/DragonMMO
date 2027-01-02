@@ -198,8 +198,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Luck>()
             .uses::<defs::Wildlife>()
             .uses::<defs::Every<defs::Temperament>>()
-            .uses::<defs::Every<defs::Creature>>()
-            .uses::<defs::Every<defs::Region>>(),
+            .uses::<defs::Every<defs::Creature>>(),
         Contract::of("walk", crate::systems::walk::run)
             .reads::<crate::Id>()
             .reads::<crate::components::Breed>()
@@ -212,8 +211,7 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Route>()
             .uses::<defs::Wildlife>()
             .uses::<defs::Every<defs::Temperament>>()
-            .uses::<defs::Every<defs::Creature>>()
-            .uses::<defs::Every<defs::Region>>(),
+            .uses::<defs::Every<defs::Creature>>(),
         Contract::of("fall", crate::systems::fall::run)
             .reads::<crate::Id>()
             .reads::<crate::components::Breed>()
@@ -273,7 +271,6 @@ pub(crate) fn all() -> Vec<Contract> {
             .writes::<crate::components::Swimmer>()
             .writes::<crate::fish::Waters>()
             .uses::<defs::Every<defs::Swimming>>()
-            .uses::<defs::Every<defs::Fish>>()
-            .uses::<defs::Every<defs::Region>>(),
+            .uses::<defs::Every<defs::Fish>>(),
     ]
 }

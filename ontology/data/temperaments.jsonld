@@ -46,50 +46,6 @@
       "herds": {"roomMetres": 1.7, "touchMetres": 0.9, "pushSpeed": 6.0, "staysTogether": 0.5, "runsAlong": 0.4}
     },
     {
-      "@id": "dragon:Temperament_Climber", "@type": "dragon:Temperament",
-      "summary": "Trusts its steep slopes: it lets a dragon come closer, runs up as well as down, and is quick to graze again.",
-      "moves": {
-        "walkSpeed": 0.8,
-        "trotSpeed": 2.2,
-        "trotsBeyond": 25.0,
-        "runSpeed": 8.2,
-        "tireSeconds": 20.0,
-        "tiredSpeed": 0.55,
-        "restsSlower": 3.0,
-        "steerCalm": 2.0,
-        "steerFleeing": 5.5,
-        "startCalm": 1.5,
-        "startFleeing": 8.0,
-        "uphillCosts": 0.3,
-        "climbSlope": 1.1,
-        "climbSlopeAtMost": 3.0
-      },
-      "grazes": {"grazeSeconds": 5.0, "grazeSecondsMore": 14.0},
-      "watches": {
-        "lookUpChance": 0.02,
-        "usedLookUpChance": 0.0008,
-        "usedToSeconds": 18.0,
-        "forgetSeconds": 60.0,
-        "watchSeconds": 3.0,
-        "watchSecondsMore": 4.0,
-        "glanceChance": 0.14,
-        "glanceSeconds": 2.0,
-        "glanceSecondsMore": 4.0
-      },
-      "fears": {
-        "noticeMetres": 200.0,
-        "fleeMetres": 65.0,
-        "staysAfraid": 1.6,
-        "tiredAfraid": 0.65,
-        "expectSeconds": 2.5,
-        "calmFactor": 1.35,
-        "calmSeconds": 5.0,
-        "alarmMetres": 35.0,
-        "alarmChance": 0.07
-      },
-      "herds": {"roomMetres": 1.6, "touchMetres": 0.9, "pushSpeed": 6.0, "staysTogether": 0.4, "runsAlong": 0.4}
-    },
-    {
       "@id": "dragon:Swimming_ShyShoal", "@type": "dragon:Swimming",
       "summary": "Shy fish that feed in the morning and in the evening, and hide from everything large.",
       "cruiseSpeed": 0.42,

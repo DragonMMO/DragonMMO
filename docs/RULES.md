@@ -21,8 +21,9 @@ What makes it this game. Change these only on purpose.
    - A check: No system that moves dragons knows the weather. (`check_air_moves_nobody`)
    - A test: `crates/sim/tests/headless.rs::no_wind_carries_a_dragon`.
 6. **The game finds every herd a pasture of its own in its region, on dry ground that its creature likes.**
-   - A check: Each region is on the map, has room for all its herds, and only animals that there are, with mothers for the young. (`check_regions`)
+   - A check: Each region is on the map, and large enough for a herd. Herds have animals, and mothers for the young. (`check_regions`)
    - A shape: There has to be ground between the least and the most that a creature likes. (`HabitatRule`)
+   - A shape: The smallest herd or shoal is no larger than the largest one. (`HerdSizeRule`)
    - A test: `crates/sim/tests/herd.rs::a_herd_grazes_in_peace_and_stays_on_its_pasture`.
    - A test: `crates/sim/tests/regions.rs::every_herd_finds_a_pasture_that_its_creature_likes`.
 7. **Height is speed. A dive is the fastest way to move, and strength makes it faster still.**

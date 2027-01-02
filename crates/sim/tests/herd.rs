@@ -12,11 +12,12 @@ use flight::Mind;
 use flight::anatomy::ADULT;
 use protocol::animal::Doing;
 use protocol::{Animal, Command, Order};
+use sim::pasture::{Homes, Pasture};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::pastures::{HERDS, Herd, regions};
+use crate::pastures::{HERDS, Herd, herds};
 
 /// Its number never changes, see `ontology/creature-numbers.txt`.
 const DEER: u32 = 1;
@@ -48,8 +49,8 @@ fn begin(number: usize) -> Simulation {
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
     let mut numbers = Definitions::read(&assets().join("data")).unwrap();
     numbers.new_dragon = new_dragon;
-    numbers.regions = regions(&numbers, &HERDS[number..=number]);
-    Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
+    let homes = Homes { herds: herds(&numbers, &HERDS[number..=number]), ..Default::default() };
+    Simulation::with_homes(land(), Reflexes(Arc::new(mind)), numbers, homes)
 }
 
 fn order(command: Command) -> Order {
@@ -216,17 +217,14 @@ fn a_chased_herd_stays_on_dry_ground() {
 
 #[test]
 fn a_save_from_before_there_were_deer_gets_them() {
-    let begin = |herds: &[Herd]| {
+    let mut all = defs();
+    all.wildlife.return_seconds = 2.0;
+    let mut old = all.clone();
+    old.regions.iter_mut().for_each(|region| region.residents.retain(|one| one.creature != DEER));
+    let begin = |numbers: &Definitions| {
         let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).unwrap();
-        let mut numbers = defs();
-        numbers.wildlife.return_seconds = 2.0;
-        numbers.regions = regions(&numbers, herds);
-        Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
+        Simulation::new(land(), Reflexes(Arc::new(mind)), numbers.clone())
     };
-    let all = HERDS;
-    // The sheep come first in the list, so that they keep their numbers.
-    let old: Vec<_> = all.iter().take_while(|herd| herd.creature != "deer").copied().collect();
-    let deer: u32 = all.iter().skip(old.len()).map(|herd| herd.males).sum();
     let mut before = begin(&old);
     before.step(&[]);
     let save = Save::from_bytes(&before.save().to_bytes()).unwrap();
@@ -234,10 +232,12 @@ fn a_save_from_before_there_were_deer_gets_them() {
     after.load(&save);
     let sheep = before.snapshot().animals;
     assert_eq!(after.snapshot().animals, sheep);
-    // Every herd gets one after the other.
-    (0..15 * 60).for_each(|_| after.step(&[]));
+    // A herd first looks for a place, and then gets one after the other.
+    (0..60 * 60).for_each(|_| after.step(&[]));
+    let deer: u32 = after.herds().iter().filter(|herd| herd.creature == DEER).map(Pasture::count).sum();
     let now = after.snapshot().animals;
     let count = now.iter().filter(|sheep| sheep.creature == DEER).count();
+    assert!(deer > 0);
     assert_eq!((count, now.len()), (deer as usize, sheep.len() + deer as usize));
     stands_well(&now, 0);
 }
