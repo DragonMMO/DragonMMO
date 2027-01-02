@@ -11,7 +11,7 @@ use dragon_core::glam::{DVec3, Quat, Vec3, Vec3A};
 use flight::anatomy::{ADULT, HATCHLING};
 use flight::pilot::unit;
 use flight::{Anatomy, Dragon, Mode, Poses, Steer};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
@@ -247,7 +247,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     dragon.soar(&anatomy, &poses, &place, &goal);
                     sums.micros += from.elapsed().as_secs_f64() * 1e6;
                     let pose = dragon.pose();
-                    let bones = rig.bones(&anatomy, false, &pose, &mut motion, TICK as f32);
+                    let bones = rig.bones(&anatomy, &Figure::default(), &pose, &mut motion, TICK as f32);
                     if dragon.mode != Mode::Air {
                         if *kind == "landing" {
                             break;

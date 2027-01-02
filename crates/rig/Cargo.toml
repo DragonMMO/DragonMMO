@@ -1,6 +1,6 @@
 [package]
 name = "rig"
-description = "Puts the models of dragons, sheep and trout on their simulated bodies"
+description = "Puts the models of dragons, sheep, deer and trout on their simulated bodies"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 defs.workspace = true
 dragon_core.workspace = true
 flight.workspace = true
+looks.workspace = true
 protocol.workspace = true
 serde.workspace = true
 world.workspace = true

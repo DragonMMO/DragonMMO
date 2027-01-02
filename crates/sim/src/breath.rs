@@ -1,5 +1,5 @@
 //! Breath: a dragon sprays two liquids that burn as soon as they meet. The drops fly, fall, and slide
-//! over what they hit, until they have burned up.
+//! over what they hit, until they have burned up. On other dragons most of them stay, see [`crate::splash`].
 //!
 //! Snapshots only say how hard and where to a dragon breathes. Whoever wants the drops, such as a client
 //! that draws them, lets a [`Jet`] follow the snapshots, and gets the same ones as the simulation.
@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::Land;
 use crate::components::BreathReserve;
 use crate::place::Place;
+use crate::splash::{Contact, Met, Others, Target, around, carried, hits};
 
 /// A drop of burning liquid.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -27,6 +28,7 @@ pub struct Drop {
     pub velocity: Vec3,
     /// From 0 when it leaves the mouth to 1 when it has burned up.
     pub age: f32,
+    pub met: Met,
 }
 
 /// Where a jet begins and how it moves.
@@ -53,6 +55,9 @@ pub struct Jet {
     pub drops: Vec<Drop>,
     /// How many there were so far. Their small differences follow from it.
     count: u32,
+    /// Whom it has hit in this tick.
+    #[serde(skip)]
+    pub hits: Vec<Contact>,
 }
 
 /// The way to breathe that hits something that moves, and the share of their time that the drops need to
@@ -82,9 +87,16 @@ fn luck(count: u32, which: u32) -> f32 {
     (x ^ x >> 16) as f32 / u32::MAX as f32 * 2.0 - 1.0
 }
 
+// fixed: how thick the fire around a drop is
+/// How far around a drop somebody gets hit, in sizes. Around older ones there is more fire.
+fn room(age: f32) -> f32 {
+    0.12 + 0.6 * age
+}
+
 impl Jet {
     /// Goes one tick on. The length of `breath` says how hard the dragon breathes, from 0 to 1.
-    pub fn step(&mut self, fire: &FireBreath, land: &Land, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
+    pub fn step(&mut self, fire: &FireBreath, land: &Land, others: Others, anatomy: &Anatomy, mouth: &Mouth, breath: Vec3) {
+        self.hits.clear();
         if self.drops.is_empty() && breath == Vec3::ZERO {
             return;
         }
@@ -96,11 +108,23 @@ impl Jet {
         let slows = (-fire.drop_drag / pace * dt).exp();
         // Twice in a tick, so half of it each time.
         let slides = (-fire.drop_slides / pace * dt).exp().sqrt();
-        for drop in &mut self.drops {
+        let near = others.near(&self.drops);
+        for (i, drop) in self.drops.iter_mut().enumerate() {
             drop.age += dt / (fire.drop_burns_seconds * pace);
+            if drop.clings() {
+                if !carried(drop, &near) {
+                    drop.age = 1.0;
+                }
+                continue;
+            }
+            let from = drop.at;
             drop.velocity.y -= GRAVITY * dt;
             drop.velocity *= slows;
             drop.fly(&place, fire.drop_size * anatomy.size, slides, dt);
+            if !near.is_empty() {
+                let lucky = 0.5 + 0.5 * luck(self.count.wrapping_add(i as u32), 1);
+                self.hits.extend(hits(drop, from, &near, room(drop.age) * anatomy.size, lucky));
+            }
         }
         self.drops.retain(|drop| drop.age < 1.0);
 
@@ -117,7 +141,7 @@ impl Jet {
             let fast = fire.drop_speed * pace * gush * lerp(fire.slowest_share, 1.0, strength);
             let velocity = (ahead + off).normalize_or(ahead) * fast + mouth.velocity;
             let at = mouth.at + ((velocity - mouth.velocity) * dt * part).as_dvec3();
-            self.drops.push(Drop { at, velocity, age: dt * part / (fire.drop_burns_seconds * pace) });
+            self.drops.push(Drop { at, velocity, age: dt * part / (fire.drop_burns_seconds * pace), met: Met::Nobody });
             self.count = self.count.wrapping_add(1);
         }
     }
@@ -167,18 +191,31 @@ impl Jets {
                 own.0 = Anatomy::new(dragon.mass);
             }
         }
+        let jets: Vec<_> = self.0.iter().filter_map(|(id, (_, jet))| Some((*id, around(&jet.drops)?))).collect();
+        let targets = if jets.is_empty() {
+            Vec::new()
+        } else {
+            let who = |dragon: &&protocol::Dragon| (dragon.id, &self.0[&dragon.id].0, dragon.pose.clone(), dragon.velocity);
+            Target::all(&jets, all.values().map(who).collect())
+        };
         let mut alive: Vec<(&protocol::Dragon, &Anatomy, &mut Jet)> = (self.0.iter_mut())
             .map(|(id, (anatomy, jet))| (all[id], &*anatomy, jet))
-            .filter(|(dragon, _, jet)| !jet.drops.is_empty() || dragon.breath != Vec3::ZERO)
+            .filter(|(dragon, _, jet)| !jet.drops.is_empty() || !jet.hits.is_empty() || dragon.breath != Vec3::ZERO)
             .collect();
-        // Each jet only depends on its own dragon.
+        // Each jet only depends on where the dragons are.
         alive.par_iter_mut().with_min_len(4).for_each(|(dragon, anatomy, jet)| {
-            jet.step(fire, land, anatomy, &Mouth::new(&dragon.pose, anatomy, dragon.velocity), dragon.breath);
+            let mouth = Mouth::new(&dragon.pose, anatomy, dragon.velocity);
+            jet.step(fire, land, Others { me: dragon.id, all: &targets }, anatomy, &mouth, dragon.breath);
         });
     }
 
     pub fn of(&self, id: EntityId) -> &[Drop] {
         self.0.get(&id).map_or(&[], |(_, jet)| &jet.drops)
+    }
+
+    /// Whom the fire of a dragon has hit in the last tick.
+    pub fn hits(&self, id: EntityId) -> &[Contact] {
+        self.0.get(&id).map_or(&[], |(_, jet)| &jet.hits)
     }
 
     /// The drops of a dragon some seconds before the last snapshot, for pictures in between. The body of
@@ -190,7 +227,7 @@ impl Jets {
         let shift = |drop: &Drop| {
             let at = drop.at - (drop.velocity * before).as_dvec3();
             let near = (-at.distance(mouth) / f64::from(12.0 * anatomy.growth)).exp(); // fixed: metres until the drawn jet is where the real one is
-            Drop { at: at + (lips - mouth) * near, velocity: drop.velocity, age: drop.age - earlier }
+            Drop { at: at + (lips - mouth) * near, age: drop.age - earlier, ..*drop }
         };
         jet.drops.iter().map(shift).filter(|drop| drop.age >= 0.0).collect()
     }

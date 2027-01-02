@@ -243,7 +243,7 @@ impl Tread {
         // In a springy trot it is highest between two pairs of feet. The legs give, so it is told early.
         let springs = manner.springs * (2.0 * round + 1.74).cos() * legs.gait.min(1.0) * (1.0 - gallop);
         let leaps = 0.075 * (round - TAU * GATHERED).cos() * gallop;
-        let low = 0.05 * legs.gait * 0.5 + 0.30 * legs.crouch;
+        let low = 0.05 * legs.gait * 0.5 + 0.30 * legs.crouch + 0.24 * dragon.grapple.burden * (1.0 - legs.crouch);
         anatomy.stand * (1.0 - low) + anatomy.size * ((walks + springs + leaps) * self.steps - 1.25 * self.nose(dragon).sin())
     }
 
@@ -264,8 +264,9 @@ impl Tread {
         let moves = smoothstep(0.0, 0.35 / pace, legs.pace);
         self.steps += (moves - self.steps) * ease(2.5);
         let walks = self.steps * (1.0 - gallop) * manner.sways;
-        let rears = if legs.leap > LEAP * pace { 0.34 } else { -0.05 * legs.crouch };
-        let quick = if legs.leap > 0.0 { 5.0 } else { 1.8 };
+        let swings = dragon.fight.rake.nose(pace, true);
+        let rears = if legs.leap > LEAP * pace { 0.34 } else { -0.05 * legs.crouch + swings };
+        let quick = if legs.leap > 0.0 || swings != 0.0 { 5.0 } else { 1.8 };
         self.rears.follow(rears, quick / pace, 1.0, dt);
 
         // What the stride does with the trunk. The hip and the shoulder of a leg that swings go ahead and down.
@@ -307,13 +308,18 @@ impl Tread {
         let speed = dragon.velocity.with_y(0.0).length() / unit(anatomy);
         let wanted = goal.go.length() / unit(anatomy);
         let spread = if dragon.legs.leap > 0.0 { 1.0 } else { smoothstep(0.4, 1.5, speed - wanted) };
-        dragon.spread += (spread - dragon.spread) * ease(if spread > dragon.spread { 3.2 } else { 0.95 });
+        // Wings flare for a blow with the claws. They keep the balance.
+        let flares = dragon.fight.rake.flares(pace);
+        let quick = if flares > spread { 5.0 } else { 3.2 };
+        let spread = spread.max(flares);
+        dragon.spread += (spread - dragon.spread) * ease(if spread > dragon.spread { quick } else { 0.95 });
         let open = poses.halt.mix(&poses.ready, dragon.legs.crouch);
         let raised = poses.folded.mix(&open, smoothstep(0.02, 0.60, dragon.spread));
         let opened = poses.folded.mix(&open, smoothstep(0.22, 0.90, dragon.spread));
         let bobs = (1.3 + 40.0 * manner.springs) * self.steps * (1.0 - dragon.spread);
+        let flaps = dragon.fight.rake.flaps(pace) * smoothstep(0.05, 0.4, dragon.spread);
         let keys = [0.0, 0.5].map(|side| {
-            let up = raised.up + bobs * (2.0 * round + side).cos() + 13.0 * shakes;
+            let up = raised.up + bobs * (2.0 * round + side).cos() + 13.0 * shakes + flaps;
             Key { up, elbow: opened.elbow + 0.10 * shakes, open: opened.open + 0.06 * shakes, ..opened }
         });
         self.wings.follow(dragon, &keys, pace, dt);
@@ -364,6 +370,7 @@ impl Tread {
             aim[TAIL + 2 * part] = 0.05 + (steep + self.lifts + holds) * [0.6, 0.3, 0.1, 0.0][part] + 0.05 * dragon.legs.crouch;
             aim[TAIL + 2 * part + 1] = -bends * [0.12, 0.16, 0.18, 0.18][part];
         }
+        dragon.swings(anatomy, &mut aim);
         let faster = self.ahead() * self.faster;
         trail(dragon, anatomy, &places, &aim, faster, whirl.clamp_length_max(1.5 / (pace * pace)), dt);
         for i in SPINE..BACK {
@@ -418,7 +425,9 @@ impl Dragon {
             self.legs.push_off(anatomy, &places, self.position);
         } else {
             let way = Way { go: self.velocity.with_y(0.0), turn: tread.turns };
+            let before = [0, 1].map(|leg| self.legs.feet[leg]);
             self.legs.tread(anatomy, &manner, &places, self.position, &way, &|p: DVec3| around.floor(p), dt);
+            self.slashes(anatomy, &places, &before, dt);
         }
         let pushed = away && (high > anatomy.stand * 1.22 || self.legs.leap > (LEAP + 0.9) * anatomy.pace);
         // Nobody lets itself fall: the wings open when there is nothing left to stand on.

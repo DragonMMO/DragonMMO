@@ -316,7 +316,7 @@ mod tests {
     use super::*;
     use crate::anatomy::{ADULT, HATCHLING};
     use crate::pilot::unit;
-    use crate::{Floor, Poses, Steer};
+    use crate::{Floor, Steer};
 
     const NORTH: Vec3 = Vec3::NEG_Z;
     /// How many sizes a player flies above the ground who wants to be low.
@@ -334,8 +334,7 @@ mod tests {
     /// Flies for a while. Gives the deepest that a point of a wing was in the land, in sizes, and how far it leaned
     /// and how far its left and right wings were open, on average.
     fn flies(share: f32, land: &Land, at: DVec3, steer: impl Fn(f32, &Dragon) -> Steer) -> (f32, f32, [f32; 2], Dragon) {
-        let poses =
-            Poses::new(&defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap());
+        let poses = crate::poses::tests::poses();
         let anatomy = Anatomy::new(share * ADULT);
         let size = anatomy.size;
         let mut dragon = Dragon::flying(at * f64::from(size), NORTH * (8.0 * unit(&anatomy)), Quat::IDENTITY);
@@ -377,6 +376,58 @@ mod tests {
                 let (deepest, leans, open, _) = flies(share, &Land(None), DVec3::Y * 7.0, steer);
                 println!("{share:.2}, {long}: {deepest:.2} deep, leans {leans:.0} degrees, {open:.2?} open");
                 assert!(deepest < 0.15 && leans > 6.0 && open.iter().all(|open| *open > 0.75), "{share}, {long}: {deepest}, {leans}");
+            }
+        }
+    }
+
+    /// Dodges so many sizes above a plain. Gives the deepest that a point of a wing was in it, how far it was turned over, how
+    /// far it got and how hard it hit something.
+    fn dodges(share: f32, high: f32, way: Vec3) -> (f32, f32, f32, f32) {
+        let poses = crate::poses::tests::poses();
+        let anatomy = Anatomy::new(share * ADULT);
+        let size = anatomy.size;
+        let mut dragon = Dragon::flying(DVec3::Y * f64::from((high + 4.0) * size), NORTH * (8.0 * unit(&anatomy)), Quat::IDENTITY);
+        let (mut deepest, mut over, mut hardest) = (f32::MIN, 1.0f32, 0.0f32);
+        let long = |paces: f32| (paces * anatomy.pace * 60.0) as i32;
+        for tick in -long(14.0)..long(4.0) {
+            // It finds its height, and then the player flies level.
+            let sinks = if tick < 0 { 0.12 * (high - dragon.position.y as f32 / size).clamp(-1.0, 1.0) } else { 0.0 };
+            let steer = Steer { aim: (NORTH + Vec3::Y * sinks).normalize(), ahead: 1.0, ..Default::default() };
+            let goal = steer.goal(&dragon, &anatomy, &poses.feel);
+            if tick == 0 {
+                assert!(
+                    dragon.dodges(&poses.dodging, &anatomy, way) && (dragon.position.y as f32 / size - high).abs() < 0.7,
+                    "{}",
+                    dragon.position.y
+                );
+            }
+            dragon.soar(&anatomy, &poses, &Land(None), &goal);
+            if tick >= 0 {
+                let places = dragon.places(&anatomy);
+                let ends = [0, 1].map(|side| outline(&dragon, &anatomy, &places, side)).concat();
+                let low = ends.iter().map(|end| end.y).fold(f32::MAX, f32::min) + dragon.position.y as f32;
+                deepest = deepest.max(-low / size);
+                over = over.min((dragon.turn * Vec3::Y).y);
+                hardest = hardest.max(dragon.hit / unit(&anatomy));
+            }
+        }
+        (deepest, over, dragon.position.x.abs() as f32 / size, hardest)
+    }
+
+    #[test]
+    fn its_wings_stay_above_the_ground_in_a_dodge() {
+        for share in [HATCHLING / ADULT, 1.0] {
+            for high in [2.0, 2.6, 3.5, 4.5, 5.5, 7.0, 9.0, 12.0] {
+                for way in [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y, Vec3::Z] {
+                    let (deepest, over, far, hit) = dodges(share, high, way);
+                    println!("{share:.2}, {high} high to {way}: {deepest:+.2} deep, turned to {over:+.2}, {far:.1} aside, hit {hit:.1}");
+                    // Down goes five sizes deep. Whoever does that has to know how low it is.
+                    if way.y >= 0.0 || high > 8.0 {
+                        assert!(deepest < 0.15 && hit < 0.5, "{share}, {high} to {way}: {deepest} deep, hit {hit}");
+                    }
+                    let side = way.x != 0.0;
+                    assert!((over < -0.9) == side && (!side || (5.0..6.0).contains(&far)) || way.y < 0.0, "{over} {far}");
+                }
             }
         }
     }

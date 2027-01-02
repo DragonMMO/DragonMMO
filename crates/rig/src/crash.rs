@@ -26,6 +26,10 @@ pub enum Stuff {
     Stone,
     Leaves,
     Water,
+    /// What claws tear off a dragon.
+    Scales,
+    /// Nothing but air that wings push away. See [`crate::gust`].
+    Air,
 }
 
 /// Dust and pieces that fly up from a place.
@@ -40,6 +44,8 @@ pub struct Puff {
     /// From 0 to 1.
     pub strong: f32,
     pub stuff: Stuff,
+    /// Whether only wind moves it. That spreads over the ground, and takes along what is light.
+    pub blown: bool,
 }
 
 /// What a dragon feels when it hits something.
@@ -64,7 +70,7 @@ struct Track {
 pub struct Crashes(HashMap<EntityId, Track>);
 
 /// What there is to fly up at a place on the surface.
-fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
+pub fn stuff(island: &Island, trunks: &Trunks, at: DVec3, out: Vec3) -> Stuff {
     if island.in_cave(at + (0.4 * out).as_dvec3()) {
         return Stuff::Stone;
     }
@@ -106,7 +112,7 @@ impl Crashes {
             // What hits the bottom of shallow water throws up the water above that.
             let level = island.water(at.x, at.z).filter(|_| stuff == Stuff::Water);
             let at = level.map_or(at, |level| at.with_y(f64::from(level)));
-            Puff { at, out: touch.out, along: touch.slides, wide: wide * size, strong, stuff }
+            Puff { at, out: touch.out, along: touch.slides, wide: wide * size, strong, stuff, blown: false }
         };
         if hard > FROM && (time - track.hit > REST || hard > 1.3 * track.hard) {
             (track.hit, track.hard, track.slid) = (time, hard, time);
@@ -131,7 +137,7 @@ impl Crashes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use dragon_core::TICK;
     use dragon_core::glam::Quat;
     use flight::anatomy::ADULT;
@@ -140,13 +146,13 @@ mod tests {
 
     use super::*;
 
-    fn land() -> (std::sync::Arc<Island>, Trunks) {
+    pub(crate) fn land() -> (std::sync::Arc<Island>, Trunks) {
         let island = std::sync::Arc::new(Island::load("../../assets/island".as_ref()).unwrap());
         let trunks = Trunks::new(&island, &world::nature::Nature::read(std::path::Path::new("../../assets/data")).unwrap());
         (island, trunks)
     }
 
-    fn flies(at: DVec3) -> Dragon {
+    pub(crate) fn flies(at: DVec3) -> Dragon {
         Dragon {
             id: EntityId(1),
             player: None,
@@ -169,6 +175,7 @@ mod tests {
             water: 1.0,
             fight: Fight::default(),
             style: Style::Poses,
+            look: Default::default(),
         }
     }
 

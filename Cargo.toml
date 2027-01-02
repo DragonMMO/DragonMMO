@@ -14,9 +14,11 @@ publish = false
 # `core` would hide Rust's own `core`, so the crate in crates/core is called `dragon_core`.
 dragon_core = { path = "crates/core" }
 defs = { path = "crates/defs" }
+looks = { path = "crates/looks" }
 protocol = { path = "crates/protocol" }
 world = { path = "crates/world" }
 flight = { path = "crates/flight" }
+packs = { path = "crates/packs" }
 rig = { path = "crates/rig" }
 sim = { path = "crates/sim" }
 render = { path = "crates/render" }

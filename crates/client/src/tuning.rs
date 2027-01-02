@@ -29,7 +29,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "b20d4b9d78b594f1";
+pub const FINGERPRINT: &str = "5ef12965d6f88b8e";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -37,13 +37,14 @@ pub enum AbilityName {
     Bite,
     Fire,
     Fireball,
+    Claws,
     Dodge,
     Roar,
 }
 
 #[allow(dead_code)]
 impl AbilityName {
-    pub const ALL: [Self; 5] = [Self::Bite, Self::Fire, Self::Fireball, Self::Dodge, Self::Roar];
+    pub const ALL: [Self; 6] = [Self::Bite, Self::Fire, Self::Fireball, Self::Claws, Self::Dodge, Self::Roar];
 }
 
 /// Everything that a key can do, but for the abilities. Those are in the slots of the hotbar.
@@ -80,6 +81,7 @@ pub enum Action {
     Transport,
     Reload,
     Style,
+    AnotherLook,
     Tune,
     TuneUp,
     TuneDown,
@@ -93,7 +95,7 @@ pub enum Action {
 
 #[allow(dead_code)]
 impl Action {
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::Ahead,
         Self::Back,
         Self::ToTheLeft,
@@ -125,6 +127,7 @@ impl Action {
         Self::Transport,
         Self::Reload,
         Self::Style,
+        Self::AnotherLook,
         Self::Tune,
         Self::TuneUp,
         Self::TuneDown,
@@ -148,6 +151,7 @@ pub enum Key {
     KeyG,
     KeyL,
     KeyM,
+    KeyN,
     KeyO,
     KeyP,
     KeyQ,
@@ -199,7 +203,7 @@ pub enum Key {
 
 #[allow(dead_code)]
 impl Key {
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::KeyA,
         Self::KeyC,
         Self::KeyD,
@@ -208,6 +212,7 @@ impl Key {
         Self::KeyG,
         Self::KeyL,
         Self::KeyM,
+        Self::KeyN,
         Self::KeyO,
         Self::KeyP,
         Self::KeyQ,
@@ -348,6 +353,39 @@ pub struct CameraFeel {
     /// How long it stays there after a catch, for one of the size of the model. With more of it, the camera stays at
     /// the side for longer after a catch.
     pub catch_seconds: f32,
+    /// How far above the middle of the picture a ball of fire goes, or the drawn back head of the own dragon would hide
+    /// that place. With more of it, a ball of fire goes higher above the middle of the picture.
+    pub over_throws: f32,
+    /// How far above the middle of the picture the opponent is while the player looks at that one, or the back of the
+    /// own dragon would hide it. With more of it, the opponent is higher in the picture.
+    pub over_foe: f32,
+    /// How far it goes to the side while the dragon hangs on the back of another one, or its own back would hide all of
+    /// that. With more of it, the camera shows a dragon more from the side that hangs on the back of another one.
+    pub beside_rider: f32,
+    /// How far it goes to the side while two wrestle on the ground. With more of it, the camera shows two that wrestle
+    /// on the ground more from the side.
+    pub beside_wrestlers: f32,
+    /// How much farther away the camera is while the dragon hangs on the back of another one in the air. Below 0 it is
+    /// closer. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With
+    /// more of it, the camera is farther away while the dragon hangs on somebody in the air.
+    pub rider_backs_off: f32,
+    /// How much farther away the camera is while two hold each other in the air, or another one hangs on the back of
+    /// the dragon. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m.
+    /// With more of it, the camera is farther away in all other holds in the air.
+    pub hold_backs_off: f32,
+    /// How much farther away the camera is while two hold each other on the ground. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the camera is farther away while
+    /// two hold each other on the ground.
+    pub ground_hold_backs_off: f32,
+    /// How much farther away all of that is for a bigger opponent, as a power of how much bigger that one is. With more
+    /// of it, the camera is farther away while the dragon and a much bigger one hold each other.
+    pub bigger_backs_off: f32,
+    /// How far it goes from the dragon to the one that it holds, or that holds it. With more of it, the camera looks
+    /// more at the other one while two hold each other.
+    pub between_holders: f32,
+    /// How quickly it goes there when two take hold of each other. With more of it, the camera shows both sooner when
+    /// they take hold of each other.
+    pub hold_comes: f32,
     /// How far the hardest hit turns the view to the side and down. With more of it, crashes throw the view farther to
     /// the side.
     pub hit_turns: f32,
@@ -364,6 +402,17 @@ pub struct CameraFeel {
     /// How much the hardest hit shakes the picture, next to a bite that takes a life. With more of it, crashes shake
     /// the picture more.
     pub hit_shakes: f32,
+    /// How much looser the camera holds the dragon while that dodges, so that one sees how it goes aside. With more of
+    /// it, the camera stays farther behind in a dodge.
+    pub dodge_loosens: f32,
+    /// How far the camera tips over to the side of a dodge. With more of it, the camera leans more in a dodge.
+    pub dodge_tips: f32,
+    /// How much more one sees to all sides in a dodge. With more of it, the view gets wider in a dodge.
+    pub dodge_widens: f32,
+    /// How long the camera does all of that. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, the camera takes longer to come back after a
+    /// dodge.
+    pub dodge_lasts: f32,
     /// How fast the free camera flies at first. With more of it, the free camera begins faster.
     pub free_speed: f64,
     /// How that changes with each step of the wheel. With more of it, the wheel changes the speed of the free camera
@@ -455,6 +504,10 @@ pub struct HotbarFeel {
     /// the same number fits every age. An adult's is 1.7 m. With more of it, the bite lights up for opponents farther
     /// away.
     pub bite_calls_within: f32,
+    /// How near an opponent in front has to be for the claws to light up. They reach less far than jaws. In Sizes:
+    /// lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the
+    /// claws light up for opponents farther away.
+    pub claws_call_within: f32,
     /// How near someone who bites has to be for the dodge to light up. Until the jaws shut, two that fly at each other
     /// come much closer. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7
     /// m. With more of it, the dodge warns earlier, and more often for nothing.

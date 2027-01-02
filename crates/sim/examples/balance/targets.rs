@@ -16,7 +16,8 @@ pub const FINGERPRINT: &str = "224bcb9a41f5ca07";
 /// What the balance runs measure. A name ends with its unit: seconds, minutes, metres, square metres, or a share from 0
 /// to 1. Speeds are in metres per second. MealsToFill counts sheep as heavy as an ewe, ToastedFillsMore is how many
 /// times as much, and MeadowFeedsAdults counts dragons. BitesThatLand is a share of all bites between two of the same
-/// size, and HatchlingWins a share of all fights against an adult.
+/// size while neither holds the other, and HatchlingWins a share of all fights against an adult. Where sheep are hunted
+/// or grow back, herds of deer are left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum BalanceMeasure {
     AirCatchSeconds,

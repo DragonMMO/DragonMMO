@@ -275,17 +275,22 @@ mod tests {
         play(&cases);
     }
 
-    /// A dragon that climbs, breathes fire, hovers, dives at a flock and goes for a sheep, two others that fight each other
-    /// over a shoal, and one that drinks at the shore beside that, with other numbers in each case. They may ruin the game, but they must never stop it, or leave something in a save that is no number.
+    /// A dragon that climbs, breathes fire and swipes at another one, hovers, dives at a flock and goes for a sheep, two others
+    /// that fight each other over a shoal, and one that drinks at the shore beside that. High above, one holds on to the back
+    /// of another one, bites it, rakes it and is shaken off, and a third one throws balls of fire at them. All that with other
+    /// numbers in each case. They may ruin the game, but they must never stop it, or leave something in a save that is no
+    /// number.
     fn play(cases: &[(String, Knobs)]) {
         use crate::abilities::{Rules, states};
         use crate::arrow::{Arrow, Target};
         use crate::duel::Duel;
         use crate::eye::{Eye, Followed};
+        use crate::game::Throws;
         use crate::hints::Hints;
         use crate::hotbar::Hotbar;
         use crate::marks::Marks;
         use crate::pools::Pools;
+        use crate::throw::{Aim, Sees};
         use dragon_core::PlayerId;
         use flight::Limb;
         use glam::{DVec3, Vec3};
@@ -325,9 +330,40 @@ mod tests {
             simulation.step(&[other(2, Command::Duel(Some(0.5 * flight::anatomy::ADULT)))]);
             (0..720).for_each(|_| simulation.step(&[]));
             simulation.step(&[other(3, Command::Hunt(true))]);
+            let sky = over(shoal.shoal_east, shoal.shoal_south, 250.0);
+            let ahead = |ahead: f32| Command::Steer(Steer { aim: Vec3::NEG_Z, ahead, ..Default::default() });
+            (4..7).for_each(|player| simulation.step(&[other(player, Command::Join)]));
+            // They fly for a while, and then start again from their places, as fast as they are by then.
+            for tick in 0..180 {
+                for (player, along, aside) in [(4, 0.0, 0.0), (5, 14.0, 0.0), (6, -8.0, 26.0)] {
+                    if tick % 170 == 0 {
+                        simulation.step(&[other(player, Command::Move(sky + DVec3::new(aside, 0.0, -along))), other(player, ahead(0.55))]);
+                    }
+                }
+                simulation.step(&[]);
+            }
+            for tick in 0..60 * 12 {
+                let now = simulation.snapshot();
+                let [Some(on), Some(under)] = [4, 5].map(|player| now.of(PlayerId(player))) else { panic!("nobody is there") };
+                if on.fight.clinch.is_some() {
+                    break;
+                }
+                assert!(tick < 60 * 11, "it never gets hold of the other one");
+                let to = (under.pose.position - on.pose.position).as_vec3() + Vec3::new(0.0, 2.6, 1.0);
+                let chase = Steer { aim: to.normalize(), ahead: 1.0, burst: true, ..Default::default() };
+                simulation.step(&[other(4, Command::Hunt(true)), other(4, Command::Steer(chase))]);
+            }
+            simulation.step(&[other(4, ahead(0.6))]);
             (0..90).for_each(|_| simulation.step(&[]));
             simulation.step(&[send(Command::Join), send(Command::Move(at.with_y(high))), send(aim(0.0, 0.0))]);
+            simulation.step(&[other(7, Command::Join), other(7, Command::Move(at.with_y(high + 20.0))), other(7, aim(0.0, 0.0))]);
             (0..30).for_each(|_| simulation.step(&[]));
+            // Another one is right in front of the first one, so fire and claws have somebody to hit.
+            let near = simulation.snapshot().of(PlayerId(1)).map(|me| me.pose.position + (me.pose.ahead() * 7.0).as_dvec3()).unwrap();
+            simulation.step(&[other(7, Command::Move(near))]);
+            // A ball of fire is on its way, and another one grows.
+            let to = simulation.snapshot().of(PlayerId(5)).map(|under| under.pose.position);
+            (0..30).for_each(|_| simulation.step(&[other(6, Command::Fireball(to))]));
             simulation.save()
         };
         let save = begin();
@@ -348,14 +384,27 @@ mod tests {
                     duel.call(true, false);
                     eye.wheel(3.0);
                     eye.wheel(-1.0);
+                    let (mut wrestles, mut ring) = (Eye::new(feel, aiming, 0.0), Aim::default());
+                    let throws = Throws { rules: &numbers.fireball, land: &land };
                     let mut said = String::new();
+                    let other = |player, command| Order { player: PlayerId(player), command };
                     for tick in 0..100 {
-                        let orders = match tick {
-                            0 => vec![send(aim(0.1, 0.8)), send(Command::Breathe(true))],
+                        let mut orders = match tick {
+                            0 => {
+                                vec![send(aim(0.1, 0.8)), other(7, aim(0.1, 0.8)), send(Command::Breathe(true)), send(Command::Swipe(true))]
+                            }
                             25 => vec![send(Command::Steer(Steer { aim: Vec3::NEG_Z, ..Default::default() }))],
                             60 => vec![send(aim(0.0, -0.3)), send(Command::Hunt(true))],
                             _ => vec![],
                         };
+                        // It throws what it has, and charges the next one.
+                        orders.push(other(6, Command::Fireball(ring.place().filter(|_| !(20..40).contains(&tick)))));
+                        match tick {
+                            10 => orders.push(other(4, Command::Bite(true))),
+                            12 => orders.push(other(4, Command::Swipe(true))),
+                            50 | 70 => orders.push(other(5, Command::Snap(Vec3::X))),
+                            _ => {}
+                        }
                         simulation.step(&orders);
                         let now = simulation.snapshot();
                         let followed = Followed::new(now.of(PlayerId(1)));
@@ -389,12 +438,25 @@ mod tests {
                         bar.follow(slots.as_ref(), 1.0 / 60.0);
                         bar.draw(size, slots.as_ref(), Some([800.0, 850.0]));
                         let there: Vec<_> = there.iter().chain(&bar.signs).map(|sign| (sign.at, sign.size, sign.color)).collect();
+                        // What the one sees who holds another one, and the one who throws.
+                        let [holds, hurls] = [4, 6].map(|player| now.of(PlayerId(player)));
+                        let followed = Followed::new(holds);
+                        wrestles.wrestle(holds, &now, 1.0 / 60.0);
+                        wrestles.glance(None, &followed, 1.0 / 60.0);
+                        let over = wrestles.over();
+                        let both = wrestles.look(&followed, &island, 1.0 / 60.0);
+                        let behind =
+                            render::Camera { eye: hurls.map_or(both.eye, |me| me.pose.position + DVec3::new(0.0, 4.0, 22.0)), ..both };
+                        ring.follow(hurls.map(|me| Sees { camera: &behind, over, me, shown: &now, throws }), 1.0 / 60.0);
+                        let aims: Vec<_> =
+                            ring.draw(&behind, size).iter().map(|sign| (sign.at, sign.size, sign.color, sign.share)).collect();
                         if !looks {
                             continue;
                         }
                         said = format!("{now:?} {} {} {} {}", camera.eye, camera.yaw, camera.pitch, camera.view);
                         said += &format!("{signs:?} {words:?} {:?} {levels:?}", hints.lines(size, 700.0));
                         said += &format!("{there:?} {told:?} {:?} {:?}", bar.tiles, bar.lines);
+                        said += &format!("{aims:?} {} {} {} {}", both.eye, both.yaw, both.pitch, both.view);
                         if said.contains("NaN") || said.contains("inf") {
                             return said;
                         }
@@ -476,6 +538,7 @@ mod tests {
                 weather,
                 dragons: &dragons,
                 sheep: &[],
+                deer: &[],
                 trout: &[],
                 fires: &[],
                 burns: None,

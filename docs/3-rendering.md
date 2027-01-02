@@ -93,6 +93,8 @@ Without the drawing scale, seven copies on High only reach 40 to 53 frames per s
 
 **Fire** costs nothing until a dragon breathes it. A whole breath at 1080p on High, with its sparks and smoke, takes 0.08 to 0.25 ms to draw on the RTX 5090, depending on how close it is, without its light on the land. By the factors above, that is about 0.6 to 1.8 ms on an RTX 4060.
 
+**Fireballs** cost less than breath. A dragon that throws one after the other adds 0.05 ms for the fire, and 0.12 ms in the slowest twentieth of the pictures, measured like the breath.
+
 **Burning land** costs nothing until something burns either. On the same card, a dragon that sets a meadow or a few trees on fire takes 0.5 to 0.7 ms on High and 0.35 to 0.45 ms on Low, with its breath, which was still made of the dearer gas. With 11,000 m² of meadow and more than 700 trees on fire at once, flames and smoke take 1.6 ms on High and 0.8 ms on Low. Burnt land that is cold again is only a colour.
 
 ### A crowd of 128
@@ -110,6 +112,8 @@ A server will hold up to 128 dragons. `cargo run --release -p client --example c
 So a full server holds 60 frames per second on this computer. The card needs about 4 ms with a single dragon, and at most 8 ms in nearly all frames while the forest burns afterwards. On Low, 128 dragons take 2.5 and 3.3 ms. By the factors above, that is 13 to 19 ms in a usual frame on an RTX 4060, so there the drawing scale has to help. Nobody has measured it on such a card yet.
 
 - **All 128 breaths are drawn.** When the table was made, the nearest one was still gas in a block of cells, and there was no black smoke. Now all have the same [jet](#fire). Seen by the player, 128 of them with sparks and smoke take 0.8 ms, and 2.2 ms in the slowest twentieth.
+- **128 dragons that all throw fireballs** as fast as they can cost less than 128 that breathe. Add the word `fireballs` to measure it. All of them charge a full one and let go together, so up to 125 balls are in the air at once. On 31 December 2026, on all cores, the simulation took 1.5 ms instead of 2.8, the card 4.1 ms instead of 5.2, and the fire alone 0.3 ms instead of 0.8. While the forest burns after that, it is 4.5 ms instead of 6.5 for the whole picture.
+- **Fire that hits dragons** is not in the table yet. On 31 December 2026, with other programs running, the tick took as long as without it, the drops in the client about 0.4 ms more, and all flames 0.9 ms, and 2.2 ms in the slowest twentieth. Measure it again on a quiet computer.
 - **Dragons have five levels of detail**, from 95,508 triangles to 2,000. Shadows far away use the simple ones too.
 - **All burning land has its flames.** It has room for 256 pages, and far flames are joined into larger boxes.
 - **Several cores share the work:** the drops of all breaths, the poses of all dragons, and the crowns that burn.
@@ -118,14 +122,26 @@ So a full server holds 60 frames per second on this computer. The card needs abo
 ## How it works
 
 - **GPU-driven.** The GPU decides what is visible and builds its own draw list. The CPU doesn't loop over trees.
-- **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through.
+- **Deferred shading** for solid objects. A separate forward pass handles water and particles. Wing skin is solid too, but lets the sun shine through. That light gets in on the side of the sun, so its shadow is looked up there and not on the side one sees, and it fades where the sun only grazes the skin.
 - **Temporal from the start.** Every object writes motion vectors, because anti-aliasing and upscaling both need them. Adding them later is painful.
 - **Fully dynamic light.** The sun moves, so nothing is baked. The demo uses sun shadows, sky light and ambient occlusion.
 - **A simple pass list.** Passes run in a fixed order, and each has its own GPU timer. Low, Medium and High change resolution, detail, view distances and sample counts.
 - **Our own temporal upscaler.** Low draws 60% and Medium 75% of the pixels along each side, and anti-aliasing fills in the rest.
 - **The scale holds the frame rate.** When the card needs more than 14.5 ms for a frame, `pace.rs` draws fewer pixels, down to half along each side, and more again when there is time. Single slow frames count too, not only the usual one. Triangles follow the pixels within a few tenths of a second, so nearly all passes get cheaper together, but no wood changes in a single frame.
 
-Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: spray, dust of wingbeats, and DLSS.
+Working today: land, forest and grass, sun shadows, ambient occlusion, atmosphere, clouds, sea, lake, rivers, fire, burning land and the dragon with its glowing wing skin. Collisions throw up dust, clods and leaves. Still missing: DLSS.
+
+## The wind of a dodge
+
+Air can't be seen, only what it carries. So the wind of a [dodge](9-combat.md#what-is-built) is made of things that are really there:
+
+- **Threads of mist** come off the wings where the air tears at them the hardest, as behind the wing tips of an aircraft in a tight turn. In a roll they draw a corkscrew. Each one is a line through the places where the wing was, so it is smooth at any frame rate. Within 1.3 s it drifts, gets wider and falls to shreds. The code is [trails.rs](../crates/render/src/trails.rs).
+- **Air** that the wings push away shows as thin veils and short streaks of fine drops, once at the first beat and once when the wings catch it.
+- **What lies below** moves when the dragon is lower than 8 sizes: a flat veil of dust and blades of grass, sand, or spray and rings on water. Close to trees a few leaves come off.
+
+None of it pushes anybody, and none of it is in the simulation. [gust.rs](../crates/rig/src/gust.rs) sees in the snapshots that somebody dodges, so it works for every dragon. At 1920x1080 all of it takes 0.1 ms on an RTX 5090.
+
+`cargo run --release -p client --example dodge -- <folder>` makes sheets of pictures of dodges in all directions, low over a meadow, a wood and a lake, and in the evening.
 
 ## A world larger than the memory
 
@@ -154,6 +170,30 @@ What the card holds of the world has a fixed size, however large the world is.
 - **Three lamps fly with each jet** and light land, water and animals. Of these and the lamps of the burning land, the sixteen that matter most to the eye shine. They cast no shadows, and a lamp that has to make room fades first.
 
 `tools film <folder> 4913 fire sweep jaws` shows it as strips of pictures: from the side, from side to side in flight, and the mouth from close by.
+
+### Dragons on fire
+
+The simulation says which drops of a breath hit another dragon, and on which of its 14 pieces. The client finds the same from the poses, so nothing has to be sent. `scorch.rs` in `rig` turns that into heat and soot for each piece, and `blaze.rs` draws it:
+
+- **The jet ends where most of its drops land.** Its end is round and soft there. If only a few drops hit, the jet goes on.
+- **A splash** spreads from there over the body and to its sides, and throws sparks and burning clods.
+- **Flames cling to every hot piece**, lick along the skin and stream away with the air. They sit on the bones of the picture, not on the body of the simulation, because the young are drawn with other proportions.
+- **Skin glows and gets black** where it burns. That is a number for each bone, so it moves with the body.
+- **There are never more than 480 boxes** with flames on bodies, the nearest first. Far away, only the hottest pieces have flames.
+
+`cargo run --release -p client --example scald -- <folder>` makes sheets of pictures of all that, from the real game: from behind, beside, below and far away, at night, with the young, and as the one that burns sees it. Add `every` to look for flicker. In these pictures all fire together took 0.1 ms on the RTX 5090, and at most 2 ms when it filled the picture.
+
+### Fireballs
+
+A ball of fire is made of three kinds of boxes that the card looks through, all in `balls.rs` and `blasts.wgsl`:
+
+- **The ball** is white inside and round in front. Its flames stream back and tear into shreds. The air holds the outside back, so all of it is swept like a comet. It grows between the jaws first, where it draws in sparks. There it gets wider with the cube root of the oil in it.
+- **The trail** hangs in the air where the ball flew. Shreds of flames go out in it one after the other, and then it is thin black smoke that drifts with the wind.
+- **The burst** is a short flash out of which billows roll. How wide it is at which moment follows from [how much oil](9-combat.md#a-fireball-is-burning-oil) was in the ball. Their outside gets dark first, so the fire shines out of the creases. After about a second it is black smoke that rises, thins out and is gone within 5 s. On water it turns to white steam.
+
+Embers and clods fly out of it, dust or spray goes up, and the land catches fire in the simulation. One lamp flies with the ball and one lights the burst, among the sixteen. The more bursts there are at once, the sooner their smoke is gone, and there are never more than 72 of them in a picture. Smoke close to the eye fades, as with the breath. All of this has a shader of its own, so the breath got no slower.
+
+`cargo run --release -p client --example fireball -- <folder>` makes sheets of pictures of all that, from the real game. On the sheet `lead`, another dragon crosses the way and the ring follows the small circle. `half` throws balls that are only half full. Add `every` and look at consecutive pictures after any change, because flicker shows only there.
 
 ## Burning land
 

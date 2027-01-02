@@ -32,7 +32,7 @@ pub(crate) fn run(
         }
         let own = || all.iter().filter(|(_, is, _, handling)| is.flock == number && handling.loose.is_none());
         let has = |kind: Kind| own().filter(|(_, is, ..)| is.kind == kind).count() as u32;
-        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams)];
+        let missing = [(Kind::Ewe, flock.ewes), (Kind::Lamb, flock.lambs), (Kind::Ram, flock.rams), (Kind::Deer, flock.deer)];
         let Some((kind, _)) = missing.into_iter().find(|&(kind, count)| has(kind) < count) else { continue };
         let taken: Vec<DVec2> = own().map(|(_, _, stand, _)| stand.position.xz()).collect();
         if let Some(sheep) = appear(&land, &life, (flock, number), kind, flock.roam_metres, &taken, clock.tick as i32) {

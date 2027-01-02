@@ -1,4 +1,4 @@
-//! Fire toasts what it touches, and nobody survives much of it. Burning grass does it more slowly.
+//! Fire toasts what it touches, and nobody survives much of it. Balls of it throw sheep away. Burning grass does it more slowly.
 
 use bevy_ecs::prelude::*;
 use defs::{FireBreath, Roasting};
@@ -8,12 +8,13 @@ use protocol::sheep::size;
 
 use crate::body::Body;
 use crate::breath::Jet;
-use crate::carcass::Loose;
-use crate::components::{BreathReserve, Burning, Clock, Handling, SheepIs, Stand, Toasted};
+use crate::carcass::{Loose, tossed};
+use crate::components::{BreathReserve, Burning, Clock, Fireballs, Handling, SheepIs, Stand, Toasted};
 use crate::{Id, Land};
 
 pub(crate) fn run(
     (rules, fire, clock, land, ground): (Res<Roasting>, Res<FireBreath>, Res<Clock>, Res<Land>, Res<Burning>),
+    balls: Res<Fireballs>,
     dragons: Query<(&Id, &Body, &BreathReserve, &Jet)>,
     mut sheep: Query<(&SheepIs, &Stand, &mut Handling, &mut Toasted)>,
 ) {
@@ -21,6 +22,9 @@ pub(crate) fn run(
     fires.sort_by_key(|(id, ..)| id.0);
     sheep.par_iter_mut().for_each(|(is, stand, mut handling, mut toasted)| {
         let (middle, size) = (stand.middle(is.kind, &handling), size(is.kind));
+        for blast in &balls.blasts {
+            tossed(blast, is, stand, &mut handling, &mut toasted);
+        }
         let mut heat = 0.0;
         for (id, body, breath, jet) in &fires {
             let reach = f64::from(0.45 * size + 0.75 * body.anatomy.growth); // fixed: how thick a sheep and the flames are

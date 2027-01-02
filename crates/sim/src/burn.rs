@@ -1,17 +1,18 @@
 //! What dragons set on fire. Drops of their breath light the ground that they lie on and the trees that
-//! they fly through. From there fire creeps on through dry grass until it has lost its heat.
+//! they fly through, and so does the heat of their balls of fire. From there fire creeps on through dry grass until it has lost its heat.
 //!
 //! Only what catches fire costs anything. What burns already goes on by itself, see [`world::burns`].
 
 use defs::FireSpread;
 use dragon_core::glam::{DVec3, Vec3};
-use world::burns::{HOTTEST, Square, Tree};
+use world::burns::{HOTTEST, SQUARE, Square, Tree};
 use world::noise::cell;
 use world::trunks::Crown;
 
 use crate::Land;
 use crate::breath::Drop;
 use crate::components::Burning;
+use crate::fireball::Blast;
 
 /// How well a place burns, from 0 to 1. Nothing if it is under water.
 fn fuel(land: &Land, spread: &FireSpread, x: f64, z: f64) -> Option<f32> {
@@ -98,6 +99,31 @@ impl Burning {
                     .or_default()
                     .push((square, 4));
             }
+        }
+    }
+
+    /// A ball of fire lights the ground below it, hottest in its middle, and the trees that its heat reaches. It is hot
+    /// enough for that as far as `wide`, in metres.
+    // fixed: how ragged the edge of that is, and where in its heat it looks for trees
+    pub fn blast(&mut self, land: &Land, spread: &FireSpread, blast: &Blast, wide: f32, tick: u64) {
+        if land.island.in_cave(blast.at) {
+            return;
+        }
+        let above = (blast.at.y - f64::from(land.island.height(blast.at.x, blast.at.z))) as f32;
+        let round = (wide * wide - above * above).max(0.0).sqrt();
+        let side = (round / SQUARE).ceil() as i32;
+        for (east, south) in (-side..=side).flat_map(|east| (-side..=side).map(move |south| (east, south))) {
+            let off = Vec3::new(east as f32, 0.0, south as f32) * SQUARE;
+            let Some(square) = Square::at(blast.at.x + f64::from(off.x), blast.at.z + f64::from(off.z)) else { continue };
+            let [ragged] = cell(square.0 as i32, 3, tick as u32);
+            let out = off.length() / round + 0.45 * ragged;
+            if out < 1.0 {
+                self.light(land, spread, square, HOTTEST - (3.0 * out) as u8, false, tick);
+            }
+        }
+        let around = [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z, Vec3::Y, Vec3::ZERO];
+        for at in around.map(|way| blast.at + (way * 0.7 * wide).as_dvec3()) {
+            self.warm(land, spread, &land.trunks.over(at), at, 1.1 * spread.tree_kindle_seconds, tick);
         }
     }
 

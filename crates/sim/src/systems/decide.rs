@@ -1,14 +1,15 @@
 //! Opponents decide what their dragons want, as players do for theirs.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, FlightFeel, OpponentMind};
+use defs::{Biting, Clawing, FlightFeel, Hunting, OpponentMind};
 use dragon_core::glam::{Quat, Vec3};
 use dragon_core::{EntityId, TICK};
 use flight::{Mode, Steer};
 
 use crate::births::Remover;
 use crate::body::Body;
-use crate::components::{DragonEntity, Fighter, Intent};
+use crate::components::{DragonEntity, Fighter, Hunt, Intent};
+use crate::grapple::Grip;
 use crate::minds::{Plan, Rival, Seen, front};
 use crate::place::Place;
 use crate::{Id, Land};
@@ -17,19 +18,22 @@ use crate::{Id, Land};
 const ROUND: f32 = 0.4; // fixed: a wide bow
 
 pub(crate) fn run(
-    (rules, biting, feel, land): (Res<OpponentMind>, Res<Biting>, Res<FlightFeel>, Res<Land>),
+    (rules, biting, clawing): (Res<OpponentMind>, Res<Biting>, Res<Clawing>),
+    (hunting, feel, land): (Res<Hunting>, Res<FlightFeel>, Res<Land>),
     mut gone: Remover<DragonEntity>,
-    mut all: Query<(Entity, &Id, &Body, &mut Intent, &mut Fighter, Option<&mut Rival>)>,
+    mut all: Query<(Entity, &Id, &Body, &Grip, &mut Intent, &mut Fighter, &mut Hunt, Option<&mut Rival>)>,
 ) {
     if all.iter().all(|(.., mind)| mind.is_none()) {
         return;
     }
     let mut others: Vec<(EntityId, Seen, bool)> = all
         .iter()
-        .map(|(_, id, body, intent, fighter, mind)| {
+        .map(|(_, id, body, _, intent, fighter, _, mind)| {
             let dragon = &body.dragon;
             let flies = dragon.mode == Mode::Air;
-            let (at, winds) = (dragon.throat(&body.anatomy), dragon.fight.winds() || dragon.fight.lunges());
+            let bites = dragon.fight.winds() || dragon.fight.lunges();
+            let swipes = dragon.fight.rake.winds(&body.anatomy) || dragon.fight.rake.cuts(&body.anatomy);
+            let (at, winds) = (dragon.throat(&body.anatomy), bites || swipes);
             let caved = land.island.in_cave(dragon.position);
             let down = fighter.beaten || dragon.mode == Mode::Water || caved;
             let front = front(
@@ -46,7 +50,7 @@ pub(crate) fn run(
         .collect();
     others.sort_by_key(|(id, ..)| *id);
     let mut found: Vec<(EntityId, EntityId)> = Vec::new();
-    for (entity, id, body, mut intent, mut fighter, mind) in &mut all {
+    for (entity, id, body, grip, mut intent, mut fighter, mut hunt, mind) in &mut all {
         let Some(mut mind) = mind else { continue };
         let Body { anatomy, dragon, .. } = body;
         let place = dragon.throat(anatomy);
@@ -76,6 +80,8 @@ pub(crate) fn run(
             intent.steer = Steer { aim: circles + Vec3::Y * 0.05, ahead: 1.0, ..Default::default() };
             mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
             fighter.press(false);
+            fighter.swipe(false);
+            intent.hunts = false;
             continue;
         };
         if fighter.foe != Some(foe) {
@@ -89,12 +95,21 @@ pub(crate) fn run(
         while mind.seen.len() > late + 1 {
             mind.seen.pop_front();
         }
-        mind.fly(&rules, &biting, anatomy, dragon, &mut intent.steer, &mut fighter);
-        mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
+        let grabs = if grip.with().is_some() {
+            mind.clinches(&rules, anatomy, dragon, grip, &mut intent.steer, &mut fighter)
+        } else {
+            mind.fly(&rules, (&biting, &clawing), anatomy, dragon, &mut intent.steer, &mut fighter);
+            mind.wary.past(&feel, dragon, anatomy, &around, &mut intent.steer);
+            mind.wants(&rules, dragon, grip, &seen)
+        };
+        if grabs && !intent.hunts {
+            hunt.press(&hunting);
+        }
+        intent.hunts = grabs;
     }
     // Whoever is hunted notices that.
     found.sort_unstable();
-    for (_, id, _, _, mut fighter, _) in &mut all {
+    for (_, id, _, _, _, mut fighter, ..) in &mut all {
         if fighter.foe.is_none()
             && let Some((_, by)) = found.iter().find(|(foe, _)| *foe == id.0)
         {

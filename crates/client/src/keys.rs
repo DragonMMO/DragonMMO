@@ -33,7 +33,7 @@ macro_rules! buttons {
 }
 
 fn button(key: Key) -> Button {
-    buttons!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyL KeyM KeyO KeyP KeyQ KeyR KeyS KeyT KeyV KeyW
+    buttons!(key, KeyA KeyC KeyD KeyE KeyF KeyG KeyL KeyM KeyN KeyO KeyP KeyQ KeyR KeyS KeyT KeyV KeyW
         Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 F1 F2 F3 F4 F5 F6 F7 F8 F9 F11
         Space ControlLeft ShiftLeft AltLeft Escape Minus Equal NumpadAdd NumpadSubtract BracketLeft BracketRight
         ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Backspace Enter)
@@ -196,18 +196,19 @@ impl Dodge {
         self.0 = Some(0.0);
     }
 
-    /// Lets time pass, and says how far to the right and up it goes, as soon as that is clear. Without a direction
-    /// it goes up.
-    pub fn follow(&mut self, feel: &HotbarFeel, held: &Held, seconds: f32) -> Option<[f32; 2]> {
+    /// Lets time pass, and says how far to the right, up and back it goes, as soon as that is clear. Without a direction
+    /// it goes up, also for whoever only flies ahead.
+    pub fn follow(&mut self, feel: &HotbarFeel, held: &Held, seconds: f32) -> Option<[f32; 3]> {
         let waits = self.0.as_mut()?;
         let wish = held.wish();
-        let aims = wish.x != 0.0 || wish.y != 0.0;
+        let back = (-wish.z).max(0.0);
+        let aims = wish.x != 0.0 || wish.y != 0.0 || back != 0.0;
         if !aims && *waits < feel.dodge_waits {
             *waits += seconds;
             return None;
         }
         self.0 = None;
-        Some(if aims { [wish.x, wish.y] } else { [0.0, 1.0] })
+        Some(if aims { [wish.x, wish.y, back] } else { [0.0, 1.0, 0.0] })
     }
 }
 
@@ -238,13 +239,14 @@ mod tests {
     fn an_ability_takes_the_key_of_its_slot() {
         let mut defs = defs();
         let keys = Keys::new(&defs);
-        assert_eq!(keys.key_of(AbilityName::Bite), Some("Q"));
-        assert_eq!(keys.key_of(AbilityName::Dodge), Some("LMB"));
-        (defs.hotbar_slots[2].holds, defs.hotbar_slots[6].holds) = (None, Some(AbilityName::Bite));
+        assert_eq!(keys.key_of(AbilityName::Bite), Some("LMB"));
+        assert_eq!(keys.key_of(AbilityName::Dodge), Some("Q"));
+        assert_eq!(keys.key_of(AbilityName::Claws), Some("2"));
+        (defs.hotbar_slots[0].holds, defs.hotbar_slots[6].holds) = (None, Some(AbilityName::Bite));
         let keys = Keys::new(&defs);
         assert_eq!(keys.key_of(AbilityName::Bite), Some("3"));
         assert!(keys.help().iter().any(|line| line.starts_with("    3\tbite")));
-        assert!(!keys.help().iter().any(|line| line.starts_with("    Q\t")));
+        assert!(!keys.help().iter().any(|line| line.starts_with("    LMB\t")));
         defs.hotbar_slots[6].holds = None;
         assert_eq!(Keys::new(&defs).key_of(AbilityName::Bite), None);
     }
@@ -284,11 +286,18 @@ mod tests {
         dodge.press();
         assert_eq!(dodge.follow(&feel, &held, 0.05), None);
         held.set(KeyCode::KeyD, true);
-        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([1.0, 0.0]));
+        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([1.0, 0.0, 0.0]));
         assert_eq!(dodge.follow(&feel, &held, 0.05), None, "one press is one dodge");
         held.clear();
         dodge.press();
         let up = (0..10).find_map(|_| dodge.follow(&feel, &held, 0.05));
-        assert_eq!(up, Some([0.0, 1.0]));
+        assert_eq!(up, Some([0.0, 1.0, 0.0]));
+        held.set(KeyCode::KeyW, true);
+        dodge.press();
+        assert_eq!((0..10).find_map(|_| dodge.follow(&feel, &held, 0.05)), Some([0.0, 1.0, 0.0]), "ahead is where it flies anyway");
+        held.clear();
+        held.set(KeyCode::KeyS, true);
+        dodge.press();
+        assert_eq!(dodge.follow(&feel, &held, 0.05), Some([0.0, 0.0, 1.0]), "away from what is ahead");
     }
 }

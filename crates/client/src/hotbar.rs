@@ -4,7 +4,7 @@
 use protocol::Dragon;
 use render::{Line, Sign, Tile};
 
-use crate::abilities::{State, States};
+use crate::abilities::{State, States, rides};
 use crate::health::Health;
 use crate::hints::AMBER;
 use crate::symbols;
@@ -87,6 +87,7 @@ impl Hotbar {
     fn name(&self, ability: AbilityName, me: &Dragon) -> String {
         match ability {
             AbilityName::Fire | AbilityName::Fireball if me.recharging => "Recharging".into(),
+            AbilityName::Claws if rides(me) => "Rake it and get off".into(),
             _ => self.abilities[ability as usize].caption.clone(),
         }
     }
@@ -303,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn five_moves_three_empty_slots_four_resources_and_a_clear_free_camera() {
+    fn six_moves_two_empty_slots_four_resources_and_a_clear_free_camera() {
         let mut game = game();
         let shown = game.pass(0.1);
         let me = game.me(&shown).unwrap();
@@ -322,7 +323,7 @@ mod tests {
             for sign in &bar.signs {
                 assert!((0..2).all(|i| sign.at[i] > 0.0 && sign.at[i] + sign.size < size[i]));
             }
-            let names = ["Dodge with A or D", "Fire breath", "Bite", "Roar", "Fireball", "", "", ""];
+            let names = ["Bite", "Fire breath", "Dodge with A or D", "Roar", "Fireball", "Claws", "", ""];
             for (i, name) in names.iter().enumerate() {
                 let cursor = [size[0] * 0.5 + side * bar.across(i), slot_top + 0.5 * side];
                 bar.draw(size, me, Some(cursor));
@@ -388,9 +389,9 @@ mod tests {
             }
         };
         let mut defs = game.defs.clone();
-        check(&defs, 2, Some("Bite"));
-        (defs.hotbar_slots[2].holds, defs.hotbar_slots[7].holds) = (None, defs.hotbar_slots[2].holds);
-        check(&defs, 2, None);
+        check(&defs, 0, Some("Bite"));
+        (defs.hotbar_slots[0].holds, defs.hotbar_slots[7].holds) = (None, defs.hotbar_slots[0].holds);
+        check(&defs, 0, None);
         check(&defs, 7, Some("Bite"));
         defs.hotbar_slots.iter_mut().for_each(|slot| slot.holds = None);
         check(&defs, 7, None);
@@ -436,6 +437,7 @@ mod tests {
                 weather: &game.weather,
                 dragons: &dragons,
                 sheep: &[],
+                deer: &[],
                 trout: &[],
                 fires: &[],
                 burns: None,

@@ -4,6 +4,7 @@
 //! through memory. Later they can cross a network without either side noticing.
 
 pub mod combat;
+pub mod fireball;
 pub mod sheep;
 pub mod trout;
 
@@ -13,10 +14,12 @@ use dragon_core::{EntityId, PlayerId};
 use flight::anatomy::{GRAVITY, size_of};
 use flight::helm::glides;
 pub use flight::{Limb, Mode, Pose, Steer, Style, Touch};
+use looks::Look;
 use serde::{Deserialize, Serialize};
 use world::burns::Lit;
 
 pub use combat::Fight;
+pub use fireball::{Ball, Blast};
 pub use sheep::Sheep;
 pub use trout::Trout;
 
@@ -29,12 +32,18 @@ pub enum Command {
     Steer(Steer),
     /// Whether it wants to breathe fire from now on.
     Breathe(bool),
+    /// From now on a ball of fire for some place grows between the jaws. With no place, the dragon throws it at the last
+    /// one. If that is too early, it goes out.
+    Fireball(Option<DVec3>),
     /// Whether it wants to catch what it looks at, to eat what it holds, or to drink. One key does all that.
     Hunt(bool),
     /// Lets go of what it holds. The jaws toss it up.
     Drop,
     /// Whether it wants to bite where it looks, again and again as soon as it can.
     Bite(bool),
+    /// Whether it wants to use its claws, again and again as soon as it can. On the back of another dragon it rakes that
+    /// one with both, and gets away.
+    Swipe(bool),
     /// Throws itself aside with one hard beat of its wings.
     Snap(Vec3),
     /// For testing only: calls an opponent of so many kilograms, or sends all of them away.
@@ -49,6 +58,8 @@ pub enum Command {
     SetMass(f32),
     /// For testing only: what moves it in the air.
     SetStyle(Style),
+    /// For testing only: looks like this one, or like any other.
+    SetLook(Option<Look>),
 }
 
 /// A command and who sent it.
@@ -69,6 +80,9 @@ pub struct Snapshot {
     pub dragons: Vec<Dragon>,
     pub sheep: Vec<Sheep>,
     pub trout: Vec<Trout>,
+    /// The balls of fire in the air, and those that burst in this tick.
+    pub balls: Vec<Ball>,
+    pub blasts: Vec<Blast>,
     /// What caught fire in this tick. Whoever follows all snapshots with [`world::burns::Burns`] knows
     /// what burned.
     pub lit: Lit,
@@ -113,6 +127,8 @@ pub struct Dragon {
     pub fight: Fight,
     /// What moves it in the air.
     pub style: Style,
+    /// What it looks like, in all its traits.
+    pub look: Look,
 }
 
 impl Dragon {
@@ -161,6 +177,16 @@ impl Snapshot {
             let old = self.trout.iter().find(|old| old.id == now.id);
             old.map_or_else(|| now.clone(), |old| old.blend(now, t))
         });
+        let balls = self.balls.iter().filter_map(|old| {
+            let now = later.balls.iter().find(|now| now.id == old.id).map(|now| old.blend(now, t));
+            now.or_else(|| later.blasts.iter().find(|blast| blast.ball == old.id).map(|blast| old.ends(blast, t)))
+        });
+        // A new one is still between the jaws, and moves with them.
+        let new = later.balls.iter().filter(|now| self.balls.iter().all(|old| old.id != now.id)).map(|now| {
+            let velocity = later.dragons.iter().find(|dragon| dragon.id == now.by).map_or(Vec3::ZERO, |dragon| dragon.velocity);
+            let left = (later.time - self.time) * (1.0 - t);
+            Ball { at: now.at - velocity.as_dvec3() * left, ..now.clone() }
+        });
         // Midnight lies between 24 and 0.
         let ahead = (later.hour - self.hour + 36.0).rem_euclid(24.0) - 12.0;
         let hour = if ahead.abs() < 0.5 { (self.hour + ahead * t as f32).rem_euclid(24.0) } else { later.hour };
@@ -171,6 +197,8 @@ impl Snapshot {
             dragons: dragons.collect(),
             sheep: sheep.collect(),
             trout: trout.collect(),
+            balls: balls.chain(new).collect(),
+            blasts: Vec::new(),
             lit: Lit::default(),
         }
     }
@@ -186,6 +214,15 @@ mod tests {
     use dragon_core::glam::Quat;
 
     use super::*;
+
+    fn ball(x: f64) -> Ball {
+        Ball { id: EntityId(10), by: EntityId(7), at: DVec3::X * x, velocity: Vec3::X * 60.0, size: 1.0, age: 0.2 }
+    }
+
+    fn blast(x: f64) -> Blast {
+        let Ball { id, by, at, velocity, size, .. } = ball(x);
+        Blast { ball: id, by, at, out: Vec3::Y, velocity, size, on: fireball::Struck::Dragon(EntityId(4)) }
+    }
 
     fn snapshot(tick: u64, x: f64, hour: f32) -> Snapshot {
         Snapshot {
@@ -214,6 +251,7 @@ mod tests {
                 water: 1.0,
                 fight: Fight::default(),
                 style: Style::Poses,
+                look: Look::default(),
             }],
             sheep: vec![Sheep {
                 id: EntityId(8),
@@ -236,6 +274,8 @@ mod tests {
                 doing: trout::Doing::Cruise,
                 deep: 1.0,
             }],
+            balls: if tick == 3 { Vec::new() } else { vec![ball(x)] },
+            blasts: if tick == 3 { vec![blast(x)] } else { Vec::new() },
             lit: Lit { land: vec![(world::burns::Square(99), 5)], trees: Vec::new() },
         }
     }
@@ -257,6 +297,13 @@ mod tests {
             assert!(yaw.abs() < 0.1, "it turned the long way, to {yaw}");
         }
         assert!(between.hour < 0.01 || between.hour > 23.99, "{}", between.hour);
+        assert_eq!(between.balls[0].at.x, 0.5);
+        // A ball flies on to where it bursts.
+        let last = snapshot(2, 1.0, 1.0).blend(&snapshot(3, 2.0, 1.0), 0.5);
+        assert_eq!((last.balls.len(), last.balls[0].at.x), (1, 1.5));
+        // A new one is there as soon as it has left the jaws.
+        let first = snapshot(3, 1.0, 1.0).blend(&snapshot(4, 1.0, 1.0), 0.5);
+        assert_eq!(first.balls.len(), 1);
         // A jump is not shown as a flight.
         let jump = snapshot(1, 0.0, 1.0).blend(&snapshot(2, 900.0, 1.0), 0.5);
         assert_eq!((jump.dragons[0].pose.position.x, jump.sheep[0].position.x, jump.trout[0].position.x), (900.0, 900.0, 900.0));

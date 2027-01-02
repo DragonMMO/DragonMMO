@@ -8,16 +8,17 @@
 use std::collections::VecDeque;
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, OpponentMind};
+use defs::{Biting, Clawing, OpponentMind};
 use dragon_core::glam::{DVec3, Quat, Vec3};
 use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::pilot::unit;
 use flight::strike::REACHES;
-use flight::{Anatomy, Dragon, Mode, Steer, Wary};
+use flight::{Anatomy, Dragon, Mode, Steer, Wary, rake};
 use serde::{Deserialize, Serialize};
 
 use crate::Land;
 use crate::components::Fighter;
+use crate::grapple::Grip;
 
 /// What it does right now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,8 +80,14 @@ pub(crate) struct Rival {
     pub side: f32,
     /// Whether it takes the chance to bite that it sees, once it has decided that.
     takes: Option<bool>,
+    /// The same for its claws.
+    swipes: Option<bool>,
     /// Seconds until it dodges the bite that it sees coming, once it has decided that.
     dodge: Option<f32>,
+    /// Whether it wants to grab the other one that is so close, once it has decided that.
+    grabs: Option<bool>,
+    /// Seconds until it bites or jerks while they hold each other.
+    jerks: f32,
     /// It never comes back, and is gone when it is far enough away.
     pub leaves: bool,
     /// Whether it stays when nobody is left to fight.
@@ -110,7 +117,10 @@ impl Rival {
             close_in: false,
             side: 1.0,
             takes: None,
+            swipes: None,
             dodge: None,
+            grabs: None,
+            jerks: 0.0,
             leaves: false,
             stays,
             luck: ((seed ^ (seed >> 32)) as u32).wrapping_mul(0x9e37_79b9) | 1,
@@ -204,14 +214,14 @@ impl Rival {
     pub fn fly(
         &mut self,
         rules: &OpponentMind,
-        biting: &Biting,
+        (biting, clawing): (&Biting, &Clawing),
         anatomy: &Anatomy,
         dragon: &Dragon,
         wish: &mut Steer,
         fighter: &mut Fighter,
     ) {
         let dt = TICK as f32;
-        let (size, unit, pace) = (anatomy.size, unit(anatomy), anatomy.pace);
+        let (size, unit) = (anatomy.size, unit(anatomy));
         let old = self.seen[0];
         // It sees everything late, and guesses how that went on.
         let late = (self.seen.len() - 1) as f32 * dt;
@@ -251,7 +261,71 @@ impl Rival {
         self.wrong += (self.drifts - self.wrong) * (3.0 * dt).min(1.0);
 
         *wish = self.steer(rules, dragon, &view, (unit, size));
-        self.strike(rules, biting, dragon, fighter, &view, &old, wish, pace, size);
+        self.strike((rules, biting, clawing), anatomy, dragon, fighter, &view, &old, wish);
+    }
+
+    /// Whether it grabs the other one, now that this is close enough. It decides that only once each time.
+    // fixed: from where on it is behind the other one
+    pub fn wants(&mut self, rules: &OpponentMind, dragon: &Dragon, grip: &Grip, seen: &Seen) -> bool {
+        self.jerks = rules.reacts_seconds;
+        let fights = matches!(self.plan, Plan::Dive | Plan::Press | Plan::Round) && !seen.down && !self.leaves;
+        if grip.near.is_none() || grip.near != self.foe || !fights || dragon.reserve < rules.grabs_with {
+            self.grabs = None;
+            return false;
+        }
+        let behind = seen.ahead.dot(dragon.ahead()) > 0.3;
+        let chance = if behind { rules.grabs_behind } else { rules.grabs_front };
+        let luck = self.luck();
+        *self.grabs.get_or_insert(luck < chance)
+    }
+
+    /// What it does while the two hold each other. Says whether it goes on holding.
+    // fixed: how a good pilot flies then. When it lets go, and how often it jerks, is in the ontology
+    pub fn clinches(
+        &mut self,
+        rules: &OpponentMind,
+        anatomy: &Anatomy,
+        dragon: &Dragon,
+        grip: &Grip,
+        wish: &mut Steer,
+        fighter: &mut Fighter,
+    ) -> bool {
+        let dt = TICK as f32;
+        (self.grabs, self.takes, self.swipes, self.dodge) = (None, None, None, None);
+        self.since += dt;
+        self.jerks -= dt;
+        let flies = dragon.mode == Mode::Air;
+        let high = dragon.above * anatomy.span / anatomy.size;
+        let ahead = dragon.velocity.with_y(0.0).normalize_or(dragon.ahead().with_y(0.0).normalize_or(Vec3::NEG_Z));
+        // Up and away from the land, and whoever stands pushes.
+        let up = if flies { smoothstep(2.0 * rules.nerve_above, 0.5 * rules.nerve_above, high) } else { 0.0 };
+        let circles = Quat::from_rotation_y(0.7 * self.side) * ahead;
+        *wish = Steer {
+            aim: circles + Vec3::Y * 0.3 * up,
+            walk: if flies { Vec3::ZERO } else { circles },
+            ahead: 0.6,
+            up,
+            ..Default::default()
+        };
+        fighter.press(self.jerks <= 0.0 && !grip.carries());
+        // From a back that is the last thing it does there. Face to face, it uses its claws while its jaws rest.
+        let swipes = if grip.rides() { dragon.reserve < rules.rakes_below } else { dragon.fight.waits() > 0.0 };
+        fighter.swipe(self.jerks <= 0.0 && !grip.carries() && swipes);
+        if !grip.holds() {
+            // It throws itself to one side and then to the other one.
+            if self.jerks <= 0.0 && dragon.fight.snaps() {
+                self.side = -self.side;
+                fighter.throw(dragon.turn * Vec3::X * self.side + Vec3::Y * (0.6 * self.luck() - 0.2));
+                self.jerks = rules.jerks_seconds * (0.6 + 0.8 * self.luck());
+            }
+            self.plans(Plan::Break);
+            return false;
+        }
+        self.plans(Plan::Press);
+        self.close = 0.0;
+        // Falling into the ground together hurts both.
+        let falls = flies && high < rules.nerve_above * smoothstep(0.0, 5.0, -dragon.velocity.y / unit(anatomy)).max(0.12);
+        !(fighter.beaten || falls || grip.rides() && dragon.reserve < rules.drops_below)
     }
 
     /// What suits this moment.
@@ -439,21 +513,20 @@ impl Rival {
         }
     }
 
-    /// When to bite, and when to get out of the way.
-    // fixed: how it finds the way out, and when the jaws would arrive
+    /// When to bite or to use its claws, and when to get out of the way.
+    // fixed: how it finds the way out, and when jaws and claws would arrive
     #[allow(clippy::too_many_arguments)]
     fn strike(
         &mut self,
-        rules: &OpponentMind,
-        biting: &Biting,
+        (rules, biting, clawing): (&OpponentMind, &Biting, &Clawing),
+        anatomy: &Anatomy,
         dragon: &Dragon,
         fighter: &mut Fighter,
         view: &View,
         old: &Seen,
         wish: &mut Steer,
-        pace: f32,
-        size: f32,
     ) {
+        let (pace, size) = (anatomy.pace, anatomy.size);
         // It sees that the other one winds up, and gets away some time after that.
         let threat = old.winds && view.far < rules.threat_within && view.ahead.angle_between(-view.to) < rules.threat_angle;
         if threat && self.dodge.is_none() && dragon.fight.snaps() {
@@ -498,6 +571,17 @@ impl Rival {
             let takes = near && self.takes.unwrap_or_else(|| self.luck() < rules.takes_bites);
             self.takes = near.then_some(takes);
             fighter.press(takes);
+        }
+        // Claws don't reach as far, but there they are as good.
+        let when = rake::lands(clawing.claw_winds, clawing.claw_cuts) * pace;
+        let (far, off) = reach(when);
+        let near = fights && far < rake::REACHES && off < 1.1 && dragon.reserve > 0.15;
+        let swipes = near && self.swipes.unwrap_or_else(|| self.luck() < rules.takes_swipes);
+        self.swipes = near.then_some(swipes);
+        let rests = dragon.fight.waits() > 0.0 || self.takes != Some(true);
+        fighter.swipe(swipes && rests && !bites && dragon.fight.rake.waits() <= 0.0);
+        if dragon.fight.rake.winds(anatomy) {
+            wish.aim = (at(0.5 * when).normalize_or(view.to) + self.wrong).normalize_or(view.to);
         }
         if dragon.fight.winds() && dragon.fight.snaps() && dragon.reserve > 0.2 {
             let (far, _) = reach(first);

@@ -1,4 +1,4 @@
-//! Dust, clods, chips of stone, leaves and spray that fly up where something hits the land.
+//! Dust, clods, chips of stone, leaves and spray that fly up where something hits the land, and air that wings push away.
 //!
 //! Only the place and the time of each burst are kept. Where all its parts are follows from that, see `dust.wgsl`.
 
@@ -21,6 +21,10 @@ pub enum Stuff {
     Stone = 2,
     Leaves = 3,
     Water = 4,
+    /// Scales that claws tear off, with only a little dust.
+    Scales = 5,
+    /// Air that something pushes away, with a little mist in it.
+    Air = 6,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -34,6 +38,8 @@ pub struct Burst {
     /// From 0 to 1.
     pub strong: f32,
     pub stuff: Stuff,
+    /// Whether only wind moves it. That spreads over the ground, and takes along what is light.
+    pub blown: bool,
 }
 
 /// Everything that flies through the air right now. See [`crate::Renderer::dust`].
@@ -55,7 +61,8 @@ pub(crate) struct Packed {
     strong: f32,
     seed: u32,
     stuff: u32,
-    free: [f32; 2],
+    blown: u32,
+    free: f32,
 }
 
 pub(crate) const BYTES: u64 = (size_of::<Packed>() * MOST) as u64;
@@ -85,7 +92,8 @@ impl Dust {
             strong: burst.strong.clamp(0.0, 1.0),
             seed: *seed,
             stuff: burst.stuff as u32,
-            free: [0.0; 2],
+            blown: burst.blown.into(),
+            free: 0.0,
         };
         // The nearest ones last, over the others.
         let mut all: Vec<_> = near.map(pack).collect();
@@ -100,7 +108,8 @@ mod tests {
 
     #[test]
     fn bursts_pass_and_the_latest_count() {
-        let burst = |x: f64| Burst { at: DVec3::X * x, out: Vec3::Y, along: Vec3::X, wide: 2.0, strong: 0.5, stuff: Stuff::Earth };
+        let burst =
+            |x: f64| Burst { at: DVec3::X * x, out: Vec3::Y, along: Vec3::X, wide: 2.0, strong: 0.5, stuff: Stuff::Earth, blown: false };
         let mut dust = Dust::default();
         for i in 0..200 {
             dust.burst(burst(f64::from(i)), 1.0);

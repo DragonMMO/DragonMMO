@@ -25,15 +25,15 @@ def check_air_moves_nobody(o: Ontology) -> list[str]:
 
 @enforces("Game 6")
 def check_pastures(o: Ontology) -> list[str]:
-    """Each pasture is on the map, has sheep, and is apart from all others."""
+    """Each pasture is on the map, has sheep or deer, and is apart from all others."""
     problems = []
     flocks = o.all("Flock")
     for flock in flocks:
         far = max(abs(flock["pastureEast"]), abs(flock["pastureSouth"])) + flock["roamMetres"]
         if far > HALF_MAP:
             problems.append(f"{o.at(flock.name)} grazes {far - HALF_MAP:.0f} m beyond the edge of the map")
-        if not flock["rams"] + flock["ewes"] + flock["lambs"]:
-            problems.append(f"{o.at(flock.name)} has no sheep")
+        if not flock["rams"] + flock["ewes"] + flock["lambs"] + flock["deer"]:
+            problems.append(f"{o.at(flock.name)} has neither sheep nor deer")
         if flock["lambs"] and not flock["ewes"]:
             problems.append(f"{o.at(flock.name)} has lambs, but no ewe that they could stay with")
     for one, other in itertools.combinations(flocks, 2):
@@ -87,6 +87,45 @@ def check_wingbeat(o: Ontology) -> list[str]:
     return problems + ([f"{o.at('TheWingbeat')} must begin at 0, with the highest point"] if times[0] != 0 else [])
 
 
+@enforces("Game 15")
+def check_looks_are_only_looks(o: Ontology) -> list[str]:
+    """No system knows how a dragon looks. The dice for it are for whoever makes a new dragon."""
+    keys = {
+        "Appearance": ("reads", "writes", "onlyWith", "onlyWithout"),
+        "TraitRange": ("uses",),
+        "StyleGroup": ("uses",),
+        "KnownLook": ("uses",),
+    }
+    return [
+        f"{o.at(s.name)} {key} {name}, but a look is only a look"
+        for s in o.systems()
+        for name in keys
+        for key in keys[name]
+        if name in s[key]
+    ]
+
+
+def check_styles(o: Ontology) -> list[str]:
+    """What a style or a known look sets is a value that its trait can have, once, and chance can take some style of each group."""
+    problems = []
+    ranges = {entry["traitName"]: entry for entry in o.all("TraitRange")}
+    for entry in [*o.all("StyleGroup"), *o.all("KnownLook")]:
+        for part in entry.walk():
+            values = part["sets"] if "sets" in part.cls.fields else ()
+            names = [value["trait"] for value in values]
+            problems += [f"{o.at(part.label)} sets {name} twice" for name in sorted({name for name in names if names.count(name) > 1})]
+            for value in values:
+                about = ranges[value["trait"]]
+                least, most = about["traitLeast"], about["traitMost"]
+                for end in (value["valueFrom"], value["valueTo"]):
+                    if not least <= end <= most:
+                        problems.append(f"{o.at(value.label)} sets {value['trait']} to {end:g}, but that goes from {least:g} to {most:g}")
+    for group in o.all("StyleGroup"):
+        if not sum(style["often"] for style in group["styles"]):
+            problems.append(f"{o.at(group.name)} has no style that chance could take: one of them needs more than nothing in often")
+    return problems
+
+
 ALWAYS = "Anywhere"
 
 
@@ -138,9 +177,9 @@ def check_abilities(o: Ontology) -> list[str]:
 
 # Actions that change the world at once or look under the hood. Whoever plays could cheat with them, or be confused.
 FOR_DEVELOPERS = ("Opponent", "Part", "Later", "Earlier", "Younger", "Older", "Numbers", "Transport", "Reload", "Style")
-FOR_DEVELOPERS += ("Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
+FOR_DEVELOPERS += ("AnotherLook", "Tune", "TuneUp", "TuneDown", "TuneLess", "TuneMore", "TuneBefore", "TuneNext", "TuneBack", "TuneExport")
 DEVELOPER_FILES = ("crates/client/src/developer.rs", "crates/client/src/developer/")
-TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle", "Duel", "Auto")
+TEST_ORDERS = ("Move", "SetHour", "SetMass", "SetStyle", "SetLook", "Duel", "Auto")
 ON_A_KEYBOARD = {"BracketLeft": "[", "BracketRight": "]"}
 
 
@@ -193,6 +232,8 @@ CHECKS = [
             check_no_system_knows_the_player,
             check_scenery_numbers,
             check_wingbeat,
+            check_looks_are_only_looks,
+            check_styles,
             check_keys,
             check_abilities,
             check_testing_stays_out,

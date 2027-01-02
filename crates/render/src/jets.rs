@@ -7,7 +7,9 @@ use bytemuck::{Pod, Zeroable};
 use defs::FireBreath;
 use glam::{DVec3, Quat, Vec2, Vec3, Vec4};
 
-use crate::burn::{Flames, JET};
+use crate::balls::Balls;
+use crate::blaze::Blazes;
+use crate::burn::{Flames, JET, TRAIL};
 use crate::fumes::Fumes;
 use crate::gpu::Gpu;
 
@@ -36,6 +38,18 @@ pub struct Drop {
     pub velocity: Vec3,
     /// From 0 in the mouth to 1 when it has burned up.
     pub age: f32,
+    pub fate: Fate,
+}
+
+/// What has become of a drop.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fate {
+    #[default]
+    Flies,
+    /// It has landed on a dragon and burns there.
+    Landed,
+    /// It has glanced off a dragon, and no longer belongs to the jet.
+    Lost,
 }
 
 /// Metres inside the mouth of an adult where the jet begins, and how wide it is there. `flames.wgsl` lets it begin softly.
@@ -47,15 +61,15 @@ const AGES: [f32; 11] = [0.0, 0.04, 0.10, 0.18, 0.27, 0.37, 0.48, 0.60, 0.73, 0.
 const LAST: f32 = 0.98;
 /// Each end lies between the drops that are at most so much older or younger.
 const NEAR: f32 = 0.04;
-const MOST_ENDS: usize = 4096;
+const MOST_ENDS: usize = 8192;
 /// How far flames reach out of a piece, next to how wide it is.
 const REACH: f32 = 1.5;
 /// How fast flames move along the jet, next to its drops. The outside of a jet is slower than its middle.
 const PACE: f32 = 0.5;
 /// Metres after which both noises of the flames repeat, see `flames.wgsl`.
 const REPEATS: f64 = 26.0;
-/// Where lamps are, and how many square metres of flames each of them stands for.
-type Lamps = Vec<(Vec3, f32)>;
+/// Where lamps are, how many square metres of flames each of them stands for, and how far those reach around it.
+type Lamps = Vec<(Vec3, f32, f32)>;
 
 /// How many numbers the sparks of a jet need. `shader.rs` tells `sparks.wgsl`.
 pub(crate) const SPARK_NUMBERS: usize = 3;
@@ -114,19 +128,30 @@ impl Jets {
         &self.ends
     }
 
-    /// The boxes of all jets and their smoke, and their lamps with how many square metres of flames each of them stands for.
-    pub fn show(&mut self, gpu: &Gpu, fires: &[Fire], time: f64, eye: Vec3, wind: Vec2) -> (Vec<(f32, Flames)>, Lamps) {
-        let (mut boxes, mut lights, mut all) = (Vec::new(), Vec::new(), Vec::<End>::new());
+    /// The boxes of all jets and their smoke and of balls of fire, and their lamps with how many square metres of flames each
+    /// of them stands for.
+    pub fn show(
+        &mut self,
+        gpu: &Gpu,
+        fires: &[Fire],
+        (balls, blazes): (&Balls, &Blazes),
+        time: f64,
+        eye: Vec3,
+        wind: Vec2,
+    ) -> (Vec<(f32, Flames)>, Lamps) {
+        let (mut boxes, mut lights, mut all) = (Vec::new(), Vec::<(Vec3, f32)>::new(), Vec::<End>::new());
         (self.wanted, self.count) = (0, 0);
         self.begin.clear();
         self.fumes.pass(time);
+        let balls = balls.show(eye, wind);
+        let blazes = blazes.show(eye);
         for fire in fires {
             let ends = pieces(fire, time);
             if ends.len() < 2 {
                 continue;
             }
             self.wanted += 1;
-            if all.len() + ends.len() > MOST_ENDS {
+            if all.len() + ends.len() + balls.ends.len() > MOST_ENDS {
                 continue;
             }
             self.count += 1;
@@ -136,6 +161,9 @@ impl Jets {
             lights.extend(lamps(&ends));
             for (i, two) in ends.windows(2).enumerate() {
                 let [a, b] = [two[0], two[1]];
+                if a.much.max(b.much) < 0.01 {
+                    continue;
+                }
                 let out = Vec3::splat(a.wide.max(b.wide) * REACH);
                 let (low, high) = (a.at.min(b.at) - out, a.at.max(b.at) + out);
                 let middle = (a.at + b.at) / 2.0;
@@ -147,7 +175,23 @@ impl Jets {
             }
             all.extend(ends);
         }
+        let burning = blazes.smokes.len();
+        for smoke in blazes.smokes {
+            self.fumes.leave(&smoke, eye, burning);
+        }
         boxes.extend(self.fumes.show(eye, wind));
+        boxes.extend(blazes.boxes);
+        let first = all.len() as f32;
+        boxes.extend(balls.boxes.into_iter().map(|(far, mut one)| {
+            if one.page == TRAIL {
+                one.a.x += first;
+            }
+            (far, one)
+        }));
+        all.extend(balls.ends);
+        let mut lights: Vec<_> = lights.into_iter().map(|(at, size)| (at, size, 0.0)).collect();
+        lights.extend(balls.lamps);
+        lights.extend(blazes.lamps);
         gpu.write(&self.ends, &all);
         (boxes, lights)
     }
@@ -195,28 +239,50 @@ fn pieces(fire: &Fire, time: f64) -> Vec<End> {
     // A jet that has just begun has a pointed front.
     let front = 0.5 + 0.5 * smoothstep(0.6, 0.95, last);
     let mut ends: Vec<End> = Vec::with_capacity(ages.len());
+    // What lands on a dragon ends there. It still counts for where that is.
+    let mut free: Vec<f32> = Vec::with_capacity(ages.len());
     for (i, &age) in ages.iter().enumerate() {
         let throat = fire.on && i == 0;
         // The drops around this age, as if they all had just this one.
         let near = (ages[(i + 1).min(ages.len() - 1)] - ages[i.max(1) - 1]).max(NEAR);
         let from = fire.drops.partition_point(|drop| drop.age > age + near);
         let (mut at, mut velocity, mut weight) = (Vec3::ZERO, Vec3::ZERO, 0.0);
+        let (mut landed, mut there, mut lost) = (0.0, Vec3::ZERO, 0.0);
         for drop in fire.drops[from..].iter().take_while(|drop| drop.age > age - near) {
             let much = 1.0 - (drop.age - age).abs() / near;
-            at += ((drop.at - fire.mouth).as_vec3() + drop.velocity * (age - drop.age) * lasts) * much;
-            velocity += drop.velocity * much;
-            weight += much;
+            match drop.fate {
+                Fate::Flies => {
+                    at += ((drop.at - fire.mouth).as_vec3() + drop.velocity * (age - drop.age) * lasts) * much;
+                    velocity += drop.velocity * much;
+                    weight += much;
+                }
+                Fate::Landed => {
+                    there += (drop.at - fire.mouth).as_vec3() * much;
+                    landed += much;
+                }
+                Fate::Lost => lost += much,
+            }
         }
-        if weight < 1e-3 {
+        let share = weight / (weight + landed + lost).max(1e-3);
+        // What only passes by is too little for a jet.
+        let flies = smoothstep(0.3, 1.0, share);
+        if weight + landed < 1e-3 {
             // The dragon has stopped for a moment. Nothing burns there.
             let Some(before) = ends.last() else { return Vec::new() };
             (at, velocity) = (before.at - mouth, before.velocity);
         } else {
-            (at, velocity) = (at / weight, velocity / weight);
+            let before = ends.last().map_or(ahead, |end| end.velocity);
+            (at, velocity) = if weight < 1e-3 { (Vec3::ZERO, before) } else { (at / weight, velocity / weight) };
+            if landed > 1e-3 {
+                at = (there / landed).lerp(at, flies);
+            }
         }
+        free.push(if weight + landed < 1e-3 { 0.0 } else { flies });
+        // The first end where nothing flies on is the place where it lands, so the jet goes that far.
+        let whole = free[i].max(if i > 0 { free[i - 1] } else { 1.0 });
         ends.push(End {
             // Gas slows down before the drops do.
-            at: mouth + if throat { -ahead * THROAT[0] * fire.size } else { at - velocity * (0.12 * age * age * slow) },
+            at: mouth + if throat { -ahead * THROAT[0] * fire.size } else { at - velocity * (0.12 * age * age * slow * share) },
             wide: fire.size * if throat { THROAT[1] } else { width(&fire.spray, age) } * if i + 1 == ages.len() { front } else { 1.0 },
             along: ahead,
             // Without new fire behind it, it cools sooner.
@@ -224,9 +290,9 @@ fn pieces(fire: &Fire, time: f64) -> Vec<End> {
             velocity: fire.velocity.lerp(velocity, PACE),
             // The last of the jet leaves the mouth as a thread.
             much: match fire.on {
-                _ if weight < 1e-3 => 0.0,
-                true => 1.0,
-                false => ((age - first) / 0.2).min(1.0),
+                _ if weight + landed < 1e-3 => 0.0,
+                true => whole,
+                false => ((age - first) / 0.2).min(1.0).min(whole),
             },
             side: Vec3::X,
             size: fire.size,
@@ -237,8 +303,8 @@ fn pieces(fire: &Fire, time: f64) -> Vec<End> {
     // The head swings, but gas has no sharp bends.
     for _ in 0..2 {
         let before: Vec<Vec3> = ends.iter().map(|end| end.at).collect();
-        for (end, near) in ends.iter_mut().skip(1).zip(before.windows(3)) {
-            end.at = near[1].lerp((near[0] + near[2]) / 2.0, smoothstep(0.03, 0.3, end.age) * 0.6);
+        for ((end, near), free) in ends.iter_mut().skip(1).zip(before.windows(3)).zip(&free[1..]) {
+            end.at = near[1].lerp((near[0] + near[2]) / 2.0, smoothstep(0.03, 0.3, end.age) * 0.6 * free);
         }
     }
     // Drops that lie on the ground are one heap. A piece still needs some length, and a way to go.
@@ -246,7 +312,8 @@ fn pieces(fire: &Fire, time: f64) -> Vec<End> {
     let mut moved = Vec3::ZERO;
     for i in 1..ends.len() {
         let on = ends[i].at + moved - ends[i - 1].at;
-        let least = 0.2 * ends[i].wide;
+        // Where it lands, it needs enough of that to get round.
+        let least = (0.2 + 0.7 * smoothstep(0.3, 0.8, ends[i - 1].much - ends[i].much)) * ends[i].wide;
         let more = way * (least - on.length()).max(0.0);
         moved += more;
         ends[i].at = ends[i - 1].at + on + more;
@@ -269,7 +336,7 @@ fn pieces(fire: &Fire, time: f64) -> Vec<End> {
 }
 
 /// Metres from the middle of the jet of an adult to its edge.
-fn width(spray: &FireBreath, age: f32) -> f32 {
+pub(crate) fn width(spray: &FireBreath, age: f32) -> f32 {
     // The air slows it down.
     let far = spray.drop_speed * (1.0 - (-spray.drop_drag * spray.drop_burns_seconds * age).exp()) / spray.drop_drag;
     0.26 + 0.09 * far + 0.07 * (far - 4.0).clamp(0.0, 14.0)
@@ -293,8 +360,9 @@ mod tests {
         let spray = FireBreath { drop_speed: SPEED, drop_burns_seconds: BURNS, ..defs::Definitions::read(data).unwrap().fire_breath };
         let velocity = Vec3::new(0.0, 0.0, -SPEED);
         // The oldest one is the first.
-        let mut drops: Vec<Drop> =
-            ages.map(|age| Drop { at: DVec3::new(100.0, 50.0, f64::from(-SPEED * BURNS * age)), velocity, age }).collect();
+        let mut drops: Vec<Drop> = ages
+            .map(|age| Drop { at: DVec3::new(100.0, 50.0, f64::from(-SPEED * BURNS * age)), velocity, age, fate: Fate::Flies })
+            .collect();
         drops.sort_by(|a, b| b.age.total_cmp(&a.age));
         Fire { id: 3, size: 1.0, mouth: DVec3::new(100.0, 50.0, 0.0), velocity: Vec3::ZERO, on, drops, spray }
     }
@@ -315,6 +383,33 @@ mod tests {
         // Gas is a little behind the drops.
         assert!((-30.5..-28.0).contains(&ends[0].at.z) && ends[0].much == 0.0 && ends.last().unwrap().much == 1.0);
         assert!(pieces(&fire(false, [0.5].into_iter()), 5.0).is_empty());
+    }
+
+    #[test]
+    fn a_jet_ends_where_it_lands() {
+        let there = DVec3::new(100.0, 50.0, -14.0);
+        let ends = |share: usize| {
+            let mut fire = fire(true, (0..90).map(|i| i as f32 / 90.0));
+            for (i, drop) in fire.drops.iter_mut().enumerate().filter(|(_, drop)| drop.at.z < there.z) {
+                (drop.at, drop.fate) = match i % 10 {
+                    i if i >= share => continue,
+                    // Some of them glance off.
+                    0 => (drop.at + DVec3::X * 5.0, Fate::Lost),
+                    _ => (there, Fate::Landed),
+                };
+            }
+            pieces(&fire, 5.0)
+        };
+        // Even if some drops fly past, there is no fire behind it.
+        for share in [8, 10] {
+            for end in ends(share) {
+                let before = end.at.z - there.z as f32;
+                assert!(before < 1.0 || end.much > 0.9, "{share}: only {} is left {before} m before it", end.much);
+                assert!(before > -3.0 || end.much < 0.01, "{share}: {} is left {} m behind it", end.much, -before);
+            }
+        }
+        // What only grazes somebody goes on.
+        assert!(ends(1).iter().all(|end| end.much > 0.7));
     }
 
     #[test]

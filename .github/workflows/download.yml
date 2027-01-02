@@ -1,0 +1,60 @@
+# Makes the download for players on Windows, DragonMMO-windows.zip.
+#
+# Started by hand, it leaves the zip with the run, for testing. A tag such as v0.1.0 also makes a draft of a release with
+# the zip in it. Nobody sees the draft before somebody publishes it.
+name: Download for players
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the Rust of rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Get the large assets, as a player would
+        run: cargo run --release --locked -p tools -- fetch
+      - name: Check that the packs fit this version
+        run: cargo test --release --locked -p packs -p rig -p sim -p client
+      - name: Get the tool that collects the licences
+        run: cargo install --locked cargo-about --version 0.9.3 --features cli
+      - name: Make the zip
+        run: bash download/make.sh target/download
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: target/download/DragonMMO-windows.zip
+          archive: false
+          if-no-files-found: error
+
+  release:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: DragonMMO-windows.zip
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" DragonMMO-windows.zip --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "DragonMMO $GITHUB_REF_NAME" --generate-notes \
+            --notes "**To play on Windows:** download \`DragonMMO-windows.zip\`, unpack it and start \`DragonMMO.exe\`. The first start downloads about 880 MB. The README in it says more."

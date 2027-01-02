@@ -20,7 +20,7 @@ What makes it this game. Change these only on purpose.
    - A check: No system that moves dragons knows the weather. (`check_air_moves_nobody`)
    - A test: `crates/sim/tests/headless.rs::no_wind_carries_a_dragon`.
 6. **Every flock has a pasture of its own, on dry land that sheep can walk on.**
-   - A check: Each pasture is on the map, has sheep, and is apart from all others. (`check_pastures`)
+   - A check: Each pasture is on the map, has sheep or deer, and is apart from all others. (`check_pastures`)
    - A test: `crates/sim/tests/sheep.rs::a_flock_grazes_in_peace_and_stays_on_its_pasture`.
 7. **Height is speed. A dive is the fastest way to move, and strength makes it faster still.**
    - A shape: Flying ahead is faster than drifting, a dive faster than level flight, a dive with strength faster still, and pulling out bends harder than a turn. Whoever slows down begins to sink before it sinks fully. (`FlightSpeedsRule`)
@@ -41,6 +41,8 @@ What makes it this game. Change these only on purpose.
    - A test: `crates/flight/tests/strike.rs::a_snap_slips_away_for_a_moment`.
 14. **Nobody dies. Whoever loses a fight gives up and gets better, and a crash never takes the last of anyone's health.**
    - A shape: A crash alone never takes the last of its health, so crashLeaves is more than 0. (`CrashLeavesRule`)
+15. **A look is only a look. Nobody flies faster, reaches farther or is easier to hit because of a trait.** *Why:* Whoever likes short wings must not lose fights for it. What makes dragons stronger or weaker is a matter of its own.
+   - A check: No system knows how a dragon looks. The dice for it are for whoever makes a new dragon. (`check_looks_are_only_looks`)
 
 ## The ontology
 

@@ -247,6 +247,7 @@ GAME = {
         lambda c: c.set("Flock_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
     ),
     "lambs without an ewe": Case(lambda c: c.set("Flock_Meadow", ewes=0), "has lambs, but no ewe", "check_pastures"),
+    "a herd of nobody": Case(lambda c: c.set("Flock_Clearing", deer=None), "has neither sheep nor deer", "check_pastures"),
     "a system that favours the player": Case(
         lambda c: (c.set("System_Live", onlyWith=["dragon:Pilot"]), c.edit(STATE, USED_BESIDES, "")),
         "onlyWith Pilot, but dragons are all alike to a system",
@@ -328,9 +329,6 @@ GAME = {
         lambda c: c.set("TheWingbeat", moments=[{"at": 0.0, "wings": {}}, {"at": 0.5, "wings": {}}]), "TheWingbeat.moments"
     ),
     "plants that are larger than the largest": Case(lambda c: c.set("Plant_Fern", leastScale=3.0), "leastScale is at most mostScale"),
-    "an ability that promises something": Case(
-        lambda c: c.set("Ability_Fireball", planned=None), "Ability_Fireball does nothing in the client's main.rs", "check_abilities"
-    ),
     "an ability that works and is still planned": Case(
         lambda c: c.set("Ability_Bite", planned="Teeth."), "main.rs already does something for it", "check_abilities"
     ),
@@ -340,10 +338,10 @@ GAME = {
         "check_abilities",
     ),
     "one ability in two slots": Case(
-        lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_Third both hold Bite", "check_abilities"
+        lambda c: c.set("HotbarSlot_Eighth", holds="Bite"), "HotbarSlot_Eighth and HotbarSlot_First both hold Bite", "check_abilities"
     ),
     "an ability that nobody can use": Case(
-        lambda c: c.set("HotbarSlot_Third", holds=None), "Ability_Bite is in no slot, so nobody can use it", "check_abilities"
+        lambda c: c.set("HotbarSlot_Third", holds=None), "Ability_Dodge is in no slot, so nobody can use it", "check_abilities"
     ),
     "a slot on a key that does something": Case(
         lambda c: c.set("HotbarSlot_Third", slotKey="KeyE"), "HotbarSlot_Third and KeyBinding_Use both use KeyE", "check_keys"
@@ -397,6 +395,30 @@ GAME = {
     "a system that knows its targets": Case(
         lambda c: c.set("System_Live", uses=["dragon:Diet", "dragon:BalanceTarget"]),
         "uses BalanceTarget, which is not a definition that the simulation gets",
+    ),
+    "a style beyond its trait": Case(
+        lambda c: c.edit("ontology/data/dragon/styles.jsonld", '"trait": "Girth", "valueFrom": -', '"trait": "Girth", "valueFrom": -9'),
+        "sets Girth to -9",
+        "check_styles",
+    ),
+    "a style that sets something twice": Case(
+        lambda c: c.edit("ontology/data/dragon/styles.jsonld", '{"trait": "Chest"', '{"trait": "Girth"'),
+        "sets Girth twice",
+        "check_styles",
+    ),
+    "styles that chance never takes": Case(
+        lambda c: c.set("StyleGroup_Layout", styles=[{"styleName": "any", "often": 0.0}]),
+        "has no style that chance could take",
+        "check_styles",
+    ),
+    "a trait out of order": Case(lambda c: c.set("Trait_Girth", traitUsual=5.0), "between its least and its most", "TraitOrderRule"),
+    "a system that looks at looks": Case(
+        lambda c: (
+            c.edit("ontology/data/systems.jsonld", '"dragon:Body"', '"dragon:Appearance"'),
+            c.edit("ontology/schema/state.ttl", 'dragon:usedBesides "A new dragon gets it', 'dragon:planned "A new dragon gets it'),
+        ),
+        "but a look is only a look",
+        "check_looks_are_only_looks",
     ),
     "a target that nothing can meet": Case(
         lambda c: c.set("BalanceTarget_RegrowMinutes", least=30.0), "The least that is right is at most the most", "TargetRangeRule"

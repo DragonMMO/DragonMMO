@@ -31,7 +31,11 @@ GENERATED = {DEFS, CLIENT_DEFS, TOOL_DEFS, COMPONENTS, SCHEDULE, CONTRACTS, "cra
 CONVERTED = (
     "crates/sim/src/",
     "crates/flight/src/crash.rs",
+    "crates/flight/src/dodge.rs",
+    "crates/flight/src/grapple.rs",
     "crates/flight/src/helm.rs",
+    "crates/flight/src/hurl.rs",
+    "crates/flight/src/rake.rs",
     "crates/flight/src/soar.rs",
     "crates/flight/src/strike.rs",
     "crates/client/src/abilities.rs",
@@ -42,6 +46,7 @@ CONVERTED = (
     "crates/client/src/hints.rs",
     "crates/client/src/marks.rs",
     "crates/client/src/pools.rs",
+    "crates/client/src/throw.rs",
 )
 # These say nothing on their own: nothing, all, half and twice.
 PLAIN = {0.0, 0.5, 1.0, 2.0}

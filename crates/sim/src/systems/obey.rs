@@ -5,14 +5,15 @@
 
 use bevy_ecs::prelude::*;
 use defs::{Diet, Hunting, NewDragon};
-use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Quat, Vec3};
+use dragon_core::{EntityId, PlayerId};
 use flight::pilot::{CRUISE, unit};
 use flight::{Anatomy, Dragon, Mode};
 use protocol::{Command, Order};
 
+use crate::appearance::by_chance;
 use crate::body::{Body, hatched, put};
-use crate::components::{Clock, Fighter, Hunt, Intent, NextId, Orders};
+use crate::components::{Appearance, Clock, Fighter, Hunt, Intent, NextId, Orders};
 use crate::minds::Rival;
 use crate::{Id, Land, Pilot};
 
@@ -45,6 +46,8 @@ fn follow(world: &mut World, order: &Order) {
         }
         (Command::Drop, Some(own)) => change::<Hunt>(world, own, |hunt| hunt.drops = true),
         (Command::Bite(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.press(*on)),
+        (Command::Swipe(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.swipe(*on)),
+        (Command::Fireball(at), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.hurl(*at)),
         (Command::Snap(way), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.throw(*way)),
         (Command::Duel(mass), Some(own)) => duel(world, own, *mass),
         (Command::Auto(on), Some(own)) => {
@@ -71,6 +74,11 @@ fn follow(world: &mut World, order: &Order) {
             });
         }
         (Command::SetStyle(style), Some(own)) => change::<Body>(world, own, |body| body.style = *style),
+        (Command::SetLook(look), Some(own)) => {
+            let id = world.get::<Id>(own).map_or(EntityId(0), |id| id.0);
+            let look = look.unwrap_or_else(|| by_chance(world, id, world.resource::<Clock>().tick + 1));
+            change::<Appearance>(world, own, |appearance| appearance.look = look);
+        }
         (Command::SetHour(hour), _) if hour.is_finite() => {
             world.resource_mut::<Clock>().hour = f64::from(*hour).rem_euclid(24.0); // fixed: hours in a day
         }
@@ -97,7 +105,8 @@ fn join(world: &mut World, player: PlayerId) {
 
 fn hatch(world: &mut World, anatomy: Anatomy, dragon: Dragon) -> Entity {
     let id = Id(world.resource_mut::<NextId>().take());
-    let new = hatched(id, world.resource::<Diet>(), anatomy, dragon);
+    let look = by_chance(world, id.0, 0);
+    let new = hatched(id, world.resource::<Diet>(), anatomy, dragon, look);
     world.spawn(new).id()
 }
 

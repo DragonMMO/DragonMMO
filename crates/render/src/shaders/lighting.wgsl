@@ -151,15 +151,20 @@ fn fragment(corner: Corner) -> @location(0) vec4f {
     let clouds = cloud_shadow(world);
     let skin = s.w > 0.9;
     let leaf = s.w > 0.1 && !skin;
-    let direct = sun_on(top, n, leaf, corner.position.xy, TAPS) * clouds;
     let nl = dot(n, g.to_light);
+    // Light gets into the skin of a wing on the side of the sun. Behind it, the wing would be in its own shadow.
+    let sunny = select(n, -n, skin && nl < 0.0);
+    let direct = sun_on(top, sunny, leaf, corner.position.xy, TAPS) * clouds;
     var light = g.light * direct * saturate(nl) / PI * mix(1.0, c.a, 0.35);
     var result = c.rgb * light;
     if s.w > 0.1 {
         // Leaves glow when the light is behind them, and the skin of wings glows red.
         let tint = select(vec3f(1.25, 1.12, 0.45), vec3f(1.55, 0.62, 0.22), skin);
         let behind = pow(saturate(dot(way, g.to_light)), 5.0);
-        let through = s.w * (1.25 * saturate(-nl * 0.7 + 0.50) + 1.4 * behind);
+        // Leaves hang at all angles, but skin is flat, so light that only grazes it hardly gets in. Where it is flattest,
+        // a shadow map can't tell the two sides of the skin apart, so nothing may be left of it there.
+        let enters = select(1.0, abs(nl) * smoothstep(0.0, 0.3, abs(nl)), skin);
+        let through = s.w * enters * (1.25 * saturate(-nl * 0.7 + 0.50) + 1.4 * behind);
         result += c.rgb * tint * g.light * direct * through / PI * c.a;
     }
     result += g.light * direct * shine(n, -way, g.to_light, s.z) * c.a;

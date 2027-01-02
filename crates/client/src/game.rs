@@ -3,18 +3,29 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use defs::{Definitions, FireBreath, Weather};
-use dragon_core::{EntityId, FixedClock, PlayerId, TICK};
+use defs::{Definitions, FireBreath, Fireball, Weather};
+use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
+use flight::strike::Piece;
 use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
+use looks::{Catalogue, Dress, Wardrobe};
+use protocol::fireball::Struck;
+use protocol::sheep::Kind;
 use protocol::{Command, Order, Snapshot, Steer};
 use rayon::prelude::*;
-use render::{Rings, Scene};
+use render::{Fate, Rings, Scene};
 use rig::cast::{Cast, Shown};
+use rig::clash::Clashes;
 use rig::crash::{Crashes, Felt};
-use rig::{Motion, Rig};
-use sim::breath::Jets;
+use rig::gust::Gusts;
+use rig::scorch::{Hit, Scorched};
+use rig::wounds::Wounds;
+use rig::{Motion, Rig, blast};
+use sim::breath::{Jets, Mouth};
+use sim::fireball::{Course, Thrower};
+use sim::splash::Met;
 use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
@@ -27,6 +38,9 @@ use crate::sound::Sounds;
 use crate::tuning::ClientDefinitions;
 
 pub const ME: PlayerId = PlayerId(1);
+
+/// How hard a dragon feels it when a ball of fire leaves its jaws, from 0 to 1.
+const KICKS: f32 = 0.10;
 
 pub struct Game {
     /// What only the client knows, and what everything shares.
@@ -46,23 +60,42 @@ pub struct Game {
     sent: Option<Steer>,
     /// What breath does, and the drops of it that follow from the snapshots.
     fire: FireBreath,
-    land: Land,
+    pub land: Land,
     jets: Jets,
+    /// What that does to dragons, and how they burn in the picture.
+    scorched: Scorched,
+    pub blazes: render::Blazes,
     /// Everything that has burned.
     pub burns: Burns,
     /// Rings on the water around whoever drinks, and where trout touch the surface.
     pub rings: Rings,
     /// What dragons hit, what flies up there, and what the own one felt of it since someone last asked.
     crashes: Crashes,
+    clashes: Clashes,
+    /// What claws did to them.
+    wounds: Wounds,
     pub dust: render::Dust,
     pub felt: Vec<Felt>,
+    /// The wind of dodges, the threads of mist that they leave, and where the own dragon threw itself since someone last asked.
+    gusts: Gusts,
+    pub trails: render::Trails,
+    pub dodged: Option<Vec3>,
+    /// Balls of fire, where the one goes that grows between the jaws, and whether the simulation knows of that.
+    pub balls: render::Balls,
+    throw: Option<DVec3>,
+    charges: bool,
+    /// What bursts will do to the own dragon, and when that gets there.
+    pushes: Vec<(f64, Felt)>,
     breathes: bool,
     hunts: bool,
     bites: bool,
+    swipes: bool,
     rig: Rig,
+    /// The shapes and colours of dragons that are to be seen.
+    wardrobe: Wardrobe,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
-    sheep: rig::sheep::Rig,
+    sheep: rig::sheep::Rigs,
     /// What is left of the last picture of each sheep.
     flocks: HashMap<EntityId, rig::sheep::Motion>,
     trout: rig::trout::Rig,
@@ -74,24 +107,74 @@ pub struct Game {
     pub tick_time: f64,
 }
 
+/// What a player can find out about a ball of fire before it flies. It flies the same way here as in the simulation, over the
+/// same land.
+#[derive(Clone, Copy)]
+pub struct Throws<'a> {
+    pub rules: &'a Fireball,
+    pub land: &'a Land,
+}
+
+impl<'a> Throws<'a> {
+    pub fn island(&self) -> &'a Island {
+        &self.land.island
+    }
+
+    pub fn trunks(&self) -> &'a Trunks {
+        &self.land.trunks
+    }
+
+    /// A dragon that somebody sees, with a ball of that share of a full one between its jaws.
+    pub fn from(&self, dragon: &protocol::Dragon, anatomy: &Anatomy, charge: f32) -> Thrower {
+        sim::fireball::thrower(self.rules, &dragon.pose, anatomy, dragon.velocity, charge)
+    }
+
+    /// How a ball flies that is meant for a place.
+    pub fn course(&self, from: &Thrower, to: DVec3) -> Course {
+        sim::fireball::course(self.rules, self.land, from, to)
+    }
+
+    /// Where a ball meets something that flies on as it does now, if it can.
+    pub fn meets(&self, from: &Thrower, at: DVec3, velocity: Vec3) -> Option<DVec3> {
+        sim::fireball::meets(self.rules, from, at, velocity)
+    }
+
+    /// Whether a ball on that course hits somebody made of these pieces, who flies on as they do now.
+    pub fn catches(&self, from: &Thrower, course: &Course, at: DVec3, velocity: Vec3, (pieces, wide): (&[Piece], f32)) -> bool {
+        sim::fireball::catches(from, course, at, velocity, pieces, wide)
+    }
+}
+
 /// As the renderer wants it.
 fn drawn(shown: Shown) -> render::Animal {
-    let Shown { id, at, young, female, toasted, bones } = shown;
-    render::Animal { id, at, young, female, toasted, bones }
+    let Shown { id, at, young, female, dress, toasted, bones } = shown;
+    render::Animal { id, at, young, female, dress, toasted, bones }
 }
 
 /// The same for what flies up from a hit.
 fn flung(puff: rig::crash::Puff) -> render::Burst {
     use rig::crash::Stuff;
-    let rig::crash::Puff { at, out, along, wide, strong, stuff } = puff;
+    let rig::crash::Puff { at, out, along, wide, strong, stuff, blown } = puff;
     let stuff = match stuff {
         Stuff::Earth => render::Stuff::Earth,
         Stuff::Sand => render::Stuff::Sand,
         Stuff::Stone => render::Stuff::Stone,
         Stuff::Leaves => render::Stuff::Leaves,
         Stuff::Water => render::Stuff::Water,
+        Stuff::Scales => render::Stuff::Scales,
+        Stuff::Air => render::Stuff::Air,
     };
-    render::Burst { at, out, along, wide, strong, stuff }
+    render::Burst { at, out, along, wide, strong, stuff, blown }
+}
+
+/// A drop of fire as the renderer wants it.
+fn drop(drop: &sim::breath::Drop) -> render::Drop {
+    let fate = match drop.met {
+        Met::Nobody => Fate::Flies,
+        Met::Clings { .. } => Fate::Landed,
+        Met::Glanced => Fate::Lost,
+    };
+    render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age, fate }
 }
 
 fn family(defs: &Definitions, island: &Island) -> Cast {
@@ -108,11 +191,15 @@ impl Game {
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let family = family(&defs, &island);
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        let rig = Rig::new(&Skin::load(assets.join("models/dragon.skin"))?.bones).map_err(std::io::Error::other)?;
-        let sheep = rig::sheep::Rig::new(&Skin::load(assets.join("models/sheep.skin"))?).map_err(std::io::Error::other)?;
+        let skin = Skin::load(assets.join("models/dragon.skin"))?;
+        let rig = Rig::new(&skin.bones).map_err(std::io::Error::other)?;
+        let wardrobe = Wardrobe::new(&skin, Catalogue::new(&defs)).map_err(std::io::Error::other)?;
+        let sheep = rig::sheep::Rigs::load(&assets.join("models"))?;
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
         let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
+        // Each new world has other dragons in it.
+        simulation.seed(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64));
         let new = simulation.snapshot();
         let mut game = Self {
             defs: client,
@@ -130,15 +217,28 @@ impl Game {
             fire,
             land,
             jets: Jets::default(),
+            scorched: Scorched::default(),
+            wounds: Wounds::default(),
+            blazes: render::Blazes::default(),
             burns: Burns::default(),
             rings: Rings::default(),
             crashes: Crashes::default(),
+            clashes: Clashes::default(),
             dust: render::Dust::default(),
+            gusts: Gusts::default(),
+            trails: render::Trails::default(),
+            dodged: None,
             felt: Vec::new(),
+            balls: render::Balls::default(),
+            throw: None,
+            charges: false,
+            pushes: Vec::new(),
             breathes: false,
             hunts: false,
             bites: false,
+            swipes: false,
             rig,
+            wardrobe,
             shown: HashMap::new(),
             sheep,
             flocks: HashMap::new(),
@@ -177,6 +277,16 @@ impl Game {
         }
     }
 
+    /// Charges a ball of fire for a place from now on, or lets go of it.
+    pub fn hurl(&mut self, at: Option<DVec3>) {
+        self.throw = at;
+    }
+
+    /// What a player who aims a ball of fire can find out about it.
+    pub fn throwing(&self) -> Throws<'_> {
+        Throws { rules: &self.numbers.fireball, land: &self.land }
+    }
+
     /// Goes for what the player looks at from now on, and eats it, or stops.
     pub fn hunt(&mut self, on: bool) {
         if self.hunts != on {
@@ -197,10 +307,22 @@ impl Game {
         }
     }
 
+    /// Uses its claws again and again while this is on.
+    pub fn swipe(&mut self, on: bool) {
+        if self.swipes != on {
+            self.swipes = on;
+            self.send(Command::Swipe(on));
+        }
+    }
+
     /// Lets time pass, and gives the world as it looks now.
     pub fn pass(&mut self, seconds: f64) -> Snapshot {
         let ticks = self.clock.advance(seconds);
         let start = std::time::Instant::now();
+        if ticks > 0 && (self.throw.is_some() || self.charges) {
+            self.charges = self.throw.is_some();
+            self.send(Command::Fireball(self.throw));
+        }
         for _ in 0..ticks {
             let orders = self.link.orders();
             self.simulation.step(&orders);
@@ -210,7 +332,9 @@ impl Game {
                 self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
                 self.jets.follow(&self.fire, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
+                self.scorch();
                 self.crash();
+                self.burst();
             }
         }
         if ticks > 0 {
@@ -220,22 +344,77 @@ impl Game {
         self.old.blend(&self.new, self.clock.blend())
     }
 
+    /// What burst in the last tick. Pictures don't know of that.
+    #[cfg(test)]
+    pub fn blasts(&self) -> &[protocol::Blast] {
+        &self.new.blasts
+    }
+
+    /// Fire that hits dragons burns on them, and the own one feels that.
+    fn scorch(&mut self) {
+        let hits = |by: &protocol::Dragon| {
+            let by = by.id;
+            self.jets.hits(by).iter().map(move |hit| {
+                let way = hit.velocity.normalize_or(-hit.out);
+                Hit { by, on: hit.on, piece: hit.piece, at: hit.at, way, age: hit.age }
+            })
+        };
+        let hits: Vec<Hit> = self.new.dragons.iter().flat_map(hits).collect();
+        let me = self.new.of(ME).map(|me| me.id);
+        self.felt.extend(self.scorched.tick(&self.new, &hits, me));
+    }
+
     /// Throws up dust where dragons hit something, and remembers what the own one feels of that.
     fn crash(&mut self) {
         let (now, time) = (&self.new, self.new.time);
         let mut puffs = Vec::new();
         self.crashes.keep(&now.dragons);
+        self.clashes.keep(&now.dragons);
+        self.gusts.keep(&now.dragons);
         for dragon in &now.dragons {
             let felt = self.crashes.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
-            self.felt.extend(felt.filter(|_| dragon.player == Some(ME)));
+            let with = dragon.fight.clinch.and_then(|clinch| now.dragons.iter().find(|other| other.id == clinch.with));
+            let pulled = self.clashes.follow((&self.scene.island, &self.land.trunks), dragon, with, &mut puffs);
+            self.felt.extend(felt.into_iter().chain(pulled).filter(|_| dragon.player == Some(ME)));
+            let dodged = self.gusts.follow(&self.scene.island, &self.land.trunks, dragon, time, &mut puffs);
+            self.dodged = dodged.filter(|_| dragon.player == Some(ME)).or(self.dodged);
         }
+        let me = now.of(ME).map(|me| me.id);
+        self.felt.extend(self.wounds.follow(now, me, &mut puffs));
         self.dust.pass(time);
         for puff in puffs {
             if puff.stuff == rig::crash::Stuff::Water && puff.strong > 0.25 {
-                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, 1.5 * puff.strong, time);
+                let steep = if puff.blown { 0.6 } else { 1.5 };
+                self.rings.splash(u64::MAX, puff.at, 0.8 * puff.wide, steep * puff.strong, time);
             }
             self.dust.burst(flung(puff), time);
         }
+    }
+
+    /// What balls of fire throw up where they burst, and how those and a throw shake the own dragon.
+    fn burst(&mut self) {
+        let time = self.new.time;
+        let own = self.new.of(ME).map(|me| me.pose.position);
+        // A throw kicks a little, and a full ball the most.
+        let me = self.new.of(ME).map(|me| me.id);
+        let left = self.new.balls.iter().filter(|ball| Some(ball.by) == me && self.old.balls.iter().all(|old| old.id != ball.id));
+        self.felt.extend(left.map(|ball| Felt { way: -ball.velocity.normalize_or_zero(), hard: KICKS * ball.size }));
+        for blast in &self.new.blasts {
+            let wet = blast.on == Struck::Water;
+            // One sees it first. The push of the air comes with the sound.
+            let late = own.map_or(0.0, |own| own.distance(blast.at) / f64::from(blast::SOUND));
+            self.pushes.extend(own.and_then(|own| blast::feels(blast, own)).map(|felt| (time + late, felt)));
+            for puff in blast::throws(&self.scene.island, &self.land.trunks, blast) {
+                if puff.stuff == rig::crash::Stuff::Water {
+                    self.rings.splash(u64::MAX - 1, puff.at, 1.1 * puff.wide, 1.6 * puff.strong, time);
+                }
+                self.dust.burst(flung(puff), time);
+            }
+            let age = self.old.balls.iter().find(|ball| ball.id == blast.ball).map_or(0.0, |ball| ball.age);
+            let protocol::Blast { ball, at, out, velocity, size, .. } = *blast;
+            self.balls.burst(render::Blast { ball: ball.0, at, out, velocity, age, size, wet }, time);
+        }
+        self.felt.extend(self.pushes.extract_if(.., |(when, _)| *when <= time).map(|(_, felt)| felt));
     }
 
     /// Whether the own dragon is in the cave.
@@ -264,15 +443,20 @@ impl Game {
         let mut all: Vec<_> = shown.dragons.iter().map(own).collect();
         let (rig, sounds) = (&self.rig, &self.sounds);
         // No dragon needs to know how another one moves.
-        let bones = |(dragon, own): (&protocol::Dragon, &mut (Anatomy, Motion))| {
-            own.1.call(sounds.mouth(dragon.id, shown.time).max(dragon.breath.length()));
-            own.1.breathe(dragon.breath);
+        let looks: Vec<_> = shown.dragons.iter().zip(&all).map(|(dragon, own)| (dragon.look, own.0.young())).collect();
+        let dresses = self.wardrobe.dress(&looks);
+        let bones = |((dragon, dress), own): ((&protocol::Dragon, &Arc<Dress>), &mut (Anatomy, Motion))| {
+            // The mouth points to where fire goes. While a ball grows in it, it does so long before that one is large.
+            let (breath, hurls) = (dragon.breath, dragon.fight.hurls);
+            own.1.call(sounds.mouth(dragon.id, shown.time).max(breath.length()).max(hurls.length()));
+            own.1.breathe(if hurls == Vec3::ZERO { breath } else { hurls.normalize() * smoothstep(0.0, 0.12, hurls.length()) });
             let before = own.1.breathing().0;
-            let bones = rig.bones(&own.0, false, &dragon.pose, &mut own.1, seconds);
+            let bones = rig.bones(&own.0, &dress.figure, &dragon.pose, &mut own.1, seconds);
             let young = own.0.young();
-            (render::Animal { id: dragon.id.0, at: dragon.pose.position, young, female: false, toasted: 0.0, bones }, before)
+            let (id, at, dress) = (dragon.id.0, dragon.pose.position, Some(dress.clone()));
+            (render::Animal { id, at, young, female: false, dress, toasted: 0.0, bones }, before)
         };
-        let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&mut all).with_min_len(4).map(bones).unzip();
+        let (animals, before): (Vec<_>, Vec<_>) = shown.dragons.par_iter().zip(&dresses).zip(&mut all).with_min_len(4).map(bones).unzip();
         for ((dragon, own), before) in shown.dragons.iter().zip(&all).zip(before) {
             self.sounds.breathe(dragon, shown.time, before, own.1.breathing());
         }
@@ -287,30 +471,45 @@ impl Game {
         animals
     }
 
-    /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
-    pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Animal> {
-        self.family.show(&self.rig, eye, seconds).into_iter().map(drawn)
+    /// Spins threads of mist behind the wings of whoever dodges. `drawn` are all dragons of this picture, and those of the
+    /// simulation come first.
+    pub fn spin(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
+        self.trails.pass(shown.time);
+        for (dragon, own) in shown.dragons.iter().zip(drawn) {
+            let much = self.gusts.tears(dragon, shown.time);
+            let Some((anatomy, _)) = self.shown.get(&dragon.id).filter(|_| much > 0.0 || self.trails.spins(own.id)) else { continue };
+            for (tip, thread) in self.rig.tips(anatomy, own.figure(), &own.bones).into_iter().enumerate() {
+                let [much, wide] = [much * thread.much, thread.wide * anatomy.size];
+                self.trails.leave((own.id, tip as u8), own.at + thread.at.as_dvec3(), much, wide, shown.time);
+            }
+        }
     }
 
-    /// The sheep that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
+    /// The dragons at the lookout that nobody steers, if the eye is near enough to see them.
+    pub fn family(&mut self, seconds: f32, eye: DVec3) -> impl Iterator<Item = render::Animal> {
+        self.family.show(&self.rig, &mut self.wardrobe, eye, seconds).into_iter().map(drawn)
+    }
+
+    /// The sheep and the deer that are near enough to see. `drawn_dragons` are all dragons of this picture, and those of the
     /// simulation come first.
-    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, drawn_dragons: &[render::Animal], eye: DVec3) -> Vec<render::Animal> {
+    pub fn sheep(&mut self, seconds: f32, shown: &Snapshot, drawn_dragons: &[render::Animal], eye: DVec3) -> [Vec<render::Animal>; 2] {
         let near: Vec<_> = shown.sheep.iter().filter(|sheep| sheep.position.distance(eye) < rig::sheep::SEEN).collect();
         self.flocks.retain(|id, _| near.iter().any(|sheep| sheep.id == *id));
         let island = &self.scene.island;
-        let show = |sheep: &protocol::Sheep| {
+        let mut show = |sheep: &protocol::Sheep| {
             let motion = self.flocks.entry(sheep.id).or_default();
             // The young have other necks and paws than their bodies in the simulation.
             let held = sheep.loose.and_then(|loose| loose.held).and_then(|(by, limb)| {
                 let (dragon, own) = shown.dragons.iter().zip(drawn_dragons).find(|(dragon, _)| dragon.id == by)?;
                 let anatomy = &self.shown.get(&by)?.0;
-                Some(self.rig.hold(anatomy, &own.bones, limb) - dragon.pose.hold(anatomy, limb).0)
+                Some(self.rig.held(anatomy, own.figure(), &own.bones, &dragon.pose, limb))
             });
-            drawn(self.sheep.show(sheep, motion, seconds, held, |p| island.floor(p)))
+            drawn(self.sheep.of(sheep.kind).show(sheep, motion, seconds, held, |p| island.floor(p)))
         };
-        let herd = near.into_iter().map(show).collect();
+        let (deer, sheep): (Vec<_>, Vec<_>) = near.into_iter().partition(|sheep| sheep.kind == Kind::Deer);
+        let herds = [sheep, deer].map(|all| all.into_iter().map(&mut show).collect());
         self.sounds.sheep(shown, eye, &self.flocks);
-        herd
+        herds
     }
 
     /// The trout that are near enough to see. Where one touches the surface, that moves.
@@ -328,24 +527,129 @@ impl Game {
         animals
     }
 
+    /// Puts drops that burn on a dragon where that is drawn.
+    fn settle(&self, drops: &mut [sim::breath::Drop], shown: &Snapshot, drawn: &[render::Animal]) {
+        let mut near: Vec<(EntityId, Option<[Vec3; flight::hide::PIECES]>)> = Vec::new();
+        for drop in drops {
+            let Met::Clings { to, piece, .. } = drop.met else { continue };
+            let known = near.iter().position(|(id, _)| *id == to).unwrap_or_else(|| {
+                let on = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == to);
+                near.push((to, on.and_then(|(on, own)| self.apart(on, own))));
+                near.len() - 1
+            });
+            if let Some(apart) = near[known].1 {
+                drop.at += apart[usize::from(piece)].as_dvec3();
+            }
+        }
+    }
+
+    /// See [`rig::scorch::apart`].
+    fn apart(&self, dragon: &protocol::Dragon, own: &render::Animal) -> Option<[Vec3; flight::hide::PIECES]> {
+        let (anatomy, _) = self.shown.get(&dragon.id)?;
+        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, own.figure(), &own.bones)))
+    }
+
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
     pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let mouth = own.at + self.rig.lips(anatomy, &own.bones).as_dvec3();
-            let drops = self.jets.shown(&self.fire, dragon, before, mouth);
+            let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
+            let mut drops = self.jets.shown(&self.fire, dragon, before, mouth);
+            self.settle(&mut drops, shown, drawn);
             (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
                 mouth,
                 velocity: dragon.velocity,
                 on: dragon.breath.length() >= self.fire.opens_at,
-                drops: drops.iter().map(|drop| render::Drop { at: drop.at, velocity: drop.velocity, age: drop.age }).collect(),
+                drops: drops.iter().map(drop).collect(),
                 spray: self.fire,
             })
         };
         shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(fire).collect()
+    }
+
+    /// The dragons that burn, and the breath that lands on them. `drawn` are all dragons of this picture, and those of the
+    /// simulation come first.
+    pub fn blaze(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
+        let burning = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
+            let skin = self.scorched.of(dragon.id)?;
+            let (anatomy, _) = self.shown.get(&dragon.id)?;
+            let limbs = self.rig.limbs(anatomy, own.figure(), &own.bones);
+            let pieces = limbs.iter().zip(skin.heat).map(|(limb, heat)| render::Hot { ends: limb.ends, radius: limb.radius, heat });
+            Some(render::Blaze {
+                id: own.id,
+                at: own.at,
+                velocity: dragon.velocity,
+                size: anatomy.growth,
+                pieces: pieces.collect(),
+                soot: self.rig.on_bones(&skin.soot),
+            })
+        };
+        let bodies = shown.dragons.iter().zip(drawn).filter_map(burning).collect();
+        let lands = |spot: &rig::scorch::Spot| {
+            let (on, own) = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == spot.on)?;
+            let by = self.shown.get(&spot.by)?;
+            let (at, way) = spot.on(on, &self.apart(on, own)?);
+            Some(render::Splash {
+                id: spot.by.0 << 20 | spot.on.0,
+                at: on.pose.position + at.as_dvec3(),
+                way,
+                velocity: on.velocity,
+                size: by.0.growth,
+                age: spot.age,
+                strong: spot.strong,
+                spray: self.fire,
+            })
+        };
+        let splashes = self.scorched.spots.iter().filter_map(lands).collect();
+        self.blazes.follow(bodies, splashes, world::wind::blowing(&self.weather), shown.time);
+    }
+
+    /// The wounds to draw, for the number of each dragon that has some. `drawn` are all dragons of this picture, and those of
+    /// the simulation come first.
+    pub fn wounds(&self, shown: &Snapshot, drawn: &[render::Animal]) -> HashMap<u64, Vec<render::Wound>> {
+        let torn = |wound: rig::wounds::Wound| {
+            let rig::wounds::Wound { at, along, out, long, gap, fresh, luck } = wound;
+            render::Wound { at, along, out, long, gap, fresh, luck }
+        };
+        let all = shown.dragons.iter().zip(drawn);
+        let all = all.map(|(dragon, own)| (own.id, self.wounds.of(dragon.id, shown.time).map(torn).collect::<Vec<_>>()));
+        all.filter(|(_, wounds)| !wounds.is_empty()).collect()
+    }
+
+    /// The balls of fire to draw. Those that grow are between the drawn jaws, and all others leave from there. `drawn` are
+    /// all dragons of this picture, and those of the simulation come first.
+    pub fn throws(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
+        let mut all = Vec::new();
+        // Metres from where the simulation has the mouth of a dragon to where it is drawn.
+        let mut lips = |dragon: &protocol::Dragon, own: &render::Animal| {
+            let (anatomy, _) = self.shown.get(&dragon.id)?;
+            let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
+            let hurls = dragon.fight.hurls;
+            if hurls != Vec3::ZERO {
+                all.push(render::Ball {
+                    // Each dragon has only one there, and no ball that flies has such a number.
+                    id: (1 << 40) + dragon.id.0,
+                    at: mouth,
+                    velocity: dragon.velocity,
+                    way: hurls,
+                    size: anatomy.growth,
+                    age: 0.0,
+                    grown: Some(hurls.length()),
+                });
+            }
+            Some((Mouth::new(&dragon.pose, anatomy, dragon.velocity).at, mouth))
+        };
+        let mouths: Vec<_> = shown.dragons.iter().zip(drawn).map(|(dragon, own)| lips(dragon, own)).collect();
+        for ball in &shown.balls {
+            let by = shown.dragons.iter().position(|dragon| dragon.id == ball.by).and_then(|by| mouths[by]);
+            let off = by.map_or(DVec3::ZERO, |(from, to)| (to - from) * (-ball.at.distance(from) / f64::from(9.0 * ball.size)).exp());
+            let protocol::Ball { id, at, velocity, size, age, .. } = *ball;
+            all.push(render::Ball { id: id.0, at: at + off, velocity, way: velocity, size, age, grown: None });
+        }
+        self.balls.follow(all, shown.time);
     }
 
     /// Goes on with other numbers.
@@ -354,6 +658,7 @@ impl Game {
         self.family = family(&defs, &self.scene.island);
         (self.fire, self.weather) = (defs.fire_breath, defs.weather);
         self.sounds.tune(defs.fire_breath.opens_at);
+        self.wardrobe.tune(Catalogue::new(&defs));
         self.simulation.tune(defs.clone());
         self.numbers = defs;
     }
@@ -379,11 +684,16 @@ impl Game {
         // Snapshots only bring what is new.
         self.burns = self.simulation.burns().clone();
         self.sounds.cut(self.new.time);
-        self.sent = None;
-        (self.breathes, self.hunts, self.bites) = (false, false, false);
+        (self.sent, self.throw, self.charges) = (None, None, false);
+        self.pushes.clear();
+        self.scorched.clear();
+        self.wounds.clear();
+        (self.breathes, self.hunts, self.bites, self.swipes) = (false, false, false, false);
         self.send(Command::Breathe(false));
         self.send(Command::Hunt(false));
         self.send(Command::Bite(false));
+        self.send(Command::Swipe(false));
+        self.send(Command::Fireball(None));
         Ok(())
     }
 }

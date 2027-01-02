@@ -65,6 +65,7 @@ dragon:HotbarFeelShape a sh:NodeShape ;
     sh:property [ sh:path dragon:keyTapSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.05 ; sh:maxInclusive 2.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:dodgeWaits ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 1.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:biteCallsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:clawsCallWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:dodgeCallsWithin ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 200.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 dragon:MarkFadesRule a sh:NodeShape ;

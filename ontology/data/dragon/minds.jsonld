@@ -28,9 +28,17 @@
       "hangsSeconds": 8.0,
       "hangsOften": 0.6,
       "takesBites": 0.85,
+      "takesSwipes": 0.45,
       "dodgesBites": 0.45,
       "threatWithin": 11.0,
       "threatAngle": 0.9,
+      "grabsBehind": 0.6,
+      "grabsFront": 0.08,
+      "grabsWith": 0.45,
+      "rakesBelow": 0.42,
+      "dropsBelow": 0.2,
+      "nerveAbove": 16.0,
+      "jerksSeconds": 0.9,
       "fleesBelow": 0.22,
       "goneBeyond": 420.0
     }

@@ -1,25 +1,33 @@
 //! Every dragon does what its muscles, the air and the ground make of its wish.
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Diet};
+use defs::{Biting, Diet, Grappling};
 use dragon_core::glam::DVec3;
 use flight::{Anatomy, Dragon, Mode, Style};
 
 use crate::body::Body;
 use crate::components::{Clock, Fighter, Hunt, Intent, Needs, Thirst};
+use crate::grapple::Grip;
 use crate::needs;
 use crate::place::Place;
 use crate::{Land, Moves, Reflexes};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (reflexes, moves, diet, biting): (Res<Reflexes>, Res<Moves>, Res<Diet>, Res<Biting>),
-    mut all: Query<(&Intent, &Hunt, &Needs, &Fighter, &mut Thirst, &mut Body)>,
+    (reflexes, moves): (Res<Reflexes>, Res<Moves>),
+    (diet, biting, grappling): (Res<Diet>, Res<Biting>, Res<Grappling>),
+    mut all: Query<(&Intent, &Hunt, &Needs, &Fighter, &Grip, &mut Thirst, &mut Body)>,
 ) {
-    all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, mut thirst, mut body)| {
+    all.par_iter_mut().for_each(|(intent, hunt, fed, fighter, grip, mut thirst, mut body)| {
         let Body { anatomy, dragon, style } = &mut *body;
         let place = Place { island: &land.island, trunks: &land.trunks, at: dragon.position, caved: land.island.in_cave(dragon.position) };
+        if grip.moved() {
+            // Whoever holds somebody moves with that one, and after it.
+            return dragon.fights(&biting, &moves.0.dodging, anatomy, &fighter.intent);
+        }
         let mut goal = intent.steer.goal(dragon, anatomy, &moves.0.feel);
+        grip.bend(&grappling, dragon, anatomy, &mut goal);
+        dragon.bears(anatomy, grip.weight());
         dragon.hunt(anatomy, &place, hunt.goes, hunt.aim.as_ref(), &mut goal);
         if thirst.drinks || thirst.drink.busy() {
             let pool = thirst.spot.filter(|_| thirst.drinks);

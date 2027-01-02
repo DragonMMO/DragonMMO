@@ -10,6 +10,8 @@ use flight::Mode;
 use flight::anatomy::{ARM, Anatomy, BODIES, HAND, HEAD, LEGS, NECK, ROOT, SPINE, TAIL, WING};
 use flight::pose::{Pose, Step};
 use flight::soar::RAISED;
+use looks::{Dress, Look, Wardrobe};
+use std::sync::Arc;
 use world::island::Island;
 
 use crate::{Motion, Rig};
@@ -23,6 +25,8 @@ pub struct Shown {
     pub at: DVec3,
     pub young: f32,
     pub female: bool,
+    /// The shape and the colours of a dragon.
+    pub dress: Option<Arc<Dress>>,
     /// 0 is raw, 1 well done and 2 burnt.
     pub toasted: f32,
     pub bones: Vec<Affine3A>,
@@ -33,6 +37,7 @@ struct Part {
     anatomy: Anatomy,
     pose: Pose,
     motion: Motion,
+    look: Option<Look>,
 }
 
 /// All of them.
@@ -43,27 +48,42 @@ impl Cast {
         let part = |actor: LookoutDragon| {
             let anatomy = Anatomy::new(actor.actor_mass);
             let pose = pose(&actor, &anatomy, actor.drawn_size, |p| island.floor(p));
-            Part { actor, anatomy, pose, motion: Motion::default() }
+            Part { actor, anatomy, pose, motion: Motion::default(), look: None }
         };
         Self(actors.into_iter().map(part).collect())
     }
 
     /// How they look some seconds after the last time. There are none if the eye is too far away.
-    pub fn show(&mut self, rig: &Rig, eye: DVec3, seconds: f32) -> Vec<Shown> {
+    pub fn show(&mut self, rig: &Rig, wardrobe: &mut Wardrobe, eye: DVec3, seconds: f32) -> Vec<Shown> {
         if self.0.first().is_none_or(|part| part.pose.position.distance(eye) > SEEN) {
             return Vec::new();
         }
-        let show = |(i, part): (usize, &mut Part)| {
-            let Part { actor, anatomy, pose, motion } = part;
+        for part in &mut self.0 {
+            let hers = || wardrobe.catalogue().known("hers").unwrap_or_default();
+            part.look = part.look.or_else(|| Some(if part.actor.female { hers() } else { Look::default() }));
+        }
+        let looks: Vec<_> = self.0.iter().map(|part| (part.look.unwrap_or_default(), part.anatomy.young())).collect();
+        let show = |((i, part), dress): ((usize, &mut Part), Arc<Dress>)| {
+            let Part { actor, anatomy, pose, motion, .. } = part;
             motion.call(actor.mouth_open);
-            let mut bones = rig.bones(anatomy, actor.female, pose, motion, seconds);
+            let mut bones = rig.bones(anatomy, &dress.figure, pose, motion, seconds);
             let smaller = Affine3A::from_scale(Vec3::splat(actor.drawn_size));
             bones.iter_mut().for_each(|bone| *bone = smaller * *bone);
             // The simulation counts its dragons from below.
-            Shown { id: u64::MAX - i as u64, at: pose.position, young: anatomy.young(), female: actor.female, toasted: 0.0, bones }
+            let (id, young) = (u64::MAX - i as u64, anatomy.young());
+            Shown { id, at: pose.position, young, female: actor.female, dress: Some(dress), toasted: 0.0, bones }
         };
-        self.0.iter_mut().enumerate().map(show).collect()
+        self.0.iter_mut().enumerate().zip(wardrobe.dress(&looks)).map(show).collect()
     }
+}
+
+/// Another one like this that only stands there, straight and at the origin, with its wings as they are.
+pub fn straight(like: LookoutDragon) -> LookoutDragon {
+    let none = Bend { raised: 0.0, right: 0.0, rolled: 0.0 };
+    let paw = PawPlace { to_the_right: 0.0, ahead: 0.0, above_ground: 0.0 };
+    let (east, south, heading, lowered, mouth_open) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let turns = LookoutDragon { hips: none, chest: none, head: none, neck: [none; 2], tail_parts: [none; 4], ..like };
+    LookoutDragon { east, south, heading, lowered, mouth_open, paws: [paw; 4], ..turns }
 }
 
 /// The pose of a dragon that is drawn `size` times as large as its body. `floor` gives the height of
@@ -125,6 +145,7 @@ pub fn pose(actor: &LookoutDragon, anatomy: &Anatomy, size: f32, floor: impl Fn(
         effort: 0.0,
         feet,
         grip: [0.0; 2],
+        swings: [0.0; 2],
         gape: 0.0,
         gulp: 0.0,
         gulps: [0.0; 2],

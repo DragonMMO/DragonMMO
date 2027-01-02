@@ -10,11 +10,11 @@ use dragon_core::{PlayerId, TICK};
 use flight::anatomy::{ADULT, HATCHLING};
 use flight::strike::gap;
 use flight::{Anatomy, Mode};
-use protocol::combat::Bite;
+use protocol::combat::{Bite, Side};
 use protocol::{Command, Dragon, Order, Snapshot, Steer};
 use rayon::prelude::*;
 use render::{Camera, Frame, Renderer};
-use rig::{Motion, Rig};
+use rig::{Figure, Motion, Rig};
 use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::skin::Skin;
@@ -38,6 +38,15 @@ struct Count {
     bites: [u32; 2],
     snaps: [u32; 2],
     harm: [f32; 2],
+    /// How often each of them grabbed the other one from behind, and from the front, seconds of those holds, and the harm
+    /// of bites from behind.
+    holds: [[u32; 2]; 2],
+    held: [f64; 2],
+    chews: f32,
+    /// Swipes that landed, rakes, and the harm of both.
+    swipes: u32,
+    rakes: u32,
+    claws: f32,
     /// Seconds close to each other, lower than the trees, and more than 60 sizes apart.
     close: f64,
     low: f64,
@@ -123,14 +132,30 @@ fn fight(land: &Land, reflexes: &Reflexes, numbers: &Definitions, masses: [f32; 
                     std::mem::replace(&mut nearest[side], f32::MAX)
                 );
             }
+            if let Some(clinch) = one.fight.clinch.filter(|clinch| clinch.holds) {
+                let from = usize::from(clinch.side == Side::Front);
+                count.held[from] += TICK;
+                count.holds[side][from] += u32::from(old.fight.clinch.is_none());
+            } else if let Some(clinch) = old.fight.clinch.filter(|clinch| trace && clinch.holds) {
+                println!("{time:6.2} s  {} held from {:?} for {:.1} s", ["me", "foe"][side], clinch.side, clinch.since);
+            }
             count.winds[side] += u32::from(one.fight.bite == Bite::Winds && old.fight.bite != Bite::Winds);
             count.snaps[side] += u32::from(!one.fight.snaps && old.fight.snaps);
             if let Some(blow) = one.fight.blow.filter(|blow| old.fight.blow.is_none_or(|old| old.count != blow.count)) {
-                count.bites[1 - side] += 1;
                 count.harm[1 - side] += blow.harm;
+                match blow.scratch {
+                    Some(scratch) if scratch.both => count.rakes += 1,
+                    Some(_) => count.swipes += 1,
+                    None => count.bites[1 - side] += 1,
+                }
+                count.claws += if blow.scratch.is_some() { blow.harm } else { 0.0 };
+                if blow.scratch.is_none() && one.fight.clinch.is_some_and(|clinch| !clinch.holds && clinch.side == Side::Back) {
+                    count.chews += blow.harm;
+                }
                 if trace {
                     let who = ["me", "foe"][side];
-                    println!("{time:6.2} s  {who:<4}{:?}, harm {:.2}, life {:.2}", blow.part, blow.harm, one.fight.life);
+                    let what = blow.scratch.map_or("", |scratch| if scratch.both { "rake " } else { "claws " });
+                    println!("{time:6.2} s  {who:<4}{what}{:?}, harm {:.2}, life {:.2}", blow.part, blow.harm, one.fight.life);
                 }
             }
         }
@@ -210,8 +235,16 @@ fn film(
         let animals: Vec<_> = (now.dragons.iter().zip(&anatomies).zip(&mut motions))
             .map(|((dragon, anatomy), motion)| {
                 motion.call(dragon.breath.length());
-                let bones = rig.bones(anatomy, false, &dragon.pose, motion, TICK as f32);
-                render::Animal { id: dragon.id.0, at: dragon.pose.position, young: anatomy.young(), female: false, toasted: 0.0, bones }
+                let bones = rig.bones(anatomy, &Figure::default(), &dragon.pose, motion, TICK as f32);
+                render::Animal {
+                    id: dragon.id.0,
+                    at: dragon.pose.position,
+                    young: anatomy.young(),
+                    female: false,
+                    dress: None,
+                    toasted: 0.0,
+                    bones,
+                }
             })
             .collect();
         let [Some(a), Some(b)] = [0, 1].map(|i| now.dragons.get(i)) else { break };
@@ -244,6 +277,7 @@ fn film(
             weather,
             dragons,
             sheep: &[],
+            deer: &[],
             trout: &[],
             fires: &[],
             burns: None,
@@ -331,8 +365,27 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
     }
     println!(
         "{FIGHTS} fights for each pair. Numbers are for a minute: meetings with jaws at the skin, bites begun and landed (first, second).\n\
-         {:<18}{:>9}{:>7}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8}{:>8}{:>16}",
-        "who", "seconds", "meet", "each", "begun", "landed", "snaps", "close", "trees", "apart", "sits", "harm", "won (1st, 2nd)"
+         {:<18}{:>9}{:>7}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8}{:>8}{:>12}{:>12}{:>12}{:>8}{:>8}{:>8}{:>8}{:>16}",
+        "who",
+        "seconds",
+        "meet",
+        "each",
+        "begun",
+        "landed",
+        "snaps",
+        "close",
+        "trees",
+        "apart",
+        "sits",
+        "harm",
+        "from behind",
+        "from front",
+        "for seconds",
+        "chewed",
+        "swipes",
+        "rakes",
+        "claws",
+        "won (1st, 2nd)"
     );
     let circles = words.first().is_some_and(|word| word == "circles");
     for (name, masses) in pairs {
@@ -345,10 +398,15 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
             format!("{a:.1} {b:.1}")
         };
         let part = |of: &dyn Fn(&Count) -> f64| format!("{:.0}%", 100.0 / 60.0 * each(of));
+        let lasts = [0, 1].map(|from| {
+            let many = all.iter().map(|count| count.holds[0][from] + count.holds[1][from]).sum::<u32>();
+            format!("{:.1}", all.iter().map(|count| count.held[from]).sum::<f64>() / f64::from(many.max(1)))
+        });
+        let lasts = lasts.join(" ");
         let sits = all.iter().map(|count| count.sits).fold(0.0, f64::max);
         let won = [1, 0].map(|side| all.iter().filter(|count| count.lost == Some(side)).count());
         println!(
-            "{name:<18}{:>9.0}{:>7.1}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8.0}{:>8.2}{:>16}",
+            "{name:<18}{:>9.0}{:>7.1}{:>12}{:>12}{:>12}{:>11}{:>8}{:>8}{:>8}{:>8.0}{:>8.2}{:>12}{:>12}{:>12}{:>8.2}{:>8.1}{:>8.2}{:>8.2}{:>16}",
             60.0 * minutes / FIGHTS as f64,
             each(&|count| count.both.into()),
             two(&|count| count.meets),
@@ -360,6 +418,13 @@ pub fn run(words: &[String]) -> Result<(), Box<dyn Error>> {
             part(&|count| count.apart),
             sits,
             each(&|count| f64::from(count.harm[0] + count.harm[1])),
+            two(&|count| count.holds.map(|from| from[0])),
+            two(&|count| count.holds.map(|from| from[1])),
+            lasts,
+            each(&|count| f64::from(count.chews)),
+            each(&|count| count.swipes.into()),
+            each(&|count| count.rakes.into()),
+            each(&|count| f64::from(count.claws)),
             format!("{} {} of {FIGHTS}", won[0], won[1]),
         );
     }

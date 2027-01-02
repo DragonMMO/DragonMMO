@@ -56,9 +56,20 @@ const GRIPS: [f32; 2] = [0.34, 0.36];
 const NECKS: [f32; 2] = [3.25, 1.0];
 /// The fastest that the jaws move, in sizes in its pace.
 const FLICKS: f32 = 9.0;
-/// How long each bite takes, and swallowing.
-const BITE: f32 = 1.7;
+/// How long the first bite takes, which also turns the prey, how long each later one, and swallowing.
+const TURNS: f32 = 2.1;
+const BITE: f32 = 1.5;
 const GULP: f32 = 3.6;
+/// How far each later bite throws the prey in, as a share of its whole way.
+const THROWS: f32 = 0.08;
+/// How much of its swallowing is over when the lump begins to slide, which is when the jaws first close behind it.
+const SINKS: f32 = 0.26;
+/// How strong each bite is. No bite is like the one before.
+const ODD: [f32; 5] = [1.0, 0.80, 1.10, 0.72, 0.95];
+/// Radians that the way out of the throat points below the way of the skull. It runs in the middle between the jaws.
+pub const SNOUT: f32 = 0.47;
+/// How far behind the bite the throat begins, in sizes.
+pub const THROAT: f32 = 0.80;
 /// How long its head swings for a toss, and how fast that is then, in units.
 const TOSSES: f32 = 1.1;
 const TOSSED: f32 = 3.4;
@@ -168,6 +179,9 @@ pub struct Grasp {
     jaws: Option<[Vec3; 2]>,
     /// Whether its claws are open to catch something.
     open: bool,
+    /// The way from its position to another dragon that it is about to grab.
+    #[serde(skip)]
+    pub grabs: Option<Vec3>,
     /// How many sizes it is below the way that it flies, to get at something, and how fast that grows in its pace.
     dip: [f32; 2],
     /// Where its eyes go instead of where it flies.
@@ -180,6 +194,28 @@ pub struct Grasp {
     pub gulp: f32,
     /// Radians that the head is lifted to swallow, or tossed with each bite.
     nod: f32,
+    /// How far it pushes its head ahead over the prey, and how far it tilts it to one side to bite, from -1 to 1.
+    push: f32,
+    tilt: f32,
+}
+
+/// Which bite it is at after so much of a meal, and how far that one is, from 0 to 1.
+fn chewing(now: f32) -> (usize, f32) {
+    if now < TURNS {
+        return (0, now / TURNS);
+    }
+    let later = (now - TURNS) / BITE;
+    (1 + later as usize, later.fract())
+}
+
+/// How long it chews with so many bites.
+fn chews(bites: u32) -> f32 {
+    TURNS + BITE * (bites - 1) as f32
+}
+
+/// Rises from 0 to 1 between the first two moments, and falls back between the last two.
+fn swell(t: f32, [a, b, c, d]: [f32; 4]) -> f32 {
+    smoothstep(a, b, t) * smoothstep(d, c, t)
 }
 
 /// Whole ticks until something happens.
@@ -334,8 +370,8 @@ impl Grasp {
         if self.holds(Limb::Jaws) {
             if self.meal.is_none() {
                 let share = if let Job::Hold { share, .. } = self.jobs[2] { share } else { 0.0 };
-                // The more of it there is, the longer it chews.
-                let bites = (share / 0.022).ceil().clamp(1.0, 5.0) as u32;
+                // The more of it there is, the longer it chews. Even a small one is bitten twice.
+                let bites = (share / 0.022).ceil().clamp(2.0, 5.0) as u32;
                 self.meal = Some((0.0, bites));
             }
         } else if self.jobs[2] == Job::Free && !self.jobs.iter().any(|job| matches!(job, Job::Offer { .. })) {
@@ -387,17 +423,19 @@ impl Grasp {
     /// from 0 to 1. Then it is gone.
     pub fn swallowed(&self, anatomy: &Anatomy) -> [f32; 2] {
         let Some((time, bites)) = self.meal else { return [0.0; 2] };
-        let now = time / anatomy.pace / BITE;
-        // Each bite after the first one pulls it in a little.
-        let pulls = (1..bites).map(|i| smoothstep(0.10, 0.45, now - i as f32)).sum::<f32>() * 0.10;
-        let slides = smoothstep(0.30, 0.72, (now - bites as f32) * BITE / GULP);
-        [smoothstep(0.55, 1.35, now), if slides < 1.0 { lerp(pulls, 1.0, slides) } else { 1.0 }]
+        let now = time / anatomy.pace;
+        // It only moves while the jaws are open. Then the head pushes ahead over it.
+        let (bite, t) = chewing(now.min(chews(bites) - 1e-3));
+        let throws = THROWS * (bite as f32 - 1.0 + smoothstep(0.10, 0.42, t)).max(0.0);
+        let sinks = (now - chews(bites)) / GULP;
+        let slides = 0.45 * smoothstep(0.10, 0.32, sinks) + 0.55 * smoothstep(0.40, 0.64, sinks);
+        [smoothstep(0.06 * TURNS, 0.52 * TURNS, now), if slides < 1.0 { lerp(throws, 1.0, slides) } else { 1.0 }]
     }
 
     /// The end of a meal.
     pub fn done(&mut self) {
         self.free(Limb::Jaws);
-        self.gulp = 1e-3;
+        self.gulp = self.gulp.max(1e-3);
     }
 
     /// Lets time pass for all that doesn't depend on where the dragon is.
@@ -436,6 +474,7 @@ impl Grasp {
 
         // The mouth opens on its way, and snaps shut around the prey.
         let (mut gape, mut nod, mut quick) = (0.0, 0.0, 14.0);
+        let (mut push, mut tilt) = (0.0, 0.0);
         match self.jobs[2] {
             Job::Reach { left, .. } => {
                 gape = smoothstep(1.3, 0.5, left / pace);
@@ -455,27 +494,54 @@ impl Grasp {
             let least = gape;
             *time += dt;
             let now = *time / pace;
-            let chews = BITE * *bites as f32;
+            let chews = chews(*bites);
             if now < chews {
-                let t = (now / BITE).fract();
-                gape = least + 0.35 * smoothstep(0.05, 0.40, t) * smoothstep(0.66, 0.50, t);
-                nod = 0.20 * smoothstep(0.10, 0.45, t) * smoothstep(0.95, 0.55, t);
+                let (bite, t) = chewing(now);
+                let odd = ODD[bite % ODD.len()];
+                // The jaws let go and open wide over it, snap shut deep into it, and press once more.
+                let opens = swell(t, [0.03, 0.30, 0.37, 0.52]);
+                let grinds = swell(t, [0.62, 0.71, 0.76, 0.86]);
+                let shut = if bite == 0 && t < 0.33 { 1.0 } else { 0.68 };
+                gape = lerp(shut * least, (least + 0.38 * odd).min(1.0), opens) + 0.10 * odd * grinds;
+                quick = 18.0;
+                // The head goes ahead with open jaws, and jerks back up with closed ones.
+                push = odd * swell(t, [0.02, 0.28, 0.38, 0.52]);
+                nod = odd * (0.36 * swell(t, [0.40, 0.54, 0.58, 0.95]) - 0.16 * push);
+                tilt = odd * [1.0, -1.0][bite % 2] * swell(t, [0.30, 0.55, 0.78, 1.0]);
             } else {
+                // Twice it throws its head ahead over the prey, and what is outside gets less each time.
                 let t = (now - chews) / GULP;
-                gape = least * smoothstep(0.78, 0.60, t) + 0.45 * smoothstep(0.10, 0.30, t) * smoothstep(0.75, 0.55, t);
-                nod = 0.55 * smoothstep(0.0, 0.30, t) * smoothstep(1.0, 0.70, t);
-                quick = 9.0;
+                let pulls = [swell(t, [0.04, 0.16, 0.26, 0.34]), swell(t, [0.36, 0.48, 0.58, 0.68])];
+                // The jaws stay open in between, or they would pinch what is left.
+                let between = 0.24 * swell(t, [0.24, 0.32, 0.36, 0.46]);
+                gape = 0.78 * least * smoothstep(0.66, 0.52, t) + 0.45 * pulls[0] + 0.38 * pulls[1] + between;
+                push = 0.9 * pulls[0] + 0.7 * pulls[1];
+                nod = 0.52 * smoothstep(0.0, 0.26, t) + 0.16 * (swell(t, [0.26, 0.36, 0.38, 0.46]) - pulls[1]);
+                quick = 14.0;
+                if t > SINKS && self.gulp == 0.0 {
+                    self.gulp = 1e-3;
+                }
             }
+        } else if self.gulp > 0.0 && self.jobs[2] == Job::Free {
+            // The neck works it down, the head sinks again, and the tongue looks for what is left.
+            let works = swell(self.gulp, [0.20, 0.40, 0.55, 0.90]);
+            nod = 0.52 * smoothstep(0.62, 0.34, self.gulp) + 0.07 * works * (self.gulp * 26.0).sin();
+            push = 0.35 * works * (self.gulp * 26.0 - 1.2).sin();
+            gape = f32::max(gape, 0.17 * swell(self.gulp, [0.56, 0.62, 0.64, 0.70]) + 0.11 * swell(self.gulp, [0.74, 0.79, 0.80, 0.86]));
         }
         self.gape += (gape.min(1.0) - self.gape) * ease(quick);
-        self.nod += (nod - self.nod) * ease(if nod.abs() > 0.6 { 9.0 } else { 6.0 });
+        self.nod += (nod - self.nod) * ease(if nod.abs() > 0.6 || self.meal.is_some() { 9.0 } else { 6.0 });
+        self.push += (push - self.push) * ease(9.0);
+        self.tilt += (tilt - self.tilt) * ease(7.0);
     }
 
     /// Moves the aims of neck and head for a meal.
     pub(crate) fn nods(&self, aim: &mut [f32]) {
-        aim[NECK] += 0.35 * self.nod;
-        aim[NECK + 2] += 0.35 * self.nod;
-        aim[HEAD] += 0.75 * self.nod;
+        aim[NECK] += 0.35 * self.nod - 0.34 * self.push;
+        aim[NECK + 2] += 0.35 * self.nod + 0.06 * self.push;
+        aim[HEAD] += 0.75 * self.nod + 0.30 * self.push;
+        aim[HEAD + 1] += 0.12 * self.tilt;
+        aim[HEAD + 2] += 0.26 * self.tilt;
         // Something large slides down better through a straight neck.
         let straight = smoothstep(0.02, 0.2, self.gulp) * smoothstep(0.9, 0.5, self.gulp);
         aim[HEAD] += 0.10 * straight;
@@ -494,10 +560,11 @@ fn stretched(anatomy: &Anatomy, leg: usize, to: Vec3) -> (Vec3, f32) {
     (within, within.distance(to))
 }
 
-/// Where a paw or the jaws hold something, from the position of the dragon, and how they are turned.
+/// Where a paw or the jaws hold something, from the position of the dragon, and how they are turned. For the jaws
+/// that is the way between them, with the throat behind.
 fn holds(anatomy: &Anatomy, places: &Places, limb: Limb, foot: impl Fn(usize) -> Vec3) -> (Vec3, Quat) {
     match limb {
-        Limb::Jaws => (mouth(anatomy, places).into(), Quat::from_mat3a(&places.turn[SKULL])),
+        Limb::Jaws => (mouth(anatomy, places).into(), Quat::from_mat3a(&places.turn[SKULL]) * Quat::from_rotation_x(-SNOUT)),
         _ => (foot(limb as usize), Quat::from_mat3a(&places.turn[CHEST])),
     }
 }

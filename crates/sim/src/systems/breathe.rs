@@ -1,7 +1,7 @@
-//! Dragons breathe fire, or get their reserve back.
+//! Dragons breathe fire or charge a ball of it, or get their reserve back.
 
 use bevy_ecs::prelude::*;
-use defs::{Aiming, FireBreath};
+use defs::{Aiming, FireBreath, Fireball};
 use dragon_core::glam::Vec3;
 use dragon_core::{TICK, smoothstep};
 
@@ -11,7 +11,7 @@ use crate::breath::{Mouth, meets, within};
 use crate::components::{BreathReserve, Hunt, Intent};
 
 pub(crate) fn run(
-    (land, fire, aiming): (Res<Land>, Res<FireBreath>, Res<Aiming>),
+    (land, fire, ball, aiming): (Res<Land>, Res<FireBreath>, Res<Fireball>, Res<Aiming>),
     mut all: Query<(&Intent, &Body, &Hunt, &mut BreathReserve)>,
 ) {
     all.par_iter_mut().for_each(|(intent, body, hunt, mut breath)| {
@@ -21,12 +21,20 @@ pub(crate) fn run(
         let island = &land.island;
         let dry = island.in_cave(mouth.at) || island.water(mouth.at.x, mouth.at.z).is_none_or(|level| mouth.at.y > f64::from(level));
         breath.ran_dry = breath.recharging(&fire);
-        let wants = intent.breathes && dry && !breath.ran_dry;
+        // A ball of fire grows between its jaws.
+        let hurl = &body.dragon.fight.hurl;
+        let wants = intent.breathes && dry && !breath.ran_dry && !hurl.holds();
 
         let pace = body.anatomy.growth.sqrt();
         let step = dt / (fire.begins_seconds * pace);
         let strength = (breath.flame.length() + if wants { step } else { -step }).clamp(0.0, 1.0);
-        let change = if wants { -strength / fire.fuel_seconds } else { 1.0 / fire.refill_seconds };
+        let change = match hurl.holds() {
+            // It flows into that, and a full one burns some of it all the time.
+            true if hurl.fills() => -ball.ball_costs / ball.ball_fills_seconds,
+            true => -ball.ball_feeds,
+            false if wants => -strength / fire.fuel_seconds,
+            false => 1.0 / fire.refill_seconds,
+        };
         breath.fuel = (breath.fuel + change * dt / pace).clamp(0.0, 1.0);
         let aim = if intent.steer.aim.is_finite() { intent.steer.aim.normalize_or(mouth.ahead) } else { mouth.ahead };
         // It bends towards the sheep that the player looks at.

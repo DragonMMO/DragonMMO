@@ -1,4 +1,4 @@
-//! A symbol in the world above each flock of sheep. When the dragon could grab one of them, the symbol goes to
+//! A symbol in the world above each flock of sheep or deer. When the dragon could grab one of them, the symbol goes to
 //! that sheep and turns into the key for it. All of this is the same for live and toasted sheep.
 //!
 //! A flock here is what stands or lies close together, whichever pasture it comes from. So a sheep that someone
@@ -6,6 +6,7 @@
 
 use dragon_core::{EntityId, smoothstep};
 use glam::{DVec3, Vec2, Vec3};
+use protocol::sheep::Kind;
 use protocol::{Dragon, Sheep, Snapshot};
 use render::{Camera, Line, Sign};
 
@@ -26,6 +27,8 @@ const GAP: [f32; 2] = [8.0, 5.0]; // fixed: fits to the sizes of the symbol and 
 #[derive(Debug, Default)]
 struct Mark {
     sheep: Vec<EntityId>,
+    /// Whether most of them are deer.
+    deer: bool,
     /// The one that the dragon could grab, and seconds since that was so.
     prey: Option<EntityId>,
     rests: f32,
@@ -186,6 +189,8 @@ impl Marks {
             }
             (mark.at, mark.sheep, mark.prey) = (at, sheep, prey);
 
+            mark.deer = 2 * flock.iter().filter(|sheep| sheep.kind == Kind::Deer).count() > flock.len();
+
             let clear = !hidden(at);
             mark.clear = if new { f32::from(clear) } else { near(mark.clear, clear, 0.35) };
             mark.share = near(mark.share, true, 0.35);
@@ -231,7 +236,7 @@ impl Marks {
                     shadow: true,
                     moves: true,
                     turn: 0.0,
-                    path: symbols::SHEEP,
+                    path: if mark.deer { symbols::DEER } else { symbols::SHEEP },
                 });
             }
             let share = key * share;
@@ -249,7 +254,7 @@ mod tests {
 
     use dragon_core::TICK;
     use glam::Quat;
-    use protocol::sheep::{Doing, Kind, Loose};
+    use protocol::sheep::{Doing, Loose};
     use protocol::{Command, Limb, Steer};
 
     use super::*;
@@ -367,6 +372,21 @@ mod tests {
         assert_eq!(pass(&mut marks, &game, &shown, 1.0).0.len(), 1);
         marks.follow(None, &shown, &camera(), ASPECT, |_| false, STEP);
         assert!(marks.draw(&camera(), SIZE).0.is_empty());
+    }
+
+    #[test]
+    fn a_herd_of_deer_has_a_symbol_of_its_own() {
+        let mut game = game();
+        let mut shown = world(&mut game);
+        shown.sheep.truncate(5);
+        shown.sheep.iter_mut().for_each(|sheep| sheep.kind = Kind::Deer);
+        let mut marks = Marks::new(game.defs.flock_mark);
+        let (signs, _) = pass(&mut marks, &game, &shown, 1.0);
+        assert_eq!((signs.len(), count(&signs, symbols::DEER)), (1, 1));
+        shown.dragons[0].prey = Some(EntityId(103));
+        let (signs, lines) = pass(&mut marks, &game, &shown, 1.0);
+        assert_eq!((count(&signs, symbols::DEER), count(&signs, symbols::RING)), (0, 1));
+        assert_eq!(words(&lines), ["E", "HOLD TO GRAB"]);
     }
 
     #[test]

@@ -2,19 +2,22 @@
 
 use defs::Carcass;
 use dragon_core::glam::{Mat3, Quat, Vec3};
-use dragon_core::{EntityId, TICK, lerp};
+use dragon_core::{EntityId, TICK, lerp, smoothstep};
 use flight::anatomy::GRAVITY;
-use flight::grasp::AIR;
+use flight::grasp::{AIR, THROAT};
 use flight::{Anatomy, Around, Dragon, Limb};
-use protocol::sheep::{Doing, Kind, MIDDLE, THICK, size as size_of};
+use protocol::sheep::{Doing, ENDS, Kind, middle as middle_of, size as size_of, thick as thick_of};
 use serde::{Deserialize, Serialize};
 
-use crate::Land;
-use crate::components::{Handling, Mood, Route, SheepIs, Stand};
+use crate::components::{Handling, Mood, Route, SheepIs, Stand, Toasted};
+use crate::fireball::Blast;
 use crate::place::Place;
+use crate::{Land, oil};
 
 /// Metres from the nose to the tail of an adult sheep.
 const LONG: f32 = 1.3; // fixed: the length of the model
+/// How far a ball of fire throws one, next to how far its flames reach.
+const TOSSES: f32 = 1.2; // fixed: it only has to look right
 
 /// See [`protocol::sheep::Loose`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,21 +92,25 @@ fn upright(up: Vec3, ahead: Vec3) -> Quat {
 pub(crate) fn hang(rules: &Carcass, kind: Kind, stand: &mut Stand, handling: &mut Handling, dragon: &Dragon, anatomy: &Anatomy) {
     let (size, dt) = (size_of(kind), TICK as f32);
     let before = stand.middle(kind, handling);
-    let above = MIDDLE * size;
+    let above = middle_of(kind);
     let Some(loose) = &mut handling.loose else { return };
     let Some((_, limb)) = loose.held else { return };
     let (at, turn) = dragon.hold(anatomy, limb);
     let [turned, gone] = if limb == Limb::Jaws { dragon.grasp.swallowed(anatomy) } else { [0.0; 2] };
-    loose.gone = gone;
     loose.since += dt;
     loose.alive &= loose.since < rules.struggle_seconds * if limb == Limb::Jaws { 0.5 } else { 1.0 };
 
     // It slides to where it hangs well, and on into the throat.
+    let throat = THROAT * anatomy.size;
     let rest = match limb {
-        Limb::Jaws => Vec3::Z * LONG * size * (1.0 * gone - 0.25 * turned), // fixed: follows from the shape of the models
-        _ => Vec3::NEG_Y * (0.8 * THICK * size),                            // fixed: follows from the shape of the models
+        Limb::Jaws => Vec3::Z * lerp(-0.25 * LONG * size * turned, throat + ENDS[1] * size, gone), // fixed: follows from the models
+        _ => Vec3::NEG_Y * (0.8 * thick_of(kind)),                                                 // fixed: follows from the models
     };
     loose.off += (rest - loose.off) * (1.0 - (-rules.settles_quickly * dt / anatomy.pace).exp());
+    // What is behind the root of the tongue is down.
+    let down = ((loose.off.z - throat) / size - ENDS[0]) / (ENDS[1] - ENDS[0]);
+    // fixed: it only slides down once it lies along the throat
+    loose.gone = if gone < 1.0 { (down * smoothstep(0.6, 1.0, turned)).clamp(0.0, 1.0) } else { 1.0 };
     let middle = dragon.position + (at + turn * loose.off).as_dvec3();
     let velocity = ((middle - before) / TICK).as_vec3();
     let pull = (velocity - loose.velocity) / dt;
@@ -147,7 +154,7 @@ pub(crate) fn fall(
     loose.velocity.y -= GRAVITY * dt;
     loose.velocity *= 1.0 - AIR * loose.velocity.length() * dt;
     p += (loose.velocity * dt).as_dvec3();
-    let thick = THICK * size;
+    let (thick, above) = (thick_of(is.kind), middle_of(is.kind));
     if let Some((far, out)) = place.wall(p)
         && far < thick
     {
@@ -162,7 +169,7 @@ pub(crate) fn fall(
     let stands = (loose.turn * Vec3::Y).dot(up);
     let high = match water {
         Some(_) => 0.2 * thick,
-        None => lerp(thick, MIDDLE * size, stands.max(0.0).powi(2)),
+        None => lerp(thick, above, stands.max(0.0).powi(2)),
     };
     if p.y < level + f64::from(high) {
         p.y = level + f64::from(high);
@@ -193,5 +200,28 @@ pub(crate) fn fall(
         loose.spin *= 1.0 - 0.3 * dt;
         loose.roll();
     }
-    stand.position = p - (loose.turn * Vec3::Y * (MIDDLE * size)).as_dvec3();
+    stand.position = p - (loose.turn * Vec3::Y * above).as_dvec3();
+}
+
+/// A ball of fire bursts, which toasts it and throws it away from there, if it is near.
+// fixed: how bodies fly from that. It only has to look right
+pub(crate) fn tossed(blast: &Blast, is: &SheepIs, stand: &Stand, handling: &mut Handling, toasted: &mut Toasted) {
+    let to = (stand.middle(is.kind, handling) - blast.at).as_vec3();
+    let share = 1.0 - (to.length() - 0.5 * size_of(is.kind)).max(0.0) / (TOSSES * oil::flames(blast.oil));
+    if share <= 0.0 {
+        return;
+    }
+    toasted.toasted = (toasted.toasted + 1.3 * share).min(2.0);
+    if toasted.toasted <= 0.3 {
+        return;
+    }
+    let loose = handling.loose.get_or_insert_with(|| Loose::new(stand));
+    loose.alive = false;
+    if loose.held.is_none() {
+        let push = blast.velocity.normalize_or_zero() * 0.6;
+        let away = (to.normalize_or(Vec3::Y) + push).with_y(0.0).normalize_or_zero();
+        loose.velocity += (away * 7.0 + Vec3::Y * 6.0) * share * oil::size(blast.oil).sqrt();
+        loose.spin += Vec3::Y.cross(away) * (5.0 * share);
+        loose.lies = 0.0;
+    }
 }

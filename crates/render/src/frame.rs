@@ -1,5 +1,6 @@
 //! The list of passes that make one picture.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -13,8 +14,10 @@ use world::nature::Nature;
 use world::wind::{self, sun};
 
 use crate::Settings;
-use crate::animals::{Animal, Animals, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF};
+use crate::animals::{Animal, Animals, DEER_OFF, DRAGON_OFF, SHEEP_OFF, SKIN, TROUT_OFF, Wound};
+use crate::balls::Balls;
 use crate::bare::{self, Bare};
+use crate::blaze::Blazes;
 use crate::burn::{self, Burning};
 use crate::crowds::{CROWDS, Crowds, ROOM};
 use crate::dust::{self, Dust};
@@ -29,6 +32,7 @@ use crate::sky;
 use crate::solids::{self, POINT};
 use crate::streams::PUFF;
 use crate::text::{LETTER, Letter, Letters, Line, Sign, Tile};
+use crate::trails::{self, Trails};
 use crate::water::{self, RIPPLE, WAVES};
 
 /// Columns, rows and slices of the haze in front of the camera.
@@ -118,6 +122,7 @@ pub struct Frame<'a> {
     pub weather: &'a Weather,
     pub dragons: &'a [Animal],
     pub sheep: &'a [Animal],
+    pub deer: &'a [Animal],
     pub trout: &'a [Animal],
     pub fires: &'a [Fire],
     /// What burned so far, if anything did.
@@ -252,6 +257,7 @@ struct Programs {
     fresh: Draw,
     mist: Draw,
     dust: Draw,
+    trails: Draw,
     cloud_noise: Compute,
     cloud_map: Compute,
     cloud_shade: Compute,
@@ -355,6 +361,10 @@ impl Programs {
             ),
             dust: build.draw(
                 "dust",
+                Look { targets: &[HDR], blend: Some(OVER), depth: nearer.map(|(compare, _)| (compare, false)), ..Default::default() },
+            ),
+            trails: build.draw(
+                "trails",
                 Look { targets: &[HDR], blend: Some(OVER), depth: nearer.map(|(compare, _)| (compare, false)), ..Default::default() },
             ),
             cloud_noise: build.compute("cloud_noise", "main"),
@@ -505,6 +515,7 @@ pub struct Renderer {
     bodies: wgpu::Buffer,
     dragons: Animals,
     sheep: Animals,
+    deer: Animals,
     trout: Animals,
     burning: Burning,
     bare: Bare,
@@ -536,7 +547,12 @@ pub struct Renderer {
     rings: Rings,
     ringed: wgpu::Buffer,
     dust: Dust,
+    trails: Trails,
+    balls: Balls,
+    blazes: Blazes,
+    wounds: HashMap<u64, Vec<Wound>>,
     dusty: wgpu::Buffer,
+    threads: wgpu::Buffer,
     wave_shift: Texture,
     wave_slope: Texture,
     wave_mips: Vec<[wgpu::TextureView; 2]>,
@@ -636,6 +652,7 @@ impl Renderer {
         let library = crate::nature::load(&gpu, assets, &scene.nature)?;
         let dragons = Animals::load(&gpu, assets, "dragon", &DRAGON_OFF)?;
         let sheep = Animals::load(&gpu, assets, "sheep", &SHEEP_OFF)?;
+        let deer = Animals::load(&gpu, assets, "deer", &DEER_OFF)?;
         let trout = Animals::load(&gpu, assets, "trout", &TROUT_OFF)?;
 
         let crowds = Crowds::new(&gpu, island, &library.balls, PLANTS);
@@ -733,7 +750,12 @@ impl Renderer {
             rings: Rings::default(),
             ringed: gpu.buffer("rings", rings::BYTES, B::STORAGE),
             dust: Dust::default(),
+            trails: Trails::default(),
+            balls: Balls::default(),
+            blazes: Blazes::default(),
+            wounds: HashMap::new(),
             dusty: gpu.buffer("dust", dust::BYTES, B::STORAGE),
+            threads: gpu.buffer("trails", trails::BYTES, B::STORAGE),
             waves: gpu.buffer("waves", u64::from(WAVES * WAVES * water::CASCADES) * 32, B::STORAGE),
             wave_shift,
             wave_slope,
@@ -779,6 +801,7 @@ impl Renderer {
             fixed,
             dragons,
             sheep,
+            deer,
             trout,
             hole,
             shadow_maps,
@@ -971,6 +994,26 @@ impl Renderer {
         self.dust.clone_from(dust);
     }
 
+    /// The threads of mist behind the tips of wings, until someone says otherwise.
+    pub fn trails(&mut self, trails: &Trails) {
+        self.trails.clone_from(trails);
+    }
+
+    /// The balls of fire in the air, and what is left of them, until someone says otherwise.
+    pub fn balls(&mut self, balls: &Balls) {
+        self.balls.clone_from(balls);
+    }
+
+    /// What claws did to dragons, for the number of each that has any of that, until someone says otherwise.
+    pub fn wounds(&mut self, wounds: HashMap<u64, Vec<Wound>>) {
+        self.wounds = wounds;
+    }
+
+    /// The dragons that burn, and the breath that lands on them, until someone says otherwise.
+    pub fn blazes(&mut self, blazes: &Blazes) {
+        self.blazes.clone_from(blazes);
+    }
+
     /// Draws one frame. Without a window it goes to [`Self::picture`].
     pub fn draw(&mut self, frame: &Frame) {
         self.draw_with_tiles(frame, &[]);
@@ -1028,7 +1071,7 @@ impl Renderer {
     }
 
     /// What the last frame was asked to show, and how much of that there was room for. Only for measurements.
-    pub fn room(&self) -> [(&'static str, [usize; 2]); 8] {
+    pub fn room(&self) -> [(&'static str, [usize; 2]); 9] {
         let [pages, boxes] = self.burning.room();
         let totals: Vec<u32> = self.gpu.read(&self.totals, LISTS * 8);
         let seen = (0..LISTS).map(|i| totals[i * 8 + 3] as usize).max().unwrap_or(0);
@@ -1037,6 +1080,7 @@ impl Renderer {
             ("in one view", [seen, seen.min(SEEN as usize)]),
             ("dragons", self.dragons.room()),
             ("sheep", self.sheep.room()),
+            ("deer", self.deer.room()),
             ("trout", self.trout.room()),
             ("breaths", [self.burning.jets.wanted, self.burning.jets.count]),
             ("burning land", pages),
@@ -1284,15 +1328,21 @@ impl Renderer {
             })
             .collect();
         self.gpu.write(&self.bodies, &instances);
-        self.dragons.show(&self.gpu, frame.dragons, camera.eye, self.last.is_some(), &views);
-        self.sheep.show(&self.gpu, frame.sheep, camera.eye, self.last.is_some(), &views);
-        self.trout.show(&self.gpu, frame.trout, camera.eye, self.last.is_some(), &views);
+        self.dragons.show(&self.gpu, frame.dragons, (&self.blazes.soot(), &self.wounds), camera.eye, self.last.is_some(), &views);
+        let clean = (&HashMap::new(), &HashMap::new());
+        self.sheep.show(&self.gpu, frame.sheep, clean, camera.eye, self.last.is_some(), &views);
+        self.deer.show(&self.gpu, frame.deer, clean, camera.eye, self.last.is_some(), &views);
+        self.trout.show(&self.gpu, frame.trout, clean, camera.eye, self.last.is_some(), &views);
         self.gpu.write(&self.ringed, &self.rings.packed(camera.eye, frame.time));
         let bursts = self.dust.packed(camera.eye, frame.time);
         if !bursts.is_empty() {
             self.gpu.write(&self.dusty, &bursts);
         }
-        self.burning.show(&self.gpu, frame, &self.island, &views[0]);
+        let threads = self.trails.packed(camera.eye, frame.time);
+        if !threads.is_empty() {
+            self.gpu.write(&self.threads, &threads);
+        }
+        self.burning.show(&self.gpu, frame, (&self.balls, &self.blazes), &self.island, &views[0]);
 
         let gpu = &self.gpu;
         let programs = &self.programs;
@@ -1480,6 +1530,7 @@ impl Renderer {
         };
         let dragon_groups = self.dragons.groups(gpu, &programs.dragon);
         let sheep_groups = self.sheep.groups(gpu, &programs.dragon);
+        let deer_groups = self.deer.groups(gpu, &programs.dragon);
         let trout_groups = self.trout.groups(gpu, &programs.dragon);
         let draw_animals = |pass: &mut wgpu::RenderPass, program: &Draw, view: usize| {
             pass.set_pipeline(&program.pipeline);
@@ -1487,6 +1538,7 @@ impl Renderer {
             pass.set_immediates(0, bytemuck::bytes_of(&(view as u32).saturating_sub(1)));
             self.dragons.draw(pass, &dragon_groups, view);
             self.sheep.draw(pass, &sheep_groups, view);
+            self.deer.draw(pass, &deer_groups, view);
             self.trout.draw(pass, &trout_groups, view);
         };
 
@@ -1625,6 +1677,14 @@ impl Renderer {
                 pass.set_pipeline(&programs.dust.pipeline);
                 pass.draw(0..6, 0..dust::EACH * bursts.len() as u32);
             }
+            if threads.len() > 1 {
+                let bound: [&dyn Bound; 7] =
+                    [&targets.depth_behind, &self.shadow_maps, &self.shade, &self.cloud_shade, &self.air, &self.ambient, &self.threads];
+                let group = crate::shader::group(gpu, &programs.trails.layout, &bound);
+                pass.set_bind_group(1, &group, &[]);
+                pass.set_pipeline(&programs.trails.pipeline);
+                pass.draw(0..6, 0..threads.len() as u32 - 1);
+            }
         }
         self.timers.mark(steps.encoder(), "water");
 
@@ -1656,14 +1716,17 @@ impl Renderer {
         let burns = self.burning.burns();
         if burns {
             let load = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-            let (program, [boxes, jets, map, noise], [corners, count]) = self.burning.flames(&programs.burn);
+            let ([flames, blasts], [boxes, jets, map, noise]) = self.burning.flames(&programs.burn);
             let bound: [&dyn Bound; 8] = [boxes, map, noise, &targets.depth, &self.air, &self.ambient, &self.exposure, jets];
-            let group = group(gpu, &program.layout, &bound);
+            // Both programs need the same.
+            let group = group(gpu, &flames.layout, &bound);
             let mut pass = begin_with(steps.encoder(), "flames", &[&targets.fire[0].view, &targets.fire[1].view], load, None);
-            pass.set_pipeline(&program.pipeline);
             pass.set_bind_group(0, shared, &[]);
             pass.set_bind_group(1, &group, &[]);
-            pass.draw(0..corners, 0..count);
+            for (ball, boxes) in self.burning.runs() {
+                pass.set_pipeline(&if *ball { blasts } else { flames }.pipeline);
+                pass.draw(0..36, boxes.clone());
+            }
         }
         if burns {
             let program = &programs.burn.over;

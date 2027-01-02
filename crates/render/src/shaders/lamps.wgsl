@@ -1,6 +1,6 @@
 //use shared
 // Light of fire on things around it. The file that uses this has `lamps`: the middle of all fire and how far
-// its light reaches, how many lamps there are, and then for each one where it is, and its light.
+// its light reaches, how many lamps there are, and then for each one where it is and how large, and its light.
 
 struct Glow {
     // Light that falls on the front of a surface, and on its back.
@@ -23,8 +23,8 @@ fn glow_on(p: vec3f, n: vec3f) -> Glow {
         let away = lamps[i * 2].xyz - p;
         let square_far = dot(away, away);
         let way = away * inverseSqrt(square_far + 1e-4);
-        // A lamp is a ball of flames, not a point.
-        let light = lamps[i * 2 + 1].rgb / (square_far + 9.0) * much;
+        // A lamp is a ball of flames, not a point. Some of them are larger than others.
+        let light = lamps[i * 2 + 1].rgb / (square_far + 9.0 + lamps[i * 2].w) * much;
         // Some of its light still comes over the horizon of a surface.
         let facing = dot(n, way);
         glow.front += light * saturate((facing + 0.15) / 1.15);

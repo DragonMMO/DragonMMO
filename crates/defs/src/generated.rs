@@ -12,6 +12,9 @@ pub struct Definitions {
     pub biting: Biting,
     /// What happens to a sheep that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere.
     pub carcass: Carcass,
+    /// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the
+    /// body moves then is in crates/flight/src/rake.rs.
+    pub clawing: Clawing,
     /// What it costs to fly into something.
     pub crash_harm: CrashHarm,
     /// What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces
@@ -30,17 +33,24 @@ pub struct Definitions {
     pub fire_harm: FireHarm,
     /// How fire goes on by itself, through grass and trees.
     pub fire_spread: FireSpread,
+    /// A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in
+    /// crates/sim/src/oil.rs.
+    pub fireball: Fireball,
     /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
     /// takes.
     pub flight_feel: FlightFeel,
-    /// A flock and its pasture.
+    /// A flock of sheep or a herd of deer, and its pasture.
     pub flocks: Vec<Flock>,
+    /// How a dragon takes hold of another one, from behind or face to face, and how that one gets free.
+    pub grappling: Grappling,
     /// Who gets how much of a hit, and how a dragon recovers.
     pub healing: Healing,
     /// Which sheep a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
     pub hunting: Hunting,
     /// One key pose. There is one for each name, in the order of the names.
     pub key_poses: Vec<KeyPose>,
+    /// The look of a certain dragon. What it doesn't say is usual.
+    pub known_looks: Vec<KnownLook>,
     /// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
     pub lookout_dragons: Vec<LookoutDragon>,
     /// The dragon that a new player gets.
@@ -53,7 +63,7 @@ pub struct Definitions {
     pub roasting: Roasting,
     /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
     pub scenery: Vec<Scenery>,
-    /// One kind of sheep. There is one entry for each name, in the order of the names.
+    /// One kind of sheep, or deer. There is one entry for each name, in the order of the names.
     pub sheep_kinds: Vec<SheepKind>,
     /// How sheep graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
     /// may come closer, and faster ones seem nearer.
@@ -66,6 +76,12 @@ pub struct Definitions {
     /// How quickly and how hard a flying dragon follows what the player wants. How far it goes for that at most is in
     /// FlightFeel.
     pub steering: Steering,
+    /// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several
+    /// groups set the same trait, the last one in the list wins.
+    pub style_groups: Vec<StyleGroup>,
+    /// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so
+    /// any mix makes a whole dragon, and each can later depend on genes.
+    pub traits: Vec<TraitRange>,
     /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower.
     /// Distances to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
     pub trout_life: TroutLife,
@@ -78,7 +94,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "c41f73bb132c2dae";
+pub const FINGERPRINT: &str = "dff60eeb17e1c3f5";
 
 /// What the ground is made of. Soil is forest floor with old leaves, and Earth is dry and stony. The files of the
 /// island know them by their place in this list, so it never changes.
@@ -154,17 +170,416 @@ impl SceneryKind {
     pub const ALL: [Self; 7] = [Self::Grand, Self::Pine, Self::Broadleaf, Self::Young, Self::Dead, Self::Rock, Self::Cliff];
 }
 
-/// The kinds of sheep. Saves and messages know them by their place in this list.
+/// The kinds of sheep, and deer, which live like them. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SheepKindName {
     Ram,
     Ewe,
     Lamb,
+    Deer,
 }
 
 #[allow(dead_code)]
 impl SheepKindName {
-    pub const ALL: [Self; 3] = [Self::Ram, Self::Ewe, Self::Lamb];
+    pub const ALL: [Self; 4] = [Self::Ram, Self::Ewe, Self::Lamb, Self::Deer];
+}
+
+/// Everything in which dragons of one kind can look different. The place in this list is the number of a trait in
+/// saves, so new ones go to the end. Shapes of the model with the same name follow a trait by themselves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum TraitName {
+    Female,
+    Girth,
+    Chest,
+    Shoulders,
+    NeckLength,
+    NeckThickness,
+    TailLength,
+    TailThickness,
+    Throat,
+    LimbThickness,
+    Paws,
+    HeadSize,
+    SnoutLength,
+    SnoutWidth,
+    SnoutDepth,
+    SnoutBend,
+    Beak,
+    SkullWidth,
+    Crown,
+    Brow,
+    Cheeks,
+    JawDepth,
+    Chin,
+    NoseBump,
+    NoseRidge,
+    EyeSize,
+    Fangs,
+    WingSize,
+    WingLength,
+    WingBreadth,
+    WingScallops,
+    WingTears,
+    WingClaws,
+    TuckedWings,
+    RaisedWings,
+    DrapedWings,
+    Claws,
+    HornLength,
+    HornThickness,
+    HornBluntness,
+    HornSweep,
+    HornSpread,
+    HornCurl,
+    HornFlare,
+    HornTwist,
+    SecondHorns,
+    SideHorns,
+    SideHornCurl,
+    CheekHorns,
+    NoseHorn,
+    BrowSpikes,
+    JawSpikes,
+    ChinSpikes,
+    CrestNeck,
+    CrestBack,
+    CrestTail,
+    CrestLean,
+    CrestPlates,
+    CrestGaps,
+    CrestSplit,
+    Mane,
+    ShoulderSpikes,
+    Scutes,
+    JointSpikes,
+    TailClub,
+    TailThorns,
+    TailBarb,
+    BackHue,
+    BackChroma,
+    BackLight,
+    FlankHue,
+    FlankChroma,
+    FlankLight,
+    MottleHue,
+    MottleChroma,
+    MottleLight,
+    BellyHue,
+    BellyChroma,
+    BellyLight,
+    PatternHue,
+    PatternChroma,
+    PatternLight,
+    AccentHue,
+    AccentChroma,
+    AccentLight,
+    PointsHue,
+    PointsChroma,
+    PointsLight,
+    MembraneHue,
+    MembraneChroma,
+    MembraneLight,
+    HemHue,
+    HemChroma,
+    HemLight,
+    HornHue,
+    HornChroma,
+    HornLight,
+    TipHue,
+    TipChroma,
+    TipLight,
+    CrestHue,
+    CrestChroma,
+    CrestLight,
+    IrisHue,
+    IrisChroma,
+    IrisLight,
+    RimHue,
+    RimChroma,
+    RimLight,
+    MouthHue,
+    MouthChroma,
+    MouthLight,
+    ClawLight,
+    BackReach,
+    BellyReach,
+    Softness,
+    Mottle,
+    Points,
+    Fade,
+    FaceAccent,
+    FaceMask,
+    ThroatAccent,
+    Bars,
+    BarCount,
+    BarWidth,
+    Spots,
+    SpotSize,
+    Rings,
+    Net,
+    Stripes,
+    Speckles,
+    PatternReach,
+    WingArm,
+    WingHem,
+    WingBars,
+    WingSpots,
+    WingEye,
+    WingVeins,
+    HornTipReach,
+    HornRings,
+    Pupil,
+    Gloss,
+    Contrast,
+    Sheen,
+    SheenHue,
+    Layout,
+    NeckHeld,
+    NeckArch,
+    HeadHeld,
+    TailHeld,
+    TailCurl,
+    LegLength,
+    ForeLegs,
+    NeckTaper,
+    NeckDepth,
+    Hood,
+    Nape,
+    Gullet,
+    BackArch,
+    Belly,
+    Hips,
+    Gaunt,
+    TailTaper,
+    TailBulge,
+    TailDepth,
+    Haunches,
+    Shanks,
+    Toes,
+    SkullHeight,
+    NoseWidth,
+    SnoutNotch,
+    Underbite,
+    Profile,
+    Casque,
+    WingArms,
+    WingRoot,
+    WingHook,
+    WingStreamers,
+    WingSplit,
+    WingBillow,
+    WingFingers,
+    ArchedWings,
+    FlatWings,
+    LowWings,
+    WingsHigh,
+    WingsOut,
+    WingsOpen,
+    Collar,
+    Whiskers,
+    NeckSpikes,
+    TailSpikes,
+    WingSpikes,
+    TailSickle,
+}
+
+#[allow(dead_code)]
+impl TraitName {
+    pub const ALL: [Self; 193] = [
+        Self::Female,
+        Self::Girth,
+        Self::Chest,
+        Self::Shoulders,
+        Self::NeckLength,
+        Self::NeckThickness,
+        Self::TailLength,
+        Self::TailThickness,
+        Self::Throat,
+        Self::LimbThickness,
+        Self::Paws,
+        Self::HeadSize,
+        Self::SnoutLength,
+        Self::SnoutWidth,
+        Self::SnoutDepth,
+        Self::SnoutBend,
+        Self::Beak,
+        Self::SkullWidth,
+        Self::Crown,
+        Self::Brow,
+        Self::Cheeks,
+        Self::JawDepth,
+        Self::Chin,
+        Self::NoseBump,
+        Self::NoseRidge,
+        Self::EyeSize,
+        Self::Fangs,
+        Self::WingSize,
+        Self::WingLength,
+        Self::WingBreadth,
+        Self::WingScallops,
+        Self::WingTears,
+        Self::WingClaws,
+        Self::TuckedWings,
+        Self::RaisedWings,
+        Self::DrapedWings,
+        Self::Claws,
+        Self::HornLength,
+        Self::HornThickness,
+        Self::HornBluntness,
+        Self::HornSweep,
+        Self::HornSpread,
+        Self::HornCurl,
+        Self::HornFlare,
+        Self::HornTwist,
+        Self::SecondHorns,
+        Self::SideHorns,
+        Self::SideHornCurl,
+        Self::CheekHorns,
+        Self::NoseHorn,
+        Self::BrowSpikes,
+        Self::JawSpikes,
+        Self::ChinSpikes,
+        Self::CrestNeck,
+        Self::CrestBack,
+        Self::CrestTail,
+        Self::CrestLean,
+        Self::CrestPlates,
+        Self::CrestGaps,
+        Self::CrestSplit,
+        Self::Mane,
+        Self::ShoulderSpikes,
+        Self::Scutes,
+        Self::JointSpikes,
+        Self::TailClub,
+        Self::TailThorns,
+        Self::TailBarb,
+        Self::BackHue,
+        Self::BackChroma,
+        Self::BackLight,
+        Self::FlankHue,
+        Self::FlankChroma,
+        Self::FlankLight,
+        Self::MottleHue,
+        Self::MottleChroma,
+        Self::MottleLight,
+        Self::BellyHue,
+        Self::BellyChroma,
+        Self::BellyLight,
+        Self::PatternHue,
+        Self::PatternChroma,
+        Self::PatternLight,
+        Self::AccentHue,
+        Self::AccentChroma,
+        Self::AccentLight,
+        Self::PointsHue,
+        Self::PointsChroma,
+        Self::PointsLight,
+        Self::MembraneHue,
+        Self::MembraneChroma,
+        Self::MembraneLight,
+        Self::HemHue,
+        Self::HemChroma,
+        Self::HemLight,
+        Self::HornHue,
+        Self::HornChroma,
+        Self::HornLight,
+        Self::TipHue,
+        Self::TipChroma,
+        Self::TipLight,
+        Self::CrestHue,
+        Self::CrestChroma,
+        Self::CrestLight,
+        Self::IrisHue,
+        Self::IrisChroma,
+        Self::IrisLight,
+        Self::RimHue,
+        Self::RimChroma,
+        Self::RimLight,
+        Self::MouthHue,
+        Self::MouthChroma,
+        Self::MouthLight,
+        Self::ClawLight,
+        Self::BackReach,
+        Self::BellyReach,
+        Self::Softness,
+        Self::Mottle,
+        Self::Points,
+        Self::Fade,
+        Self::FaceAccent,
+        Self::FaceMask,
+        Self::ThroatAccent,
+        Self::Bars,
+        Self::BarCount,
+        Self::BarWidth,
+        Self::Spots,
+        Self::SpotSize,
+        Self::Rings,
+        Self::Net,
+        Self::Stripes,
+        Self::Speckles,
+        Self::PatternReach,
+        Self::WingArm,
+        Self::WingHem,
+        Self::WingBars,
+        Self::WingSpots,
+        Self::WingEye,
+        Self::WingVeins,
+        Self::HornTipReach,
+        Self::HornRings,
+        Self::Pupil,
+        Self::Gloss,
+        Self::Contrast,
+        Self::Sheen,
+        Self::SheenHue,
+        Self::Layout,
+        Self::NeckHeld,
+        Self::NeckArch,
+        Self::HeadHeld,
+        Self::TailHeld,
+        Self::TailCurl,
+        Self::LegLength,
+        Self::ForeLegs,
+        Self::NeckTaper,
+        Self::NeckDepth,
+        Self::Hood,
+        Self::Nape,
+        Self::Gullet,
+        Self::BackArch,
+        Self::Belly,
+        Self::Hips,
+        Self::Gaunt,
+        Self::TailTaper,
+        Self::TailBulge,
+        Self::TailDepth,
+        Self::Haunches,
+        Self::Shanks,
+        Self::Toes,
+        Self::SkullHeight,
+        Self::NoseWidth,
+        Self::SnoutNotch,
+        Self::Underbite,
+        Self::Profile,
+        Self::Casque,
+        Self::WingArms,
+        Self::WingRoot,
+        Self::WingHook,
+        Self::WingStreamers,
+        Self::WingSplit,
+        Self::WingBillow,
+        Self::WingFingers,
+        Self::ArchedWings,
+        Self::FlatWings,
+        Self::LowWings,
+        Self::WingsHigh,
+        Self::WingsOut,
+        Self::WingsOpen,
+        Self::Collar,
+        Self::Whiskers,
+        Self::NeckSpikes,
+        Self::TailSpikes,
+        Self::WingSpikes,
+        Self::TailSickle,
+    ];
 }
 
 /// How the picture and the flight of a dragon belong together. The camera and the simulation have to agree on this.
@@ -205,8 +620,8 @@ pub struct Biting {
     /// adult's is 0.42 s, and small ones are quicker. With more of it, bites arrive later, so others are more often
     /// somewhere else by then.
     pub lunges: f32,
-    /// A press counts from this long before the jaws are ready. With more of it, pressing the key too early counts more
-    /// often.
+    /// A press counts from this long before the jaws or the claws are ready. With more of it, pressing the key too
+    /// early counts more often.
     pub presses_early: f32,
 }
 
@@ -240,6 +655,56 @@ pub struct Carcass {
     /// How long one lies there that lived through its fall, before it runs. With more of it, a sheep that was dropped
     /// lies there for longer.
     pub gets_up_seconds: f32,
+}
+
+/// How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body
+/// moves then is in crates/flight/src/rake.rs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Clawing {
+    /// What a swipe with one paw takes from someone of the same weight, at a soft place that counts once. With more of
+    /// it, swipes hurt more.
+    pub claw_damage: f32,
+    /// How long after a swipe begins the next one can begin. With more of it, dragons use their claws less often.
+    pub claw_again_seconds: f32,
+    /// How much of its strength a swipe costs. With more of it, dragons can swipe less often before they are tired.
+    pub claw_costs: f32,
+    /// The paw goes to whoever is no farther than this beside where the player looks. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, the paw also goes for someone
+    /// who is farther beside where the player looks.
+    pub claw_helps_within: f32,
+    /// Without anyone there, it goes to whoever is no farther than this beside the way that the dragon points. In
+    /// Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it,
+    /// the paw finds someone in front of the dragon more easily, wherever the player looks.
+    pub claw_front_within: f32,
+    /// Whoever is this close to the claws on their way is hurt. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, swipes hit more easily.
+    pub claw_wide: f32,
+    /// How long it draws back its paw before the claws are on their way. Others can see that. In Paces: the dragon's
+    /// own time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it,
+    /// others have more time to get away from a swipe.
+    pub claw_winds: f32,
+    /// How long the claws are on their way. In Paces: the dragon's own time, so the same number fits every age. An
+    /// adult's is 0.42 s, and small ones are quicker. With more of it, swipes arrive later, so others are more often
+    /// somewhere else by then.
+    pub claw_cuts: f32,
+    /// What a rake with both paws takes from someone of the same weight on whose back it hangs. With more of it, raking
+    /// a back hurts more.
+    pub rake_damage: f32,
+    /// How much of its strength it needs for that, and uses up. With more of it, dragons have to rake a back earlier,
+    /// before too little strength is left.
+    pub rake_costs: f32,
+    /// How hard it kicks itself off with that. Whoever only lets go pushes with 0.8. With more of it, dragons get away
+    /// faster after they raked a back.
+    pub rake_leaves: f32,
+    /// How long it rears up on the back of the other one before it rakes that. In Paces: the dragon's own time, so the
+    /// same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, whoever is held
+    /// from behind has more time to throw somebody off before the claws come down.
+    pub rake_winds: f32,
+    /// How long both paws are on their way down that back. In Paces: the dragon's own time, so the same number fits
+    /// every age. An adult's is 0.42 s, and small ones are quicker. With more of it, raking a back takes longer.
+    pub rake_cuts: f32,
 }
 
 /// What it costs to fly into something.
@@ -383,9 +848,33 @@ pub struct Diet {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct Dodging {
-    /// How fast it throws itself aside. In Speeds: the dragon's own speed, so the same number fits every age. An
-    /// adult's is 4.1 m/s. With more of it, dragons throw themselves farther.
+    /// How fast it throws itself about while somebody holds it. In the air and free, it goes much farther. In Speeds:
+    /// the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, whoever is
+    /// held throws itself about harder.
     pub dodge_speed: f32,
+    /// How far a dodge to a side goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
+    /// adult's is 1.7 m. With more of it, dodges go farther to the sides.
+    pub dodge_aside: f32,
+    /// How far a dodge up goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An adult's
+    /// is 1.7 m. With more of it, dodges go farther up.
+    pub dodge_up: f32,
+    /// How far a dodge down goes. In Sizes: lengths of the dragon's trunk, so the same number fits every age. An
+    /// adult's is 1.7 m. With more of it, dodges go farther down, and nearer to the ground.
+    pub dodge_down: f32,
+    /// How far a dodge back goes. What it flew before goes on below that. In Sizes: lengths of the dragon's trunk, so
+    /// the same number fits every age. An adult's is 1.7 m. With more of it, dodges go farther back.
+    pub dodge_back: f32,
+    /// How far a dodge ahead goes. No wing can throw a body ahead as well as aside. In Sizes: lengths of the dragon's
+    /// trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dodges go farther ahead.
+    pub dodge_ahead: f32,
+    /// How long it is on its way there. Most of that way is done in the first half. In Paces: the dragon's own time, so
+    /// the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, dodges are
+    /// slower, and easier to follow.
+    pub dodge_takes: f32,
+    /// How long the body needs to turn over once in a dodge to a side. In Paces: the dragon's own time, so the same
+    /// number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, a dragon that dodges
+    /// turns over more slowly.
+    pub dodge_rolls: f32,
     /// How long until it can do that again. In Paces: the dragon's own time, so the same number fits every age. An
     /// adult's is 0.42 s, and small ones are quicker. With more of it, dragons can dodge less often.
     pub dodge_again: f32,
@@ -483,7 +972,7 @@ pub struct FireBreath {
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
 pub struct FireHarm {
-    /// What each second in the middle of a jet does. With more of it, fire hurts more.
+    /// What each second does while about all of a jet hits the body. With more of it, fire hurts more.
     pub fire_damage: f32,
     /// What each second does while somebody burns after that. With more of it, whoever burns loses more.
     pub burning_damage: f32,
@@ -536,6 +1025,59 @@ pub struct FireSpread {
     pub patch_grows: f32,
     /// Each drop only counts in one of so many ticks. With more of it, drops of fire do less and cost less time.
     pub drop_turns: u32,
+}
+
+/// A ball of fire that grows between the jaws and flies in an arc. Oil and heat follow the laws in
+/// crates/sim/src/oil.rs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Fireball {
+    /// How much oil is in a full one of an adult. How large its flames are, how hot it is how far away and how the air
+    /// brakes it follow from that. With more of it, fireballs are larger, hotter and heavier.
+    pub ball_oil: f32,
+    /// How long it grows until it is full. The small have less to fill, and are quicker. With more of it, a full
+    /// fireball takes longer.
+    pub ball_fills_seconds: f32,
+    /// How much of a full one it has to be to fly. Before that it goes out. With more of it, tapping the key throws
+    /// nothing for longer.
+    pub ball_least: f32,
+    /// How long after one leaves the next one can begin. With more of it, dragons throw fireballs less often.
+    pub ball_again_seconds: f32,
+    /// How much of all its fire a full one takes. With more of it, a fireball leaves less fire for the breath.
+    pub ball_costs: f32,
+    /// How much of all its fire it takes to hold a full one. With more of it, one can wait less long with a full
+    /// fireball between the jaws.
+    pub ball_feeds: f32,
+    /// How fast it leaves the jaws. The speed of the dragon comes on top of that. With more of it, fireballs arrive
+    /// sooner and fly flatter.
+    pub ball_speed: f32,
+    /// How long until it bursts in the air. With more of it, fireballs fly farther.
+    pub ball_lasts_seconds: f32,
+    /// How far it gets into the leaves of a tree. With more of it, fireballs get deeper into the woods.
+    pub ball_leaves: f32,
+    /// What a full one does to whoever it hits. Half of one does half of that. With more of it, fireballs hurt more.
+    pub ball_damage: f32,
+    /// How long the head takes at least to draw back before it throws. In Paces: the dragon's own time, so the same
+    /// number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it, even the smallest
+    /// fireball can be seen coming for longer.
+    pub ball_winds: f32,
+    /// How long the head takes to dart forward. The ball leaves it before the end of that. In Paces: the dragon's own
+    /// time, so the same number fits every age. An adult's is 0.42 s, and small ones are quicker. With more of it,
+    /// fireballs leave later after the key is up.
+    pub ball_throws: f32,
+    /// How long a full one takes to go out. With more of it, a fireball that isn't thrown takes longer to go out.
+    pub ball_fades_seconds: f32,
+    /// How far to the side of where its body points it can throw one. With more of it, dragons can throw fireballs
+    /// farther to the side and behind them.
+    pub ball_aside: f32,
+    /// How much heat does nothing to an adult. Small ones have a thinner skin. With more of it, only those who are
+    /// closer to a burst are hurt.
+    pub heat_stands: f32,
+    /// What each kilojoule on a square metre above that does. With more of it, the heat of a burst hurts more.
+    pub heat_hurts: f32,
+    /// How much heat lights grass. Tests say 130 to 300. With more of it, a burst lights less land.
+    pub heat_kindles: f32,
 }
 
 /// What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it
@@ -795,7 +1337,7 @@ pub struct FlightFeel {
     pub walk_halts: f32,
 }
 
-/// A flock and its pasture.
+/// A flock of sheep or a herd of deer, and its pasture.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -814,6 +1356,90 @@ pub struct Flock {
     pub ewes: u32,
     /// How many lambs the flock has when it is complete. With more of it, there are more lambs.
     pub lambs: u32,
+    /// How many deer the herd has when it is complete. With more of it, there are more deer.
+    pub deer: u32,
+}
+
+/// How a dragon takes hold of another one, from behind or face to face, and how that one gets free.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Grappling {
+    /// How far it is in the air, from its chest to the skin of the other one, when it takes hold. In Sizes: lengths of
+    /// the dragon's trunk, so the same number fits every age. An adult's is 1.7 m. With more of it, dragons grab others
+    /// from farther away in the air.
+    pub grab_reach: f32,
+    /// The same on the ground, where it leaps at the other one. In Sizes: lengths of the dragon's trunk, so the same
+    /// number fits every age. An adult's is 1.7 m. With more of it, dragons grab others from farther away on the
+    /// ground.
+    pub grab_leap: f32,
+    /// How close another one has to be for the key to be for that one. In Sizes: lengths of the dragon's trunk, so the
+    /// same number fits every age. An adult's is 1.7 m. With more of it, the key is for another dragon from farther
+    /// away.
+    pub grab_shows: f32,
+    /// How much of its strength it needs to take hold. With more of it, tired dragons can not grab anybody.
+    pub grab_least: f32,
+    /// How much of its strength it costs to hang on the back of the other one. More, if that one is heavier. With more
+    /// of it, dragons hang on for less long.
+    pub cling_drains: f32,
+    /// How long it waits from one bite from behind to the next. With nothing, they come as fast as jaws move. With more
+    /// of it, dragons bite less often from behind.
+    pub cling_again: f32,
+    /// How much each of those does, compared with another bite. With more of it, bites from behind hurt more.
+    pub cling_harm: f32,
+    /// How much strength it costs the one on its back when somebody throws itself aside. With more of it, throwing
+    /// itself aside helps the one who is held from behind more.
+    pub cling_tears: f32,
+    /// The most speed against the other one that it keeps when it takes hold. The rest goes into both of them. In
+    /// Speeds: the dragon's own speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it,
+    /// dragons slam harder into whoever they grab.
+    pub cling_comes: f32,
+    /// How quickly it gets to its place on the other one. With more of it, dragons get to where they hold on sooner.
+    pub cling_settles: f32,
+    /// How long two that face each other hold on, until they come apart by themselves. With more of it, dragons hold
+    /// each other face to face for longer.
+    pub wrestles_seconds: f32,
+    /// How much of a hold face to face tears when one of them throws itself aside. With more of it, throwing itself
+    /// aside ends a hold face to face sooner.
+    pub wrestle_tears: f32,
+    /// How fast two that face each other whirl around each other in the air. With more of it, two that hold each other
+    /// in the air whirl around each other faster.
+    pub wrestle_whirls: f32,
+    /// How quickly they get to that. With more of it, two that hold each other in the air whirl at full speed sooner.
+    pub wrestle_quickens: f32,
+    /// How far they tip over while they whirl. With more of it, two that hold each other in the air tip over farther.
+    pub wrestle_tips: f32,
+    /// The most that they speed up downwards. With 1, that is as if they had no wings. With more of it, two that hold
+    /// each other in the air fall fast sooner.
+    pub wrestle_falls: f32,
+    /// How fast they fall in the end, if they pull neither up nor down. In Speeds: the dragon's own speed, so the same
+    /// number fits every age. An adult's is 4.1 m/s. With more of it, two that hold each other in the air hit the
+    /// ground sooner and harder.
+    pub wrestle_fall_speed: f32,
+    /// How much slower they fall if both pull up, and how much faster if both pull down. In Speeds: the dragon's own
+    /// speed, so the same number fits every age. An adult's is 4.1 m/s. With more of it, pulling up gives two that hold
+    /// each other more time in the air.
+    pub wrestle_saves: f32,
+    /// How fast they go where both of them pull to in the air. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, two that hold each other in the air get farther to where
+    /// they pull.
+    pub wrestle_drifts_air: f32,
+    /// How fast they go where both of them pull to on the ground. In Speeds: the dragon's own speed, so the same number
+    /// fits every age. An adult's is 4.1 m/s. With more of it, two that wrestle on the ground push each other farther.
+    pub wrestle_drifts_ground: f32,
+    /// How long after a hold until it can take hold again. With more of it, dragons can grab others less often.
+    pub grab_rests_seconds: f32,
+    /// How long nobody can take hold of the one who got free. With more of it, whoever got free is safe for longer.
+    pub grab_spares_seconds: f32,
+    /// How fast it leaves whoever it lets go of. In Speeds: the dragon's own speed, so the same number fits every age.
+    /// An adult's is 4.1 m/s. With more of it, dragons are farther apart after a hold.
+    pub part_speed: f32,
+    /// How fast it still is with one of its own weight on its back. With more of it, a dragon stays faster with another
+    /// one on its back.
+    pub carry_slows: f32,
+    /// How fast it sinks under one of its own weight. In Speeds: the dragon's own speed, so the same number fits every
+    /// age. An adult's is 4.1 m/s. With more of it, a dragon sinks faster with another one on its back.
+    pub carry_sinks: f32,
 }
 
 /// Who gets how much of a hit, and how a dragon recovers.
@@ -907,6 +1533,17 @@ pub struct Hunting {
 pub struct KeyPose {
     /// How the dragon holds itself.
     pub wings: WingPose,
+}
+
+/// The look of a certain dragon. What it doesn't say is usual.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct KnownLook {
+    /// What tools and the code call it.
+    pub look_name: String,
+    /// The traits that it is about.
+    pub sets: Vec<TraitValue>,
 }
 
 /// A dragon at the lookout, and how it holds itself. Only at rest it stands straight with its wings shut.
@@ -1030,6 +1667,9 @@ pub struct OpponentMind {
     pub hangs_often: f32,
     /// How many of the chances to bite that it sees it takes. With more of it, opponents bite more often.
     pub takes_bites: f32,
+    /// How many of the chances to use its claws it takes. It does that mostly while its jaws rest. With more of it,
+    /// opponents use their claws more often.
+    pub takes_swipes: f32,
     /// How many of the bites that it sees coming it dodges. With more of it, opponents are harder to hit.
     pub dodges_bites: f32,
     /// How near someone who winds up has to be for it to see that as a threat. In Sizes: lengths of the dragon's trunk,
@@ -1038,6 +1678,25 @@ pub struct OpponentMind {
     pub threat_within: f32,
     /// How far beside it that one may point. With more of it, opponents also expect bites that aim beside them.
     pub threat_angle: f32,
+    /// How many of the chances to grab the other one from behind it takes. With more of it, opponents hang on backs
+    /// more often.
+    pub grabs_behind: f32,
+    /// How many of the chances to grab the other one from the front it takes. With more of it, opponents wrestle face
+    /// to face more often.
+    pub grabs_front: f32,
+    /// How much of its strength it wants to have for that. With more of it, opponents only grab others while they are
+    /// fresh.
+    pub grabs_with: f32,
+    /// On a back it uses its claws as soon as less strength than this is left. It has to be more than rakeCosts, or it
+    /// only lets go. With more of it, opponents rake a back earlier, and bite it less before that.
+    pub rakes_below: f32,
+    /// With less strength than this it lets go. With more of it, opponents let go of a back earlier.
+    pub drops_below: f32,
+    /// So low above the ground it lets go in a fast fall. In Sizes: lengths of the dragon's trunk, so the same number
+    /// fits every age. An adult's is 1.7 m. With more of it, opponents let go higher above the ground.
+    pub nerve_above: f32,
+    /// How long it waits from one try to get free to the next one. With more of it, opponents need longer to get free.
+    pub jerks_seconds: f32,
     /// With less health than this it wants to live, and flees. With more of it, opponents give up earlier.
     pub flees_below: f32,
     /// This far away from the other one, an opponent that fled is gone for good. With more of it, one can see an
@@ -1099,7 +1758,7 @@ pub struct Scenery {
     pub radius: f32,
 }
 
-/// One kind of sheep. There is one entry for each name, in the order of the names.
+/// One kind of sheep, or deer. There is one entry for each name, in the order of the names.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
@@ -1460,6 +2119,36 @@ pub struct Steering {
     pub sits_fully: f32,
 }
 
+/// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several groups
+/// set the same trait, the last one in the list wins.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct StyleGroup {
+    /// How often a dragon has a mix of two styles instead of one. With more of it, more dragons have something of two
+    /// styles.
+    pub mixes: f32,
+    /// All of them.
+    pub styles: Vec<LookStyle>,
+}
+
+/// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any
+/// mix makes a whole dragon, and each can later depend on genes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct TraitRange {
+    /// The least that any dragon has of it. With more of it, it goes less far down.
+    pub least: f32,
+    /// What the model shows. With more of it, most dragons have more of it.
+    pub usual: f32,
+    /// The most that any dragon has of it. With more of it, it goes farther up.
+    pub most: f32,
+    /// How far chance usually moves it from what the styles of a dragon say, or from what is usual. With more of it,
+    /// dragons with the same styles differ more in it.
+    pub spread: f32,
+}
+
 /// How trout swim, feed and flee. Speeds are for one that is half a metre long, and smaller ones are slower. Distances
 /// to a dragon are those to an adult. Smaller ones may come closer, and faster ones seem nearer.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1598,6 +2287,19 @@ pub struct Bend {
     pub rolled: f32,
 }
 
+/// One way in which a part of a dragon can look. What it doesn't say is usual.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LookStyle {
+    /// How often chance takes it, compared with the other styles of its group. With more of it, more dragons have it.
+    pub often: f32,
+    /// How far chance turns all its hues, together and in either direction, so they still go well with each other. With
+    /// more of it, its colours differ more from dragon to dragon.
+    pub turns: f32,
+    /// The traits that it is about.
+    pub sets: Vec<TraitValue>,
+}
+
 /// Where a paw is, compared with its usual place, for a dragon of the size of the model.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1608,6 +2310,18 @@ pub struct PawPlace {
     pub ahead: f32,
     /// How far above the ground it is. With more of it, the paw is lifted higher.
     pub above_ground: f32,
+}
+
+/// A trait, and between which numbers chance puts it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TraitValue {
+    /// Which trait it sets.
+    pub which: TraitName,
+    /// One end of what chance takes. With more of it, there is more of it.
+    pub from: f32,
+    /// The other end. With more of it, there is more of it.
+    pub to: f32,
 }
 
 /// How a flying dragon holds its wings and its body. Whatever is left out is at rest.
@@ -1643,6 +2357,7 @@ impl Definitions {
         world.insert_resource(self.aiming);
         world.insert_resource(self.biting);
         world.insert_resource(self.carcass);
+        world.insert_resource(self.clawing);
         world.insert_resource(self.crash_harm);
         world.insert_resource(self.crashing);
         world.insert_resource(self.diet);
@@ -1651,11 +2366,14 @@ impl Definitions {
         world.insert_resource(self.fire_breath);
         world.insert_resource(self.fire_harm);
         world.insert_resource(self.fire_spread);
+        world.insert_resource(self.fireball);
         world.insert_resource(self.flight_feel);
         world.insert_resource(crate::Every(self.flocks.clone()));
+        world.insert_resource(self.grappling);
         world.insert_resource(self.healing);
         world.insert_resource(self.hunting);
         world.insert_resource(crate::Every(self.key_poses.clone()));
+        world.insert_resource(crate::Every(self.known_looks.clone()));
         world.insert_resource(crate::Every(self.lookout_dragons.clone()));
         world.insert_resource(self.new_dragon.clone());
         world.insert_resource(self.opponent_mind);
@@ -1667,6 +2385,8 @@ impl Definitions {
         world.insert_resource(crate::Every(self.shoals.clone()));
         world.insert_resource(self.stamina);
         world.insert_resource(self.steering);
+        world.insert_resource(crate::Every(self.style_groups.clone()));
+        world.insert_resource(crate::Every(self.traits.clone()));
         world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
         world.insert_resource(self.wingbeat.clone());

@@ -7,14 +7,14 @@
 
 dragon:DragonEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
-    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter ) ;
+    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:Appearance dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter dragon:Grip ) ;
     dragon:mayHave ( dragon:Pilot dragon:Rival ) ;
     rdfs:comment "One dragon." .
 
 dragon:SheepEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
     dragon:has ( dragon:Id dragon:SheepIs dragon:Stand dragon:Mood dragon:Route dragon:Luck dragon:Handling dragon:Toasted ) ;
-    rdfs:comment "One sheep, alive or dead." .
+    rdfs:comment "One sheep or deer, alive or dead." .
 
 dragon:TroutEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
@@ -64,6 +64,12 @@ dragon:MaybePoint a dragon:RustType ; dragon:rustPath "Option<dragon_core::glam:
 dragon:MaybeBlow a dragon:RustType ; dragon:rustPath "Option<protocol::combat::Blow>" ;
     dragon:because "It is a part of the messages." ;
     rdfs:comment "A bite that somebody took, or nothing." .
+dragon:BallList a dragon:RustType ; dragon:rustPath "Vec<crate::fireball::Ball>" ;
+    dragon:because "How a ball flies and what is in its way is one calculation, and clients make the same one without an ECS to show where it would go." ;
+    rdfs:comment "Balls of fire that fly." .
+dragon:BlastList a dragon:RustType ; dragon:rustPath "Vec<crate::fireball::Blast>" ;
+    dragon:because "It is what a ball becomes, in the same calculation." ;
+    rdfs:comment "Balls of fire that burst." .
 dragon:FightWish a dragon:RustType ; dragon:rustPath "flight::Intent" ;
     dragon:because "Flight has to know it without an ECS." ;
     rdfs:comment "What a body should do in a fight in this tick." .
@@ -73,6 +79,10 @@ dragon:DrinkMotion a dragon:RustType ; dragon:rustPath "flight::Drink" ;
 dragon:TroutDoing a dragon:RustType ; dragon:rustPath "protocol::trout::Doing" ;
     dragon:because "It is a part of the messages." ;
     rdfs:comment "What a trout does: swim about, stay, feed, jump, flee or hide." .
+
+dragon:LookOfADragon a dragon:RustType ; dragon:rustPath "looks::Look" ; dragon:bytesFollow dragon:TraitName ;
+    dragon:because "It is a part of the messages, and whoever draws a dragon has to know it without an ECS." ;
+    rdfs:comment "A step from 0 to 255 for each trait, in the order of TraitName." .
 
 # ---- Components ----
 
@@ -85,8 +95,16 @@ dragon:Pilot a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten
     rdfs:comment "The player who controls a dragon." .
 dragon:Body a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::body::Body" ;
     dragon:because "All joints of a body are solved together, and the trainer moves the same bodies without an ECS." ;
-    dragon:writersBecause "Bites make it flinch, others push it out of their way, and a catch changes what its paws and jaws do, all after it has moved." ;
+    dragon:writersBecause "Whoever holds it takes it along, bites, fireballs and fire make it flinch, others push it out of their way, and a catch changes what its paws and jaws do, all besides its own way to move." ;
     rdfs:comment "The body of a dragon: its joints, speed, strength and what its limbs do." .
+dragon:Appearance a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:fields ( dragon:ownLook ) ;
+    dragon:usedBesides "A new dragon gets it from chance, and snapshots tell clients how to draw it. No system asks for it, because a look is only a look." ;
+    rdfs:comment "How one dragon looks. It stays the same however old the dragon gets." .
+dragon:ownLook a owl:ObjectProperty ;
+    rdfs:domain dragon:Appearance ; rdfs:range dragon:LookOfADragon ;
+    dragon:rustName "look" ;
+    rdfs:comment "All traits of it." .
 dragon:BreathReserve a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:fields ( dragon:fuel dragon:ranDry dragon:flame dragon:bends ) ;
     rdfs:comment "What a dragon has left to breathe, and how it breathes now." .
@@ -109,7 +127,7 @@ dragon:Jet a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "
 dragon:Hunt a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:prey dragon:goes dragon:pressed dragon:still dragon:drops dragon:look dragon:kept dragon:eats dragon:spent dragon:aim dragon:sees dragon:away ) ;
-    dragon:writersBecause "One system chooses the prey, one says that the key is for the water now, and another one catches and eats it." ;
+    dragon:writersBecause "One system chooses the prey, others say that the key is for another dragon or for the water now, and one catches and eats it." ;
     rdfs:comment "What a dragon has in mind with sheep, and what the key for that does." .
 dragon:prey a owl:ObjectProperty ;
     rdfs:domain dragon:Hunt ; rdfs:range dragon:MaybeEntity ;
@@ -287,8 +305,8 @@ dragon:looksAgain a owl:DatatypeProperty ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "it takes longer to notice water" ;
     rdfs:comment "How long until it looks for a place at the water again." .
 dragon:Fighter a owl:Class ; rdfs:subClassOf dragon:Component ;
-    dragon:writersBecause "Minds press its keys, one system aims, and bites, crashes and fire hurt it." ;
-    dragon:fields ( dragon:bite dragon:tapped dragon:dodge dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
+    dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, claws, crashes, fireballs and fire hurt it." ;
+    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
     rdfs:comment "How a dragon is doing in a fight, and what it wants there." .
 dragon:bite a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
@@ -296,9 +314,21 @@ dragon:bite a owl:DatatypeProperty ;
 dragon:tapped a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
     rdfs:comment "Whether the key went down since the last tick. A press shorter than a tick counts too." .
+dragon:swipe a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether it wants to use its claws, again and again." .
+dragon:swiped a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether the key for that went down since the last tick." .
 dragon:dodge a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybeWay ;
     rdfs:comment "Where it wants to throw itself." .
+dragon:charges a owl:DatatypeProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether a ball of fire should grow between its jaws." .
+dragon:throwsAt a owl:ObjectProperty ;
+    rdfs:domain dragon:Fighter ; rdfs:range dragon:MaybePoint ;
+    rdfs:comment "The place that its ball of fire is for." .
 dragon:life a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
     dragon:unit dragon:Share ; dragon:moreMeans "it can take more hits" ;
@@ -331,6 +361,10 @@ dragon:blow a owl:ObjectProperty ;
 dragon:fightWish a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:FightWish ; dragon:rustName "intent" ; dragon:transient true ;
     rdfs:comment "What its body needs to know about all this." .
+dragon:Grip a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::grapple::Grip" ;
+    dragon:because "Two dragons that hold each other move as one, and flight works out what is between them without an ECS." ;
+    dragon:writersBecause "One system takes hold and lets go before anybody moves, and another one moves the two after all others and may tear them apart." ;
+    rdfs:comment "Whom a dragon holds, who holds it, and how long until it can grab again." .
 dragon:Rival a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::minds::Rival" ;
     dragon:because "It is all that a mind remembers, and nobody but that mind looks inside." ;
     rdfs:comment "The mind of a dragon that flies without a player." .
@@ -440,10 +474,20 @@ dragon:hour a owl:DatatypeProperty ;
 dragon:NextId a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;
     dragon:fields ( dragon:next ) ;
+    dragon:writersBecause "Whatever is new gets an id from it: a ball of fire, or a sheep." ;
     rdfs:comment "The id of the next entity. None is ever used twice." .
 dragon:next a owl:ObjectProperty ;
     rdfs:domain dragon:NextId ; rdfs:range dragon:Whole64 ;
     rdfs:comment "The next number that nobody has yet." .
+dragon:WorldSeed a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:beginsWith ) ;
+    dragon:usedBesides "Whoever starts a world sets it, and each new dragon gets its look from it and from its id." ;
+    rdfs:comment "What chance starts from in this world, so that another world has other dragons." .
+dragon:beginsWith a owl:ObjectProperty ;
+    rdfs:domain dragon:WorldSeed ; rdfs:range dragon:Whole64 ;
+    rdfs:comment "Any number. The same one always gives the same dragons." .
 dragon:Orders a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:sent ) ;
@@ -469,6 +513,17 @@ dragon:later a owl:ObjectProperty ;
 dragon:warm a owl:ObjectProperty ;
     rdfs:domain dragon:Burning ; rdfs:range dragon:SecondsByTree ;
     rdfs:comment "Trees that are in the fire but do not burn yet, and for how many seconds." .
+dragon:Fireballs a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:balls dragon:blasts ) ;
+    rdfs:comment "All balls of fire in the air, and what became of those that burst." .
+dragon:balls a owl:ObjectProperty ;
+    rdfs:domain dragon:Fireballs ; rdfs:range dragon:BallList ;
+    rdfs:comment "Those that fly." .
+dragon:blasts a owl:ObjectProperty ;
+    rdfs:domain dragon:Fireballs ; rdfs:range dragon:BlastList ;
+    rdfs:comment "Those that burst in this tick. Snapshots pass them on, and they burn land and sheep." .
 dragon:Land a owl:Class ; rdfs:subClassOf dragon:WorldState ; dragon:handWritten "crate::Land" ;
     dragon:because "The island is far too large for data that people write. Tools make its files." ;
     rdfs:comment "The island and its trees. Nothing changes them, and many simulations can share them." .

@@ -1,5 +1,6 @@
-# Build output. It normally goes to the folder in .cargo/config.toml.
+# Build output, and the setting that puts it somewhere else on this PC.
 /target/
+/.cargo/local.toml
 
 # What Python keeps for itself.
 /ontology/.venv/
@@ -19,7 +20,7 @@ __pycache__/
 /trailers/
 
 # Large assets. Git keeps every old version of a file forever, so these come as packs: `tools fetch` gets them, and
-# crates/tools/src/packs.rs has the same list.
+# crates/packs/src/lib.rs has the same list.
 /assets/.packs/
 /assets/island/
 /assets/models/
@@ -31,9 +32,15 @@ __pycache__/
 /art/dragon/DragonBaby.glb
 /art/dragon/DragonFemale.glb
 /art/dragon/DragonGrowth.glb
+/art/dragon/DragonLooks.bin
 /art/dragon/textures/
 /art/dragon/renders/*
 !/art/dragon/renders/dragon_family.png
+/art/deer/hookhorn_deer_lod0.glb
+/art/deer/hookhorn_deer_lod1.glb
+/art/deer/hookhorn_deer_lod2.glb
+/art/deer/hookhorn_deer_lod3.glb
+/art/deer/hookhorn_deer_source.blend
 /art/sheep/Sheep.blend
 /art/sheep/Sheep.glb
 /art/sheep/SheepLamb.glb

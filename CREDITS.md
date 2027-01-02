@@ -19,6 +19,7 @@ Everything in this repository, code, art and sound, is under the [MIT licence](L
 | Dragon: models, skeleton, textures | Scripts in `art/dragon/build` | [Dragon model](art/dragon/README.md) |
 | Sheep: models, skeleton, textures | Scripts in `art/sheep/build` | [Sheep model](art/sheep/README.md) |
 | Trout: model, skeleton, textures | Made for this project by a contributor with AI tools: a concept picture from ChatGPT, mesh and first skeleton from Meshy (paid plan), made lighter with ChatGPT and Blender. Not made by scripts like the other models | [Trout model](art/trout/README.md) |
+| Deer: model, skeleton, textures | Made for this project by a contributor with AI tools: the idea with ChatGPT, mesh, textures and skeleton from Meshy (paid plan), simpler levels with ChatGPT and Blender. Not made by scripts like the other models | [Deer model](art/deer/README.md) |
 | Symbols on the screen | Outlines from a script, `art/symbols/make.py` | `python art/symbols/make.py` |
 | Island: land, water, places of trees and rocks | Code in `crates/tools/src/island` | `tools island` |
 | Cliffs, boulders, rubble | Code in `crates/tools/src/rocks.rs` | `tools rocks` |
@@ -40,7 +41,7 @@ Text on the screen uses **Rubik**, copyright 2015 The Rubik Project Authors ([so
 
 The game uses Rust libraries by others, which Cargo downloads. They aren't part of this repository and keep their own licences: MIT, Apache 2.0, Zlib, BSD, ISC and similar ones that fit with MIT. `Cargo.lock` lists them all. The build of the ontology uses Python libraries, which uv downloads and `ontology/uv.lock` lists. They aren't in the game.
 
-Whoever gives out a finished build has to include their licence texts.
+Whoever gives out a finished build has to include their licence texts. `download/make.sh` collects them for [the download](CONTRIBUTING.md#the-download-for-players), and stops at a licence that isn't in `download/about.toml`.
 
 ## Adding something
 

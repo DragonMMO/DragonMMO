@@ -11,7 +11,7 @@ With real air and real muscle, our model stops working at about 360 kg, and even
 | Simple flight, on key poses | Lift, drag and strength decide where a flyer can go, and nothing this heavy can hover | It goes where the player wants at [set speeds](#flight-on-key-poses), and stands in the air without getting tired, though it sinks slowly there. Its path bends with up to 3.4 times its weight, and 6.5 times in a fast dive |
 | Still air | Wind, gusts and rising air carry whatever flies | No air moves a dragon. The wind is only there to see |
 | Breath weapon | Bombardier beetles mix two chemicals into a boiling spray | The same idea with far more energy: the two liquids burn as soon as they meet. A stored reserve lasts for 7 seconds and refills in 25. It [sets land on fire](3-rendering.md#burning-land) |
-| Snap | A wing pushes over its whole stroke | One hard beat throws an adult aside with 10 m/s in a quarter of a second. It costs a twentieth of its strength, and the next one takes over a second. For the first third of a second no jaws catch it |
+| Snap | A wing pushes over its whole stroke | One hard beat throws an adult 9 m aside in 0.6 s. On the way it closes its wings and rolls over once around its own length, and then they open and catch it. It costs a twentieth of its strength, and the next one takes over a second. For the first third of a second no jaws catch it |
 | Tough bodies | Nothing this heavy survives hitting the ground at 80 m/s | It tumbles, gets up after a second or two, and keeps at least 10 of its 100 health |
 | Quick meals | A large reptile lives for weeks on one big meal, and a roast takes hours | A full belly lasts an adult for 35 minutes, and one good breath toasts a sheep |
 
@@ -130,6 +130,8 @@ Dust, clods, chips of stone, leaves or water fly up, the camera is thrown, and h
 
 **Age also shows in the shape.** The young have a large head, short horns, neck and tail, and brighter colours. The game blends the hatchling and the adult of `art/dragon` by weight, so that a juvenile and a subadult look as they were made (`young` in `crates/flight/src/anatomy.rs`). Hips, spine, legs and wings are alike at every age, and the bodies that the simulation moves always have the shape of an adult.
 
+**No two dragons look the same.** [Looks](11-looks.md) says in what they differ, and why that changes nothing about how they fly.
+
 ## The air
 
 **The air stands still for dragons.** It has no thermals, no lift at cliffs and no gusts, so a dragon goes where the player steers it and nowhere else. Height comes from beating wings, from speed, or from starting high.
@@ -151,11 +153,13 @@ There is a wind to look at: clouds drift, waves run, and grass and trees bend wi
 
 ### Hunger
 
-A belly holds 4.5% of the dragon's own weight. That is three sheep for an adult, and less than half of one for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
+A belly holds 4.5% of the dragon's own weight. That is three sheep or two deer for an adult, and less than half a sheep for a hatchling. It lasts an adult for 35 minutes at rest, and a third of that at full strength. Nobody starves. Below a quarter, strength comes back more slowly, down to 30% of the usual pace.
 
 **Toasted meat is worth 1.5 times as much as raw meat,** and burnt meat half. That is why it pays to use fire, and to stop in time.
 
 **The player flies and the dragon grabs.** While the player holds the key in the air, the claws hang open and the flight stays entirely theirs. Whoever flies low over a sheep gets it: a paw reaches for it, and the body dips by at most one and a half sizes (2.5 m for an adult) and comes back up. On foot the dragon walks to the sheep they look at and strikes with its jaws. The code is `grasp.rs` in `flight`, and the numbers are in `hunt.jsonld` and `needs.jsonld` in `ontology/data/dragon`.
+
+**It eats like a crocodile or a monitor lizard.** They can't chew, so they throw the head forward. For each bite the jaws open wide, the head pushes ahead over the prey, the jaws snap shut and the head jerks back. What it eats only moves while the jaws are open. That takes two to five bites, more for a small dragon. Two more throws take the prey down head first, and a lump slides down the throat. `limp.rs` in `crates/rig/src` lays the prey on the lower jaw and squashes it only where both jaws touch it.
 
 Ideas for later: body heat, genetics and inheritance, disease, a full food web.
 

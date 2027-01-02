@@ -1,4 +1,4 @@
-//! Sheep live in flocks. They graze, stay together, look up at dragons, and run from those that come too
+//! Sheep live in flocks, and deer in smaller ones just like them. They graze, stay together, look up at dragons, and run from those that come too
 //! close. This is where they can go and how they appear. What they do is in the systems `think` and `walk`, and what
 //! happens to one that a dragon catches is in [`crate::carcass`].
 
@@ -172,14 +172,15 @@ pub(crate) fn settle(world: &mut World) {
     let (land, flocks) = (world.resource::<Land>().clone(), world.resource::<Every<Flock>>().clone());
     let life = *world.resource::<SheepLife>();
     for (number, flock) in (0..).zip(&flocks.0) {
-        let count = flock.rams + flock.ewes + flock.lambs;
+        let count = flock.rams + flock.ewes + flock.lambs + flock.deer;
         let wide = (f64::from(count).sqrt() * 4.5).min(flock.roam_metres); // fixed: metres, so that small flocks begin close together
         let mut taken: Vec<DVec2> = Vec::new();
         for i in 0..count {
             let kind = match i {
                 i if i < flock.ewes => Kind::Ewe,
                 i if i < flock.ewes + flock.rams => Kind::Ram,
-                _ => Kind::Lamb,
+                i if i < flock.ewes + flock.rams + flock.lambs => Kind::Lamb,
+                _ => Kind::Deer,
             };
             // There may be no room for more.
             let Some(sheep) = appear(&land, &life, (flock, number), kind, wide, &taken, (number * 1000 + i) as i32) else { continue };

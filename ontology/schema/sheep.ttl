@@ -5,25 +5,25 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Sheep: the flocks, how they live, and what fire and dragons do to them.
+# Sheep and deer: their flocks, how they live, and what fire and dragons do to them. Deer live just like sheep, so they are one of their kinds.
 
 dragon:SheepKindName a rdfs:Datatype ;
-    owl:oneOf ( "Ram" "Ewe" "Lamb" ) ;
-    rdfs:comment "The kinds of sheep. Saves and messages know them by their place in this list." .
+    owl:oneOf ( "Ram" "Ewe" "Lamb" "Deer" ) ;
+    rdfs:comment "The kinds of sheep, and deer, which live like them. Saves and messages know them by their place in this list." .
 
 dragon:SheepKind a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "SheepKind" ;
     dragon:oneForEach dragon:SheepKindName ;
     dragon:fields ( dragon:kind dragon:sheepMass dragon:walksFaster dragon:runsFaster ) ;
-    rdfs:comment "One kind of sheep. There is one entry for each name, in the order of the names." .
+    rdfs:comment "One kind of sheep, or deer. There is one entry for each name, in the order of the names." .
 
 dragon:Flock a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Flock" ;
     dragon:needsRestart "How many sheep there are only counts when a world begins." ;
-    dragon:fields ( dragon:pastureEast dragon:pastureSouth dragon:roamMetres dragon:rams dragon:ewes dragon:lambs ) ;
-    rdfs:comment "A flock and its pasture." .
+    dragon:fields ( dragon:pastureEast dragon:pastureSouth dragon:roamMetres dragon:rams dragon:ewes dragon:lambs dragon:deer ) ;
+    rdfs:comment "A flock of sheep or a herd of deer, and its pasture." .
 
 dragon:SheepLife a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -108,6 +108,13 @@ dragon:lambs a owl:DatatypeProperty ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "there are more lambs" ;
     rdfs:comment "How many lambs the flock has when it is complete." .
+
+dragon:deer a owl:DatatypeProperty ;
+    rdfs:domain dragon:Flock ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "there are more deer" ;
+    dragon:defaultsTo 0 ;
+    rdfs:comment "How many deer the herd has when it is complete." .
 
 dragon:walkSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:SheepLife ;

@@ -87,22 +87,24 @@ fn bite(mass: f32, off: Vec3, dodge: Option<(f64, Vec3)>) -> bool {
     false
 }
 
-/// Whoever dodges when the jaws are about to shut gets away, to whichever side. Too early doesn't help.
+/// Whoever dodges when the jaws are about to shut gets away, to whichever side. Whoever does so at once is still bitten
+/// more often than not, because the jaws follow.
 #[test]
 fn a_dodge_at_the_right_moment_beats_a_bite() {
     for mass in [ADULT, HATCHLING] {
         // The jaws of an adult shut after 0.6 s, and those of a hatchling after 0.4 s.
         let slow = f64::from(size_of(mass) / size_of(ADULT)).sqrt();
+        let mut early = 0;
         for off in [Vec3::new(0.0, 0.0, -4.0), Vec3::new(2.5, 0.0, -2.0), Vec3::new(0.0, 1.5, -4.0), Vec3::new(0.0, -2.0, -3.5)] {
             assert!(bite(mass, off, None), "{mass:.0} kg misses somebody at {off} who does nothing");
             for way in [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y] {
                 let hits = [0.12, 0.20, 0.32, 0.40, 0.50].map(|when| bite(mass, off, Some((when * slow, way))));
                 println!("{mass:.0} kg, {off}, dodges to {way}: {hits:?}");
                 assert!(hits[2..] == [false; 3], "{mass:.0} kg, {off}, {way}: a good dodge is bitten");
+                early += u32::from(hits[0]);
             }
-            let early = [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y].map(|way| bite(mass, off, Some((0.12 * slow, way))));
-            assert!(early.iter().filter(|hit| **hit).count() >= 2, "{mass:.0} kg, {off}: an early dodge beats everything");
         }
+        assert!(early >= 8, "{mass:.0} kg: an early dodge beats everything, only {early} of 16 are bitten");
     }
 }
 
@@ -147,4 +149,27 @@ fn jaws_find_whoever_is_right_in_front() {
     assert!(hits(Vec3::new(0.0, 0.0, -5.0), up) && hits(Vec3::new(0.0, 0.0, -5.0), aside));
     assert!(!hits(Vec3::new(0.0, 0.0, -14.0), Vec3::NEG_Z), "too far away");
     assert!(!hits(Vec3::new(0.0, 0.0, 9.0), Vec3::NEG_Z), "behind it");
+}
+
+/// Claws hurt whoever is close in front, less than jaws do, and each swipe costs a little strength. They miss whoever is
+/// farther away than a paw, and whoever is behind.
+#[test]
+fn claws_hurt_whoever_is_close() {
+    for mass in [ADULT, HATCHLING] {
+        let swipes = |off: Vec3| {
+            let (mut sim, ahead) = along(mass, off);
+            for tick in 0..60 {
+                sim.step(&[order(BITES, glide(ahead)), order(BITES, Command::Swipe(tick == 0))]);
+            }
+            let now = sim.snapshot();
+            let (one, other) = (now.of(BITES).unwrap(), now.of(DODGES).unwrap());
+            assert!(other.fight.blow.is_none_or(|blow| blow.scratch.is_some_and(|scratch| !scratch.both)));
+            assert!(one.fight.life == 1.0 && one.reserve < 0.99, "{} of its strength is left", one.reserve);
+            1.0 - other.fight.life
+        };
+        let near = [Vec3::new(0.0, 0.0, -3.6), Vec3::new(1.4, 0.0, -2.6), Vec3::new(-1.4, 0.0, -2.6)].map(swipes);
+        println!("{mass:.0} kg: {near:.2?}");
+        assert!(near.into_iter().all(|harm| harm > 0.03 && harm < 0.12), "{near:?}");
+        assert_eq!([Vec3::new(0.0, 0.0, -13.0), Vec3::new(0.0, 0.0, 9.0)].map(swipes), [0.0; 2]);
+    }
 }

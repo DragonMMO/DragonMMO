@@ -14,7 +14,7 @@
 //! pace of the dragon. In these numbers dragons of all sizes are the same, but for their
 //! [`crate::poses::Manner`].
 
-use defs::FlightFeel;
+use defs::{Dodging, FlightFeel};
 use dragon_core::glam::{Mat3, Quat, Vec3, Vec3A};
 use dragon_core::{TICK, lerp, smoothstep};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::alight::{Alight, RUNS};
 use crate::anatomy::{ARM, Anatomy, BODIES, CHEST, GRAVITY, HAND, HEAD, NECK, PELVIS, SPINE, TAIL, WING};
 use crate::crash::{Blow, Touch, bounced};
+use crate::dodge::{Dodge, FRESH};
 use crate::dragon::{Around, CALM, Dragon, Goal, Mode, Moment, STEADY, WILLS, will};
 use crate::helm::rise;
 use crate::pilot::unit;
@@ -34,6 +35,8 @@ const TAU: f32 = std::f32::consts::TAU;
 /// The steepest way down that an opponent looks at, in radians. The steepest that it flies is in the ontology.
 // fixed: what an opponent's eyes look at, and not how anyone flies
 pub(crate) const NADIR: f32 = 1.4;
+/// How fast neck and tail lag behind when it throws itself aside, in units.
+const WHIPS: f32 = 2.2; // fixed: only for the eye
 
 /// How much of the strength for fast dives its wings have at a speed in units.
 fn swift(feel: &FlightFeel, speed: f32) -> f32 {
@@ -218,8 +221,11 @@ pub struct Soar {
     wings: Wings,
     /// What the land beside it leaves to its wings.
     room: Room,
-    /// How much the wings throw it to its right and up, from -1 to 1.
-    throws: [Spring; 2],
+    /// A dodge that it is in, how fast that throws it, which is a part of its velocity and not of its path, and how it
+    /// turns the body against that.
+    dodge: Option<Dodge>,
+    dashes: Vec3,
+    twist: Quat,
 }
 
 /// What moves the body in one tick.
@@ -269,7 +275,9 @@ impl Soar {
             leans_on: Vec3::ZERO,
             wings: Wings::new(dragon),
             room: Room::default(),
-            throws: [Spring::default(); 2],
+            dodge: None,
+            dashes: Vec3::ZERO,
+            twist: Quat::IDENTITY,
         }
     }
 
@@ -289,7 +297,7 @@ impl Soar {
         let (unit, pace) = (unit(anatomy), anatomy.pace);
         let ease = |quick: f32| 1.0 - (-quick * dt / pace).exp();
         let manner = poses.manner(anatomy.growth);
-        let mut core = dragon.velocity - self.heave + Vec3::Y * self.sinks;
+        let mut core = dragon.velocity - self.heave + Vec3::Y * self.sinks - self.dashes;
         let now = core / unit;
         let speed = now.length();
         let mut wish = goal.go / unit;
@@ -451,12 +459,15 @@ impl Soar {
         let before = self.heave;
         // fixed: how far the body bobs with its wings
         let high = high * lerp(0.4, 1.0, smoothstep(4.0, 9.0, dragon.above * anatomy.span / anatomy.size));
-        let high = high * (1.0 - self.leans_on.dot(alight.up).clamp(0.0, 1.0));
+        let high =
+            high * (1.0 - self.leans_on.dot(alight.up).clamp(0.0, 1.0)) * (1.0 - self.dodging(Dodge::holds, &poses.dodging, anatomy));
         self.heave = up * (high * round * when.sin());
         let sank = std::mem::replace(&mut self.sinks, dragon.grasp.sinks(anatomy));
-        dragon.velocity = core + self.heave - Vec3::Y * self.sinks;
+        self.dashes = self.dodge.map_or(Vec3::ZERO, |dodge| dodge.speed(&poses.dodging, anatomy));
+        dragon.velocity = core + self.heave - Vec3::Y * self.sinks + self.dashes;
+        let [tucks, flares] = [Dodge::tucks, Dodge::flares].map(|of| self.dodging(of, &poses.dodging, anatomy));
         // fixed: how its wings show what they carry
-        dragon.load = (pull * (1.0 + 0.9 * self.beating.at * self.strength.at * when.cos())).max(0.0);
+        dragon.load = (pull * (1.0 + 0.9 * self.beating.at * self.strength.at * when.cos())).max(0.0) * (1.0 - 0.8 * tucks) + 1.1 * flares;
 
         // Which poses fit.
         // Wings begin to close when it wants to go down, and close all the way in a steep fall. Whoever is in a
@@ -540,6 +551,35 @@ impl Soar {
         tempo
     }
 
+    /// How much of something a dodge does right now, or nothing if it is in none.
+    fn dodging(&self, of: fn(&Dodge, &Dodging, &Anatomy) -> f32, rules: &Dodging, anatomy: &Anatomy) -> f32 {
+        self.dodge.map_or(0.0, |dodge| of(&dodge, rules, anatomy))
+    }
+
+    /// Goes on with a dodge. The body goes back to the turn that it has without it, until [`Self::show`] turns it again.
+    fn dodges(&mut self, dragon: &mut Dragon, rules: &Dodging, anatomy: &Anatomy, dt: f32) {
+        dragon.turn = (dragon.turn * self.twist.inverse()).normalize();
+        let Some(dodge) = &mut self.dodge else { return };
+        let (left, catches) = dodge.pass(rules, anatomy, dt);
+        if catches {
+            // The wings open for a stroke, and not for the rest of an old one.
+            (self.beats, self.rest, dragon.beat) = (true, 0.0, FRESH * TAU);
+            self.strength.at = self.strength.at.max(1.0);
+        }
+        if !left {
+            self.dodge = None;
+        }
+    }
+
+    /// Turns the body over in a dodge.
+    fn twists(&mut self, dragon: &mut Dragon, rules: &Dodging, anatomy: &Anatomy, dt: f32) {
+        let twist = self.dodge.map_or(Quat::IDENTITY, |dodge| dodge.twist(rules, anatomy));
+        let more = twist * std::mem::replace(&mut self.twist, twist).inverse();
+        let more = if more.w < 0.0 { -more } else { more };
+        dragon.spin += dragon.turn * more.to_scaled_axis() / dt;
+        dragon.turn = (dragon.turn * twist).normalize();
+    }
+
     /// How hard its wings push right now, from 0 to 1. Only the stroke down does.
     fn strokes(&self, dragon: &Dragon) -> f32 {
         let now = (dragon.beat - TAU * STRONGEST).cos().max(0.0);
@@ -548,12 +588,13 @@ impl Soar {
 
     /// The pose of one wing, where `side` is 0 for the right one.
     // fixed: how a wing looks
-    fn wing(&self, side: usize, speed: f32, beat: f32, body: &Key, poses: &Poses, time: f32) -> Key {
+    #[expect(clippy::too_many_arguments)]
+    fn wing(&self, anatomy: &Anatomy, side: usize, speed: f32, beat: f32, body: &Key, poses: &Poses, time: f32) -> Key {
         let right = if side == 0 { 1.0 } else { -1.0 };
         let glide = &poses.glide;
         let free = 1.0 - 0.6 * self.beating.at.clamp(0.0, 1.0);
-        let mut key =
-            body.add(glide, &poses.beating(beat), self.strength.at * self.beating.at * (1.0 - 0.8 * self.dive.at.clamp(0.0, 1.0)));
+        let beats = self.strength.at * self.beating.at * (1.0 - 0.8 * self.dive.at.clamp(0.0, 1.0));
+        let mut key = body.add(glide, &poses.beating(beat), beats * (1.0 - self.dodging(Dodge::holds, &poses.dodging, anatomy)));
         // It steers into a turn with both wings, and then holds the inner one a little closer.
         let (steers, leans) = (self.steers.at * right * free, self.bank.at.sin() * right * free);
         key = key.add(glide, &poses.sinks, steers.max(0.0) + 0.35 * leans.max(0.0));
@@ -568,13 +609,9 @@ impl Soar {
         key.hand += 1.1 * wave(0.71, 0.6);
         key.elbow = (key.elbow + 0.012 * wave(0.47, 3.0)).clamp(0.12 * open, 1.0);
         key.open = key.open.clamp(0.12 * open, 1.0);
-        // A snap: the outer wing comes down hard while the inner one gives way. Up needs both, and down none.
-        let [throws, up] = [self.throws[0].at * right, self.throws[1].at];
-        let (outer, inner) = ((-throws).max(0.0), throws.max(0.0));
-        key.up += 24.0 * inner + 34.0 * (-up).max(0.0) - 46.0 * outer - 40.0 * up.max(0.0);
-        key.pitch += 10.0 * (outer - inner);
-        let shut = 1.0 - 0.55 * inner.max((-up).max(0.0)).min(1.0);
-        (key.elbow, key.open) = (key.elbow * shut, key.open * shut);
+        if let Some(dodge) = &self.dodge {
+            dodge.bend(anatomy, poses, right, &mut key);
+        }
         self.room.fit(side, &mut key);
         key
     }
@@ -596,15 +633,20 @@ impl Soar {
         // The more the wings carry, the higher the nose, and each stroke rocks it a little.
         let rocks = 0.035 * self.beating.at * self.strength.at * (TAU * (beat - 0.34)).cos();
         let nose = (0.06 * (self.pull.at - 1.0)).clamp(-0.10, 0.20) - path.tips + body.nose.to_radians();
-        let nose = self.nose.follow(nose, 2.0 / pace, 1.0, dt) + rocks;
+        let nose = self.nose.follow(nose, 2.0 / pace, 1.0, dt) + rocks + dragon.fight.rake.nose(pace, false);
         let right = path.ahead.cross(path.up).normalize_or(Vec3::X);
         // On its side, that would point the nose into the turn, and it would seem to slide out of it.
         let high = (Vec3::Y - path.ahead * path.ahead.y) * (1.0 - self.hover.at.clamp(0.0, 1.0));
         let tilt = Quat::from_scaled_axis((right - high * (0.75 * right.dot(high))) * nose);
+        // Close to the ground, there is no room for wings that roll.
+        let rolls = dragon.fight.rake.rolls(pace) * smoothstep(0.4, 1.0, dragon.above);
+        let tilt = tilt * Quat::from_axis_angle(path.ahead, rolls);
         let aim = tilt * Quat::from_mat3(&Mat3::from_cols(right, right.cross(path.ahead), -path.ahead));
         let whirl = self.settle.turn(dragon, aim, 1.8, pace, dt);
 
-        let keys = [0, 1].map(|side| self.wing(side, path.speed, beat, &body, poses, dragon.since / pace));
+        // Both wings beat down with a blow of the claws.
+        let body = Key { up: body.up + dragon.fight.rake.flaps(pace), ..body };
+        let keys = [0, 1].map(|side| self.wing(anatomy, side, path.speed, beat, &body, poses, dragon.since / pace));
         self.wings.follow(dragon, &keys, pace, dt);
         let ease = 1.0 - (-5.0 * dt / pace).exp();
         dragon.spread += (1.0 - dragon.spread) * ease;
@@ -640,12 +682,20 @@ impl Soar {
             aim[TAIL + 2 * i] = lerp(aim[TAIL + 2 * i], 0.0, falls);
             aim[TAIL + 2 * i + 1] *= 1.0 - 0.5 * falls;
         }
+        // While it turns over in a dodge, the whole body is one line too, or the neck would swing around it.
+        let tucks = self.dodging(Dodge::tucks, &poses.dodging, anatomy);
         for (i, straight) in [(NECK, -0.44), (NECK + 2, 0.12), (HEAD, 0.74)] {
-            aim[i] = lerp(aim[i], straight, 0.8 * falls);
+            aim[i] = lerp(aim[i], straight, 0.8 * falls.max(tucks));
+        }
+        for i in (NECK + 1..WING[0]).step_by(2) {
+            aim[i] *= 1.0 - 0.8 * tucks;
         }
         aim[HEAD] += 0.25 * self.dive.at.clamp(0.0, 1.0) * (1.0 - falls);
         dragon.grasp.nods(&mut aim);
+        dragon.swings(anatomy, &mut aim);
         let faster = path.faster * (1.0 - 0.9 * self.dive.at.max(falls).clamp(0.0, 1.0));
+        self.twists(dragon, &poses.dodging, anatomy, dt);
+        let places = if self.dodge.is_some() { dragon.places(anatomy) } else { places };
         trail(dragon, anatomy, &places, &aim, faster, whirl, dt);
         dragon.bite(anatomy, dt);
     }
@@ -684,6 +734,17 @@ impl Dragon {
         self.soar.as_ref().map_or(0.0, |soar| -soar.bank.at)
     }
 
+    /// One hard beat of the wings throws it aside. Says no if it doesn't fly like this.
+    // fixed: how hard neck and tail may swing, which is only for the eye
+    pub(crate) fn dodges(&mut self, rules: &Dodging, anatomy: &Anatomy, way: Vec3) -> bool {
+        let high = self.above * anatomy.span / anatomy.size;
+        let Some(soar) = &mut self.soar else { return false };
+        soar.dodge = Some(Dodge::new(rules, anatomy, self.turn, way, high));
+        // Neck and tail are still where they were.
+        self.whips(anatomy, &self.places(anatomy), way * (WHIPS * unit(anatomy)), 4.0);
+        true
+    }
+
     /// Learns how far the treetops are below it, here and where it is soon. Whoever lands comes down between them.
     // fixed: where its eyes look for trees, as in `look_around`. What it does about them is in the ontology
     fn treetops(&mut self, anatomy: &Anatomy, around: &impl Around) {
@@ -712,9 +773,7 @@ impl Dragon {
         let moment = self.look_around(anatomy, around);
         self.treetops(anatomy, around);
         let mut soar = self.soar.take().unwrap_or_else(|| Box::new(Soar::new(self, anatomy)));
-        for (throws, aim) in soar.throws.iter_mut().zip(self.throws(&poses.dodging, anatomy)) {
-            throws.follow(aim, 11.0 / anatomy.pace, 0.8, dt); // fixed: how its wings look in a dodge
-        }
+        soar.dodges(self, &poses.dodging, anatomy, dt);
         let whirl = self.shaken(anatomy, dt);
         soar.settle.jolt(self, whirl, anatomy.pace);
         let low = if goal.land { poses.feel.stands_high } else { poses.feel.wing_room };
@@ -758,6 +817,10 @@ impl Dragon {
             soar.settle.jolt(self, whirl, anatomy.pace);
             // What its wings did before is over.
             soar.push *= 1.0 - self.crash.daze;
+            if let Some(dodge) = &mut soar.dodge {
+                dodge.stops(blow.out.into());
+                soar.dashes = dodge.speed(&poses.dodging, anatomy);
+            }
             soar.leans_on = blow.out.into();
             if !goal.land {
                 self.scrapes(&poses.crashing, blow.out.into(), dt);
