@@ -52,6 +52,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | Quality target | 60 fps at 1080p High on an RTX 4060 class card. Not measured on one yet | [Rendering](3-rendering.md#hardware-targets) |
 | Music | None, only a natural soundscape | [Sound](5-sound.md) |
 | Online shape | 64-128 players on a server, one server process for each world | [Demo](4-demo.md#build-order) |
+| Quests | None in the game yet, and none in the demo. Later they are data, put together from pieces. They can give anything, and don't say themselves where they come from | [Quests](14-quests.md) |
 
 ## Open
 
@@ -64,6 +65,7 @@ To move something, open an issue or change this page in a pull request, and say 
 | What does dying cost, and where do you come back? | Nest, saves |
 | Does burnt land grow back, and how fast? | Needs, sheep |
 | What is there to do for an adult that rules the summit? | The arc |
+| Where do [quests](14-quests.md#where-quests-come-from) come from, and who asks for them? | Quests |
 | Does it matter whether a dragon is male or female? So far it is one trait of its look | Growth, later genetics |
 | Which genes are there, and how do the young inherit them? | Genetics |
 | Must a species be data instead of code? | [Split 6](6-modules.md#where-we-still-collide) |
