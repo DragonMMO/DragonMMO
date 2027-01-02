@@ -941,7 +941,7 @@ dependencies = [
 [[package]]
 name = "ecolor"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "bytemuck",
  "emath",
@@ -951,7 +951,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "accesskit",
  "ahash",
@@ -971,7 +971,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -988,7 +988,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "arboard",
  "block2 0.6.2",
@@ -1016,7 +1016,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "emath"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "bytemuck",
  "serde",
@@ -1048,7 +1048,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.38.0"
-source = "git+https://github.com/hmatt1/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
+source = "git+https://github.com/DragonMMO/egui?rev=919318047be52750242306255afcc20126c56cd9#919318047be52750242306255afcc20126c56cd9"
 dependencies = [
  "ahash",
  "bytemuck",
