@@ -394,7 +394,7 @@ mod tests {
             let some: Vec<_> = there(true).map(on).collect();
             let (signs, top, at, _) = draw(some.clone(), None);
             assert!(signs == usual.0 + some.len() && top < usual.1 && at[1] > top, "{signs} {top}");
-            let last = there(true).last().unwrap().caption.clone().unwrap();
+            let last = there(true).next_back().unwrap().caption.clone().unwrap();
             let (_, higher, _, word) = draw(some, Some([at[0] + 2.0, at[1] + 2.0]));
             assert!(word == last && higher < top, "{word}");
         }

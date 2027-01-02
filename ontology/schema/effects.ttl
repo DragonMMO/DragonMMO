@@ -11,7 +11,7 @@
 dragon:Effect a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Effect" ;
-    dragon:fields ( dragon:lastsSeconds dragon:again dragon:atMost dragon:makes dragon:clears dragon:keepsOff dragon:overTime dragon:changes dragon:stops dragon:onlyWhile dragon:endsWhen dragon:passesFaster dragon:whenFull dragon:atEnd ) ;
+    dragon:fields ( dragon:lastsSeconds dragon:again dragon:atMost dragon:makes dragon:clears dragon:keepsOff dragon:overTime dragon:changes dragon:stops dragon:onlyWhile dragon:endsWhen dragon:passesFaster dragon:whenFull dragon:atEnd dragon:reactions dragon:reactsAgainSeconds ) ;
     rdfs:comment "Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which the build remembers in ontology/effect-numbers.txt." .
 
 dragon:Flow a owl:Class ;
@@ -28,6 +28,11 @@ dragon:Hurry a owl:Class ;
     rdfs:subClassOf dragon:Part ;
     dragon:fields ( dragon:whenever dragon:faster ) ;
     rdfs:comment "When the time of an effect passes faster." .
+
+dragon:Reaction a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:whenDoes dragon:whenSuffers dragon:selfGets dragon:otherGets ) ;
+    rdfs:comment "What an effect does when something happens to the one who has it, such as a bite." .
 
 dragon:Give a owl:Class ;
     rdfs:subClassOf dragon:Part ;
@@ -114,6 +119,31 @@ dragon:whenFull a owl:ObjectProperty ;
 dragon:atEnd a owl:ObjectProperty ;
     rdfs:domain dragon:Effect ; rdfs:range dragon:Effect ; dragon:asNumber true ;
     rdfs:comment "What a dragon gets when the time of this is over." .
+
+dragon:reactions a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Reaction ;
+    rdfs:comment "What it does when something happens. What somebody gets from that begins with the next tick." .
+
+dragon:reactsAgainSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "it reacts more rarely" ;
+    rdfs:comment "How long it rests after a reaction, also if it is given again in the meantime." .
+
+dragon:whenDoes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Reaction ; rdfs:range dragon:DeedName ;
+    rdfs:comment "It reacts when the one who has it does any of these." .
+
+dragon:whenSuffers a owl:DatatypeProperty ;
+    rdfs:domain dragon:Reaction ; rdfs:range dragon:DeedName ;
+    rdfs:comment "It reacts when another dragon does any of these to the one who has it." .
+
+dragon:selfGets a owl:ObjectProperty ;
+    rdfs:domain dragon:Reaction ; rdfs:range dragon:Give ;
+    rdfs:comment "What the one who has it gets then. That is stronger if the effect is." .
+
+dragon:otherGets a owl:ObjectProperty ;
+    rdfs:domain dragon:Reaction ; rdfs:range dragon:Give ;
+    rdfs:comment "What the other dragon gets then. That is stronger if the effect is." .
 
 dragon:effect a owl:ObjectProperty ;
     rdfs:domain dragon:Give ; rdfs:range dragon:Effect ; dragon:asNumber true ;

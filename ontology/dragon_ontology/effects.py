@@ -31,6 +31,15 @@ def reached(after: dict[str, list[str]], begins: list[str]) -> set[str]:
     return found
 
 
+def sets_off(o: Ontology) -> dict[str, list[str]]:
+    """The effects that come after each one or from one of its reactions."""
+    return {
+        name: after
+        + [one["effect"] for reaction in o.entries[name]["reactions"] for one in (*reaction["selfGets"], *reaction["otherGets"])]
+        for name, after in follows(o).items()
+    }
+
+
 def given_by(o: Ontology) -> dict[str, list[str]]:
     """Who gives each effect, apart from other effects."""
     gives: dict[str, list[str]] = {}
@@ -90,7 +99,7 @@ def check_effects_fit_together(o: Ontology) -> list[str]:
 
 def check_effects_are_given_and_seen(o: Ontology) -> list[str]:
     """Something gives each effect, and one can see or hear it."""
-    there = reached(follows(o), list(given_by(o)))
+    there = reached(sets_off(o), list(given_by(o)))
     looks = Counter(look["looksOf"] for look in o.all("EffectLook"))
     problems = []
     for effect in o.all("Effect"):
@@ -104,6 +113,29 @@ def check_effects_are_given_and_seen(o: Ontology) -> list[str]:
             problems.append(f"{o.at(look.name)} shows nothing: it needs shownAs, a symbol, or both")
         if bool(look["symbol"]) != bool(look["caption"]):
             problems.append(f"{o.at(look.name)} needs a caption exactly if it has a symbol")
+    return problems
+
+
+@enforces("Game 19")
+def check_reactions(o: Ontology) -> list[str]:
+    """Effects react only to what somebody does, and then rest."""
+    problems = []
+    deeds = {deed.name.removeprefix("Deed_"): deed for deed in o.all("Deed")}
+    for effect in o.all("Effect"):
+        at = o.at(effect.name)
+        if bool(effect["reactions"]) != (effect["reactsAgainSeconds"] is not None):
+            problems.append(f"{at} must say in reactsAgainSeconds how long it rests, exactly if it has reactions")
+        for one in effect["reactions"]:
+            asked = [deeds[name] for name in (*one["whenDoes"], *one["whenSuffers"])]
+            if not asked or not (one["selfGets"] or one["otherGets"]):
+                problems.append(f"{at} has a reaction that does nothing: it needs a deed, and something that somebody gets")
+            problems += [f"{at} reacts to {deed.name}, which an effect can bring about by itself" for deed in asked if deed["byEffects"]]
+            with_another = [deeds[name] for name in (*one["whenSuffers"], *(one["whenDoes"] if one["otherGets"] else ()))]
+            problems += [
+                f"{at} reacts to {deed.name} with another dragon, and nobody does that to one"
+                for deed in with_another
+                if deed["doneTo"] != "Dragon"
+            ]
     return problems
 
 
@@ -125,4 +157,9 @@ def check_effects_are_asked_for(o: Ontology) -> list[str]:
     return problems
 
 
-CHECKS = [("Effects", [check_effects_end, check_effects_fit_together, check_effects_are_given_and_seen, check_effects_are_asked_for])]
+CHECKS = [
+    (
+        "Effects",
+        [check_effects_end, check_effects_fit_together, check_effects_are_given_and_seen, check_reactions, check_effects_are_asked_for],
+    )
+]

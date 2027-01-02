@@ -162,3 +162,7 @@ dragon:Game18 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 18 ;
     dragon:statement "No system asks for an effect. It asks how many times as much of something there is, whether something is stopped, or what a dragon is." ;
     dragon:why "So a hundred effects and none are the same line of code, and no feature has to know another one." ;
     dragon:enforcedBy "Check" .
+dragon:Game19 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 19 ;
+    dragon:statement "No reaction of an effect causes another reaction, and each one rests afterwards." ;
+    dragon:why "Two dragons with hot scales both burn after a bite, and that is the end of it." ;
+    dragon:enforcedBy "Check" .

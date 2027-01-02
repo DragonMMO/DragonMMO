@@ -32,6 +32,7 @@ use bevy_ecs::prelude::*;
 /// 26. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
 /// 27. swim: Every fish does what the water, its shoal and the dragons make it do.
 /// 28. tell: All that dragons did in this tick goes into one list.
+/// 29. react: What happened in this tick makes effects react, such as scales that burn whoever bites them.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
@@ -66,7 +67,14 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::grab::run,
             )
                 .chain(),
-            (crate::systems::digest::run, crate::systems::restock::run, crate::systems::swim::run, crate::systems::tell::run).chain(),
+            (
+                crate::systems::digest::run,
+                crate::systems::restock::run,
+                crate::systems::swim::run,
+                crate::systems::tell::run,
+                crate::systems::react::run,
+            )
+                .chain(),
         )
             .chain(),
     );

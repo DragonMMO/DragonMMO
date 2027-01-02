@@ -53,6 +53,8 @@ What makes it this game. Change these only on purpose.
    - A check:  (`check_effects_end`)
 18. **No system asks for an effect. It asks how many times as much of something there is, whether something is stopped, or what a dragon is.** *Why:* So a hundred effects and none are the same line of code, and no feature has to know another one.
    - A check:  (`check_effects_are_asked_for`)
+19. **No reaction of an effect causes another reaction, and each one rests afterwards.** *Why:* Two dragons with hot scales both burn after a bite, and that is the end of it.
+   - A check:  (`check_reactions`)
 
 ## The ontology
 

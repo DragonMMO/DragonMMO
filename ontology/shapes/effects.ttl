@@ -21,7 +21,9 @@ dragon:EffectShape a sh:NodeShape ;
     sh:property [ sh:path dragon:endsWhen ; sh:class dragon:When ] ;
     sh:property [ sh:path dragon:passesFaster ; sh:class dragon:Hurry ] ;
     sh:property [ sh:path dragon:whenFull ; sh:class dragon:Effect ] ;
-    sh:property [ sh:path dragon:atEnd ; sh:class dragon:Effect ] .
+    sh:property [ sh:path dragon:atEnd ; sh:class dragon:Effect ] ;
+    sh:property [ sh:path dragon:reactions ; sh:class dragon:Reaction ] ;
+    sh:property [ sh:path dragon:reactsAgainSeconds ; sh:datatype xsd:double ; sh:minInclusive 0.1 ; sh:maxInclusive 3600.0 ; sh:maxCount 1 ] .
 
 dragon:FlowShape a sh:NodeShape ;
     sh:targetClass dragon:Flow ;
@@ -43,6 +45,15 @@ dragon:HurryShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property [ sh:path dragon:whenever ; sh:class dragon:When ; sh:minCount 1 ] ;
     sh:property [ sh:path dragon:faster ; sh:datatype xsd:double ; sh:minInclusive 1.0 ; sh:maxInclusive 100.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+dragon:ReactionShape a sh:NodeShape ;
+    sh:targetClass dragon:Reaction ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:whenDoes ; sh:datatype dragon:DeedName ] ;
+    sh:property [ sh:path dragon:whenSuffers ; sh:datatype dragon:DeedName ] ;
+    sh:property [ sh:path dragon:selfGets ; sh:class dragon:Give ] ;
+    sh:property [ sh:path dragon:otherGets ; sh:class dragon:Give ] .
 
 dragon:GiveShape a sh:NodeShape ;
     sh:targetClass dragon:Give ;

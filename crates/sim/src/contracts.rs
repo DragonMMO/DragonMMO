@@ -325,5 +325,10 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::components::Earlier>()
             .writes::<crate::components::Deeds>()
             .uses::<defs::CrashHarm>(),
+        Contract::of("react", crate::systems::react::run)
+            .reads::<crate::Id>()
+            .reads::<crate::components::Deeds>()
+            .writes::<crate::components::Effects>()
+            .uses::<defs::Every<defs::Effect>>(),
     ]
 }

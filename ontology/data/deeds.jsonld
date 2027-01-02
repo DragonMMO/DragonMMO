@@ -85,7 +85,8 @@
     {
       "@id": "dragon:Deed_Kindles", "@type": "dragon:Deed",
       "summary": "Its fire gets a dragon to burn that didn't before.",
-      "doneTo": "Dragon"
+      "doneTo": "Dragon",
+      "byEffects": true
     },
     {
       "@id": "dragon:Deed_Grabs", "@type": "dragon:Deed",
@@ -95,7 +96,8 @@
     {
       "@id": "dragon:Deed_Beats", "@type": "dragon:Deed",
       "summary": "A dragon gives up. Whoever hurt it last has beaten it, and nobody if it did that to itself.",
-      "doneTo": "Dragon"
+      "doneTo": "Dragon",
+      "byEffects": true
     }
   ]
 }

@@ -48,6 +48,7 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 26 | [restock](crates/sim/src/systems/restock.rs) | Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, WorldSeed; **changes** NextId, Pastures; **numbers of** Wildlife, Temperament, Creature, Region, Habitat; **spawns** AnimalEntity |
 | 27 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Effects, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish |
 | 28 | [tell](crates/sim/src/systems/tell.rs) | All that dragons did in this tick goes into one list. | **reads** Id, Body, Effects, Fighter, Thirst, Grip, Breed, Stand, Mood, Handling, Toasted, Fireballs, Earlier; **changes** Deeds; **numbers of** CrashHarm |
+| 29 | [react](crates/sim/src/systems/react.rs) | What happened in this tick makes effects react, such as scales that burn whoever bites them. | **reads** Id, Deeds; **changes** Effects; **numbers of** Effect |
 
 ## What changes
 
@@ -59,12 +60,12 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | clinch, fly, wrestle, endure, meet, hurl, scorch, grab | notice, scout, live, decide, choose, seek, aim, breathe, spray, burn, roast, think, digest, restock, swim, tell |
 | **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | endure, breathe | live, aim, spray, roast |
 | **Breed** | AnimalEntity | What an animal is. It never changes. | nobody | choose, hurl, roast, think, walk, fall, grab, restock, tell |
-| **Effects** | DragonEntity | What is on a dragon for a while. | wrestle, endure, meet, hurl, scorch, digest | notice, live, aim, fly, breathe, think, swim, tell |
+| **Effects** | DragonEntity | What is on a dragon for a while. | wrestle, endure, meet, hurl, scorch, digest, react | notice, live, aim, fly, breathe, think, swim, tell |
 | **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, endure, meet, hurl, scorch | notice, seek, fly, tell |
 | **Grip** | DragonEntity | Whom a dragon holds, who holds it, and how long until it can grab again. | clinch, wrestle | notice, decide, choose, seek, aim, fly, meet, tell |
 | **Handling** | AnimalEntity | What happens to an animal that does not stand on its own feet. | roast, fall, grab | notice, choose, hurl, think, walk, restock, tell |
 | **Hunt** | DragonEntity | What a dragon has in mind with animals, and what the key for that does. | decide, clinch, choose, seek, wrestle, grab | fly, breathe |
-| **Id** | AnimalEntity, DragonEntity, FishEntity | The number of an entity. Snapshots and saves know it by that. | nobody | notice, decide, clinch, choose, aim, wrestle, meet, spray, hurl, scorch, burn, roast, think, walk, fall, grab, digest, restock, swim, tell |
+| **Id** | AnimalEntity, DragonEntity, FishEntity | The number of an entity. Snapshots and saves know it by that. | nobody | notice, decide, clinch, choose, aim, wrestle, meet, spray, hurl, scorch, burn, roast, think, walk, fall, grab, digest, restock, swim, tell, react |
 | **Intent** | DragonEntity | What a dragon wants from now on, until its player or its own mind says something else. | decide | clinch, choose, seek, aim, fly, wrestle, breathe, grab |
 | **Jet** | DragonEntity | All drops of fire that a dragon has in the air and on the ground. | spray | scorch, burn, roast |
 | **Luck** | AnimalEntity | What is up to luck for an animal, the same in each world that goes the same way. | think | nobody else |
@@ -79,7 +80,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Toasted** | AnimalEntity | What fire did to an animal. | roast | notice, choose, grab, tell |
 | **Burning** | the world | What burns, what has burned, and what will. | burn | roast, think |
 | **Clock** | the world | How long the world has existed. | pass_time | scout, fly, endure, burn, roast, think, walk, restock, swim |
-| **Deeds** | the world | What dragons did in this tick. The only list of that, for whoever wants to know it. It stays until the next tick, for those that run before it is complete. | notice, burn, grab, tell | digest |
+| **Deeds** | the world | What dragons did in this tick. The only list of that, for whoever wants to know it. It stays until the next tick, for those that run before it is complete. | notice, burn, grab, tell | digest, react |
 | **Earlier** | the world | How everybody was when this tick began, to see at its end who did what. Each tick makes it anew, so no save has it. | notice | tell |
 | **Fireballs** | the world | All balls of fire in the air, and what became of those that burst. | hurl | burn, roast, tell |
 | **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | scout, decide, clinch, choose, seek, fly, wrestle, endure, breathe, spray, hurl, burn, roast, think, walk, fall, grab, restock, swim |
@@ -114,7 +115,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **Dodging** | both | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon throws itself aside with one hard beat of its wings. | aim, meet, hurl |
 | **DragonAge** | tools | [data/tools.jsonld](ontology/data/tools.jsonld) | 4 | How heavy a dragon of each age is, where balance is measured. In the game they grow without steps. | the balance runs |
 | **Drinking** | server | [data/dragon/drinking.jsonld](ontology/data/dragon/drinking.jsonld) | 1 | When a dragon goes to the water, and which water it goes to. | seek |
-| **Effect** | both | [data/effects/fire.jsonld](ontology/data/effects/fire.jsonld) | 4 | Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which the build remembers in ontology/effect-numbers.txt. | endure |
+| **Effect** | both | [data/effects/fire.jsonld](ontology/data/effects/fire.jsonld) | 4 | Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which the build remembers in ontology/effect-numbers.txt. | endure, react |
 | **EffectLook** | client | [data/effects/fire.jsonld](ontology/data/effects/fire.jsonld) | 4 | How one sees and hears that an effect is on a dragon. Only what nobody can see on the dragon itself gets a symbol above the hotbar. | the client |
 | **FireBreath** | both | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time. | aim, breathe, spray, roast |
 | **FireHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What fire does to other dragons. | hurl, scorch |
@@ -434,6 +435,7 @@ Side: **server**
 | [notice.rs](crates/sim/src/systems/notice.rs) | src/systems | What dragons and animals do now is remembered, to see at the end of the tick what has become of that. |
 | [obey.rs](crates/sim/src/systems/obey.rs) | src/systems | Follows what the players sent since the last tick. |
 | [pass_time.rs](crates/sim/src/systems/pass_time.rs) | src/systems | A tick passes, and the day goes on. |
+| [react.rs](crates/sim/src/systems/react.rs) | src/systems | What happened in this tick makes effects react, such as scales that burn whoever bites them. |
 | [restock.rs](crates/sim/src/systems/restock.rs) | src/systems | Every now and then another animal joins a herd that lost some, while no dragon is there to see it. In place of a herd that is all gone, another one begins somewhere else in its region. |
 | [roast.rs](crates/sim/src/systems/roast.rs) | src/systems | Fire toasts what it touches, and nobody survives much of it. Balls of it throw animals away. |
 | [scorch.rs](crates/sim/src/systems/scorch.rs) | src/systems | Fire hurts and pushes the dragons that it hits, and they burn for a while. |

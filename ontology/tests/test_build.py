@@ -512,6 +512,12 @@ def another(**fields: object) -> Callable[[Copy], object]:
     return add
 
 
+def reacts(**fields: object) -> Callable[[Copy], object]:
+    """Flames that do something when somebody bites whoever burns."""
+    usual = {"whenSuffers": ["Bites"], "otherGets": [{"effect": "dragon:Effect_Burning", "power": 1.0}]}
+    return burning(reactions=[{key: value for key, value in {**usual, **fields}.items() if value}], reactsAgainSeconds=2.0)
+
+
 EFFECTS = {
     "one that adds up without an end": Case(
         burning(again="AddsUp"), "must say in atMost how much of it there can be, exactly if it adds up", "check_effects_end"
@@ -572,6 +578,35 @@ EFFECTS = {
         "check_effects_are_asked_for",
     ),
     "a limit that is missing": Case(lambda c: c.remove("Limit_Thirst"), "Thirst"),
+    "a look that shows nothing": Case(
+        lambda c: c.set("EffectLook_Burning", shownAs=None),
+        "shows nothing: it needs shownAs, a symbol, or both",
+        "check_effects_are_given_and_seen",
+    ),
+    "a symbol without words": Case(
+        lambda c: c.set("EffectLook_Bleeding", caption=None),
+        "needs a caption exactly if it has a symbol",
+        "check_effects_are_given_and_seen",
+    ),
+    "a reaction to what an effect can do": Case(
+        reacts(whenSuffers=["Bites", "Kindles"]), "reacts to Deed_Kindles, which an effect can bring about by itself", "check_reactions"
+    ),
+    "a reaction without a rest": Case(
+        lambda c: (reacts()(c), c.set("Effect_Burning", reactsAgainSeconds=None)),
+        "must say in reactsAgainSeconds how long it rests",
+        "check_reactions",
+    ),
+    "a rest from nothing": Case(burning(reactsAgainSeconds=2.0), "exactly if it has reactions", "check_reactions"),
+    "a reaction to nothing": Case(reacts(whenSuffers=None), "has a reaction that does nothing", "check_reactions"),
+    "a reaction without a gift": Case(reacts(otherGets=None), "has a reaction that does nothing", "check_reactions"),
+    "a reaction to what nobody suffers": Case(
+        reacts(whenSuffers=["Roars"]), "reacts to Deed_Roars with another dragon, and nobody does that to one", "check_reactions"
+    ),
+    "a gift for an animal": Case(
+        reacts(whenSuffers=None, whenDoes=["Eats"]),
+        "reacts to Deed_Eats with another dragon, and nobody does that to one",
+        "check_reactions",
+    ),
 }
 
 CODE = {

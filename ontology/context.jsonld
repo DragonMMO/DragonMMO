@@ -280,6 +280,9 @@
     "burstCosts": {
       "@type": "xsd:double"
     },
+    "byEffects": {
+      "@type": "xsd:boolean"
+    },
     "callPitch": {
       "@type": "xsd:double"
     },
@@ -1529,6 +1532,9 @@
     "order": {
       "@type": "xsd:integer"
     },
+    "otherGets": {
+      "@type": "@id"
+    },
     "overFoe": {
       "@type": "xsd:double"
     },
@@ -1668,6 +1674,12 @@
       "@type": "xsd:double"
     },
     "reachOnFoot": {
+      "@type": "xsd:double"
+    },
+    "reactions": {
+      "@type": "@id"
+    },
+    "reactsAgainSeconds": {
       "@type": "xsd:double"
     },
     "reactsSeconds": {
@@ -1822,6 +1834,9 @@
     },
     "seesWithin": {
       "@type": "xsd:double"
+    },
+    "selfGets": {
+      "@type": "@id"
     },
     "sent": {
       "@type": "@id"
@@ -2369,8 +2384,14 @@
     "what": {
       "@type": "dragon:Changeable"
     },
+    "whenDoes": {
+      "@type": "dragon:DeedName"
+    },
     "whenFull": {
       "@type": "@id"
+    },
+    "whenSuffers": {
+      "@type": "dragon:DeedName"
     },
     "whenever": {
       "@type": "@id"

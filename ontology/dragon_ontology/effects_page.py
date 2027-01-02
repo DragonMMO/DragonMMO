@@ -78,6 +78,12 @@ def conditions(all_of_them: tuple[Entry, ...], word: str) -> str:
     return both([condition(one) for one in all_of_them], word)
 
 
+def deeds_of(reaction: Entry) -> str:
+    """Such as: it roars, or another one bites it."""
+    does_ = [f"it {words_of(deed)}" for deed in reaction["whenDoes"]]
+    return both(does_ + [f"another one {words_of(deed)} it" for deed in reaction["whenSuffers"]], "or")
+
+
 def does(effect: Entry) -> list[str]:
     """What it does, one line for each thing."""
     out = []
@@ -91,6 +97,10 @@ def does(effect: Entry) -> list[str]:
         out.append(f"{about(100 * change['times'])}% of the usual {changed(change['what'])}")
     if effect["stops"]:
         out.append(f"Stops {both([STOPS.get(act, words_of(act)) for act in effect['stops']])}")
+    for one in effect["reactions"]:
+        gets = [(one["selfGets"], "it gets"), (one["otherGets"], "the other one gets")]
+        said = [f"{who} {both([link(give['effect']) for give in gives])}" for gives, who in gets if gives]
+        out.append(f"After {deeds_of(one)}, {both(said)}. Then it rests for {seconds(effect['reactsAgainSeconds'])}")
     if effect["onlyWhile"]:
         out.append(f"All that only while {conditions(effect['onlyWhile'], 'and')}")
     return out
@@ -130,6 +140,10 @@ def who_gives(o: Ontology, effect: Entry, gives: dict[str, list[str]]) -> list[s
     for other in o.all("Effect"):
         out += [f"{link(other.name)}, when it is full"] if effect.name in other["whenFull"] else []
         out += [f"{link(other.name)}, when it ends"] if effect.name in other["atEnd"] else []
+        reacts = any(
+            one["effect"] == effect.name for reaction in other["reactions"] for one in (*reaction["selfGets"], *reaction["otherGets"])
+        )
+        out += [f"{link(other.name)}, as a reaction"] if reacts else []
     return out
 
 

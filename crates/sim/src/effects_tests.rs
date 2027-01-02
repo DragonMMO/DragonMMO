@@ -4,8 +4,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Act, Again, Change, Changeable, Definitions, Effect, Flow, Hurry, Measure, MeasureName, Motion, NewDragon, Pool, Tag, When};
-use dragon_core::{PlayerId, TICK};
+use ::deeds::Deed;
+use defs::{
+    Act, Again, Change, Changeable, DeedName, Definitions, Effect, Flow, Give, Hurry, Measure, MeasureName, Motion, NewDragon, Pool,
+};
+use defs::{Reaction, Tag, When};
+use dragon_core::glam::DVec3;
+use dragon_core::{EntityId, PlayerId, TICK};
 use flight::Mind;
 use protocol::{Command, Order};
 use world::island::Island;
@@ -56,7 +61,20 @@ fn lasting(seconds: f32) -> Effect {
         passes_faster: Vec::new(),
         when_full: Vec::new(),
         at_end: Vec::new(),
+        reactions: Vec::new(),
+        reacts_again_seconds: None,
     }
+}
+
+/// Whoever does this to somebody with it gets another effect.
+fn hot_scales(deed: DeedName, which: u32) -> Effect {
+    let burns = Reaction {
+        when_does: Vec::new(),
+        when_suffers: vec![deed],
+        self_gets: Vec::new(),
+        other_gets: vec![Give { effect: which, power: 1.0 }],
+    };
+    Effect { reactions: vec![burns], reacts_again_seconds: Some(2.0), ..lasting(60.0) }
 }
 
 fn adds_up(seconds: f32, most: f32) -> Effect {
@@ -235,6 +253,78 @@ fn some_only_work_at_times() {
         trial.with(0, 1.0, 0.1);
         near(trial.on.times(Changeable::Noticed), much);
     }
+}
+
+#[test]
+fn it_reacts_once_and_then_rests() {
+    let (me, other) = (EntityId(1), EntityId(2));
+    let bite = |who, to| [Deed { to: Some(to), ..Deed::new(DeedName::Bites, who, DVec3::ZERO) }];
+    let courage = Reaction {
+        when_does: vec![DeedName::Bites],
+        when_suffers: Vec::new(),
+        self_gets: vec![Give { effect: 2, power: 0.5 }],
+        other_gets: Vec::new(),
+    };
+    let brave = Effect { reactions: vec![courage], reacts_again_seconds: Some(1.0), ..lasting(60.0) };
+    let mut trial = Trial::new([hot_scales(DeedName::Bites, 2), brave, lasting(4.0)]);
+    let react = |trial: &mut Trial, deeds: &[Deed]| trial.on.react(&trial.defs.effects, me, deeds);
+    assert_eq!(react(&mut trial, &bite(other, me)), [], "it reacts without an effect");
+    trial.with(0, 3.0, 0.1);
+    trial.with(1, 1.0, 0.1);
+    assert_eq!(react(&mut trial, &[]), []);
+    // Twice as strong is twice as much. Who else was bitten doesn't matter.
+    assert_eq!(react(&mut trial, &bite(other, EntityId(3))), []);
+    assert_eq!(react(&mut trial, &[bite(other, me), bite(other, me)].concat()), [(other, 2, 3.0)]);
+    // To give it again doesn't make it rest less.
+    for _ in 0..100 {
+        trial.with(0, 3.0, TICK as f32);
+        assert_eq!(react(&mut trial, &bite(other, me)), []);
+    }
+    trial.wait(1.0);
+    assert_eq!(react(&mut trial, &bite(other, me)), [(other, 2, 3.0)]);
+    assert_eq!(trial.there(), [(0, 3.0), (1, 1.0)]);
+    assert_eq!(react(&mut trial, &bite(me, other)), []);
+    trial.wait(0.1);
+    assert_eq!(trial.there(), [(0, 3.0), (1, 1.0), (2, 0.5)]);
+}
+
+#[test]
+fn it_reacts_only_while_it_does_something() {
+    let by_night = vec![When { hour_from: Some(20.0), hour_until: Some(5.0), ..when() }];
+    let mut trial = Trial::new([Effect { only_while: by_night, ..hot_scales(DeedName::Bites, 1) }, lasting(4.0)]);
+    let bite = [Deed { to: Some(EntityId(1)), ..Deed::new(DeedName::Bites, EntityId(2), DVec3::ZERO) }];
+    trial.with(0, 1.0, 0.1);
+    assert_eq!(trial.on.react(&trial.defs.effects, EntityId(1), &bite), []);
+    trial.seen.hour = 23.0;
+    trial.wait(0.1);
+    assert_eq!(trial.on.react(&trial.defs.effects, EntityId(1), &bite), [(EntityId(2), 1, 1.0)]);
+}
+
+/// Each catches fire from the other one's scales, and that is the end of it.
+#[test]
+fn two_dragons_with_hot_scales_dont_go_on_forever() {
+    let burning = Effect { makes: vec![Tag::Burning], over_time: hurts(0.1), ..lasting(4.0) };
+    // The first of them is the number that comes after those of the game.
+    let first = Definitions::read(&assets().join("data")).unwrap().effects.len() as u32;
+    let (mut sim, _) = simulation(&[burning, hot_scales(DeedName::Bites, first)]);
+    sim.step(&[Order { player: PlayerId(1), command: Command::Duel(Some(2000.0)) }]);
+    let (mut bites, mut burned) = (0, 0);
+    for tick in 0..60 * 90 {
+        if tick < 60 * 60 {
+            let mut all = sim.world.query::<&mut Effects>();
+            all.iter_mut(&mut sim.world).for_each(|mut effects| effects.give(first + 1, 1.0));
+        }
+        // The player bites too, at whoever is in front of its jaws.
+        sim.step(&[Order { player: PlayerId(1), command: Command::Bite(tick % 90 < 45) }]);
+        bites += sim.deeds().iter().filter(|deed| deed.deed == DeedName::Bites).count();
+        burned += sim.deeds().iter().filter(|deed| deed.deed == DeedName::Kindles).count();
+        if tick > 60 * 60 {
+            sim.step(&[Order { player: PlayerId(1), command: Command::Duel(None) }]);
+        }
+    }
+    println!("{burned} times on fire from {bites} bites");
+    assert!(bites > 3 && burned > 0 && burned <= bites, "{burned} times on fire from {bites} bites");
+    assert!(sim.snapshot().dragons.iter().all(|dragon| dragon.effects.iter().all(|one| one.which != first)), "somebody still burns");
 }
 
 #[test]

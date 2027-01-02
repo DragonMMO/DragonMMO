@@ -33,7 +33,7 @@ struct Trial {
 impl Trial {
     fn new(share: f32, high: Option<f32>) -> Self {
         let numbers = defs::Definitions::read(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data"))).unwrap();
-        let (biting, poses) = (numbers.biting, Poses::new(&numbers));
+        let (biting, poses) = (numbers.biting.clone(), Poses::new(&numbers));
         let anatomy = Anatomy::new(share * ADULT);
         let dragon = match high {
             Some(high) => Dragon::flying(DVec3::Y * f64::from(high), NORTH * (7.0 * unit(&anatomy)), Quat::IDENTITY),

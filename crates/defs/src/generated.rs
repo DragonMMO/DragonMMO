@@ -112,7 +112,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "32a3375e3bcdadfd";
+pub const FINGERPRINT: &str = "53ca65d2f49fac48";
 
 /// What a dragon can do, and an effect can stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -1175,6 +1175,11 @@ pub struct Effect {
     pub when_full: Vec<u32>,
     /// What a dragon gets when the time of this is over.
     pub at_end: Vec<u32>,
+    /// What it does when something happens. What somebody gets from that begins with the next tick.
+    pub reactions: Vec<Reaction>,
+    /// How long it rests after a reaction, also if it is given again in the meantime. With more of it, it reacts more
+    /// rarely.
+    pub reacts_again_seconds: Option<f32>,
 }
 
 /// The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult.
@@ -2763,6 +2768,20 @@ pub struct PawPlace {
     pub ahead: f32,
     /// How far above the ground it is. With more of it, the paw is lifted higher.
     pub above_ground: f32,
+}
+
+/// What an effect does when something happens to the one who has it, such as a bite.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reaction {
+    /// It reacts when the one who has it does any of these.
+    pub when_does: Vec<DeedName>,
+    /// It reacts when another dragon does any of these to the one who has it.
+    pub when_suffers: Vec<DeedName>,
+    /// What the one who has it gets then. That is stronger if the effect is.
+    pub self_gets: Vec<Give>,
+    /// What the other dragon gets then. That is stronger if the effect is.
+    pub other_gets: Vec<Give>,
 }
 
 /// A creature that lives in a region, and how dense its herds are there.

@@ -9,6 +9,8 @@
 mod abilities;
 #[path = "../../client/src/arrow.rs"]
 mod arrow;
+#[path = "../../client/src/badges.rs"]
+mod badges;
 #[allow(dead_code)]
 #[path = "../../client/src/duel.rs"]
 mod duel;
@@ -82,7 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let keys = keys::Keys::new(&client);
     let rules = abilities::Rules::of(&client, &numbers);
     let mut eye = eye::Eye::new(client.camera_feel, numbers.aiming, 0.0);
-    let (mut duel, mut bar) = (duel::Duel::new(client.hint_times), hotbar::Hotbar::new(&client));
+    let (mut duel, mut bar) = (duel::Duel::new(client.hint_times), hotbar::Hotbar::new(&client, &numbers));
     let mut motions = std::collections::HashMap::new();
     let mut encoder = std::process::Command::new("ffmpeg")
         .args(

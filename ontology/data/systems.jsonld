@@ -251,6 +251,15 @@
       "reads": ["dragon:Id", "dragon:Body", "dragon:Effects", "dragon:Fighter", "dragon:Thirst", "dragon:Grip", "dragon:Breed", "dragon:Stand", "dragon:Mood", "dragon:Handling", "dragon:Toasted", "dragon:Fireballs", "dragon:Earlier"],
       "writes": ["dragon:Deeds"],
       "uses": ["dragon:CrashHarm"]
+    },
+    {
+      "@id": "dragon:System_React", "@type": "dragon:System",
+      "summary": "What happened in this tick makes effects react, such as scales that burn whoever bites them.",
+      "order": 29,
+      "sourceFile": "crates/sim/src/systems/react.rs",
+      "reads": ["dragon:Id", "dragon:Deeds"],
+      "writes": ["dragon:Effects"],
+      "uses": ["dragon:Effect"]
     }
   ]
 }
