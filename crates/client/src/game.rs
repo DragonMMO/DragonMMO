@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use defs::{Definitions, FireBreath, Fireball, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
+use flight::hide::PIECES;
 use flight::strike::Piece;
 use flight::{Anatomy, Mind};
 use glam::{DVec3, Vec3};
@@ -41,6 +42,33 @@ pub const ME: PlayerId = PlayerId(1);
 
 /// How hard a dragon feels it when a ball of fire leaves its jaws, from 0 to 1.
 const KICKS: f32 = 0.10;
+
+/// How far the pieces of a dragon are drawn from where the simulation has them, see [`rig::scorch::apart`]. Many fires ask for
+/// the same dragon, so it is only worked out once.
+struct Apart<'a> {
+    shown: &'a Snapshot,
+    places: HashMap<EntityId, usize>,
+    known: Vec<OnceLock<Option<[Vec3; PIECES]>>>,
+}
+
+impl<'a> Apart<'a> {
+    fn new(shown: &'a Snapshot) -> Self {
+        let places = shown.dragons.iter().enumerate().map(|(place, dragon)| (dragon.id, place)).collect();
+        Self { shown, places, known: vec![OnceLock::new(); shown.dragons.len()] }
+    }
+
+    /// The same for one of them, and that dragon. `drawn` are all dragons of this picture, and those of the simulation come
+    /// first.
+    fn of(&self, game: &Game, drawn: &[render::Animal], id: EntityId) -> Option<(&'a protocol::Dragon, &[Vec3; PIECES])> {
+        let place = *self.places.get(&id)?;
+        let (dragon, own) = (&self.shown.dragons[place], drawn.get(place)?);
+        let apart = self.known[place].get_or_init(|| {
+            let (anatomy, _) = game.shown.get(&id)?;
+            Some(rig::scorch::apart(anatomy, &dragon.pose, &game.rig.limbs(anatomy, own.figure(), &own.bones)))
+        });
+        Some((dragon, apart.as_ref()?))
+    }
+}
 
 pub struct Game {
     /// What only the client knows, and what everything shares.
@@ -435,17 +463,19 @@ impl Game {
 
     /// The dragons to draw. The first number says how much time passed.
     pub fn dragons(&mut self, seconds: f32, shown: &Snapshot) -> Vec<render::Animal> {
-        let mut old = std::mem::take(&mut self.shown);
-        let own = |dragon: &protocol::Dragon| {
-            let known = old.remove(&dragon.id).filter(|own| own.0.mass == dragon.mass);
-            known.unwrap_or_else(|| (Anatomy::new(dragon.mass), Motion::default()))
-        };
-        let mut all: Vec<_> = shown.dragons.iter().map(own).collect();
+        // They stay where they are, because they are large and to move them all takes long.
+        let masses: HashMap<EntityId, f32> = shown.dragons.iter().map(|dragon| (dragon.id, dragon.mass)).collect();
+        self.shown.retain(|id, own| masses.get(id) == Some(&own.0.mass));
+        for dragon in &shown.dragons {
+            self.shown.entry(dragon.id).or_insert_with(|| (Anatomy::new(dragon.mass), Motion::default()));
+        }
+        let mut known: HashMap<EntityId, &mut (Anatomy, Motion)> = self.shown.iter_mut().map(|(id, own)| (*id, own)).collect();
+        let mut all: Vec<_> = shown.dragons.iter().filter_map(|dragon| known.remove(&dragon.id)).collect();
         let (rig, sounds) = (&self.rig, &self.sounds);
         // No dragon needs to know how another one moves.
         let looks: Vec<_> = shown.dragons.iter().zip(&all).map(|(dragon, own)| (dragon.look, own.0.young())).collect();
         let dresses = self.wardrobe.dress(&looks);
-        let bones = |((dragon, dress), own): ((&protocol::Dragon, &Arc<Dress>), &mut (Anatomy, Motion))| {
+        let bones = |((dragon, dress), own): ((&protocol::Dragon, &Arc<Dress>), &mut &mut (Anatomy, Motion))| {
             // The mouth points to where fire goes. While a ball grows in it, it does so long before that one is large.
             let (breath, hurls) = (dragon.breath, dragon.fight.hurls);
             own.1.call(sounds.mouth(dragon.id, shown.time).max(breath.length()).max(hurls.length()));
@@ -467,7 +497,6 @@ impl Game {
                 self.rings.touch(dragon.id.0, at, 0.32 * own.0.size, 0.6 + 0.4 * dragon.pose.gulps[1], shown.time);
             }
         }
-        self.shown = shown.dragons.iter().map(|dragon| dragon.id).zip(all).collect();
         animals
     }
 
@@ -527,36 +556,23 @@ impl Game {
         animals
     }
 
-    /// Puts drops that burn on a dragon where that is drawn.
-    fn settle(&self, drops: &mut [sim::breath::Drop], shown: &Snapshot, drawn: &[render::Animal]) {
-        let mut near: Vec<(EntityId, Option<[Vec3; flight::hide::PIECES]>)> = Vec::new();
-        for drop in drops {
-            let Met::Clings { to, piece, .. } = drop.met else { continue };
-            let known = near.iter().position(|(id, _)| *id == to).unwrap_or_else(|| {
-                let on = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == to);
-                near.push((to, on.and_then(|(on, own)| self.apart(on, own))));
-                near.len() - 1
-            });
-            if let Some(apart) = near[known].1 {
-                drop.at += apart[usize::from(piece)].as_dvec3();
-            }
-        }
-    }
-
-    /// See [`rig::scorch::apart`].
-    fn apart(&self, dragon: &protocol::Dragon, own: &render::Animal) -> Option<[Vec3; flight::hide::PIECES]> {
-        let (anatomy, _) = self.shown.get(&dragon.id)?;
-        Some(rig::scorch::apart(anatomy, &dragon.pose, &self.rig.limbs(anatomy, own.figure(), &own.bones)))
-    }
-
     /// The fires to draw. `drawn` are all dragons of this picture, and those of the simulation come first.
     pub fn fires(&self, shown: &Snapshot, drawn: &[render::Animal]) -> Vec<render::Fire> {
         let before = (TICK * (1.0 - self.clock.blend())) as f32;
+        let apart = Apart::new(shown);
+        // Drops that burn on a dragon belong where that is drawn.
+        let settle = |drop: &mut sim::breath::Drop| {
+            if let Met::Clings { to, piece, .. } = drop.met
+                && let Some((_, apart)) = apart.of(self, drawn, to)
+            {
+                drop.at += apart[usize::from(piece)].as_dvec3();
+            }
+        };
         let fire = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
-            let (anatomy, _) = self.shown.get(&dragon.id)?;
+            let (anatomy, _) = self.shown.get(&dragon.id).filter(|_| !self.jets.of(dragon.id).is_empty())?;
             let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
             let mut drops = self.jets.shown(&self.fire, dragon, before, mouth);
-            self.settle(&mut drops, shown, drawn);
+            drops.iter_mut().for_each(settle);
             (!drops.is_empty()).then(|| render::Fire {
                 id: dragon.id.0,
                 size: anatomy.growth,
@@ -587,10 +603,11 @@ impl Game {
             })
         };
         let bodies = shown.dragons.par_iter().zip(drawn).with_min_len(4).filter_map(burning).collect();
+        let apart = Apart::new(shown);
         let lands = |spot: &rig::scorch::Spot| {
-            let (on, own) = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == spot.on)?;
+            let (on, apart) = apart.of(self, drawn, spot.on)?;
             let by = self.shown.get(&spot.by)?;
-            let (at, way) = spot.on(on, &self.apart(on, own)?);
+            let (at, way) = spot.on(on, apart);
             Some(render::Splash {
                 id: spot.by.0 << 20 | spot.on.0,
                 at: on.pose.position + at.as_dvec3(),
@@ -620,33 +637,37 @@ impl Game {
     /// The balls of fire to draw. Those that grow are between the drawn jaws, and all others leave from there. `drawn` are
     /// all dragons of this picture, and those of the simulation come first.
     pub fn throws(&mut self, shown: &Snapshot, drawn: &[render::Animal]) {
-        let mut all = Vec::new();
-        // Metres from where the simulation has the mouth of a dragon to where it is drawn.
-        let mut lips = |dragon: &protocol::Dragon, own: &render::Animal| {
+        let lips = |dragon: &protocol::Dragon, own: &render::Animal| {
             let (anatomy, _) = self.shown.get(&dragon.id)?;
-            let mouth = own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3();
-            let hurls = dragon.fight.hurls;
-            if hurls != Vec3::ZERO {
-                all.push(render::Ball {
-                    // Each dragon has only one there, and no ball that flies has such a number.
-                    id: (1 << 40) + dragon.id.0,
-                    at: mouth,
-                    velocity: dragon.velocity,
-                    way: hurls,
-                    size: anatomy.growth,
-                    age: 0.0,
-                    grown: Some(hurls.length()),
-                });
-            }
-            Some((Mouth::new(&dragon.pose, anatomy, dragon.velocity).at, mouth))
+            Some((anatomy, own.at + self.rig.lips(anatomy, own.figure(), &own.bones).as_dvec3()))
         };
-        let mouths: Vec<_> = shown.dragons.iter().zip(drawn).map(|(dragon, own)| lips(dragon, own)).collect();
-        for ball in &shown.balls {
-            let by = shown.dragons.iter().position(|dragon| dragon.id == ball.by).and_then(|by| mouths[by]);
-            let off = by.map_or(DVec3::ZERO, |(from, to)| (to - from) * (-ball.at.distance(from) / f64::from(9.0 * ball.size)).exp());
+        let grows = |(dragon, own): (&protocol::Dragon, &render::Animal)| {
+            let hurls = dragon.fight.hurls;
+            let (anatomy, mouth) = if hurls == Vec3::ZERO { None } else { lips(dragon, own) }?;
+            Some(render::Ball {
+                // Each dragon has only one there, and no ball that flies has such a number.
+                id: (1 << 40) + dragon.id.0,
+                at: mouth,
+                velocity: dragon.velocity,
+                way: hurls,
+                size: anatomy.growth,
+                age: 0.0,
+                grown: Some(hurls.length()),
+            })
+        };
+        let flies = |ball: &protocol::Ball| {
             let protocol::Ball { id, at, velocity, size, age, .. } = *ball;
-            all.push(render::Ball { id: id.0, at: at + off, velocity, way: velocity, size, age, grown: None });
-        }
+            // Metres from where the simulation has the mouth of its dragon to where that is drawn.
+            let by = shown.dragons.iter().zip(drawn).find(|(dragon, _)| dragon.id == ball.by);
+            let off = by.and_then(|(dragon, own)| {
+                let (anatomy, mouth) = lips(dragon, own)?;
+                let from = Mouth::new(&dragon.pose, anatomy, dragon.velocity).at;
+                Some((mouth - from) * (-at.distance(from) / f64::from(9.0 * size)).exp())
+            });
+            render::Ball { id: id.0, at: at + off.unwrap_or_default(), velocity, way: velocity, size, age, grown: None }
+        };
+        let growing = shown.dragons.iter().zip(drawn).filter_map(grows);
+        let all = growing.chain(shown.balls.iter().map(flies)).collect();
         self.balls.follow(all, shown.time);
     }
 
