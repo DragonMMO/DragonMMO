@@ -211,7 +211,7 @@ It also looks for code that asks for an effect by its number, or that looks into
 
 ## What was tried
 
-- **Burning does the same as before.** The recorder played 270 games with the old version and with this one, without the new effects. Every move, wound, flame and fire on the land is bit for bit the same. Only the sign that somebody burns differs, in 20 games: the flames of whoever gives up go out at once now, and hurt nobody. Before, they burned on for up to 4 s.
+- **Burning does the same as before.** The recorder played 270 games with the old version and with this one, without the new effects and with the old claws. Every move, wound, flame and fire on the land is bit for bit the same. Only the sign that somebody burns differs, in 20 games: the flames of whoever gives up go out at once now. Before, one saw them for up to 4 s more, but they did no harm.
 - **Fights last as long as before.** In 128 fights at each age, the middle one takes 21 s between hatchlings, 24 s between juveniles, 25 s between subadults and 29 s between adults. Without bleeding and with the old claws it is 21, 24, 26 and 30 s.
 - **Two dragons with hot scales** fought for a minute. Of 11 bites, 4 set somebody on fire, and then it was over.
 - **Everything at once:** for 1,000 seconds of game time, random effects of random strength come ten times a second. Nothing ever leaves its limits, and all of them end.
