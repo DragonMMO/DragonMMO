@@ -113,6 +113,7 @@ To download the assets by hand, save the newest packs `textures`, `models`, `isl
 | [Decisions](docs/7-decisions.md) | What is settled, assumed and open |
 | [Style](docs/8-style.md) | How things look, move and sound, and how to make assets |
 | [Demo](docs/4-demo.md) | What the first demo should be, and the milestones |
+| [Quests](docs/14-quests.md) | A plan for quests of any kind, put together from pieces in data files |
 | [Flight and biology](docs/2-flight-and-biology.md) | The science, the cheats and the numbers |
 | [Looks](docs/11-looks.md) | Why every dragon looks different, and how to add to it |
 | [Rendering](docs/3-rendering.md) | Hardware targets, frame budget and what wgpu allows |
