@@ -42,7 +42,7 @@ impl Painter {
         }
         for (id, changes) in textures.set.drain() {
             for change in &changes {
-                self.egui.update_texture(&gpu.device, &gpu.queue, id, change);
+                self.egui.update_texture(&gpu.device, gpu.queue(), id, change);
             }
         }
         self.done_with.extend(textures.free.drain());
@@ -56,7 +56,7 @@ impl Painter {
         }
         let about = ScreenDescriptor { size_in_pixels: size, pixels_per_point: self.scale };
         // Only shapes with code of their own give commands back, and there are none.
-        self.egui.update_buffers(&gpu.device, &gpu.queue, encoder, &shapes, &about);
+        self.egui.update_buffers(&gpu.device, gpu.queue(), encoder, &shapes, &about);
         let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("overlay"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

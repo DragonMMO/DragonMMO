@@ -1058,6 +1058,8 @@ impl Renderer {
     /// What the next frame shows above everything else.
     #[cfg(feature = "overlay")]
     pub fn overlay(&mut self, overlay: crate::overlay::Overlay) {
+        // The last frame may still be on its way to the card, and it needs the textures as they are.
+        self.gpu.settle();
         self.overlay.take(&self.gpu, overlay);
     }
 
