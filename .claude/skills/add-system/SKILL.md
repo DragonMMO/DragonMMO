@@ -1,6 +1,6 @@
 ---
 name: add-system
-description: Add a gameplay system to the DragonMMO simulation, such as cold water, bleeding, sleep or a new way to move. Use it whenever something new has to happen in each tick, or when state of dragons, sheep, trout or the world has to change in a new way, also if nobody says "system". Not for a number that a system already reads (use add-number), and not for camera, sound or pictures.
+description: Add a gameplay system to the DragonMMO simulation, such as cold water, sleep or a new way to move. Use it whenever something new has to happen in each tick, or when state of dragons, sheep, trout or the world has to change in a new way, also if nobody says "system". Not for a number that a system already reads (use add-number), not for what is on a dragon for a while, such as venom or a wound (an entry in ontology/data/effects, see docs/15-effects.md), and not for camera, sound or pictures.
 ---
 
 # Add a system
