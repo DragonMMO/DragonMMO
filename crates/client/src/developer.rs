@@ -66,7 +66,11 @@ impl Playing {
                 if hidden {
                     self.overlay.point(&self.window);
                 }
-                self.game.sounds.toggle(open);
+                if self.overlay.is_done_for(action) {
+                    self.switch_tools();
+                } else {
+                    self.game.sounds.toggle(open);
+                }
             }
             Action::Transport => {
                 self.game.link.carry = self.game.link.carry.next();
@@ -174,7 +178,7 @@ impl Playing {
                         self.tell(Ok(restart), "Took the new numbers");
                     }
                 }
-                Want::Leave => self.overlay.tune.leave(),
+                Want::Leave => self.overlay.tune.leave(&self.game.numbers, &self.game.defs),
             }
         }
         if let Some(saved) = self.overlay.tune.saving.as_ref().and_then(Saving::done) {
@@ -258,7 +262,7 @@ impl Playing {
     /// changed here too, somebody has to choose.
     fn take_new_numbers(&mut self) {
         // They wait for whoever is typing or dragging a number.
-        if self.overlay.tune.busy.get() || !self.fresh.look() {
+        if self.overlay.tune.busy() || !self.fresh.look() {
             return;
         }
         let read = match self.game.read() {

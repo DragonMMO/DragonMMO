@@ -101,6 +101,8 @@ pub struct Overlay {
     ends: bool,
     /// Whether somebody who types is to stop that, after the letters that are still to come.
     stops: bool,
+    /// Whether only the key of a panel brought all of it, and nobody has clicked on anything since.
+    for_a_key: bool,
     /// Whether the game had the pointer when the overlay came.
     took: bool,
     ctx: Context,
@@ -137,6 +139,7 @@ impl Overlay {
             on: false,
             ends: false,
             stops: false,
+            for_a_key: false,
             took: false,
             ctx: Context::default(),
             pointer: None,
@@ -182,7 +185,7 @@ impl Overlay {
 
     /// Shows everything again that was open. `took` says whether the game has just lost the pointer to it.
     pub fn show(&mut self, took: bool) {
-        (self.on, self.ends, self.took) = (true, false, took);
+        (self.on, self.ends, self.took, self.for_a_key) = (true, false, took, false);
     }
 
     /// Tells egui where the pointer rests, which it doesn't hear while nobody sees the overlay.
@@ -212,8 +215,14 @@ impl Overlay {
         let open = *open;
         if hidden {
             self.show(false);
+            self.for_a_key = true;
         }
         Some(open)
+    }
+
+    /// Whether the same key has nothing left to show that it brought, so that the picture should be as it was before.
+    pub fn is_done_for(&mut self, action: Action) -> bool {
+        self.for_a_key && self.panels.of(action).is_some_and(|open| !*open)
     }
 
     /// Whether there is something to lay out.
@@ -304,6 +313,9 @@ impl Overlay {
             _ => return false,
         };
         let _ = input.on_window_event(window, event);
+        if mine && matches!(event, WindowEvent::MouseInput { .. }) {
+            self.for_a_key = false;
+        }
         if !self.draws() {
             self.forget();
         }
@@ -357,7 +369,7 @@ impl Overlay {
 
     fn lay_out(&mut self, input: egui::RawInput, sees: &Sees) -> egui::FullOutput {
         let ctx = self.ctx.clone();
-        self.tune.busy.set(false);
+        self.tune.begin();
         ctx.run_ui(input, |ui| {
             let bar = egui::Panel::top("bar").show(ui, |ui| self.menus(ui, sees)).response.rect.bottom();
             self.bar = bar * ui.ctx().pixels_per_point();
@@ -671,11 +683,11 @@ mod tests {
             screen.overlay.panels.changes = true;
             (knob("TheDiet", "fullBellyMinutes").set)(&mut screen.game, &mut screen.client, 31.0);
             (0..3).for_each(|_| drop(screen.frame(vec![])));
-            assert!(!screen.overlay.tune.busy.get());
+            assert!(!screen.overlay.tune.busy());
             screen.click("31.0");
             screen.frame(vec![Event::Text("42.".into())]);
             assert!(screen.overlay.ctx.text_edit_focused() && screen.overlay.wants().is_empty(), "nothing counts while one types");
-            assert!(screen.overlay.tune.busy.get(), "and new numbers wait");
+            assert!(screen.overlay.tune.busy(), "and new numbers wait");
             let mut last = vec![Event::Text("5".into())];
             if !together {
                 screen.frame(std::mem::take(&mut last));
@@ -685,7 +697,7 @@ mod tests {
             let wants = screen.overlay.wants();
             let [Want::Set(new)] = &wants[..] else { panic!("{} wants", wants.len()) };
             assert!(new.len() == 1 && new[0].0.field == "fullBellyMinutes" && new[0].1 == 42.5, "{}", new[0].1);
-            assert!(!screen.overlay.tune.busy.get() && !screen.overlay.ctx.text_edit_focused());
+            assert!(!screen.overlay.tune.busy() && !screen.overlay.ctx.text_edit_focused());
         }
     }
 
@@ -708,6 +720,31 @@ mod tests {
         screen.frame(vec![Event::PointerMoved(pos + vec2(90.0, 0.0))]);
         assert!(screen.overlay.wants().is_empty() && !screen.overlay.ctx.input(|input| input.pointer.any_down()));
         assert!(releases(&screen.overlay.ctx, &[]).is_empty(), "there is nothing to let go of any more");
+    }
+
+    /// The list only has what differs from the data, and a drag goes over the old value.
+    #[test]
+    fn a_number_stays_in_the_list_while_one_drags_it() {
+        let belly = knob("TheDiet", "fullBellyMinutes");
+        let mut screen = Screen::new([1600.0, 900.0]);
+        screen.overlay.panels.changes = true;
+        (belly.set)(&mut screen.game, &mut screen.client, 31.0);
+        (0..3).for_each(|_| drop(screen.frame(vec![])));
+        let pos = screen.frame(vec![]).iter().find(|one| one.0 == "31.0").unwrap().1.center();
+        let button = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        screen.frame(vec![Event::PointerMoved(pos)]);
+        screen.frame(vec![button(true)]);
+        screen.frame(vec![Event::PointerMoved(pos + vec2(20.0, 0.0))]);
+        screen.overlay.wants();
+        // It lands on what the data has.
+        (belly.set)(&mut screen.game, &mut screen.client, 35.0);
+        let there = |shown: Vec<(String, Rect)>| shown.iter().any(|one| one.0 == "TheDiet: fullBellyMinutes");
+        (0..3).for_each(|_| assert!(there(screen.frame(vec![])), "the row is gone"));
+        screen.frame(vec![Event::PointerMoved(pos + vec2(80.0, 0.0))]);
+        assert_eq!(screen.overlay.wants().len(), 1, "the drag goes on");
+        screen.frame(vec![button(false)]);
+        screen.frame(vec![]);
+        assert!(!there(screen.frame(vec![])), "nobody holds it any more, and it is as in the data");
     }
 
     /// Also if the press and F8 come in the same picture.
@@ -792,7 +829,15 @@ mod tests {
         let mut overlay = Screen::new([1600.0, 900.0]).overlay;
         overlay.on = false;
         assert_eq!((overlay.toggle(Action::Numbers), overlay.on), (Some(true), true));
+        assert!(!overlay.is_done_for(Action::Numbers));
+        // Other panels were open before, and nobody asked for them.
+        overlay.panels.tune = true;
         assert_eq!(overlay.toggle(Action::Numbers), Some(false));
+        assert!(overlay.is_done_for(Action::Numbers), "the second press gives the whole picture back");
+        overlay.show(false);
+        overlay.toggle(Action::Numbers);
+        assert_eq!(overlay.toggle(Action::Numbers), Some(false));
+        assert!(!overlay.is_done_for(Action::Numbers), "F8 brought the bar, so it stays");
         assert_eq!(overlay.toggle(Action::Later), None);
         overlay.toggle(Action::Numbers);
         overlay.on = false;

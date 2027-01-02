@@ -17,8 +17,18 @@ from dragon_ontology.model import OntologyError, load
 
 
 def changes(copy: Copy, *listed: tuple[str, str, object]) -> Path:
-    path = copy.root / "tuned.json"
-    path.write_text(json.dumps({"changes": [{"entry": e, "field": f, "value": v} for e, f, v in listed]}), encoding="utf-8")
+    """What the panel would write if nobody has changed the data since."""
+    o, path = load(copy.root), copy.root / "tuned.json"
+
+    def now(entry: str, field: str) -> object:
+        try:
+            return knobs.value_at(o.entry(entry), field)
+        except (KeyError, IndexError):
+            return 0.0
+
+    path.write_text(
+        json.dumps({"changes": [{"entry": e, "field": f, "value": v, "was": now(e, f)} for e, f, v in listed]}), encoding="utf-8"
+    )
     return path
 
 
@@ -88,6 +98,16 @@ def test_numbers_that_somebody_else_changed_meanwhile_stay(
     assert load(copy.root).entry("TheDiet")["rawIsWorth"] == 1.1
 
 
+def test_changes_from_an_older_game_are_refused(copy: Copy) -> None:
+    """They don't say what the numbers were, so nobody could tell whether somebody else has changed them."""
+    path = changes(copy, ("TheDiet", "rawIsWorth", 1.1), ("TheDiet", "fullBellyMinutes", 31.0))
+    listed = json.loads(path.read_text(encoding="utf-8"))
+    del listed["changes"][1]["was"]
+    path.write_text(json.dumps(listed), encoding="utf-8")
+    with pytest.raises(OntologyError, match="from an older game"):
+        knobs.tuned(load(copy.root), path)
+
+
 def test_what_the_game_says_a_number_was_need_not_be_exact() -> None:
     """It has most of them with 32 bits, and a value that isn't written has its default."""
     o = real()
@@ -108,7 +128,8 @@ def test_a_failed_save_leaves_what_others_wrote(copy: Copy, monkeypatch: pytest.
 
     monkeypatch.setattr(cli, "build", fails)
     assert cli.apply(changes(copy, ("TheDiet", "rawIsWorth", 1.1))) == 1
-    assert needs.read_text(encoding="utf-8").endswith("\n\n") and "was changed meanwhile" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert needs.read_text(encoding="utf-8").endswith("\n\n") and "was changed meanwhile" in said and "nothing was changed" not in said
 
 
 def test_a_build_that_fails_puts_the_numbers_back(copy: Copy, monkeypatch: pytest.MonkeyPatch) -> None:

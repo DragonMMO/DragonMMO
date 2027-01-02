@@ -212,19 +212,21 @@ def tuned(o: Ontology, changes: Path) -> dict[Path, str]:
     """The data files with the changes from the tune panel in them. The changes are checked by loading the result."""
     try:
         listed = json.loads(changes.read_text(encoding="utf-8"))["changes"]
-        wanted = [(str(one["entry"]), str(one["field"]), one["value"], "was" in one, one.get("was")) for one in listed]
+        wanted = [(str(one["entry"]), str(one["field"]), one["value"]) for one in listed]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise OntologyError(f"{changes} is not a file that the tune panel wrote: {error}") from error
+    if not all("was" in one for one in listed):
+        raise OntologyError(f"{changes} is from an older game: it doesn't say what the numbers were. Export them again with this one")
     documents: dict[Path, dict[str, Any]] = {}
     late: list[str] = []
-    for name, path, value, knows, was in wanted:
+    for (name, path, value), one in zip(wanted, listed, strict=True):
         if name not in o.files:
             raise OntologyError(f"{changes} changes {name}, which there isn't")
         file = o.root / "ontology" / o.files[name]
         if file not in documents:
             documents[file] = json.loads(file.read_text(encoding="utf-8"))
         node = next(node for node in documents[file]["@graph"] if node["@id"] == PREFIX + name)
-        if knows and (said := moved_on(o, node, name, path, was)):
+        if said := moved_on(o, node, name, path, one["was"]):
             late.append(said)
         try:
             put(node, path, value)

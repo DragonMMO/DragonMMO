@@ -3,7 +3,7 @@
 //! ontology, through the generated `knobs.rs`. Nothing here goes into the data by itself, see `save.rs`.
 
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use defs::Definitions;
@@ -158,8 +158,12 @@ pub struct Tune {
     pub saving: Option<Saving>,
     /// The numbers that are being saved. When they come back as new ones, that is no surprise.
     pub saved: Option<Numbers>,
-    /// Whether somebody is typing or dragging a number right now. Another value from elsewhere would throw that away.
-    pub busy: Cell<bool>,
+    /// The number that somebody is typing or dragging right now, and the one of the last picture. Another value from elsewhere
+    /// would throw that away, and so would a list that no longer has it.
+    held: Cell<Option<Place>>,
+    was_held: Option<Place>,
+    /// Numbers that are old here, because somebody left the new ones of the data, and what they are.
+    older: BTreeMap<Place, f64>,
     /// What came of the last try to save: whether that is good, and what there is to say.
     pub said: Option<(bool, String)>,
 }
@@ -173,7 +177,9 @@ impl Tune {
             coming: None,
             saving: None,
             saved: None,
-            busy: Cell::new(false),
+            held: Cell::new(None),
+            was_held: None,
+            older: BTreeMap::new(),
             said: None,
         }
     }
@@ -181,6 +187,16 @@ impl Tune {
     /// Other numbers are in the data now.
     pub fn renew(&mut self, before: Numbers) {
         (self.before, self.coming, self.saved) = (before, None, None);
+    }
+
+    /// The next picture begins.
+    pub fn begin(&mut self) {
+        self.was_held = self.held.take();
+    }
+
+    /// Whether somebody is typing or dragging a number.
+    pub fn busy(&self) -> bool {
+        self.held.get().is_some()
     }
 
     fn was(&self, place: Place) -> f64 {
@@ -252,11 +268,20 @@ impl Tune {
         Some((numbers, both))
     }
 
-    /// Goes on with all numbers as they are. What the data says now is still what others are compared with.
-    pub fn leave(&mut self) {
-        if let Some(coming) = self.coming.take() {
-            self.renew(coming.numbers);
-        }
+    /// Goes on with all numbers as they are. What the data says now is still what others are compared with. Those that nobody
+    /// touched here are old from now on, and saving them would undo what somebody else did.
+    pub fn leave(&mut self, game: &Definitions, client: &ClientDefinitions) {
+        let Some(coming) = self.coming.take() else { return };
+        let mine: BTreeSet<_> = self.mine(game, client).into_iter().collect();
+        self.renew(coming.numbers);
+        let others = self.changed(game, client).into_iter().filter(|place| !mine.contains(place));
+        let older: Vec<_> = others.map(|place| (place, (at(place).get)(game, client))).collect();
+        self.older.extend(older);
+    }
+
+    /// Whether a number is old here, and nobody has touched it since.
+    fn is_older(&self, place: Place, now: f64) -> bool {
+        now != self.was(place) && self.older.get(&place) == Some(&now)
     }
 
     fn look_up(&mut self) {
@@ -396,7 +421,7 @@ impl Tune {
                     let field = field.clamp_existing_to_range(false).update_while_editing(false);
                     let field = ui.add(field.custom_formatter(|value, _| about.written(value)));
                     if slider.dragged() || field.dragged() || field.has_focus() {
-                        self.busy.set(true);
+                        self.held.set(Some(place));
                     }
                     if field.changed() {
                         new = if field.dragged() { about.dragged(value) } else { about.typed(value) };
@@ -404,8 +429,10 @@ impl Tune {
                     ui.colored_label(DIM, about.unit);
                 }
                 if now != was {
-                    ui.colored_label(AMBER, format!("was {}", about.written(was)));
-                    if ui.small_button("Undo").clicked() {
+                    let older = self.is_older(place, now);
+                    let (color, text) = if older { (RED, "newer in the data:") } else { (AMBER, "was") };
+                    ui.colored_label(color, format!("{text} {}", about.written(was)));
+                    if ui.small_button(if older { "Take it" } else { "Undo" }).clicked() {
                         new = was;
                     }
                 }
@@ -419,17 +446,25 @@ impl Tune {
     /// The panel with what changed.
     pub fn changes(&mut self, ui: &mut Ui, game: &Definitions, client: &ClientDefinitions, wants: &mut Vec<Want>) {
         let changed = self.changed(game, client);
-        let below = 2.0 * ui.spacing().interact_size.y + if self.said.is_some() { 135.0 } else { 0.0 };
+        // Whoever drags a number over its old value still has it in their hand.
+        let listed: BTreeSet<_> = changed.iter().copied().chain(self.was_held).collect();
+        let listed: Vec<_> = listed.into_iter().collect();
+        let below = 3.0 * ui.spacing().interact_size.y + if self.said.is_some() { 135.0 } else { 0.0 };
         let high = (ui.available_height() - below).max(60.0);
         ScrollArea::vertical().auto_shrink([false, true]).max_height(high).show(ui, |ui| {
-            if changed.is_empty() {
+            if listed.is_empty() {
                 ui.label("All numbers are as in the data.");
             }
-            for some in changed.chunk_by(|one, next| one.0 == next.0) {
+            for some in listed.chunk_by(|one, next| one.0 == next.0) {
                 self.rows(ui, some, true, game, client, wants);
             }
         });
         ui.separator();
+        let older = changed.iter().filter(|place| self.is_older(**place, (at(**place).get)(game, client))).count();
+        if older > 0 {
+            let text = format!("Saving would also undo what is newer in the data, marked in red: {older}");
+            ui.add(Label::new(RichText::new(text).color(RED)).wrap());
+        }
         ui.horizontal(|ui| {
             // Which numbers count comes before saving them.
             let (some, idle) = (!changed.is_empty(), self.may_save());
@@ -609,8 +644,16 @@ pub mod tests {
         assert!(data == with(&[(flees, 61.0)]) && both == with(&[(belly, 31.0), (raw, 1.0625), (flees, 61.0)]));
         let new = with(&[(belly, 33.0), (flees, 61.0)]);
         assert!(tune.comes(new.clone(), &mine.0, &mine.1).is_none());
-        tune.leave();
+        tune.leave(&mine.0, &mine.1);
         assert_eq!(tune.changed(&mine.0, &mine.1).len(), 3, "all that differ from the data, also the one that is old here");
+        let older = |tune: &Tune, now: &Numbers| -> Vec<&str> {
+            let value = |place: Place| (at(place).get)(&now.0, &now.1);
+            everywhere().filter(|place| tune.is_older(*place, value(*place))).map(|place| at(place).field).collect()
+        };
+        assert_eq!(older(&tune, &mine), ["fleeMetres"], "nobody touched it here, and the other two are changes of one's own");
+        let touched = with(&[(belly, 31.0), (raw, 1.0625), (flees, 70.0)]);
+        assert!(older(&tune, &touched).is_empty(), "whoever changes it means it");
+        assert!(older(&tune, &with(&[(flees, 61.0)])).is_empty(), "it is as in the data");
         tune.renew((game.clone(), client.clone()));
         assert!(tune.comes(new.clone(), &mine.0, &mine.1).is_none());
         let place = everywhere().find(|place| at(*place).field == belly.field).unwrap();
