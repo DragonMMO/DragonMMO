@@ -38,7 +38,7 @@ def test_definitions_are_where_they_are_read() -> None:
     assert [side(o, name) for name in ("Aiming", "Creature", "Scenery", "Weather")] == ["both"] * 4
     assert (side(o, "BalanceTarget"), side(o, "Place")) == ("tools", "build")
     # The client has herds of its own, which are how animals move in the picture.
-    assert side(o, "Herd") == "server"
+    assert side(o, "Region") == "server"
 
 
 def test_a_definition_changes_sides_with_the_code(copy: Copy) -> None:

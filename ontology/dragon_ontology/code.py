@@ -190,6 +190,33 @@ def check_loose_numbers(o: Ontology) -> list[str]:
     return problems
 
 
+# The crates that the game is made of. Tools and examples may show one of them.
+GAME = tuple(f"crates/{name}/src" for name in ("core", "defs", "protocol", "flight", "looks", "world", "sim", "rig", "render", "client"))
+
+
+@enforces("Game 16")
+def check_no_creature_by_name(o: Ontology) -> list[str]:
+    """No code of the game names a creature, or adding one would need code again. Tests and comments may."""
+    names = {entry["creatureName"]: entry.name for entry in o.all("Creature")}
+    problems = []
+    for source in sources(o.root, *GAME):
+        if source.path in GENERATED or source.path.endswith("tests.rs"):
+            continue
+        views = (text.splitlines() for text in (source.text, source.comments, source.code, source.game))
+        for i, (line, comment, code, game) in enumerate(zip(*views, strict=False)):
+            if code.strip() and not game.strip():
+                continue  # It is in a test.
+            said = "".join(one for one, about in zip(line, comment, strict=False) if about == " ")
+            # Each part of a name counts, so SheepLife and all_sheep too.
+            words = {word.lower() for word in re.findall(r"[A-Z]?[a-z]+|[A-Z]+", said)}
+            problems += [
+                f"{source.path}:{i + 1} names {names[name]}, but the game knows creatures only by their numbers. "
+                "Put what is special about it into its data"
+                for name in sorted(words & names.keys())
+            ]
+    return problems
+
+
 @enforces("Systems 1")
 def check_system_files(o: Ontology) -> list[str]:
     """Each system has a file of its own with a function `run`, each such file is a system, and none of them names another."""
@@ -317,4 +344,4 @@ def as_tuple(value: object) -> tuple:
     return value if isinstance(value, tuple) else (value,) if value else ()
 
 
-CHECKS = [("Code", [check_loose_numbers, check_system_files, check_sim_stands_alone, check_nothing_is_unused])]
+CHECKS = [("Code", [check_loose_numbers, check_system_files, check_sim_stands_alone, check_nothing_is_unused, check_no_creature_by_name])]

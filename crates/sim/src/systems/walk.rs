@@ -3,27 +3,29 @@
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, Form, Herd, SheepLife};
+use defs::{Creature, Every, Form, Region, Temperament, Wildlife};
 use dragon_core::glam::{DVec2, Vec2, Vec3Swizzles};
 use dragon_core::{TICK, lerp, smoothstep};
 use protocol::animal::{Doing, turn};
 
-use crate::components::{Breed, Clock, Handling, Mood, Route, Stand};
+use crate::components::{Breed, Clock, Handling, Mood, Pastures, Route, Stand};
 use crate::herd::{Mate, NEXT, ahead, free, heading, home, step, straight};
 use crate::{Id, Land};
 
 pub(crate) fn run(
     (land, clock): (Res<Land>, Res<Clock>),
-    (life, creatures, herds): (Res<SheepLife>, Res<Every<Creature>>, Res<Every<Herd>>),
+    (wild, lives): (Res<Wildlife>, Res<Every<Temperament>>),
+    (creatures, regions, pastures): (Res<Every<Creature>>, Res<Every<Region>>, Res<Pastures>),
     mut all: Query<(&Id, &Breed, &mut Stand, &mut Mood, &mut Route, &Handling)>,
 ) {
     let mates = Mate::all(all.iter().map(|(id, is, stand, mood, _, handling)| (id, is, stand, mood, handling)));
     for (id, is, mut stand, mut mood, mut route, _) in all.iter_mut().filter(|(.., handling)| handling.loose.is_none()) {
-        let looks = (clock.tick + id.0.0).is_multiple_of(life.look_ticks.into());
+        let looks = (clock.tick + id.0.0).is_multiple_of(wild.look_ticks.into());
         let mates: Vec<&Mate> = mates.iter().filter(|mate| mate.herd == is.herd && mate.id != id.0).collect();
-        let home = home(&herds, is, stand.position.xz());
-        remember(&land, &life, &stand, &mut mood, &mut route, home, looks);
-        go(&land, &life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, &mates, looks);
+        let home = home(&pastures, &regions, is, stand.position.xz());
+        let life = is.life(&creatures, &lives);
+        remember(&land, (&wild, life), &stand, &mut mood, &mut route, home, looks);
+        go(&land, life, is.body(&creatures), &mut stand, &mut mood, &mut route, home, &mates, looks);
     }
 }
 
@@ -31,7 +33,7 @@ pub(crate) fn run(
 #[expect(clippy::too_many_arguments)]
 fn go(
     land: &Land,
-    life: &SheepLife,
+    life: &Temperament,
     body: &Form,
     stand: &mut Stand,
     mood: &mut Mood,
@@ -43,7 +45,7 @@ fn go(
     let dt = TICK as f32;
     // Where to, and how fast.
     let here = stand.position.xz();
-    let steep = if route.tries > 1 && mood.doing == Doing::Walk { life.climb_slope_at_most } else { life.climb_slope };
+    let steep = if route.tries > 1 && mood.doing == Doing::Walk { life.moves.climb_slope_at_most } else { life.moves.climb_slope };
     let (wish, pace, far) = match mood.doing {
         Doing::Graze | Doing::Watch => (stand.yaw, 0.0, 0.0),
         Doing::Walk => {
@@ -53,13 +55,17 @@ fn go(
             if far < 0.3 && route.trail.is_empty() {
                 mood.left = 0.0;
             }
-            let pace = if far > life.trots_beyond || route.trail.len() > 4 { life.trot_speed } else { life.walk_speed * body.walks_faster };
+            let pace = if far > life.moves.trots_beyond || route.trail.len() > 4 {
+                life.moves.trot_speed
+            } else {
+                life.moves.walk_speed * body.walks_faster
+            };
             // fixed: it slows down over the last metres, and never quite stands before it is there
             (heading(to.as_vec2()), pace.min(0.25 + far), f64::from(far.clamp(0.5, 5.0)))
         }
         Doing::Flee => {
-            let run = life.run_speed * body.runs_faster;
-            let tired = lerp(1.0, life.tired_speed, smoothstep(0.5, 1.0, mood.tired));
+            let run = life.moves.run_speed * body.runs_faster;
+            let tired = lerp(1.0, life.moves.tired_speed, smoothstep(0.5, 1.0, mood.tired));
             (flight(life, stand, mood, mates, home), run * tired, 16.0) // fixed: metres that it looks ahead for a free way
         }
     };
@@ -71,14 +77,16 @@ fn go(
 
     // Fast ones turn in a wide bow, and nobody runs well uphill.
     let flees = mood.doing == Doing::Flee;
-    mood.tired = (mood.tired + if flees { dt / life.tire_seconds } else { -dt / (life.rests_slower * life.tire_seconds) }).clamp(0.0, 1.0);
+    mood.tired = (mood.tired
+        + if flees { dt / life.moves.tire_seconds } else { -dt / (life.moves.rests_slower * life.moves.tire_seconds) })
+    .clamp(0.0, 1.0);
     let left = turn(stand.yaw, route.way);
-    let most = if flees { life.steer_fleeing } else { life.steer_calm } * dt;
+    let most = if flees { life.moves.steer_fleeing } else { life.moves.steer_calm } * dt;
     stand.yaw = (stand.yaw + left.clamp(-most, most)).rem_euclid(TAU);
     let (_, [east, south]) = land.island.height_and_rise(here.x, here.y);
     let uphill = Vec2::new(east, south).dot(ahead(stand.yaw).as_vec2()).clamp(0.0, 0.8); // fixed: steeper than it can go
-    let pace = pace * left.cos().max(0.15) * (1.0 - life.uphill_costs * uphill); // fixed: it goes on a little while it turns around
-    let change = if flees { life.start_fleeing } else { life.start_calm } * dt;
+    let pace = pace * left.cos().max(0.15) * (1.0 - life.moves.uphill_costs * uphill); // fixed: it goes on a little while it turns around
+    let change = if flees { life.moves.start_fleeing } else { life.moves.start_calm } * dt;
     let now = stand.pace;
     stand.pace += (pace - now).clamp(-change.max(now * 2.0 * dt), change);
 
@@ -89,8 +97,8 @@ fn go(
         let apart = off.length();
         // fixed: from the same place there is no way apart
         let beside = apart > 1e-6;
-        if apart < life.touch_metres && beside {
-            push += off / apart * (life.touch_metres - apart) * life.push_speed;
+        if apart < life.herds.touch_metres && beside {
+            push += off / apart * (life.herds.touch_metres - apart) * life.herds.push_speed;
         }
     }
     let own = ahead(stand.yaw) * f64::from(stand.pace);
@@ -116,7 +124,15 @@ fn go(
 
 /// Keeps the way that it flees in mind, and goes back on it.
 // fixed: how near a point of its way is reached, so that it neither turns back nor cuts a corner into the water
-fn remember(land: &Land, life: &SheepLife, stand: &Stand, mood: &mut Mood, route: &mut Route, (home, roam): (DVec2, f64), looks: bool) {
+fn remember(
+    land: &Land,
+    (wild, life): (&Wildlife, &Temperament),
+    stand: &Stand,
+    mood: &mut Mood,
+    route: &mut Route,
+    (home, roam): (DVec2, f64),
+    looks: bool,
+) {
     let here = stand.position.xz();
     if here.distance(home) < roam {
         if !route.trail.is_empty() && mood.doing == Doing::Walk {
@@ -129,10 +145,10 @@ fn remember(land: &Land, life: &SheepLife, stand: &Stand, mood: &mut Mood, route
     match mood.doing {
         Doing::Flee => {
             // Where it has been before, a loop ends.
-            if let Some(i) = route.trail.iter().position(|p| p.distance(here) < life.trail_metres * 0.7) {
+            if let Some(i) = route.trail.iter().position(|p| p.distance(here) < wild.trail_metres * 0.7) {
                 route.trail.truncate(i + 1);
-            } else if route.trail.len() < life.trail_points as usize
-                && route.trail.last().is_none_or(|p| p.distance(here) > life.trail_metres)
+            } else if route.trail.len() < wild.trail_points as usize
+                && route.trail.last().is_none_or(|p| p.distance(here) > wild.trail_metres)
             {
                 route.trail.push(here);
             }
@@ -140,7 +156,7 @@ fn remember(land: &Land, life: &SheepLife, stand: &Stand, mood: &mut Mood, route
         Doing::Walk => {
             while let Some(last) = route.trail.last().copied() {
                 let next = route.trail.len().checked_sub(2).map(|i| route.trail[i]);
-                let shorter = || looks && next.is_some_and(|next| straight(land, stand.position, next, life.climb_slope));
+                let shorter = || looks && next.is_some_and(|next| straight(land, stand.position, next, life.moves.climb_slope));
                 if last.distance(here) > 1.5 && !shorter() {
                     route.goal = last;
                     break;
@@ -159,17 +175,17 @@ fn remember(land: &Land, life: &SheepLife, stand: &Stand, mood: &mut Mood, route
 
 /// Where it runs: away from the danger, with the others, and round its pasture instead of off it.
 // fixed: at which distances each of these counts, from the size of an animal and of a pasture
-fn flight(life: &SheepLife, stand: &Stand, mood: &Mood, mates: &[&Mate], (home, roam): (DVec2, f64)) -> f32 {
+fn flight(life: &Temperament, stand: &Stand, mood: &Mood, mates: &[&Mate], (home, roam): (DVec2, f64)) -> f32 {
     let here = stand.position.xz();
     let away = (here - mood.danger).as_vec2();
     // With a dragon right above, every way is as good as the one it already has.
     let mut wish = if away.length() > 4.0 { away.normalize() } else { ahead(stand.yaw).as_vec2() * 0.8 };
-    let near: Vec<_> = mates.iter().filter(|mate| mate.at.distance(here) < life.alarm_metres).collect();
+    let near: Vec<_> = mates.iter().filter(|mate| mate.at.distance(here) < life.fears.alarm_metres).collect();
     if !near.is_empty() {
         let count = near.len() as f64;
         let middle = near.iter().map(|mate| mate.at).sum::<DVec2>() / count;
         let same = near.iter().map(|mate| ahead(mate.yaw)).sum::<DVec2>() / count;
-        wish += ((middle - here) / 25.0).as_vec2().clamp_length_max(life.stays_together) + same.as_vec2() * life.runs_along;
+        wish += ((middle - here) / 25.0).as_vec2().clamp_length_max(life.herds.stays_together) + same.as_vec2() * life.herds.runs_along;
         for mate in near {
             let off = here - mate.at;
             let apart = off.length().max(0.1);

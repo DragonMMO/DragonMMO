@@ -24,30 +24,38 @@ def check_air_moves_nobody(o: Ontology) -> list[str]:
 
 
 @enforces("Game 6")
-def check_pastures(o: Ontology) -> list[str]:
-    """Each pasture is on the map, has animals that there are, and is apart from all others."""
+def check_regions(o: Ontology) -> list[str]:
+    """Each region is on the map, has room for all its herds, and only animals that there are, with mothers for the young."""
     problems = []
-    herds = o.all("Herd")
     counts = {"Male": "males", "Female": "females", "Young": "young"}
-    for herd in herds:
-        far = max(abs(herd["pastureEast"]), abs(herd["pastureSouth"])) + herd["roamMetres"]
-        if far > HALF_MAP:
-            problems.append(f"{o.at(herd.name)} grazes {far - HALF_MAP:.0f} m beyond the edge of the map")
-        if not any(herd[count] for count in counts.values()):
-            problems.append(f"{o.at(herd.name)} has no animals")
-        if herd["young"] and not herd["females"]:
-            problems.append(f"{o.at(herd.name)} has young ones, but no female that they could stay with")
-        creature = o.entries.get(herd["creature"])
-        known = {form["form"] for form in creature["forms"]} if creature else set(counts)
-        problems += [
-            f"{o.at(herd.name)} has {count}, but {creature.name} has no form {form}"
-            for form, count in counts.items()
-            if creature and herd[count] and form not in known
-        ]
-    for one, other in itertools.combinations(herds, 2):
-        apart = math.hypot(one["pastureEast"] - other["pastureEast"], one["pastureSouth"] - other["pastureSouth"])
-        if apart < one["roamMetres"] + other["roamMetres"]:
-            problems.append(f"{o.at(one.name)} and {other.name} graze on the same land")
+    for region in o.all("Region"):
+        at, room = o.at(region.name), 0.0
+        for area in region["areas"]:
+            far = max(abs(area["areaEast"]), abs(area["areaSouth"])) + area["areaMetres"]
+            if far > HALF_MAP:
+                problems.append(f"{at} goes {far - HALF_MAP:.0f} m beyond the edge of the map")
+            room += math.pi * area["areaMetres"] ** 2
+        needed = 0.0
+        for one in region["residents"]:
+            creature = o.entries[one["creature"]]
+            needed += one["herdsHere"] * math.pi * one["roamMetres"] ** 2
+            if not any(one[count] for count in counts.values()):
+                problems.append(f"{at} has herds of {creature['creatureName']} without animals")
+            if one["young"] and not one["females"]:
+                problems.append(f"{at} has young {creature['creatureName']}, but no female that they could stay with")
+            known = {form["form"] for form in creature["forms"]}
+            problems += [
+                f"{at} has {count} of {creature['creatureName']}, but {creature.name} has no form {form}"
+                for form, count in counts.items()
+                if one[count] and form not in known
+            ]
+        # Herds keep apart, and much of the land is too steep, too wet or too thick with trees.
+        if needed * 4 > room:
+            problems.append(f"{at} is too small: its herds need {needed * 4 / 1e6:.1f} square kilometres, and it has {room / 1e6:.1f}")
+    for habitat in o.all("Habitat"):
+        for least, most in (("gentlestSlope", "steepestSlope"), ("leastTrees", "mostTrees"), ("lowestGround", "highestGround")):
+            if habitat[least] >= habitat[most]:
+                problems.append(f"{o.at(habitat.name)} has no ground between {least} {habitat[least]:g} and {most} {habitat[most]:g}")
     return problems
 
 
@@ -68,7 +76,7 @@ def check_creature_numbers(o: Ontology) -> list[str]:
 
 
 def check_creatures(o: Ontology) -> list[str]:
-    """Each creature has a name and a file of its own, called like it, and no form twice."""
+    """Each creature has a name and a file of its own, called like it, no form twice, and none that walks faster than it runs."""
     problems, names = [], {}
     for entry in o.all("Creature"):
         name, file = entry["creatureName"], o.files[entry.name]
@@ -79,6 +87,12 @@ def check_creatures(o: Ontology) -> list[str]:
             problems.append(f"{o.at(entry.name)} belongs into a file of its own, data/creatures/{name}.jsonld")
         forms = [form["form"] for form in entry["forms"]]
         problems += [f"{o.at(entry.name)} has the form {form} twice" for form in sorted({f for f in forms if forms.count(f) > 1})]
+        moves = o.entries[entry["temperament"]]["moves"]
+        problems += [
+            f"{o.at(entry.name)} walks faster than it runs as {form['form']}"
+            for form in entry["forms"]
+            if moves["walkSpeed"] * form["walksFaster"] >= moves["runSpeed"] * form["runsFaster"]
+        ]
     return problems
 
 
@@ -267,7 +281,7 @@ CHECKS = [
         "Game",
         [
             check_air_moves_nobody,
-            check_pastures,
+            check_regions,
             check_creatures,
             check_creature_numbers,
             check_no_system_knows_the_player,

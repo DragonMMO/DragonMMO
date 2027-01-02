@@ -7,6 +7,14 @@
 
 # What only programs for developers read.
 
+dragon:DragonAgeShape a sh:NodeShape ;
+    sh:targetClass dragon:DragonAge ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property dragon:SummaryField , dragon:KeptForField ;
+    sh:property [ sh:path dragon:age ; sh:datatype dragon:TargetAge ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:weighs ; sh:datatype xsd:double ; sh:minInclusive 100.0 ; sh:maxInclusive 50000.0 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
 dragon:BalanceTargetShape a sh:NodeShape ;
     sh:targetClass dragon:BalanceTarget ;
     sh:closed true ;

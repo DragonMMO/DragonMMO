@@ -1,9 +1,11 @@
 //! Herds of animals without a window, on the real island.
 
+mod pastures;
+
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, FormName, Herd, NewDragon};
+use defs::{Definitions, FormName, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec2, DVec3, Vec3Swizzles};
 use flight::Mind;
@@ -13,6 +15,8 @@ use protocol::{Animal, Command, Order};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, Herd, regions};
 
 /// Its number never changes, see `ontology/creature-numbers.txt`.
 const DEER: u32 = 1;
@@ -35,7 +39,7 @@ fn defs() -> Definitions {
 }
 
 fn pasture(herd: &Herd) -> DVec2 {
-    DVec2::new(herd.pasture_east, herd.pasture_south)
+    DVec2::from(herd.at)
 }
 
 /// Only with one of the herds.
@@ -44,7 +48,7 @@ fn begin(number: usize) -> Simulation {
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
     let mut numbers = Definitions::read(&assets().join("data")).unwrap();
     numbers.new_dragon = new_dragon;
-    numbers.herds = vec![numbers.herds[number]];
+    numbers.regions = regions(&numbers, &HERDS[number..=number]);
     Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
 }
 
@@ -59,7 +63,7 @@ fn middle(all: &[Animal]) -> DVec2 {
 /// Runs a test on every herd at the same time.
 fn each(test: impl Fn(usize) + Sync) {
     std::thread::scope(|s| {
-        (0..defs().herds.len()).for_each(|number| {
+        (0..HERDS.len()).for_each(|number| {
             _ = s.spawn({
                 let test = &test;
                 move || test(number)
@@ -90,9 +94,10 @@ fn overlap(all: &[Animal]) -> usize {
 fn a_herd_grazes_in_peace_and_stays_on_its_pasture() {
     each(|number| {
         let mut sim = begin(number);
-        let herd = &defs().herds[number];
+        let herd = &HERDS[number];
         let first = sim.snapshot().animals;
-        let count = |form| first.iter().filter(|animal| animal.creature == herd.creature && animal.form == form).count() as u32;
+        let creature = defs().creature(herd.creature).unwrap();
+        let count = |form| first.iter().filter(|animal| animal.creature == creature && animal.form == form).count() as u32;
         assert_eq!(FormName::ALL.map(count), [herd.males, herd.females, herd.young]);
         let (mut grazing, mut seen) = (0, 0);
         for tick in 0..6 * 60 * 60 {
@@ -162,7 +167,7 @@ fn a_herd_looks_up_at_a_dragon_runs_from_it_and_comes_back() {
 
         // And it leaves.
         sim.step(&[order(Command::Leave)]);
-        let (home, roam) = (pasture(&defs().herds[number]), defs().herds[number].roam_metres);
+        let (home, roam) = (pasture(&HERDS[number]), HERDS[number].roam_metres);
         let mut minutes = 0;
         loop {
             (0..60 * 60).for_each(|_| sim.step(&[]));
@@ -205,26 +210,27 @@ fn a_chased_herd_stays_on_dry_ground() {
         }
         println!("herd {number}: the fastest ran {fastest:.1} m/s, and {inside} of {seen} times two were in the same place");
         assert!(inside * 50 < seen);
-        assert!(fastest > 8.0 && fastest <= defs().sheep_life.run_speed + 0.01);
+        assert!(fastest > 8.0 && fastest <= defs().temperaments[0].moves.run_speed + 0.01);
     });
 }
 
 #[test]
 fn a_save_from_before_there_were_deer_gets_them() {
-    let begin = |herds: Vec<Herd>| {
+    let begin = |herds: &[Herd]| {
         let mind = Mind::read(&std::fs::read(assets().join("data/flight.mind")).unwrap()).unwrap();
         let mut numbers = defs();
-        numbers.sheep_life.return_seconds = 2.0;
-        Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { herds, ..numbers })
+        numbers.wildlife.return_seconds = 2.0;
+        numbers.regions = regions(&numbers, herds);
+        Simulation::new(land(), Reflexes(Arc::new(mind)), numbers)
     };
-    let all = defs().herds;
+    let all = HERDS;
     // The sheep come first in the list, so that they keep their numbers.
-    let old: Vec<_> = all.iter().take_while(|herd| herd.creature != DEER).copied().collect();
+    let old: Vec<_> = all.iter().take_while(|herd| herd.creature != "deer").copied().collect();
     let deer: u32 = all.iter().skip(old.len()).map(|herd| herd.males).sum();
-    let mut before = begin(old);
+    let mut before = begin(&old);
     before.step(&[]);
     let save = Save::from_bytes(&before.save().to_bytes()).unwrap();
-    let mut after = begin(all);
+    let mut after = begin(&all);
     after.load(&save);
     let sheep = before.snapshot().animals;
     assert_eq!(after.snapshot().animals, sheep);

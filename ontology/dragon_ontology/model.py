@@ -8,7 +8,7 @@ What there can be, from `schema` and `shapes`:
 
 What there is, from `data`:
 
-- `o.all("Herd")` lists the entries of a class in the order of their files, and `o.entry("Herd_Meadow")` is one of them.
+- `o.all("Region")` lists the entries of a class in the order of their files, and `o.entry("Region_Meadow")` is one of them.
 - An `Entry` is read like a dictionary: `entry["roamMetres"]`. A reference is the other's name, a part another `Entry`, a list
   a tuple, and a table a dictionary by choice. What was left out gives its default, `()` for a list, and otherwise None.
 
@@ -49,7 +49,7 @@ def name_of(node: Node) -> str:
 
 
 def label_of(node: Node) -> str:
-    """Where something is written, from the IRI of an entry or a part: Herd_A/likes/0002 is Herd_A.likes[2]."""
+    """Where something is written, from the IRI of an entry or a part: Region_A/likes/0002 is Region_A.likes[2]."""
     return re.sub(r"/(\d+)", lambda index: f"[{int(index[1])}]", name_of(node)).replace("/", ".")
 
 

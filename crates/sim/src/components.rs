@@ -307,7 +307,15 @@ pub(crate) struct Orders {
     pub sent: Vec<protocol::Order>,
 }
 
-/// What chance starts from in this world, so that another world has other dragons.
+/// Where each herd lives. Luck chose the place, so no definition knows it.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Pastures {
+    /// The pasture of each herd, by the number that its animals know it by.
+    pub grazed: Vec<crate::pasture::Pasture>,
+}
+
+/// What chance starts from in this world. Whoever starts it chooses this, so another world has other dragons, and its
+/// herds live elsewhere.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct WorldSeed {
     /// Any number. The same one always gives the same dragons.
@@ -465,6 +473,7 @@ pub(crate) struct SavedWorld {
     pub clock: crate::components::Clock,
     pub fireballs: crate::components::Fireballs,
     pub next_id: crate::components::NextId,
+    pub pastures: crate::components::Pastures,
     pub world_seed: crate::components::WorldSeed,
 }
 
@@ -475,6 +484,7 @@ impl SavedWorld {
             clock: world.resource::<crate::components::Clock>().clone(),
             fireballs: world.resource::<crate::components::Fireballs>().clone(),
             next_id: world.resource::<crate::components::NextId>().clone(),
+            pastures: world.resource::<crate::components::Pastures>().clone(),
             world_seed: world.resource::<crate::components::WorldSeed>().clone(),
         }
     }
@@ -484,9 +494,10 @@ impl SavedWorld {
         world.insert_resource(self.clock);
         world.insert_resource(self.fireballs);
         world.insert_resource(self.next_id);
+        world.insert_resource(self.pastures);
         world.insert_resource(self.world_seed);
     }
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 31;
+pub(crate) const SAVE_VERSION: u32 = 32;

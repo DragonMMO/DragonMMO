@@ -4925,269 +4925,6 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
-        entry: "TheSheepLife",
-        knobs: &[
-            Knob {
-                field: "walkSpeed",
-                about: &WALK_SPEED,
-                get: |game, _| f64::from(game.sheep_life.walk_speed),
-                set: |game, _, x| game.sheep_life.walk_speed = x as f32,
-            },
-            Knob {
-                field: "trotSpeed",
-                about: &TROT_SPEED,
-                get: |game, _| f64::from(game.sheep_life.trot_speed),
-                set: |game, _, x| game.sheep_life.trot_speed = x as f32,
-            },
-            Knob {
-                field: "trotsBeyond",
-                about: &TROTS_BEYOND,
-                get: |game, _| f64::from(game.sheep_life.trots_beyond),
-                set: |game, _, x| game.sheep_life.trots_beyond = x as f32,
-            },
-            Knob {
-                field: "runSpeed",
-                about: &RUN_SPEED,
-                get: |game, _| f64::from(game.sheep_life.run_speed),
-                set: |game, _, x| game.sheep_life.run_speed = x as f32,
-            },
-            Knob {
-                field: "tireSeconds",
-                about: &TIRE_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.tire_seconds),
-                set: |game, _, x| game.sheep_life.tire_seconds = x as f32,
-            },
-            Knob {
-                field: "tiredSpeed",
-                about: &TIRED_SPEED,
-                get: |game, _| f64::from(game.sheep_life.tired_speed),
-                set: |game, _, x| game.sheep_life.tired_speed = x as f32,
-            },
-            Knob {
-                field: "restsSlower",
-                about: &RESTS_SLOWER,
-                get: |game, _| f64::from(game.sheep_life.rests_slower),
-                set: |game, _, x| game.sheep_life.rests_slower = x as f32,
-            },
-            Knob {
-                field: "roomMetres",
-                about: &ROOM_METRES,
-                get: |game, _| game.sheep_life.room_metres,
-                set: |game, _, x| game.sheep_life.room_metres = x,
-            },
-            Knob {
-                field: "touchMetres",
-                about: &TOUCH_METRES,
-                get: |game, _| game.sheep_life.touch_metres,
-                set: |game, _, x| game.sheep_life.touch_metres = x,
-            },
-            Knob {
-                field: "pushSpeed",
-                about: &PUSH_SPEED,
-                get: |game, _| game.sheep_life.push_speed,
-                set: |game, _, x| game.sheep_life.push_speed = x,
-            },
-            Knob {
-                field: "noticeMetres",
-                about: &NOTICE_METRES,
-                get: |game, _| f64::from(game.sheep_life.notice_metres),
-                set: |game, _, x| game.sheep_life.notice_metres = x as f32,
-            },
-            Knob {
-                field: "fleeMetres",
-                about: &FLEE_METRES,
-                get: |game, _| f64::from(game.sheep_life.flee_metres),
-                set: |game, _, x| game.sheep_life.flee_metres = x as f32,
-            },
-            Knob {
-                field: "staysAfraid",
-                about: &STAYS_AFRAID,
-                get: |game, _| f64::from(game.sheep_life.stays_afraid),
-                set: |game, _, x| game.sheep_life.stays_afraid = x as f32,
-            },
-            Knob {
-                field: "tiredAfraid",
-                about: &TIRED_AFRAID,
-                get: |game, _| f64::from(game.sheep_life.tired_afraid),
-                set: |game, _, x| game.sheep_life.tired_afraid = x as f32,
-            },
-            Knob {
-                field: "expectSeconds",
-                about: &EXPECT_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.expect_seconds),
-                set: |game, _, x| game.sheep_life.expect_seconds = x as f32,
-            },
-            Knob {
-                field: "calmFactor",
-                about: &CALM_FACTOR,
-                get: |game, _| f64::from(game.sheep_life.calm_factor),
-                set: |game, _, x| game.sheep_life.calm_factor = x as f32,
-            },
-            Knob {
-                field: "calmSeconds",
-                about: &CALM_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.calm_seconds),
-                set: |game, _, x| game.sheep_life.calm_seconds = x as f32,
-            },
-            Knob {
-                field: "alarmMetres",
-                about: &ALARM_METRES,
-                get: |game, _| game.sheep_life.alarm_metres,
-                set: |game, _, x| game.sheep_life.alarm_metres = x,
-            },
-            Knob {
-                field: "alarmChance",
-                about: &ALARM_CHANCE,
-                get: |game, _| f64::from(game.sheep_life.alarm_chance),
-                set: |game, _, x| game.sheep_life.alarm_chance = x as f32,
-            },
-            Knob {
-                field: "lookUpChance",
-                about: &LOOK_UP_CHANCE,
-                get: |game, _| f64::from(game.sheep_life.look_up_chance),
-                set: |game, _, x| game.sheep_life.look_up_chance = x as f32,
-            },
-            Knob {
-                field: "usedLookUpChance",
-                about: &USED_LOOK_UP_CHANCE,
-                get: |game, _| f64::from(game.sheep_life.used_look_up_chance),
-                set: |game, _, x| game.sheep_life.used_look_up_chance = x as f32,
-            },
-            Knob {
-                field: "usedToSeconds",
-                about: &USED_TO_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.used_to_seconds),
-                set: |game, _, x| game.sheep_life.used_to_seconds = x as f32,
-            },
-            Knob {
-                field: "forgetSeconds",
-                about: &FORGET_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.forget_seconds),
-                set: |game, _, x| game.sheep_life.forget_seconds = x as f32,
-            },
-            Knob {
-                field: "grazeSeconds",
-                about: &GRAZE_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.graze_seconds),
-                set: |game, _, x| game.sheep_life.graze_seconds = x as f32,
-            },
-            Knob {
-                field: "grazeSecondsMore",
-                about: &GRAZE_SECONDS_MORE,
-                get: |game, _| f64::from(game.sheep_life.graze_seconds_more),
-                set: |game, _, x| game.sheep_life.graze_seconds_more = x as f32,
-            },
-            Knob {
-                field: "glanceChance",
-                about: &GLANCE_CHANCE,
-                get: |game, _| f64::from(game.sheep_life.glance_chance),
-                set: |game, _, x| game.sheep_life.glance_chance = x as f32,
-            },
-            Knob {
-                field: "glanceSeconds",
-                about: &GLANCE_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.glance_seconds),
-                set: |game, _, x| game.sheep_life.glance_seconds = x as f32,
-            },
-            Knob {
-                field: "glanceSecondsMore",
-                about: &GLANCE_SECONDS_MORE,
-                get: |game, _| f64::from(game.sheep_life.glance_seconds_more),
-                set: |game, _, x| game.sheep_life.glance_seconds_more = x as f32,
-            },
-            Knob {
-                field: "watchSeconds",
-                about: &WATCH_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.watch_seconds),
-                set: |game, _, x| game.sheep_life.watch_seconds = x as f32,
-            },
-            Knob {
-                field: "watchSecondsMore",
-                about: &WATCH_SECONDS_MORE,
-                get: |game, _| f64::from(game.sheep_life.watch_seconds_more),
-                set: |game, _, x| game.sheep_life.watch_seconds_more = x as f32,
-            },
-            Knob {
-                field: "steerCalm",
-                about: &STEER_CALM,
-                get: |game, _| f64::from(game.sheep_life.steer_calm),
-                set: |game, _, x| game.sheep_life.steer_calm = x as f32,
-            },
-            Knob {
-                field: "steerFleeing",
-                about: &STEER_FLEEING,
-                get: |game, _| f64::from(game.sheep_life.steer_fleeing),
-                set: |game, _, x| game.sheep_life.steer_fleeing = x as f32,
-            },
-            Knob {
-                field: "startCalm",
-                about: &START_CALM,
-                get: |game, _| f64::from(game.sheep_life.start_calm),
-                set: |game, _, x| game.sheep_life.start_calm = x as f32,
-            },
-            Knob {
-                field: "startFleeing",
-                about: &START_FLEEING,
-                get: |game, _| f64::from(game.sheep_life.start_fleeing),
-                set: |game, _, x| game.sheep_life.start_fleeing = x as f32,
-            },
-            Knob {
-                field: "uphillCosts",
-                about: &UPHILL_COSTS,
-                get: |game, _| f64::from(game.sheep_life.uphill_costs),
-                set: |game, _, x| game.sheep_life.uphill_costs = x as f32,
-            },
-            Knob {
-                field: "climbSlope",
-                about: &CLIMB_SLOPE,
-                get: |game, _| game.sheep_life.climb_slope,
-                set: |game, _, x| game.sheep_life.climb_slope = x,
-            },
-            Knob {
-                field: "climbSlopeAtMost",
-                about: &CLIMB_SLOPE_AT_MOST,
-                get: |game, _| game.sheep_life.climb_slope_at_most,
-                set: |game, _, x| game.sheep_life.climb_slope_at_most = x,
-            },
-            Knob {
-                field: "staysTogether",
-                about: &STAYS_TOGETHER,
-                get: |game, _| f64::from(game.sheep_life.stays_together),
-                set: |game, _, x| game.sheep_life.stays_together = x as f32,
-            },
-            Knob {
-                field: "runsAlong",
-                about: &RUNS_ALONG,
-                get: |game, _| f64::from(game.sheep_life.runs_along),
-                set: |game, _, x| game.sheep_life.runs_along = x as f32,
-            },
-            Knob {
-                field: "lookTicks",
-                about: &LOOK_TICKS,
-                get: |game, _| f64::from(game.sheep_life.look_ticks),
-                set: |game, _, x| game.sheep_life.look_ticks = x as u32,
-            },
-            Knob {
-                field: "trailPoints",
-                about: &TRAIL_POINTS,
-                get: |game, _| f64::from(game.sheep_life.trail_points),
-                set: |game, _, x| game.sheep_life.trail_points = x as u32,
-            },
-            Knob {
-                field: "trailMetres",
-                about: &TRAIL_METRES,
-                get: |game, _| game.sheep_life.trail_metres,
-                set: |game, _, x| game.sheep_life.trail_metres = x,
-            },
-            Knob {
-                field: "returnSeconds",
-                about: &RETURN_SECONDS,
-                get: |game, _| f64::from(game.sheep_life.return_seconds),
-                set: |game, _, x| game.sheep_life.return_seconds = x as f32,
-            },
-        ],
-    },
-    Group {
         entry: "TheStamina",
         knobs: &[
             Knob {
@@ -5600,6 +5337,245 @@ pub const GROUPS: &[Group] = &[
         ],
     },
     Group {
+        entry: "Temperament_SkittishHerd",
+        knobs: &[
+            Knob {
+                field: "moves.walkSpeed",
+                about: &WALK_SPEED,
+                get: |game, _| f64::from(game.temperaments[0].moves.walk_speed),
+                set: |game, _, x| game.temperaments[0].moves.walk_speed = x as f32,
+            },
+            Knob {
+                field: "moves.trotSpeed",
+                about: &TROT_SPEED,
+                get: |game, _| f64::from(game.temperaments[0].moves.trot_speed),
+                set: |game, _, x| game.temperaments[0].moves.trot_speed = x as f32,
+            },
+            Knob {
+                field: "moves.trotsBeyond",
+                about: &TROTS_BEYOND,
+                get: |game, _| f64::from(game.temperaments[0].moves.trots_beyond),
+                set: |game, _, x| game.temperaments[0].moves.trots_beyond = x as f32,
+            },
+            Knob {
+                field: "moves.runSpeed",
+                about: &RUN_SPEED,
+                get: |game, _| f64::from(game.temperaments[0].moves.run_speed),
+                set: |game, _, x| game.temperaments[0].moves.run_speed = x as f32,
+            },
+            Knob {
+                field: "moves.tireSeconds",
+                about: &TIRE_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].moves.tire_seconds),
+                set: |game, _, x| game.temperaments[0].moves.tire_seconds = x as f32,
+            },
+            Knob {
+                field: "moves.tiredSpeed",
+                about: &TIRED_SPEED,
+                get: |game, _| f64::from(game.temperaments[0].moves.tired_speed),
+                set: |game, _, x| game.temperaments[0].moves.tired_speed = x as f32,
+            },
+            Knob {
+                field: "moves.restsSlower",
+                about: &RESTS_SLOWER,
+                get: |game, _| f64::from(game.temperaments[0].moves.rests_slower),
+                set: |game, _, x| game.temperaments[0].moves.rests_slower = x as f32,
+            },
+            Knob {
+                field: "moves.steerCalm",
+                about: &STEER_CALM,
+                get: |game, _| f64::from(game.temperaments[0].moves.steer_calm),
+                set: |game, _, x| game.temperaments[0].moves.steer_calm = x as f32,
+            },
+            Knob {
+                field: "moves.steerFleeing",
+                about: &STEER_FLEEING,
+                get: |game, _| f64::from(game.temperaments[0].moves.steer_fleeing),
+                set: |game, _, x| game.temperaments[0].moves.steer_fleeing = x as f32,
+            },
+            Knob {
+                field: "moves.startCalm",
+                about: &START_CALM,
+                get: |game, _| f64::from(game.temperaments[0].moves.start_calm),
+                set: |game, _, x| game.temperaments[0].moves.start_calm = x as f32,
+            },
+            Knob {
+                field: "moves.startFleeing",
+                about: &START_FLEEING,
+                get: |game, _| f64::from(game.temperaments[0].moves.start_fleeing),
+                set: |game, _, x| game.temperaments[0].moves.start_fleeing = x as f32,
+            },
+            Knob {
+                field: "moves.uphillCosts",
+                about: &UPHILL_COSTS,
+                get: |game, _| f64::from(game.temperaments[0].moves.uphill_costs),
+                set: |game, _, x| game.temperaments[0].moves.uphill_costs = x as f32,
+            },
+            Knob {
+                field: "moves.climbSlope",
+                about: &CLIMB_SLOPE,
+                get: |game, _| game.temperaments[0].moves.climb_slope,
+                set: |game, _, x| game.temperaments[0].moves.climb_slope = x,
+            },
+            Knob {
+                field: "moves.climbSlopeAtMost",
+                about: &CLIMB_SLOPE_AT_MOST,
+                get: |game, _| game.temperaments[0].moves.climb_slope_at_most,
+                set: |game, _, x| game.temperaments[0].moves.climb_slope_at_most = x,
+            },
+            Knob {
+                field: "grazes.grazeSeconds",
+                about: &GRAZE_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].grazes.graze_seconds),
+                set: |game, _, x| game.temperaments[0].grazes.graze_seconds = x as f32,
+            },
+            Knob {
+                field: "grazes.grazeSecondsMore",
+                about: &GRAZE_SECONDS_MORE,
+                get: |game, _| f64::from(game.temperaments[0].grazes.graze_seconds_more),
+                set: |game, _, x| game.temperaments[0].grazes.graze_seconds_more = x as f32,
+            },
+            Knob {
+                field: "watches.lookUpChance",
+                about: &LOOK_UP_CHANCE,
+                get: |game, _| f64::from(game.temperaments[0].watches.look_up_chance),
+                set: |game, _, x| game.temperaments[0].watches.look_up_chance = x as f32,
+            },
+            Knob {
+                field: "watches.usedLookUpChance",
+                about: &USED_LOOK_UP_CHANCE,
+                get: |game, _| f64::from(game.temperaments[0].watches.used_look_up_chance),
+                set: |game, _, x| game.temperaments[0].watches.used_look_up_chance = x as f32,
+            },
+            Knob {
+                field: "watches.usedToSeconds",
+                about: &USED_TO_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].watches.used_to_seconds),
+                set: |game, _, x| game.temperaments[0].watches.used_to_seconds = x as f32,
+            },
+            Knob {
+                field: "watches.forgetSeconds",
+                about: &FORGET_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].watches.forget_seconds),
+                set: |game, _, x| game.temperaments[0].watches.forget_seconds = x as f32,
+            },
+            Knob {
+                field: "watches.watchSeconds",
+                about: &WATCH_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].watches.watch_seconds),
+                set: |game, _, x| game.temperaments[0].watches.watch_seconds = x as f32,
+            },
+            Knob {
+                field: "watches.watchSecondsMore",
+                about: &WATCH_SECONDS_MORE,
+                get: |game, _| f64::from(game.temperaments[0].watches.watch_seconds_more),
+                set: |game, _, x| game.temperaments[0].watches.watch_seconds_more = x as f32,
+            },
+            Knob {
+                field: "watches.glanceChance",
+                about: &GLANCE_CHANCE,
+                get: |game, _| f64::from(game.temperaments[0].watches.glance_chance),
+                set: |game, _, x| game.temperaments[0].watches.glance_chance = x as f32,
+            },
+            Knob {
+                field: "watches.glanceSeconds",
+                about: &GLANCE_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].watches.glance_seconds),
+                set: |game, _, x| game.temperaments[0].watches.glance_seconds = x as f32,
+            },
+            Knob {
+                field: "watches.glanceSecondsMore",
+                about: &GLANCE_SECONDS_MORE,
+                get: |game, _| f64::from(game.temperaments[0].watches.glance_seconds_more),
+                set: |game, _, x| game.temperaments[0].watches.glance_seconds_more = x as f32,
+            },
+            Knob {
+                field: "fears.noticeMetres",
+                about: &NOTICE_METRES,
+                get: |game, _| f64::from(game.temperaments[0].fears.notice_metres),
+                set: |game, _, x| game.temperaments[0].fears.notice_metres = x as f32,
+            },
+            Knob {
+                field: "fears.fleeMetres",
+                about: &FLEE_METRES,
+                get: |game, _| f64::from(game.temperaments[0].fears.flee_metres),
+                set: |game, _, x| game.temperaments[0].fears.flee_metres = x as f32,
+            },
+            Knob {
+                field: "fears.staysAfraid",
+                about: &STAYS_AFRAID,
+                get: |game, _| f64::from(game.temperaments[0].fears.stays_afraid),
+                set: |game, _, x| game.temperaments[0].fears.stays_afraid = x as f32,
+            },
+            Knob {
+                field: "fears.tiredAfraid",
+                about: &TIRED_AFRAID,
+                get: |game, _| f64::from(game.temperaments[0].fears.tired_afraid),
+                set: |game, _, x| game.temperaments[0].fears.tired_afraid = x as f32,
+            },
+            Knob {
+                field: "fears.expectSeconds",
+                about: &EXPECT_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].fears.expect_seconds),
+                set: |game, _, x| game.temperaments[0].fears.expect_seconds = x as f32,
+            },
+            Knob {
+                field: "fears.calmFactor",
+                about: &CALM_FACTOR,
+                get: |game, _| f64::from(game.temperaments[0].fears.calm_factor),
+                set: |game, _, x| game.temperaments[0].fears.calm_factor = x as f32,
+            },
+            Knob {
+                field: "fears.calmSeconds",
+                about: &CALM_SECONDS,
+                get: |game, _| f64::from(game.temperaments[0].fears.calm_seconds),
+                set: |game, _, x| game.temperaments[0].fears.calm_seconds = x as f32,
+            },
+            Knob {
+                field: "fears.alarmMetres",
+                about: &ALARM_METRES,
+                get: |game, _| game.temperaments[0].fears.alarm_metres,
+                set: |game, _, x| game.temperaments[0].fears.alarm_metres = x,
+            },
+            Knob {
+                field: "fears.alarmChance",
+                about: &ALARM_CHANCE,
+                get: |game, _| f64::from(game.temperaments[0].fears.alarm_chance),
+                set: |game, _, x| game.temperaments[0].fears.alarm_chance = x as f32,
+            },
+            Knob {
+                field: "herds.roomMetres",
+                about: &ROOM_METRES,
+                get: |game, _| game.temperaments[0].herds.room_metres,
+                set: |game, _, x| game.temperaments[0].herds.room_metres = x,
+            },
+            Knob {
+                field: "herds.touchMetres",
+                about: &TOUCH_METRES,
+                get: |game, _| game.temperaments[0].herds.touch_metres,
+                set: |game, _, x| game.temperaments[0].herds.touch_metres = x,
+            },
+            Knob {
+                field: "herds.pushSpeed",
+                about: &PUSH_SPEED,
+                get: |game, _| game.temperaments[0].herds.push_speed,
+                set: |game, _, x| game.temperaments[0].herds.push_speed = x,
+            },
+            Knob {
+                field: "herds.staysTogether",
+                about: &STAYS_TOGETHER,
+                get: |game, _| f64::from(game.temperaments[0].herds.stays_together),
+                set: |game, _, x| game.temperaments[0].herds.stays_together = x as f32,
+            },
+            Knob {
+                field: "herds.runsAlong",
+                about: &RUNS_ALONG,
+                get: |game, _| f64::from(game.temperaments[0].herds.runs_along),
+                set: |game, _, x| game.temperaments[0].herds.runs_along = x as f32,
+            },
+        ],
+    },
+    Group {
         entry: "TheTroutLife",
         knobs: &[
             Knob {
@@ -5744,6 +5720,47 @@ pub const GROUPS: &[Group] = &[
                 about: &DAY_MINUTES,
                 get: |game, _| f64::from(game.weather.day_minutes),
                 set: |game, _, x| game.weather.day_minutes = x as f32,
+            },
+        ],
+    },
+    Group {
+        entry: "TheWildlife",
+        knobs: &[
+            Knob {
+                field: "lookTicks",
+                about: &LOOK_TICKS,
+                get: |game, _| f64::from(game.wildlife.look_ticks),
+                set: |game, _, x| game.wildlife.look_ticks = x as u32,
+            },
+            Knob {
+                field: "trailPoints",
+                about: &TRAIL_POINTS,
+                get: |game, _| f64::from(game.wildlife.trail_points),
+                set: |game, _, x| game.wildlife.trail_points = x as u32,
+            },
+            Knob {
+                field: "trailMetres",
+                about: &TRAIL_METRES,
+                get: |game, _| game.wildlife.trail_metres,
+                set: |game, _, x| game.wildlife.trail_metres = x,
+            },
+            Knob {
+                field: "returnSeconds",
+                about: &RETURN_SECONDS,
+                get: |game, _| f64::from(game.wildlife.return_seconds),
+                set: |game, _, x| game.wildlife.return_seconds = x as f32,
+            },
+            Knob {
+                field: "goodGround",
+                about: &GOOD_GROUND,
+                get: |game, _| f64::from(game.wildlife.good_ground),
+                set: |game, _, x| game.wildlife.good_ground = x as f32,
+            },
+            Knob {
+                field: "placeTries",
+                about: &PLACE_TRIES,
+                get: |game, _| f64::from(game.wildlife.place_tries),
+                set: |game, _, x| game.wildlife.place_tries = x as u32,
             },
         ],
     },
@@ -9860,393 +9877,6 @@ const DIES_AT: About = About {
     help: "How far one is toasted when it dies.",
     more: "animals survive more fire",
 };
-const WALK_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.1,
-    most: 5.0,
-    whole: false,
-    short: true,
-    help: "How fast they walk from grass to grass.",
-    more: "animals walk faster",
-};
-const TROT_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.1,
-    most: 10.0,
-    whole: false,
-    short: true,
-    help: "How fast they go home.",
-    more: "animals are home sooner after they fled",
-};
-const TROTS_BEYOND: About = About {
-    unit: "Metres",
-    least: 0.0,
-    most: 500.0,
-    whole: false,
-    short: true,
-    help: "Farther than this from where it wants to be, an animal trots.",
-    more: "animals walk longer ways home without a hurry",
-};
-const RUN_SPEED: About = About {
-    unit: "MetresPerSecond",
-    least: 0.5,
-    most: 25.0,
-    whole: false,
-    short: true,
-    help: "How fast they run from a dragon.",
-    more: "animals are harder to catch",
-};
-const TIRE_SECONDS: About = About {
-    unit: "Seconds",
-    least: 1.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How long they can run until they are out of breath.",
-    more: "animals run at full speed for longer",
-};
-const TIRED_SPEED: About = About {
-    unit: "Factor",
-    least: 0.05,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How fast they still run when they are out of breath, compared with fresh ones.",
-    more: "tired animals are still hard to catch",
-};
-const RESTS_SLOWER: About = About {
-    unit: "Factor",
-    least: 0.1,
-    most: 100.0,
-    whole: false,
-    short: true,
-    help: "How much longer it takes to get their breath back than to lose it.",
-    more: "animals need longer to get their breath back",
-};
-const ROOM_METRES: About = About {
-    unit: "Metres",
-    least: 0.5,
-    most: 20.0,
-    whole: false,
-    short: false,
-    help: "How much room they like between each other.",
-    more: "animals stand farther apart",
-};
-const TOUCH_METRES: About = About {
-    unit: "Metres",
-    least: 0.1,
-    most: 5.0,
-    whole: false,
-    short: false,
-    help: "How near the middles of two animals are when they touch.",
-    more: "animals push each other away from farther off",
-};
-const PUSH_SPEED: About = About {
-    unit: "PerSecond",
-    least: 0.0,
-    most: 60.0,
-    whole: false,
-    short: false,
-    help: "How fast they push each other apart, for each metre that they are too close.",
-    more: "animals that touch move apart faster",
-};
-const NOTICE_METRES: About = About {
-    unit: "Metres",
-    least: 0.0,
-    most: 2000.0,
-    whole: false,
-    short: true,
-    help: "How far away a dragon is when they look up.",
-    more: "animals look up earlier",
-};
-const FLEE_METRES: About = About {
-    unit: "Metres",
-    least: 0.0,
-    most: 2000.0,
-    whole: false,
-    short: true,
-    help: "How far away a dragon is when they run.",
-    more: "animals run earlier",
-};
-const STAYS_AFRAID: About = About {
-    unit: "Factor",
-    least: 1.0,
-    most: 10.0,
-    whole: false,
-    short: true,
-    help: "How much farther away a dragon has to be before those who saw it stop running.",
-    more: "animals that run stop later",
-};
-const TIRED_AFRAID: About = About {
-    unit: "Factor",
-    least: 0.05,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How much closer a dragon may come to one that is out of breath.",
-    more: "tired animals still run early",
-};
-const EXPECT_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How much of the dragon's way they expect.",
-    more: "animals run earlier from a fast dragon",
-};
-const CALM_FACTOR: About = About {
-    unit: "Factor",
-    least: 1.0,
-    most: 10.0,
-    whole: false,
-    short: true,
-    help: "How much farther than to flee a dragon has to be for them to graze while they see it.",
-    more: "animals only graze again when the dragon is farther away",
-};
-const CALM_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 120.0,
-    whole: false,
-    short: true,
-    help: "How long they watch after they ran, before they graze again.",
-    more: "animals watch longer after a flight",
-};
-const ALARM_METRES: About = About {
-    unit: "Metres",
-    least: 0.0,
-    most: 500.0,
-    whole: false,
-    short: false,
-    help: "How near the others of its herd have to be to run too.",
-    more: "the fright of one animal spreads farther",
-};
-const ALARM_CHANCE: About = About {
-    unit: "Chance",
-    least: 0.001,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How likely one is to follow in each tick, so that not all of them run at once.",
-    more: "the whole herd runs sooner after the first one",
-};
-const LOOK_UP_CHANCE: About = About {
-    unit: "Chance",
-    least: 0.0,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How likely one is to look up in each tick at a dragon that is new to it.",
-    more: "animals look at a new dragon sooner",
-};
-const USED_LOOK_UP_CHANCE: About = About {
-    unit: "Chance",
-    least: 0.0,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How likely one is to look up in each tick at a dragon that it is used to.",
-    more: "animals still look at a dragon that they know",
-};
-const USED_TO_SECONDS: About = About {
-    unit: "Seconds",
-    least: 1.0,
-    most: 3600.0,
-    whole: false,
-    short: true,
-    help: "How long until they are used to a dragon that stays where it is.",
-    more: "animals stay wary for longer",
-};
-const FORGET_SECONDS: About = About {
-    unit: "Seconds",
-    least: 1.0,
-    most: 3600.0,
-    whole: false,
-    short: true,
-    help: "How long until they forget that again.",
-    more: "animals stay used to dragons for longer",
-};
-const GRAZE_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "The least time that they graze before they do something else.",
-    more: "animals graze longer at one place",
-};
-const GRAZE_SECONDS_MORE: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How much longer it may be, by luck.",
-    more: "animals differ more in how long they graze",
-};
-const GLANCE_CHANCE: About = About {
-    unit: "Chance",
-    least: 0.0,
-    most: 1.0,
-    whole: false,
-    short: true,
-    help: "How likely they look around after they grazed, although nothing is there.",
-    more: "animals look around more often while they graze",
-};
-const GLANCE_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "The least time that this takes.",
-    more: "animals look around for longer",
-};
-const GLANCE_SECONDS_MORE: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How much longer it may be, by luck.",
-    more: "animals differ more in how long they look around",
-};
-const WATCH_SECONDS: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "The least time that they look at a dragon.",
-    more: "animals watch a dragon for longer",
-};
-const WATCH_SECONDS_MORE: About = About {
-    unit: "Seconds",
-    least: 0.0,
-    most: 600.0,
-    whole: false,
-    short: true,
-    help: "How much longer it may be, by luck.",
-    more: "animals differ more in how long they watch",
-};
-const STEER_CALM: About = About {
-    unit: "RadiansPerSecond",
-    least: 0.1,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How fast they turn while they walk.",
-    more: "animals turn faster while they walk",
-};
-const STEER_FLEEING: About = About {
-    unit: "RadiansPerSecond",
-    least: 0.1,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How fast they turn while they run.",
-    more: "animals dodge better",
-};
-const START_CALM: About = About {
-    unit: "MetresPerSecondSquared",
-    least: 0.1,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "How quickly they start and stop while they walk.",
-    more: "animals start and stop walking faster",
-};
-const START_FLEEING: About = About {
-    unit: "MetresPerSecondSquared",
-    least: 0.1,
-    most: 60.0,
-    whole: false,
-    short: true,
-    help: "How quickly they start to run.",
-    more: "animals get away faster",
-};
-const UPHILL_COSTS: About = About {
-    unit: "Factor",
-    least: 0.0,
-    most: 1.2,
-    whole: false,
-    short: true,
-    help: "How much of their speed a steep slope costs.",
-    more: "animals are slower uphill",
-};
-const CLIMB_SLOPE: About = About {
-    unit: "Slope",
-    least: 0.05,
-    most: 5.0,
-    whole: false,
-    short: false,
-    help: "The steepest step that they take.",
-    more: "animals get to steeper places",
-};
-const CLIMB_SLOPE_AT_MOST: About = About {
-    unit: "Slope",
-    least: 0.05,
-    most: 10.0,
-    whole: false,
-    short: false,
-    help: "The steepest step if there is no other way home.",
-    more: "animals get home over steeper rocks",
-};
-const STAYS_TOGETHER: About = About {
-    unit: "Factor",
-    least: 0.0,
-    most: 5.0,
-    whole: false,
-    short: true,
-    help: "How much a fleeing animal goes to the middle of its herd, compared with away from the danger.",
-    more: "a fleeing herd stays closer together",
-};
-const RUNS_ALONG: About = About {
-    unit: "Factor",
-    least: 0.0,
-    most: 5.0,
-    whole: false,
-    short: true,
-    help: "How much a fleeing animal goes where the others go.",
-    more: "a fleeing herd runs more in one direction",
-};
-const LOOK_TICKS: About = About {
-    unit: "Ticks",
-    least: 1.0,
-    most: 120.0,
-    whole: true,
-    short: true,
-    help: "How often they look at the ground ahead.",
-    more: "animals react later to the ground and cost less time",
-};
-const TRAIL_POINTS: About = About {
-    unit: "Count",
-    least: 2.0,
-    most: 10000.0,
-    whole: true,
-    short: true,
-    help: "How many points of the way that it fled an animal remembers.",
-    more: "animals find home from farther away",
-};
-const TRAIL_METRES: About = About {
-    unit: "Metres",
-    least: 0.5,
-    most: 50.0,
-    whole: false,
-    short: false,
-    help: "How far apart these points are.",
-    more: "animals remember their way less exactly and farther",
-};
-const RETURN_SECONDS: About = About {
-    unit: "Seconds",
-    least: 1.0,
-    most: 36000.0,
-    whole: false,
-    short: true,
-    help: "How long until another animal joins a herd that lost some, if no dragon is near.",
-    more: "herds grow back more slowly",
-};
 const STRENGTH_LASTS: About = About {
     unit: "Seconds",
     least: 1.0,
@@ -10850,6 +10480,357 @@ const SITS_FULLY: About = About {
     help: "It slows down to a walk fully when it has pressed on its feet this much.",
     more: "dragons take longer to slow down to a walk after a landing",
 };
+const WALK_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.1,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How fast they walk from grass to grass.",
+    more: "animals walk faster",
+};
+const TROT_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.1,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How fast they go home.",
+    more: "animals are home sooner after they fled",
+};
+const TROTS_BEYOND: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 500.0,
+    whole: false,
+    short: true,
+    help: "Farther than this from where it wants to be, an animal trots.",
+    more: "animals walk longer ways home without a hurry",
+};
+const RUN_SPEED: About = About {
+    unit: "MetresPerSecond",
+    least: 0.5,
+    most: 25.0,
+    whole: false,
+    short: true,
+    help: "How fast they run from a dragon.",
+    more: "animals are harder to catch",
+};
+const TIRE_SECONDS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How long they can run until they are out of breath.",
+    more: "animals run at full speed for longer",
+};
+const TIRED_SPEED: About = About {
+    unit: "Factor",
+    least: 0.05,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How fast they still run when they are out of breath, compared with fresh ones.",
+    more: "tired animals are still hard to catch",
+};
+const RESTS_SLOWER: About = About {
+    unit: "Factor",
+    least: 0.1,
+    most: 100.0,
+    whole: false,
+    short: true,
+    help: "How much longer it takes to get their breath back than to lose it.",
+    more: "animals need longer to get their breath back",
+};
+const STEER_CALM: About = About {
+    unit: "RadiansPerSecond",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they turn while they walk.",
+    more: "animals turn faster while they walk",
+};
+const STEER_FLEEING: About = About {
+    unit: "RadiansPerSecond",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How fast they turn while they run.",
+    more: "animals dodge better",
+};
+const START_CALM: About = About {
+    unit: "MetresPerSecondSquared",
+    least: 0.1,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How quickly they start and stop while they walk.",
+    more: "animals start and stop walking faster",
+};
+const START_FLEEING: About = About {
+    unit: "MetresPerSecondSquared",
+    least: 0.1,
+    most: 60.0,
+    whole: false,
+    short: true,
+    help: "How quickly they start to run.",
+    more: "animals get away faster",
+};
+const UPHILL_COSTS: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 1.2,
+    whole: false,
+    short: true,
+    help: "How much of their speed a steep slope costs.",
+    more: "animals are slower uphill",
+};
+const CLIMB_SLOPE: About = About {
+    unit: "Slope",
+    least: 0.05,
+    most: 5.0,
+    whole: false,
+    short: false,
+    help: "The steepest step that they take.",
+    more: "animals get to steeper places",
+};
+const CLIMB_SLOPE_AT_MOST: About = About {
+    unit: "Slope",
+    least: 0.05,
+    most: 10.0,
+    whole: false,
+    short: false,
+    help: "The steepest step if there is no other way home.",
+    more: "animals get home over steeper rocks",
+};
+const GRAZE_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "The least time that they graze before they do something else.",
+    more: "animals graze longer at one place",
+};
+const GRAZE_SECONDS_MORE: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How much longer it may be, by luck.",
+    more: "animals differ more in how long they graze",
+};
+const LOOK_UP_CHANCE: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely one is to look up in each tick at a dragon that is new to it.",
+    more: "animals look at a new dragon sooner",
+};
+const USED_LOOK_UP_CHANCE: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely one is to look up in each tick at a dragon that it is used to.",
+    more: "animals still look at a dragon that they know",
+};
+const USED_TO_SECONDS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 3600.0,
+    whole: false,
+    short: true,
+    help: "How long until they are used to a dragon that stays where it is.",
+    more: "animals stay wary for longer",
+};
+const FORGET_SECONDS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 3600.0,
+    whole: false,
+    short: true,
+    help: "How long until they forget that again.",
+    more: "animals stay used to dragons for longer",
+};
+const WATCH_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "The least time that they look at a dragon.",
+    more: "animals watch a dragon for longer",
+};
+const WATCH_SECONDS_MORE: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How much longer it may be, by luck.",
+    more: "animals differ more in how long they watch",
+};
+const GLANCE_CHANCE: About = About {
+    unit: "Chance",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely they look around after they grazed, although nothing is there.",
+    more: "animals look around more often while they graze",
+};
+const GLANCE_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "The least time that this takes.",
+    more: "animals look around for longer",
+};
+const GLANCE_SECONDS_MORE: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 600.0,
+    whole: false,
+    short: true,
+    help: "How much longer it may be, by luck.",
+    more: "animals differ more in how long they look around",
+};
+const NOTICE_METRES: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 2000.0,
+    whole: false,
+    short: true,
+    help: "How far away a dragon is when they look up.",
+    more: "animals look up earlier",
+};
+const FLEE_METRES: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 2000.0,
+    whole: false,
+    short: true,
+    help: "How far away a dragon is when they run.",
+    more: "animals run earlier",
+};
+const STAYS_AFRAID: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much farther away a dragon has to be before those who saw it stop running.",
+    more: "animals that run stop later",
+};
+const TIRED_AFRAID: About = About {
+    unit: "Factor",
+    least: 0.05,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much closer a dragon may come to one that is out of breath.",
+    more: "tired animals still run early",
+};
+const EXPECT_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "How much of the dragon's way they expect.",
+    more: "animals run earlier from a fast dragon",
+};
+const CALM_FACTOR: About = About {
+    unit: "Factor",
+    least: 1.0,
+    most: 10.0,
+    whole: false,
+    short: true,
+    help: "How much farther than to flee a dragon has to be for them to graze while they see it.",
+    more: "animals only graze again when the dragon is farther away",
+};
+const CALM_SECONDS: About = About {
+    unit: "Seconds",
+    least: 0.0,
+    most: 120.0,
+    whole: false,
+    short: true,
+    help: "How long they watch after they ran, before they graze again.",
+    more: "animals watch longer after a flight",
+};
+const ALARM_METRES: About = About {
+    unit: "Metres",
+    least: 0.0,
+    most: 500.0,
+    whole: false,
+    short: false,
+    help: "How near the others of its herd have to be to run too.",
+    more: "the fright of one animal spreads farther",
+};
+const ALARM_CHANCE: About = About {
+    unit: "Chance",
+    least: 0.001,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How likely one is to follow in each tick, so that not all of them run at once.",
+    more: "the whole herd runs sooner after the first one",
+};
+const ROOM_METRES: About = About {
+    unit: "Metres",
+    least: 0.5,
+    most: 20.0,
+    whole: false,
+    short: false,
+    help: "How much room they like between each other.",
+    more: "animals stand farther apart",
+};
+const TOUCH_METRES: About = About {
+    unit: "Metres",
+    least: 0.1,
+    most: 5.0,
+    whole: false,
+    short: false,
+    help: "How near the middles of two animals are when they touch.",
+    more: "animals push each other away from farther off",
+};
+const PUSH_SPEED: About = About {
+    unit: "PerSecond",
+    least: 0.0,
+    most: 60.0,
+    whole: false,
+    short: false,
+    help: "How fast they push each other apart, for each metre that they are too close.",
+    more: "animals that touch move apart faster",
+};
+const STAYS_TOGETHER: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much a fleeing animal goes to the middle of its herd, compared with away from the danger.",
+    more: "a fleeing herd stays closer together",
+};
+const RUNS_ALONG: About = About {
+    unit: "Factor",
+    least: 0.0,
+    most: 5.0,
+    whole: false,
+    short: true,
+    help: "How much a fleeing animal goes where the others go.",
+    more: "a fleeing herd runs more in one direction",
+};
 const CRUISE_SPEED: About = About {
     unit: "MetresPerSecond",
     least: 0.01,
@@ -11056,6 +11037,60 @@ const DAY_MINUTES: About = About {
     short: true,
     help: "How long a day of the game lasts in real time.",
     more: "the sun moves more slowly",
+};
+const LOOK_TICKS: About = About {
+    unit: "Ticks",
+    least: 1.0,
+    most: 120.0,
+    whole: true,
+    short: true,
+    help: "How often they look at the ground ahead.",
+    more: "animals react later to the ground and cost less time",
+};
+const TRAIL_POINTS: About = About {
+    unit: "Count",
+    least: 2.0,
+    most: 10000.0,
+    whole: true,
+    short: true,
+    help: "How many points of the way that it fled an animal remembers.",
+    more: "animals find home from farther away",
+};
+const TRAIL_METRES: About = About {
+    unit: "Metres",
+    least: 0.5,
+    most: 50.0,
+    whole: false,
+    short: false,
+    help: "How far apart these points are.",
+    more: "animals remember their way less exactly and farther",
+};
+const RETURN_SECONDS: About = About {
+    unit: "Seconds",
+    least: 1.0,
+    most: 36000.0,
+    whole: false,
+    short: true,
+    help: "How long until another animal joins a herd that lost some, if no dragon is near.",
+    more: "herds grow back more slowly",
+};
+const GOOD_GROUND: About = About {
+    unit: "Share",
+    least: 0.0,
+    most: 1.0,
+    whole: false,
+    short: true,
+    help: "How much of a pasture has to be ground that the creature likes.",
+    more: "herds only settle where nearly everything around is as they like it",
+};
+const PLACE_TRIES: About = About {
+    unit: "Count",
+    least: 1.0,
+    most: 5000.0,
+    whole: true,
+    short: true,
+    help: "How many places a herd looks at. If none is good enough, it takes the best of them.",
+    more: "herds look longer for a good pasture, and a world takes longer to begin",
 };
 const AT: About = About {
     unit: "Share",

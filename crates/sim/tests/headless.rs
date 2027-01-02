@@ -1,5 +1,7 @@
 //! The simulation without a window, on the real island.
 
+mod pastures;
+
 use std::f32::consts::TAU;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
@@ -14,6 +16,8 @@ use sim::{Land, Reflexes, Save, SaveError, Simulation};
 use world::island::Island;
 use world::nature::{Nature, Sort};
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, Herd, regions};
 
 /// Kilograms of one that is two thirds as long as an adult.
 const YOUNG: f32 = 0.3 * ADULT;
@@ -106,14 +110,14 @@ fn the_same_commands_give_the_same_world() {
 #[test]
 fn a_save_is_as_long_as_its_version_was() {
     let mut numbers = Definitions::read(&assets().join("data")).unwrap();
-    numbers.herds = vec![defs::Herd { males: 0, females: 1, young: 0, ..numbers.herds[0] }];
+    numbers.regions = regions(&numbers, &[Herd { males: 0, females: 1, young: 0, ..HERDS[0] }]);
     numbers.shoals = vec![defs::Shoal { fish_count: 1, ..numbers.shoals[0] }];
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
     let mut sim = Simulation::new(land(), mind, numbers);
     sim.step(&[order(1, Command::Join), order(1, Command::Move(DVec3::new(0.0, 900.0, 0.0))), order(1, Command::Duel(Some(ADULT)))]);
     let length = sim.save().to_bytes().len();
     let why = "If what a save holds has changed, raise saveVersion in ontology/data/world.jsonld, and then write both numbers here";
-    assert_eq!((Save::VERSION, length), (31, 4590), "{why}");
+    assert_eq!((Save::VERSION, length), (32, 4610), "{why}");
 }
 
 #[test]

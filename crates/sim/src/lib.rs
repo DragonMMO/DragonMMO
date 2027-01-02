@@ -25,6 +25,7 @@ mod hunt;
 pub mod minds;
 mod needs;
 pub mod oil;
+pub mod pasture;
 mod place;
 mod save;
 mod schedule;
@@ -50,7 +51,7 @@ use world::trunks::Trunks;
 use body::Body;
 use components::{
     AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs,
-    NextId, Orders, Stand, Swimmer, Thirst, Toasted, WorldSeed,
+    NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
@@ -93,13 +94,20 @@ pub struct Simulation {
 }
 
 impl Simulation {
+    /// The world whose luck begins with 0. It is always the same one.
     pub fn new(land: Land, reflexes: Reflexes, defs: Definitions) -> Self {
+        Self::with_luck(land, reflexes, defs, 0)
+    }
+
+    /// A world with its own luck. In another one, dragons look different and herds live elsewhere.
+    pub fn with_luck(land: Land, reflexes: Reflexes, defs: Definitions, seed: u64) -> Self {
         let mut world = World::new();
         world.insert_resource(land);
         world.insert_resource(Clock { tick: 0, hour: defs.weather.begins_at_hour.into() });
         world.insert_resource(reflexes);
         world.insert_resource(NextId { next: 1 });
-        world.insert_resource(WorldSeed::default());
+        world.insert_resource(WorldSeed { begins_with: seed });
+        world.insert_resource(Pastures::default());
         world.insert_resource(Orders::default());
         world.insert_resource(Meals::default());
         world.insert_resource(Burning::default());
@@ -112,11 +120,6 @@ impl Simulation {
         herd::settle(&mut simulation.world);
         trout::settle(&mut simulation.world);
         simulation
-    }
-
-    /// Gives this world its own luck. Dragons of another world look different.
-    pub fn seed(&mut self, seed: u64) {
-        self.world.insert_resource(WorldSeed { begins_with: seed });
     }
 
     /// Keeps it on the thread that calls it, for whoever runs many of them at once. The world is the same.

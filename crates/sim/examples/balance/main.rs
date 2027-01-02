@@ -37,8 +37,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         [assets, part] => (assets, part.to_lowercase()),
         _ => return Err("balance <assets> [part of a name]".into()),
     };
-    let world = World::read(Path::new(assets))?;
-    let targets = ToolDefinitions::read(&Path::new(assets).join("data"))?.balance_targets;
+    let tools = ToolDefinitions::read(&Path::new(assets).join("data"))?;
+    let world = World::read(Path::new(assets), &tools)?;
+    let targets = tools.balance_targets;
     let wanted = |name: String| name.to_lowercase().contains(&part);
 
     let runs = MEASURED.iter().filter(|(names, _)| names.iter().any(|name| wanted(format!("{name:?}"))));

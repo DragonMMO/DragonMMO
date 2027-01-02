@@ -5,6 +5,8 @@
       "@id": "dragon:Creature_Deer", "@type": "dragon:Creature",
       "summary": "A little larger than a sheep, and more of a meal. Deer live in small herds.",
       "creatureName": "deer",
+      "temperament": "dragon:Temperament_SkittishHerd",
+      "habitat": "dragon:Habitat_WoodEdge",
       "forms": [{"form": "Male", "weighs": 110.0, "bodySize": 1.25, "toMiddle": 0.78, "toSkin": 0.23, "stepPitch": 0.88}],
       "grazesAt": 0.14,
       "grazesNoseDown": 62.0,

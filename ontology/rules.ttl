@@ -82,9 +82,9 @@ dragon:Game5 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 5 ;
     dragon:enforcedBy "Check" , "Test" ;
     dragon:heldIn "crates/sim/tests/headless.rs::no_wind_carries_a_dragon" .
 dragon:Game6 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 6 ;
-    dragon:statement "Every herd has a pasture of its own, on dry land that its animals can walk on." ;
-    dragon:enforcedBy "Check" , "Test" ;
-    dragon:heldIn "crates/sim/tests/herd.rs::a_herd_grazes_in_peace_and_stays_on_its_pasture" .
+    dragon:statement "The game finds every herd a pasture of its own in its region, on dry ground that its creature likes." ;
+    dragon:enforcedBy "Shape" , "Check" , "Test" ;
+    dragon:heldIn "crates/sim/tests/herd.rs::a_herd_grazes_in_peace_and_stays_on_its_pasture" , "crates/sim/tests/regions.rs::every_herd_finds_a_pasture_that_its_creature_likes" .
 
 dragon:Systems5 a dragon:Rule ; dragon:group dragon:Systems ; dragon:number 5 ;
     dragon:statement "There is no \"the player\" in the simulation. There are dragons, and some of them are controlled by a player." ;
@@ -149,4 +149,8 @@ dragon:Game14 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 14 ;
 dragon:Game15 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 15 ;
     dragon:statement "A look is only a look. Nobody flies faster, reaches farther or is easier to hit because of a trait." ;
     dragon:why "Whoever likes short wings must not lose fights for it. What makes dragons stronger or weaker is a matter of its own." ;
+    dragon:enforcedBy "Check" .
+dragon:Game16 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 16 ;
+    dragon:statement "No code of the game names a creature. What is special about one is in its data." ;
+    dragon:why "There may be hundreds. Each name in the code would be one more place to look at for every new one." ;
     dragon:enforcedBy "Check" .

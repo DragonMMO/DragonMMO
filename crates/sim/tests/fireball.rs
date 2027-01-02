@@ -1,5 +1,7 @@
 //! Checks where balls of fire fly on the real island, and what they do there.
 
+mod pastures;
+
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
@@ -15,6 +17,8 @@ use sim::{Land, Reflexes, Save, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, regions};
 
 const ME: PlayerId = PlayerId(1);
 const OTHER: PlayerId = PlayerId(2);
@@ -46,9 +50,9 @@ fn say(sim: &mut Simulation, player: PlayerId, commands: &[Command]) {
 fn simulation(mass: f32, at: DVec3, herds: bool) -> Simulation {
     let numbers = numbers();
     let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-    let herds = if herds { numbers.herds.clone() } else { Vec::new() };
+    let regions = regions(&numbers, if herds { &HERDS } else { &[] });
     let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
-    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, herds, ..numbers });
+    let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, regions, ..numbers });
     say(&mut sim, ME, &[Command::Join, Command::Move(at)]);
     sim
 }

@@ -309,8 +309,9 @@ mod tests {
         let new = || Simulation::new(land.clone(), mind.clone(), game.clone());
         let begin = || {
             let mut simulation = new();
-            let flock = &game.herds[2];
-            let at = DVec3::new(flock.pasture_east, 0.0, flock.pasture_south + 45.0);
+            // Beside a herd, wherever the luck of this world puts it.
+            let flock = sim::pasture::all(&land, &game, 0)[0].at;
+            let at = DVec3::new(flock.x, 0.0, flock.y + 45.0);
             let high = f64::from(island.height(at.x, at.z)) + 14.0;
             // The fight has gone on for a while by then, so both do all that one does in a fight.
             let other = |player, command| Order { player: PlayerId(player), command };
@@ -515,7 +516,7 @@ mod tests {
         use render::{Frame, Quality, Renderer};
         let mut game = crate::game::Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
         let mut panel = Panel::new(&game.numbers, &game.defs);
-        while GROUPS[panel.group].entry != "TheSheepLife" {
+        while GROUPS[panel.group].entry != "Temperament_SkittishHerd" {
             panel.group += 1;
         }
         panel.knob = 11;

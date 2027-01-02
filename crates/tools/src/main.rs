@@ -4,12 +4,16 @@ mod animals;
 mod blocks;
 mod compare;
 mod creature;
+mod creature_picture;
 mod duels;
 mod film;
 mod flowers;
+mod herds;
 mod island;
 mod looks;
 mod models;
+#[path = "../../sim/tests/pastures/mod.rs"]
+mod pastures;
 mod picture;
 mod pops;
 mod portraits;
@@ -37,7 +41,10 @@ cargo run --release -p tools -- <what>
                     known look. With the word large, each picture is as large as a screen
   dragon, trout     turn the models in art into the files that the game loads. dragon shape leaves the
                     textures as they are, which is quicker
-  creature <name>   the same for a creature, such as sheep, as art/<name>/model.json says it
+  creature <name> [picture]  the same for a creature, such as sheep, as art/<name>/model.json says it, and its
+                    picture for the bestiary. With the word picture only that
+  herds [folder]    a map for each creature: where it likes the ground, its regions, and where its herds begin in
+                    many worlds. Fails if a herd finds no good place somewhere
   rocks             makes the models of cliffs and boulders
   flowers           makes the models of flowers and tall grass, and their textures
   twigs             connects loose twigs in the models of trees
@@ -86,7 +93,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let [path, what, looks @ ..] = &words[..] else { return Err("say which file, which view, and which looks".into()) };
             looks::sheet(Path::new(path), what, looks)
         }
-        Some("creature") => creature::make(&words.next().ok_or("Which creature?")?, Path::new("art"), Path::new("assets")),
+        Some("creature") => {
+            let (name, assets) = (words.next().ok_or("Which creature?")?, Path::new("assets"));
+            if words.next().as_deref() != Some("picture") {
+                creature::make(&name, Path::new("art"), assets)?;
+            }
+            creature_picture::take(&name, assets)
+        }
+        Some("herds") => {
+            let folder = words.next().map_or_else(|| std::env::temp_dir().join("herds"), PathBuf::from);
+            herds::show(Path::new("assets"), &folder)
+        }
         Some("trout") => trout::make(Path::new("art"), Path::new("assets")),
         Some("rocks") => Ok(rocks::make()?),
         Some("flowers") => Ok(flowers::make()?),

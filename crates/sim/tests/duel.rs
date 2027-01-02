@@ -36,7 +36,7 @@ fn alone(mass: f32, high: f64) -> Simulation {
     let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
     let numbers = Definitions::read(&assets().join("data")).unwrap();
     let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-    let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, herds: Vec::new(), ..numbers });
+    let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, regions: Vec::new(), ..numbers });
     let at = land().island.place("meadow").unwrap() + DVec3::Y * high;
     order(&mut sim, &[Command::Join, Command::Move(at)]);
     sim

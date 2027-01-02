@@ -5,6 +5,8 @@
       "@id": "dragon:Creature_Sheep", "@type": "dragon:Creature",
       "summary": "Most of a herd are ewes. Rams have horns, and lambs stay near a ewe, with quick steps and a little less speed.",
       "creatureName": "sheep",
+      "temperament": "dragon:Temperament_SkittishHerd",
+      "habitat": "dragon:Habitat_OpenGrass",
       "forms": [
         {"form": "Male", "weighs": 90.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "stepPitch": 0.78, "call": "sheep/bleat", "callPitch": 0.78},
         {"form": "Female", "weighs": 70.0, "bodySize": 1.0, "toMiddle": 0.57, "toSkin": 0.25, "call": "sheep/bleat"},

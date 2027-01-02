@@ -226,7 +226,11 @@ impl Game {
     pub fn reload(&mut self) -> std::io::Result<bool> {
         let (client, defs) = self.read()?;
         let old = &self.numbers;
-        let restart = old.scenery != defs.scenery || old.plants != defs.plants || old.herds != defs.herds || old.shoals != defs.shoals;
+        let restart = old.scenery != defs.scenery
+            || old.plants != defs.plants
+            || old.regions != defs.regions
+            || old.habitats != defs.habitats
+            || old.shoals != defs.shoals;
         self.defs = client;
         self.tune(defs);
         Ok(restart)

@@ -57,6 +57,7 @@ dragon:Doing a dragon:RustType ; dragon:rustPath "protocol::animal::Doing" ;
 dragon:Point a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec3" ; rdfs:comment "A place in the world, in metres." .
 dragon:MapPoint a dragon:RustType ; dragon:rustPath "dragon_core::glam::DVec2" ; rdfs:comment "A place on the map: metres to the east and to the south." .
 dragon:MapPoints a dragon:RustType ; dragon:rustPath "Vec<dragon_core::glam::DVec2>" ; rdfs:comment "Places on the map, in an order." .
+dragon:PastureList a dragon:RustType ; dragon:rustPath "Vec<crate::pasture::Pasture>" ; rdfs:comment "Pastures, each with the herd that it belongs to." .
 dragon:MealList a dragon:RustType ; dragon:rustPath "Vec<crate::needs::Meal>" ; rdfs:comment "Meals, each with the dragon that swallowed it." .
 
 dragon:MaybeWay a dragon:RustType ; dragon:rustPath "Option<dragon_core::glam::Vec3>" ; rdfs:comment "A direction, or nothing." .
@@ -483,12 +484,19 @@ dragon:NextId a owl:Class ; rdfs:subClassOf dragon:WorldState ;
 dragon:next a owl:ObjectProperty ;
     rdfs:domain dragon:NextId ; rdfs:range dragon:Whole64 ;
     rdfs:comment "The next number that nobody has yet." .
+dragon:Pastures a owl:Class ; rdfs:subClassOf dragon:WorldState ;
+    dragon:saved true ;
+    dragon:beginsEmpty true ;
+    dragon:fields ( dragon:grazed ) ;
+    rdfs:comment "Where each herd lives. Luck chose the place, so no definition knows it." .
+dragon:grazed a owl:ObjectProperty ;
+    rdfs:domain dragon:Pastures ; rdfs:range dragon:PastureList ;
+    rdfs:comment "The pasture of each herd, by the number that its animals know it by." .
 dragon:WorldSeed a owl:Class ; rdfs:subClassOf dragon:WorldState ;
     dragon:saved true ;
     dragon:beginsEmpty true ;
     dragon:fields ( dragon:beginsWith ) ;
-    dragon:usedBesides "Whoever starts a world sets it, and each new dragon gets its look from it and from its id." ;
-    rdfs:comment "What chance starts from in this world, so that another world has other dragons." .
+    rdfs:comment "What chance starts from in this world. Whoever starts it chooses this, so another world has other dragons, and its herds live elsewhere." .
 dragon:beginsWith a owl:ObjectProperty ;
     rdfs:domain dragon:WorldSeed ; rdfs:range dragon:Whole64 ;
     rdfs:comment "Any number. The same one always gives the same dragons." .

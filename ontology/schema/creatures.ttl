@@ -5,7 +5,7 @@
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Animals: what each creature is, where its herds live, how they live, and what fire and dragons do to them.
+# Animals: what each creature is, which regions have which, how they live, and what fire and dragons do to them.
 # Every creature is an entry in a file of its own, in ontology/data/creatures. Code knows none of them by name.
 
 dragon:FormName a rdfs:Datatype ;
@@ -16,7 +16,7 @@ dragon:Creature a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "Creature" ;
     dragon:tunedByHand "There may be hundreds of them, and each has a file of its own." ;
-    dragon:fields ( dragon:creatureName dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:symbol ) ;
+    dragon:fields ( dragon:creatureName dragon:temperament dragon:habitat dragon:forms dragon:grazesAt dragon:grazesNoseDown dragon:symbol ) ;
     rdfs:comment "One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt." .
 
 dragon:Form a owl:Class ;
@@ -24,19 +24,67 @@ dragon:Form a owl:Class ;
     dragon:fields ( dragon:form dragon:weighs dragon:bodySize dragon:toMiddle dragon:toSkin dragon:walksFaster dragon:runsFaster dragon:stepPitch dragon:call dragon:callPitch ) ;
     rdfs:comment "A male, a female or a young one of a creature, with its body." .
 
-dragon:Herd a owl:Class ;
+dragon:Habitat a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
-    dragon:idPrefix "Herd" ;
-    dragon:needsRestart "How many animals there are only counts when a world begins." ;
-    dragon:fields ( dragon:creature dragon:pastureEast dragon:pastureSouth dragon:roamMetres dragon:males dragon:females dragon:young ) ;
-    rdfs:comment "Animals of one creature that live together, and their pasture." .
+    dragon:idPrefix "Habitat" ;
+    dragon:needsRestart "Herds look for a pasture when a world begins." ;
+    dragon:fields ( dragon:gentlestSlope dragon:steepestSlope dragon:leastTrees dragon:mostTrees dragon:lowestGround dragon:highestGround ) ;
+    rdfs:comment "What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there." .
 
-dragon:SheepLife a owl:Class ;
+dragon:Region a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
-    dragon:idPrefix "TheSheepLife" ;
+    dragon:idPrefix "Region" ;
+    dragon:needsRestart "How many animals there are only counts when a world begins." ;
+    dragon:fields ( dragon:areas dragon:residents ) ;
+    rdfs:comment "A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes the ground. In another world it is another one." .
+
+dragon:Area a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:areaEast dragon:areaSouth dragon:areaMetres ) ;
+    rdfs:comment "A round piece of a region." .
+
+dragon:Resident a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:creature dragon:herdsHere dragon:roamMetres dragon:males dragon:females dragon:young ) ;
+    rdfs:comment "A creature that lives in a region, and what each of its herds there is like when it is complete." .
+
+dragon:Temperament a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Temperament" ;
+    dragon:fields ( dragon:moves dragon:grazes dragon:watches dragon:fears dragon:herds ) ;
+    rdfs:comment "How an animal lives: each of its behaviours with its numbers. Many creatures can share one." .
+
+dragon:Moving a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:walkSpeed dragon:trotSpeed dragon:trotsBeyond dragon:runSpeed dragon:tireSeconds dragon:tiredSpeed dragon:restsSlower dragon:steerCalm dragon:steerFleeing dragon:startCalm dragon:startFleeing dragon:uphillCosts dragon:climbSlope dragon:climbSlopeAtMost ) ;
+    rdfs:comment "How fast it is, how long it can run, how quickly it turns, and how steep it goes." .
+
+dragon:Grazing a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:grazeSeconds dragon:grazeSecondsMore ) ;
+    rdfs:comment "How long it eats grass before it does something else." .
+
+dragon:Watching a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:lookUpChance dragon:usedLookUpChance dragon:usedToSeconds dragon:forgetSeconds dragon:watchSeconds dragon:watchSecondsMore dragon:glanceChance dragon:glanceSeconds dragon:glanceSecondsMore ) ;
+    rdfs:comment "How often it looks up and for how long, and how it gets used to a dragon that stays." .
+
+dragon:Fearing a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:noticeMetres dragon:fleeMetres dragon:staysAfraid dragon:tiredAfraid dragon:expectSeconds dragon:calmFactor dragon:calmSeconds dragon:alarmMetres dragon:alarmChance ) ;
+    rdfs:comment "From how near a dragon frightens it, and for how long. Distances are those to an adult that stands still. Smaller ones may come closer, and faster ones seem nearer." .
+
+dragon:Herding a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:roomMetres dragon:touchMetres dragon:pushSpeed dragon:staysTogether dragon:runsAlong ) ;
+    rdfs:comment "How close together a herd is, when it grazes and when it runs." .
+
+dragon:Wildlife a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "TheWildlife" ;
     dragon:single true ;
-    dragon:fields ( dragon:walkSpeed dragon:trotSpeed dragon:trotsBeyond dragon:runSpeed dragon:tireSeconds dragon:tiredSpeed dragon:restsSlower dragon:roomMetres dragon:touchMetres dragon:pushSpeed dragon:noticeMetres dragon:fleeMetres dragon:staysAfraid dragon:tiredAfraid dragon:expectSeconds dragon:calmFactor dragon:calmSeconds dragon:alarmMetres dragon:alarmChance dragon:lookUpChance dragon:usedLookUpChance dragon:usedToSeconds dragon:forgetSeconds dragon:grazeSeconds dragon:grazeSecondsMore dragon:glanceChance dragon:glanceSeconds dragon:glanceSecondsMore dragon:watchSeconds dragon:watchSecondsMore dragon:steerCalm dragon:steerFleeing dragon:startCalm dragon:startFleeing dragon:uphillCosts dragon:climbSlope dragon:climbSlopeAtMost dragon:staysTogether dragon:runsAlong dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds ) ;
-    rdfs:comment "How animals graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may come closer, and faster ones seem nearer." .
+    dragon:fields ( dragon:lookTicks dragon:trailPoints dragon:trailMetres dragon:returnSeconds dragon:goodGround dragon:placeTries ) ;
+    rdfs:comment "What is the same for all animals, whatever their temperament." .
 
 dragon:Carcass a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
@@ -57,6 +105,37 @@ dragon:creatureName a owl:DatatypeProperty ;
     rdfs:range xsd:string ;
     dragon:rustName "name" ;
     rdfs:comment "What files and programs for developers call it, in small letters." .
+
+dragon:temperament a owl:ObjectProperty ;
+    rdfs:domain dragon:Creature ;
+    rdfs:range dragon:Temperament ;
+    dragon:asNumber true ;
+    rdfs:comment "How it lives." .
+
+dragon:moves a owl:ObjectProperty ;
+    rdfs:domain dragon:Temperament ;
+    rdfs:range dragon:Moving ;
+    rdfs:comment "How it gets from one place to another one." .
+
+dragon:grazes a owl:ObjectProperty ;
+    rdfs:domain dragon:Temperament ;
+    rdfs:range dragon:Grazing ;
+    rdfs:comment "How it eats." .
+
+dragon:watches a owl:ObjectProperty ;
+    rdfs:domain dragon:Temperament ;
+    rdfs:range dragon:Watching ;
+    rdfs:comment "How it keeps an eye on dragons." .
+
+dragon:fears a owl:ObjectProperty ;
+    rdfs:domain dragon:Temperament ;
+    rdfs:range dragon:Fearing ;
+    rdfs:comment "What frightens it." .
+
+dragon:herds a owl:ObjectProperty ;
+    rdfs:domain dragon:Temperament ;
+    rdfs:range dragon:Herding ;
+    rdfs:comment "How it stays with the others." .
 
 dragon:forms a owl:ObjectProperty ;
     rdfs:domain dragon:Creature ;
@@ -86,10 +165,10 @@ dragon:form a owl:DatatypeProperty ;
     rdfs:comment "Which one it is." .
 
 dragon:weighs a owl:DatatypeProperty ;
-    rdfs:domain dragon:Form ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Form dragon:DragonAge ) ] ;
     rdfs:range xsd:double ;
-    dragon:unit dragon:Kilograms ; dragon:moreMeans "it fills a dragon more" ;
-    rdfs:comment "How heavy it is, which is how much meat it has." .
+    dragon:unit dragon:Kilograms ; dragon:moreMeans "an animal fills a dragon more" ;
+    rdfs:comment "How heavy it is. Of an animal, that is how much meat it has." .
 
 dragon:bodySize a owl:DatatypeProperty ;
     rdfs:domain dragon:Form ;
@@ -143,315 +222,391 @@ dragon:callPitch a owl:DatatypeProperty ;
     dragon:defaultsTo 1.0 ;
     rdfs:comment "How fast the recordings of its voice play." .
 
+dragon:habitat a owl:ObjectProperty ;
+    rdfs:domain dragon:Creature ;
+    rdfs:range dragon:Habitat ;
+    dragon:asNumber true ;
+    rdfs:comment "What ground it likes." .
+
+dragon:gentlestSlope a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it only lives on steeper ground" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How steep the ground is at least." .
+
+dragon:steepestSlope a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Degrees ; dragon:moreMeans "it also lives on steeper ground" ;
+    dragon:defaultsTo 32.0 ;
+    rdfs:comment "How steep the ground is at most." .
+
+dragon:leastTrees a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it only lives in thicker woods" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How many trees its pasture has at least, on average. 0 is open country, and 1 is thick wood everywhere." .
+
+dragon:mostTrees a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "it also lives in thicker woods" ;
+    dragon:defaultsTo 1.0 ;
+    rdfs:comment "How many trees its pasture has at most, on average. The edge of a wood has about a third." .
+
+dragon:lowestGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it only lives higher up" ;
+    dragon:defaultsTo 0.0 ;
+    rdfs:comment "How high above the sea the ground is at least." .
+
+dragon:highestGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Habitat ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it also lives higher up" ;
+    dragon:defaultsTo 10000.0 ;
+    rdfs:comment "How high above the sea the ground is at most." .
+
+dragon:areas a owl:ObjectProperty ;
+    rdfs:domain dragon:Region ;
+    rdfs:range dragon:Area ;
+    rdfs:comment "The pieces that it is made of." .
+
+dragon:residents a owl:ObjectProperty ;
+    rdfs:domain dragon:Region ;
+    rdfs:range dragon:Resident ;
+    rdfs:comment "Who lives there." .
+
+dragon:areaEast a owl:DatatypeProperty ;
+    rdfs:domain dragon:Area ;
+    rdfs:range xsd:double ;
+    dragon:rustName "east" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it is farther to the east" ;
+    dragon:precise true ;
+    rdfs:comment "Where its middle is, from the middle of the island." .
+
+dragon:areaSouth a owl:DatatypeProperty ;
+    rdfs:domain dragon:Area ;
+    rdfs:range xsd:double ;
+    dragon:rustName "south" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it is farther to the south" ;
+    dragon:precise true ;
+    rdfs:comment "Where its middle is, from the middle of the island." .
+
+dragon:areaMetres a owl:DatatypeProperty ;
+    rdfs:domain dragon:Area ;
+    rdfs:range xsd:double ;
+    dragon:rustName "radius" ;
+    dragon:unit dragon:Metres ; dragon:moreMeans "it is larger" ;
+    dragon:precise true ;
+    rdfs:comment "How far it goes from its middle." .
+
+dragon:herdsHere a owl:DatatypeProperty ;
+    rdfs:domain dragon:Resident ;
+    rdfs:range xsd:integer ;
+    dragon:rustName "herds" ;
+    dragon:unit dragon:Count ; dragon:moreMeans "there are more herds" ;
+    dragon:defaultsTo 1 ;
+    rdfs:comment "How many herds of it live there." .
+
 dragon:creature a owl:ObjectProperty ;
-    rdfs:domain dragon:Herd ;
+    rdfs:domain dragon:Resident ;
     rdfs:range dragon:Creature ;
     dragon:asNumber true ;
     rdfs:comment "What lives here." .
 
-dragon:pastureEast a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "the pasture is farther to the east" ;
-    dragon:precise true ;
-    rdfs:comment "Where the middle of the pasture is, from the middle of the island." .
-
-dragon:pastureSouth a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Metres ; dragon:moreMeans "the pasture is farther to the south" ;
-    dragon:precise true ;
-    rdfs:comment "Where the middle of the pasture is, from the middle of the island." .
-
 dragon:roamMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
+    rdfs:domain dragon:Resident ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "the herd spreads over more land" ;
     dragon:precise true ;
-    rdfs:comment "How far from there the animals graze." .
+    rdfs:comment "How far from the middle of its pasture a herd grazes." .
 
 dragon:males a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
+    rdfs:domain dragon:Resident ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "there are more males" ;
     dragon:defaultsTo 0 ;
     rdfs:comment "How many males the herd has when it is complete." .
 
 dragon:females a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
+    rdfs:domain dragon:Resident ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "there are more females" ;
     dragon:defaultsTo 0 ;
     rdfs:comment "How many females the herd has when it is complete." .
 
 dragon:young a owl:DatatypeProperty ;
-    rdfs:domain dragon:Herd ;
+    rdfs:domain dragon:Resident ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "there are more young ones" ;
     dragon:defaultsTo 0 ;
     rdfs:comment "How many young ones the herd has when it is complete." .
 
 dragon:walkSpeed a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "animals walk faster" ;
     rdfs:comment "How fast they walk from grass to grass." .
 
 dragon:trotSpeed a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "animals are home sooner after they fled" ;
     rdfs:comment "How fast they go home." .
 
 dragon:runSpeed a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:MetresPerSecond ; dragon:moreMeans "animals are harder to catch" ;
     rdfs:comment "How fast they run from a dragon." .
 
 dragon:tireSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals run at full speed for longer" ;
     rdfs:comment "How long they can run until they are out of breath." .
 
 dragon:tiredSpeed a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "tired animals are still hard to catch" ;
     rdfs:comment "How fast they still run when they are out of breath, compared with fresh ones." .
 
 dragon:restsSlower a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "animals need longer to get their breath back" ;
     rdfs:comment "How much longer it takes to get their breath back than to lose it." .
 
 dragon:roomMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Herding ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals stand farther apart" ;
     dragon:precise true ;
     rdfs:comment "How much room they like between each other." .
 
 dragon:touchMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Herding ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals push each other away from farther off" ;
     dragon:precise true ;
     rdfs:comment "How near the middles of two animals are when they touch." .
 
 dragon:pushSpeed a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Herding ;
     rdfs:range xsd:double ;
     dragon:unit dragon:PerSecond ; dragon:moreMeans "animals that touch move apart faster" ;
     dragon:precise true ;
     rdfs:comment "How fast they push each other apart, for each metre that they are too close." .
 
 dragon:noticeMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals look up earlier" ;
     rdfs:comment "How far away a dragon is when they look up." .
 
 dragon:fleeMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals run earlier" ;
     rdfs:comment "How far away a dragon is when they run." .
 
 dragon:staysAfraid a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "animals that run stop later" ;
     rdfs:comment "How much farther away a dragon has to be before those who saw it stop running." .
 
 dragon:tiredAfraid a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "tired animals still run early" ;
     rdfs:comment "How much closer a dragon may come to one that is out of breath." .
 
 dragon:expectSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals run earlier from a fast dragon" ;
     rdfs:comment "How much of the dragon's way they expect." .
 
 dragon:calmFactor a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "animals only graze again when the dragon is farther away" ;
     rdfs:comment "How much farther than to flee a dragon has to be for them to graze while they see it." .
 
 dragon:calmSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals watch longer after a flight" ;
     rdfs:comment "How long they watch after they ran, before they graze again." .
 
 dragon:alarmMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "the fright of one animal spreads farther" ;
     dragon:precise true ;
     rdfs:comment "How near the others of its herd have to be to run too." .
 
 dragon:alarmChance a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Fearing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "the whole herd runs sooner after the first one" ;
     rdfs:comment "How likely one is to follow in each tick, so that not all of them run at once." .
 
 dragon:lookUpChance a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "animals look at a new dragon sooner" ;
     rdfs:comment "How likely one is to look up in each tick at a dragon that is new to it." .
 
 dragon:usedLookUpChance a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "animals still look at a dragon that they know" ;
     rdfs:comment "How likely one is to look up in each tick at a dragon that it is used to." .
 
 dragon:usedToSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals stay wary for longer" ;
     rdfs:comment "How long until they are used to a dragon that stays where it is." .
 
 dragon:forgetSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals stay used to dragons for longer" ;
     rdfs:comment "How long until they forget that again." .
 
 dragon:grazeSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Grazing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals graze longer at one place" ;
     rdfs:comment "The least time that they graze before they do something else." .
 
 dragon:grazeSecondsMore a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Grazing ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals differ more in how long they graze" ;
     rdfs:comment "How much longer it may be, by luck." .
 
 dragon:glanceChance a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Chance ; dragon:moreMeans "animals look around more often while they graze" ;
     rdfs:comment "How likely they look around after they grazed, although nothing is there." .
 
 dragon:trotsBeyond a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals walk longer ways home without a hurry" ;
     rdfs:comment "Farther than this from where it wants to be, an animal trots." .
 
 dragon:glanceSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals look around for longer" ;
     rdfs:comment "The least time that this takes." .
 
 dragon:glanceSecondsMore a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals differ more in how long they look around" ;
     rdfs:comment "How much longer it may be, by luck." .
 
 dragon:watchSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals watch a dragon for longer" ;
     rdfs:comment "The least time that they look at a dragon." .
 
 dragon:watchSecondsMore a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Watching ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "animals differ more in how long they watch" ;
     rdfs:comment "How much longer it may be, by luck." .
 
 dragon:steerCalm a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "animals turn faster while they walk" ;
     rdfs:comment "How fast they turn while they walk." .
 
 dragon:steerFleeing a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:RadiansPerSecond ; dragon:moreMeans "animals dodge better" ;
     rdfs:comment "How fast they turn while they run." .
 
 dragon:startCalm a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:MetresPerSecondSquared ; dragon:moreMeans "animals start and stop walking faster" ;
     rdfs:comment "How quickly they start and stop while they walk." .
 
 dragon:startFleeing a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:MetresPerSecondSquared ; dragon:moreMeans "animals get away faster" ;
     rdfs:comment "How quickly they start to run." .
 
 dragon:uphillCosts a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "animals are slower uphill" ;
     rdfs:comment "How much of their speed a steep slope costs." .
 
 dragon:climbSlope a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Slope ; dragon:moreMeans "animals get to steeper places" ;
     dragon:precise true ;
     rdfs:comment "The steepest step that they take." .
 
 dragon:climbSlopeAtMost a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Moving ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Slope ; dragon:moreMeans "animals get home over steeper rocks" ;
     dragon:precise true ;
     rdfs:comment "The steepest step if there is no other way home." .
 
 dragon:staysTogether a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Herding ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "a fleeing herd stays closer together" ;
     rdfs:comment "How much a fleeing animal goes to the middle of its herd, compared with away from the danger." .
 
 dragon:runsAlong a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Herding ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Factor ; dragon:moreMeans "a fleeing herd runs more in one direction" ;
     rdfs:comment "How much a fleeing animal goes where the others go." .
 
 dragon:lookTicks a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Wildlife ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Ticks ; dragon:moreMeans "animals react later to the ground and cost less time" ;
     rdfs:comment "How often they look at the ground ahead." .
 
 dragon:trailPoints a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Wildlife ;
     rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "animals find home from farther away" ;
     rdfs:comment "How many points of the way that it fled an animal remembers." .
 
 dragon:trailMetres a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Wildlife ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Metres ; dragon:moreMeans "animals remember their way less exactly and farther" ;
     dragon:precise true ;
     rdfs:comment "How far apart these points are." .
 
 dragon:returnSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:SheepLife ;
+    rdfs:domain dragon:Wildlife ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "herds grow back more slowly" ;
     rdfs:comment "How long until another animal joins a herd that lost some, if no dragon is near." .
@@ -551,3 +706,15 @@ dragon:diesAt a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Share ; dragon:moreMeans "animals survive more fire" ;
     rdfs:comment "How far one is toasted when it dies." .
+
+dragon:goodGround a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wildlife ;
+    rdfs:range xsd:double ;
+    dragon:unit dragon:Share ; dragon:moreMeans "herds only settle where nearly everything around is as they like it" ;
+    rdfs:comment "How much of a pasture has to be ground that the creature likes." .
+
+dragon:placeTries a owl:DatatypeProperty ;
+    rdfs:domain dragon:Wildlife ;
+    rdfs:range xsd:integer ;
+    dragon:unit dragon:Count ; dragon:moreMeans "herds look longer for a good pasture, and a world takes longer to begin" ;
+    rdfs:comment "How many places a herd looks at. If none is good enough, it takes the best of them." .

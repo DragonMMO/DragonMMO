@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut numbers = Definitions::read(&assets.join("data"))?;
     let client = tuning::ClientDefinitions::read(&assets.join("data"))?;
     let (weather, mass) = (numbers.weather, numbers.new_dragon.new_mass);
-    numbers.herds = Vec::new();
+    numbers.regions = Vec::new();
     let mut sim = Simulation::new(land, Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?)), numbers.clone());
     let order = |command| Order { player: ME, command };
     let place = words.get(3);

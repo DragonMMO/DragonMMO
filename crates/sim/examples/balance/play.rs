@@ -4,8 +4,8 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Creature, Definitions};
-use dragon_core::glam::{DVec3, Vec3};
+use defs::{Area, Creature, Definitions, Region, Resident};
+use dragon_core::glam::{DVec2, DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId, TICK_RATE};
 use flight::Mind;
 use flight::anatomy::size_of;
@@ -14,21 +14,55 @@ use sim::{Land, Reflexes, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
 
+use crate::targets::{TargetAge, ToolDefinitions};
+
 const ME: PlayerId = PlayerId(1);
+
+/// A herd at the place that it has in the world whose luck begins with 0.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Herd {
+    pub resident: Resident,
+    pub at: DVec2,
+}
+
+impl Herd {
+    /// How many animals it has when it is complete.
+    pub fn count(&self) -> u32 {
+        self.resident.males + self.resident.females + self.resident.young
+    }
+
+    /// The middle of its pasture on the map.
+    pub fn middle(&self) -> DVec3 {
+        DVec3::new(self.at.x, 0.0, self.at.y)
+    }
+
+    /// A region that is only this place, so that the herd is there in every world.
+    pub fn region(&self) -> Region {
+        let areas = vec![Area { east: self.at.x, south: self.at.y, radius: 0.0 }];
+        Region { areas, residents: vec![Resident { herds: 1, ..self.resident }] }
+    }
+}
 
 pub struct World {
     pub land: Land,
     mind: Reflexes,
     pub numbers: Definitions,
+    pub herds: Vec<Herd>,
+    /// How heavy a dragon of each age is, in kilograms.
+    pub ages: [f32; TargetAge::ALL.len()],
 }
 
 impl World {
-    pub fn read(assets: &Path) -> Result<Self, Box<dyn Error>> {
+    pub fn read(assets: &Path, tools: &ToolDefinitions) -> Result<Self, Box<dyn Error>> {
         let data = assets.join("data");
+        let ages = TargetAge::ALL.map(|age| tools.dragon_ages[age as usize].weighs);
         let island = Arc::new(Island::load(&assets.join("island"))?);
         let nature = world::nature::Nature::read(&data)?;
         let land = Land { trunks: Arc::new(Trunks::new(&island, &nature)), island };
-        Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers: Definitions::read(&data)? })
+        let numbers = Definitions::read(&data)?;
+        let all = sim::pasture::all(&land, &numbers, 0).into_iter();
+        let herds = all.filter_map(|own| Some(Herd { resident: *own.resident(&numbers.regions)?, at: own.at })).collect();
+        Ok(Self { land, mind: Reflexes(Arc::new(Mind::load(data.join("flight.mind"))?)), numbers, herds, ages })
     }
 
     pub fn begin(&self, numbers: Definitions) -> Simulation {

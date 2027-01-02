@@ -46,6 +46,18 @@
     "appearsAt": {
       "@type": "@id"
     },
+    "areaEast": {
+      "@type": "xsd:double"
+    },
+    "areaMetres": {
+      "@type": "xsd:double"
+    },
+    "areaSouth": {
+      "@type": "xsd:double"
+    },
+    "areas": {
+      "@type": "@id"
+    },
     "asksBehind": {
       "@type": "xsd:double"
     },
@@ -638,6 +650,9 @@
     "farCosts": {
       "@type": "xsd:double"
     },
+    "fears": {
+      "@type": "@id"
+    },
     "fed": {
       "@type": "xsd:double"
     },
@@ -830,6 +845,9 @@
     "gaze": {
       "@type": "@id"
     },
+    "gentlestSlope": {
+      "@type": "xsd:double"
+    },
     "getsUpSeconds": {
       "@type": "xsd:double"
     },
@@ -864,6 +882,9 @@
       "@type": "xsd:boolean"
     },
     "goneBeyond": {
+      "@type": "xsd:double"
+    },
+    "goodGround": {
       "@type": "xsd:double"
     },
     "grabLeap": {
@@ -902,6 +923,12 @@
     "grazeSecondsMore": {
       "@type": "xsd:double"
     },
+    "grazed": {
+      "@type": "@id"
+    },
+    "grazes": {
+      "@type": "@id"
+    },
     "grazesAt": {
       "@type": "xsd:double"
     },
@@ -925,6 +952,9 @@
     },
     "gushes": {
       "@type": "xsd:double"
+    },
+    "habitat": {
+      "@type": "@id"
     },
     "hand": {
       "@type": "xsd:double"
@@ -1022,7 +1052,16 @@
     "herdWithin": {
       "@type": "xsd:double"
     },
+    "herds": {
+      "@type": "@id"
+    },
+    "herdsHere": {
+      "@type": "xsd:integer"
+    },
     "hidesSeconds": {
+      "@type": "xsd:double"
+    },
+    "highestGround": {
       "@type": "xsd:double"
     },
     "hintAgain": {
@@ -1169,6 +1208,9 @@
     "leastScale": {
       "@type": "xsd:double"
     },
+    "leastTrees": {
+      "@type": "xsd:double"
+    },
     "leavesBeyond": {
       "@type": "xsd:double"
     },
@@ -1274,6 +1316,9 @@
     "lowered": {
       "@type": "xsd:double"
     },
+    "lowestGround": {
+      "@type": "xsd:double"
+    },
     "lunges": {
       "@type": "xsd:double"
     },
@@ -1307,6 +1352,9 @@
     "mostScale": {
       "@type": "xsd:double"
     },
+    "mostTrees": {
+      "@type": "xsd:double"
+    },
     "mouseTurns": {
       "@type": "xsd:double"
     },
@@ -1315,6 +1363,9 @@
     },
     "movement": {
       "@type": "xsd:double"
+    },
+    "moves": {
+      "@type": "@id"
     },
     "muteUnfocused": {
       "@type": "xsd:boolean"
@@ -1382,12 +1433,6 @@
     "passesAt": {
       "@type": "xsd:double"
     },
-    "pastureEast": {
-      "@type": "xsd:double"
-    },
-    "pastureSouth": {
-      "@type": "xsd:double"
-    },
     "patchBegins": {
       "@type": "xsd:double"
     },
@@ -1408,6 +1453,9 @@
     },
     "placeFollows": {
       "@type": "xsd:double"
+    },
+    "placeTries": {
+      "@type": "xsd:integer"
     },
     "plungeFlies": {
       "@type": "xsd:double"
@@ -1503,6 +1551,9 @@
       "@type": "xsd:double"
     },
     "removes": {
+      "@type": "@id"
+    },
+    "residents": {
       "@type": "@id"
     },
     "restartsAt": {
@@ -1787,6 +1838,9 @@
     "steepestLook": {
       "@type": "xsd:double"
     },
+    "steepestSlope": {
+      "@type": "xsd:double"
+    },
     "steer": {
       "@type": "@id"
     },
@@ -1876,6 +1930,9 @@
     },
     "tapped": {
       "@type": "xsd:boolean"
+    },
+    "temperament": {
+      "@type": "@id"
     },
     "thinksSeconds": {
       "@type": "xsd:double"
@@ -2116,6 +2173,9 @@
     },
     "watchSecondsMore": {
       "@type": "xsd:double"
+    },
+    "watches": {
+      "@type": "@id"
     },
     "water": {
       "@type": "xsd:double"

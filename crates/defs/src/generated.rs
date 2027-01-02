@@ -45,10 +45,10 @@ pub struct Definitions {
     pub flight_feel: FlightFeel,
     /// How a dragon takes hold of another one, from behind or face to face, and how that one gets free.
     pub grappling: Grappling,
+    /// What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there.
+    pub habitats: Vec<Habitat>,
     /// Who gets how much of a hit, and how a dragon recovers.
     pub healing: Healing,
-    /// Animals of one creature that live together, and their pasture.
-    pub herds: Vec<Herd>,
     /// Which animals a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
     pub hunting: Hunting,
     /// One key pose. There is one for each name, in the order of the names.
@@ -63,13 +63,13 @@ pub struct Definitions {
     pub opponent_mind: OpponentMind,
     /// A small plant that the renderer scatters around the camera.
     pub plants: Vec<Plant>,
+    /// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature
+    /// likes the ground. In another world it is another one.
+    pub regions: Vec<Region>,
     /// How fire turns an animal into a better meal, and into a worse one.
     pub roasting: Roasting,
     /// A tree or a rock that the tools place one by one. The files of the island know it by its number.
     pub scenery: Vec<Scenery>,
-    /// How animals graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones
-    /// may come closer, and faster ones seem nearer.
-    pub sheep_life: SheepLife,
     /// A shoal and its water.
     pub shoals: Vec<Shoal>,
     /// How long the strength of a dragon lasts, how it comes back, and what flight asks of it. Its wings beat as much
@@ -81,6 +81,8 @@ pub struct Definitions {
     /// Styles for the same part of a dragon. Each dragon gets one of them by chance, or a mix of two. Where several
     /// groups set the same trait, the last one in the list wins.
     pub style_groups: Vec<StyleGroup>,
+    /// How an animal lives: each of its behaviours with its numbers. Many creatures can share one.
+    pub temperaments: Vec<Temperament>,
     /// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so
     /// any mix makes a whole dragon, and each can later depend on genes.
     pub traits: Vec<TraitRange>,
@@ -89,6 +91,8 @@ pub struct Definitions {
     pub trout_life: TroutLife,
     /// The sky and the wind. The wind is only there to see: it moves clouds, waves and plants, and no dragon.
     pub weather: Weather,
+    /// What is the same for all animals, whatever their temperament.
+    pub wildlife: Wildlife,
     /// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.
     pub wingbeat: Wingbeat,
     /// How the youngest dragons move, compared with adults. The older one gets, the less of this is left.
@@ -96,7 +100,7 @@ pub struct Definitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "96af9a4edfc4204b";
+pub const FINGERPRINT: &str = "1ba4044adba899ae";
 
 /// The forms that a creature can have. Saves and messages know them by their place in this list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -812,6 +816,10 @@ pub struct Crashing {
 pub struct Creature {
     /// What files and programs for developers call it, in small letters.
     pub name: String,
+    /// How it lives.
+    pub temperament: u32,
+    /// What ground it likes.
+    pub habitat: u32,
     /// What its males, females and young are like. One that only has males in the game lists only those.
     pub forms: Vec<Form>,
     /// How high above the ground it bites, for one of size 1. Long legs on a short neck need more. With more of it, it
@@ -1441,6 +1449,27 @@ pub struct Grappling {
     pub carry_sinks: f32,
 }
 
+/// What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Habitat {
+    /// How steep the ground is at least. With more of it, it only lives on steeper ground.
+    pub gentlest_slope: f32,
+    /// How steep the ground is at most. With more of it, it also lives on steeper ground.
+    pub steepest_slope: f32,
+    /// How many trees its pasture has at least, on average. 0 is open country, and 1 is thick wood everywhere. With
+    /// more of it, it only lives in thicker woods.
+    pub least_trees: f32,
+    /// How many trees its pasture has at most, on average. The edge of a wood has about a third. With more of it, it
+    /// also lives in thicker woods.
+    pub most_trees: f32,
+    /// How high above the sea the ground is at least. With more of it, it only lives higher up.
+    pub lowest_ground: f32,
+    /// How high above the sea the ground is at most. With more of it, it also lives higher up.
+    pub highest_ground: f32,
+}
+
 /// Who gets how much of a hit, and how a dragon recovers.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1477,29 +1506,6 @@ pub struct Healing {
     /// Nearer than this, its eyes stay on whom it fights. In Sizes: lengths of the dragon's trunk, so the same number
     /// fits every age. An adult's is 1.7 m. With more of it, a dragon looks at whom it fights from farther away.
     pub foe_watched_within: f32,
-}
-
-/// Animals of one creature that live together, and their pasture.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
-pub struct Herd {
-    /// What lives here.
-    pub creature: u32,
-    /// Where the middle of the pasture is, from the middle of the island. With more of it, the pasture is farther to
-    /// the east.
-    pub pasture_east: f64,
-    /// Where the middle of the pasture is, from the middle of the island. With more of it, the pasture is farther to
-    /// the south.
-    pub pasture_south: f64,
-    /// How far from there the animals graze. With more of it, the herd spreads over more land.
-    pub roam_metres: f64,
-    /// How many males the herd has when it is complete. With more of it, there are more males.
-    pub males: u32,
-    /// How many females the herd has when it is complete. With more of it, there are more females.
-    pub females: u32,
-    /// How many young ones the herd has when it is complete. With more of it, there are more young ones.
-    pub young: u32,
 }
 
 /// Which animals a dragon goes for, and what the key for it does. Distances are in the dragon's own size.
@@ -1745,6 +1751,18 @@ pub struct Plant {
     pub most_scale: f32,
 }
 
+/// A part of the map, and who lives there. The game finds each herd a pasture in it by luck, where its creature likes
+/// the ground. In another world it is another one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Region {
+    /// The pieces that it is made of.
+    pub areas: Vec<Area>,
+    /// Who lives there.
+    pub residents: Vec<Resident>,
+}
+
 /// How fire turns an animal into a better meal, and into a worse one.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1780,117 +1798,6 @@ pub struct Scenery {
     /// How far from its middle it is solid: a trunk just above its roots, or a rock. With more of it, dragons bump into
     /// it from farther away.
     pub radius: f32,
-}
-
-/// How animals graze, look out and run. Distances to a dragon are those to an adult that stands still. Smaller ones may
-/// come closer, and faster ones seem nearer.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
-pub struct SheepLife {
-    /// How fast they walk from grass to grass. With more of it, animals walk faster.
-    pub walk_speed: f32,
-    /// How fast they go home. With more of it, animals are home sooner after they fled.
-    pub trot_speed: f32,
-    /// Farther than this from where it wants to be, an animal trots. With more of it, animals walk longer ways home
-    /// without a hurry.
-    pub trots_beyond: f32,
-    /// How fast they run from a dragon. With more of it, animals are harder to catch.
-    pub run_speed: f32,
-    /// How long they can run until they are out of breath. With more of it, animals run at full speed for longer.
-    pub tire_seconds: f32,
-    /// How fast they still run when they are out of breath, compared with fresh ones. With more of it, tired animals
-    /// are still hard to catch.
-    pub tired_speed: f32,
-    /// How much longer it takes to get their breath back than to lose it. With more of it, animals need longer to get
-    /// their breath back.
-    pub rests_slower: f32,
-    /// How much room they like between each other. With more of it, animals stand farther apart.
-    pub room_metres: f64,
-    /// How near the middles of two animals are when they touch. With more of it, animals push each other away from
-    /// farther off.
-    pub touch_metres: f64,
-    /// How fast they push each other apart, for each metre that they are too close. With more of it, animals that touch
-    /// move apart faster.
-    pub push_speed: f64,
-    /// How far away a dragon is when they look up. With more of it, animals look up earlier.
-    pub notice_metres: f32,
-    /// How far away a dragon is when they run. With more of it, animals run earlier.
-    pub flee_metres: f32,
-    /// How much farther away a dragon has to be before those who saw it stop running. With more of it, animals that run
-    /// stop later.
-    pub stays_afraid: f32,
-    /// How much closer a dragon may come to one that is out of breath. With more of it, tired animals still run early.
-    pub tired_afraid: f32,
-    /// How much of the dragon's way they expect. With more of it, animals run earlier from a fast dragon.
-    pub expect_seconds: f32,
-    /// How much farther than to flee a dragon has to be for them to graze while they see it. With more of it, animals
-    /// only graze again when the dragon is farther away.
-    pub calm_factor: f32,
-    /// How long they watch after they ran, before they graze again. With more of it, animals watch longer after a
-    /// flight.
-    pub calm_seconds: f32,
-    /// How near the others of its herd have to be to run too. With more of it, the fright of one animal spreads
-    /// farther.
-    pub alarm_metres: f64,
-    /// How likely one is to follow in each tick, so that not all of them run at once. With more of it, the whole herd
-    /// runs sooner after the first one.
-    pub alarm_chance: f32,
-    /// How likely one is to look up in each tick at a dragon that is new to it. With more of it, animals look at a new
-    /// dragon sooner.
-    pub look_up_chance: f32,
-    /// How likely one is to look up in each tick at a dragon that it is used to. With more of it, animals still look at
-    /// a dragon that they know.
-    pub used_look_up_chance: f32,
-    /// How long until they are used to a dragon that stays where it is. With more of it, animals stay wary for longer.
-    pub used_to_seconds: f32,
-    /// How long until they forget that again. With more of it, animals stay used to dragons for longer.
-    pub forget_seconds: f32,
-    /// The least time that they graze before they do something else. With more of it, animals graze longer at one
-    /// place.
-    pub graze_seconds: f32,
-    /// How much longer it may be, by luck. With more of it, animals differ more in how long they graze.
-    pub graze_seconds_more: f32,
-    /// How likely they look around after they grazed, although nothing is there. With more of it, animals look around
-    /// more often while they graze.
-    pub glance_chance: f32,
-    /// The least time that this takes. With more of it, animals look around for longer.
-    pub glance_seconds: f32,
-    /// How much longer it may be, by luck. With more of it, animals differ more in how long they look around.
-    pub glance_seconds_more: f32,
-    /// The least time that they look at a dragon. With more of it, animals watch a dragon for longer.
-    pub watch_seconds: f32,
-    /// How much longer it may be, by luck. With more of it, animals differ more in how long they watch.
-    pub watch_seconds_more: f32,
-    /// How fast they turn while they walk. With more of it, animals turn faster while they walk.
-    pub steer_calm: f32,
-    /// How fast they turn while they run. With more of it, animals dodge better.
-    pub steer_fleeing: f32,
-    /// How quickly they start and stop while they walk. With more of it, animals start and stop walking faster.
-    pub start_calm: f32,
-    /// How quickly they start to run. With more of it, animals get away faster.
-    pub start_fleeing: f32,
-    /// How much of their speed a steep slope costs. With more of it, animals are slower uphill.
-    pub uphill_costs: f32,
-    /// The steepest step that they take. With more of it, animals get to steeper places.
-    pub climb_slope: f64,
-    /// The steepest step if there is no other way home. With more of it, animals get home over steeper rocks.
-    pub climb_slope_at_most: f64,
-    /// How much a fleeing animal goes to the middle of its herd, compared with away from the danger. With more of it, a
-    /// fleeing herd stays closer together.
-    pub stays_together: f32,
-    /// How much a fleeing animal goes where the others go. With more of it, a fleeing herd runs more in one direction.
-    pub runs_along: f32,
-    /// How often they look at the ground ahead. With more of it, animals react later to the ground and cost less time.
-    pub look_ticks: u32,
-    /// How many points of the way that it fled an animal remembers. With more of it, animals find home from farther
-    /// away.
-    pub trail_points: u32,
-    /// How far apart these points are. With more of it, animals remember their way less exactly and farther.
-    pub trail_metres: f64,
-    /// How long until another animal joins a herd that lost some, if no dragon is near. With more of it, herds grow
-    /// back more slowly.
-    pub return_seconds: f32,
 }
 
 /// A shoal and its water.
@@ -2146,6 +2053,23 @@ pub struct StyleGroup {
     pub styles: Vec<LookStyle>,
 }
 
+/// How an animal lives: each of its behaviours with its numbers. Many creatures can share one.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Temperament {
+    /// How it gets from one place to another one.
+    pub moves: Moving,
+    /// How it eats.
+    pub grazes: Grazing,
+    /// How it keeps an eye on dragons.
+    pub watches: Watching,
+    /// What frightens it.
+    pub fears: Fearing,
+    /// How it stays with the others.
+    pub herds: Herding,
+}
+
 /// How far a trait goes. There is one for each name, in the order of the names. A trait is a number of its own, so any
 /// mix makes a whole dragon, and each can later depend on genes.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -2231,6 +2155,29 @@ pub struct Weather {
     pub day_minutes: f32,
 }
 
+/// What is the same for all animals, whatever their temperament.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ecs", derive(bevy_ecs::prelude::Resource))]
+pub struct Wildlife {
+    /// How often they look at the ground ahead. With more of it, animals react later to the ground and cost less time.
+    pub look_ticks: u32,
+    /// How many points of the way that it fled an animal remembers. With more of it, animals find home from farther
+    /// away.
+    pub trail_points: u32,
+    /// How far apart these points are. With more of it, animals remember their way less exactly and farther.
+    pub trail_metres: f64,
+    /// How long until another animal joins a herd that lost some, if no dragon is near. With more of it, herds grow
+    /// back more slowly.
+    pub return_seconds: f32,
+    /// How much of a pasture has to be ground that the creature likes. With more of it, herds only settle where nearly
+    /// everything around is as they like it.
+    pub good_ground: f32,
+    /// How many places a herd looks at. If none is good enough, it takes the best of them. With more of it, herds look
+    /// longer for a good pasture, and a world takes longer to begin.
+    pub place_tries: u32,
+}
+
 /// A strong beat: down with wide wings that reach ahead, and up with folded ones, elbow first.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2279,6 +2226,18 @@ pub struct Youth {
     pub rolls_faster: f32,
 }
 
+/// A round piece of a region.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Area {
+    /// Where its middle is, from the middle of the island. With more of it, it is farther to the east.
+    pub east: f64,
+    /// Where its middle is, from the middle of the island. With more of it, it is farther to the south.
+    pub south: f64,
+    /// How far it goes from its middle. With more of it, it is larger.
+    pub radius: f64,
+}
+
 /// A moment of a wingbeat.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2301,13 +2260,43 @@ pub struct Bend {
     pub rolled: f32,
 }
 
+/// From how near a dragon frightens it, and for how long. Distances are those to an adult that stands still. Smaller
+/// ones may come closer, and faster ones seem nearer.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fearing {
+    /// How far away a dragon is when they look up. With more of it, animals look up earlier.
+    pub notice_metres: f32,
+    /// How far away a dragon is when they run. With more of it, animals run earlier.
+    pub flee_metres: f32,
+    /// How much farther away a dragon has to be before those who saw it stop running. With more of it, animals that run
+    /// stop later.
+    pub stays_afraid: f32,
+    /// How much closer a dragon may come to one that is out of breath. With more of it, tired animals still run early.
+    pub tired_afraid: f32,
+    /// How much of the dragon's way they expect. With more of it, animals run earlier from a fast dragon.
+    pub expect_seconds: f32,
+    /// How much farther than to flee a dragon has to be for them to graze while they see it. With more of it, animals
+    /// only graze again when the dragon is farther away.
+    pub calm_factor: f32,
+    /// How long they watch after they ran, before they graze again. With more of it, animals watch longer after a
+    /// flight.
+    pub calm_seconds: f32,
+    /// How near the others of its herd have to be to run too. With more of it, the fright of one animal spreads
+    /// farther.
+    pub alarm_metres: f64,
+    /// How likely one is to follow in each tick, so that not all of them run at once. With more of it, the whole herd
+    /// runs sooner after the first one.
+    pub alarm_chance: f32,
+}
+
 /// A male, a female or a young one of a creature, with its body.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Form {
     /// Which one it is.
     pub form: FormName,
-    /// How heavy it is, which is how much meat it has. With more of it, it fills a dragon more.
+    /// How heavy it is. Of an animal, that is how much meat it has. With more of it, an animal fills a dragon more.
     pub weighs: f32,
     /// How large it is, next to a female, which is 1.3 m long. With more of it, it is larger.
     pub size: f32,
@@ -2331,6 +2320,36 @@ pub struct Form {
     pub call_pitch: f32,
 }
 
+/// How long it eats grass before it does something else.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Grazing {
+    /// The least time that they graze before they do something else. With more of it, animals graze longer at one
+    /// place.
+    pub graze_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, animals differ more in how long they graze.
+    pub graze_seconds_more: f32,
+}
+
+/// How close together a herd is, when it grazes and when it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Herding {
+    /// How much room they like between each other. With more of it, animals stand farther apart.
+    pub room_metres: f64,
+    /// How near the middles of two animals are when they touch. With more of it, animals push each other away from
+    /// farther off.
+    pub touch_metres: f64,
+    /// How fast they push each other apart, for each metre that they are too close. With more of it, animals that touch
+    /// move apart faster.
+    pub push_speed: f64,
+    /// How much a fleeing animal goes to the middle of its herd, compared with away from the danger. With more of it, a
+    /// fleeing herd stays closer together.
+    pub stays_together: f32,
+    /// How much a fleeing animal goes where the others go. With more of it, a fleeing herd runs more in one direction.
+    pub runs_along: f32,
+}
+
 /// One way in which a part of a dragon can look. What it doesn't say is usual.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2342,6 +2361,43 @@ pub struct LookStyle {
     pub turns: f32,
     /// The traits that it is about.
     pub sets: Vec<TraitValue>,
+}
+
+/// How fast it is, how long it can run, how quickly it turns, and how steep it goes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Moving {
+    /// How fast they walk from grass to grass. With more of it, animals walk faster.
+    pub walk_speed: f32,
+    /// How fast they go home. With more of it, animals are home sooner after they fled.
+    pub trot_speed: f32,
+    /// Farther than this from where it wants to be, an animal trots. With more of it, animals walk longer ways home
+    /// without a hurry.
+    pub trots_beyond: f32,
+    /// How fast they run from a dragon. With more of it, animals are harder to catch.
+    pub run_speed: f32,
+    /// How long they can run until they are out of breath. With more of it, animals run at full speed for longer.
+    pub tire_seconds: f32,
+    /// How fast they still run when they are out of breath, compared with fresh ones. With more of it, tired animals
+    /// are still hard to catch.
+    pub tired_speed: f32,
+    /// How much longer it takes to get their breath back than to lose it. With more of it, animals need longer to get
+    /// their breath back.
+    pub rests_slower: f32,
+    /// How fast they turn while they walk. With more of it, animals turn faster while they walk.
+    pub steer_calm: f32,
+    /// How fast they turn while they run. With more of it, animals dodge better.
+    pub steer_fleeing: f32,
+    /// How quickly they start and stop while they walk. With more of it, animals start and stop walking faster.
+    pub start_calm: f32,
+    /// How quickly they start to run. With more of it, animals get away faster.
+    pub start_fleeing: f32,
+    /// How much of their speed a steep slope costs. With more of it, animals are slower uphill.
+    pub uphill_costs: f32,
+    /// The steepest step that they take. With more of it, animals get to steeper places.
+    pub climb_slope: f64,
+    /// The steepest step if there is no other way home. With more of it, animals get home over steeper rocks.
+    pub climb_slope_at_most: f64,
 }
 
 /// Where a paw is, compared with its usual place, for a dragon of the size of the model.
@@ -2356,6 +2412,24 @@ pub struct PawPlace {
     pub above_ground: f32,
 }
 
+/// A creature that lives in a region, and what each of its herds there is like when it is complete.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resident {
+    /// What lives here.
+    pub creature: u32,
+    /// How many herds of it live there. With more of it, there are more herds.
+    pub herds: u32,
+    /// How far from the middle of its pasture a herd grazes. With more of it, the herd spreads over more land.
+    pub roam_metres: f64,
+    /// How many males the herd has when it is complete. With more of it, there are more males.
+    pub males: u32,
+    /// How many females the herd has when it is complete. With more of it, there are more females.
+    pub females: u32,
+    /// How many young ones the herd has when it is complete. With more of it, there are more young ones.
+    pub young: u32,
+}
+
 /// A trait, and between which numbers chance puts it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2366,6 +2440,33 @@ pub struct TraitValue {
     pub from: f32,
     /// The other end. With more of it, there is more of it.
     pub to: f32,
+}
+
+/// How often it looks up and for how long, and how it gets used to a dragon that stays.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Watching {
+    /// How likely one is to look up in each tick at a dragon that is new to it. With more of it, animals look at a new
+    /// dragon sooner.
+    pub look_up_chance: f32,
+    /// How likely one is to look up in each tick at a dragon that it is used to. With more of it, animals still look at
+    /// a dragon that they know.
+    pub used_look_up_chance: f32,
+    /// How long until they are used to a dragon that stays where it is. With more of it, animals stay wary for longer.
+    pub used_to_seconds: f32,
+    /// How long until they forget that again. With more of it, animals stay used to dragons for longer.
+    pub forget_seconds: f32,
+    /// The least time that they look at a dragon. With more of it, animals watch a dragon for longer.
+    pub watch_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, animals differ more in how long they watch.
+    pub watch_seconds_more: f32,
+    /// How likely they look around after they grazed, although nothing is there. With more of it, animals look around
+    /// more often while they graze.
+    pub glance_chance: f32,
+    /// The least time that this takes. With more of it, animals look around for longer.
+    pub glance_seconds: f32,
+    /// How much longer it may be, by luck. With more of it, animals differ more in how long they look around.
+    pub glance_seconds_more: f32,
 }
 
 /// How a flying dragon holds its wings and its body. Whatever is left out is at rest.
@@ -2414,8 +2515,8 @@ impl Definitions {
         world.insert_resource(self.fireball);
         world.insert_resource(self.flight_feel);
         world.insert_resource(self.grappling);
+        world.insert_resource(crate::Every(self.habitats.clone()));
         world.insert_resource(self.healing);
-        world.insert_resource(crate::Every(self.herds.clone()));
         world.insert_resource(self.hunting);
         world.insert_resource(crate::Every(self.key_poses.clone()));
         world.insert_resource(crate::Every(self.known_looks.clone()));
@@ -2423,16 +2524,18 @@ impl Definitions {
         world.insert_resource(self.new_dragon.clone());
         world.insert_resource(self.opponent_mind);
         world.insert_resource(crate::Every(self.plants.clone()));
+        world.insert_resource(crate::Every(self.regions.clone()));
         world.insert_resource(self.roasting);
         world.insert_resource(crate::Every(self.scenery.clone()));
-        world.insert_resource(self.sheep_life);
         world.insert_resource(crate::Every(self.shoals.clone()));
         world.insert_resource(self.stamina);
         world.insert_resource(self.steering);
         world.insert_resource(crate::Every(self.style_groups.clone()));
+        world.insert_resource(crate::Every(self.temperaments.clone()));
         world.insert_resource(crate::Every(self.traits.clone()));
         world.insert_resource(self.trout_life);
         world.insert_resource(self.weather);
+        world.insert_resource(self.wildlife);
         world.insert_resource(self.wingbeat.clone());
         world.insert_resource(self.youth);
     }

@@ -1,0 +1,18 @@
+{
+  "@context": "../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Habitat_OpenGrass", "@type": "dragon:Habitat",
+      "summary": "Gentle and open, with a tree here and there.",
+      "steepestSlope": 32.0,
+      "mostTrees": 0.1
+    },
+    {
+      "@id": "dragon:Habitat_WoodEdge", "@type": "dragon:Habitat",
+      "summary": "At the edge of a wood, or where trees and grass take turns. Not in thick woods, where nobody can run.",
+      "steepestSlope": 32.0,
+      "leastTrees": 0.08,
+      "mostTrees": 0.5
+    }
+  ]
+}

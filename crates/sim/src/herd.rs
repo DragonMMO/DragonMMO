@@ -1,16 +1,17 @@
-//! Animals live in herds. They graze, stay together, look up at dragons, and run from those that come too close. This is where they can go and how they appear. What they do is in the systems `think` and `walk`, and what
-//! happens to one that a dragon catches is in [`crate::carcass`].
+//! Animals live in herds. They graze, stay together, look up at dragons, and run from those that come too close. This is
+//! where they can go and how they appear. What they do is in the systems `think` and `walk`, and what happens to one that
+//! a dragon catches is in [`crate::carcass`].
 
 use std::f32::consts::{PI, TAU};
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, Form, FormName, Herd, SheepLife, body_of};
+use defs::{Creature, Every, Form, FormName, Habitat, Region, Temperament, body_of};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec2, DVec3, Vec2, Vec3, Vec3Swizzles};
 use protocol::animal::Doing;
 use world::noise::{hash, unit};
 
-use crate::components::{Breed, Burning, Handling, Luck, Mood, NextId, Route, Stand, Toasted};
+use crate::components::{Breed, Burning, Handling, Luck, Mood, NextId, Pastures, Route, Stand, Toasted, WorldSeed};
 use crate::{Id, Land};
 
 /// All that animals do by luck begins here.
@@ -61,16 +62,22 @@ impl Breed {
     pub fn body<'a>(&self, creatures: &'a Every<Creature>) -> &'a Form {
         body_of(&creatures.0, self.creature, self.form)
     }
+
+    /// How it lives.
+    pub fn life<'a>(&self, creatures: &Every<Creature>, lives: &'a Every<Temperament>) -> &'a Temperament {
+        life(self.creature, creatures, lives)
+    }
+}
+
+/// How the animals of a creature live.
+pub(crate) fn life<'a>(creature: u32, creatures: &Every<Creature>, lives: &'a Every<Temperament>) -> &'a Temperament {
+    &lives.0[creatures.0[creature as usize].temperament as usize]
 }
 
 /// The middle of the pasture of a herd, and how far an animal may be from there.
-pub(crate) fn home(herds: &Every<Herd>, is: &Breed, here: DVec2) -> (DVec2, f64) {
-    // fixed: only for a save that knows a herd that is no longer there
-    herds.0.get(is.herd as usize).map_or((here, 20.0), |herd| (pasture(herd), herd.roam_metres))
-}
-
-pub(crate) fn pasture(herd: &Herd) -> DVec2 {
-    DVec2::new(herd.pasture_east, herd.pasture_south)
+pub(crate) fn home(pastures: &Pastures, regions: &Every<Region>, is: &Breed, here: DVec2) -> (DVec2, f64) {
+    let own = pastures.grazed.get(is.herd as usize).and_then(|own| Some((own.at, own.resident(&regions.0)?.roam_metres)));
+    own.unwrap_or((here, 20.0)) // fixed: only for a save that knows a herd that is no longer there
 }
 
 /// The next number from 0 to 1 that is up to luck for this animal.
@@ -137,8 +144,8 @@ pub(crate) type NewAnimal = (Breed, Stand, Mood, Route, Luck, Handling, Toasted)
 // fixed: how it looks for a level place, and that not all of them begin to walk at once
 pub(crate) fn appear(
     land: &Land,
-    life: &SheepLife,
-    (herd, number): (&Herd, u32),
+    (life, habitat): (&Temperament, &Habitat),
+    (middle, number, creature): (DVec2, u32, u32),
     form: FormName,
     wide: f64,
     taken: &[DVec2],
@@ -149,16 +156,17 @@ pub(crate) fn appear(
         luck += 1;
         unit(hash(seed, luck, SEED + 1))
     };
+    let level = habitat.steepest_slope.to_radians().cos();
     let position = (0..60).find_map(|_| {
         let (far, side) = (f64::from(random().sqrt()) * wide, random() * TAU);
-        let at = pasture(herd) + ahead(side) * far;
+        let at = middle + ahead(side) * far;
         let high = land.island.height(at.x, at.y);
-        let good = land.island.normal(at.x, at.y).y > 0.85 && taken.iter().all(|other| other.distance(at) > life.room_metres);
-        step(land, DVec3::new(at.x, high.into(), at.y), at, life.climb_slope).filter(|_| good)
+        let good = land.island.normal(at.x, at.y).y > level && taken.iter().all(|other| other.distance(at) > life.herds.room_metres);
+        step(land, DVec3::new(at.x, high.into(), at.y), at, life.moves.climb_slope).filter(|_| good)
     })?;
     let yaw = random() * TAU;
     Some((
-        Breed { creature: herd.creature, form, herd: number },
+        Breed { creature, form, herd: number },
         Stand { position, yaw, pace: 0.0 },
         Mood { doing: Doing::Graze, left: random() * 15.0, gaze: Vec3::ZERO, danger: position.xz(), saw: false, used: 0.0, tired: 0.0 },
         Route { way: yaw, goal: position.xz(), trail: Vec::new(), tries: 0 },
@@ -168,11 +176,16 @@ pub(crate) fn appear(
     ))
 }
 
-/// Puts all herds on their pastures.
+/// Finds all herds a pasture, and puts them there.
 pub(crate) fn settle(world: &mut World) {
-    let (land, herds) = (world.resource::<Land>().clone(), world.resource::<Every<Herd>>().clone());
-    let life = *world.resource::<SheepLife>();
-    for (number, herd) in (0..).zip(&herds.0) {
+    crate::pasture::settle(world);
+    let (land, pastures) = (world.resource::<Land>().clone(), world.resource::<Pastures>().grazed.clone());
+    let (regions, habitats) = (world.resource::<Every<Region>>().clone(), world.resource::<Every<Habitat>>().clone());
+    let (creatures, lives) = (world.resource::<Every<Creature>>().clone(), world.resource::<Every<Temperament>>().clone());
+    let seed = world.resource::<WorldSeed>().begins_with;
+    for (number, own) in (0..).zip(&pastures) {
+        let Some(herd) = own.resident(&regions.0) else { continue };
+        let likes = (life(herd.creature, &creatures, &lives), &habitats.0[creatures.0[herd.creature as usize].habitat as usize]);
         let count = herd.females + herd.males + herd.young;
         let wide = (f64::from(count).sqrt() * 4.5).min(herd.roam_metres); // fixed: metres, so that small herds begin close together
         let mut taken: Vec<DVec2> = Vec::new();
@@ -183,7 +196,8 @@ pub(crate) fn settle(world: &mut World) {
                 _ => FormName::Young,
             };
             // There may be no room for more.
-            let Some(animal) = appear(&land, &life, (herd, number), form, wide, &taken, (number * 1000 + i) as i32) else { continue };
+            let luck = (number * 1000 + i) as i32 ^ seed as i32;
+            let Some(animal) = appear(&land, likes, (own.at, number, herd.creature), form, wide, &taken, luck) else { continue };
             taken.push(animal.1.position.xz());
             let id = Id(world.resource_mut::<NextId>().take());
             world.spawn((id, animal));

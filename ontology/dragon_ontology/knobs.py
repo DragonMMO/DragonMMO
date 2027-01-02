@@ -89,7 +89,7 @@ def knobs(o: Ontology) -> str:
 
 
 def written(document: dict[str, Any]) -> str:
-    """A data file the way all of them are written: a line for each field, and one for each part of a long list."""
+    """A data file the way all of them are written: a line for each field, and one for each part of a long one."""
     out = ["{", f'  "@context": {json.dumps(document["@context"])},', '  "@graph": [']
     graph = document["@graph"]
     for number, node in enumerate(graph):
@@ -101,6 +101,9 @@ def written(document: dict[str, Any]) -> str:
             if isinstance(value, list) and value and isinstance(value[0], dict) and len(line) > 140:
                 parts = [json.dumps(part, ensure_ascii=False) for part in value]
                 out += [f"      {json.dumps(key)}: [", ",\n".join(f"        {part}" for part in parts), f"      ]{comma}"]
+            elif isinstance(value, dict) and len(line) > 200:
+                parts = [f"{json.dumps(name)}: {json.dumps(part, ensure_ascii=False)}" for name, part in value.items()]
+                out += [f"      {json.dumps(key)}: {{", ",\n".join(f"        {part}" for part in parts), f"      }}{comma}"]
             else:
                 out.append(line)
         out.append("    }" + ("," if number < len(graph) - 1 else ""))

@@ -1,9 +1,11 @@
 //! Dragons that drink from the lake and the rivers of the real island, with players who only look and press keys.
 
+mod pastures;
+
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Definitions, Diet, Herd, NewDragon};
+use defs::{Definitions, Diet, NewDragon};
 use dragon_core::PlayerId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::anatomy::{ADULT, HATCHLING};
@@ -13,6 +15,8 @@ use protocol::{Command, Dragon, Mode, Order, Snapshot, Steer};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, Herd, regions};
 
 const ME: PlayerId = PlayerId(1);
 /// Dragons of all ages, as shares of the weight of an adult.
@@ -46,11 +50,11 @@ impl Play {
     fn new(share: f32, at: DVec3, aim: Vec3, water: f32, herd: Option<DVec3>) -> Self {
         let mind = Reflexes(Arc::new(Mind::load(assets().join("data/flight.mind")).unwrap()));
         let numbers = Definitions::read(&assets().join("data")).unwrap();
-        let one = |p: DVec3| Herd { pasture_east: p.x, pasture_south: p.z, ..numbers.herds[0] };
-        let herds = herd.map(one).into_iter().collect();
+        let one = |p: DVec3| Herd { at: [p.x, p.z], ..HERDS[0] };
+        let regions = regions(&numbers, &herd.map(one).into_iter().collect::<Vec<_>>());
         let diet = Diet { begins_watered: water, ..numbers.diet };
         let new_dragon = NewDragon { new_mass: share * ADULT, appears_at: "meadow".into() };
-        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, herds, diet, ..numbers });
+        let mut sim = Simulation::new(land(), mind, Definitions { new_dragon, regions, diet, ..numbers });
         let at = at.with_y(f64::from(land().island.height(at.x, at.z)) + 0.2);
         let steer = Steer { aim, ..Default::default() };
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);

@@ -39,7 +39,7 @@ fn begin(number: usize) -> Simulation {
     let shoals = vec![shoals()[number]];
     let new_dragon = NewDragon { new_mass: ADULT, appears_at: "nest".into() };
     let numbers = Definitions::read(&assets().join("data")).unwrap();
-    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, herds: Vec::new(), shoals, ..numbers })
+    Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { new_dragon, regions: Vec::new(), shoals, ..numbers })
 }
 
 fn order(command: Command) -> Order {
@@ -330,7 +330,7 @@ fn all_shoals_together_cost_little() {
     let run = |shoals: Vec<Shoal>| {
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let begin = Instant::now();
-        let mut sim = Simulation::new(land.clone(), Reflexes(mind.clone()), Definitions { herds: Vec::new(), shoals, ..numbers });
+        let mut sim = Simulation::new(land.clone(), Reflexes(mind.clone()), Definitions { regions: Vec::new(), shoals, ..numbers });
         let settles = begin.elapsed().as_secs_f64() * 1e3;
         let time = |sim: &mut Simulation| {
             let begin = Instant::now();

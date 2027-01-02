@@ -5,7 +5,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Definitions, FireBreath, NewDragon};
+use defs::{Definitions, FireBreath, FormName, NewDragon};
 use dragon_core::{EntityId, PlayerId};
 use flight::{Anatomy, Mind, Style};
 use glam::{Affine3A, DVec3, Quat, Vec3, Vec3A};
@@ -21,6 +21,7 @@ use world::island::Island;
 use world::skin::Skin;
 use world::trunks::Trunks;
 
+use crate::pastures::{HERDS, regions};
 use crate::{picture, shots};
 
 const ME: PlayerId = PlayerId(1);
@@ -842,10 +843,15 @@ pub fn make(folder: &Path, mass: f32, names: &[String]) -> Result<(), Box<dyn Er
     let mut rigs = Rigs::new(Path::new("assets"), &numbers.creatures);
     // The name of a creature lets it hunt those on the same open meadows, instead of sheep.
     let prey = names.iter().find_map(|name| numbers.creature(name));
-    let sheep = numbers.creature("sheep");
-    numbers.herds.retain(|herd| Some(herd.creature) == sheep);
-    if let Some(prey) = prey {
-        numbers.herds.iter_mut().for_each(|herd| (herd.creature, herd.males, herd.females, herd.young) = (prey, 5, 0, 0));
+    let herds: Vec<_> = HERDS.into_iter().filter(|herd| herd.creature == "sheep").collect();
+    numbers.regions = regions(&numbers, &herds);
+    if let Some(creature) = prey {
+        let form = numbers.creatures[creature as usize].forms[0].form;
+        for resident in numbers.regions.iter_mut().flat_map(|region| &mut region.residents) {
+            let count = |one: FormName| if one == form { 5 } else { 0 };
+            (resident.creature, resident.males) = (creature, count(FormName::Male));
+            (resident.females, resident.young) = (count(FormName::Female), count(FormName::Young));
+        }
     }
     let spray = numbers.fire_breath;
     // The word "reflexes" among the scenes films the other way to fly.

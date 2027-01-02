@@ -27,7 +27,7 @@ use bevy_ecs::prelude::*;
 /// 21. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
 /// 22. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
 /// 23. digest: What dragons swallowed in this tick fills them.
-/// 24. restock: Another one joins a herd that lost some, while no dragon is near.
+/// 24. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
 /// 25. swim: Every trout does what the water, its shoal and the dragons make it do.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();

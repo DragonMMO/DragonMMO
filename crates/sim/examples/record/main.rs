@@ -15,6 +15,8 @@
 
 mod crashes;
 mod fights;
+#[path = "../../tests/pastures/mod.rs"]
+mod pastures;
 mod play;
 mod scenarios;
 mod setup;

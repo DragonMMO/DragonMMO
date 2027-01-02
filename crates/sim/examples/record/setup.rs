@@ -6,7 +6,7 @@ use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
-use defs::{Definitions, FormName, Herd};
+use defs::{Definitions, FormName};
 use dragon_core::EntityId;
 use dragon_core::glam::{DVec3, Vec3};
 use flight::Mind;
@@ -17,6 +17,8 @@ use sim::{Land, Reflexes, Simulation};
 use world::burns::Burns;
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, Herd, regions};
 
 /// An animal as older versions sent it.
 type Old = (EntityId, u64, DVec3, f32, f32, Doing, Vec3, Option<Loose>, f32);
@@ -50,7 +52,10 @@ impl World {
         let nature = world::nature::Nature::read(&assets.join("data"))?;
         let trunks = Arc::new(Trunks::new(&island, &nature));
         let mind = Reflexes(Arc::new(Mind::load(assets.join("data/flight.mind"))?));
-        Ok(Self { island, trunks, mind, numbers: Definitions::read(&assets.join("data"))? })
+        let mut numbers = Definitions::read(&assets.join("data"))?;
+        // Herds that find their place by luck would make other recordings whenever anything about regions changes.
+        numbers.regions = regions(&numbers, &HERDS);
+        Ok(Self { island, trunks, mind, numbers })
     }
 
     /// The middle of the trunk of an animal.
@@ -97,8 +102,8 @@ impl World {
                 numbers.diet.drink_seconds = 3.0;
                 numbers.fire_breath.fuel_seconds = 3.0;
                 numbers.fire_breath.refill_seconds = 9.0;
-                numbers.sheep_life.run_speed = 7.0;
-                numbers.sheep_life.flee_metres = 120.0;
+                numbers.temperaments[0].moves.run_speed = 7.0;
+                numbers.temperaments[0].fears.flee_metres = 120.0;
                 numbers.trout_life.cruise_speed = 0.7;
                 numbers.trout_life.fish_flee = 40.0;
                 numbers.trout_life.rises_every = 10.0;
@@ -124,7 +129,7 @@ impl World {
             Tuned::Thirsty => numbers.diet.begins_watered = 0.3,
             Tuned::ThirstyShepherd(x, z) => {
                 numbers.diet.begins_watered = 0.3;
-                numbers.herds = vec![Herd { pasture_east: x, pasture_south: z, ..numbers.herds[0] }];
+                numbers.regions = regions(&numbers, &[Herd { at: [x, z], ..HERDS[0] }]);
             }
         }
         numbers

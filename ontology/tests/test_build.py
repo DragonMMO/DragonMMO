@@ -13,6 +13,7 @@ NEEDS = "ontology/data/dragon/needs.jsonld"
 SCHEMA, SHAPES = "ontology/schema/dragon/needs.ttl", "ontology/shapes/dragon/needs.ttl"
 CORE, STATE, RULES = "ontology/schema/core.ttl", "ontology/schema/state.ttl", "ontology/rules.ttl"
 LIVE = "crates/sim/src/systems/live.rs"
+REGIONS = "ontology/data/regions.jsonld"
 USED_BESIDES = '    dragon:usedBesides "Orders find the dragon of their player by it, and snapshots tell a client which one is theirs." ;\n'
 
 
@@ -231,23 +232,49 @@ WORLD = {
 }
 
 GAME = {
-    "sheep that run before they look": Case(lambda c: c.set("TheSheepLife", noticeMetres=50.0), "look up before they run", "PacesRule"),
+    "animals that run before they look": Case(
+        lambda c: c.edit("ontology/data/temperaments.jsonld", '"noticeMetres": 230.0', '"noticeMetres": 50.0'),
+        "Animals look up before they run",
+        "FearsRule",
+    ),
+    "animals that trot faster than they run": Case(
+        lambda c: c.edit("ontology/data/temperaments.jsonld", '"trotSpeed": 2.4', '"trotSpeed": 9.9'),
+        "trot slower than they run",
+        "PacesRule",
+    ),
+    "young ones that walk faster than they run": Case(
+        lambda c: c.edit("ontology/data/creatures/sheep.jsonld", '"runsFaster": 0.94', '"runsFaster": 0.1'),
+        "walks faster than it runs as Young",
+        "check_creatures",
+    ),
     "a hunt that flickers": Case(lambda c: c.set("TheHunting", seesWithin=0.8), "A hunt must not end where it could begin"),
     "a wind that moves dragons": Case(
         lambda c: c.set("System_Fly", uses=["dragon:Diet", "dragon:Weather"]),
         "changes Body and uses Weather, but no wind moves a dragon",
         "check_air_moves_nobody",
     ),
-    "a pasture in the sea": Case(
-        lambda c: c.set("Herd_Meadow", pastureEast=4090.0), "Herd_Meadow grazes 54 m beyond the edge of the map", "check_pastures"
+    "a region beyond the map": Case(
+        lambda c: c.edit(REGIONS, '"areaEast": 2640.0', '"areaEast": 3900.0'),
+        "Region_East goes 554 m beyond the edge of the map",
+        "check_regions",
     ),
-    "two herds on one pasture": Case(
-        lambda c: c.set("Herd_Meadow", pastureEast=-1000.0, pastureSouth=1500.0), "graze on the same land", "check_pastures"
+    "a region without room": Case(
+        lambda c: c.edit(REGIONS, '"herdsHere": 1', '"herdsHere": 200'), "is too small: its herds need", "check_regions"
     ),
-    "young ones without a female": Case(lambda c: c.set("Herd_Meadow", females=0), "has young ones, but no female", "check_pastures"),
-    "a herd of nobody": Case(lambda c: c.set("Herd_Clearing", males=0), "Herd_Clearing has no animals", "check_pastures"),
+    "young ones without a female": Case(
+        lambda c: c.edit(REGIONS, '"females": 9, ', ""), "has young sheep, but no female that they could stay with", "check_regions"
+    ),
+    "a herd of nobody": Case(lambda c: c.edit(REGIONS, ', "males": 6', ""), "has herds of deer without animals", "check_regions"),
     "a herd with a form that there isn't": Case(
-        lambda c: c.set("Herd_Clearing", young=2, females=1), "has young, but Creature_Deer has no form Young", "check_pastures"
+        lambda c: c.edit(REGIONS, '"males": 6', '"males": 6, "females": 1'), "but Creature_Deer has no form Female", "check_regions"
+    ),
+    "a habitat that is nowhere": Case(
+        lambda c: c.set("Habitat_OpenGrass", leastTrees=0.5), "There has to be ground between the least and the most", "HabitatRule"
+    ),
+    "a habitat that is nowhere, next to what counts otherwise": Case(
+        lambda c: c.set("Habitat_WoodEdge", gentlestSlope=40.0, steepestSlope=None),
+        "has no ground between gentlestSlope 40",
+        "check_regions",
     ),
     "a creature that is gone": Case(
         lambda c: c.append("ontology/creature-numbers.txt", "7 Creature_Cow"), "Creature_Cow is gone", "check_creature_numbers"
@@ -469,6 +496,14 @@ CODE = {
         lambda c: c.append(LIVE, "#[cfg(test)]\nmod early {\n    const FINE: f32 = 9.9;\n}\nconst LOOSE: f32 = 8.8;"),
         "has the number 8.8",
         "check_loose_numbers",
+    ),
+    "code that names a creature": Case(
+        lambda c: c.append(LIVE, 'fn is_it(name: &str) -> bool {\n    name == "sheep"\n}'),
+        "names Creature_Sheep",
+        "check_no_creature_by_name",
+    ),
+    "a type that is called like a creature": Case(
+        lambda c: c.append("crates/rig/src/hoofed.rs", "struct DeerRig;"), "names Creature_Deer", "check_no_creature_by_name"
     ),
     "a system that could reach another": Case(
         lambda c: c.edit(LIVE, "use bevy_ecs::prelude::*;", "use bevy_ecs::prelude::*;\nuse super::*;"),

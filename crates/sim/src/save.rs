@@ -85,6 +85,8 @@ impl Simulation {
         dragons.into_iter().for_each(|dragon| dragon.spawn(&mut self.world));
         animals.into_iter().for_each(|animal| animal.spawn(&mut self.world));
         trout.into_iter().for_each(|trout| trout.spawn(&mut self.world));
+        // There may be herds by now that the save doesn't know. They come one after the other.
+        crate::pasture::settle(&mut self.world);
     }
 }
 
@@ -124,7 +126,7 @@ mod tests {
         let now = (crate::Save::VERSION, all);
         assert_eq!(
             now,
-            (31, [41, 70, 37, 27, 58, 66]),
+            (32, [41, 70, 37, 27, 58, 66]),
             "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
         );
     }

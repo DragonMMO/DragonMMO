@@ -164,18 +164,18 @@
       "summary": "Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.",
       "order": 19,
       "sourceFile": "crates/sim/src/systems/think.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Burning", "dragon:Pastures"],
       "writes": ["dragon:Mood", "dragon:Route", "dragon:Luck"],
-      "uses": ["dragon:SheepLife", "dragon:Herd"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region"]
     },
     {
       "@id": "dragon:System_Walk", "@type": "dragon:System",
       "summary": "Every animal goes where it wants to, and remembers the way home.",
       "order": 20,
       "sourceFile": "crates/sim/src/systems/walk.rs",
-      "reads": ["dragon:Id", "dragon:Breed", "dragon:Handling", "dragon:Land", "dragon:Clock"],
+      "reads": ["dragon:Id", "dragon:Breed", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:Pastures"],
       "writes": ["dragon:Stand", "dragon:Mood", "dragon:Route"],
-      "uses": ["dragon:SheepLife", "dragon:Creature", "dragon:Herd"]
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region"]
     },
     {
       "@id": "dragon:System_Fall", "@type": "dragon:System",
@@ -209,12 +209,12 @@
     },
     {
       "@id": "dragon:System_Restock", "@type": "dragon:System",
-      "summary": "Another one joins a herd that lost some, while no dragon is near.",
+      "summary": "Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.",
       "order": 24,
       "sourceFile": "crates/sim/src/systems/restock.rs",
-      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock"],
-      "writes": ["dragon:NextId"],
-      "uses": ["dragon:SheepLife", "dragon:Herd"],
+      "reads": ["dragon:Id", "dragon:Body", "dragon:Breed", "dragon:Stand", "dragon:Handling", "dragon:Land", "dragon:Clock", "dragon:WorldSeed"],
+      "writes": ["dragon:NextId", "dragon:Pastures"],
+      "uses": ["dragon:Wildlife", "dragon:Temperament", "dragon:Creature", "dragon:Region", "dragon:Habitat"],
       "spawns": ["dragon:AnimalEntity"]
     },
     {

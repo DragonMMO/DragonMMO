@@ -1,9 +1,11 @@
 //! Dragons that catch, toast and eat sheep on the real island, with players who only look and press keys.
 
+mod pastures;
+
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use defs::{Creature, Definitions, Diet, FormName, Herd, NewDragon};
+use defs::{Creature, Definitions, Diet, FormName, NewDragon};
 use dragon_core::glam::{DVec3, Vec3};
 use dragon_core::{EntityId, PlayerId};
 use flight::Mind;
@@ -13,6 +15,8 @@ use protocol::{Animal, Command, Dragon, Limb, Mode, Order, Snapshot, Steer};
 use sim::{Land, Reflexes, Save, Simulation};
 use world::island::Island;
 use world::trunks::Trunks;
+
+use crate::pastures::{HERDS, Herd, regions};
 
 const ME: PlayerId = PlayerId(1);
 /// Their numbers never change, see `ontology/creature-numbers.txt`.
@@ -64,13 +68,13 @@ impl Play {
         let mind = Mind::load(assets().join("data/flight.mind")).unwrap();
         let numbers = Definitions::read(&assets().join("data")).unwrap();
         let new_dragon = NewDragon { new_mass: mass, appears_at: "meadow".into() };
-        let herds = herds(&numbers.herds);
-        let at = (herds[0].pasture_east, herds[0].pasture_south);
+        let herds = herds(&HERDS);
+        let (at, regions) = (herds[0].at, regions(&numbers, &herds));
         // Hungry enough for a whole sheep.
         let diet = Diet { begins_fed: 0.3, ..numbers.diet };
-        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, herds, ..numbers });
+        let mut sim = Simulation::new(land(), Reflexes(Arc::new(mind)), Definitions { diet, new_dragon, regions, ..numbers });
         let island = land().island;
-        let at = DVec3::new(at.0, 0.0, at.1 + away);
+        let at = DVec3::new(at[0], 0.0, at[1] + away);
         let at = at.with_y(f64::from(island.height(at.x, at.z)) + high);
         sim.step(&[Order { player: ME, command: Command::Join }, Order { player: ME, command: Command::Move(at) }]);
         let now = sim.snapshot();
@@ -205,7 +209,7 @@ fn deer_are_caught_like_sheep_and_fill_more() {
     };
     each(|mass| {
         // From the air above an open meadow, because these players don't look out for trees.
-        let mut play = Play::with(mass, 170.0, 60.0, |herds| vec![Herd { creature: DEER, males: 5, females: 0, young: 0, ..herds[2] }]);
+        let mut play = Play::with(mass, 170.0, 60.0, |herds| vec![Herd { creature: "deer", males: 5, females: 0, young: 0, ..herds[2] }]);
         play.steer.ahead = 1.0;
         play.wait(0.5);
         let (limb, fills) = catch(&mut play);
@@ -215,7 +219,7 @@ fn deer_are_caught_like_sheep_and_fill_more() {
         let ram = defs::body_of(creatures(), SHEEP, FormName::Male).weighs * numbers.diet.raw_is_worth / (numbers.diet.belly_holds * mass);
         assert!(fills > (1.1 * ram).min(0.6), "a ram fills {ram:.2}");
         // On foot, wherever a herd lives.
-        for herd in (0..numbers.herds.len()).filter(|&i| numbers.herds[i].creature == DEER) {
+        for herd in (0..HERDS.len()).filter(|&i| HERDS[i].creature == "deer") {
             assert_eq!(catch(&mut Play::new(mass, herd, 24.0, 0.5)).0, Limb::Jaws);
         }
     });
@@ -573,8 +577,8 @@ fn burning_grass_frightens_sheep_and_toasts_what_lies_in_it() {
     // Dragons themselves don't frighten these.
     let numbers = Definitions::read(&assets().join("data")).unwrap();
     let mut numbers = numbers;
-    numbers.herds = vec![numbers.herds[2]];
-    numbers.sheep_life.flee_metres = 0.5;
+    numbers.regions = regions(&numbers, &HERDS[2..3]);
+    numbers.temperaments.iter_mut().for_each(|life| life.fears.flee_metres = 0.5);
     play.sim.tune(numbers);
     let id = play.watch();
     play.until(30.0, "peace", |play| play.now.animals.iter().all(|sheep| sheep.doing != Doing::Flee));

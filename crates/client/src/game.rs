@@ -230,9 +230,9 @@ impl Game {
         let voices = Arc::new(Voices::new(assets, &defs.creatures));
         let trout = rig::trout::Rig::new(&Skin::load(assets.join("models/trout.skin"))?).map_err(std::io::Error::other)?;
         let land = Land { island: island.clone(), trunks: trunks.clone() };
-        let mut simulation = Simulation::new(land.clone(), mind, defs.clone());
-        // Each new world has other dragons in it.
-        simulation.seed(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64));
+        // Each new world has other dragons in it, and its herds live elsewhere.
+        let luck = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_nanos() as u64);
+        let mut simulation = Simulation::with_luck(land.clone(), mind, defs.clone(), luck);
         let new = simulation.snapshot();
         let mut game = Self {
             defs: client,

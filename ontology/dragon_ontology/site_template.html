@@ -737,6 +737,7 @@ function open(moves) {
 }
 
 nav.append(...Object.entries(SECTIONS).map(([key, [title, number]]) => el("a", { href: to(key) }, title, number && el("span", null, String(number())))));
+nav.append(el("a", { href: "bestiary.html" }, "Bestiary"));
 find.addEventListener("input", () => {
   const query = find.value.trim(), was = asks().startsWith("find/");
   if (!query) { if (was) { history.replaceState(null, "", to(last)); open(false); } return; }
