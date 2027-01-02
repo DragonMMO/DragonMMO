@@ -17,7 +17,8 @@ pub(crate) fn all() -> Vec<Contract> {
             .reads::<crate::components::Thirst>()
             .writes::<crate::components::Needs>()
             .uses::<defs::Diet>(),
-        Contract::of("decide", crate::systems::decide::run)
+        #[cfg(feature = "developer")]
+        Contract::of("decide", crate::developer::decide::run)
             .reads::<crate::Id>()
             .reads::<crate::body::Body>()
             .reads::<crate::Land>()

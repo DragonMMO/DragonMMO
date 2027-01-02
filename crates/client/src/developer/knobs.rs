@@ -1187,12 +1187,6 @@ pub const GROUPS: &[Group] = &[
                 set: |game, _, x| game.flight_feel.hurries_down = x as f32,
             },
             Knob {
-                field: "beatRoom",
-                about: &BEAT_ROOM,
-                get: |game, _| f64::from(game.flight_feel.beat_room),
-                set: |game, _, x| game.flight_feel.beat_room = x as f32,
-            },
-            Knob {
                 field: "landsBelow",
                 about: &LANDS_BELOW,
                 get: |game, _| f64::from(game.flight_feel.lands_below),
@@ -1401,24 +1395,6 @@ pub const GROUPS: &[Group] = &[
                 about: &FLIES_ABOVE,
                 get: |game, _| f64::from(game.flight_feel.flies_above),
                 set: |game, _, x| game.flight_feel.flies_above = x as f32,
-            },
-            Knob {
-                field: "diveMargin",
-                about: &DIVE_MARGIN,
-                get: |game, _| f64::from(game.flight_feel.dive_margin),
-                set: |game, _, x| game.flight_feel.dive_margin = x as f32,
-            },
-            Knob {
-                field: "nearMargin",
-                about: &NEAR_MARGIN,
-                get: |game, _| f64::from(game.flight_feel.near_margin),
-                set: |game, _, x| game.flight_feel.near_margin = x as f32,
-            },
-            Knob {
-                field: "lowMargin",
-                about: &LOW_MARGIN,
-                get: |game, _| f64::from(game.flight_feel.low_margin),
-                set: |game, _, x| game.flight_feel.low_margin = x as f32,
             },
             Knob {
                 field: "wingRoom",
@@ -4886,6 +4862,30 @@ pub const GROUPS: &[Group] = &[
                 about: &GONE_BEYOND,
                 get: |game, _| game.opponent_mind.gone_beyond,
                 set: |game, _, x| game.opponent_mind.gone_beyond = x,
+            },
+            Knob {
+                field: "beatRoom",
+                about: &BEAT_ROOM,
+                get: |game, _| f64::from(game.opponent_mind.beat_room),
+                set: |game, _, x| game.opponent_mind.beat_room = x as f32,
+            },
+            Knob {
+                field: "diveMargin",
+                about: &DIVE_MARGIN,
+                get: |game, _| f64::from(game.opponent_mind.dive_margin),
+                set: |game, _, x| game.opponent_mind.dive_margin = x as f32,
+            },
+            Knob {
+                field: "nearMargin",
+                about: &NEAR_MARGIN,
+                get: |game, _| f64::from(game.opponent_mind.near_margin),
+                set: |game, _, x| game.opponent_mind.near_margin = x as f32,
+            },
+            Knob {
+                field: "lowMargin",
+                about: &LOW_MARGIN,
+                get: |game, _| f64::from(game.opponent_mind.low_margin),
+                set: |game, _, x| game.opponent_mind.low_margin = x as f32,
             },
         ],
     },
@@ -8501,15 +8501,6 @@ const HURRIES_DOWN: About = About {
     help: "How far down the player has to look, as the sine of that angle, until the dragon reacts as quickly as it can.",
     more: "dragons have to look down farther to react at once",
 };
-const BEAT_ROOM: About = About {
-    unit: "Sizes",
-    least: 0.0,
-    most: 30.0,
-    whole: false,
-    short: true,
-    help: "Opponents keep this much room below them for their wings.",
-    more: "opponents stay higher above the ground",
-};
 const LANDS_BELOW: About = About {
     unit: "Sizes",
     least: 3.5,
@@ -8824,33 +8815,6 @@ const FLIES_ABOVE: About = About {
     short: true,
     help: "Above this speed it flies.",
     more: "dragons need more speed to fly with their body level",
-};
-const DIVE_MARGIN: About = About {
-    unit: "Sizes",
-    least: 0.0,
-    most: 50.0,
-    whole: false,
-    short: true,
-    help: "How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after that themselves.",
-    more: "opponents stay farther away from the ground",
-};
-const NEAR_MARGIN: About = About {
-    unit: "Sizes",
-    least: 0.0,
-    most: 50.0,
-    whole: false,
-    short: true,
-    help: "How far below their shoulders opponents want nothing to be when they fly on level. Players look after that themselves.",
-    more: "opponents stay farther away from the ground",
-};
-const LOW_MARGIN: About = About {
-    unit: "Sizes",
-    least: 0.0,
-    most: 50.0,
-    whole: false,
-    short: true,
-    help: "How far below their shoulders opponents want nothing to be when they want to be low. Players look after that themselves.",
-    more: "opponents stay farther away from the ground",
 };
 const WING_ROOM: About = About {
     unit: "Sizes",
@@ -9906,6 +9870,42 @@ const GONE_BEYOND: About = About {
     short: false,
     help: "This far away from the other one, an opponent that fled is gone for good.",
     more: "one can see an opponent that fled for longer",
+};
+const BEAT_ROOM: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 30.0,
+    whole: false,
+    short: true,
+    help: "Opponents keep this much room below them for their wings.",
+    more: "opponents stay higher above the ground",
+};
+const DIVE_MARGIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far below their shoulders opponents want nothing to be when they pull out of a fast dive. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
+};
+const NEAR_MARGIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far below their shoulders opponents want nothing to be when they fly on level. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
+};
+const LOW_MARGIN: About = About {
+    unit: "Sizes",
+    least: 0.0,
+    most: 50.0,
+    whole: false,
+    short: true,
+    help: "How far below their shoulders opponents want nothing to be when they want to be low. Players look after that themselves.",
+    more: "opponents stay farther away from the ground",
 };
 const ROAST_SECONDS: About = About {
     unit: "Seconds",

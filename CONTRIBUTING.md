@@ -135,7 +135,7 @@ Run them with `cargo run --release -p tools -- <command>`.
 
 `cargo run --release -p sim --example balance -- assets` plays the game without a window and says if hunting, food, drinking, fire, flight and fights are where the ontology wants them. The tools of the ontology itself are in [AGENTS.md](AGENTS.md#commands).
 
-**A build for others** goes without the keys for testing: run `uv run dragon-ontology release` in `ontology`. It builds the program and refuses it if something for developers is in it.
+**A build for others** goes without the keys for testing and without opponents: run `uv run dragon-ontology release` in `ontology`. It builds the program and refuses it if something for developers is in it.
 
 ## Training the reflexes
 

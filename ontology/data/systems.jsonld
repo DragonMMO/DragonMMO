@@ -34,9 +34,9 @@
     },
     {
       "@id": "dragon:System_Decide", "@type": "dragon:System",
-      "summary": "Opponents decide what their dragons want, as players do for theirs.",
+      "summary": "Opponents, which are only for testing, decide what their dragons want, as players do for theirs.",
       "order": 5,
-      "sourceFile": "crates/sim/src/systems/decide.rs",
+      "sourceFile": "crates/sim/src/developer/decide.rs",
       "reads": ["dragon:Id", "dragon:Body", "dragon:Land", "dragon:Grip"],
       "writes": ["dragon:Intent", "dragon:Fighter", "dragon:Rival", "dragon:Hunt"],
       "uses": ["dragon:OpponentMind", "dragon:Biting", "dragon:Clawing", "dragon:FlightFeel", "dragon:Hunting"],

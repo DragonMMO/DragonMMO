@@ -7,10 +7,13 @@ use std::marker::PhantomData;
 
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
+use defs::Diet;
+use flight::{Anatomy, Dragon};
 
 use crate::Id;
-use crate::body::{Body, NewDragonBundle};
-use crate::components::{DragonEntity, SheepEntity, SheepIs};
+use crate::appearance::by_chance;
+use crate::body::{Body, NewDragonBundle, hatched};
+use crate::components::{DragonEntity, NextId, SheepEntity, SheepIs};
 use crate::sheep::NewSheep;
 
 /// A kind of entity that systems may bring in or take away.
@@ -69,4 +72,12 @@ impl<K: Kind> Remover<'_, '_, K> {
             entity.despawn();
         });
     }
+}
+
+/// A new dragon with a look by chance, for whoever has the whole world.
+pub(crate) fn hatch(world: &mut World, anatomy: Anatomy, dragon: Dragon) -> Entity {
+    let id = Id(world.resource_mut::<NextId>().take());
+    let look = by_chance(world, id.0, 0);
+    let new = hatched(id, world.resource::<Diet>(), anatomy, dragon, look);
+    world.spawn(new).id()
 }

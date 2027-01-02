@@ -16,7 +16,7 @@ packs.workspace = true
 protocol.workspace = true
 render.workspace = true
 rig.workspace = true
-sim.workspace = true
+sim = { workspace = true, features = ["developer"] }
 world.workspace = true
 bytemuck.workspace = true
 glam.workspace = true

@@ -6,17 +6,16 @@
 use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
-use defs::{Diet, Hunting, NewDragon};
-use dragon_core::glam::{DVec3, Quat, Vec3};
+use defs::{Hunting, NewDragon};
+use dragon_core::glam::DVec3;
 use dragon_core::{EntityId, PlayerId};
-use flight::pilot::{CRUISE, unit};
-use flight::{Anatomy, Dragon, Mode};
+use flight::Anatomy;
 use protocol::{Command, Order};
 
 use crate::appearance::by_chance;
-use crate::body::{Body, hatched, put};
-use crate::components::{Appearance, Clock, Fighter, Hunt, Intent, NextId, Orders};
-use crate::minds::Rival;
+use crate::births::hatch;
+use crate::body::{Body, put};
+use crate::components::{Appearance, Clock, Fighter, Hunt, Intent, Orders};
 use crate::{Id, Land, Pilot};
 
 pub(crate) fn run(world: &mut World) {
@@ -59,16 +58,11 @@ fn follow(world: &mut World, order: &Order, own: Option<Entity>) {
         (Command::Swipe(on), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.swipe(*on)),
         (Command::Fireball(at), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.hurl(*at)),
         (Command::Snap(way), Some(own)) => change::<Fighter>(world, own, |fighter| fighter.throw(*way)),
-        (Command::Duel(mass), Some(own)) => duel(world, own, *mass),
-        (Command::Auto(on), Some(own)) => {
-            let seed = world.get::<Id>(own).map_or(0, |id| id.0.0) + (world.resource::<Clock>().tick << 8);
-            let mut own = world.entity_mut(own);
-            if !on {
-                own.remove::<Rival>();
-            } else if !own.contains::<Rival>() {
-                own.insert(Rival::new(seed, None, true));
-            }
-        }
+        // Without this feature nobody listens to these two, and there are no opponents.
+        #[cfg(feature = "developer")]
+        (Command::Duel(mass), Some(own)) => crate::developer::duel(world, own, *mass),
+        #[cfg(feature = "developer")]
+        (Command::Auto(on), Some(own)) => crate::developer::auto(world, own, *on),
         (Command::Move(to), Some(own)) if to.is_finite() => {
             let island = world.resource::<Land>().island.clone();
             change::<Body>(world, own, |body| body.dragon = put(&island, &body.anatomy, *to, body.dragon.ahead()));
@@ -111,56 +105,4 @@ fn join(world: &mut World, player: PlayerId) {
     let dragon = put(island, &anatomy, at, island.info.cave.out);
     let new = hatch(world, anatomy, dragon);
     world.entity_mut(new).insert(Pilot(player));
-}
-
-fn hatch(world: &mut World, anatomy: Anatomy, dragon: Dragon) -> Entity {
-    let id = Id(world.resource_mut::<NextId>().take());
-    let look = by_chance(world, id.0, 0);
-    let new = hatched(id, world.resource::<Diet>(), anatomy, dragon, look);
-    world.spawn(new).id()
-}
-
-/// Calls an opponent for a dragon, or sends all of them away.
-// fixed: where it appears, so that it is easy to see and nobody is surprised
-fn duel(world: &mut World, own: Entity, mass: Option<f32>) {
-    let Some(mass) = mass.filter(|mass| mass.is_finite()) else {
-        let minds = world.query_filtered::<Entity, (With<Rival>, Without<Pilot>)>().iter(world).collect::<Vec<_>>();
-        for entity in minds {
-            world.despawn(entity);
-        }
-        return;
-    };
-    let (Some(body), Some(foe)) = (world.get::<Body>(own), world.get::<Id>(own).map(|id| id.0)) else { return };
-    let look = world.get::<Intent>(own).map(|intent| intent.steer.aim).filter(|aim| aim.is_finite()).unwrap_or_default();
-    let island = world.resource::<Land>().island.clone();
-    let anatomy = Anatomy::new(mass);
-    // It comes from where the player looks, a little higher, so it is easy to see. In front of someone who flies it
-    // flies along for a while. If the player is in the cave, it waits in front of that.
-    let (from, ahead) = if island.in_cave(body.dragon.position) {
-        (island.place("cliffs").unwrap_or(body.dragon.position), island.info.cave.out)
-    } else {
-        (body.dragon.position, if look.with_y(0.0).length() > 0.05 { look } else { body.dragon.ahead() })
-    };
-    let ahead = ahead.with_y(0.0).normalize_or(Vec3::NEG_Z);
-    let size = anatomy.size.max(body.anatomy.size);
-    // Not from behind a mountain, if there is another way.
-    let rises = |way: &Vec3| {
-        let along = |i: i32| from + (*way * (12.0 * size * i as f32)).as_dvec3();
-        (1..=5).map(|i| island.floor(along(i).with_y(4000.0)) - from.y).fold(f64::MIN, f64::max)
-    };
-    let ways = [0.0, 0.35, -0.35, 0.7, -0.7].map(|turn| Quat::from_rotation_y(turn) * ahead);
-    let clear = ways.iter().find(|way| rises(way) < f64::from(6.0 * size)).copied();
-    let ahead = clear.unwrap_or(ahead);
-    let speed = body.dragon.velocity.with_y(0.0).length();
-    let along = body.dragon.mode == Mode::Air && speed > 3.0 * unit(&body.anatomy);
-    let at = from + (ahead * (if along { 26.0 } else { 60.0 } * size)).as_dvec3();
-    let ground = island.floor(at.with_y(4000.0)).max(island.water(at.x, at.z).map_or(f64::MIN, f64::from));
-    let at = at.with_y((from.y + f64::from(6.0 * size)).max(ground + f64::from(9.0 * size)));
-    let mut dragon = put(&island, &anatomy, at, if along { ahead } else { -ahead });
-    // Slowly towards someone who stands there, so there is time to look at it.
-    dragon.velocity *= if along { (speed / (CRUISE * unit(&anatomy))).clamp(0.6, 1.6) } else { 0.7 };
-    let new = hatch(world, anatomy, dragon);
-    // Nobody can learn one fight by heart, but the same world always goes on in the same way.
-    let seed = world.get::<Id>(new).map_or(0, |id| id.0.0) + (world.resource::<Clock>().tick << 8);
-    world.entity_mut(new).insert(Rival::new(seed, Some(foe), false));
 }

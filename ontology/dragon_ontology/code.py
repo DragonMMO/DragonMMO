@@ -16,6 +16,8 @@ from .rust import (
     COMPONENTS,
     CONTRACTS,
     DEFS,
+    DEVELOPER_SYSTEMS,
+    FOR_DEVELOPERS,
     SCHEDULE,
     TOOL_DEFS,
     definitions,
@@ -192,11 +194,15 @@ def check_loose_numbers(o: Ontology) -> list[str]:
 
 @enforces("Systems 1")
 def check_system_files(o: Ontology) -> list[str]:
-    """Each system has a file of its own with a function `run`, each such file is a system, and none of them names another."""
+    """Each system has a file of its own with a function `run`, each such file is a system, and none of them names another.
+
+    Those that are only for developers are in another folder, together with what they need.
+    """
     problems = []
     folder = "crates/sim/src/systems/"
     declared = {system["sourceFile"]: system.name for system in o.systems()}
     files = {source.path: source for source in sources(o.root, folder) if not source.path.endswith("/mod.rs")}
+    files |= {source.path: source for source in sources(o.root, DEVELOPER_SYSTEMS) if source.path in declared}
     for path, name in declared.items():
         if path not in files:
             problems.append(f"{o.at(name)} is in {path}, but there is no such file")
@@ -207,7 +213,7 @@ def check_system_files(o: Ontology) -> list[str]:
         if path not in declared:
             problems.append(f"{path} is in the folder of the systems, but no system has it as its sourceFile")
         others = "|".join(sorted(names - {Path(path).stem}))
-        if others and (found := re.search(rf"\b(?:systems::|super::)(?:\{{[^}}]*\b)?({others})\b", source.code)):
+        if others and (found := re.search(rf"\b(?:systems::|developer::|super::)(?:\{{[^}}]*\b)?({others})\b", source.code)):
             problems.append(
                 f"{path} names the system {found[1]}. Systems never call each other: what both need goes into a module beside them"
             )
@@ -216,6 +222,30 @@ def check_system_files(o: Ontology) -> list[str]:
     for source in sources(o.root, "crates/sim/src"):
         if source.path not in GENERATED and source.path not in files and (found := re.search(r"\bsystems::(\w+|[*{])", source.game)):
             problems.append(f"{source.path} names systems::{found[1]}, but only the schedule runs systems")
+    return problems
+
+
+@enforces("Release 2")
+def check_opponents_stay_out(o: Ontology) -> list[str]:
+    """The simulation has its folder for developers behind the feature `developer`, and only the client's own feature asks for that."""
+    problems = []
+    lib = next(source for source in sources(o.root, "crates/sim/src") if source.path == "crates/sim/src/lib.rs")
+    lines = lib.text.splitlines()
+    where = [i for i, line in enumerate(lib.code.splitlines()) if re.search(r"\bmod developer\b", line)]
+    if any(i == 0 or lines[i - 1].strip() != FOR_DEVELOPERS.strip() for i in where):
+        problems.append(f"{lib.path} must have `mod developer` behind {FOR_DEVELOPERS.strip()}")
+    # Cargo builds a crate once, with every feature that anyone asks for. So a single wrong word brings opponents to everyone.
+    shared = manifest((o.root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["dependencies"]["sim"]
+    if shared.get("default-features", True) or "developer" in shared.get("features", []):
+        problems.append(
+            "Cargo.toml must have sim with `default-features = false` and without the feature `developer`, or every build has it"
+        )
+    client = manifest((o.root / "crates/client/Cargo.toml").read_text(encoding="utf-8"))
+    own = client["dependencies"]["sim"]
+    if own.get("features") or own.get("default-features"):
+        problems.append(
+            "crates/client needs sim with features of its own, and so would every player. Ask for them in its feature `developer`"
+        )
     return problems
 
 
@@ -317,4 +347,4 @@ def as_tuple(value: object) -> tuple:
     return value if isinstance(value, tuple) else (value,) if value else ()
 
 
-CHECKS = [("Code", [check_loose_numbers, check_system_files, check_sim_stands_alone, check_nothing_is_unused])]
+CHECKS = [("Code", [check_loose_numbers, check_system_files, check_opponents_stay_out, check_sim_stands_alone, check_nothing_is_unused])]

@@ -15,7 +15,7 @@ dragon:SystemShape a sh:NodeShape ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:property dragon:SummaryField ;
     sh:property [ sh:path dragon:order ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 100 ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dragon:sourceFile ; sh:datatype xsd:string ; sh:pattern "^crates/sim/src/systems/[a-z_]+\\.rs$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:sourceFile ; sh:datatype xsd:string ; sh:pattern "^crates/sim/src/(systems|developer)/[a-z_]+\\.rs$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path dragon:reads ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path dragon:writes ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path dragon:uses ; sh:nodeKind sh:IRI ] ;

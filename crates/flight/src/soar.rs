@@ -32,9 +32,6 @@ use crate::tree::Places;
 
 const TAU: f32 = std::f32::consts::TAU;
 
-/// The steepest way down that an opponent looks at, in radians. The steepest that it flies is in the ontology.
-// fixed: what an opponent's eyes look at, and not how anyone flies
-pub(crate) const NADIR: f32 = 1.4;
 /// How fast neck and tail lag behind when it throws itself aside, in units.
 const WHIPS: f32 = 2.2; // fixed: only for the eye
 
@@ -44,7 +41,7 @@ fn swift(feel: &FlightFeel, speed: f32) -> f32 {
 }
 
 /// How hard its path can bend at a speed.
-pub(crate) fn bends(feel: &FlightFeel, speed: f32) -> f32 {
+pub fn bends(feel: &FlightFeel, speed: f32) -> f32 {
     (feel.bends_by_speed * speed).min(lerp(feel.turns_hard, feel.pulls_out, swift(feel, speed)))
 }
 
@@ -730,7 +727,7 @@ pub(crate) fn trail(dragon: &mut Dragon, anatomy: &Anatomy, places: &Places, aim
 
 impl Dragon {
     /// Radians that it leans into a turn, to the left.
-    pub(crate) fn leans(&self) -> f32 {
+    pub fn leans(&self) -> f32 {
         self.soar.as_ref().map_or(0.0, |soar| -soar.bank.at)
     }
 

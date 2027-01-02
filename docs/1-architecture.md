@@ -24,7 +24,7 @@ There is no server program yet. When these pages say *server*, they mean the sim
 |---|---|---|
 | Code | `sim` | `client`, `render`, `rig` |
 | Both have | `protocol`, `flight`, `world`, `defs`, `core` | the same |
-| Does | Every system: flight, bites, health, fire, hunting, drinking, opponents, sheep, trout, time | Keys, camera, hotbar, hints, sound, dust, pictures |
+| Does | Every system: flight, bites, health, fire, hunting, drinking, opponents for testing, sheep, trout, time | Keys, camera, hotbar, hints, sound, dust, pictures |
 | Knows | All state, and what a save holds | The last two snapshots, and what it makes of them |
 
 Which side each system, each piece of state, each definition and each file belongs to is in the [code map](../CODEMAP.md#where-it-runs) and on the [site](site/index.html#sides). The build finds it out from the code. It also refuses a client that asks the simulation anything outside of `game.rs`, where the connection to a server would go.

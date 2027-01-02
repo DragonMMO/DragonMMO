@@ -9,8 +9,8 @@ publish.workspace = true
 
 [features]
 default = ["developer"]
-# Keys, orders and panels that only developers need. A build for others goes without: --no-default-features
-developer = []
+# Keys, orders and panels that only developers need, and opponents. A build for others goes without: --no-default-features
+developer = ["sim/developer"]
 
 [dependencies]
 defs.workspace = true
@@ -36,6 +36,8 @@ bevy_tasks = { version = "0.20.1", default-features = false, features = ["multi_
 hound = "3.5.1"
 png.workspace = true
 postcard.workspace = true
+# Tests and examples call opponents, whatever they are built with.
+sim = { workspace = true, features = ["developer"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.61.2", features = [

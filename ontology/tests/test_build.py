@@ -387,6 +387,26 @@ GAME = {
         "must have `mod developer` behind",
         "check_testing_stays_out",
     ),
+    "opponents in every build": Case(
+        lambda c: c.edit("crates/sim/src/lib.rs", '#[cfg(feature = "developer")]\nmod developer;', "mod developer;"),
+        "crates/sim/src/lib.rs must have `mod developer` behind",
+        "check_opponents_stay_out",
+    ),
+    "opponents that Cargo brings along": Case(
+        lambda c: c.edit("Cargo.toml", 'sim = { path = "crates/sim", default-features = false }', 'sim = { path = "crates/sim" }'),
+        "Cargo.toml must have sim with `default-features = false`",
+        "check_opponents_stay_out",
+    ),
+    "opponents for every player": Case(
+        lambda c: c.edit("crates/client/Cargo.toml", "sim.workspace = true", 'sim = { workspace = true, features = ["developer"] }'),
+        "crates/client needs sim with features of its own",
+        "check_opponents_stay_out",
+    ),
+    "a system that calls one for developers": Case(
+        lambda c: c.append(LIVE, "fn more() { crate::developer::decide::run(); }"),
+        "names the system decide. Systems never call each other",
+        "check_system_files",
+    ),
     "a symbol that is gone before it fades": Case(lambda c: c.set("TheFlockMark", markFades=200.0), "A symbol fades before it is gone"),
     "kinds out of order": Case(
         lambda c: (c.twin("SheepKind_Ram", "SheepKind_Ram2"), c.remove("SheepKind_Ram")),

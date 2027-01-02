@@ -40,7 +40,11 @@
       "nerveAbove": 16.0,
       "jerksSeconds": 0.9,
       "fleesBelow": 0.22,
-      "goneBeyond": 420.0
+      "goneBeyond": 420.0,
+      "beatRoom": 3.4,
+      "diveMargin": 3.8,
+      "nearMargin": 3.2,
+      "lowMargin": 2.9
     }
   ]
 }

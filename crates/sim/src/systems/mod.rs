@@ -6,7 +6,6 @@ pub(crate) mod breathe;
 pub(crate) mod burn;
 pub(crate) mod choose;
 pub(crate) mod clinch;
-pub(crate) mod decide;
 pub(crate) mod digest;
 pub(crate) mod fall;
 pub(crate) mod fly;
