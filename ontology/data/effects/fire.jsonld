@@ -1,0 +1,20 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Effect_Burning", "@type": "dragon:Effect",
+      "summary": "Oil sticks to the skin and goes on burning. Water puts it out.",
+      "lastsSeconds": 4.0,
+      "again": "Renews",
+      "makes": ["Burning"],
+      "overTime": [{"pool": "Health", "eachSecond": -2.5}],
+      "endsWhen": [{"motion": ["Water"]}, {"is": ["Beaten"]}]
+    },
+    {
+      "@id": "dragon:EffectLook_Burning", "@type": "dragon:EffectLook",
+      "summary": "One sees from afar who burns.",
+      "looksOf": "dragon:Effect_Burning",
+      "shownAs": "Flames"
+    }
+  ]
+}

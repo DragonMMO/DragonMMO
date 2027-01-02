@@ -12,6 +12,10 @@ mod abilities;
 #[path = "../src/arrow.rs"]
 mod arrow;
 #[allow(unused)]
+#[path = "../src/badges.rs"]
+mod badges;
+#[allow(unused)]
+#[allow(unused)]
 #[path = "../src/duel.rs"]
 mod duel;
 #[allow(unused)]
@@ -26,7 +30,6 @@ mod health;
 #[allow(unused)]
 #[path = "../src/hints.rs"]
 mod hints;
-#[allow(unused)]
 #[path = "../src/hotbar.rs"]
 mod hotbar;
 #[allow(unused)]
@@ -127,7 +130,7 @@ impl Program {
             charges: false,
             aim: Aim::default(),
             hints: Hints::new(&game.defs, &game.numbers),
-            hotbar: Hotbar::new(&game.defs),
+            hotbar: Hotbar::new(&game.defs, &game.numbers),
             duel: Duel::new(game.defs.hint_times),
             arrow: Arrow::default(),
             marks: Marks::new(game.defs.herd_mark, &game.numbers.creatures),

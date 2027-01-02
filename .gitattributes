@@ -18,6 +18,7 @@
 # Written by `uv run dragon-ontology build`.
 /CODEMAP.md linguist-generated=true
 /ontology/creature-numbers.txt linguist-generated=true
+/ontology/effect-numbers.txt linguist-generated=true
 /ontology/save-layout.txt linguist-generated=true
 /ontology/tile-numbers.txt linguist-generated=true
 /docs/RULES.md linguist-generated=true

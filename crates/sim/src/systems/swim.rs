@@ -1,13 +1,13 @@
 //! Every fish does what the water, its shoal and the dragons make it do.
 
 use bevy_ecs::prelude::*;
-use defs::{Every, Fish, Swimming};
+use defs::{Changeable, Every, Fish, Swimming};
 use dragon_core::glam::{DVec3, Vec3, Vec3Swizzles};
 use flight::anatomy::SCALE;
 use protocol::fish::Doing;
 
 use crate::body::Body;
-use crate::components::{Clock, Pastures, Swimmer};
+use crate::components::{Clock, Effects, Pastures, Swimmer};
 use crate::fish::{LOOKS, Mate, Pool, Threat, Waters, lively, needs};
 use crate::{Id, Land};
 
@@ -15,7 +15,7 @@ pub(crate) fn run(
     (land, clock, pastures): (Res<Land>, Res<Clock>, Res<Pastures>),
     (lives, sorts): (Res<Every<Swimming>>, Res<Every<Fish>>),
     mut waters: ResMut<Waters>,
-    dragons: Query<(&Id, &Body)>,
+    dragons: Query<(&Id, &Body, &Effects)>,
     mut all: Query<(&Id, &mut Swimmer)>,
 ) {
     // Everyone sees the others as they were before this tick. In a fixed order, sums come out the same after a save.
@@ -33,7 +33,10 @@ pub(crate) fn run(
     mates.sort_by_key(|mate| mate.id);
     let dragons: Vec<_> = (dragons.iter())
         // fixed: how much its size counts
-        .map(|(id, body)| (id.0, body.dragon.position, body.dragon.velocity, 0.35 + 0.65 * body.anatomy.size / SCALE))
+        .map(|(id, body, effects)| {
+            let large = (0.35 + 0.65 * body.anatomy.size / SCALE) * effects.times(Changeable::Noticed);
+            (id.0, body.dragon.position, body.dragon.velocity, large)
+        })
         .collect();
     for (id, mut fish) in &mut all {
         let life = &lives.0[sorts.0[fish.fish as usize].swims as usize];

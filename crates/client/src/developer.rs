@@ -123,7 +123,7 @@ impl Playing {
         self.marks.tune(client.herd_mark, &numbers.creatures);
         self.pools.tune(client.herd_mark);
         self.duel.tune(client.hint_times);
-        self.hotbar.tune(client);
+        self.hotbar.tune(client, numbers);
     }
 
     /// Takes the numbers that a build of the ontology wrote a moment ago, such as `dragon-ontology watch` does it.

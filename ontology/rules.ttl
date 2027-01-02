@@ -103,8 +103,8 @@ dragon:Saves2 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 2 ;
     dragon:heldIn "crates/sim/tests/headless.rs::a_save_continues_exactly" , "crates/sim/tests/hunt.rs::a_save_in_the_middle_of_a_hunt_continues_exactly" , "crates/sim/tests/herd.rs::a_save_in_the_middle_of_a_flight_continues_exactly" , "crates/sim/src/breath.rs::a_save_in_the_middle_of_a_breath_continues_exactly" .
 
 dragon:Saves3 a dragon:Rule ; dragon:group dragon:Saves ; dragon:number 3 ;
-    dragon:statement "The number of a creature never changes, and new ones go to the end." ;
-    dragon:why "Saves and messages know a creature by it. With other numbers, sheep would turn into deer." ;
+    dragon:statement "The number of a creature or an effect never changes, and new ones go to the end." ;
+    dragon:why "Saves and messages know them by it. With other numbers, sheep would turn into deer, and a good meal into a wound." ;
     dragon:enforcedBy "Check" .
 
 dragon:Game7 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 7 ;
@@ -153,4 +153,12 @@ dragon:Game15 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 15 ;
 dragon:Game16 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 16 ;
     dragon:statement "No code of the game names a creature. What is special about one is in its data." ;
     dragon:why "There may be hundreds. Each name in the code would be one more place to look at for every new one." ;
+    dragon:enforcedBy "Check" .
+dragon:Game17 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 17 ;
+    dragon:statement "Every effect ends by itself. None hurts somebody who gave up, and none takes more than 60 of 100 points of health alone." ;
+    dragon:why "What should stay is given again in each tick. So nobody can forget to take it away, and effects help in a fight without winning it." ;
+    dragon:enforcedBy "Check" .
+dragon:Game18 a dragon:Rule ; dragon:group dragon:Game ; dragon:number 18 ;
+    dragon:statement "No system asks for an effect. It asks how many times as much of something there is, whether something is stopped, or what a dragon is." ;
+    dragon:why "So a hundred effects and none are the same line of code, and no feature has to know another one." ;
     dragon:enforcedBy "Check" .

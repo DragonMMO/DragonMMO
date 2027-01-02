@@ -121,7 +121,7 @@ fn a_save_is_as_long_as_its_version_was() {
     sim.step(&[order(1, Command::Join), order(1, Command::Move(DVec3::new(0.0, 900.0, 0.0))), order(1, Command::Duel(Some(ADULT)))]);
     let length = sim.save().to_bytes().len();
     let why = "If what a save holds has changed, raise saveVersion in ontology/data/world.jsonld, and then write both numbers here";
-    assert_eq!((Save::VERSION, length), (34, 4648), "{why}");
+    assert_eq!((Save::VERSION, length), (35, 4718), "{why}");
 }
 
 #[test]

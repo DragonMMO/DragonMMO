@@ -1,0 +1,23 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+dragon:WhenShape a sh:NodeShape ;
+    sh:targetClass dragon:When ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:motion ; sh:datatype dragon:Motion ] ;
+    sh:property [ sh:path dragon:is ; sh:datatype dragon:Tag ] ;
+    sh:property [ sh:path dragon:isNot ; sh:datatype dragon:Tag ] ;
+    sh:property [ sh:path dragon:measures ; sh:class dragon:Measure ] ;
+    sh:property [ sh:path dragon:hourFrom ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:hourUntil ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 24.0 ; sh:maxCount 1 ] .
+
+dragon:MeasureShape a sh:NodeShape ;
+    sh:targetClass dragon:Measure ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:property [ sh:path dragon:of ; sh:datatype dragon:MeasureName ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:above ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100000.0 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dragon:below ; sh:datatype xsd:double ; sh:minInclusive 0.0 ; sh:maxInclusive 100000.0 ; sh:maxCount 1 ] .

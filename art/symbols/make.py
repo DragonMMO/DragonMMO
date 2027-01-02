@@ -1,4 +1,5 @@
-"""Draws the symbols on the screen as outlines, and writes them to crates/client/src/symbols.rs and to the data of creatures.
+"""Draws the symbols on the screen as outlines, and writes them to crates/client/src/symbols.rs, and to the data of creatures and
+effects.
 
 Run it from the project folder: python art/symbols/make.py [picture.png]
 With a file name it also shows all symbols in three sizes, which needs FFmpeg.
@@ -6,6 +7,7 @@ With a file name it also shows all symbols in three sizes, which needs FFmpeg.
 A symbol is a list of pieces on a square of 100 units, with x to the right and y down. `solid` turns a piece the
 right way round, or the other way for a hole. Pieces may overlap.
 """
+import glob
 import math
 import os
 import re
@@ -13,7 +15,7 @@ import subprocess
 import sys
 
 TARGET = "crates/client/src/symbols.rs"
-DATA = "ontology/data/creatures"
+DATA = "ontology/data"
 
 
 def number(v):
@@ -144,6 +146,13 @@ def deer():
     return [solid(face), *half, *other]
 
 
+def blood():
+    """Two drops, so that nobody takes it for water."""
+    drop = lambda x, y, size: solid([(c, *(v * size + (x, y)[i % 2] for i, v in enumerate(a))) for c, *a in path(
+        "M 50 0 C 42 26 12 46 12 70 C 12 88 30 100 50 100 C 70 100 88 88 88 70 C 88 46 58 26 50 0")])
+    return [drop(2, 22, 0.76), drop(58, 0, 0.42)]
+
+
 SYMBOLS = [
     ("PLATE", "Behind a key.", [box(0, 0, 100, 100, 20)]),
     ("RING", "The edge of that.", [box(0, 0, 100, 100, 20), box(5, 5, 95, 95, 15.5, hole=True)]),
@@ -173,6 +182,8 @@ SYMBOLS = [
 
 # A herd shows what it is. These go into the files of the creatures, `ontology/data/creatures`, and one without any has a dot.
 CREATURES = {"sheep": sheep(), "deer": deer()}
+# What is on a dragon and can't be seen there. A meal shows who it was.
+EFFECTS = {"Bleeding": blood(), "Mutton": sheep(), "Venison": deer()}
 
 
 def written(pieces):
@@ -206,7 +217,7 @@ def cover(pieces, size, fine=6):
 
 def show(file, sizes=(160, 48, 30)):
     behind, front = (66, 84, 72), (247, 244, 235)
-    everything = [pieces for _, _, pieces in SYMBOLS] + list(CREATURES.values())
+    everything = [pieces for _, _, pieces in SYMBOLS] + list(CREATURES.values()) + [EFFECTS["Bleeding"]]
     wide, high = len(everything) * 180 + 20, sum(sizes) + 14 * (len(sizes) + 1)
     picture = [[behind] * wide for _ in range(high)]
     for i, pieces in enumerate(everything):
@@ -227,14 +238,23 @@ for name, about, pieces in SYMBOLS:
 with open(TARGET, "w", encoding="utf8", newline="\n") as file:
     file.write(text)
 subprocess.run(["rustfmt", TARGET], check=True)
-for name, pieces in CREATURES.items():
-    path = os.path.join(DATA, f"{name}.jsonld")
+
+
+def put(path, name, pieces):
+    """Writes a symbol into the entry of a data file that begins with `name`."""
     with open(path, encoding="utf8") as file:
         text = file.read()
-    text, found = re.subn(r'("symbol": ")[^"]*"', lambda match: f'{match[1]}{written(pieces)}"', text)
+    text, found = re.subn(rf'("@id": "dragon:{name}"(?:(?!"@id").)*?"symbol": ")[^"]*"', lambda match: f'{match[1]}{written(pieces)}"', text, flags=re.S)
     if found != 1:
-        sys.exit(f'{path} needs one line with "symbol": ""')
+        sys.exit(f'{path} needs one line with "symbol": "" in {name}')
     with open(path, "w", encoding="utf8", newline="\n") as file:
         file.write(text)
+
+
+for name, pieces in CREATURES.items():
+    put(os.path.join(DATA, "creatures", f"{name}.jsonld"), f"Creature_{name.capitalize()}", pieces)
+for name, pieces in EFFECTS.items():
+    files = glob.glob(os.path.join(DATA, "effects", "*.jsonld"))
+    put(next(path for path in files if f'"dragon:EffectLook_{name}"' in open(path, encoding="utf8").read()), f"EffectLook_{name}", pieces)
 if len(sys.argv) > 1:
     show(sys.argv[1])

@@ -10,6 +10,10 @@
 #[path = "../src/abilities.rs"]
 mod abilities;
 #[allow(unused)]
+#[path = "../src/badges.rs"]
+mod badges;
+#[allow(unused)]
+#[allow(unused)]
 #[path = "../src/duel.rs"]
 mod duel;
 #[allow(unused)]
@@ -24,7 +28,6 @@ mod health;
 #[allow(unused)]
 #[path = "../src/hints.rs"]
 mod hints;
-#[allow(unused)]
 #[path = "../src/hotbar.rs"]
 mod hotbar;
 #[allow(unused)]

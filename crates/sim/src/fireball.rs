@@ -4,7 +4,7 @@
 //! thrown off their way, and the one who threw it is never hurt. It lights what burns below, see [`crate::burn`], and
 //! toasts animals, see [`crate::carcass`]. The system `hurl` lets them fly.
 
-use defs::{FireHarm, Fireball, Healing};
+use defs::{Changeable, FireHarm, Fireball, Healing};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::hurl::late;
@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::Body;
 use crate::breath::Mouth;
-use crate::combat::{HEALTH, LONG, Shape, harm, soft};
-use crate::components::{Fighter, Fireballs};
+use crate::combat::{HEALTH, LONG, Shape, harm, soft, weighs};
+use crate::components::{Effects, Fighter, Fireballs};
 use crate::place::Place;
 use crate::{Land, oil};
 
@@ -282,13 +282,13 @@ impl Ball {
     }
 }
 
-/// What a blast does to one dragon.
+/// What a blast does to one dragon. `much` is how many times as much its flames hurt as usual.
 pub(crate) fn strikes(
     (rules, fire, healing): (&Fireball, &FireHarm, &Healing),
-    blast: &Blast,
+    (blast, much): (&Blast, f32),
     id: EntityId,
     body: &mut Body,
-    fighter: &mut Fighter,
+    (fighter, effects): (&mut Fighter, &mut Effects),
 ) {
     let Body { anatomy, dragon, .. } = body;
     let reach = oil::reach(blast.oil, rules.heat_stands * anatomy.growth);
@@ -314,9 +314,9 @@ pub(crate) fn strikes(
     let way = (places.at[piece] + to).normalize_or(blast.velocity.normalize_or(Vec3::Y).into());
     let at = (Vec3A::ZERO - to).clamp_length_max(places.at[piece].length() + anatomy.size);
     dragon.flinch(anatomy, &places, piece, at, way);
-    fighter.struck(blast.by, part, at.into(), harm, None);
+    fighter.struck(blast.by, part, at.into(), harm * much * effects.times(Changeable::HarmTaken), None);
     // Only flames light somebody.
     if dragon.mode != Mode::Water && gap < oil::flames(blast.oil) {
-        fighter.kindled((fire, healing), blast.by, blast.mass, anatomy.mass);
+        effects.gets(&fire.fire_gives, weighs(healing, blast.mass, anatomy.mass));
     }
 }

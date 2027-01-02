@@ -8,6 +8,7 @@ pub(crate) mod choose;
 pub(crate) mod clinch;
 pub(crate) mod decide;
 pub(crate) mod digest;
+pub(crate) mod endure;
 pub(crate) mod fall;
 pub(crate) mod fly;
 pub(crate) mod grab;

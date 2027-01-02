@@ -13,6 +13,7 @@
 //! Each scenario runs twice. The second time it is saved, and loaded into a new simulation, again and again. So
 //! whatever a save forgets shows too, although it is in no snapshot.
 
+mod before;
 mod crashes;
 mod fights;
 #[path = "../../tests/pastures/mod.rs"]
@@ -52,7 +53,7 @@ fn print(part: &impl Serialize) -> u64 {
 fn line(world: &World, now: &Snapshot, drops: &[Vec<u8>]) -> String {
     let Snapshot { tick, hour, time, dragons, animals, fish, balls, blasts, lit } = now;
     let prints = [
-        print(dragons),
+        print(&before::dragons(dragons)),
         print(&world.old(animals)),
         print(&world.old_fish(fish)),
         print(balls),
@@ -87,7 +88,7 @@ fn record(world: &World, scenario: &Scenario, saves: bool) -> String {
                 writeln!(out, "  {:?} {:?} at {:.2} {:.2} {:.2}, {numbers:?} {hunt:?}", dragon.id, dragon.pose.mode, p.x, p.y, p.z)
                     .unwrap();
                 let (touch, falls) = (dragon.touch, (dragon.hit, dragon.tumbles));
-                writeln!(out, "    {:?} {touch:?} {falls:?} pool {:?} {}", dragon.fight, dragon.pool, dragon.drinks).unwrap();
+                writeln!(out, "    {:?} {touch:?} {falls:?} pool {:?} {}", before::fight(dragon), dragon.pool, dragon.drinks).unwrap();
             }
             let count = |what: fn(&protocol::Animal) -> bool| now.animals.iter().filter(|sheep| what(sheep)).count();
             let loose = count(|sheep| sheep.loose.is_some());

@@ -7,7 +7,7 @@
 
 dragon:DragonEntity a owl:Class ;
     rdfs:subClassOf dragon:Entity ;
-    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:Appearance dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter dragon:Grip ) ;
+    dragon:has ( dragon:Id dragon:Intent dragon:Body dragon:Appearance dragon:BreathReserve dragon:Jet dragon:Hunt dragon:Needs dragon:Thirst dragon:Fighter dragon:Effects dragon:Grip ) ;
     dragon:mayHave ( dragon:Pilot dragon:Rival ) ;
     rdfs:comment "One dragon." .
 
@@ -41,6 +41,9 @@ dragon:JustLit a dragon:RustType ; dragon:rustPath "world::burns::Lit" ;
 dragon:SquaresByTick a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u64, Vec<(world::burns::Square, u8)>>" ; rdfs:comment "Squares of land and how hot they will burn, by tick." .
 dragon:SecondsByTree a dragon:RustType ; dragon:rustPath "std::collections::BTreeMap<u32, f32>" ; rdfs:comment "Seconds, by the number of a tree." .
 
+dragon:GivenList a dragon:RustType ; dragon:rustPath "Vec<(u32, f32)>" ; rdfs:comment "Effects that were just given." .
+dragon:SumsOfEffects a dragon:RustType ; dragon:rustPath "crate::effects::Sums" ; rdfs:comment "What effects change, and what they stop." .
+dragon:RunningList a dragon:RustType ; dragon:rustPath "Vec<crate::effects::Running>" ; rdfs:comment "Effects that go on." .
 dragon:MaybeEntity a dragon:RustType ; dragon:rustPath "Option<dragon_core::EntityId>" ; rdfs:comment "The id of an entity, or nothing." .
 dragon:MaybeNumber a dragon:RustType ; dragon:rustPath "Option<f32>" ; rdfs:comment "Seconds or metres, or nothing." .
 dragon:MaybePrey a dragon:RustType ; dragon:rustPath "Option<flight::Prey>" ;
@@ -108,6 +111,7 @@ dragon:ownLook a owl:ObjectProperty ;
     dragon:rustName "look" ;
     rdfs:comment "All traits of it." .
 dragon:BreathReserve a owl:Class ; rdfs:subClassOf dragon:Component ;
+    dragon:writersBecause "Breath uses it up and it comes back, and effects can fill or drain it." ;
     dragon:fields ( dragon:fuel dragon:ranDry dragon:flame dragon:bends ) ;
     rdfs:comment "What a dragon has left to breathe, and how it breathes now." .
 dragon:fuel a owl:DatatypeProperty ;
@@ -281,7 +285,7 @@ dragon:hunts a owl:DatatypeProperty ;
 
 dragon:Needs a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:fields ( dragon:fed dragon:water ) ;
-    dragon:writersBecause "Time uses them up, and a meal fills them." ;
+    dragon:writersBecause "Time uses them up, a meal fills them, and effects can do both." ;
     rdfs:comment "How much food and water a dragon has left." .
 dragon:fed a owl:DatatypeProperty ;
     rdfs:domain dragon:Needs ; rdfs:range xsd:double ;
@@ -312,7 +316,7 @@ dragon:looksAgain a owl:DatatypeProperty ;
     rdfs:comment "How long until it looks for a place at the water again." .
 dragon:Fighter a owl:Class ; rdfs:subClassOf dragon:Component ;
     dragon:writersBecause "Minds press its keys, one system aims, others hold it, and bites, claws, crashes, fireballs and fire hurt it." ;
-    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:burnsFor dragon:scorches dragon:calls dragon:blow dragon:fightWish ) ;
+    dragon:fields ( dragon:bite dragon:tapped dragon:swipe dragon:swiped dragon:dodge dragon:charges dragon:throwsAt dragon:life dragon:beaten dragon:foe dragon:calm dragon:calls dragon:blow dragon:fightWish ) ;
     rdfs:comment "How a dragon is doing in a fight, and what it wants there." .
 dragon:bite a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:boolean ;
@@ -349,14 +353,6 @@ dragon:calm a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
     dragon:unit dragon:Seconds ; dragon:moreMeans "it is closer to getting better" ;
     rdfs:comment "How long it is since something hurt it." .
-dragon:burnsFor a owl:DatatypeProperty ;
-    rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
-    dragon:unit dragon:Seconds ; dragon:moreMeans "fire goes on to hurt it for longer" ;
-    rdfs:comment "How long it still burns." .
-dragon:scorches a owl:DatatypeProperty ;
-    rdfs:domain dragon:Fighter ; rdfs:range xsd:double ;
-    dragon:unit dragon:PerSecond ; dragon:moreMeans "burning hurts it more" ;
-    rdfs:comment "How much of its health that takes in each second." .
 dragon:calls a owl:DatatypeProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range xsd:integer ;
     dragon:unit dragon:Count ; dragon:moreMeans "it roared more often" ;
@@ -367,6 +363,19 @@ dragon:blow a owl:ObjectProperty ;
 dragon:fightWish a owl:ObjectProperty ;
     rdfs:domain dragon:Fighter ; rdfs:range dragon:FightWish ; dragon:rustName "intent" ; dragon:transient true ;
     rdfs:comment "What its body needs to know about all this." .
+dragon:Effects a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:beginsEmpty true ;
+    dragon:writersBecause "Whatever gives an effect puts it here, and only one system lets them go on and ends them." ;
+    dragon:fields ( dragon:running dragon:given dragon:sums ) ;
+    rdfs:comment "What is on a dragon for a while." .
+dragon:running a owl:ObjectProperty ;
+    rdfs:domain dragon:Effects ; rdfs:range dragon:RunningList ;
+    rdfs:comment "One row for each effect, in the order in which they began. The same one is never there twice." .
+dragon:given a owl:ObjectProperty ;
+    rdfs:domain dragon:Effects ; rdfs:range dragon:GivenList ;
+    rdfs:comment "What begins with the next tick: the place of each in the list of effects, and how strong it is." .
+dragon:sums a owl:ObjectProperty ;
+    rdfs:domain dragon:Effects ; rdfs:range dragon:SumsOfEffects ;
+    rdfs:comment "What all of them add up to. Others only look at this." .
 dragon:Grip a owl:Class ; rdfs:subClassOf dragon:Component ; dragon:handWritten "crate::grapple::Grip" ;
     dragon:because "Two dragons that hold each other move as one, and flight works out what is between them without an ECS." ;
     dragon:writersBecause "One system takes hold and lets go before anybody moves, and another one moves the two after all others and may tear them apart." ;

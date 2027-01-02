@@ -10,6 +10,8 @@ use protocol::combat::{Bite, Part};
 use protocol::fish::Doing;
 use protocol::{Dragon, Mode, Snapshot};
 
+use crate::before::burns;
+
 /// So fast into something it is no graze any more, in units of the dragon.
 const HARD: f32 = 3.0;
 
@@ -70,7 +72,7 @@ impl Tally {
             ("slides on its body for", slides && !feet),
             ("hovers for", flies && speed < 1.5),
             ("drops on the spot for", flies && now.velocity.y < -2.5 * unit && level < 1.5),
-            ("burns for", now.fight.burns),
+            ("burns for", burns(now)),
             ("beaten for", now.fight.beaten),
             ("could drink for", now.pool.is_some() && !now.drinks),
             ("drinks for", now.drinks),
@@ -83,6 +85,7 @@ impl Tally {
             return;
         };
         let (was, is) = (&old.fight, &now.fight);
+        let (burned, burning) = (burns(old), burns(now));
         let begins = now.hit > 0.5 * unit && old.hit < 0.5 * unit;
         let hard = now.hit > HARD * unit;
         for (what, on) in [
@@ -93,14 +96,14 @@ impl Tally {
             ("bites", is.bite == Bite::Lunges && was.bite != Bite::Lunges),
             ("snaps", was.snaps && !is.snaps),
             ("roars", is.calls != was.calls),
-            ("catches fire", is.burns && !was.burns),
-            ("water puts it out", was.burns && !is.burns && mode == Mode::Water),
+            ("catches fire", burning && !burned),
+            ("water puts it out", burned && !burning && mode == Mode::Water),
             ("gives up", is.beaten && !was.beaten),
             ("can fight again", !is.beaten && was.beaten),
             ("is well again", is.life == 1.0 && was.life < 1.0),
             ("begins to drink", now.drinks && !old.drinks),
             ("is bitten while it drinks", old.drinks && is.blow.map(|blow| blow.count) != was.blow.map(|blow| blow.count)),
-            ("is burned while it drinks", old.drinks && is.burns && !was.burns),
+            ("is burned while it drinks", old.drinks && burning && !burned),
             ("gulps", now.pose.gulps[0].floor() > old.pose.gulps[0].floor()),
             ("is full of water", now.water == 1.0 && old.water < 1.0),
             ("goes for a sheep", now.hunts && !old.hunts),

@@ -24,11 +24,13 @@
       "clawWide": 0.7,
       "clawWinds": 0.68,
       "clawCuts": 0.5,
+      "clawGives": [{"effect": "dragon:Effect_Bleeding", "power": 1.0}],
       "rakeDamage": 35.0,
       "rakeCosts": 0.25,
       "rakeLeaves": 2.3,
       "rakeWinds": 1.1,
-      "rakeCuts": 0.58
+      "rakeCuts": 0.58,
+      "rakeGives": [{"effect": "dragon:Effect_Bleeding", "power": 3.0}]
     },
     {
       "@id": "dragon:TheDodging", "@type": "dragon:Dodging",
@@ -49,8 +51,7 @@
       "@id": "dragon:TheFireHarm", "@type": "dragon:FireHarm",
       "summary": "Fire alone wins no fight, but it goes on hurting for some seconds.",
       "fireDamage": 5.0,
-      "burningDamage": 2.5,
-      "burningSeconds": 4.0
+      "fireGives": [{"effect": "dragon:Effect_Burning", "power": 1.0}]
     },
     {
       "@id": "dragon:TheCrashHarm", "@type": "dragon:CrashHarm",

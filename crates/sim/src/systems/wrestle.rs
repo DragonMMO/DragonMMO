@@ -1,12 +1,13 @@
 //! Dragons that hold each other move together, after all others have moved.
 
 use bevy_ecs::prelude::*;
-use defs::{Clawing, Grappling, Healing};
+use defs::{Changeable, Clawing, Grappling, Healing};
 use dragon_core::TICK;
 use flight::grapple::{Side, rides};
 
 use crate::body::Body;
-use crate::components::{Fighter, Hunt, Intent};
+use crate::combat::weighs;
+use crate::components::{Effects, Fighter, Hunt, Intent};
 use crate::grapple::{Grip, Wrestler, part, place, rake, sorted};
 use crate::{Id, Land, Moves};
 
@@ -15,6 +16,7 @@ pub(crate) fn run(
     (rules, claws, healing): (Res<Grappling>, Res<Clawing>, Res<Healing>),
     (land, moves): (Res<Land>, Res<Moves>),
     mut all: Query<(&Id, &Intent, &mut Body, &mut Fighter, &mut Grip, &mut Hunt)>,
+    mut on: Query<(&Id, &mut Effects)>,
 ) {
     if all.iter().all(|(.., grip, _)| grip.hold.is_none()) {
         return;
@@ -76,7 +78,12 @@ pub(crate) fn run(
         own.grip.hold = Some(hold);
         // They hit the land with all the speed that they have. What happens then is the business of their bodies.
         if tears {
-            rake((&rules, &claws, &healing), own, other);
+            let times = |who, what| on.iter().find(|(id, _)| id.0 == who).map_or(1.0, |(_, effects)| effects.times(what));
+            let much = times(own.id, Changeable::HarmDealt) * times(other.id, Changeable::HarmTaken);
+            rake((&rules, &claws, &healing), much, own, other);
+            if let Some((_, mut effects)) = on.iter_mut().find(|(id, _)| id.0 == other.id) {
+                effects.gets(&claws.rake_gives, weighs(&healing, own.body.anatomy.mass, other.body.anatomy.mass));
+            }
         } else if touches && since > 0.25 {
             part(&rules, own, other, if front { 0.0 } else { 0.5 });
         } else if spent {

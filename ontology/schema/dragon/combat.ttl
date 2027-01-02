@@ -11,14 +11,14 @@ dragon:Biting a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheBiting" ;
     dragon:single true ;
-    dragon:fields ( dragon:biteDamage dragon:biteAgainSeconds dragon:biteHelpsWithin dragon:biteFrontWithin dragon:biteWide dragon:windsUp dragon:lunges dragon:pressesEarly ) ;
+    dragon:fields ( dragon:biteDamage dragon:biteAgainSeconds dragon:biteHelpsWithin dragon:biteFrontWithin dragon:biteWide dragon:windsUp dragon:lunges dragon:pressesEarly dragon:biteGives ) ;
     rdfs:comment "How dragons bite, and what their jaws find." .
 
 dragon:Clawing a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheClawing" ;
     dragon:single true ;
-    dragon:fields ( dragon:clawDamage dragon:clawAgainSeconds dragon:clawCosts dragon:clawHelpsWithin dragon:clawFrontWithin dragon:clawWide dragon:clawWinds dragon:clawCuts dragon:rakeDamage dragon:rakeCosts dragon:rakeLeaves dragon:rakeWinds dragon:rakeCuts ) ;
+    dragon:fields ( dragon:clawDamage dragon:clawAgainSeconds dragon:clawCosts dragon:clawHelpsWithin dragon:clawFrontWithin dragon:clawWide dragon:clawWinds dragon:clawCuts dragon:clawGives dragon:rakeDamage dragon:rakeCosts dragon:rakeLeaves dragon:rakeWinds dragon:rakeCuts dragon:rakeGives ) ;
     rdfs:comment "How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs." .
 
 dragon:Dodging a owl:Class ;
@@ -32,7 +32,7 @@ dragon:FireHarm a owl:Class ;
     rdfs:subClassOf dragon:Definition ;
     dragon:idPrefix "TheFireHarm" ;
     dragon:single true ;
-    dragon:fields ( dragon:fireDamage dragon:burningDamage dragon:burningSeconds ) ;
+    dragon:fields ( dragon:fireDamage dragon:fireGives ) ;
     rdfs:comment "What fire does to other dragons." .
 
 dragon:CrashHarm a owl:Class ;
@@ -117,6 +117,11 @@ dragon:clawDamage a owl:DatatypeProperty ;
     dragon:unit dragon:Health ; dragon:moreMeans "swipes hurt more" ;
     rdfs:comment "What a swipe with one paw takes from someone of the same weight, at a soft place that counts once." .
 
+dragon:biteGives a owl:ObjectProperty ;
+    rdfs:domain dragon:Biting ;
+    rdfs:range dragon:Give ;
+    rdfs:comment "The effects that a bite gives to whoever it finds, each as strong as the one who bites is heavy compared to them." .
+
 dragon:clawAgainSeconds a owl:DatatypeProperty ;
     rdfs:domain dragon:Clawing ;
     rdfs:range xsd:double ;
@@ -159,6 +164,11 @@ dragon:clawCuts a owl:DatatypeProperty ;
     dragon:unit dragon:Paces ; dragon:moreMeans "swipes arrive later, so others are more often somewhere else by then" ;
     rdfs:comment "How long the claws are on their way." .
 
+dragon:clawGives a owl:ObjectProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range dragon:Give ;
+    rdfs:comment "The effects that a swipe gives to whoever it catches, each as strong as the one who swipes is heavy compared to them." .
+
 dragon:rakeDamage a owl:DatatypeProperty ;
     rdfs:domain dragon:Clawing ;
     rdfs:range xsd:double ;
@@ -188,6 +198,11 @@ dragon:rakeCuts a owl:DatatypeProperty ;
     rdfs:range xsd:double ;
     dragon:unit dragon:Paces ; dragon:moreMeans "raking a back takes longer" ;
     rdfs:comment "How long both paws are on their way down that back." .
+
+dragon:rakeGives a owl:ObjectProperty ;
+    rdfs:domain dragon:Clawing ;
+    rdfs:range dragon:Give ;
+    rdfs:comment "The same for both paws on a back." .
 
 dragon:dodgeSpeed a owl:DatatypeProperty ;
     rdfs:domain dragon:Dodging ;
@@ -261,17 +276,10 @@ dragon:fireDamage a owl:DatatypeProperty ;
     dragon:unit dragon:Health ; dragon:moreMeans "fire hurts more" ;
     rdfs:comment "What each second does while about all of a jet hits the body." .
 
-dragon:burningDamage a owl:DatatypeProperty ;
+dragon:fireGives a owl:ObjectProperty ;
     rdfs:domain dragon:FireHarm ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Health ; dragon:moreMeans "whoever burns loses more" ;
-    rdfs:comment "What each second does while somebody burns after that." .
-
-dragon:burningSeconds a owl:DatatypeProperty ;
-    rdfs:domain dragon:FireHarm ;
-    rdfs:range xsd:double ;
-    dragon:unit dragon:Seconds ; dragon:moreMeans "dragons burn for longer" ;
-    rdfs:comment "How long somebody burns after the last fire that touched them. Water puts it out." .
+    rdfs:range dragon:Give ;
+    rdfs:comment "The effects that fire gives to whoever it touches, each as strong as the one who breathes is heavy compared to them." .
 
 dragon:crashBegins a owl:DatatypeProperty ;
     rdfs:domain dragon:CrashHarm ;

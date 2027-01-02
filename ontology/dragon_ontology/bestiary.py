@@ -136,6 +136,7 @@ def facts(o: Ontology, creature: Entry) -> dict[str, Any]:
         "file": o.files[creature.name],
         "summary": creature["summary"],
         "symbol": creature["symbol"],
+        "gets": [o.entries[one["effect"]] for one in creature["eaterGets"]],
         "life": life,
         "habitat": o.entries[creature["habitat"]],
         "homes": homes,
@@ -244,6 +245,12 @@ def fish_card(o: Ontology, one: dict[str, Any]) -> str:
     )
 
 
+def good_for(o: Ontology, effects: list[Entry]) -> str:
+    """What eating one does for a while."""
+    said = "".join(f'<li><a href="effects.html#{one.name}">{words(one)}</a>: {escape(one["summary"])}</li>' for one in effects)
+    return f"<h3>What eating it does</h3><ul>{said}</ul>\n" if said else ""
+
+
 def card(o: Ontology, one: dict[str, Any]) -> str:
     ages = o.all("DragonAge")
     forms = "".join(
@@ -263,7 +270,7 @@ def card(o: Ontology, one: dict[str, Any]) -> str:
         f"""<table><thead><tr><th>Form</th><th>In a herd</th><th>Weighs</th>{filled}<th>Runs</th></tr></thead>
 <tbody>{forms}</tbody></table>
 <h3>Chased on foot</h3><ul>{chased}</ul>
-<h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
+{good_for(o, one["gets"])}<h3>How it lives</h3><p>{words(life)}: {escape(life["summary"])}</p>
 <h3>What ground it likes</h3><p>{words(one["habitat"])}: {escape(one["habitat"]["summary"])}</p>""",
     )
 

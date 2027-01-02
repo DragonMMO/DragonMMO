@@ -126,7 +126,7 @@ mod tests {
         let now = (crate::Save::VERSION, all);
         assert_eq!(
             now,
-            (34, [41, 70, 37, 27, 58, 66]),
+            (35, [41, 70, 37, 27, 58, 66]),
             "if one of these types has changed, raise saveVersion in ontology/data/world.jsonld, and then write it here"
         );
     }

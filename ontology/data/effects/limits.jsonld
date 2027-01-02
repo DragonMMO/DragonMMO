@@ -1,0 +1,68 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Limit_HarmTaken", "@type": "dragon:ChangeLimit",
+      "summary": "Nobody is ever safe, and nobody falls over at the first bite.",
+      "limits": "HarmTaken",
+      "limitLeast": 0.5,
+      "limitMost": 2.0
+    },
+    {
+      "@id": "dragon:Limit_HarmDealt", "@type": "dragon:ChangeLimit",
+      "summary": "Skill decides a fight, and not what somebody ate before it.",
+      "limits": "HarmDealt",
+      "limitLeast": 0.5,
+      "limitMost": 2.0
+    },
+    {
+      "@id": "dragon:Limit_Weight", "@type": "dragon:ChangeLimit",
+      "summary": "Nobody is lighter than its own body, and everybody can still fly.",
+      "limits": "Weight",
+      "limitLeast": 1.0,
+      "limitMost": 1.5
+    },
+    {
+      "@id": "dragon:Limit_StrengthReturns", "@type": "dragon:ChangeLimit",
+      "summary": "The tired get up again at some time.",
+      "limits": "StrengthReturns",
+      "limitLeast": 0.25,
+      "limitMost": 3.0
+    },
+    {
+      "@id": "dragon:Limit_Healing", "@type": "dragon:ChangeLimit",
+      "summary": "Wounds always heal, but never within a fight.",
+      "limits": "Healing",
+      "limitLeast": 0.25,
+      "limitMost": 4.0
+    },
+    {
+      "@id": "dragon:Limit_Hunger", "@type": "dragon:ChangeLimit",
+      "summary": "Everybody has to eat.",
+      "limits": "Hunger",
+      "limitLeast": 0.25,
+      "limitMost": 4.0
+    },
+    {
+      "@id": "dragon:Limit_Thirst", "@type": "dragon:ChangeLimit",
+      "summary": "Everybody has to drink.",
+      "limits": "Thirst",
+      "limitLeast": 0.25,
+      "limitMost": 4.0
+    },
+    {
+      "@id": "dragon:Limit_FireReturns", "@type": "dragon:ChangeLimit",
+      "summary": "Fire is always something to save up.",
+      "limits": "FireReturns",
+      "limitLeast": 0.25,
+      "limitMost": 3.0
+    },
+    {
+      "@id": "dragon:Limit_Noticed", "@type": "dragon:ChangeLimit",
+      "summary": "Prey can still see who comes, and never from the other side of the island.",
+      "limits": "Noticed",
+      "limitLeast": 0.25,
+      "limitMost": 3.0
+    }
+  ]
+}

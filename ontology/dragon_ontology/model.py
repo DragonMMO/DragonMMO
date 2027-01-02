@@ -682,20 +682,24 @@ def load(root: Path) -> Ontology:
 
 
 CREATURE_NUMBERS = "ontology/creature-numbers.txt"
+EFFECT_NUMBERS = "ontology/effect-numbers.txt"
 # What a creature can be. The numbers of each begin at 0.
 ANIMALS = ("Creature", "Fish")
+# What saves and messages know by a number, and the file in which the last build left the numbers.
+NUMBERED = {CREATURE_NUMBERS: ANIMALS, EFFECT_NUMBERS: ("Effect",)}
 
 
-def numbered_before(o: Ontology) -> list[str]:
-    """The names of the creatures in the order of their numbers, as the last build left them."""
-    path = o.root / CREATURE_NUMBERS
+def numbered_before(o: Ontology, file: str) -> list[str]:
+    """The names in one of these files, in the order of their numbers."""
+    path = o.root / file
     return [line.partition(" ")[2] for line in text_of(path).splitlines()] if path.is_file() else []
 
 
 def in_order_of_their_numbers(o: Ontology) -> None:
-    """Each creature has a file of its own, and new ones come after those that have a number already, whatever they are called."""
-    before = {name: number for number, name in enumerate(numbered_before(o))}
-    for sort in ANIMALS:
-        for entry in sorted(o.all(sort), key=lambda entry: (before.get(entry.name, len(before)), entry.name)):
-            del o.entries[entry.name]
-            o.entries[entry.name] = entry
+    """New ones come after those that have a number already, whatever they and their files are called."""
+    for file, sorts in NUMBERED.items():
+        before = {name: number for number, name in enumerate(numbered_before(o, file))}
+        for sort in sorts:
+            for entry in sorted(o.all(sort), key=lambda entry: (before.get(entry.name, len(before)), entry.name)):
+                del o.entries[entry.name]
+                o.entries[entry.name] = entry

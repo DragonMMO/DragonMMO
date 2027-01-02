@@ -12,7 +12,7 @@
 use std::sync::OnceLock;
 
 use bevy_ecs::prelude::*;
-use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, FireHarm, Fireball, Healing};
+use defs::{Biting, Clawing, CrashHarm, Dodging, FireBreath, Fireball, Healing};
 use dragon_core::glam::{DVec3, Vec3, Vec3A};
 use dragon_core::{EntityId, TICK};
 use flight::anatomy::CHEST;
@@ -23,7 +23,7 @@ use protocol::combat::{self, Bite, Blow, Claws, Clinch, Scratch};
 
 use crate::Id;
 use crate::body::Body;
-use crate::components::{BreathReserve, Fighter};
+use crate::components::{BreathReserve, Effects, Fighter};
 use crate::grapple::Grip;
 
 /// Points that everybody has.
@@ -59,9 +59,14 @@ pub(crate) fn soft(rules: &Healing, part: Part) -> f32 {
     }
 }
 
+/// How much harder somebody is hit because of their weights. Both are in kilograms.
+pub(crate) fn weighs(rules: &Healing, from: f32, to: f32) -> f32 {
+    (from / to).powf(rules.weight_counts).clamp(rules.weight_least, rules.weight_most)
+}
+
 /// The share of its health that so much damage takes from somebody. Both weights are in kilograms.
 pub(crate) fn harm(rules: &Healing, damage: f32, from: f32, to: f32) -> f32 {
-    damage / HEALTH * (from / to).powf(rules.weight_counts).clamp(rules.weight_least, rules.weight_most)
+    damage / HEALTH * weighs(rules, from, to)
 }
 
 impl Fighter {
@@ -78,8 +83,6 @@ impl Fighter {
             beaten: false,
             foe: None,
             calm: LONG_AGO,
-            burns_for: 0.0,
-            scorches: 0.0,
             calls: 0,
             blow: None,
             intent: Wish::default(),
@@ -135,8 +138,8 @@ impl Fighter {
         // A full one also needs enough fire, and a little more than that after it had none left.
         let costs = if breath.recharging(fire) { ball.ball_costs.max(fire.restarts_at) } else { ball.ball_costs };
         let loads = fight.hurl.ready(ball.ball_again_seconds).min(if costs > 0.0 { breath.fuel / costs } else { 1.0 });
-        let (burns, snaps) = (self.burns_for > 0.0, fight.snaps());
-        combat::Fight { life, beaten, burns, bite, ready, claws, snaps, rested, hurls, loads, foe, calls, blow, clinch }
+        let snaps = fight.snaps();
+        combat::Fight { life, beaten, bite, ready, claws, snaps, rested, hurls, loads, foe, calls, blow, clinch }
     }
 
     /// Something hits a part of it at a place, from the position of the dragon.
@@ -147,13 +150,6 @@ impl Fighter {
         self.blow = Some(Blow { count, by, part, at, harm, scratch });
     }
 
-    /// Fire catches it, and it burns for a while. Both weights are in kilograms.
-    pub fn kindled(&mut self, (fire, healing): (&FireHarm, &Healing), by: EntityId, from: f32, to: f32) {
-        self.scorches = harm(healing, fire.burning_damage, from, to);
-        self.burns_for = if self.beaten { 0.0 } else { fire.burning_seconds };
-        self.foe = Some(by);
-    }
-
     pub fn hurt(&mut self, harm: f32) {
         if self.beaten || harm <= 0.0 {
             return;
@@ -161,24 +157,23 @@ impl Fighter {
         self.calm = 0.0;
         self.life -= harm;
         if self.life <= 0.0 {
-            (self.life, self.beaten, self.burns_for) = (0.0, true, 0.0);
+            (self.life, self.beaten) = (0.0, true);
         }
     }
 
-    /// Burns on, or gets better.
-    pub fn goes_on(&mut self, rules: &Healing, mode: Mode) {
+    /// Takes what goes on hurting it, or gets better.
+    pub fn goes_on(&mut self, rules: &Healing, harm: f32, heals: f32) {
         let dt = TICK as f32;
         self.calm = (self.calm + dt).min(LONG_AGO);
-        // Water puts it out.
-        self.burns_for = if mode == Mode::Water { 0.0 } else { (self.burns_for - dt).max(0.0) };
-        if self.burns_for > 0.0 {
-            self.hurt(self.scorches * dt);
+        self.hurt(harm);
+        if harm < 0.0 && !self.beaten {
+            self.life = (self.life - harm).min(1.0);
         }
         if self.beaten {
             self.life += rules.rises_with / rules.rests_seconds * dt;
             self.beaten = self.life < rules.rises_with;
         } else if self.calm > rules.heals_after_seconds {
-            self.life = (self.life + dt / rules.heals_seconds).min(1.0);
+            self.life = (self.life + dt * heals / rules.heals_seconds).min(1.0);
         }
     }
 }
@@ -298,11 +293,11 @@ fn nearest<'a>(own: &Shape, throat: DVec3, line: [Vec3A; 2], wide: f32, shapes: 
 
 /// Trunks that are inside each other glide apart, and the lighter one moves more. That only moves them a
 /// little. It hurts nobody, and changes neither where they fly nor how fast. Two that hold each other stay as they are.
-pub(crate) fn keep_apart(all: &mut Query<(Entity, &Id, &Grip, &mut Body, &mut Fighter)>) {
+pub(crate) fn keep_apart(all: &mut Query<(Entity, &Id, &Grip, &mut Effects, &mut Body, &mut Fighter)>) {
     let trunk = |body: &Body| line(&body.anatomy, &body.dragon.places(&body.anatomy));
     let moves = {
         let mut bodies: Vec<_> =
-            all.iter().map(|(entity, id, grip, body, _)| (entity, (id.0, grip.with()), body, OnceLock::new())).collect();
+            all.iter().map(|(entity, id, grip, _, body, _)| (entity, (id.0, grip.with()), body, OnceLock::new())).collect();
         bodies.sort_by_key(|(_, (id, _), ..)| *id);
         let mut moves: Vec<_> = bodies.iter().map(|(entity, ..)| (*entity, Vec3A::ZERO)).collect();
         for (j, (_, (_, with), b, theirs)) in bodies.iter().enumerate() {

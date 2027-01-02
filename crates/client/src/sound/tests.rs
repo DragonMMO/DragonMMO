@@ -153,7 +153,7 @@ fn each_chew_sounds_once_and_only_a_finished_meal_gets_a_swallow() {
             shown.time += TICK;
             shown.tick += 1;
             shown.dragons[0].pose = dragon.pose();
-            game.sounds.tick(&game.scene.island, &before, &shown, PlayerId(1));
+            game.sounds.tick(&game.scene.island, &game.defs.effect_looks, &before, &shown, PlayerId(1));
             for play in game.sounds.events.list.drain(..).filter(|p| matches!(p.sound, Sound::Cue(Cue::Swallow | Cue::Chomp))) {
                 assert!(tick > 30);
                 assert_eq!(muted.volume(play), Vec2::ZERO);
@@ -343,7 +343,7 @@ fn fire_catches_once_and_crackles_after_the_jet_stops() {
         let fires = game.fires(&shown, &drawn);
         let camera = Camera { eye: me.pose.position + DVec3::new(6.0, 3.0, 4.0), yaw: 0.0, pitch: 0.0, roll: 0.0, view: Camera::VIEW };
         let mut mix = game.sounds.mix(&game.scene.island, &game.weather, &shown, Some(me), camera, false);
-        mix.fire(&shown, &fires);
+        mix.fire(&shown, &fires, &[]);
         let jet = mix.beds[Bed::Jet as usize].volume != Vec2::ZERO;
         let crackle = mix.beds[Bed::Embers as usize].volume != Vec2::ZERO;
         if !(45..=600).contains(&tick) {
@@ -386,7 +386,7 @@ fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_b
         let before = shown.clone();
         (shown.tick, shown.time) = (shown.tick + 1, shown.time + TICK);
         change(shown);
-        game.sounds.tick(&game.scene.island, &before, shown, PlayerId(1));
+        game.sounds.tick(&game.scene.island, &game.defs.effect_looks, &before, shown, PlayerId(1));
         game.sounds.events.list.drain(..).map(|play| (play.sound, play.source)).collect::<Vec<_>>()
     };
     let cues = |heard: &[(Sound, Source)]| heard.iter().map(|(sound, _)| *sound).collect::<Vec<_>>();
@@ -408,7 +408,7 @@ fn a_ball_of_fire_sounds_once_when_it_leaves_and_once_when_it_bursts_and_roars_b
     assert!(step(&mut shown, &flies).is_empty());
     let near = |eye: DVec3| {
         let mut mix = Mix { listener: Listener { eye, right: Vec3::X, player: None }, ..Default::default() };
-        mix.fire(&shown, &[]);
+        mix.fire(&shown, &[], &[]);
         [Bed::Jet, Bed::Embers].map(|bed| mix.beds[bed as usize].volume.length())
     };
     let (close, far) = (near(ball.at + DVec3::X * 5.0), near(ball.at + DVec3::X * 90.0));
@@ -462,7 +462,7 @@ fn close_passes_and_collisions_sound_once_and_jumps_are_quiet() {
         let mut track = Track::new(d);
         let mut events = Events::new(voices());
         for step in 0..20 {
-            track.tick(&mut events, 0.5, island, trees, d, d, f64::from(step) * TICK);
+            track.tick(&mut events, 0.5, island, trees, d, d, [false; 2], f64::from(step) * TICK);
         }
         assert_eq!(events.list.iter().filter(|p| p.sound == Sound::Cue(cue)).count(), 1, "{cue:?}");
     };
@@ -804,7 +804,7 @@ fn pasture_sound_check() {
         let camera = Camera { eye: p + DVec3::new(2.0, 2.4, 1.0), yaw: 0.0, pitch: 0.0, roll: 0.0, view: Camera::VIEW };
         game.animals(TICK as f32, &shown, &drawn, camera.eye);
         let mut mix = game.sounds.mix(&game.scene.island, &game.weather, &shown, Some(me), camera, true);
-        mix.fire(&shown, &fires);
+        mix.fire(&shown, &fires, &[]);
         mixer.set(Mix { levels, ..mix });
         for play in game.sounds.events.list.drain(..) {
             if play.sound != Cue::Hoof {

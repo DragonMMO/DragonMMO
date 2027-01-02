@@ -405,7 +405,7 @@ fn water_puts_it_out(play: &mut Play, tick: u32) {
         play.send(2, Command::Move(play.goal));
         play.done = false;
     }
-    let burns = play.me(2).is_some_and(|me| me.fight.burns);
+    let burns = play.me(2).is_some_and(crate::before::burns);
     play.done |= burns && tick != 1200;
     let other = play.me(2).map_or(play.goal, |other| other.pose.position);
     play.steer(1, play.to(1, other), if tick < 180 { 0.1 } else { 0.0 }, 0.0, false);

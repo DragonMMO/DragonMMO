@@ -18,6 +18,9 @@ mod contract;
 #[cfg(test)]
 mod contracts;
 mod drink;
+mod effects;
+#[cfg(test)]
+mod effects_tests;
 pub mod fireball;
 mod fish;
 mod grapple;
@@ -33,6 +36,7 @@ mod schedule;
 pub mod splash;
 mod systems;
 mod together;
+mod when;
 
 use std::sync::Arc;
 
@@ -50,8 +54,8 @@ use world::trunks::Trunks;
 
 use body::Body;
 use components::{
-    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Fighter, Fireballs, Handling, Hunt, Meals, Mood, Needs,
-    NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
+    AnimalEntity, Appearance, BreathReserve, Breed, Burning, Clock, DragonEntity, Effects, Fighter, Fireballs, Handling, Hunt, Meals, Mood,
+    Needs, NextId, Orders, Pastures, Stand, Swimmer, Thirst, Toasted, WorldSeed,
 };
 use grapple::Grip;
 use minds::Rival;
@@ -175,14 +179,21 @@ impl Simulation {
     pub fn snapshot(&mut self) -> Snapshot {
         let clock = self.world.resource::<Clock>().clone();
         let fire = *self.world.resource::<FireBreath>();
-        let (biting, clawing) = (*self.world.resource::<Biting>(), *self.world.resource::<Clawing>());
+        let (biting, clawing) = (self.world.resource::<Biting>().clone(), self.world.resource::<Clawing>().clone());
         let (dodging, grappling) = (*self.world.resource::<Dodging>(), *self.world.resource::<Grappling>());
         let ball = *self.world.resource::<Fireball>();
         // Whoever is held shows the same as whoever holds it.
         let mut all = self.world.query::<(&Body, &Grip)>();
         let holds: Vec<_> = all.iter(&self.world).filter_map(|(body, grip)| grip.own(&grappling, &body.dragon)).collect();
-        let mut all =
-            self.world.query::<(&Id, Option<&Pilot>, (&Body, &Appearance), &BreathReserve, &Hunt, (&Needs, &Thirst), (&Fighter, &Grip))>();
+        let mut all = self.world.query::<(
+            &Id,
+            Option<&Pilot>,
+            (&Body, &Appearance),
+            &BreathReserve,
+            &Hunt,
+            (&Needs, &Thirst),
+            (&Fighter, &Effects, &Grip),
+        )>();
         let pose = |body: &Body, thirst: &Thirst| {
             let mut pose = body.dragon.pose();
             thirst.drink.show(&mut pose);
@@ -190,7 +201,7 @@ impl Simulation {
         };
         let mut dragons: Vec<protocol::Dragon> = all
             .iter(&self.world)
-            .map(|(id, pilot, (body, appearance), breath, hunt, (needs, thirst), (fighter, grip))| protocol::Dragon {
+            .map(|(id, pilot, (body, appearance), breath, hunt, (needs, thirst), (fighter, effects, grip))| protocol::Dragon {
                 id: id.0,
                 player: pilot.map(|pilot| pilot.0),
                 pose: pose(body, thirst),
@@ -216,6 +227,7 @@ impl Simulation {
                     breath,
                     grip.shown(id.0, &holds, &grappling, &body.dragon),
                 ),
+                effects: effects.shown(),
                 style: body.style,
                 look: appearance.look,
             })

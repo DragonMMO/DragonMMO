@@ -19,7 +19,7 @@ use protocol::{Blast, Dragon, Snapshot};
 use world::island::Island;
 use world::trunks::Trunks;
 
-use crate::tuning::SoundMix;
+use crate::tuning::{EffectLook, Shown, SoundMix};
 
 use bank::Bed;
 use bank::Sound;
@@ -31,7 +31,7 @@ impl Audio {
     pub fn listen(&mut self, game: &mut crate::game::Game, shown: &Snapshot, camera: render::Camera, free: bool, fires: &[render::Fire]) {
         let me = game.me(shown);
         let mut mix = game.sounds.mix(&game.scene.island, &game.weather, shown, me, camera, free);
-        mix.fire(shown, fires);
+        mix.fire(shown, fires, &game.defs.effect_looks);
         self.update(mix, &mut game.sounds);
     }
 }
@@ -41,8 +41,13 @@ impl Audio {
 pub fn written(game: &mut crate::game::Game, shown: &Snapshot, camera: render::Camera, free: bool, fires: &[render::Fire]) -> String {
     let me = game.me(shown);
     let mut mix = game.sounds.mix(&game.scene.island, &game.weather, shown, me, camera, free);
-    mix.fire(shown, fires);
+    mix.fire(shown, fires, &game.defs.effect_looks);
     format!("{mix:?} {:?}", std::mem::take(&mut game.sounds.events.list))
+}
+
+/// Whether something that is on a dragon looks and sounds like this.
+pub fn shows(looks: &[EffectLook], dragon: &Dragon, what: Shown) -> bool {
+    dragon.effects.iter().any(|on| looks.iter().any(|look| look.looks_of == on.which && look.shown_as == Some(what)))
 }
 
 /// How loud something is in the mix, before the user's own volume.
@@ -267,7 +272,7 @@ impl Sounds {
         self.shoal = fish::Shoal::default();
     }
 
-    pub fn tick(&mut self, island: &Island, before: &Snapshot, now: &Snapshot, me: PlayerId) {
+    pub fn tick(&mut self, island: &Island, looks: &[EffectLook], before: &Snapshot, now: &Snapshot, me: PlayerId) {
         if before.tick.checked_add(1) != Some(now.tick) {
             self.cut(now.time);
             return;
@@ -286,7 +291,8 @@ impl Sounds {
             }
             let track = self.tracks.entry(dragon.id).or_insert_with(|| Track::new(old));
             track.meal(&mut self.events, old, dragon, now);
-            track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, now.time);
+            let flames = [old, dragon].map(|dragon| shows(looks, dragon, Shown::Flames));
+            track.tick(&mut self.events, self.opens_at, island, &self.trunks, old, dragon, flames, now.time);
         }
         self.balls(before, now, me);
     }

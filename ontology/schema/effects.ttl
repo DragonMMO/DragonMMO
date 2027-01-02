@@ -1,0 +1,168 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# What can be on a dragon for a while. Each effect is put together from a few pieces, and no code knows one by its name.
+# What one sees of it is in client/effects.ttl.
+
+dragon:Effect a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Effect" ;
+    dragon:fields ( dragon:lastsSeconds dragon:again dragon:atMost dragon:makes dragon:clears dragon:keepsOff dragon:overTime dragon:changes dragon:stops dragon:onlyWhile dragon:endsWhen dragon:passesFaster dragon:whenFull dragon:atEnd ) ;
+    rdfs:comment "Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which the build remembers in ontology/effect-numbers.txt." .
+
+dragon:Flow a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:pool dragon:eachSecond ) ;
+    rdfs:comment "Something that an effect gives or takes all the time." .
+
+dragon:Change a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:what dragon:times ) ;
+    rdfs:comment "A number that an effect changes while it lasts." .
+
+dragon:Hurry a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:whenever dragon:faster ) ;
+    rdfs:comment "When the time of an effect passes faster." .
+
+dragon:Give a owl:Class ;
+    rdfs:subClassOf dragon:Part ;
+    dragon:fields ( dragon:effect dragon:power ) ;
+    rdfs:comment "An effect that somebody gets, and how strong it is." .
+
+dragon:ChangeLimit a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "Limit" ;
+    dragon:oneForEach dragon:Changeable ;
+    dragon:fields ( dragon:limits dragon:limitLeast dragon:limitMost ) ;
+    rdfs:comment "How far all effects together can change something. There is one for each name of Changeable." .
+
+dragon:Again a rdfs:Datatype ;
+    owl:oneOf ( "Renews" "AddsUp" "KeepsStronger" ) ;
+    rdfs:comment "What happens when somebody gets an effect again. Renews: the new one takes the place of the old one. AddsUp: both count, until there is most. KeepsStronger: the stronger one stays." .
+
+dragon:Pool a rdfs:Datatype ;
+    owl:oneOf ( "Health" "Strength" "Food" "Water" "Fire" ) ;
+    rdfs:comment "What a dragon can have more or less of." .
+
+dragon:Changeable a rdfs:Datatype ;
+    owl:oneOf ( "HarmTaken" "HarmDealt" "Weight" "StrengthReturns" "Healing" "Hunger" "Thirst" "FireReturns" "Noticed" ) ;
+    rdfs:comment "What an effect can change about a dragon. HarmTaken and HarmDealt are about bites, claws and fire, and not about crashes or other effects. Noticed is from how far away animals see it." .
+
+dragon:Act a rdfs:Datatype ;
+    owl:oneOf ( "Fire" "Jaws" "Claws" "Dodge" ) ;
+    rdfs:comment "What a dragon can do, and an effect can stop." .
+
+dragon:lastsSeconds a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range xsd:double ;
+    dragon:unit dragon:Seconds ; dragon:moreMeans "it stays for longer" ;
+    rdfs:comment "How long it stays after it was last given." .
+
+dragon:again a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Again ;
+    rdfs:comment "What happens when somebody gets it again." .
+
+dragon:atMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "more of it fits on one dragon" ;
+    rdfs:comment "How many times as much there can be when it adds up." .
+
+dragon:makes a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Tag ;
+    rdfs:comment "What a dragon is while it has this." .
+
+dragon:clears a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Tag ;
+    rdfs:comment "It takes away all others that make a dragon any of these." .
+
+dragon:keepsOff a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Tag ;
+    rdfs:comment "While it is there, none can begin that makes a dragon any of these." .
+
+dragon:overTime a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Flow ;
+    rdfs:comment "What it gives or takes all the time." .
+
+dragon:changes a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Change ;
+    rdfs:comment "What it changes while it lasts." .
+
+dragon:stops a owl:DatatypeProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Act ;
+    rdfs:comment "What a dragon can not do while it has this." .
+
+dragon:onlyWhile a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:When ;
+    rdfs:comment "It does something only while all of these are true. Its time goes on anyway." .
+
+dragon:endsWhen a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:When ;
+    rdfs:comment "Each of these ends it at once, and it can not begin while one is true." .
+
+dragon:passesFaster a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Hurry ;
+    rdfs:comment "When it is over sooner." .
+
+dragon:whenFull a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Effect ; dragon:asNumber true ;
+    rdfs:comment "What a dragon gets instead when this has added up to most." .
+
+dragon:atEnd a owl:ObjectProperty ;
+    rdfs:domain dragon:Effect ; rdfs:range dragon:Effect ; dragon:asNumber true ;
+    rdfs:comment "What a dragon gets when the time of this is over." .
+
+dragon:effect a owl:ObjectProperty ;
+    rdfs:domain dragon:Give ; rdfs:range dragon:Effect ; dragon:asNumber true ;
+    rdfs:comment "Which effect it is." .
+
+dragon:power a owl:DatatypeProperty ;
+    rdfs:domain dragon:Give ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "the effect does more" ;
+    rdfs:comment "How many times as much it does as its entry says." .
+
+dragon:pool a owl:DatatypeProperty ;
+    rdfs:domain dragon:Flow ; rdfs:range dragon:Pool ;
+    rdfs:comment "What there is more or less of." .
+
+dragon:eachSecond a owl:DatatypeProperty ;
+    rdfs:domain dragon:Flow ; rdfs:range xsd:double ;
+    dragon:unit dragon:PercentEachSecond ; dragon:moreMeans "it gives more, or takes less" ;
+    rdfs:comment "How much of that comes in a second. Below 0 it goes." .
+
+dragon:what a owl:DatatypeProperty ;
+    rdfs:domain dragon:Change ; rdfs:range dragon:Changeable ;
+    rdfs:comment "What it changes." .
+
+dragon:times a owl:DatatypeProperty ;
+    rdfs:domain dragon:Change ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "there is more of that" ;
+    rdfs:comment "How many times as much there is of that." .
+
+dragon:whenever a owl:ObjectProperty ;
+    rdfs:domain dragon:Hurry ; rdfs:range dragon:When ;
+    rdfs:comment "All of these have to be true." .
+
+dragon:faster a owl:DatatypeProperty ;
+    rdfs:domain dragon:Hurry ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "it is over sooner" ;
+    rdfs:comment "How many times as fast its time passes then." .
+
+dragon:limits a owl:DatatypeProperty ;
+    rdfs:domain dragon:ChangeLimit ; rdfs:range dragon:Changeable ;
+    rdfs:comment "What it is the limit of." .
+
+dragon:limitLeast a owl:DatatypeProperty ;
+    rdfs:domain dragon:ChangeLimit ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "effects can lower it less" ;
+    rdfs:comment "The least that all effects together can make of it." .
+
+dragon:limitMost a owl:DatatypeProperty ;
+    rdfs:domain dragon:ChangeLimit ; rdfs:range xsd:double ;
+    dragon:unit dragon:Factor ; dragon:moreMeans "effects can raise it more" ;
+    rdfs:comment "The most that all effects together can make of it." .
+
+dragon:PercentEachSecond a dragon:Unit ; rdfs:comment "Hundredths of all that a dragon can have, in each second. For health that is points." .

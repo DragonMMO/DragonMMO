@@ -35,6 +35,17 @@ pub(crate) struct Breed {
     pub herd: u32,
 }
 
+/// What is on a dragon for a while.
+#[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Effects {
+    /// One row for each effect, in the order in which they began. The same one is never there twice.
+    pub running: Vec<crate::effects::Running>,
+    /// What begins with the next tick: the place of each in the list of effects, and how strong it is.
+    pub given: Vec<(u32, f32)>,
+    /// What all of them add up to. Others only look at this.
+    pub sums: crate::effects::Sums,
+}
+
 /// How a dragon is doing in a fight, and what it wants there.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Fighter {
@@ -60,10 +71,6 @@ pub(crate) struct Fighter {
     pub foe: Option<dragon_core::EntityId>,
     /// How long it is since something hurt it. With more of it, it is closer to getting better.
     pub calm: f32,
-    /// How long it still burns. With more of it, fire goes on to hurt it for longer.
-    pub burns_for: f32,
-    /// How much of its health that takes in each second. With more of it, burning hurts it more.
-    pub scorches: f32,
     /// How often it roared at somebody. With more of it, it roared more often.
     pub calls: u32,
     /// The last bite that it took.
@@ -391,6 +398,7 @@ pub(crate) struct DragonEntity {
     pub needs: crate::components::Needs,
     pub thirst: crate::components::Thirst,
     pub fighter: crate::components::Fighter,
+    pub effects: crate::components::Effects,
     pub grip: crate::grapple::Grip,
     pub pilot: Option<crate::Pilot>,
     pub rival: Option<crate::minds::Rival>,
@@ -411,13 +419,14 @@ impl DragonEntity {
             &crate::components::Needs,
             &crate::components::Thirst,
             &crate::components::Fighter,
+            &crate::components::Effects,
             &crate::grapple::Grip,
             Option<&crate::Pilot>,
             Option<&crate::minds::Rival>,
         )>();
         let mut all: Vec<_> = all
             .iter(world)
-            .map(|(id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival)| Self {
+            .map(|(id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, effects, grip, pilot, rival)| Self {
                 id: id.clone(),
                 intent: intent.clone(),
                 body: body.clone(),
@@ -428,6 +437,7 @@ impl DragonEntity {
                 needs: needs.clone(),
                 thirst: thirst.clone(),
                 fighter: fighter.clone(),
+                effects: effects.clone(),
                 grip: grip.clone(),
                 pilot: pilot.cloned(),
                 rival: rival.cloned(),
@@ -438,8 +448,8 @@ impl DragonEntity {
     }
 
     pub fn spawn(self, world: &mut World) {
-        let Self { id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip, pilot, rival } = self;
-        let mut new = world.spawn((id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, grip));
+        let Self { id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, effects, grip, pilot, rival } = self;
+        let mut new = world.spawn((id, intent, body, appearance, breath_reserve, jet, hunt, needs, thirst, fighter, effects, grip));
         if let Some(pilot) = pilot {
             new.insert(pilot);
         }
@@ -506,4 +516,4 @@ impl SavedWorld {
 }
 
 /// Raise it in ontology/data/world.jsonld whenever a save changes. The build notices.
-pub(crate) const SAVE_VERSION: u32 = 34;
+pub(crate) const SAVE_VERSION: u32 = 35;

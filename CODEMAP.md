@@ -23,28 +23,29 @@ The systems of the simulation in the order in which they run. Each finishes befo
 | 1 | [obey](crates/sim/src/systems/obey.rs) | Follows what the players sent since the last tick. |  |
 | 2 | [pass_time](crates/sim/src/systems/pass_time.rs) | A tick passes, and the day goes on. | **changes** Clock; **numbers of** Weather |
 | 3 | [scout](crates/sim/src/systems/scout.rs) | The land ahead of dragons begins to load, and what nobody needs any more goes. What happens never depends on it. | **reads** Body, Clock, Land |
-| 4 | [live](crates/sim/src/systems/live.rs) | Food and water run low, and drinking fills up the water again. | **reads** Body, BreathReserve, Thirst; **changes** Needs; **numbers of** Diet |
+| 4 | [live](crates/sim/src/systems/live.rs) | Food and water run low, and drinking fills up the water again. | **reads** Effects, Body, BreathReserve, Thirst; **changes** Needs; **numbers of** Diet |
 | 5 | [decide](crates/sim/src/systems/decide.rs) | Opponents decide what their dragons want, as players do for theirs. | **reads** Id, Body, Land, Grip; **changes** Intent, Fighter, Rival, Hunt; **numbers of** OpponentMind, Biting, Clawing, FlightFeel, Hunting; **removes** DragonEntity |
 | 6 | [clinch](crates/sim/src/systems/clinch.rs) | Dragons that are close take hold of each other, and let go. | **reads** Id, Intent, Land, Moves; **changes** Body, Fighter, Grip, Hunt; **numbers of** Grappling |
 | 7 | [choose](crates/sim/src/systems/choose.rs) | Every dragon looks for something to catch. | **reads** Id, Intent, Body, Thirst, Breed, Stand, Handling, Toasted, Land, Grip; **changes** Hunt; **numbers of** Hunting, Aiming, Creature |
 | 8 | [seek](crates/sim/src/systems/seek.rs) | Every thirsty dragon looks for water, and drinks if its player wants that. | **reads** Intent, Body, Needs, Fighter, Land, Grip; **changes** Hunt, Thirst; **numbers of** Drinking |
-| 9 | [aim](crates/sim/src/systems/aim.rs) | Whoever bites or swipes aims, and everyone looks at whom they fight. | **reads** Id, Intent, Body, BreathReserve, Grip; **changes** Fighter; **numbers of** Biting, Clawing, Dodging, Healing, FireBreath, Fireball, Grappling |
-| 10 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Intent, Hunt, Needs, Fighter, Land, Clock, Reflexes, Moves, Grip; **changes** Body, Thirst; **numbers of** Diet, Biting, Grappling |
-| 11 | [wrestle](crates/sim/src/systems/wrestle.rs) | Dragons that hold each other move together, after all others have moved. | **reads** Id, Intent, Land, Moves; **changes** Body, Fighter, Grip, Hunt; **numbers of** Grappling, Clawing, Healing |
-| 12 | [meet](crates/sim/src/systems/meet.rs) | Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else. | **reads** Id, Grip; **changes** Body, Fighter; **numbers of** Biting, Clawing, Dodging, CrashHarm, Healing, Grappling |
-| 13 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire or charge a ball of it, or get their reserve back. | **reads** Intent, Body, Hunt, Land; **changes** BreathReserve; **numbers of** FireBreath, Aiming, Fireball |
-| 14 | [spray](crates/sim/src/systems/spray.rs) | Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons. | **reads** Body, BreathReserve, Land, Id; **changes** Jet; **numbers of** FireBreath |
-| 15 | [hurl](crates/sim/src/systems/hurl.rs) | Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way. | **reads** Id, Breed, Stand, Handling, Land; **changes** Body, Fighter, NextId, Fireballs; **numbers of** Fireball, Creature, Dodging, FireHarm, Healing |
-| 16 | [scorch](crates/sim/src/systems/scorch.rs) | Fire hurts and pushes the dragons that it hits, and they burn for a while. | **reads** Id, Jet; **changes** Fighter, Body; **numbers of** FireHarm, Healing |
-| 17 | [burn](crates/sim/src/systems/burn.rs) | Drops and balls of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Jet, Land, Clock, Fireballs; **changes** Burning; **numbers of** FireSpread, Fireball |
-| 18 | [roast](crates/sim/src/systems/roast.rs) | Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts. | **reads** Id, Body, BreathReserve, Jet, Breed, Stand, Clock, Land, Burning, Fireballs; **changes** Handling, Toasted; **numbers of** Roasting, Creature, FireBreath |
-| 19 | [think](crates/sim/src/systems/think.rs) | Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, Burning, Pastures; **changes** Mood, Route, Luck; **numbers of** Wildlife, Temperament, Creature |
-| 20 | [walk](crates/sim/src/systems/walk.rs) | Every animal goes where it wants to, and remembers the way home. | **reads** Id, Breed, Handling, Land, Clock, Pastures; **changes** Stand, Mood, Route; **numbers of** Wildlife, Temperament, Creature |
-| 21 | [fall](crates/sim/src/systems/fall.rs) | Animals that nobody holds fall and lie there. Some get up again, and the dead rot. | **reads** Id, Breed, Land; **changes** Stand, Mood, Route, Handling; **numbers of** Carcass, Creature; **only with** Body; **removes** AnimalEntity |
-| 22 | [grab](crates/sim/src/systems/grab.rs) | Dragons take hold of animals, carry them, let go of them and swallow them. | **reads** Id, Intent, Breed, Toasted, Land; **changes** Body, Hunt, Stand, Handling, Meals; **numbers of** Hunting, Carcass, Creature; **removes** AnimalEntity |
-| 23 | [digest](crates/sim/src/systems/digest.rs) | What dragons swallowed in this tick fills them. | **reads** Id, Body; **changes** Meals, Needs; **numbers of** Diet |
-| 24 | [restock](crates/sim/src/systems/restock.rs) | Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, WorldSeed; **changes** NextId, Pastures; **numbers of** Wildlife, Temperament, Creature, Region, Habitat; **spawns** AnimalEntity |
-| 25 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish |
+| 9 | [aim](crates/sim/src/systems/aim.rs) | Whoever bites or swipes aims, and everyone looks at whom they fight. | **reads** Effects, Id, Intent, Body, BreathReserve, Grip; **changes** Fighter; **numbers of** Biting, Clawing, Dodging, Healing, FireBreath, Fireball, Grappling |
+| 10 | [fly](crates/sim/src/systems/fly.rs) | Every dragon does what its muscles, the air and the ground make of its wish. | **reads** Effects, Intent, Hunt, Needs, Fighter, Land, Clock, Reflexes, Moves, Grip; **changes** Body, Thirst; **numbers of** Diet, Biting, Grappling |
+| 11 | [wrestle](crates/sim/src/systems/wrestle.rs) | Dragons that hold each other move together, after all others have moved. | **reads** Id, Intent, Land, Moves; **changes** Body, Effects, Fighter, Grip, Hunt; **numbers of** Grappling, Clawing, Healing |
+| 12 | [endure](crates/sim/src/systems/endure.rs) | What is on a dragon goes on or ends, and whoever is hurt gets better. | **reads** Clock, Land; **changes** Body, Effects, Fighter, Needs, BreathReserve; **numbers of** Effect, ChangeLimit, Healing |
+| 13 | [meet](crates/sim/src/systems/meet.rs) | Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else. | **reads** Id, Grip; **changes** Body, Effects, Fighter; **numbers of** Biting, Clawing, Dodging, CrashHarm, Healing, Grappling |
+| 14 | [breathe](crates/sim/src/systems/breathe.rs) | Dragons breathe fire or charge a ball of it, or get their reserve back. | **reads** Effects, Intent, Body, Hunt, Land; **changes** BreathReserve; **numbers of** FireBreath, Aiming, Fireball |
+| 15 | [spray](crates/sim/src/systems/spray.rs) | Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons. | **reads** Body, BreathReserve, Land, Id; **changes** Jet; **numbers of** FireBreath |
+| 16 | [hurl](crates/sim/src/systems/hurl.rs) | Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way. | **reads** Id, Breed, Stand, Handling, Land; **changes** Body, Fighter, Effects, NextId, Fireballs; **numbers of** Fireball, Creature, Dodging, FireHarm, Healing |
+| 17 | [scorch](crates/sim/src/systems/scorch.rs) | Fire hurts and pushes the dragons that it hits, and they burn for a while. | **reads** Id, Jet; **changes** Fighter, Effects, Body; **numbers of** FireHarm, Healing |
+| 18 | [burn](crates/sim/src/systems/burn.rs) | Drops and balls of fire light what they touch, and fire creeps on through the grass. | **reads** Id, Body, Jet, Land, Clock, Fireballs; **changes** Burning; **numbers of** FireSpread, Fireball |
+| 19 | [roast](crates/sim/src/systems/roast.rs) | Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts. | **reads** Id, Body, BreathReserve, Jet, Breed, Stand, Clock, Land, Burning, Fireballs; **changes** Handling, Toasted; **numbers of** Roasting, Creature, FireBreath |
+| 20 | [think](crates/sim/src/systems/think.rs) | Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others. | **reads** Id, Body, Effects, Breed, Stand, Handling, Land, Clock, Burning, Pastures; **changes** Mood, Route, Luck; **numbers of** Wildlife, Temperament, Creature |
+| 21 | [walk](crates/sim/src/systems/walk.rs) | Every animal goes where it wants to, and remembers the way home. | **reads** Id, Breed, Handling, Land, Clock, Pastures; **changes** Stand, Mood, Route; **numbers of** Wildlife, Temperament, Creature |
+| 22 | [fall](crates/sim/src/systems/fall.rs) | Animals that nobody holds fall and lie there. Some get up again, and the dead rot. | **reads** Id, Breed, Land; **changes** Stand, Mood, Route, Handling; **numbers of** Carcass, Creature; **only with** Body; **removes** AnimalEntity |
+| 23 | [grab](crates/sim/src/systems/grab.rs) | Dragons take hold of animals, carry them, let go of them and swallow them. | **reads** Id, Intent, Breed, Toasted, Land; **changes** Body, Hunt, Stand, Handling, Meals; **numbers of** Hunting, Carcass, Creature; **removes** AnimalEntity |
+| 24 | [digest](crates/sim/src/systems/digest.rs) | What dragons swallowed in this tick fills them, and does them good for a while. | **reads** Id, Body; **changes** Effects, Meals, Needs; **numbers of** Diet, Creature |
+| 25 | [restock](crates/sim/src/systems/restock.rs) | Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture. | **reads** Id, Body, Breed, Stand, Handling, Land, Clock, WorldSeed; **changes** NextId, Pastures; **numbers of** Wildlife, Temperament, Creature, Region, Habitat; **spawns** AnimalEntity |
+| 26 | [swim](crates/sim/src/systems/swim.rs) | Every fish does what the water, its shoal and the dragons make it do. | **reads** Id, Body, Effects, Clock, Land, Pastures; **changes** Swimmer, Waters; **numbers of** Swimming, Fish |
 
 ## What changes
 
@@ -53,10 +54,11 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | State | Belongs to | What it is | Changed by | Read by |
 | --- | --- | --- | --- | --- |
 | **Appearance** | DragonEntity | How one dragon looks. It stays the same however old the dragon gets. | nobody | nobody else |
-| **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | clinch, fly, wrestle, meet, hurl, scorch, grab | scout, live, decide, choose, seek, aim, breathe, spray, burn, roast, think, digest, restock, swim |
-| **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | breathe | live, aim, spray, roast |
+| **Body** | DragonEntity | The body of a dragon: its joints, speed, strength and what its limbs do. | clinch, fly, wrestle, endure, meet, hurl, scorch, grab | scout, live, decide, choose, seek, aim, breathe, spray, burn, roast, think, digest, restock, swim |
+| **BreathReserve** | DragonEntity | What a dragon has left to breathe, and how it breathes now. | endure, breathe | live, aim, spray, roast |
 | **Breed** | AnimalEntity | What an animal is. It never changes. | nobody | choose, hurl, roast, think, walk, fall, grab, restock |
-| **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, meet, hurl, scorch | seek, fly |
+| **Effects** | DragonEntity | What is on a dragon for a while. | wrestle, endure, meet, hurl, scorch, digest | live, aim, fly, breathe, think, swim |
+| **Fighter** | DragonEntity | How a dragon is doing in a fight, and what it wants there. | decide, clinch, aim, wrestle, endure, meet, hurl, scorch | seek, fly |
 | **Grip** | DragonEntity | Whom a dragon holds, who holds it, and how long until it can grab again. | clinch, wrestle | decide, choose, seek, aim, fly, meet |
 | **Handling** | AnimalEntity | What happens to an animal that does not stand on its own feet. | roast, fall, grab | choose, hurl, think, walk, restock |
 | **Hunt** | DragonEntity | What a dragon has in mind with animals, and what the key for that does. | decide, clinch, choose, seek, wrestle, grab | fly, breathe |
@@ -65,7 +67,7 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Jet** | DragonEntity | All drops of fire that a dragon has in the air and on the ground. | spray | scorch, burn, roast |
 | **Luck** | AnimalEntity | What is up to luck for an animal, the same in each world that goes the same way. | think | nobody else |
 | **Mood** | AnimalEntity | What an animal does and feels. | think, walk, fall | nobody else |
-| **Needs** | DragonEntity | How much food and water a dragon has left. | live, digest | seek, fly |
+| **Needs** | DragonEntity | How much food and water a dragon has left. | live, endure, digest | seek, fly |
 | **Pilot** | DragonEntity | The player who controls a dragon. | nobody | nobody else |
 | **Rival** | DragonEntity | The mind of a dragon that flies without a player. | decide | nobody else |
 | **Route** | AnimalEntity | Where an animal goes, and how it gets home. | think, walk, fall | nobody else |
@@ -74,9 +76,9 @@ Who reads and changes the state of the game. Saves and snapshots read it too. **
 | **Thirst** | DragonEntity | What a dragon does about its thirst. | seek, fly | live, choose |
 | **Toasted** | AnimalEntity | What fire did to an animal. | roast | choose, grab |
 | **Burning** | the world | What burns, what has burned, and what will. | burn | roast, think |
-| **Clock** | the world | How long the world has existed. | pass_time | scout, fly, burn, roast, think, walk, restock, swim |
+| **Clock** | the world | How long the world has existed. | pass_time | scout, fly, endure, burn, roast, think, walk, restock, swim |
 | **Fireballs** | the world | All balls of fire in the air, and what became of those that burst. | hurl | burn, roast |
-| **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | scout, decide, clinch, choose, seek, fly, wrestle, breathe, spray, hurl, burn, roast, think, walk, fall, grab, restock, swim |
+| **Land** | the world | The island and its trees. Nothing changes them, and many simulations can share them. | nobody | scout, decide, clinch, choose, seek, fly, wrestle, endure, breathe, spray, hurl, burn, roast, think, walk, fall, grab, restock, swim |
 | **Meals** | the world | What dragons swallowed in this tick. Empty between ticks, so no save has it. | grab, digest | nobody else |
 | **Moves** | the world | The key poses and the feel of flight. Only new numbers change it. | nobody | clinch, fly, wrestle |
 | **NextId** | the world | The id of the next entity. None is ever used twice. | hurl, restock | nobody else |
@@ -99,14 +101,17 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **Biting** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How dragons bite, and what their jaws find. | decide, aim, fly, meet |
 | **CameraFeel** | client | [data/client/camera.jsonld](ontology/data/client/camera.jsonld) | 1 | How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age. | the client |
 | **Carcass** | server | [data/animals.jsonld](ontology/data/animals.jsonld) | 1 | What happens to an animal that is not on its own feet: it hangs in a paw or in the jaws, falls, or lies somewhere. | fall, grab |
+| **ChangeLimit** | server | [data/effects/limits.jsonld](ontology/data/effects/limits.jsonld) | 9 | How far all effects together can change something. There is one for each name of Changeable. | endure |
 | **Clawing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How dragons use the claws of their front paws: one at a time, or both on the back of another dragon. How the body moves then is in crates/flight/src/rake.rs. | decide, aim, wrestle, meet |
 | **CrashHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What it costs to fly into something. | meet |
 | **Crashing** | server | [data/dragon/crashing.jsonld](ontology/data/dragon/crashing.jsonld) | 1 | What flying into something does to the body of a dragon: how long it has no hold of itself, and how it bounces and slides. | code that reads `crashing` |
-| **Creature** | both | [data/creatures/sheep.jsonld](ontology/data/creatures/sheep.jsonld) | 2 | One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt. | choose, hurl, roast, think, walk, fall, grab, restock |
+| **Creature** | both | [data/creatures/sheep.jsonld](ontology/data/creatures/sheep.jsonld) | 2 | One sort of animal. Saves and messages know it by its number, which the build remembers in ontology/creature-numbers.txt. | choose, hurl, roast, think, walk, fall, grab, digest, restock |
 | **Diet** | both | [data/dragon/needs.jsonld](ontology/data/dragon/needs.jsonld) | 1 | How food and water fill a dragon, how fast it uses them up, and what hunger does to it. | live, fly, digest |
 | **Dodging** | both | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon throws itself aside with one hard beat of its wings. | aim, meet, hurl |
 | **DragonAge** | tools | [data/tools.jsonld](ontology/data/tools.jsonld) | 4 | How heavy a dragon of each age is, where balance is measured. In the game they grow without steps. | the balance runs |
 | **Drinking** | server | [data/dragon/drinking.jsonld](ontology/data/dragon/drinking.jsonld) | 1 | When a dragon goes to the water, and which water it goes to. | seek |
+| **Effect** | both | [data/effects/fire.jsonld](ontology/data/effects/fire.jsonld) | 4 | Something that is on a dragon for a while, and what it does there. Saves and messages know it by its number, which the build remembers in ontology/effect-numbers.txt. | endure |
+| **EffectLook** | client | [data/effects/fire.jsonld](ontology/data/effects/fire.jsonld) | 4 | How one sees and hears that an effect is on a dragon. Only what nobody can see on the dragon itself gets a symbol above the hotbar. | the client |
 | **FireBreath** | both | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | The liquid that a dragon sprays, which burns as soon as it leaves the mouth. The numbers are those of an adult. Smaller dragons breathe less far and for a shorter time. | aim, breathe, spray, roast |
 | **FireHarm** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | What fire does to other dragons. | hurl, scorch |
 | **FireSpread** | server | [data/dragon/fire.jsonld](ontology/data/dragon/fire.jsonld) | 1 | How fire goes on by itself, through grass and trees. | burn |
@@ -116,7 +121,7 @@ Definitions, and where their numbers are. F5 reads them again unless it says oth
 | **FlightFeel** | both | [data/dragon/flight.jsonld](ontology/data/dragon/flight.jsonld) | 1 | What the keys mean in the air, and how hard a dragon goes for that. The path comes first, and wings show what it takes. | decide |
 | **Grappling** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | How a dragon takes hold of another one, from behind or face to face, and how that one gets free. | clinch, aim, fly, wrestle, meet |
 | **Habitat** | server | [data/habitats.jsonld](ontology/data/habitats.jsonld) | 2 | What ground a creature likes. It is always dry land. What an entry leaves out doesn't matter there. *Herds look for a pasture when a world begins.* | restock |
-| **Healing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | Who gets how much of a hit, and how a dragon recovers. | aim, wrestle, meet, hurl, scorch |
+| **Healing** | server | [data/dragon/combat.jsonld](ontology/data/dragon/combat.jsonld) | 1 | Who gets how much of a hit, and how a dragon recovers. | aim, wrestle, endure, meet, hurl, scorch |
 | **HelpLine** | client | [data/client/keys.jsonld](ontology/data/client/keys.jsonld) | 37 | A line of the help on the screen. | the client |
 | **HerdMark** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | The symbol above a herd of animals, which turns into the key when the dragon could grab one. | the client |
 | **HintTimes** | client | [data/client/words.jsonld](ontology/data/client/words.jsonld) | 1 | When hints come and go. | the client |
@@ -167,6 +172,7 @@ Side: **client**
 | [scald.rs](crates/client/examples/scald.rs) | examples | Sheets of pictures of a dragon whose breath hits another one. This runs the game as it is, only without its window. |
 | [abilities.rs](crates/client/src/abilities.rs) | src | How the abilities of the dragon are doing: what would work now, what is worth it, and what has to rest first. [`crate::hotbar`] shows it. |
 | [arrow.rs](crates/client/src/arrow.rs) | src | A small arrow that says where the opponent is: at the edge of the picture while that one is outside of it, and above it while it is far away. Close to it nobody needs one. |
+| [badges.rs](crates/client/src/badges.rs) | src | What is on the own dragon and can't be seen there, such as a good meal: a small symbol above the hotbar for each, with a ring that runs out. |
 | [boot.rs](crates/client/src/boot.rs) | src | How the program begins, and how it says what went wrong. Most players start it with a double-click, and then its text is gone together with the program. |
 | [knobs.rs](crates/client/src/developer/knobs.rs) | src/developer | *Generated.* |
 | [tune.rs](crates/client/src/developer/tune.rs) | src/developer | The tune panel: changes numbers of the ontology while the game runs. F8 opens it. |
@@ -285,6 +291,7 @@ Side: **both**
 | --- | --- | --- |
 | [animal.rs](crates/protocol/src/animal.rs) | src | What clients get to see of an animal. What its creature is like, such as how large it is, is in the definitions. |
 | [combat.rs](crates/protocol/src/combat.rs) | src | What others can see of a fight: who is about to bite, how well someone is, and the last bite that it took. |
+| [effects.rs](crates/protocol/src/effects.rs) | src | What others can see of the effects that are on a dragon. |
 | [fireball.rs](crates/protocol/src/fireball.rs) | src | Balls of fire in the air, and what is left where one bursts. |
 | [fish.rs](crates/protocol/src/fish.rs) | src | What clients get to see of a fish. |
 | [lib.rs](crates/protocol/src/lib.rs) | src | Everything the client and the simulation say to each other. |
@@ -358,6 +365,7 @@ Side: **server**
 | [play.rs](crates/sim/examples/balance/play.rs) | examples/balance | The player of the balance runs. It only knows what a snapshot says, looks somewhere and presses keys, as real ones do. |
 | [targets.rs](crates/sim/examples/balance/targets.rs) | examples/balance | *Generated.* |
 | [many.rs](crates/sim/examples/many.rs) | examples | How long a tick, a snapshot and a blend take with thousands of animals and 16 dragons. |
+| [before.rs](crates/sim/examples/record/before.rs) | examples/record | Snapshots the way they were before effects, to compare with recordings from that time. |
 | [crashes.rs](crates/sim/examples/record/crashes.rs) | examples/record | Dragons that fly into something, land, or stand in the air. |
 | [fights.rs](crates/sim/examples/record/fights.rs) | examples/record | Opponents, bites, snaps, and fire that hits somebody. |
 | [main.rs](crates/sim/examples/record/main.rs) | examples/record | Writes down what the simulation does in many scenarios, to see whether a change of the code changed the game. |
@@ -378,6 +386,8 @@ Side: **server**
 | [contract.rs](crates/sim/src/contract.rs) | src | Compares what each system says about itself in the ontology with what its compiled code can reach. The ECS knows that exactly, because it needs it to run systems side by side. |
 | [contracts.rs](crates/sim/src/contracts.rs) | src | *Generated.* |
 | [drink.rs](crates/sim/src/drink.rs) | src | Dragons drink from lakes and rivers. |
+| [effects.rs](crates/sim/src/effects.rs) | src | Effects: what is on a dragon for a while, such as fire. |
+| [effects_tests.rs](crates/sim/src/effects_tests.rs) | src | Each piece of an effect, and all of them together. Most effects here are made up, so that no test knows what is in the game today. |
 | [fireball.rs](crates/sim/src/fireball.rs) | src | Balls of fire. One flies in an arc to where its dragon looked, and bursts on the first thing in its way. |
 | [fish.rs](crates/sim/src/fish.rs) | src | Fish live in the lake and in rivers. In still water they swim about in loose groups, and in a current they stay at a place and let it bring their food. |
 | [grapple.rs](crates/sim/src/grapple.rs) | src | Dragons grab each other. |
@@ -398,7 +408,8 @@ Side: **server**
 | [choose.rs](crates/sim/src/systems/choose.rs) | src/systems | Every dragon looks for something to catch. |
 | [clinch.rs](crates/sim/src/systems/clinch.rs) | src/systems | Dragons that are close take hold of each other, and let go. |
 | [decide.rs](crates/sim/src/systems/decide.rs) | src/systems | Opponents decide what their dragons want, as players do for theirs. |
-| [digest.rs](crates/sim/src/systems/digest.rs) | src/systems | What dragons ate in this tick fills them. |
+| [digest.rs](crates/sim/src/systems/digest.rs) | src/systems | What dragons ate in this tick fills them, and does them good for a while. |
+| [endure.rs](crates/sim/src/systems/endure.rs) | src/systems | What is on a dragon begins, goes on and ends, and whoever is hurt gets better. |
 | [fall.rs](crates/sim/src/systems/fall.rs) | src/systems | Animals that nobody holds any more fall, slide and lie there. Those that lived through it get up and run, and the dead rot. |
 | [fly.rs](crates/sim/src/systems/fly.rs) | src/systems | Every dragon does what its muscles, the air and the ground make of its wish. |
 | [grab.rs](crates/sim/src/systems/grab.rs) | src/systems | Dragons take hold of animals, carry them, let go of them and swallow them. |
@@ -419,6 +430,7 @@ Side: **server**
 | [walk.rs](crates/sim/src/systems/walk.rs) | src/systems | Every animal goes where it wants to, around what is in its way, and remembers the way home. |
 | [wrestle.rs](crates/sim/src/systems/wrestle.rs) | src/systems | Dragons that hold each other move together, after all others have moved. |
 | [together.rs](crates/sim/src/together.rs) | src | Work that all threads share. |
+| [when.rs](crates/sim/src/when.rs) | src | Whether something is true right now. What can be asked is `When` in the ontology, in schema/when.ttl. |
 | [burn.rs](crates/sim/tests/burn.rs) | tests | Checks what fire does to the land and to trees, on the real island. |
 | [dodge.rs](crates/sim/tests/dodge.rs) | tests | Two players who fly side by side: a bite, a dodge at each possible moment, and fire. |
 | [drink.rs](crates/sim/tests/drink.rs) | tests | Dragons that drink from the lake and the rivers of the real island, with players who only look and press keys. |

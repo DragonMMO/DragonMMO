@@ -140,6 +140,6 @@ fn a_miss_burns_nobody() {
         hits += trial.jets.hits(me).len();
     }
     let foe = trial.who(BURNS);
-    assert!(hits == 0 && !foe.fight.burns && foe.fight.life == 1.0, "{hits}");
+    assert!(hits == 0 && foe.effects.is_empty() && foe.fight.life == 1.0, "{hits}");
     assert_ne!(foe.id, EntityId(0));
 }

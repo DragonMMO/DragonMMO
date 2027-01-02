@@ -3,14 +3,14 @@
 use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
-use defs::{Creature, Every, FormName, Temperament, Wildlife};
+use defs::{Changeable, Creature, Every, FormName, Temperament, Wildlife};
 use dragon_core::glam::{DVec2, DVec3, Vec3, Vec3Swizzles};
 use dragon_core::{TICK, lerp};
 use flight::anatomy::SCALE;
 use protocol::animal::Doing;
 
 use crate::body::Body;
-use crate::components::{Breed, Burning, Clock, Handling, Luck, Mood, Pastures, Route, Stand};
+use crate::components::{Breed, Burning, Clock, Effects, Handling, Luck, Mood, Pastures, Route, Stand};
 use crate::herd::{Company, Herds, ahead, burning, home, random, step};
 use crate::{Id, Land};
 
@@ -25,7 +25,7 @@ pub(crate) fn run(
     (land, clock, fire): (Res<Land>, Res<Clock>, Res<Burning>),
     (wild, pastures): (Res<Wildlife>, Res<Pastures>),
     (creatures, lives): (Res<Every<Creature>>, Res<Every<Temperament>>),
-    dragons: Query<(&Id, &Body)>,
+    dragons: Query<(&Id, &Body, &Effects)>,
     mut all: Query<(&Id, &Breed, &Stand, &mut Mood, &mut Route, &mut Luck, &Handling)>,
 ) {
     let herds = Herds::new(all.iter().map(|(id, is, stand, mood, _, _, handling)| (id, is, stand, mood, handling)));
@@ -35,11 +35,11 @@ pub(crate) fn run(
             return;
         }
         let life = is.life(&creatures, &lives);
-        let threat = |(id, body): (&Id, &Body)| {
+        let threat = |(id, body, effects): (&Id, &Body, &Effects)| {
             let to = (stand.position - body.dragon.position).as_vec3();
             let far = to.length();
             let toward = body.dragon.velocity.dot(to / far.max(1.0)).max(0.0);
-            let large = 0.5 + 0.5 * body.anatomy.size / SCALE;
+            let large = (0.5 + 0.5 * body.anatomy.size / SCALE) * effects.times(Changeable::Noticed);
             (id.0, Threat { at: body.dragon.position, near: (far - toward * life.fears.expect_seconds) / large })
         };
         let threat = dragons.iter().map(threat).min_by(|a, b| a.1.near.total_cmp(&b.1.near).then(a.0.cmp(&b.0))).map(|(_, threat)| threat);

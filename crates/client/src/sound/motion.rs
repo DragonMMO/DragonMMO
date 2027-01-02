@@ -143,8 +143,18 @@ impl Track {
         }
     }
 
-    #[expect(clippy::too_many_arguments)]
-    pub fn tick(&mut self, events: &mut Events, opens_at: f32, island: &Island, trees: &Trunks, old: &Dragon, now: &Dragon, time: f64) {
+    #[allow(clippy::too_many_arguments)]
+    pub fn tick(
+        &mut self,
+        events: &mut Events,
+        opens_at: f32,
+        island: &Island,
+        trees: &Trunks,
+        old: &Dragon,
+        now: &Dragon,
+        flames: [bool; 2],
+        time: f64,
+    ) {
         let body = Body::new(now);
         let size = size_of(now.mass);
         // Even a short puff between pictures must catch. The jet itself follows the drawn mouth.
@@ -166,7 +176,7 @@ impl Track {
             body.play(events, Cue::Fold, 0.24);
         }
 
-        self.fight(events, &body, old, now, time);
+        self.fight(events, &body, old, now, flames, time);
         if old.fight.hurls == Vec3::ZERO && now.fight.hurls != Vec3::ZERO {
             // It sucks in the air for a ball of fire, and holds its breath until that is gone.
             events.play(body.at(now.pose.ahead() * 4.5 * size), Cue::Inhale, 0.34 * body.gain, 1.12 * body.rate);
@@ -350,7 +360,7 @@ impl Track {
     }
 
     /// Bites and claws that hit it, jaws and paws that shoot ahead, a snap, and roars at somebody.
-    fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, time: f64) {
+    fn fight(&mut self, events: &mut Events, body: &Body, old: &Dragon, now: &Dragon, [burned, burns]: [bool; 2], time: f64) {
         let (before, fight) = (&old.fight, &now.fight);
         if let Some(blow) = fight.blow.filter(|blow| before.blow.is_none_or(|old| old.count != blow.count)) {
             let force = smoothstep(0.02, 0.3, blow.harm);
@@ -369,8 +379,8 @@ impl Track {
             self.quiet_until = self.quiet_until.min(time);
             self.grunt(events, body, time, 0.34 + 0.24 * force);
         }
-        if fight.burns {
-            if !before.burns {
+        if burns {
+            if !burned {
                 // It catches fire with a deep blow.
                 body.play(events, Cue::Ignite, 0.62 * body.rate.min(1.0));
                 self.cry(events, now, time);

@@ -35,8 +35,6 @@ pub struct Fight {
     pub life: f32,
     /// It gave up, and nobody hurts it any more until it is better.
     pub beaten: bool,
-    /// Fire hit it a moment ago, and goes on hurting it.
-    pub burns: bool,
     pub bite: Bite,
     /// How far it is with getting ready for the next bite, from 0 to 1.
     pub ready: f32,
@@ -80,7 +78,6 @@ impl Default for Fight {
         Self {
             life: 1.0,
             beaten: false,
-            burns: false,
             bite: Bite::Rest,
             ready: 1.0,
             claws: Claws { bite: Bite::Rest, ready: 1.0, costs: 0.0 },

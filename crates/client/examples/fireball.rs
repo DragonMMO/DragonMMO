@@ -8,6 +8,9 @@
 //! took for the fire in each picture.
 
 #[allow(unused)]
+#[path = "../src/badges.rs"]
+mod badges;
+#[allow(unused)]
 #[path = "../src/eye.rs"]
 mod eye;
 #[allow(unused)]

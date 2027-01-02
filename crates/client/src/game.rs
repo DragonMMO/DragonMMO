@@ -36,8 +36,8 @@ use world::skin::Skin;
 use world::trunks::Trunks;
 
 use crate::link::Link;
-use crate::sound::{Sounds, Voices};
-use crate::tuning::ClientDefinitions;
+use crate::sound::{Sounds, Voices, shows};
+use crate::tuning::{self, ClientDefinitions};
 
 pub const ME: PlayerId = PlayerId(1);
 
@@ -387,7 +387,7 @@ impl Game {
             self.link.publish(self.simulation.snapshot());
             while let Some(snapshot) = self.link.snapshot() {
                 self.old = std::mem::replace(&mut self.new, snapshot);
-                self.sounds.tick(&self.scene.island, &self.old, &self.new, ME);
+                self.sounds.tick(&self.scene.island, &self.defs.effect_looks, &self.old, &self.new, ME);
                 self.jets.follow(&self.fire, &self.land, &self.new);
                 self.burns.follow(&self.new.lit, self.new.tick);
                 self.scorch();
@@ -439,7 +439,7 @@ impl Game {
         };
         let hits: Vec<Hit> = self.new.dragons.iter().flat_map(hits).collect();
         let me = self.new.of(ME).map(|me| me.id);
-        self.felt.extend(self.scorched.tick(&self.new, &hits, me));
+        self.felt.extend(self.scorched.tick(&self.new, &hits, me, |dragon| shows(&self.defs.effect_looks, dragon, tuning::Shown::Flames)));
     }
 
     /// Throws up dust where dragons hit something, and remembers what the own one feels of that.

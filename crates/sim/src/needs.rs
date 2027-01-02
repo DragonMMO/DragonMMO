@@ -12,6 +12,8 @@ use crate::components::Needs;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Meal {
     pub dragon: EntityId,
+    /// The number of the creature that it was.
+    pub creature: u32,
     /// Kilograms.
     pub mass: f32,
     /// 0 is raw, 1 well done and 2 burnt.
@@ -19,7 +21,7 @@ pub(crate) struct Meal {
 }
 
 /// What a kilogram of meat is worth. `toasted` is 0 for raw, 1 for well done and 2 for burnt.
-fn worth(diet: &Diet, toasted: f32) -> f32 {
+pub(crate) fn worth(diet: &Diet, toasted: f32) -> f32 {
     if toasted < 1.0 {
         lerp(diet.raw_is_worth, diet.toasted_is_worth, toasted.max(0.0))
     } else {

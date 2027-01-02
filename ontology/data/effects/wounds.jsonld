@@ -1,0 +1,23 @@
+{
+  "@context": "../../context.jsonld",
+  "@graph": [
+    {
+      "@id": "dragon:Effect_Bleeding", "@type": "dragon:Effect",
+      "summary": "Each cut of claws adds to it. Whoever lands and keeps still stops it soon, and whoever goes on fighting doesn't.",
+      "lastsSeconds": 10.0,
+      "again": "AddsUp",
+      "atMost": 3.0,
+      "makes": ["Bleeding"],
+      "overTime": [{"pool": "Health", "eachSecond": -0.5}],
+      "endsWhen": [{"is": ["Beaten"]}],
+      "passesFaster": [{"whenever": [{"motion": ["Ground"], "measures": [{"of": "Speed", "below": 0.5}]}], "faster": 4.0}]
+    },
+    {
+      "@id": "dragon:EffectLook_Bleeding", "@type": "dragon:EffectLook",
+      "summary": "There is no blood on the skin yet, so only the one who bleeds knows it.",
+      "looksOf": "dragon:Effect_Bleeding",
+      "symbol": "M40 22C46.1 41.8 68.9 57 68.9 75.2 68.9 88.9 55.2 98 40 98 24.8 98 11.1 88.9 11.1 75.2 11.1 57 33.9 41.8 40 22ZM79 0C82.4 10.9 95 19.3 95 29.4 95 37 87.4 42 79 42 70.6 42 63 37 63 29.4 63 19.3 75.6 10.9 79 0Z",
+      "caption": "Bleeding"
+    }
+  ]
+}

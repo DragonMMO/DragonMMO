@@ -12,6 +12,9 @@ pub struct ClientDefinitions {
     pub ages: Vec<Age>,
     /// How the camera follows a dragon. Distances are in the dragon's own size, so it looks the same at every age.
     pub camera_feel: CameraFeel,
+    /// How one sees and hears that an effect is on a dragon. Only what nobody can see on the dragon itself gets a
+    /// symbol above the hotbar.
+    pub effect_looks: Vec<EffectLook>,
     /// A line of the help on the screen.
     pub help_lines: Vec<HelpLine>,
     /// The symbol above a herd of animals, which turns into the key when the dragon could grab one.
@@ -29,7 +32,7 @@ pub struct ClientDefinitions {
 }
 
 /// Belongs to these types. The data file has the same one.
-pub const FINGERPRINT: &str = "bf7bf290c5bad981";
+pub const FINGERPRINT: &str = "70558d1c9a0af9a8";
 
 /// What a dragon can do besides moving. Each of these can be in any slot of the hotbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -263,6 +266,17 @@ impl Key {
     ];
 }
 
+/// What can be seen and heard on a dragon. Flames burn on its skin, and leave soot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Shown {
+    Flames,
+}
+
+#[allow(dead_code)]
+impl Shown {
+    pub const ALL: [Self; 1] = [Self::Flames];
+}
+
 /// When a key does something. One key may do different things on the ground and in the air.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Situation {
@@ -420,6 +434,24 @@ pub struct CameraFeel {
     pub free_step: f64,
     /// How many times as fast it is with Shift. With more of it, Shift makes the free camera faster.
     pub free_fast: f64,
+}
+
+/// How one sees and hears that an effect is on a dragon. Only what nobody can see on the dragon itself gets a symbol
+/// above the hotbar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectLook {
+    /// The effect that looks like this.
+    pub looks_of: u32,
+    /// What one sees and hears of it on the dragon.
+    pub shown_as: Option<Shown>,
+    /// Its outline on a square of 100 units, which shows above herds and for effects above the hotbar. `python
+    /// art/symbols/make.py` writes it. A creature without one only has a dot.
+    pub symbol: Option<String>,
+    /// Its name, which shows under the pointer.
+    pub caption: Option<String>,
+    /// Whether its symbol looks like something that helps, and not like something that hurts.
+    pub does_good: Option<bool>,
 }
 
 /// A line of the help on the screen.

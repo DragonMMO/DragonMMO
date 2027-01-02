@@ -1,0 +1,29 @@
+@prefix dragon: <https://github.com/DragonMMO/DragonMMO/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# How effects look and sound.
+
+dragon:EffectLook a owl:Class ;
+    rdfs:subClassOf dragon:Definition ;
+    dragon:idPrefix "EffectLook" ;
+    dragon:onlyForTheClient true ;
+    dragon:fields ( dragon:looksOf dragon:shownAs dragon:symbol dragon:caption dragon:doesGood ) ;
+    rdfs:comment "How one sees and hears that an effect is on a dragon. Only what nobody can see on the dragon itself gets a symbol above the hotbar." .
+
+dragon:Shown a rdfs:Datatype ;
+    owl:oneOf ( "Flames" ) ;
+    rdfs:comment "What can be seen and heard on a dragon. Flames burn on its skin, and leave soot." .
+
+dragon:looksOf a owl:ObjectProperty ;
+    rdfs:domain dragon:EffectLook ; rdfs:range dragon:Effect ; dragon:asNumber true ;
+    rdfs:comment "The effect that looks like this." .
+
+dragon:shownAs a owl:DatatypeProperty ;
+    rdfs:domain dragon:EffectLook ; rdfs:range dragon:Shown ;
+    rdfs:comment "What one sees and hears of it on the dragon." .
+
+dragon:doesGood a owl:DatatypeProperty ;
+    rdfs:domain dragon:EffectLook ; rdfs:range xsd:boolean ;
+    rdfs:comment "Whether its symbol looks like something that helps, and not like something that hurts." .

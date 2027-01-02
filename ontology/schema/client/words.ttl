@@ -170,7 +170,7 @@ dragon:ability a owl:DatatypeProperty ;
     rdfs:comment "Which one it is." .
 
 dragon:caption a owl:DatatypeProperty ;
-    rdfs:domain dragon:Ability ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( dragon:Ability dragon:EffectLook ) ] ;
     rdfs:range xsd:string ;
     rdfs:comment "Its name, which shows under the pointer." .
 

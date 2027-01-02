@@ -15,20 +15,21 @@ use bevy_ecs::prelude::*;
 /// 9. aim: Whoever bites or swipes aims, and everyone looks at whom they fight.
 /// 10. fly: Every dragon does what its muscles, the air and the ground make of its wish.
 /// 11. wrestle: Dragons that hold each other move together, after all others have moved.
-/// 12. meet: Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.
-/// 13. breathe: Dragons breathe fire or charge a ball of it, or get their reserve back.
-/// 14. spray: Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.
-/// 15. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
-/// 16. scorch: Fire hurts and pushes the dragons that it hits, and they burn for a while.
-/// 17. burn: Drops and balls of fire light what they touch, and fire creeps on through the grass.
-/// 18. roast: Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.
-/// 19. think: Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
-/// 20. walk: Every animal goes where it wants to, and remembers the way home.
-/// 21. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
-/// 22. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
-/// 23. digest: What dragons swallowed in this tick fills them.
-/// 24. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
-/// 25. swim: Every fish does what the water, its shoal and the dragons make it do.
+/// 12. endure: What is on a dragon goes on or ends, and whoever is hurt gets better.
+/// 13. meet: Jaws close, claws catch, crashes hurt, and nobody stays inside somebody else.
+/// 14. breathe: Dragons breathe fire or charge a ball of it, or get their reserve back.
+/// 15. spray: Drops of fire leave the mouth, fly, slide over what they hit, and cling to dragons.
+/// 16. hurl: Balls of fire leave the jaws, fly in an arc, and burst on the first thing in their way.
+/// 17. scorch: Fire hurts and pushes the dragons that it hits, and they burn for a while.
+/// 18. burn: Drops and balls of fire light what they touch, and fire creeps on through the grass.
+/// 19. roast: Fire toasts the animals that it touches, and a ball of fire throws them away from where it bursts.
+/// 20. think: Every animal decides what to do: graze, walk, watch a dragon, or run from it with the others.
+/// 21. walk: Every animal goes where it wants to, and remembers the way home.
+/// 22. fall: Animals that nobody holds fall and lie there. Some get up again, and the dead rot.
+/// 23. grab: Dragons take hold of animals, carry them, let go of them and swallow them.
+/// 24. digest: What dragons swallowed in this tick fills them, and does them good for a while.
+/// 25. restock: Another one joins a herd that lost some, while no dragon is near. A herd that is all gone begins again on another pasture.
+/// 26. swim: Every fish does what the water, its shoal and the dragons make it do.
 pub(crate) fn tick() -> Schedule {
     let mut schedule = Schedule::default();
     schedule.add_systems(
@@ -45,10 +46,11 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::aim::run,
                 crate::systems::fly::run,
                 crate::systems::wrestle::run,
-                crate::systems::meet::run,
+                crate::systems::endure::run,
             )
                 .chain(),
             (
+                crate::systems::meet::run,
                 crate::systems::breathe::run,
                 crate::systems::spray::run,
                 crate::systems::hurl::run,
@@ -60,10 +62,9 @@ pub(crate) fn tick() -> Schedule {
                 crate::systems::fall::run,
                 crate::systems::grab::run,
                 crate::systems::digest::run,
-                crate::systems::restock::run,
             )
                 .chain(),
-            (crate::systems::swim::run,).chain(),
+            (crate::systems::restock::run, crate::systems::swim::run).chain(),
         )
             .chain(),
     );

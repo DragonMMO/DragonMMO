@@ -19,11 +19,11 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import code, game, knobs, pages, release, replay, rust, scaffold, sides, structure, watch
+from . import code, effects, game, knobs, pages, release, replay, rust, scaffold, sides, structure, watch
 from .model import Ontology, OntologyError, load
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGES = [*structure.CHECKS, *game.CHECKS, *code.CHECKS, *sides.CHECKS]
+STAGES = [*structure.CHECKS, *game.CHECKS, *code.CHECKS, *sides.CHECKS, *effects.CHECKS]
 # Everything that the simulation is compiled from.
 STAGED = ("crates", ".cargo", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml")
 
@@ -47,7 +47,7 @@ def for_people(o: Ontology) -> dict[str, str]:
     """The pages, and what the next build has to know about this one."""
     # Without the layout, nobody would notice that a save holds something else. So it is as needed as the others.
     layout = {structure.LAYOUT: f"{rust.save_version(o)}\n{rust.save_layout(o)}"} if o.one("SaveFormat") else {}
-    numbers = {game.TILE_NUMBERS: game.tile_numbers(o), game.CREATURE_NUMBERS: game.creature_numbers(o)}
+    numbers = {game.TILE_NUMBERS: game.tile_numbers(o), **game.fixed_numbers(o)}
     return {**pages.generate(o), **layout, **numbers}
 
 

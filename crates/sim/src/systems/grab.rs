@@ -110,7 +110,7 @@ pub(crate) fn run(
                 loose.let_go(velocity);
             } else if limb == Limb::Jaws && dragon.grasp.swallowed(anatomy)[1] >= 1.0 {
                 dragon.grasp.done();
-                meals.eaten.push(Meal { dragon: id, mass: body.weighs, toasted: toasted.toasted });
+                meals.eaten.push(Meal { dragon: id, creature: is.creature, mass: body.weighs, toasted: toasted.toasted });
                 hunt.eats = false;
                 gone.remove(*entity);
             } else {

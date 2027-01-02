@@ -437,6 +437,7 @@ fn main() -> Result<()> {
                     }
                 } else if cast.len() == 1 {
                     let dragon = protocol::Dragon {
+                        effects: Vec::new(),
                         id: dragon_core::EntityId(i as u64),
                         player: None,
                         pose: pose.clone(),
