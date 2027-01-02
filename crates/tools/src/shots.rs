@@ -139,6 +139,7 @@ pub fn take(folder: &Path, size: [u32; 2], spots: &[String], settings: Settings)
     let (rig, mut wardrobe) = dragons()?;
     let mut flocks = Flocks::new(&scene)?;
     let mut cast = Cast::new(Definitions::read(Path::new("assets/data"))?.lookout_dragons, &scene.island);
+    cast.dress(&mut wardrobe);
     let mut time = 100.0;
     for what in spots {
         let (name, what) = what.split_once('=').unwrap_or((what, what));

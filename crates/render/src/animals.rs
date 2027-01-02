@@ -143,7 +143,18 @@ struct Shapes {
 impl Shapes {
     fn new(gpu: &Gpu, corners: usize, slots: usize) -> Self {
         let size = (slots * corners * size_of::<Point>()) as u64;
-        Self { corners, buffer: gpu.buffer("shapes of dragons", size, wgpu::BufferUsages::STORAGE), slots: vec![None; slots] }
+        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
+        Self { corners, buffer: gpu.buffer("shapes of dragons", size, usage), slots: vec![None; slots] }
+    }
+
+    /// Makes room for more. Those that are there already are copied by the card, because to send all of them again takes long.
+    fn grow(&mut self, gpu: &Gpu, slots: usize) {
+        let mut larger = Self::new(gpu, self.corners, slots);
+        let mut encoder = gpu.encoder("shapes of dragons");
+        encoder.copy_buffer_to_buffer(&self.buffer, 0, &larger.buffer, 0, self.buffer.size());
+        gpu.queue().submit([encoder.finish()]);
+        larger.slots.iter_mut().zip(self.slots.drain(..)).for_each(|(to, from)| *to = from);
+        *self = larger;
     }
 
     /// The first corner of each dress, or [`NONE`] if there is no room for it.
@@ -157,7 +168,7 @@ impl Shapes {
             places.remove(&Arc::as_ptr(dress));
         }
         if all.len() > self.slots.len() {
-            *self = Self::new(gpu, self.corners, all.len().next_power_of_two().min(SHAPES[1]));
+            self.grow(gpu, all.len().next_power_of_two().min(SHAPES[1]));
         }
         for (i, slot) in self.slots.iter_mut().enumerate() {
             match slot.as_ref().and_then(|own| places.get_mut(&Arc::as_ptr(own))) {

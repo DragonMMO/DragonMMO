@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use defs::{Definitions, FireBreath, Fireball, Weather};
 use dragon_core::{EntityId, FixedClock, PlayerId, TICK, smoothstep};
+use flight::anatomy::young_of;
 use flight::hide::PIECES;
 use flight::strike::Piece;
 use flight::{Anatomy, Mind};
@@ -121,6 +122,8 @@ pub struct Game {
     rig: Rig,
     /// The shapes and colours of dragons that are to be seen.
     wardrobe: Wardrobe,
+    /// What each dragon wears that is there, see [`Game::welcome`].
+    worn: HashMap<EntityId, Arc<Dress>>,
     /// The body that belongs to a mass, and what is left of the last picture, for each dragon.
     shown: HashMap<EntityId, (Anatomy, Motion)>,
     sheep: rig::sheep::Rigs,
@@ -267,6 +270,7 @@ impl Game {
             swipes: false,
             rig,
             wardrobe,
+            worn: HashMap::new(),
             shown: HashMap::new(),
             sheep,
             flocks: HashMap::new(),
@@ -275,6 +279,7 @@ impl Game {
             family,
             tick_time: 0.0,
         };
+        game.family.dress(&mut game.wardrobe);
         game.send(Command::Join);
         Ok(game)
     }
@@ -369,7 +374,27 @@ impl Game {
             let took = start.elapsed().as_secs_f64() * 1000.0 / f64::from(ticks);
             self.tick_time += (took - self.tick_time) * 0.05;
         }
-        self.old.blend(&self.new, self.clock.blend())
+        let mut shown = self.old.blend(&self.new, self.clock.blend());
+        self.welcome(&mut shown);
+        shown
+    }
+
+    /// To make the shape of a dragon takes longer than a picture may, so no picture waits for that, except for the first one
+    /// and for the own dragon. Others who come are only there when they have a shape, some pictures later, and whoever grows or
+    /// changes wears the old one until then.
+    fn welcome(&mut self, shown: &mut Snapshot) {
+        let look = |dragon: &protocol::Dragon| (dragon.look, young_of(dragon.mass));
+        let looks: Vec<_> = shown.dragons.iter().map(look).collect();
+        if self.worn.is_empty() {
+            self.wardrobe.dress(&looks);
+        } else if let Some(me) = shown.of(ME) {
+            self.wardrobe.dress(&[look(me)]);
+        }
+        let mut old = std::mem::take(&mut self.worn);
+        for (dragon, new) in shown.dragons.iter().zip(self.wardrobe.ask(&looks)) {
+            self.worn.extend(new.or_else(|| old.remove(&dragon.id)).map(|dress| (dragon.id, dress)));
+        }
+        shown.dragons.retain(|dragon| self.worn.contains_key(&dragon.id));
     }
 
     /// What burst in the last tick. Pictures don't know of that.
@@ -473,8 +498,7 @@ impl Game {
         let mut all: Vec<_> = shown.dragons.iter().filter_map(|dragon| known.remove(&dragon.id)).collect();
         let (rig, sounds) = (&self.rig, &self.sounds);
         // No dragon needs to know how another one moves.
-        let looks: Vec<_> = shown.dragons.iter().zip(&all).map(|(dragon, own)| (dragon.look, own.0.young())).collect();
-        let dresses = self.wardrobe.dress(&looks);
+        let dresses: Vec<_> = shown.dragons.iter().map(|dragon| self.worn.get(&dragon.id).cloned().unwrap_or_default()).collect();
         let bones = |((dragon, dress), own): ((&protocol::Dragon, &Arc<Dress>), &mut &mut (Anatomy, Motion))| {
             // The mouth points to where fire goes. While a ball grows in it, it does so long before that one is large.
             let (breath, hurls) = (dragon.breath, dragon.fight.hurls);
@@ -755,5 +779,30 @@ mod tests {
         let (stops, _) = goes(4, &|game| game.wait(out));
         let (far, down) = goes(8, &|game| game.wait(out));
         assert!(stops < 40.0 && far < 4.0 && (6.0..18.0).contains(&down), "{stops:.0} m, then {far:.1} m, and {down:.0} m down");
+    }
+
+    #[test]
+    fn no_picture_waits_for_a_newcomer() {
+        let mut game = Game::new(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")).unwrap();
+        // The own dragon is there at once, also when it is a stranger to the game.
+        let first = game.pass(0.1);
+        assert_eq!((first.dragons.len(), first.of(ME).is_some()), (1, true));
+        game.send(Command::SetLook(None));
+        game.send(Command::SetMass(flight::anatomy::ADULT));
+        game.send(Command::Duel(Some(flight::anatomy::ADULT)));
+        let shown = game.pass(TICK);
+        assert_eq!((shown.dragons.len(), game.new.dragons.len()), (1, 2), "nobody made the shape of the other one yet");
+        // Each has its own shape from its first picture on, and stays.
+        let begin = std::time::Instant::now();
+        let mut seen = 0;
+        while seen < 30 {
+            let shown = game.pass(TICK);
+            let drawn = game.dragons(TICK as f32, &shown);
+            assert!(
+                shown.of(ME).is_some() && drawn.iter().all(|dragon| dragon.dress.as_ref().is_some_and(|dress| !dress.points.is_empty()))
+            );
+            seen = if shown.dragons.len() == 2 { seen + 1 } else { 0 };
+            assert!(begin.elapsed().as_secs() < 60, "it never comes");
+        }
     }
 }

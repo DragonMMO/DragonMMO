@@ -7,8 +7,8 @@
 //! each. `threads=6` holds the simulation to so many threads, and `folder=target/crowd` takes pictures. `server` leaves out
 //! everything that needs a graphics card. The picture is the one of the player at the back, and `behind` shows all dragons
 //! instead. With `fireballs`, all of them throw those as fast as they can and don't breathe. With `brawl`, they don't fly.
-//! All stand on a meadow, go for the nearest other one with teeth and claws, and then breathe fire at it. `slower=7.6`
-//! draws fewer pixels as the game does on a card that takes so many times longer, and says how long it would take.
+//! All stand on a meadow, go for the nearest other one with teeth and claws, and then breathe fire at it. With `joining`,
+//! they only fly, and most of them join the others on the way, first one by one and then many at once. `slower=7.6` draws fewer pixels as the game does on a card that takes so many times longer, and says how long it would take.
 //! `together=7` runs it so many times at once instead, each at 60 frames per second, so each one really has only a seventh
 //! of the card. `together=1` says whether this computer keeps up. With `processors=12`, each has only so many of those that
 //! the system counts, which are two for each core of most processors. Without words, 1, 64 and 128 dragons fly on High.
@@ -94,6 +94,8 @@ enum Scene {
     Fireballs,
     /// They fight each other on the ground.
     Brawl,
+    /// They fly, and only a quarter of them is there from the beginning.
+    Joining,
 }
 
 impl Scene {
@@ -101,6 +103,7 @@ impl Scene {
         match self {
             Scene::Forest | Scene::Fireballs => ["all fly", "all breathe", "forest burns"],
             Scene::Brawl => ["all fight", "with fire", "after that"],
+            Scene::Joining => ["one by one", "many at once", "all are there"],
         }
     }
 }
@@ -121,6 +124,16 @@ fn slot(player: usize, count: usize) -> [f64; 2] {
     let side = column.div_ceil(2) as f64 * if column % 2 == 1 { 1.0 } else { -1.0 };
     let shift = if row % 2 == 1 { 0.5 } else { 0.0 };
     [(side + shift) * APART[0], row as f64 * APART[1]]
+}
+
+/// The tick in which a player joins. Of those who come later, a third comes one by one, and the others in two crowds.
+fn joins(player: usize, count: usize, scene: Scene) -> usize {
+    let (first, late) = (count.div_ceil(4), player.saturating_sub(count.div_ceil(4)));
+    if scene != Scene::Joining || late == 0 {
+        return 0;
+    }
+    let single = (count - first).div_ceil(3);
+    if late <= single { PHASES[0].start + (late - 1) * PHASES[0].len() / single } else { PHASES[1].start + 60 + (late % 2) * 150 }
 }
 
 /// Metres that the last row has gone after so many ticks.
@@ -193,9 +206,17 @@ fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, scene:
     let balls = scene == Scene::Fireballs;
     let mut all = Vec::new();
     for player in 1..=count {
+        let joins = joins(player, count, scene);
+        if tick < joins {
+            continue;
+        }
         let [right, ahead] = slot(player, count);
         let place = DVec3::new(START[0] + right, 0.0, START[1] - ahead - way(tick));
         let mut say = |command| all.push(order(player, command));
+        if joins > 0 && tick == joins {
+            say(Command::Join);
+            say(Command::Move(place.with_y(top(land, place.x, place.z) + above(tick))));
+        }
         if tick == 0 {
             say(Command::Join);
             say(Command::Move(place.with_y(600.0)));
@@ -207,7 +228,7 @@ fn orders(land: &Land, now: Option<&Snapshot>, tick: usize, count: usize, scene:
         if tick == ROWS {
             say(Command::Move(place.with_y(top(land, place.x, place.z) + above(tick))));
         }
-        if tick == FIRE && !balls {
+        if tick == FIRE && scene == Scene::Forest {
             say(Command::Breathe(true));
         }
         let Some(me) = now.and_then(|now| now.of(PlayerId(player as _))) else { continue };
@@ -259,14 +280,14 @@ impl Table {
 
     fn print(&mut self, title: &str, scene: Scene) {
         print!("\n{title:26}");
-        scene.phases().iter().for_each(|name| print!("{name:>22}"));
+        scene.phases().iter().for_each(|name| print!("{name:>32}"));
         println!();
         for (name, phases) in &mut self.0 {
             print!("  {name:24}");
             for numbers in phases {
                 numbers.sort_by(f64::total_cmp);
                 let at = |share: f64| numbers.get(((numbers.len().max(1) - 1) as f64 * share) as usize).copied().unwrap_or(0.0);
-                print!("{:>12.2} {:>9.2}", at(0.5), at(0.95));
+                print!("{:>12.2} {:>9.2} {:>9.2}", at(0.5), at(0.95), at(1.0));
             }
             println!();
         }
@@ -434,6 +455,8 @@ fn play(show: &Show, sent: &[Vec<Order>]) -> Result<(), Box<dyn Error>> {
     // Without a window, the renderer never draws fewer pixels to save time, unless it has to hold a budget.
     let settings = Settings::from(show.quality);
     let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, settings.clone())?;
+    // Land comes as in the game, where no picture waits for it.
+    renderer.wait_for_land(show.folder.is_some());
     if let Some(slower) = show.slower {
         renderer.change(Settings { budget: settings.budget / slower, ..settings });
     }
@@ -513,6 +536,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "behind" => view = View::All,
             "fireballs" => scene = Scene::Fireballs,
             "brawl" => scene = Scene::Brawl,
+            "joining" => scene = Scene::Joining,
             _ => match word.split_once('=') {
                 Some(("folder", path)) => folder = Some(PathBuf::from(path)),
                 Some(("slower", times)) => slower = Some(times.parse()?),
@@ -555,7 +579,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             &sent,
         );
     }
-    println!("Each phase has the usual number, and the one of the slowest twentieth.");
+    println!("Each phase has the usual number, the one of the slowest twentieth, and the largest.");
     for count in counts {
         let (sent, mut said) = serve(&land, count, scene)?;
         println!("\n{}", said.about);

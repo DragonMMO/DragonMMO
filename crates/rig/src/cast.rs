@@ -53,27 +53,38 @@ impl Cast {
         Self(actors.into_iter().map(part).collect())
     }
 
-    /// How they look some seconds after the last time. There are none if the eye is too far away.
+    /// What they look like, and how young they are.
+    fn looks(&mut self, wardrobe: &Wardrobe) -> Vec<(Look, f32)> {
+        let hers = || wardrobe.catalogue().known("hers").unwrap_or_default();
+        let look = |part: &mut Part| *part.look.get_or_insert_with(|| if part.actor.female { hers() } else { Look::default() });
+        self.0.iter_mut().map(|part| (look(part), part.anatomy.young())).collect()
+    }
+
+    /// Makes their shapes now, so that all of them are there from the first picture on.
+    pub fn dress(&mut self, wardrobe: &mut Wardrobe) {
+        let looks = self.looks(wardrobe);
+        wardrobe.dress(&looks);
+    }
+
+    /// How they look some seconds after the last time. There are none if the eye is too far away. Those whose shape has to
+    /// be made first are missing for some pictures.
     pub fn show(&mut self, rig: &Rig, wardrobe: &mut Wardrobe, eye: DVec3, seconds: f32) -> Vec<Shown> {
         if self.0.first().is_none_or(|part| part.pose.position.distance(eye) > SEEN) {
             return Vec::new();
         }
-        for part in &mut self.0 {
-            let hers = || wardrobe.catalogue().known("hers").unwrap_or_default();
-            part.look = part.look.or_else(|| Some(if part.actor.female { hers() } else { Look::default() }));
-        }
-        let looks: Vec<_> = self.0.iter().map(|part| (part.look.unwrap_or_default(), part.anatomy.young())).collect();
-        let show = |((i, part), dress): ((usize, &mut Part), Arc<Dress>)| {
+        let looks = self.looks(wardrobe);
+        let show = |((i, part), dress): ((usize, &mut Part), Option<Arc<Dress>>)| {
             let Part { actor, anatomy, pose, motion, .. } = part;
+            let dress = dress?;
             motion.call(actor.mouth_open);
             let mut bones = rig.bones(anatomy, &dress.figure, pose, motion, seconds);
             let smaller = Affine3A::from_scale(Vec3::splat(actor.drawn_size));
             bones.iter_mut().for_each(|bone| *bone = smaller * *bone);
             // The simulation counts its dragons from below.
             let (id, young) = (u64::MAX - i as u64, anatomy.young());
-            Shown { id, at: pose.position, young, female: actor.female, dress: Some(dress), toasted: 0.0, bones }
+            Some(Shown { id, at: pose.position, young, female: actor.female, dress: Some(dress), toasted: 0.0, bones })
         };
-        self.0.iter_mut().enumerate().zip(wardrobe.dress(&looks)).map(show).collect()
+        self.0.iter_mut().enumerate().zip(wardrobe.ask(&looks)).filter_map(show).collect()
     }
 }
 

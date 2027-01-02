@@ -130,6 +130,7 @@ pub fn one(which: &str, most: u32, show: &Show, sent: &[Vec<Order>]) -> Result<(
     }
     let mut stage = Stage::new(show)?;
     let mut renderer = Renderer::for_pictures([1920, 1080], show.assets, &stage.game.scene, show.quality.into())?;
+    renderer.wait_for_land(false);
     // Pictures always have the full scale, and the game does not.
     renderer.change(show.quality.into());
     // Nobody reads how long the processor takes.
